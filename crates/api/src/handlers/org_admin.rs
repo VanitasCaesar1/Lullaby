@@ -1,4 +1,4 @@
-//! Organizations, end to end (Wave 2 of `docs/PARITY_PLAN.md`): the platform admin view of one
+//! Organizations, end to end: the platform admin view of one
 //! organization, its public and private metadata, leaving an organization and moving
 //! ownership. The member, invitation and edit routes live next to the ones they extend
 //! (`sso.rs`, `organizations.rs`).

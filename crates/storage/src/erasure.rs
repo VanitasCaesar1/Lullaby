@@ -1,5 +1,5 @@
-//! Erasure of inactive accounts with notice and proof (
-//! docs/compliance/obligations.md section 1 "Retention and erasure", DPDP Rules 2025 Rule 8).
+//! Erasure of inactive accounts with notice and proof (`docs/src/advanced/privacy.md`, "Retention" and
+//! "Erasure"). Off until an operator gives `inactive_accounts` a period.
 //!
 //! Life of a job:
 //!
@@ -46,7 +46,7 @@
 //!
 //! The counts are rows changed or deleted, so a second look finds nothing left to count.
 //!
-//! Kept on purpose: `audit_logs`, `login_attempts` (Rule 8(3): logs for at least one year; the
+//! Kept on purpose: `audit_logs`, `login_attempts` (security logs, kept at least a year; the
 //! retention worker prunes them on their own schedule), the `consents` and `rights_requests`
 //! rows themselves (evidence), and the references other tables hold to the tombstone id.
 //! Tombstones are removed `deleted_account_tombstone` days after the job ran
@@ -62,7 +62,7 @@ use serde_json::{json, Value};
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
-/// Hours between the notice and the erasure (Rule 8).
+/// Hours between the notice and the erasure.
 pub const NOTICE_HOURS: i64 = 48;
 
 /// Tables holding a person's rows, with the column that names the person. Order matters:

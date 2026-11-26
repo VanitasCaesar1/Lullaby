@@ -55,7 +55,7 @@ pub const ANCHORED_STEP_UP_PURPOSES: &[&str] = &[
     "scim_authority",
     "scim_group_map",
     // Creating, changing, deleting, rotating, testing or replaying an organization's own webhook
-    // (`docs/designs/org-webhooks.md`): a seat with `org:credentials:write`, with an anchored
+    // (`docs/src/advanced/webhooks.md`): a seat with `org:credentials:write`, with an anchored
     // factor, spent before the change. A webhook sends the organization's events out of Lullaby
     // ID, so a code to a phone or inbox is not enough.
     "org_webhook_change",

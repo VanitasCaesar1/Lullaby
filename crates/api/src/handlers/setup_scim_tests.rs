@@ -71,7 +71,7 @@ impl Fx {
             .create_token_in(
                 &mut tx,
                 d.id,
-                &JwtService::hash_refresh_token(&format!("tscim_owners_{}", Uuid::new_v4())),
+                &JwtService::hash_refresh_token(&format!("lscim_owners_{}", Uuid::new_v4())),
                 Some("owner"),
                 Some(self.owner.id),
             )
@@ -100,7 +100,7 @@ async fn a_link_with_scim_creates_an_observing_directory_and_one_token_after_a_f
         .await;
     assert_eq!(res.status, StatusCode::CREATED, "{}", res.text());
     let body = res.json();
-    assert!(body["token"].as_str().unwrap().starts_with("tscim_"));
+    assert!(body["token"].as_str().unwrap().starts_with("lscim_"));
     assert_eq!(body["label"], "Entra");
 
     let directory = fx
@@ -647,7 +647,7 @@ async fn progress_and_the_completion_summary_count_the_links_tokens() {
     assert_eq!(events.len(), 1);
     let event = serde_json::to_value(&events[0]).unwrap();
     assert_eq!(event["metadata"]["directory_tokens"], 1, "{event}");
-    assert!(!event.to_string().contains("tscim_"));
+    assert!(!event.to_string().contains("lscim_"));
     // The tokens outlive the link: the identity provider keeps using them.
     assert_eq!(
         fx.tokens()
@@ -696,7 +696,7 @@ async fn the_finish_summary_counts_a_token_minted_while_finishing() {
         .create_link_token_in(
             &mut minting,
             directory.id,
-            &JwtService::hash_refresh_token(&format!("tscim_inflight_{}", Uuid::new_v4())),
+            &JwtService::hash_refresh_token(&format!("lscim_inflight_{}", Uuid::new_v4())),
             None,
             fx.link.id,
         )

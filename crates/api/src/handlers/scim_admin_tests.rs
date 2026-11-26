@@ -355,7 +355,7 @@ async fn a_token_is_shown_once_stored_only_as_a_hash_and_two_is_the_cap() {
         .contains("no-store"));
     let body = res.json();
     let token = body["token"].as_str().unwrap().to_string();
-    assert!(token.starts_with("tscim_") && token.len() == 49, "{token}");
+    assert!(token.starts_with("lscim_") && token.len() == 49, "{token}");
     assert_eq!(body["label"], "Entra");
 
     // Only the hash is stored; the plain token is nowhere in the table or in the summary.

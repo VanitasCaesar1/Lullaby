@@ -217,7 +217,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             crate::ratelimit::public_rate_limit_middleware,
         ));
 
-    // The browser session of the Lullaby web app (docs/designs/console-access.md): the strict
+    // The browser session of the Lullaby web app (docs/src/advanced/admin-console.md): the strict
     // rate limit on top of the public one, and the same-origin check inside the handlers.
     let web_session_routes = ClassedRoutes::public()
         .post("/web/session", crate::web_session::create_web_session)
@@ -1321,7 +1321,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
 
     // The caller's own consents and rights requests sit behind `auth_middleware`, so they are
     // protected routes too: declared in `route_policy.rs` and recorded here.
-    let dpdp_account_routes = ClassedRoutes::protected()
+    let privacy_account_routes = ClassedRoutes::protected()
         .get("/account/consents", handlers::consents::list_consents)
         .post("/account/consents", handlers::consents::grant_consent)
         .delete(
@@ -1346,9 +1346,9 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             auth_middleware,
         ));
 
-    // DPDP consent and rights requests: the public notices, the caller's own
+    // Privacy consent and rights requests: the public notices, the caller's own
     // consents and rights requests, and the staff queue, notices and minor flag.
-    let dpdp_routes = Router::new()
+    let privacy_routes = Router::new()
         .merge(
             ClassedRoutes::public()
                 .get("/legal/notices", handlers::consents::list_public_notices)
@@ -1358,7 +1358,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
                     crate::ratelimit::public_rate_limit_middleware,
                 )),
         )
-        .merge(dpdp_account_routes)
+        .merge(privacy_account_routes)
         .merge(
             ClassedRoutes::admin()
                 .get(
@@ -1623,7 +1623,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
         .merge(scim_routes)
         .merge(protected_routes)
         .merge(admin_routes)
-        .merge(dpdp_routes)
+        .merge(privacy_routes)
         .merge(internal_routes)
         .merge(directory_routes)
         .merge(api_key_routes)

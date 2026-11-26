@@ -31,7 +31,7 @@ const TEMPLATE_HOLDER_READERS: &[(&str, &str)] = &[
     // ERASED_TABLES: the custom holder table is listed beside it.
     ("storage/src/erasure.rs", "write (erasure list)"),
     // SCIM phase E. The exemption reads (`is_exempt`, the dry run and the unknown-seat list) look
-    // for an `owner` row only (founder 2 Nov 2026): a custom role is never an owner, so it
+    // for an `owner` row only (product decision): a custom role is never an owner, so it
     // exempts nobody, unchanged on purpose. `sync_idp_roles_in` writes `idp` rows of
     // template roles only; a group mapping cannot name a custom role.
     (

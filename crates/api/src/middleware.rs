@@ -444,7 +444,7 @@ async fn finish_authenticated(
 
 /// Console middleware: the browser session of an account that holds a console role.
 ///
-/// The order, each step answering and stopping at the first failure (docs/designs/console-access.md
+/// The order, each step answering and stopping at the first failure (docs/src/advanced/admin-console.md
 /// §2): any `Authorization` header (`401 console_session_required`, the cookie is not consulted);
 /// the cookie, the same-origin check, the live session and the account (`401`,
 /// `403 origin_refused`, `403 account_suspended`); the console role the matched route needs

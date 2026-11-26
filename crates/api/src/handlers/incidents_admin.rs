@@ -1,22 +1,22 @@
-//! Incident register (Phase 5, `docs/compliance/incident-runbook.md`). Three
+//! Incident register (`docs/src/advanced/privacy.md`, "Incident register"). Three
 //! routes under `/admin`, all behind the admin middleware; none is public.
 //!
 //! - `GET  /admin/incidents?open=true&limit=&offset=`: incidents, newest detection first
 //!   (default 50, at most 200). `open=true` keeps those with no `resolved_at`.
 //! - `POST /admin/incidents` `{severity, title, summary?, detected_at?, affected_user_count?}`:
 //!   record an incident. `detected_at` defaults to now; send the real time when the incident is
-//!   written up later, because the CERT-In 6-hour clock and the Rule 7 72-hour clock run from
-//!   it. Answers 201.
+//!   written up later, because both reporting clocks run from it. Answers 201.
 //! - `PUT  /admin/incidents/:id`: change any of `severity`, `title`, `summary`,
-//!   `affected_user_count`, `contained_at`, `resolved_at`, `reported_cert_in_at`,
-//!   `reported_board_at`, `principals_notified_at`, `evidence_audit_export_id`. Only the fields
+//!   `affected_user_count`, `contained_at`, `resolved_at`, `reported_authority_at`,
+//!   `reported_regulator_at`, `users_notified_at`, `evidence_audit_export_id`. Only the fields
 //!   sent change and none can be cleared; `detected_at` cannot be changed. A clock earlier than
 //!   `detected_at` or more than five minutes ahead is a 400. 404 for an unknown incident.
 //!
-//! Every response carries `cert_in_deadline` (detected + 6 hours) and `board_report_deadline`
-//! (detected + 72 hours) with an `overdue` flag each. They apply only to an incident that is
-//! reportable to CERT-In, or a personal-data breach for the Board; the register does not
-//! decide that, the runbook does.
+//! Every response carries `authority_deadline` (detected + `[incidents] authority_report_hours`,
+//! default 24) and `regulator_deadline` (detected + `[incidents] regulator_report_hours`, default
+//! 72) with an `overdue` flag each. They apply only to an incident that must be reported to a
+//! security authority, or to a personal-data breach the regulator must hear of; the register does
+//! not decide that, the operator's incident process does.
 //!
 //! Create and update are audited as `Incident.Updated` (`metadata.op` is `created` or
 //! `updated`, with the severity and the names of the fields changed; never the title or the
@@ -30,6 +30,7 @@ use axum::{
 };
 use chrono::{DateTime, Duration, Utc};
 use lullaby_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_common::config::IncidentsConfig;
 use lullaby_storage::incidents::{is_valid_severity, SEVERITIES};
 use lullaby_storage::{Incident, IncidentUpdate, NewIncident};
 use serde::{Deserialize, Serialize};
@@ -48,10 +49,6 @@ const MAX_PAGE: i64 = 200;
 /// A clock may be this far ahead of the server before it is refused (clock skew between the
 /// person writing the record and the server).
 const FUTURE_SLACK_MINUTES: i64 = 5;
-/// CERT-In Directions of 28 Apr 2022: report within 6 hours of noticing.
-const CERT_IN_HOURS: i64 = 6;
-/// DPDP Rules 2025 Rule 7: detailed report to the Board within 72 hours.
-const BOARD_REPORT_HOURS: i64 = 72;
 
 /// A reporting deadline and whether it has been missed.
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -66,8 +63,8 @@ pub struct Deadline {
 pub struct IncidentView {
     #[serde(flatten)]
     pub incident: Incident,
-    pub cert_in_deadline: Deadline,
-    pub board_report_deadline: Deadline,
+    pub authority_deadline: Deadline,
+    pub regulator_deadline: Deadline,
 }
 
 fn deadline(
@@ -83,18 +80,18 @@ fn deadline(
     }
 }
 
-fn view(incident: Incident, now: DateTime<Utc>) -> IncidentView {
+fn view(incident: Incident, clocks: &IncidentsConfig, now: DateTime<Utc>) -> IncidentView {
     IncidentView {
-        cert_in_deadline: deadline(
+        authority_deadline: deadline(
             incident.detected_at,
-            CERT_IN_HOURS,
-            incident.reported_cert_in_at,
+            i64::from(clocks.authority_report_hours),
+            incident.reported_authority_at,
             now,
         ),
-        board_report_deadline: deadline(
+        regulator_deadline: deadline(
             incident.detected_at,
-            BOARD_REPORT_HOURS,
-            incident.reported_board_at,
+            i64::from(clocks.regulator_report_hours),
+            incident.reported_regulator_at,
             now,
         ),
         incident,
@@ -192,7 +189,10 @@ pub async fn list_incidents(
         .await?;
     let now = Utc::now();
     Ok(Json(IncidentsResponse {
-        incidents: rows.into_iter().map(|i| view(i, now)).collect(),
+        incidents: rows
+            .into_iter()
+            .map(|i| view(i, &state.config.incidents, now))
+            .collect(),
         limit,
         offset,
     }))
@@ -253,7 +253,10 @@ pub async fn create_incident(
         }));
     let event = super::console_audit::with_request(event, &headers);
     record_event(&state, event).await;
-    Ok((StatusCode::CREATED, Json(view(incident, now))))
+    Ok((
+        StatusCode::CREATED,
+        Json(view(incident, &state.config.incidents, now)),
+    ))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -269,9 +272,9 @@ pub struct UpdateIncidentRequest {
     pub affected_user_count: Option<i32>,
     pub contained_at: Option<DateTime<Utc>>,
     pub resolved_at: Option<DateTime<Utc>>,
-    pub reported_cert_in_at: Option<DateTime<Utc>>,
-    pub reported_board_at: Option<DateTime<Utc>>,
-    pub principals_notified_at: Option<DateTime<Utc>>,
+    pub reported_authority_at: Option<DateTime<Utc>>,
+    pub reported_regulator_at: Option<DateTime<Utc>>,
+    pub users_notified_at: Option<DateTime<Utc>>,
     pub evidence_audit_export_id: Option<Uuid>,
 }
 
@@ -289,9 +292,9 @@ impl UpdateIncidentRequest {
         for (name, at) in [
             ("contained_at", self.contained_at),
             ("resolved_at", self.resolved_at),
-            ("reported_cert_in_at", self.reported_cert_in_at),
-            ("reported_board_at", self.reported_board_at),
-            ("principals_notified_at", self.principals_notified_at),
+            ("reported_authority_at", self.reported_authority_at),
+            ("reported_regulator_at", self.reported_regulator_at),
+            ("users_notified_at", self.users_notified_at),
         ] {
             let Some(at) = at else { continue };
             if at < detected_at {
@@ -307,9 +310,9 @@ impl UpdateIncidentRequest {
             title: self.title.as_deref().map(clean_title).transpose()?,
             contained_at: self.contained_at,
             resolved_at: self.resolved_at,
-            reported_cert_in_at: self.reported_cert_in_at,
-            reported_board_at: self.reported_board_at,
-            principals_notified_at: self.principals_notified_at,
+            reported_authority_at: self.reported_authority_at,
+            reported_regulator_at: self.reported_regulator_at,
+            users_notified_at: self.users_notified_at,
             summary: self.summary.as_deref().map(clean_summary).transpose()?,
             affected_user_count: self.affected_user_count,
             evidence_audit_export_id: self.evidence_audit_export_id,
@@ -354,7 +357,7 @@ pub async fn update_incident(
         }));
     let event = super::console_audit::with_request(event, &headers);
     record_event(&state, event).await;
-    Ok(Json(view(incident, now)))
+    Ok(Json(view(incident, &state.config.incidents, now)))
 }
 
 #[cfg(test)]
@@ -385,22 +388,17 @@ mod tests {
     fn deadlines_follow_detection_and_the_report_time() {
         let detected = Utc::now() - Duration::hours(7);
         let now = Utc::now();
-        // Not reported, 7 hours in: CERT-In overdue, Board not yet.
-        let cert = deadline(detected, CERT_IN_HOURS, None, now);
+        // Not reported, 7 hours in: a 6-hour clock is overdue, a 72-hour one is not.
+        let cert = deadline(detected, 6, None, now);
         assert_eq!(cert.due_at, detected + Duration::hours(6));
         assert!(cert.overdue);
-        assert!(!deadline(detected, BOARD_REPORT_HOURS, None, now).overdue);
+        assert!(!deadline(detected, 72, None, now).overdue);
         // Reported in time stays on time however late we look; reported late stays late.
-        let on_time = deadline(
-            detected,
-            CERT_IN_HOURS,
-            Some(detected + Duration::hours(5)),
-            now,
-        );
+        let on_time = deadline(detected, 6, Some(detected + Duration::hours(5)), now);
         assert!(!on_time.overdue);
         let late = deadline(
             detected,
-            CERT_IN_HOURS,
+            6,
             Some(detected + Duration::hours(6) + Duration::minutes(1)),
             now,
         );
@@ -419,9 +417,9 @@ mod tests {
                 affected_user_count: None,
                 contained_at: None,
                 resolved_at: None,
-                reported_cert_in_at: None,
-                reported_board_at: None,
-                principals_notified_at: None,
+                reported_authority_at: None,
+                reported_regulator_at: None,
+                users_notified_at: None,
                 evidence_audit_export_id: None,
             };
             f(&mut req);
@@ -483,7 +481,7 @@ mod tests {
         let state = test_state().await;
         let app = app_for(state.clone()).await;
         let (admin, token) = user_with_token(&state, UserRole::Admin).await;
-        let detected = Utc::now() - Duration::hours(8);
+        let detected = Utc::now() - Duration::hours(30);
 
         // Bad input is a 400 and nothing is stored.
         for body in [
@@ -522,9 +520,10 @@ mod tests {
         assert_eq!(created["created_by"], admin.id.to_string());
         assert_eq!(created["affected_user_count"], 12);
         assert!(created["contained_at"].is_null());
-        // Eight hours after detection and nothing reported: CERT-In is overdue, the Board is not.
-        assert_eq!(created["cert_in_deadline"]["overdue"], true);
-        assert_eq!(created["board_report_deadline"]["overdue"], false);
+        // 30 hours after detection and nothing reported: with the default clocks the authority
+        // report (24 h) is overdue, the regulator report (72 h) is not.
+        assert_eq!(created["authority_deadline"]["overdue"], true);
+        assert_eq!(created["regulator_deadline"]["overdue"], false);
 
         // An update with no field, an unknown field and a clock before detection are refused.
         let uri = format!("/admin/incidents/{id}");
@@ -564,7 +563,7 @@ mod tests {
             &token,
             Some(&json!({
                 "contained_at": contained,
-                "reported_cert_in_at": reported,
+                "reported_authority_at": reported,
                 "evidence_audit_export_id": evidence,
                 "severity": "critical",
             })),
@@ -578,8 +577,8 @@ mod tests {
         assert_eq!(updated["affected_user_count"], 12);
         assert_eq!(updated["evidence_audit_export_id"], evidence.to_string());
         assert!(updated["resolved_at"].is_null());
-        // Reported inside six hours: on time for good.
-        assert_eq!(updated["cert_in_deadline"]["overdue"], false);
+        // Reported inside the clock: on time for good.
+        assert_eq!(updated["authority_deadline"]["overdue"], false);
 
         // Listed, and open until resolved.
         let res = authed(

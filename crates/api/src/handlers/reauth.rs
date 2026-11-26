@@ -132,7 +132,7 @@ pub(crate) fn reauth_destination(user: &User) -> Option<(ReauthChannel, String)>
 }
 
 /// Like [`reauth_destination`] but the verified email first, so an account with both is not sent
-/// an SMS (founder: prefer email when both are verified).
+/// an SMS (email is preferred when both are verified).
 pub(crate) fn reauth_destination_email_first(user: &User) -> Option<(ReauthChannel, String)> {
     let all = reauth_destinations(user);
     all.iter()

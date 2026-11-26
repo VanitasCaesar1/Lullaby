@@ -194,7 +194,7 @@ impl Modify for BearerScheme {
     }
 }
 
-/// The path prefixes the four apps call (`docs/READINESS_AUDIT_2026-10-25.md` section 1 gives
+/// The path prefixes the four apps call (`docs/src/api/openapi.md` section 1 gives
 /// globs and prose, not paths). `every_app_called_route_is_documented` fails for a `Public` or
 /// `Protected` route under one of these that `ApiDoc` does not document, so a new route the apps
 /// use cannot ship without an entry. `/internal/*` and `/admin/*` are left out of the public

@@ -232,11 +232,11 @@ describe('a token refusal refreshes once and replays; anything else is an answer
   test('authFetch, for the app\'s own backend, does the same: bearer, refusal, one refresh, one replay', async () => {
     const { server, auth } = setup({
       'POST /refresh': () => tokenReply('fresh', 'r2'),
-      'GET /api/patients': (call) => (call.headers.get('authorization') === 'Bearer fresh' ? json(200, [1]) : json(401, { error: 'Unauthorized' })),
+      'GET /api/items': (call) => (call.headers.get('authorization') === 'Bearer fresh' ? json(200, [1]) : json(401, { error: 'Unauthorized' })),
     });
-    const response = await auth.authFetch('https://api.test/api/patients');
+    const response = await auth.authFetch('https://api.test/api/items');
     expect(await response.json()).toEqual([1]);
-    expect(server.to('GET /api/patients').map((c) => c.headers.get('authorization'))).toEqual(['Bearer old', 'Bearer fresh']);
+    expect(server.to('GET /api/items').map((c) => c.headers.get('authorization'))).toEqual(['Bearer old', 'Bearer fresh']);
     expect(server.count('POST /refresh')).toBe(1);
   });
 
@@ -477,13 +477,13 @@ describe('authFetch: the app\'s own backend refuses with its own 401s', () => {
   test("an app backend's coded 401 (invalid_credentials) is a token refusal: one refresh, one replay", async () => {
     const { server, auth } = setup({
       ...refreshRoutes,
-      'GET /api/patients': (call) =>
+      'GET /api/items': (call) =>
         call.headers.get('authorization') === 'Bearer fresh' ? json(200, [1]) : json(401, { error: 'invalid_credentials', message: 'Invalid credentials' }),
     });
-    const response = await auth.authFetch(`${API}/api/patients`);
+    const response = await auth.authFetch(`${API}/api/items`);
     expect(response.status).toBe(200);
     expect(server.count('POST /refresh')).toBe(1);
-    expect(server.count('GET /api/patients')).toBe(2);
+    expect(server.count('GET /api/items')).toBe(2);
   });
 
   test('any 401 from another origin refreshes, whatever its body (an empty one, a plain one)', async () => {

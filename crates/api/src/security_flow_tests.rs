@@ -7,7 +7,7 @@
 //! Tests that need no database run everywhere. The rest are DB-backed: each returns at once
 //! without `LULLABY_TEST_DATABASE_URL` and fails under `LULLABY_REQUIRE_DB=1`. They sign in, so each
 //! holds the shared side of `ROW_LOCK` (the one global sign-in-experience row must be the default
-//! while they run). The triage of the old ignored tests is in `docs/SECURITY_TESTING_STANDARDS.md`.
+//! while they run). The triage of the old ignored tests is in `docs/src/contributing/security-testing.md`.
 
 use axum::http::{header, Method, StatusCode};
 use lullaby_common::UserRole;

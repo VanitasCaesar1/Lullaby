@@ -432,7 +432,7 @@ async fn org_feed_has_no_pii() {
             assert!(!text.contains(secret), "{secret} in {text}");
         }
         let item = &res.json()["data"][0]["data"];
-        // The actor id is a user UUID (pseudonymous, accepted by the founder on 30 Oct 2026).
+        // The actor id is a user UUID (pseudonymous, an accepted trade-off).
         assert_eq!(item["actor"]["id"], json!(f.owner.to_string()));
         assert!(item.get("context").is_none());
         assert_eq!(item["metadata"]["role"], json!("admin"));

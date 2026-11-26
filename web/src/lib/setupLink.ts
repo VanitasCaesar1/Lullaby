@@ -5,8 +5,8 @@
  * (`setup_middleware`).
  */
 
-/** The token: `tsl_` and 43 base64url characters (256 bits). Anything else is not one. */
-const TOKEN = /^tsl_[A-Za-z0-9_-]{43}$/
+/** The token: `lsl_` and 43 base64url characters (256 bits). Anything else is not one. */
+const TOKEN = /^lsl_[A-Za-z0-9_-]{43}$/
 
 /** The token in a `#t=<token>` fragment, or null. Only the exact shape counts, so nothing else reaches a request. */
 import { testReasonText } from './samlSp'

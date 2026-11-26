@@ -1,5 +1,5 @@
 /**
- * An organization's own webhooks in the account pages (`docs/designs/org-webhooks.md`). The section
+ * An organization's own webhooks in the account pages (`docs/src/advanced/webhooks.md`). The section
  * (`pages/account/OrgWebhooksSection.tsx`) is thin: who may do what, what a request may carry, how the one-time secret is
  * held and how a suspension reads all live here, so they are tested without a DOM. Server side:
  * `crates/api/src/handlers/org_webhooks.rs`.

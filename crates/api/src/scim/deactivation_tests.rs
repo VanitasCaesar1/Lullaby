@@ -368,7 +368,7 @@ async fn an_exempt_person_is_untouched_and_the_owners_are_told() {
     f.done().await;
 }
 
-/// Founder 2 Nov 2026 ("do what MNCs do", as Slack and Okta): the directory deactivates everyone
+/// As Slack and Okta do it: the directory deactivates everyone
 /// but the owners, whatever administrative power the seat holds and however it was granted.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_manual_admin_is_deactivated_like_anyone_else() {
@@ -569,7 +569,7 @@ pub(super) async fn record_hooks(f: &mut Fx) -> Arc<Recorder> {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_deactivation_announces_the_seat_loss_to_backendgo_and_a_reactivation_the_return() {
+async fn a_deactivation_announces_the_seat_loss_to_apps_and_a_reactivation_the_return() {
     let Some((mut f, p)) = setup().await else {
         return;
     };
@@ -746,7 +746,7 @@ async fn a_rolled_back_deactivation_announces_nothing() {
 
 /// M1 (3 Nov 2026): under `mapped_groups` a person the directory does not give a seat must not get
 /// one back from a reactivation. The request lifts the directory's suspension only when the seat
-/// rule wants the person; otherwise the worker decides, and nothing reaches backendgo meanwhile.
+/// rule wants the person; otherwise the worker decides, and nothing reaches the operator's backend meanwhile.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_reactivation_outside_every_mapped_group_does_not_lift_the_seat() {
     let Some((mut f, ann)) = setup().await else {

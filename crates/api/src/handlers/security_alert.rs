@@ -1,5 +1,5 @@
 //! Security alerts: an audit event under one of the `Organization.Sso.*` keys (enterprise SSO,
-//! design §A.11) or the Wave 6 `Security.*` keys, which fires the `Security.Alert` hook backendgo
+//! design §A.11) or the Wave 6 `Security.*` keys, which fires the `Security.Alert` hook the operator's backend
 //! turns into a push, and an e-mail.
 //!
 //! The hook payload is the audit event's: `{event: "Security.Alert", created_at, organization_id,
@@ -120,7 +120,7 @@ pub(crate) enum AlertKind {
     /// changed silently, however often it changes.
     OrgRoleAdminChanged,
     /// The worker suspended an organization's webhook after fifty failed deliveries in a row
-    /// (`docs/designs/org-webhooks.md`). Owners. Never de-duplicated: a hook is suspended once
+    /// (`docs/src/advanced/webhooks.md`). Owners. Never de-duplicated: a hook is suspended once
     /// until a platform administrator lifts it.
     WebhookSuspended,
 }

@@ -1,5 +1,5 @@
 /**
- * The console team roles (`docs/designs/console-team-roles-and-custom-roles.md`, Part A). An account's console
+ * The console team roles (`docs/src/advanced/admin-console.md`, Part A). An account's console
  * role is `users.role`: `read_only < support < admin < super_admin` (the Owner). Ordinary accounts have none.
  * The server decides every request; this file only lets the console hide what the server would refuse. What each
  * role may do comes from `GET /admin/console-roles` (generated from the server's route table), never from a list

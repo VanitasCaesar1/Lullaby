@@ -18,8 +18,8 @@
 //! assertion; only the server adds it, after checking the UV flag
 //! (`AuthenticationResult::user_verified()`). It is the "something you are or know" next to the
 //! "something you have" of the key itself, so a passkey sign-in with `uv` is multi-factor on its
-//! own, as NIST treats a multi-factor cryptographic authenticator (founder decision, 6 Nov 2026,
-//! replacing the 29 Oct rule that a passkey alone is one factor). `uv` counts only when a passkey
+//! own, as NIST treats a multi-factor cryptographic authenticator (product decision,
+//! replacing an earlier rule that a passkey alone is one factor). `uv` counts only when a passkey
 //! value is also recorded: alone, or beside a password, a code or a federated sign-in, it is no
 //! factor at all, so it cannot make a code multi-factor.
 //!

@@ -307,7 +307,7 @@ fn hex_encode(data: &[u8]) -> String {
 // ---- the key the process boots with ----
 
 /// The one decoder of `RSA_PRIVATE_KEY` (Wave 4, K1). Raw PEM, or base64 of a PEM, with the NUL
-/// bytes Dokploy injects removed. It strips every ASCII whitespace (so a 76-column wrapped value
+/// bytes some hosting platforms inject removed. It strips every ASCII whitespace (so a 76-column wrapped value
 /// works) and accepts padded and unpadded base64, as the two hand-written decoders it replaces did,
 /// so the `kid` of today's key cannot change. The error says nothing about the value.
 pub fn decode_seed_pem(input: &str) -> Result<String> {

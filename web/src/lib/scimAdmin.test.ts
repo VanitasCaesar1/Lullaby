@@ -70,7 +70,7 @@ describe('tokens', () => {
 
   it('tells the owner a token is shown once', () => {
     expect(TOKEN_ONCE_NOTE).toMatch(/shown once/)
-    expect(TOKEN_ONCE_NOTE).not.toContain('tscim_')
+    expect(TOKEN_ONCE_NOTE).not.toContain('lscim_')
   })
 })
 

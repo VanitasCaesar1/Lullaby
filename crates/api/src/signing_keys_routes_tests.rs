@@ -1,4 +1,4 @@
-//! The signing-key console routes, Wave 4 commit K4 (`docs/designs/tokens-developers-wave4.md`,
+//! The signing-key console routes, Wave 4 commit K4 (`docs/src/guides/developer-guide.md`,
 //! Item 1: "Routes", "Production gate (D19)", "Step-up and role").
 //!
 //! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`. The `signing_keys`

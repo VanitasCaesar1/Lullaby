@@ -42,7 +42,7 @@ pub(crate) fn directory_authoritative_error() -> ApiError {
 //
 // Who may do what to a directory's state (QE5):
 // - **pause** (observing or authoritative to paused): an owner, no step-up (it only stops changes;
-//   an administrator cannot, founder 2 Nov 2026: owners only, as Slack and Okta);
+//   an administrator cannot, owners only, as Slack and Okta);
 // - **resume** (paused to the state it had): an owner, no step-up;
 // - **to or from `authoritative`**, and a **seat rule** change: an owner (or platform admin) with an
 //   anchored `scim_authority` proof, spent on the change's own transaction.
@@ -478,7 +478,7 @@ pub async fn put_state(
     let pausing = target == DirectoryState::Paused && from != DirectoryState::Paused;
     let actor: MemberActor = if pausing && !rule_changes {
         crate::sso_binding::require_current_org(org_id)?;
-        // Only an owner may pause (founder 2 Nov 2026: the directory may deactivate every
+        // Only an owner may pause (the directory may deactivate every
         // administrator, as Slack and Okta do). An administrator, however their seat was granted
         // (an `admin` row of either provenance, or a custom role with an administrative scope),
         // could otherwise pause the directory just before it carried out their own removal and so

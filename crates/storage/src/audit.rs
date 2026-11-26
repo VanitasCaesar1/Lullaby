@@ -1139,8 +1139,8 @@ impl AuditStore {
     }
 
     /// One-off, idempotent: rewrite `audit_logs.details` of the legacy rows so that e-mail
-    /// addresses become `<email>` and E.164 phone numbers `<phone>` (docs/compliance/data-map.md
-    /// section 3 item 4).
+    /// addresses become `<email>` and E.164 phone numbers `<phone>` (`docs/src/advanced/privacy.md`,
+    /// "Audit log").
     ///
     /// Only rows with `hash IS NULL` are touched: they predate the hash chain, so rewriting them
     /// cannot break it. A chained row is never rewritten, whatever it holds (the update itself

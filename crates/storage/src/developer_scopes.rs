@@ -1,7 +1,7 @@
 //! The developer scope registry (Wave 4 item 3, commit M1).
 //!
 //! A key or a machine app may hold only scopes named here and not retired. The registry keeps the
-//! scopes of the services that verify keys (backendgo) out of Lullaby's code: a platform admin
+//! scopes of the services that verify keys (the operator's services) out of Lullaby's code: a platform admin
 //! registers them. Retiring a scope stops new credentials from holding it; stored credentials are
 //! not rewritten, and every use intersects with the non-retired set (see
 //! [`DeveloperScopeStore::active_among`]).

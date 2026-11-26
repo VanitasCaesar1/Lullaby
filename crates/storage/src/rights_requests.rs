@@ -1,8 +1,8 @@
-//! DPDP rights requests: access, correction, erasure, grievance, nomination.
+//! Data-subject rights requests: access, correction, erasure, grievance, nomination.
 //!
 //! Every request carries an SLA clock: `due_at` is `received_at` plus
-//! [`RIGHTS_REQUEST_SLA_DAYS`] (90), the Rule 14 ceiling, computed by the database so both
-//! timestamps come from one clock. The offset is in hours, so it is exactly 90 * 24 hours
+//! [`RIGHTS_REQUEST_SLA_DAYS`] (30), computed by the database so both
+//! timestamps come from one clock. The offset is in hours, so it is exactly 30 * 24 hours
 //! whatever the session time zone does around a daylight-saving change. A request is open until it is fulfilled or rejected; a
 //! closed request does not move again (`transition` is one conditional `UPDATE`, so two staff
 //! members closing the same request cannot both win).

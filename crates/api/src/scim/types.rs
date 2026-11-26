@@ -31,7 +31,7 @@ pub struct PatchRequest {
 /// The most operations one PATCH may carry. Each can scan a whole group or document under a row
 /// lock, so an unbounded list (the body limit alone allows tens of thousands) is a stall.
 /// RFC 7644's ServiceProviderConfig has no field for it (`bulk.maxOperations` is Bulk's), so it is
-/// documented in `docs/SCIM.md` instead.
+/// documented in `docs/src/advanced/scim.md` instead.
 pub const MAX_PATCH_OPERATIONS: usize = 1_000;
 
 /// Why a PATCH body was refused. Each variant maps to one RFC 7644 §3.12 `scimType`.

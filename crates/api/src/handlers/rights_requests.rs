@@ -1,8 +1,8 @@
-//! DPDP rights requests (`docs/compliance/obligations.md` section 1, Rule 14).
+//! Data-subject rights requests (`docs/src/advanced/privacy.md`).
 //!
 //! A person asks for access, correction, erasure, grievance redress or a nomination through
-//! their account; staff work the queue. Every request has a `due_at` 90 days after it was
-//! received (the Rule 14 ceiling) and an audit trail.
+//! their account; staff work the queue. Every request has a `due_at` 30 days after it was
+//! received (`RIGHTS_REQUEST_SLA_DAYS`) and an audit trail.
 //!
 //! - `POST /account/rights-requests` `{kind, details?}`: record a request. `details` is a
 //!   JSON object of at most 8 KiB (what to correct, the grievance text, the nominee). For
@@ -478,7 +478,7 @@ mod tests {
             "no staff identity for the owner"
         );
 
-        // The id is the export's own audit row, and the request is due in 90 days.
+        // The id is the export's own audit row, and the request is due in 30 days.
         let logs = state
             .storage
             .audit()
@@ -494,7 +494,7 @@ mod tests {
             .parse()
             .unwrap();
         let due: DateTime<Utc> = body["request"]["due_at"].as_str().unwrap().parse().unwrap();
-        assert_eq!(due - received, chrono::Duration::days(90));
+        assert_eq!(due - received, chrono::Duration::days(30));
 
         // It is listed, and a request is audited.
         let res = authed(&app, Method::GET, "/account/rights-requests", &token, None).await;

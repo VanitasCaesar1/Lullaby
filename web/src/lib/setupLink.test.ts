@@ -4,7 +4,7 @@ import {
   SETUP_ERROR_CODES, otherTokensNote, parseSetupFragment, scimStepNote, scrubbedUrl, setupErrorText, stepsFor, testResultSummary, tokenSlots,
 } from './setupLink'
 
-const TOKEN = `tsl_${'A'.repeat(43)}`
+const TOKEN = `lsl_${'A'.repeat(43)}`
 
 describe('parseSetupFragment', () => {
   it('reads the token from the fragment', () => {
@@ -13,11 +13,11 @@ describe('parseSetupFragment', () => {
     expect(parseSetupFragment(`#x=1&t=${TOKEN}`)).toBe(TOKEN)
   })
 
-  it('accepts only the shape the server makes: tsl_ and 43 base64url characters', () => {
-    for (const bad of ['', '#', '#t=', '#t=tsl_short', `#t=${TOKEN}x`, `#t=tsa_${'A'.repeat(43)}`, `#t=tsl_${'!'.repeat(43)}`, '#t=../../etc']) {
+  it('accepts only the shape the server makes: lsl_ and 43 base64url characters', () => {
+    for (const bad of ['', '#', '#t=', '#t=lsl_short', `#t=${TOKEN}x`, `#t=tsa_${'A'.repeat(43)}`, `#t=lsl_${'!'.repeat(43)}`, '#t=../../etc']) {
       expect(parseSetupFragment(bad)).toBeNull()
     }
-    expect(parseSetupFragment(`#t=tsl_${'a-_Z09'.repeat(7)}a`)).not.toBeNull()
+    expect(parseSetupFragment(`#t=lsl_${'a-_Z09'.repeat(7)}a`)).not.toBeNull()
   })
 })
 
@@ -29,7 +29,7 @@ describe('scrubbedUrl', () => {
   })
 
   it('never carries the token', () => {
-    expect(scrubbedUrl({ pathname: '/org-setup', search: '', hash: `#t=${TOKEN}` })).not.toContain('tsl_')
+    expect(scrubbedUrl({ pathname: '/org-setup', search: '', hash: `#t=${TOKEN}` })).not.toContain('lsl_')
   })
 })
 

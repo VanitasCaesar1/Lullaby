@@ -72,7 +72,7 @@ pub fn has_second_factor(user: &User) -> bool {
 /// Whether a session's recorded sign-in (`amr`, stored on the browser session at the exchange)
 /// verified two factor classes (`lullaby_common::amr::is_multi_factor`; the `mfa` marker counts
 /// for nothing). A passkey sign-in the authenticator user-verified (`passkey` + `uv`) is two
-/// classes and passes (founder, 6 Nov 2026). One factor (a code, a link, SSO, a passkey without
+/// classes and passes (product decision). One factor (a code, a link, SSO, a passkey without
 /// `uv`) and an empty `amr` (a trusted device, a session from before the cookie) are `false`.
 pub fn signed_in_with_second_factor(amr: &[String]) -> bool {
     super::mfa_policy::has_second_factor(amr)

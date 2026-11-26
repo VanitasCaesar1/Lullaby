@@ -534,7 +534,7 @@ async fn only_an_owner_is_exempt_whatever_administrative_power_a_seat_holds() {
         "a plain member is not exempt"
     );
 
-    // Founder 2 Nov 2026 (Slack/Okta): an administrator is not exempt, however the row was granted
+    // As Slack and Okta do it: an administrator is not exempt, however the row was granted
     // (a console promotion, `manual`, or the directory's own, `idp`).
     let manual = account(&env).await;
     env.storage

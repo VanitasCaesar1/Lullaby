@@ -1,8 +1,9 @@
-//! Incident records (`docs/compliance/incident-runbook.md`).
+//! Incident records (`docs/src/advanced/privacy.md`, "Incident register").
 //!
 //! One row per security incident or personal-data breach: the severity, the free-text title and
-//! summary, and the clocks the CERT-In and DPDP Rule 7 duties are measured by (detected,
-//! contained, resolved, reported to CERT-In, reported to the Board, principals notified). The
+//! summary, and the clocks reporting duties are measured by (detected, contained, resolved,
+//! reported to the security authority, reported to the data-protection regulator, affected
+//! people notified). The
 //! store only reads and writes rows; who may write them and what is audited is the admin
 //! handler's job (`handlers::incidents_admin`).
 //!
@@ -24,7 +25,7 @@ pub fn is_valid_severity(severity: &str) -> bool {
 }
 
 const COLUMNS: &str = "id, severity, title, detected_at, contained_at, resolved_at, \
-    reported_cert_in_at, reported_board_at, principals_notified_at, summary, \
+    reported_authority_at, reported_regulator_at, users_notified_at, summary, \
     affected_user_count, evidence_audit_export_id, created_by, created_at, updated_at";
 
 /// A row of `incidents`.
@@ -36,9 +37,9 @@ pub struct Incident {
     pub detected_at: DateTime<Utc>,
     pub contained_at: Option<DateTime<Utc>>,
     pub resolved_at: Option<DateTime<Utc>>,
-    pub reported_cert_in_at: Option<DateTime<Utc>>,
-    pub reported_board_at: Option<DateTime<Utc>>,
-    pub principals_notified_at: Option<DateTime<Utc>>,
+    pub reported_authority_at: Option<DateTime<Utc>>,
+    pub reported_regulator_at: Option<DateTime<Utc>>,
+    pub users_notified_at: Option<DateTime<Utc>>,
     pub summary: String,
     pub affected_user_count: Option<i32>,
     pub evidence_audit_export_id: Option<Uuid>,
@@ -65,9 +66,9 @@ pub struct IncidentUpdate {
     pub title: Option<String>,
     pub contained_at: Option<DateTime<Utc>>,
     pub resolved_at: Option<DateTime<Utc>>,
-    pub reported_cert_in_at: Option<DateTime<Utc>>,
-    pub reported_board_at: Option<DateTime<Utc>>,
-    pub principals_notified_at: Option<DateTime<Utc>>,
+    pub reported_authority_at: Option<DateTime<Utc>>,
+    pub reported_regulator_at: Option<DateTime<Utc>>,
+    pub users_notified_at: Option<DateTime<Utc>>,
     pub summary: Option<String>,
     pub affected_user_count: Option<i32>,
     pub evidence_audit_export_id: Option<Uuid>,
@@ -86,12 +87,15 @@ impl IncidentUpdate {
         add(self.title.is_some(), "title");
         add(self.contained_at.is_some(), "contained_at");
         add(self.resolved_at.is_some(), "resolved_at");
-        add(self.reported_cert_in_at.is_some(), "reported_cert_in_at");
-        add(self.reported_board_at.is_some(), "reported_board_at");
         add(
-            self.principals_notified_at.is_some(),
-            "principals_notified_at",
+            self.reported_authority_at.is_some(),
+            "reported_authority_at",
         );
+        add(
+            self.reported_regulator_at.is_some(),
+            "reported_regulator_at",
+        );
+        add(self.users_notified_at.is_some(), "users_notified_at");
         add(self.summary.is_some(), "summary");
         add(self.affected_user_count.is_some(), "affected_user_count");
         add(
@@ -158,9 +162,9 @@ impl IncidentStore {
                  title = COALESCE($3, title), \
                  contained_at = COALESCE($4, contained_at), \
                  resolved_at = COALESCE($5, resolved_at), \
-                 reported_cert_in_at = COALESCE($6, reported_cert_in_at), \
-                 reported_board_at = COALESCE($7, reported_board_at), \
-                 principals_notified_at = COALESCE($8, principals_notified_at), \
+                 reported_authority_at = COALESCE($6, reported_authority_at), \
+                 reported_regulator_at = COALESCE($7, reported_regulator_at), \
+                 users_notified_at = COALESCE($8, users_notified_at), \
                  summary = COALESCE($9, summary), \
                  affected_user_count = COALESCE($10, affected_user_count), \
                  evidence_audit_export_id = COALESCE($11, evidence_audit_export_id), \
@@ -173,9 +177,9 @@ impl IncidentStore {
         .bind(&update.title)
         .bind(update.contained_at)
         .bind(update.resolved_at)
-        .bind(update.reported_cert_in_at)
-        .bind(update.reported_board_at)
-        .bind(update.principals_notified_at)
+        .bind(update.reported_authority_at)
+        .bind(update.reported_regulator_at)
+        .bind(update.users_notified_at)
         .bind(&update.summary)
         .bind(update.affected_user_count)
         .bind(update.evidence_audit_export_id)

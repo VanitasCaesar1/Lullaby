@@ -132,11 +132,11 @@ async fn seed_is_present_and_the_schedule_reads_it() {
     let get = |c: &str| all.iter().find(|p| p.data_class == c).unwrap();
     assert!(get(class::LOGIN_HISTORY).retain_days >= 365);
     assert!(get(class::AUDIT_LOG).retain_days >= 365);
-    assert_eq!(
-        get(class::INACTIVE_ACCOUNTS).notes.as_deref(),
-        Some("48-hour notice before erasure")
-    );
-    assert!(get(class::INACTIVE_ACCOUNTS).retain_days > 0);
+    // Inactive-account erasure is off until an operator sets a period; the note says so.
+    assert!(get(class::INACTIVE_ACCOUNTS)
+        .notes
+        .as_deref()
+        .is_some_and(|n| n.contains("0 never erases") && n.contains("48-hour notice")));
     assert!(get(class::DELETED_ACCOUNT_TOMBSTONE).retain_days > 0);
     assert!(all.iter().all(|p| !p.legal_basis.is_empty()));
 

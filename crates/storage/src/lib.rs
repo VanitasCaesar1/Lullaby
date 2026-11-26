@@ -71,7 +71,7 @@ pub use cache::CacheStore;
 pub use clients::{ClientStore, DeclaredOutcome};
 pub use codes::CodeStore;
 pub use consent::ConsentStore;
-pub use consents::{ConsentStore as DpdpConsentStore, GrantOutcome, NewConsent, NewNotice};
+pub use consents::{ConsentStore as PrivacyConsentStore, GrantOutcome, NewConsent, NewNotice};
 pub use credentials::{AccountMatch, CredentialStore, MovedCredentials};
 pub use device_codes::DeviceCodeStore;
 pub use device_info::{device_info_from_headers, parse_user_agent, DeviceInfo};
@@ -383,9 +383,9 @@ impl Storage {
     pub fn consent(&self) -> ConsentStore {
         ConsentStore::new(self.pool.clone())
     }
-    /// DPDP consent records (notices, grants, withdrawal); not the OAuth `consent()` store.
-    pub fn dpdp_consents(&self) -> DpdpConsentStore {
-        DpdpConsentStore::new(self.pool.clone())
+    /// Privacy consent records (notices, grants, withdrawal); not the OAuth `consent()` store.
+    pub fn privacy_consents(&self) -> PrivacyConsentStore {
+        PrivacyConsentStore::new(self.pool.clone())
     }
     pub fn incidents(&self) -> IncidentStore {
         IncidentStore::new(self.pool.clone())

@@ -1,4 +1,4 @@
-//! Retention schedule as data (docs/compliance/obligations.md section 1).
+//! Retention schedule as data (`docs/src/advanced/privacy.md`, "Retention").
 //!
 //! One row per data class in `retention_policies`: how many days that class is kept, why, and
 //! who last changed it. The retention worker reads the table on every run
@@ -6,8 +6,10 @@
 //! class that has no row (an empty table after a bad restore, or a class added by a newer
 //! build). `0` means "keep forever", as it did in the config.
 //!
-//! DPDP Rules 2025 Rule 8(3): personal data, traffic data and logs are kept at least one year.
-//! `audit_log` and `login_history` therefore cannot be set to 1..364 days. The guard runs in
+//! Security logs are kept at least a year (a common security-logging baseline, and what several
+//! data-protection and security regimes ask for). `audit_log` and `login_history` therefore cannot
+//! be set to 1..364 days; 0 keeps them forever. Every other period is the operator's to set for
+//! their own jurisdiction. The guard runs in
 //! [`validate_days`] (the admin endpoint and `set`), in [`RetentionSchedule::from_policies`]
 //! (a value that slipped into the table is raised to 365 before the worker deletes anything),
 //! and as a CHECK constraint in the migration.
@@ -64,12 +66,13 @@ pub mod class {
     ];
 }
 
-/// Rule 8(3): logs and traffic data are kept at least this many days.
+/// Security logs (`audit_log`, `login_history`) are kept at least this many days.
 pub const MIN_LOG_RETENTION_DAYS: u32 = 365;
 /// Largest value a policy may hold (100 years; a bigger number is a typo).
 pub const MAX_RETAIN_DAYS: u32 = 36_500;
-/// Default for `inactive_accounts` when no row and no config exist: two years.
-pub const DEFAULT_INACTIVE_ACCOUNT_DAYS: u32 = 730;
+/// Default for `inactive_accounts` when no row and no config exist: off (inactive accounts are
+/// never erased until an operator sets a period).
+pub const DEFAULT_INACTIVE_ACCOUNT_DAYS: u32 = 0;
 /// Default for `deleted_account_tombstone`.
 pub const DEFAULT_TOMBSTONE_DAYS: u32 = 365;
 /// Default for `merge_snapshots`.
@@ -90,7 +93,7 @@ pub const DEFAULT_SCIM_ERROR_DAYS: u32 = 30;
 const MAX_BASIS_LEN: usize = 500;
 const MAX_NOTES_LEN: usize = 1_000;
 
-/// True for the classes Rule 8(3) puts a one-year floor under.
+/// True for the security-log classes with a one-year floor.
 pub fn is_guarded(data_class: &str) -> bool {
     matches!(data_class, class::AUDIT_LOG | class::LOGIN_HISTORY)
 }
@@ -111,7 +114,7 @@ pub fn validate_days(data_class: &str, days: i64) -> Result<()> {
     }
     if is_guarded(data_class) && days != 0 && days < MIN_LOG_RETENTION_DAYS as i64 {
         return Err(Error::Validation(format!(
-            "{data_class} must be kept at least {MIN_LOG_RETENTION_DAYS} days (DPDP Rules 2025 Rule 8(3)); use 0 to keep it forever"
+            "{data_class} must be kept at least {MIN_LOG_RETENTION_DAYS} days (security logs); use 0 to keep it forever"
         )));
     }
     Ok(())
@@ -464,7 +467,10 @@ mod tests {
         assert_eq!(schedule.login_history, 365, "config default is 90");
         assert_eq!(schedule.audit_log, 365);
         assert_eq!(schedule.expired_sessions, 30);
-        assert_eq!(schedule.inactive_accounts, 730);
+        assert_eq!(
+            schedule.inactive_accounts, 0,
+            "inactive-account erasure is off by default"
+        );
         assert_eq!(schedule.deleted_account_tombstone, 365);
         assert_eq!(schedule.merge_snapshots, 90);
         assert_eq!(schedule.invitations, 90);

@@ -1,8 +1,8 @@
-//! DPDP consent and rights records.
+//! Privacy consent and data-subject rights records (optional compliance features).
 //!
 //! Wire and storage vocabulary shared by the storage and api crates: the channels a consent
 //! can be given through, the kinds and states of a rights request, the SLA ceiling, and the
-//! row types both stores hand out. See `docs/compliance/obligations.md` section 1.
+//! row types both stores hand out. See `docs/src/advanced/privacy.md`.
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -11,9 +11,10 @@ use uuid::Uuid;
 /// The language every purpose must have a notice in; other languages fall back to it.
 pub const DEFAULT_LANGUAGE: &str = "en";
 
-/// Ceiling for answering a rights request (DPDP Rule 14: a reasonable period, at most 90
-/// days). `rights_requests.due_at` is `received_at` plus this.
-pub const RIGHTS_REQUEST_SLA_DAYS: i32 = 90;
+/// Ceiling for answering a rights request: 30 days, within what the common data-protection laws
+/// allow (one month under the GDPR, 45 days under the CCPA, 90 days under India's DPDP Rules).
+/// `rights_requests.due_at` is `received_at` plus this.
+pub const RIGHTS_REQUEST_SLA_DAYS: i32 = 30;
 
 /// Longest purpose or language tag we accept.
 const MAX_TAG_LEN: usize = 40;

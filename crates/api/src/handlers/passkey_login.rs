@@ -622,7 +622,7 @@ pub async fn passkey_login_finish(
 /// assertion (the server checked the UV flag) is recorded as `amr: ["passkey", "uv"]`: possession
 /// of the key plus the device's biometric or PIN, two factor classes (`lullaby_common::amr`), so
 /// the token carries `mfa` and `urn:lullaby:mfa` and the console's admin MFA rule and
-/// organization MFA count it (founder decision, 6 Nov 2026). One without user verification (only
+/// organization MFA count it (product decision). One without user verification (only
 /// when `webauthn.require_user_verification` is off) records nothing.
 async fn complete_login(
     state: &AppState,

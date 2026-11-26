@@ -1,5 +1,5 @@
 //! Organizations v2: hierarchy, member roles, invitations, auto-join by verified email domain
-//! and the organization scope vocabulary (`docs/LOGTO_GAP.md` section 1).
+//! and the organization scope vocabulary ([organizations](docs/src/concepts/organizations.md)).
 //!
 //! Every route is behind `auth_middleware`. Authorization is by organization scope, resolved
 //! per request from the database (`effective_scopes`), never from the token:

@@ -570,9 +570,8 @@ pub async fn confirm_merge(
     // here is logged and not returned; the `merged` status already refuses those tokens.
     end_donor_grants(&state, merge.donor_id).await;
 
-    // Enqueue outbox row for backendgo's chat-stream service. The
-    // worker there will swap donor → survivor in every pair channel
-    // donor is a member of, preserving message history. Non-fatal on
+    // Enqueue an outbox row for downstream services, which move what they keep for the
+    // donor to the survivor. Non-fatal on
     // failure: the merge itself is already committed; an operator can
     // re-enqueue manually from account_merges.
     if let Err(e) = state

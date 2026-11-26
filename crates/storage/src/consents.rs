@@ -1,9 +1,9 @@
-//! DPDP consent records: versioned notices, per-purpose consents with
+//! Privacy consent records: versioned notices, per-purpose consents with
 //! withdrawal, and the minor flag on `users`.
 //!
 //! Not the OAuth consent store (`consent.rs`, `user_consents`): that records which scopes a
 //! person granted an app; this records what they agreed to in a notice. The root re-export is
-//! `DpdpConsentStore`.
+//! `PrivacyConsentStore`.
 //!
 //! Rules kept here, so no caller can skip them:
 //! - a grant is checked against the notice (same purpose, not retired) and against the user: a

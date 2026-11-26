@@ -1,4 +1,4 @@
-//! DPDP consent endpoints (`docs/compliance/obligations.md` section 1).
+//! Privacy consent endpoints (`docs/src/advanced/privacy.md`).
 //!
 //! A person gives consent to a purpose against the notice that is current for it, and can
 //! withdraw as easily as they gave it. Every grant keeps the notice it was given against, the
@@ -130,7 +130,7 @@ pub async fn list_public_notices(
     let language = language_or_default(query.language.as_deref())?;
     let notices = state
         .storage
-        .dpdp_consents()
+        .privacy_consents()
         .current_notices(&language)
         .await?;
     Ok(Json(NoticesResponse { language, notices }))
@@ -159,7 +159,11 @@ pub async fn list_consents(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
 ) -> Result<Json<ConsentsResponse>, ApiError> {
-    let consents = state.storage.dpdp_consents().list_for_user(user_id).await?;
+    let consents = state
+        .storage
+        .privacy_consents()
+        .list_for_user(user_id)
+        .await?;
     Ok(Json(ConsentsResponse { consents }))
 }
 
@@ -218,7 +222,7 @@ pub async fn grant_consent(
         .get(user_id)
         .await?
         .ok_or(ApiError::unauthorized("user_not_found", "User not found"))?;
-    let store = state.storage.dpdp_consents();
+    let store = state.storage.privacy_consents();
     let notice =
         store
             .current_notice(&req.purpose, &language)
@@ -345,7 +349,7 @@ pub async fn pending_notices(
     Query(query): Query<PendingQuery>,
 ) -> Result<Json<PendingResponse>, ApiError> {
     let language = language_or_default(query.language.as_deref())?;
-    let store = state.storage.dpdp_consents();
+    let store = state.storage.privacy_consents();
     let mut pending = Vec::new();
     if let Some(notice) = store.current_notice(TERMS_PURPOSE, &language).await? {
         let accepted = store.list_for_user(user_id).await?.iter().any(|c| {
@@ -406,7 +410,7 @@ pub async fn withdraw_consent(
     crate::sso_binding::refuse_current_if_bound()?;
     let withdrawn = state
         .storage
-        .dpdp_consents()
+        .privacy_consents()
         .withdraw(user_id, &purpose)
         .await?;
     if withdrawn.is_empty() {
@@ -449,7 +453,7 @@ pub async fn admin_list_notices(
     }
     let notices = state
         .storage
-        .dpdp_consents()
+        .privacy_consents()
         .list_notices(query.purpose.as_deref())
         .await?;
     Ok(Json(AdminNoticesResponse { notices }))
@@ -513,7 +517,7 @@ pub async fn admin_publish_notice(
 
     let notice = state
         .storage
-        .dpdp_consents()
+        .privacy_consents()
         .publish_notice(&NewNotice {
             purpose: req.purpose,
             version: req.version,
@@ -796,7 +800,7 @@ mod tests {
         assert_eq!(res.status, StatusCode::NOT_FOUND);
         assert!(!state
             .storage
-            .dpdp_consents()
+            .privacy_consents()
             .is_granted(user.id, &purpose)
             .await
             .unwrap());

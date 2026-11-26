@@ -1,5 +1,5 @@
 //! An access token names an email address only once the account proved it (audit 30 Oct 2026,
-//! "unverified email grants admin"): backendgo granted admin to a token whose `email` matched
+//! "unverified email grants admin"): the operator's backend granted admin to a token whose `email` matched
 //! `admin_staff`, and an account could hold any address unverified. The refresh grant at `/token`
 //! is the path every app takes.
 //!

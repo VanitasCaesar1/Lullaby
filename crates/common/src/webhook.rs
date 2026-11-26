@@ -1,4 +1,4 @@
-//! Webhooks v2 (docs/PLAN.md Phase 4 item 4, part B; docs/LOGTO_GAP.md section 1 row `hooks`).
+//! Webhooks v2 (`docs/src/advanced/webhooks.md`).
 //!
 //! - [`HookEvent`]: the closed event catalogue, with Logto-style wire names.
 //! - [`HookEvent::for_audit_key`]: the one mapping from an audit key to a hook event. Hooks are
@@ -74,7 +74,7 @@ pub enum HookEvent {
     MessageRateLimited,
     /// A security event the person or the organization's owners should hear about: an SSO link
     /// was added, a proof failed, a bound session was widened (enterprise SSO design §A.11).
-    /// `metadata.alert` names the kind. backendgo turns it into a push.
+    /// `metadata.alert` names the kind. A receiving backend can turn it into a push.
     #[serde(rename = "Security.Alert")]
     SecurityAlert,
 }
@@ -294,7 +294,7 @@ impl HookEvent {
     }
 }
 
-/// The audit keys an organization's own webhook may hear (`docs/designs/org-webhooks.md`,
+/// The audit keys an organization's own webhook may hear (`docs/src/advanced/webhooks.md`,
 /// "Review resolution" 1). Selection is by audit key, never by hook event: `Security.Alert`
 /// covers account and platform keys too, which an organization must never see.
 ///
@@ -973,8 +973,8 @@ mod tests {
         assert_eq!(HookEvent::for_audit_key("Token.Issued"), None);
     }
 
-    /// The Wave 6 alerts reach backendgo with no `include_pii` (design D16): the account's UUID in
-    /// `targets[0].id` must survive the scrub, because it is how backendgo finds whom to push, and
+    /// The Wave 6 alerts reach the operator's backend with no `include_pii` (design D16): the account's UUID in
+    /// `targets[0].id` must survive the scrub, because it is how the operator's backend finds whom to push, and
     /// nothing that could name a person, a place or a count may ride along.
     #[test]
     fn uuid_target_survives_scrub_with_include_pii_off() {

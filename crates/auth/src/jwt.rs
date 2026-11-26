@@ -73,7 +73,7 @@ pub struct LullabyClaims {
     pub authz_version: Option<i64>,
     /// The user's `public_metadata` object, set by an administrator and meant for apps to
     /// read. Never `private_metadata`. Absent when the user has none, or when it did not fit
-    /// the token (then `public_metadata_truncated` is set). See docs/USER_METADATA.md.
+    /// the token (then `public_metadata_truncated` is set). See docs/src/concepts/user-metadata.md.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub public_metadata: Option<serde_json::Value>,
     /// True when the user has public metadata that was left out to keep the token small.

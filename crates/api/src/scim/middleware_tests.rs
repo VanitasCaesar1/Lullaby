@@ -50,7 +50,7 @@ pub(super) async fn directory_in(state: &AppState) -> (Organization, ScimDirecto
         .create_directory_in(&mut tx, org.id, None)
         .await
         .unwrap();
-    let token = opaque("tscim_");
+    let token = opaque("lscim_");
     state
         .storage
         .scim()
@@ -158,7 +158,7 @@ async fn the_flag_off_answers_a_scim_shaped_404_for_everything_under_scim() {
         format!("/scim/v2/{id}/anything/at/all"),
         format!("/scim/v2/{id}"),
     ] {
-        let res = get(&app, &path, Some(&opaque("tscim_")), "10.9.9.9").await;
+        let res = get(&app, &path, Some(&opaque("lscim_")), "10.9.9.9").await;
         assert_scim_error(&res, StatusCode::NOT_FOUND);
         assert!(
             res.headers.get(header::WWW_AUTHENTICATE).is_none(),
@@ -194,7 +194,7 @@ async fn a_request_with_no_valid_directory_token_is_401_with_www_authenticate() 
     assert_eq!(lower.status, StatusCode::OK);
 
     // Revoke a token, and a token with the right shape that nobody holds.
-    let revoked = opaque("tscim_");
+    let revoked = opaque("lscim_");
     let mut tx = f.state.storage.begin().await.unwrap();
     let made = f
         .state
@@ -218,7 +218,7 @@ async fn a_request_with_no_valid_directory_token_is_401_with_www_authenticate() 
     tx.commit().await.unwrap();
 
     let ip = ip();
-    let unknown = opaque("tscim_");
+    let unknown = opaque("lscim_");
     for (label, token) in [
         ("no token", None),
         ("a Lullaby JWT", Some(jwt.as_str())),
@@ -254,7 +254,7 @@ async fn the_21st_failure_from_one_address_to_one_directory_is_429_before_any_da
     let path = format!("/scim/v2/{}/ServiceProviderConfig", f.dir.id);
     let (_o2, other_dir, other_token) = directory_in(&f.state).await;
     let prober = ip();
-    let bad = opaque("tscim_");
+    let bad = opaque("lscim_");
 
     for n in 1..=20 {
         let res = get(&f.app, &path, Some(&bad), &prober).await;
@@ -306,7 +306,7 @@ async fn a_cache_outage_refuses_with_503_and_counts_nothing_in_process() {
     let prober = ip();
     // More than the 20 a counter would allow: the answer never changes to a 401 or a 429.
     for _ in 0..30 {
-        let res = get(&app, &path, Some(&opaque("tscim_")), &prober).await;
+        let res = get(&app, &path, Some(&opaque("lscim_")), &prober).await;
         assert_scim_error(&res, StatusCode::SERVICE_UNAVAILABLE);
         assert!(res.headers.get(header::RETRY_AFTER).is_some());
     }
@@ -316,7 +316,7 @@ async fn a_cache_outage_refuses_with_503_and_counts_nothing_in_process() {
 async fn the_same_unknown_hash_twice_reads_the_database_once() {
     let Some(f) = fx().await else { return };
     let path = format!("/scim/v2/{}/ServiceProviderConfig", f.dir.id);
-    let (prober, bad) = (ip(), opaque("tscim_"));
+    let (prober, bad) = (ip(), opaque("lscim_"));
     assert_eq!(
         get(&f.app, &path, Some(&bad), &prober).await.status,
         StatusCode::UNAUTHORIZED

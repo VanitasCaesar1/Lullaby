@@ -42,7 +42,7 @@ pub struct Session {
     #[serde(default)]
     pub browser: Option<String>,
     // ── Geographic context (from IP) ──
-    /// Country name ("India", "United States")
+    /// Country name ("Germany", "United States")
     #[serde(default)]
     pub country: Option<String>,
     /// ISO 3166-1 alpha-2 country code ("IN", "US")

@@ -1,11 +1,11 @@
-//! Retention schedule and erasure jobs (Phase 5). Four routes under `/admin`,
+//! Retention schedule and erasure jobs. Four routes under `/admin`,
 //! all behind the admin middleware; none is public.
 //!
 //! - `GET  /admin/retention`: every policy (`data_class`, `retain_days`, `legal_basis`, `notes`,
 //!   `updated_at`, `updated_by`, `minimum_days`) and the one-year floor.
 //! - `PUT  /admin/retention/:class`: body `{retain_days, legal_basis?, notes?}`. 0 keeps the
-//!   class forever. `audit_log` and `login_history` cannot be set to 1..364 days (400): DPDP
-//!   Rules 2025 Rule 8(3). `legal_basis` and `notes` keep their stored value when omitted;
+//!   class forever. `audit_log` and `login_history` cannot be set to 1..364 days (400): the
+//!   built-in one-year floor for security logs. `legal_basis` and `notes` keep their stored value when omitted;
 //!   `legal_basis` is required for a class with no row. Audited as `Retention.Updated`.
 //! - `GET  /admin/erasure-jobs?status=pending|executed|cancelled&limit&offset`: jobs, newest
 //!   first, with the proof of an executed one.
@@ -50,7 +50,7 @@ const MAX_REASON_LEN: usize = 200;
 pub struct PolicyView {
     #[serde(flatten)]
     pub policy: RetentionPolicy,
-    /// The smallest non-zero value this class accepts (Rule 8(3)); `null` when there is none.
+    /// The smallest non-zero value this class accepts (the log floor); `null` when there is none.
     pub minimum_days: Option<u32>,
 }
 
@@ -811,10 +811,9 @@ pub(crate) mod tests {
         assert!(find("login_history")["retain_days"].as_i64().unwrap() >= 365);
         assert_eq!(find("audit_log")["minimum_days"], 365);
         assert!(find("temp_data")["minimum_days"].is_null());
-        assert_eq!(
-            find("inactive_accounts")["notes"],
-            "48-hour notice before erasure"
-        );
+        assert!(find("inactive_accounts")["notes"]
+            .as_str()
+            .is_some_and(|n| n.contains("48-hour notice")));
 
         // The guard: 364 is refused, nothing changes.
         let before = state

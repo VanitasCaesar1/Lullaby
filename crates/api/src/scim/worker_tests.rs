@@ -197,7 +197,7 @@ async fn an_exempt_person_and_an_admin_suspended_seat_are_skipped() {
     f.done().await;
 }
 
-/// Founder 2 Nov 2026: only owners are exempt. A manual admin and a holder of an administrative
+/// Decision: only owners are exempt. A manual admin and a holder of an administrative
 /// custom role are suspended once the directory no longer wants them.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_manual_admin_and_an_administrative_custom_role_holder_lose_the_seat_the_directory_withdraws(
@@ -651,7 +651,7 @@ async fn a_pending_link_person_whose_account_got_an_sso_link_here_is_settled_at_
 }
 
 /// Both emitters of a directory seat loss (the worker for a group, the request for one person's
-/// deactivation) send the same payload, except ids and times: backendgo reads one shape.
+/// deactivation) send the same payload, except ids and times: the operator's backend reads one shape.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_one_person_deactivation_sends_the_payload_the_worker_sends_for_a_group_seat_loss() {
     let Some(mut f) = setup().await else { return };
@@ -769,7 +769,7 @@ async fn a_former_owner_the_directory_deactivated_loses_the_seat_after_a_transfe
     f.done().await;
 }
 
-/// The same for a backendgo seat write that takes the `owner` row away from a co-owner.
+/// The same for a provisioning API seat write that takes the `owner` row away from a co-owner.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_co_owner_demoted_by_a_seat_write_is_recomputed() {
     let Some(f) = setup().await else { return };
@@ -961,7 +961,7 @@ async fn deactivated_rows(f: &Fx) -> usize {
 
 /// New-5: a person the directory deactivated while exempt is deactivated by the WORKER once they
 /// stop being exempt. It must do what the request path does (E6b): end the organization's
-/// sessions, suspend the account under Q1, record the directory's row, and tell backendgo once.
+/// sessions, suspend the account under Q1, record the directory's row, and tell the operator's backend once.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_worker_deactivates_a_former_owner_as_the_request_path_does() {
     let Some(mut f) = setup().await else { return };

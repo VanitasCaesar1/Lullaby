@@ -1,5 +1,5 @@
-//! Administrators managing users from the console (Wave 2, "Users, end to end"; plan in
-//! `docs/PARITY_PLAN.md`, metadata in `docs/USER_METADATA.md`).
+//! Administrators managing users from the console (metadata in
+//! `docs/src/concepts/user-metadata.md`).
 //!
 //! Every route here sits behind `admin_middleware` and answers `{"error": ...}` through
 //! [`ApiError`]. Every write is recorded as an audit event with the acting administrator as
@@ -299,7 +299,7 @@ fn clean_phone(raw: &str) -> Result<String, ApiError> {
     } else {
         Err(bad(
             "invalid_phone",
-            "Enter a phone number with its country code, such as +919876543210",
+            "Enter a phone number with its country code, such as +14155552671",
         ))
     }
 }
@@ -1013,7 +1013,7 @@ pub async fn send_verification(
 }
 
 /// POST /admin/users/:id/sign-in-link: mail the person the existing magic link, to their own
-/// verified address only (`docs/designs/sign-in-tokens.md`). The link is never shown to the
+/// verified address only (`docs/src/advanced/machine-clients.md`). The link is never shown to the
 /// administrator, so this grants no access to the account: it does what the public "email me a
 /// sign-in link" button does, for someone who asks support to press it. Support and up; a
 /// repair like the verification email, so no step-up.

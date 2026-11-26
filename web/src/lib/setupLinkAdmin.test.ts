@@ -87,6 +87,6 @@ describe('expiryChoices', () => {
 describe('setupLinkUrlHint', () => {
   it('says the link is in the mail and nowhere else', () => {
     expect(setupLinkUrlHint()).toMatch(/emailed/i)
-    expect(setupLinkUrlHint()).not.toContain('tsl_')
+    expect(setupLinkUrlHint()).not.toContain('lsl_')
   })
 })

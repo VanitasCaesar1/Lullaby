@@ -1,4 +1,4 @@
-//! Audit log v2 endpoints (`docs/LOGTO_GAP.md` section 1 row `logs`):
+//! Audit log v2 endpoints:
 //!
 //! - `GET /admin/audit/events`: filtered, keyset-paginated events (admin).
 //! - `GET /admin/audit/verify?from=&to=`: walk the hash chain and report the first break (admin).

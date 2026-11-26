@@ -14,7 +14,7 @@
 //! or without `grants_admin`; a role carrying any `ADMIN_SCOPES` scope needs `grants_admin`, and `grants_admin`
 //! allows exactly the template `admin` role. `ADMIN_SCOPES` now includes `org:credentials:write`, so
 //! a group mapped with `grants_admin` also lets its people create API keys and machine apps; that is
-//! accepted (admin means admin) and said in `docs/SCIM.md`.
+//! accepted (admin means admin) and said in `docs/src/advanced/scim.md`.
 //!
 //! A mapping is keyed by the group's external id, else its own id, and targets only this
 //! organization. A mapping change clears the dry run and queues every person in the group.

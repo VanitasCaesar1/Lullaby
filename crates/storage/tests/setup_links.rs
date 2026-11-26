@@ -547,7 +547,7 @@ async fn deleting_the_org_cascades() {
 async fn the_token_is_stored_only_as_a_hash() {
     let Some(env) = env().await else { return };
     let org = org(&env).await;
-    let token = format!("tsl_{}", Uuid::new_v4().simple());
+    let token = format!("lsl_{}", Uuid::new_v4().simple());
     // The store only ever sees the hash; it is what a lookup takes and nothing else finds it.
     let digest = format!("sha-{}", Uuid::new_v4().simple());
     let mut tx = env.storage.begin().await.unwrap();
@@ -569,7 +569,7 @@ async fn the_token_is_stored_only_as_a_hash() {
         .fetch_one(&env.raw)
         .await
         .unwrap();
-    assert!(!row.contains("tsl_"), "{row}");
+    assert!(!row.contains("lsl_"), "{row}");
     drop_org(&env, &org).await;
 }
 

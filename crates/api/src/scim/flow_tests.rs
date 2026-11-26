@@ -332,7 +332,7 @@ async fn a_recorded_okta_provisioning_and_push_groups_cycle() {
 /// by `SCIM_HARNESS_STOP` to exist (default: ten minutes). Run it with
 /// `cargo test -p lullaby-api --bin lullaby scim_harness_server -- --ignored --nocapture`.
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "starts a server and waits; run by hand for the conformance tools (docs/SCIM.md)"]
+#[ignore = "starts a server and waits; run by hand for the conformance tools (docs/src/advanced/scim.md)"]
 async fn scim_harness_server() {
     let Some(f) = fx().await else {
         panic!("a test database and a redis-server are needed");

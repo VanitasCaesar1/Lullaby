@@ -1,6 +1,6 @@
 //! DB-backed tests for the people who STOP being owners (SCIM, 3 Nov 2026): the directory skips an
 //! owner, so a person who leaves that class must be recomputed, or an inactive former owner keeps
-//! the seat. A transfer of ownership and a backendgo seat write that drops the `owner` row queue the
+//! the seat. A transfer of ownership and a provisioning API seat write that drops the `owner` row queue the
 //! account's directory rows in the same transaction.
 //!
 //! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
@@ -261,7 +261,7 @@ async fn a_seat_write_that_drops_an_owner_row_queues_the_person_and_one_that_doe
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn backendgo_cannot_make_a_co_owner_while_the_directory_decides_seats() {
+async fn the_provisioning_api_cannot_make_a_co_owner_while_the_directory_decides_seats() {
     let Some(env) = env().await else { return };
     let w = world(&env, DirectoryState::Observing).await;
     let dir = env.storage.directory();

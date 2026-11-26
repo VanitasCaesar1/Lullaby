@@ -106,7 +106,7 @@ pub enum UserRole {
     User,
     /// Console role `read_only`: aggregates and configuration, no person-level data.
     ReadOnly,
-    /// Console role `support` (labelled "Console support"; not the backendgo platform role).
+    /// Console role `support` (labelled "Console support"; not the platform (global) role).
     Support,
     Admin,
     /// The console Owner. Stored as `super_admin`.

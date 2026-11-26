@@ -1,9 +1,9 @@
-//! Signing keys in the database, Wave 4 commit K1 (`docs/designs/tokens-developers-wave4.md`,
+//! Signing keys in the database, Wave 4 commit K1 (`docs/src/guides/developer-guide.md`,
 //! Item 1).
 //!
 //! The ‡ tests are characterization tests: they pin what the service does today with the key it
 //! boots with, so replacing the hand-written decoders and moving the key into a table cannot
-//! change its `kid` (backendgo and example-chat cache the JWKS by `kid`). They go through
+//! change its `kid` (verifiers cache the JWKS by `kid`). They go through
 //! surfaces that exist before and after the commit: the committed fixture PEM and
 //! `RsaKeyPair::from_pem`.
 
@@ -82,7 +82,7 @@ async fn jwks_kid_is_unchanged_after_import() {
     db.wipe().await;
 }
 
-/// ‡ The same key as base64 of the PEM (what Dokploy env vars carry), wrapped at 76 columns,
+/// ‡ The same key as base64 of the PEM (what some hosting platforms' env vars carry), wrapped at 76 columns,
 /// unwrapped, padded, unpadded, with a trailing newline and with CRLF line ends, gives the same
 /// `kid`.
 #[test]
@@ -104,7 +104,7 @@ fn wrapped_base64_pem_gives_same_kid() {
         let key = RsaKeyPair::from_pem(v).unwrap_or_else(|e| panic!("variant {i}: {e}"));
         assert_eq!(key.kid, SEED_KID, "variant {i}");
     }
-    // Raw PEM with the NUL bytes Dokploy injects into multiline variables.
+    // Raw PEM with the NUL bytes some hosting platforms inject into multiline variables.
     let nul = SEED_PEM.replace('\n', "\0\n");
     assert_eq!(RsaKeyPair::from_pem(&nul).unwrap().kid, SEED_KID);
 }

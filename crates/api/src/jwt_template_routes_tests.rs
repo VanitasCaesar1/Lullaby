@@ -1,4 +1,4 @@
-//! The JWT template console routes, Wave 4 commit T3 (`docs/designs/tokens-developers-wave4.md`,
+//! The JWT template console routes, Wave 4 commit T3 (`docs/src/guides/developer-guide.md`,
 //! Item 2, "Routes"): `GET|PUT|DELETE /admin/clients/:client_id/jwt-template` and
 //! `POST .../jwt-template/preview`.
 //!

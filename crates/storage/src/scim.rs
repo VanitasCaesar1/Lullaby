@@ -1,11 +1,11 @@
 //! SCIM directories, tokens, directory users, groups, members, the recompute queue and request
 //! errors (enterprise SSO phase E, E1a).
 //!
-//! The name `DirectoryStore` already belongs to backendgo's seat API (`directory.rs`); this store
+//! The name `DirectoryStore` already belongs to the provisioning API (`directory.rs`); this store
 //! is the SCIM one. "The directory" in comments here means the SCIM directory.
 //!
 //! Every write that must share a transaction with a step-up spend or an audit row takes the
-//! caller's connection (`*_in`). A token is stored only as the SHA-256 hex of the `tscim_` secret.
+//! caller's connection (`*_in`). A token is stored only as the SHA-256 hex of the `lscim_` secret.
 
 use chrono::{DateTime, Utc};
 use lullaby_common::Error;
@@ -479,7 +479,7 @@ pub enum GroupWriteError {
 /// The one exemption predicate, as a SQL boolean expression: `user` owns the organization
 /// (`organizations.owner_id`) or holds an `owner` role row in it. Every site that decides whether
 /// the directory may touch a seat (`is_exempt`, the dry run, the unknown-seat list) builds on this
-/// and nothing else, so they cannot disagree. Founder 2 Nov 2026: owners only, as Slack and Okta
+/// and nothing else, so they cannot disagree. Owners only, as Slack and Okta
 /// do. An `admin` row (`manual` or `idp`) and a custom role with an administrative scope are not
 /// exempt. `org` and `user` are SQL expressions of type uuid, never request input.
 /// Whether the directory person `su` sits in a live group that a mapping of organization `$1`
@@ -516,7 +516,7 @@ pub(crate) async fn is_exempt_in(
 // Where a person STOPS being exempt (the `owner` role row dropped by any writer, `owner_id`
 // changed) the recompute worker must look at them again. That is a trigger
 // (`scim_enqueue_account`), not a call in each writer: the console's role editor, the SSO role
-// change, a backendgo seat write and a transfer of ownership all pass through those two places.
+// change, a provisioning API seat write and a transfer of ownership all pass through those two places.
 
 /// Whether the organization's directory decides seats now, or will when it resumes: `authoritative`,
 /// or `paused` from `authoritative`.
@@ -1118,7 +1118,7 @@ impl ScimStore {
     /// Whether a person is exempt from the directory in this organization: they own it
     /// (`owner_id`) or hold an `owner` role row, and nobody else. An `admin` row of either
     /// provenance and a custom role with an administrative scope leave the seat in the
-    /// directory's hands. Founder 2 Nov 2026: owners only, as Slack and Okta do. Read from the
+    /// directory's hands. Owners only, as Slack and Okta do. Read from the
     /// role rows alone (the legacy `role` text is not consulted). The dry run uses the same
     /// predicate ([`exempt_sql`]).
     pub async fn is_exempt(&self, organization_id: Uuid, user_id: Uuid) -> Result<bool, Error> {

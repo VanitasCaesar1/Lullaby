@@ -1,4 +1,4 @@
-//! DB-backed tests for the DPDP consent and rights-request stores
+//! DB-backed tests for the privacy consent and rights-request stores
 //! (`crates/storage/src/{consents,rights_requests}.rs`).
 //!
 //! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
@@ -120,7 +120,7 @@ async fn seeded_notices_exist_for_account_and_marketing_only() {
     let Some((storage, pool)) = setup().await else {
         return;
     };
-    let consents = storage.dpdp_consents();
+    let consents = storage.privacy_consents();
     for purpose in ["account", "marketing"] {
         let n = consents
             .current_notice(purpose, "en")
@@ -160,7 +160,7 @@ async fn current_notice_resolves_by_language_with_english_fallback() {
     let Some((storage, pool)) = setup().await else {
         return;
     };
-    let consents = storage.dpdp_consents();
+    let consents = storage.privacy_consents();
     let purpose = unique_purpose();
     let cleanup = Cleanup {
         purposes: vec![purpose.clone()],
@@ -192,7 +192,7 @@ async fn current_notice_resolves_by_language_with_english_fallback() {
     assert_eq!(hi1.version, 1);
 
     let got = |lang: &'static str| {
-        let consents = storage.dpdp_consents();
+        let consents = storage.privacy_consents();
         let purpose = purpose.clone();
         async move { consents.current_notice(&purpose, lang).await.unwrap() }
     };
@@ -267,7 +267,7 @@ async fn grant_then_withdraw_then_is_granted_false() {
     let Some((storage, pool)) = setup().await else {
         return;
     };
-    let consents = storage.dpdp_consents();
+    let consents = storage.privacy_consents();
     let mut cleanup = Cleanup::default();
     let purpose = unique_purpose();
     cleanup.purposes.push(purpose.clone());
@@ -356,7 +356,7 @@ async fn grant_refuses_unknown_user_and_notices_that_are_not_current() {
     let Some((storage, pool)) = setup().await else {
         return;
     };
-    let consents = storage.dpdp_consents();
+    let consents = storage.privacy_consents();
     let mut cleanup = Cleanup::default();
     let purpose = unique_purpose();
     cleanup.purposes.push(purpose.clone());
@@ -414,7 +414,7 @@ async fn minor_without_guardian_is_refused_and_guardian_is_recorded() {
     let Some((storage, pool)) = setup().await else {
         return;
     };
-    let consents = storage.dpdp_consents();
+    let consents = storage.privacy_consents();
     let mut cleanup = Cleanup::default();
     let purpose = unique_purpose();
     cleanup.purposes.push(purpose.clone());
@@ -485,7 +485,7 @@ async fn concurrent_grants_of_one_notice_make_one_row() {
     cleanup.purposes.push(purpose.clone());
     let user = make_user(&storage, &mut cleanup).await;
     let n1 = storage
-        .dpdp_consents()
+        .privacy_consents()
         .publish_notice(&notice(&purpose, "en", None))
         .await
         .unwrap();
@@ -499,7 +499,7 @@ async fn concurrent_grants_of_one_notice_make_one_row() {
         let new = consent_to(&user, &purpose, n1.id);
         tasks.push(tokio::spawn(async move {
             barrier.wait().await;
-            storage.dpdp_consents().grant(&new).await.unwrap()
+            storage.privacy_consents().grant(&new).await.unwrap()
         }));
     }
     let mut granted = 0;
@@ -510,7 +510,7 @@ async fn concurrent_grants_of_one_notice_make_one_row() {
     }
     assert_eq!(granted, 1, "exactly one grant wins");
     let n = storage
-        .dpdp_consents()
+        .privacy_consents()
         .list_for_user(user.id)
         .await
         .unwrap()
@@ -543,7 +543,7 @@ async fn rights_request_is_due_in_ninety_days() {
         .unwrap();
     assert_eq!(r.status, RightsStatus::Received);
     assert_eq!(r.kind, RightsKind::Grievance);
-    assert_eq!(r.due_at - r.received_at, Duration::days(90));
+    assert_eq!(r.due_at - r.received_at, Duration::days(30));
     assert!((chrono::Utc::now() - r.received_at).num_seconds().abs() < 60);
     assert_eq!(r.details["note"], "please");
     assert!(r.fulfilled_at.is_none() && r.handled_by.is_none() && r.response.is_none());
@@ -771,7 +771,7 @@ async fn consent_rows_survive_a_user_delete() {
     let Some((storage, pool)) = setup().await else {
         return;
     };
-    let consents = storage.dpdp_consents();
+    let consents = storage.privacy_consents();
     let mut cleanup = Cleanup::default();
     let purpose = unique_purpose();
     cleanup.purposes.push(purpose.clone());

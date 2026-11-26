@@ -1,5 +1,5 @@
 //! The 72-hour hold on removing second factors after a recovery that proved no backup code
-//! (review N2, 3 Nov 2026; design `docs/designs/step-up-enforcement.md`, "Round 3").
+//! (review N2, 3 Nov 2026; design `docs/src/concepts/step-up.md`, "Round 3").
 //!
 //! A recovery ([`super::recovery_ladder`]) that proves a code to the phone and a code to the inbox
 //! (what a SIM swap plus a mailbox takeover gives) must not strip the owner's passkeys, app and

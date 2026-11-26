@@ -42,7 +42,7 @@ pub const ROLES_CHANGED: &str = "directory_roles_changed";
 
 /// The one `Organization.Membership.Updated` shape of a directory seat change, for the recompute
 /// worker (a group-driven change) and the request that deactivates or reactivates one person.
-/// backendgo reads exactly this: the actor is the directory, `targets[0]` is the account, and
+/// the operator's backend reads exactly this: the actor is the directory, `targets[0]` is the account, and
 /// `metadata.change` says what happened.
 pub fn seat_event(
     directory_id: uuid::Uuid,

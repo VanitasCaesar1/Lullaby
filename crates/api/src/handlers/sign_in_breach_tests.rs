@@ -1,4 +1,4 @@
-//! A correct password that is in a known breach, at sign-in (Wave 6, row 6.13; founder Q2).
+//! A correct password that is in a known breach, at sign-in (Wave 6, row 6.13).
 //!
 //! HIBP is a local stub of its range API (`breach_tests::start_stub`, a test double of an external
 //! HTTP service, not a production stub). These need a database and a real Redis (the `/login/mfa`

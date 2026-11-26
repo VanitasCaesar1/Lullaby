@@ -3258,7 +3258,7 @@ async fn insert_organization(
 }
 
 /// The tail of every insert into `organization_member_roles` that a person wrote (the console,
-/// an invitation, backendgo, an ownership transfer). A role row has one provenance: a `manual`
+/// an invitation, the operator's backend, an ownership transfer). A role row has one provenance: a `manual`
 /// write upgrades an `idp` row to `manual` and touches nothing else, so a write that changes
 /// nothing fires no `authz_outbox` trigger (the trigger fires on any `UPDATE`).
 pub(crate) const MANUAL_ROLE_CONFLICT: &str = "ON CONFLICT (organization_id, user_id, role_id) \

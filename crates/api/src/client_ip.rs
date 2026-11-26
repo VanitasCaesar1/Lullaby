@@ -29,7 +29,7 @@
 //! Beside it goes `x-lullaby-client-ip-source`, how much the address says about a person
 //! ([`IpSource`]). An address that names a server (a BFF on the internal network, a BFF with its
 //! key and no end-user address, a chain of our own proxies) must not become a protection counter
-//! key: every user of that server would share it (`docs/designs/protection-wave6.md`, D17).
+//! key: every user of that server would share it (`docs/src/advanced/protection.md`, D17).
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
@@ -78,7 +78,7 @@ const CLOUDFLARE_RANGES: &[&str] = &[
     "2c0f:f248::/32",
 ];
 
-/// Loopback and private ranges: the Docker networks the Dokploy proxy and the
+/// Loopback and private ranges: the Docker networks a reverse proxy and the
 /// BFF containers sit on. `TRUSTED_PROXY_CIDRS` replaces the list.
 const DEFAULT_TRUSTED: &[&str] = &[
     "127.0.0.0/8",
@@ -193,7 +193,7 @@ impl ClientIpPolicy {
         if trusted.as_deref().map(str::trim).unwrap_or("").is_empty() {
             tracing::warn!(
                 "TRUSTED_PROXY_CIDRS is unset: every private address is trusted as a proxy. \
-                 Set it to the Dokploy proxy network."
+                 Set it to the reverse proxy's network."
             );
         }
         let cloudflare = std::env::var("CLOUDFLARE_IP_RANGES").ok();
@@ -403,7 +403,7 @@ mod tests {
 
     #[test]
     fn cloudflare_through_the_proxy_uses_cf_connecting_ip() {
-        // Cloudflare edge -> Dokploy proxy (172.18.0.2) -> Lullaby.
+        // Cloudflare edge -> reverse proxy (172.18.0.2) -> Lullaby.
         let h = headers(&[
             ("x-forwarded-for", "104.23.1.9"),
             ("cf-connecting-ip", "49.36.10.20"),

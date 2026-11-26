@@ -201,10 +201,9 @@ impl MergeStore {
         Ok(done.rows_affected() > 0)
     }
 
-    /// Enqueue a row in account_merge_outbox for backendgo's chat-stream
-    /// service to process. backendgo polls the table every 30s and fans
-    /// the merge out to every Stream pair channel the donor was a member
-    /// of (member swap on Stream + DB row remap).
+    /// Enqueue a row in account_merge_outbox for a downstream service to process: a consumer
+    /// polls the table and moves whatever it keeps for the donor (memberships, references) to
+    /// the survivor.
     ///
     /// Idempotent on (merge_id) — `ON CONFLICT DO NOTHING` is safe for
     /// retries from the merge handler. Failure to enqueue is treated as

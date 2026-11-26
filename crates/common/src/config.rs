@@ -146,6 +146,9 @@ pub struct Config {
     pub cors: CorsConfig,
     #[serde(default)]
     pub retention: RetentionConfig,
+    /// The reporting clocks of the incident register (`[incidents]`).
+    #[serde(default)]
+    pub incidents: IncidentsConfig,
     #[serde(default)]
     pub ldap: Option<LdapConfigEmbed>,
     #[serde(default)]
@@ -209,20 +212,20 @@ impl DeploymentName {
     }
 }
 
-/// Deployment identity: a property of the process and of Dokploy, like `JWT_ISSUER`, so it is
+/// Deployment identity: a property of the process, like `JWT_ISSUER`, so it is
 /// read from the environment and never stored in the database.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DeploymentConfig {
     /// `DEPLOYMENT_NAME`. `None` when unset or not one of the two names (a loopback run, the
-    /// tests); the public-bind check in `Config::validate_for_production` refuses both on a
+    /// tests); the public-bind check in `Config::validate_for_production` refuses that on a
     /// public bind.
     pub name: Option<DeploymentName>,
-    /// `PEER_CONSOLE_URL`: the other deployment's console, an HTTPS URL. `None` when unset or
-    /// not a valid one.
+    /// `PEER_CONSOLE_URL`: the other deployment's console, an HTTPS URL (optional: an
+    /// operator may run one deployment). `None` when unset or not a valid one.
     pub peer_console_url: Option<String>,
     /// `SIGNING_KEY_REVOKE_ENABLED=1` (or `true`): lets a signing-key revoke run on production
-    /// (design D19). A verifier that never drops a key (backendgo until its fix ships) would keep
-    /// trusting a revoked one, so production refuses a revoke until the founder sets this. Read
+    /// (design D19). A verifier that never drops a key (one that caches the JWKS forever) would keep
+    /// trusting a revoked one, so production refuses a revoke until the operator sets this. Read
     /// only by the revoke route: it changes nothing at boot, and a development process needs no
     /// flag.
     pub signing_key_revoke_enabled: bool,
@@ -601,7 +604,7 @@ pub struct SecurityConfig {
     /// Admin routes refuse an administrator who has no second factor (a TOTP app or a
     /// passkey): `403 {"error":"admin_mfa_required"}`. The account and enrolment routes stay
     /// open, so such an administrator enrols a factor and the console works at once. Env
-    /// `ADMIN_MFA_REQUIRED=false` is the emergency switch (see docs/ADMIN_CONSOLE_SECURITY.md).
+    /// `ADMIN_MFA_REQUIRED=false` is the emergency switch (see docs/src/advanced/admin-console.md).
     #[serde(default = "default_true")]
     pub admin_mfa_required: bool,
     /// `POST /register` creates test accounts (email + password, no code, `.invalid` addresses
@@ -617,10 +620,10 @@ pub struct SecurityConfig {
     /// The launch gate of enterprise SSO (design §A, T5): organization SSO signs people in only
     /// when this is true. Off, `/sso/:slug/login`, `POST /sso/:slug/start`, the SAML ACS and the
     /// OIDC callback answer `sso_unavailable`. Env `ENTERPRISE_SSO_ENABLED`; the default is
-    /// **false** (production), so DEV and local development set it to `true`. The founder turns
-    /// it on in production only after backendgo authorizes org actions from the token's
-    /// tenants, refuses a token whose `lullaby.sso_org` names another org, and refuses an
-    /// org-scoped step-up proof whose `sso_org_id` is another org.
+    /// **false**, so development sets it to `true`. Turn it on in production once the apps that
+    /// trust Lullaby's tokens authorize organization actions from the token's tenants, refuse a
+    /// token whose `lullaby.sso_org` names another org, and refuse an org-scoped step-up proof
+    /// whose `sso_org_id` is another org.
     #[serde(default)]
     pub enterprise_sso_enabled: bool,
     /// The launch gate of SCIM directory sync (phase E, QE1). Off, every `/scim/v2/*` path
@@ -699,7 +702,7 @@ fn turnstile_secret(env: &dyn Fn(&str) -> Option<String>) -> Option<String> {
 }
 
 /// Env var holding the key that keys the protection counters (HMAC-SHA-256 of an address, a
-/// device or an identifier; `docs/designs/protection-wave6.md`, D15).
+/// device or an identifier; `docs/src/advanced/protection.md`, D15).
 pub const PROTECTION_KEY_ENV: &str = "PROTECTION_KEY";
 
 /// The shortest `PROTECTION_KEY` accepted, in bytes. `openssl rand -hex 32` gives 64.
@@ -821,7 +824,7 @@ impl Config {
     /// Branding, SMS, email and step-up settings that refuse boot on any deployment: an enabled
     /// provider without its credentials, an unknown provider, a product name an authenticator
     /// cannot show, the development `log` providers on the production deployment, and a malformed
-    /// `[step_up] app_purposes`.
+    /// `[step_up] app_purposes`, and `[incidents]` clocks out of range.
     pub fn messaging_problems(&self) -> Vec<String> {
         let production = self.deployment.is_production();
         let mut problems = Vec::new();
@@ -831,6 +834,7 @@ impl Config {
         problems.extend(self.sms.problems(production));
         problems.extend(self.email.problems(production));
         problems.extend(self.step_up.problems());
+        problems.extend(self.incidents.problems());
         problems
     }
 
@@ -937,16 +941,19 @@ impl Config {
             .is_none()
         {
             problems.push(
-                "DEPLOYMENT_NAME is not set to `development` or `production` (set it in the app's \
-                 environment: `production` on auth.example.com, `development` on \
-                 devauth.example.com)"
+                "DEPLOYMENT_NAME is not set to `development` or `production` (set it in the \
+                 server's environment)"
                     .to_string(),
             );
         }
-        if !env("PEER_CONSOLE_URL").is_some_and(|v| is_https_url(v.trim())) {
+        // The peer is optional (an operator may run one deployment); when set it must be https.
+        if env("PEER_CONSOLE_URL")
+            .filter(|v| !v.trim().is_empty())
+            .is_some_and(|v| !is_https_url(v.trim()))
+        {
             problems.push(
-                "PEER_CONSOLE_URL is not set to an https URL (the other deployment's console, \
-                 e.g. https://devauth.example.com on production)"
+                "PEER_CONSOLE_URL is set but is not an https URL (the other deployment's console, \
+                 e.g. https://auth-dev.example.com on production; leave it unset if you run one)"
                     .to_string(),
             );
         }
@@ -1116,6 +1123,59 @@ impl CorsConfig {
 
 fn default_cors_max_age() -> u64 {
     3600
+}
+
+/// `[incidents]`: the two reporting clocks the incident register shows for every incident,
+/// counted from `detected_at`. Set them to the deadlines that apply to you; the defaults follow
+/// common rules (24 hours: an early warning to the national security authority, as under NIS2;
+/// 72 hours: a personal-data breach to the data-protection regulator, as under the GDPR).
+#[derive(Debug, Clone, Deserialize)]
+pub struct IncidentsConfig {
+    /// Hours from detection to the report to the security authority (1 to 720).
+    #[serde(default = "default_authority_report_hours")]
+    pub authority_report_hours: u32,
+    /// Hours from detection to the report to the data-protection regulator (1 to 720).
+    #[serde(default = "default_regulator_report_hours")]
+    pub regulator_report_hours: u32,
+}
+
+fn default_authority_report_hours() -> u32 {
+    24
+}
+
+fn default_regulator_report_hours() -> u32 {
+    72
+}
+
+impl Default for IncidentsConfig {
+    fn default() -> Self {
+        Self {
+            authority_report_hours: default_authority_report_hours(),
+            regulator_report_hours: default_regulator_report_hours(),
+        }
+    }
+}
+
+impl IncidentsConfig {
+    /// Problems with the values, for the boot check.
+    pub fn problems(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        for (name, hours) in [
+            (
+                "incidents.authority_report_hours",
+                self.authority_report_hours,
+            ),
+            (
+                "incidents.regulator_report_hours",
+                self.regulator_report_hours,
+            ),
+        ] {
+            if !(1..=720).contains(&hours) {
+                out.push(format!("{name} must be between 1 and 720"));
+            }
+        }
+        out
+    }
 }
 
 /// Data retention configuration — how long to keep various data types
@@ -1295,6 +1355,23 @@ lockout_duration_secs = 900
         let text = std::fs::read_to_string(path).expect("config.toml");
         let c: Config = toml::from_str(&text).expect("config.toml parses");
         assert!(c.clients.is_empty());
+        // The example offers no provider it has no credentials for, and its clocks are valid.
+        assert!(!c.social.google.enabled && !c.social.apple.enabled);
+        assert!(c.ldap.is_none());
+        assert!(c.incidents.problems().is_empty());
+    }
+
+    #[test]
+    fn incident_clocks_default_and_refuse_out_of_range_values() {
+        let c: Config = toml::from_str(BASE).expect("base config parses");
+        assert_eq!(c.incidents.authority_report_hours, 24);
+        assert_eq!(c.incidents.regulator_report_hours, 72);
+        let bad: Config = toml::from_str(&format!(
+            "{BASE}\n[incidents]\nauthority_report_hours = 0\nregulator_report_hours = 721\n"
+        ))
+        .expect("parses");
+        assert_eq!(bad.incidents.problems().len(), 2);
+        assert_eq!(bad.messaging_problems().len(), 2);
     }
 
     fn prod_config() -> Config {
@@ -1509,9 +1586,9 @@ lockout_duration_secs = 900
         assert_eq!(c.validate_with_env("127.0.0.1", &none), Ok(()));
         let allowed = |k: &str| (k == "LULLABY_ALLOW_INSECURE").then(|| "1".to_string());
         assert_eq!(c.validate_with_env("0.0.0.0", &allowed), Ok(()));
-        // Four are missing in `allowed`: SECRETS_MASTER_KEYS, PROTECTION_KEY, DEPLOYMENT_NAME and
-        // PEER_CONSOLE_URL.
-        assert_eq!(c.problems_with_env("0.0.0.0", &allowed).len(), 4);
+        // Three are missing in `allowed`: SECRETS_MASTER_KEYS, PROTECTION_KEY and DEPLOYMENT_NAME
+        // (PEER_CONSOLE_URL is optional).
+        assert_eq!(c.problems_with_env("0.0.0.0", &allowed).len(), 3);
     }
 
     #[test]
@@ -1573,9 +1650,10 @@ lockout_duration_secs = 900
     }
 
     #[test]
-    fn public_bind_needs_deployment_name_and_https_peer() {
+    fn public_bind_needs_deployment_name_and_an_https_peer_when_one_is_set() {
         let c = prod_config();
-        // Neither set: both are reported, with the fix named, and the boot is refused.
+        // Neither set: the name is reported, with the fix named, and the boot is refused. The peer
+        // is optional (one deployment is enough).
         let neither = env_with_deployment(&[]);
         let problems = c.problems_with_env("0.0.0.0", &neither);
         assert!(
@@ -1583,9 +1661,13 @@ lockout_duration_secs = 900
             "{problems:?}"
         );
         assert!(
-            problems.iter().any(|p| p.contains("PEER_CONSOLE_URL")),
+            !problems.iter().any(|p| p.contains("PEER_CONSOLE_URL")),
             "{problems:?}"
         );
+        for name in ["development", "production"] {
+            let alone = env_with_deployment(&[("DEPLOYMENT_NAME", name)]);
+            assert_eq!(c.validate_with_env("0.0.0.0", &alone), Ok(()), "{name}");
+        }
         let err = c.validate_with_env("0.0.0.0", &neither).unwrap_err();
         assert!(err.contains("DEPLOYMENT_NAME"), "{err}");
         // A name that is neither `development` nor `production` is refused; blank is unset.
@@ -1604,7 +1686,7 @@ lockout_duration_secs = 900
                 "{problems:?}"
             );
         }
-        // The peer must be an https URL with a host and no credentials.
+        // A peer that is set must be an https URL with a host and no credentials.
         for bad in [
             "http://devauth.example.com",
             "devauth.example.com",
@@ -1612,7 +1694,6 @@ lockout_duration_secs = 900
             "https://user:pw@devauth.example.com",
             "https://dev auth.example.com",
             "ftp://devauth.example.com",
-            "",
         ] {
             let env = env_with_deployment(&[
                 ("DEPLOYMENT_NAME", "production"),

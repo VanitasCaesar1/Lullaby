@@ -115,6 +115,7 @@ pub fn test_config() -> Config {
         step_up: Default::default(),
         openfga: None,
         domain_verification: Default::default(),
+        incidents: Default::default(),
         deployment: Default::default(),
     }
 }

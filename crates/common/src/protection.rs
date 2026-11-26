@@ -1,4 +1,4 @@
-//! Wave 6 protection: the thresholds and the one pure decision (`docs/designs/protection-wave6.md`,
+//! Wave 6 protection: the thresholds and the one pure decision (`docs/src/advanced/protection.md`,
 //! Item 3, D9, D13).
 //!
 //! No crypto, no I/O, no clock: counters come in as numbers and a [`Decision`] comes out, so the
@@ -38,7 +38,7 @@ pub const S5_FLOOR: u64 = 100;
 pub const SPIKE_MULTIPLE: u64 = 5;
 /// S7 (SMS budget) never alerts below this many sends in an hour.
 pub const SMS_ALERT_FLOOR: u64 = 500;
-/// S7 hard ceiling per hour (Q6: a first guess; the founder replaces it with about three times the
+/// S7 hard ceiling per hour (Q6: a first guess; replace it with about three times the
 /// real hourly peak).
 pub const SMS_HARD_CEILING: u64 = 2000;
 

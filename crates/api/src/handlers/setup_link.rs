@@ -186,7 +186,7 @@ pub async fn issue_setup_link(
     count_issue(&state, "org", org_id, ISSUES_PER_ORG_PER_DAY).await?;
     count_issue(&state, "user", user_id, ISSUES_PER_USER_PER_DAY).await?;
 
-    let token = super::coded_error::opaque("tsl_");
+    let token = super::coded_error::opaque("lsl_");
     let hash = JwtService::hash_refresh_token(&token);
     let power = match member {
         MemberActor::User(_) => IssuedByPower::Owner,

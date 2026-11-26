@@ -1,4 +1,4 @@
-//! The console team roles on the server (`docs/designs/console-team-roles-and-custom-roles.md`,
+//! The console team roles on the server (`docs/src/advanced/admin-console.md`,
 //! Part A): the wire strings, the role matrix over every console route, the target rules and the
 //! audit rows of the person-level reads.
 //!

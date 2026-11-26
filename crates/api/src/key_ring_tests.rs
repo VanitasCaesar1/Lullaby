@@ -1,4 +1,4 @@
-//! The key ring, Wave 4 commit K2 (`docs/designs/tokens-developers-wave4.md`, Item 1: "Key ring",
+//! The key ring, Wave 4 commit K2 (`docs/src/guides/developer-guide.md`, Item 1: "Key ring",
 //! "Cross-instance refresh", "Verify", "Unknown-`kid` retry", "No usable signer").
 //!
 //! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`. The `signing_keys`

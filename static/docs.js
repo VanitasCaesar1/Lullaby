@@ -417,12 +417,12 @@ Lullaby → Your App:   { access_token, id_token, refresh_token }</pre>
       <p><span class="method method-post">POST</span> <code>/phone/otp/request</code> — Send OTP via SMS</p>
       <div class="code-block">
         <div class="code-block-header"><span class="code-block-lang">json</span></div>
-        <pre>{ "phone": "+919876543210" }</pre>
+        <pre>{ "phone": "+14155552671" }</pre>
       </div>
       <p><span class="method method-post">POST</span> <code>/phone/otp/verify</code> — Verify OTP and get tokens</p>
       <div class="code-block">
         <div class="code-block-header"><span class="code-block-lang">json</span></div>
-        <pre>{ "phone": "+919876543210", "code": "123456" }</pre>
+        <pre>{ "phone": "+14155552671", "code": "123456" }</pre>
       </div>
 
       <h2>Logout</h2>
@@ -507,7 +507,7 @@ Lullaby → Your App:   { access_token, id_token, refresh_token }</pre>
   "email": "jane@example.com",
   "email_verified": true,
   "name": "Jane Doe",
-  "phone": "+919876543210",
+  "phone": "+14155552671",
   "role": "user",
   "created_at": "2025-01-15T10:30:00Z",
   "totp_enabled": true,

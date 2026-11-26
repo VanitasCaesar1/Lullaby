@@ -11,7 +11,7 @@ import { useConfirm } from './_parts/ConfirmDialog'
 
 /**
  * Nothing on the server accepts a personal API key as a credential yet (no middleware reads
- * them; real keys are Wave 4 of docs/PARITY_PLAN.md). Creating one would hand out a secret that
+ * them; organization API keys are the real ones). Creating one would hand out a secret that
  * opens nothing, so the control is off. Existing keys can still be listed and revoked.
  */
 const KEYS_AUTHENTICATE = false

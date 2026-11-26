@@ -1133,7 +1133,7 @@ mod tests {
         // One factor is not a second factor, whatever marker comes with it.
         assert!(!has_second_factor(&amr(&["backup"])));
         assert!(!has_second_factor(&amr(&["passkey", "mfa"])));
-        // A user-verified passkey is a second factor on its own (founder, 6 Nov 2026), so an
+        // A user-verified passkey is a second factor on its own (product decision), so an
         // organization that requires MFA accepts it; `uv` alone or beside a code is no factor.
         assert!(has_second_factor(&amr(&["passkey", "uv", "mfa"])));
         assert!(!has_second_factor(&amr(&["uv", "mfa"])));

@@ -59,7 +59,7 @@ fn service_provider_config(state: &AppState, directory_id: Uuid) -> Value {
         authentication_schemes: vec![AuthenticationScheme {
             name: "Directory token".to_string(),
             r#type: Some("oauthbearertoken".to_string()),
-            description: "A directory token (tscim_...) sent as Authorization: Bearer.".to_string(),
+            description: "A directory token (lscim_...) sent as Authorization: Bearer.".to_string(),
             spec_uri: Some("https://www.rfc-editor.org/info/rfc6750".to_string()),
             documentation_uri: None,
             primary: Some(true),

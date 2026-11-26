@@ -243,8 +243,8 @@ pub async fn impersonate_user(
     }
 
     // Only an Owner (`users.role = super_admin`) may impersonate. The console role is the only
-    // source: a `user_global_roles` row of `admin` or `super_admin` is backendgo platform power
-    // and never grants a console right (founder decision, 28 Oct 2026).
+    // source: a `user_global_roles` row of `admin` or `super_admin` is platform (global) power
+    // and never grants a console right (product decision).
     let admin_user = state
         .storage
         .users()
@@ -900,8 +900,8 @@ pub(crate) mod tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn a_global_admin_role_does_not_let_a_console_admin_impersonate() {
-        // DB-backed. A backendgo platform role in `user_global_roles` is not a console right:
-        // only `users.role = super_admin` (Owner) impersonates (founder decision, 28 Oct 2026).
+        // DB-backed. A platform (global) role in `user_global_roles` is not a console right:
+        // only `users.role = super_admin` (Owner) impersonates (product decision).
         if test_database_url().is_none() {
             return;
         }

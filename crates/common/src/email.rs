@@ -433,8 +433,8 @@ pub enum EmailTemplate {
         code: String,
         expires_in_minutes: u32,
     },
-    /// 48-hour notice that an account unused for a long time will be erased (DPDP Rules 2025
-    /// Rule 8). Signing in or contacting us cancels it. `scheduled_for` is a ready-to-print
+    /// 48-hour notice that an account unused for a long time will be erased (the
+    /// `inactive_accounts` retention class). Signing in or contacting us cancels it. `scheduled_for` is a ready-to-print
     /// date and time; `cancel_hint` says how to keep the account.
     ErasureNotice {
         user_name: Option<String>,
@@ -1422,7 +1422,7 @@ mod tests {
     fn setup_link_invite_names_the_org_not_the_issuer_and_escapes_every_value() {
         let t = EmailTemplate::SetupLinkInvite {
             org_name: "Apollo <script>x</script>".to_string(),
-            link_url: "https://id.example.test/org-setup#t=tsl_abc".to_string(),
+            link_url: "https://id.example.test/org-setup#t=lsl_abc".to_string(),
             expires_on: "8 Nov 2026".to_string(),
             allows: vec![
                 "Add <b>domains</b>".to_string(),
@@ -1431,7 +1431,7 @@ mod tests {
         };
         assert_eq!(t.subject(&B), "Set up single sign-on for an organization");
         for out in [t.render_html(&B), t.render_text(&B)] {
-            assert!(out.contains("org-setup#t=tsl_abc"));
+            assert!(out.contains("org-setup#t=lsl_abc"));
             assert!(out.contains("8 Nov 2026"));
             assert!(out.contains("owner of Apollo"));
             assert!(out.contains("approves it"));

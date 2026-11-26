@@ -348,7 +348,7 @@ async fn an_owner_pauses_without_a_proof_an_admin_cannot_and_it_goes_back_to_wha
         .await
         .unwrap();
 
-    // The admin cannot pause (founder 2 Nov 2026: owners only); the owner pauses with no proof.
+    // The admin cannot pause (owners only); the owner pauses with no proof.
     let res = a
         .call(
             &a.fx.admin_token,
@@ -607,7 +607,7 @@ async fn the_dry_run_lists_the_tokens_a_setup_link_made() {
     assert!(rows[0]["created_at"].is_string());
     let text = res.text();
     assert!(
-        !text.contains("tscim_") && !text.contains("token_hash"),
+        !text.contains("lscim_") && !text.contains("token_hash"),
         "{text}"
     );
     assert_eq!(a.revoke_token(token).await.status, StatusCode::NO_CONTENT);
@@ -689,7 +689,7 @@ async fn the_dry_run_changes_nothing_and_lists_who_would_change_and_the_unknown_
         .await
         .unwrap();
     // Held people: one with a seat who is active, one without a seat, one inactive with a seat,
-    // and two inactive people whose seat is an administrator's and an owner's. Founder 2 Nov 2026:
+    // and two inactive people whose seat is an administrator's and an owner's. Decision:
     // only the owner is exempt, so the administrator is counted among those it would suspend.
     let mut accounts = Vec::new();
     for (name, active, seat, role) in [
@@ -980,7 +980,7 @@ async fn no_administrator_can_pause_the_directory_only_an_owner() {
     assert_eq!(pause(a.fx.owner_token.clone()).await.status, StatusCode::OK);
     resume().await;
 
-    // Nor one a person granted. Founder 2 Nov 2026: the directory may deactivate every
+    // Nor one a person granted. Decision: the directory may deactivate every
     // administrator, so a manual one could freeze their own offboarding too.
     sqlx::query("UPDATE organization_member_roles SET granted_via = 'manual' WHERE organization_id = $1 AND user_id = $2")
         .bind(a.fx.org.id)

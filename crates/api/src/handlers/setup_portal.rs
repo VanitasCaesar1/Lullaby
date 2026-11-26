@@ -4,7 +4,7 @@
 //! `__Host-lullaby_setup` cookie), and the session routes read `SetupContext`, which
 //! [`setup_middleware`](crate::middleware::setup_middleware) puts there on every request.
 //!
-//! The rules, with the design's reasons (`docs/designs/enterprise-sso-phase-d.md`, D.2):
+//! The rules, with the design's reasons (`docs/src/advanced/setup-links.md`, D.2):
 //!
 //! - **The token is the first factor, the mailbox the second.** Before the code verifies the
 //!   answers carry only a masked address: not the organization, the intents or the expiry.

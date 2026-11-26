@@ -286,8 +286,8 @@ impl AuditLog {
 /// Every audit key this service emits. One place, on purpose: a key is a public name that
 /// hooks, exports and the management UI filter on, so adding or renaming one is a decision.
 ///
-/// Shape: dotted CamelCase segments (`Family.Subject.Verb`), as Logto names its log keys
-/// (`docs/research/logto-inventory.md` section 4). Families:
+/// Shape: dotted CamelCase segments (`Family.Subject.Verb`), as Logto names its log keys.
+/// Families:
 ///
 /// - `Interaction.<Event>...`  steps of a sign-in, registration or password reset;
 ///   `Interaction.SignIn.Verification.<Type>.<Action>` is one verification submission;
@@ -363,7 +363,7 @@ pub mod key {
     pub const ORGANIZATION_MFA_REQUIREMENT_UPDATED: &str = "Organization.MfaRequirement.Updated";
     pub const ADMIN_USER_VIEWED: &str = "Admin.User.Viewed";
     /// An owner changed a person's console role (`metadata {from, to}` as role names, the person
-    /// as the target, no address). Not `User.Role.Updated`, which is a backendgo platform-role
+    /// as the target, no address). Not `User.Role.Updated`, which is a platform-role
     /// change; recorded as an event only and firing no hook.
     pub const ADMIN_USER_CONSOLE_ROLE_CHANGED: &str = "Admin.User.ConsoleRoleChanged";
     /// The person whose console role changed is told (`metadata.alert: console_role_changed`),
@@ -528,7 +528,7 @@ pub mod key {
     pub const WEBHOOK_TESTED: &str = "Webhook.Tested";
     /// An admin queued a past delivery again.
     pub const WEBHOOK_DELIVERY_REPLAYED: &str = "Webhook.Delivery.Replayed";
-    // An organization's own webhooks (`docs/designs/org-webhooks.md`). Event only,
+    // An organization's own webhooks (`docs/src/advanced/webhooks.md`). Event only,
     // fire no hook, typed `configuration` (but for the two operational ones below), always with
     // the organization id. A URL or secret is never recorded.
     pub const ORGANIZATION_WEBHOOK_CREATED: &str = "Organization.Webhook.Created";
@@ -542,7 +542,7 @@ pub mod key {
     /// An organization's webhook was suspended after fifty failed deliveries in a row. Raised as
     /// an owner alert (`Security.Alert`, `metadata.alert: org_webhook_suspended`).
     pub const ORGANIZATION_WEBHOOK_SUSPENDED: &str = "Organization.Webhook.Suspended";
-    // DPDP records: consent, rights requests, notices, the minor flag.
+    // Privacy records: consent, rights requests, notices, the minor flag.
     pub const CONSENT_GRANTED: &str = "Consent.Granted";
     pub const CONSENT_WITHDRAWN: &str = "Consent.Withdrawn";
     pub const RIGHTS_REQUEST_CREATED: &str = "RightsRequest.Created";
@@ -556,7 +556,7 @@ pub mod key {
     /// proved nothing was reset and handed to the code holder). Fires no hook.
     pub const IDENTIFIER_UNPROVEN_CLAIM_SETTLED: &str = "Identifier.UnprovenClaim.Settled";
     /// A console administrator, or the backend's machine client, had the existing magic link
-    /// mailed to an account's own verified address (`docs/designs/sign-in-tokens.md`). The actor
+    /// mailed to an account's own verified address (`docs/src/advanced/machine-clients.md`). The actor
     /// is the admin or the client, the target is the user; no address, link or token is
     /// recorded. Fires no hook.
     pub const USER_SIGN_IN_LINK_SENT: &str = "User.SignInLink.Sent";
@@ -707,7 +707,7 @@ pub mod key {
     /// are emitted today: `INTERACTION_REGISTER_SUBMIT` (every account creation path),
     /// `IDENTIFIER_LOCKOUT` (login.rs, phone.rs), `ORGANIZATION_CREATED` and `ORGANIZATION_DATA_UPDATED`
     /// (sso.rs), `MESSAGE_RATE_LIMITED` (phone.rs, every refused OTP send), and the `WEBHOOK_*`
-    /// keys (admin changes to webhook subscriptions), and the DPDP keys (`CONSENT_*`,
+    /// keys (admin changes to webhook subscriptions), and the privacy keys (`CONSENT_*`,
     /// `RIGHTS_REQUEST_*`, `CONSENT_NOTICE_PUBLISHED`, `USER_MINOR_UPDATED`: consents.rs,
     /// rights_requests.rs and admin.rs). None of them fires a hook, except the
     /// `Organization.Sso.*` and `Security.*` alert keys, which fire `Security.Alert`.

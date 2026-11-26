@@ -130,7 +130,7 @@ pub(crate) async fn create_directory(
 /// A token and the secret that is shown once.
 pub(crate) struct NewToken {
     pub token: ScimToken,
-    /// `tscim_` and 43 base64url characters; only its SHA-256 is stored.
+    /// `lscim_` and 43 base64url characters; only its SHA-256 is stored.
     pub secret: String,
 }
 
@@ -158,7 +158,7 @@ pub(crate) async fn create_token(
     directory_id: Uuid,
     label: Option<&str>,
 ) -> Result<(NewToken, Change), ApiError> {
-    let secret = super::coded_error::opaque("tscim_");
+    let secret = super::coded_error::opaque("lscim_");
     let hash = JwtService::hash_refresh_token(&secret);
     let scim = state.storage.scim();
     // A link's token names the link, never a user; a person's names the person.

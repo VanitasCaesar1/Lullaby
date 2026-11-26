@@ -216,8 +216,8 @@ async fn a_passkey_only_admin_signed_in_by_email_code_or_link_gets_no_console() 
     let _ = state.storage.users().delete(admin.id).await;
 }
 
-/// A passkey sign-in the authenticator user-verified is two factor classes (founder, 6 Nov
-/// 2026: the key plus the device's biometric or PIN): the sign-in records
+/// A passkey sign-in the authenticator user-verified is two factor classes (product decision:
+/// the key plus the device's biometric or PIN): the sign-in records
 /// `amr: ["passkey", "uv", "mfa"]` with `urn:lullaby:mfa`, and the administrator whose only
 /// factor is that passkey gets the console (before, `admin_mfa_sign_in_required`). The refresh
 /// token's session stores the same assurance.

@@ -1,76 +1,75 @@
+# Lullaby configuration: a commented example. Copy it, change what you need, and keep secrets out of
+# it: every secret is read from the environment (see .env.example). Environment variables override
+# the values here (DATABASE_URL, JWT_ISSUER, CORS_ALLOWED_ORIGINS, ...). Reference:
+# docs/src/getting-started/configuration.md.
+
 [server]
-host = "127.0.0.1"
-port = 3005
+host = "127.0.0.1"           # HOST overrides; a container listens on 0.0.0.0 (the Dockerfile sets it)
+port = 3005                  # PORT overrides
 
 [jwt]
+issuer = "http://localhost:3005"      # JWT_ISSUER overrides; the public https origin in production
 access_token_ttl_secs = 900           # 15 minutes
-refresh_token_ttl_secs = 2592000      # 30 days (web clients)
-mobile_refresh_token_ttl_secs = 7776000  # 90 days (mobile clients — no rotation)
-issuer = "http://localhost:3005"
+refresh_token_ttl_secs = 2592000      # 30 days; a client's own settings can shorten it
+mobile_refresh_token_ttl_secs = 7776000  # 90 days, for clients marked `native`
 
 [storage]
-path = "./data"  # Legacy — ignored, kept for config compat
-database_url = ""  # Set via DATABASE_URL env var
+database_url = ""            # set DATABASE_URL
 
-# PostgreSQL pool. Each key can be overridden by DATABASE_<KEY> in upper case,
-# e.g. DATABASE_MAX_CONNECTIONS. Keep max_connections * replicas below the
-# server's max_connections.
+# PostgreSQL pool. Each key can be overridden by DATABASE_<KEY> in upper case, e.g.
+# DATABASE_MAX_CONNECTIONS. Keep max_connections * replicas below the server's max_connections.
 [database]
-max_connections = 20       # upper bound on open connections
-min_connections = 1        # connections kept warm while idle
-acquire_timeout_secs = 5   # a query waits this long for a free connection, then fails
-idle_timeout_secs = 600    # close connections idle this long (0 = never)
-max_lifetime_secs = 1800   # recycle connections older than this (0 = never)
+max_connections = 20
+min_connections = 1
+acquire_timeout_secs = 5     # a query waits this long for a free connection, then fails
+idle_timeout_secs = 600      # 0 = never
+max_lifetime_secs = 1800     # 0 = never
+
+# Redis or Dragonfly: codes, ceremony state, rate limits and caches. Set REDIS_URL (or
+# DRAGONFLY_URL). Production refuses to start without it.
+[cache]
+enabled = true
+url = ""
+default_ttl_secs = 300
+pool_size = 10
 
 [security]
 password_min_length = 8
 max_login_attempts = 5
 lockout_duration_secs = 900
-otp_ttl_secs = 300                # 5 minutes
-require_email_verification = false # Set true to require verified email for protected endpoints
+otp_ttl_secs = 300
+require_email_verification = false   # true: protected routes need a verified email
+# admin_mfa_required = true          # ADMIN_MFA_REQUIRED; console needs a second factor
+# console_step_up_required = true    # CONSOLE_STEP_UP_REQUIRED; destructive console actions need a proof
+# enterprise_sso_enabled = false     # ENTERPRISE_SSO_ENABLED; organization SAML/OIDC sign-in
+# scim_enabled = false               # SCIM_ENABLED; SCIM directory sync
 
-# Key persistence — keys survive restarts (critical for production)
-# On first run, keys are auto-generated and saved to these paths.
-# On subsequent runs, they're loaded from disk.
-# RS256 signing key (Wave 4): with SECRETS_MASTER_KEYS set, the `signing_keys` table is the source
-# of truth. An empty table imports RSA_PRIVATE_KEY (else the key file) under its existing kid,
-# sealed with the master key; once the table has rows an env or file key is ignored. With no key
-# anywhere, DEPLOYMENT_NAME=production refuses to start and any other deployment generates one and
-# stores it. An RSA_PRIVATE_KEY that does not decode refuses to boot on 0.0.0.0, whatever
-# LULLABY_ALLOW_INSECURE says: a different key would change the kid every verifier has cached.
-# Instances learn of a change to `signing_keys` through Postgres LISTEN/NOTIFY (a direct
-# connection on DATABASE_URL, not a transaction-pooling proxy), backed by a 10-second epoch poll
-# and a rate-limited reload (one per 5 seconds) when a token names an unknown kid.
-# The console rotates (Owner role and a step-up proof): a new key is published `pending` for 30
-# minutes, then a task (every minute) makes it active and keeps the old key verifying for the
-# longest token life plus 15 minutes. Revoke wipes a key at once; on DEPLOYMENT_NAME=production it
-# answers 409 until SIGNING_KEY_REVOKE_ENABLED=1 is set (env only; read by the revoke route, never
-# at boot). Set it once backendgo drops keys that leave the JWKS.
+# Key files used when no key is configured elsewhere. KEYS_PATH=<dir> moves all three.
+# The RS256 signing key: with SECRETS_MASTER_KEYS set, the `signing_keys` table is the source of
+# truth (sealed with the master key); an empty table imports RSA_PRIVATE_KEY, else the file below.
+# With no key anywhere, DEPLOYMENT_NAME=production refuses to start and any other deployment
+# generates one. Rotate from the console (Owner, with a step-up proof): the new key is published
+# 30 minutes before it signs, and the old one keeps verifying for the longest token life.
+# SIGNING_KEY_REVOKE_ENABLED=1 (env only) allows an immediate revoke on production; set it once
+# every verifier of your tokens refreshes the JWKS.
 [keys]
 hs256_secret_path = "keys/hs256.key"
 rsa_private_key_path = "keys/rsa_private.pem"
 rsa_public_key_path = "keys/rsa_public.pem"
 
-# Secrets at rest (env only, nothing to configure here): set SECRETS_MASTER_KEYS in Dokploy to
-# "kid:base64(32 bytes),olderkid:base64(32 bytes)". The first entry encrypts new values
-# (TOTP secrets, backup codes, webhook signing secrets, SSO client secrets); every entry can
-# decrypt. To rotate: put the new key first, keep the old one listed, POST /admin/secrets/rotate,
-# check GET /admin/secrets/status shows no stragglers, then drop the old key. Generate a key with
-# `openssl rand -base64 32`. The service refuses to boot on 0.0.0.0 without it unless
-# LULLABY_ALLOW_INSECURE=1.
+# Environment-only settings (nothing to set here):
+#   SECRETS_MASTER_KEYS  "kid:base64(32 bytes)[,older:...]": seals TOTP secrets, backup codes,
+#                        webhook and SSO secrets at rest. Rotate: put the new key first, keep the old
+#                        listed, POST /admin/secrets/rotate, check GET /admin/secrets/status, drop it.
+#   PROTECTION_KEY       32+ random bytes: keys the HMAC in the abuse counters.
+#   DEPLOYMENT_NAME      `development` or `production`. PEER_CONSOLE_URL (optional): the console of
+#                        your other deployment, linked from this one's header.
+#   TURNSTILE_SECRET     the captcha secret (the provider and site key are console settings).
+# On a public bind (0.0.0.0) the server refuses to start with open CORS, no cache URL, a localhost
+# issuer, no SECRETS_MASTER_KEYS or PROTECTION_KEY, no DEPLOYMENT_NAME, or a `log` message
+# provider, unless LULLABY_ALLOW_INSECURE=1 (local try-outs only).
 
-# Protection key (env only): set PROTECTION_KEY in Dokploy to 32 or more random bytes
-# (`openssl rand -hex 32`). It keys the HMAC of every address, device and identifier the
-# credential-stuffing counters hold, so a stolen cache cannot be turned back into IP addresses or
-# phone numbers. The service refuses to boot on 0.0.0.0 without it unless LULLABY_ALLOW_INSECURE=1;
-# a loopback run (dev, tests) uses a random key per process. Changing it only resets the counters.
-
-# Deployment identity (env only): set DEPLOYMENT_NAME (`development` or `production`) and
-# PEER_CONSOLE_URL (an https URL: the other deployment's console) in Dokploy. The service refuses
-# to boot on 0.0.0.0 without both unless LULLABY_ALLOW_INSECURE=1; the console shows the name and
-# links to the peer, and production-only rules key on DEPLOYMENT_NAME=production.
-
-# Password policy — enforced on registration and password change
+# Password rules, enforced on sign-up and password change.
 [password_policy]
 min_length = 8
 max_length = 128
@@ -78,43 +77,33 @@ require_uppercase = true
 require_lowercase = true
 require_digit = true
 require_special = false
-password_history_count = 5        # Prevent reuse of last 5 passwords
-max_age_days = 0                  # 0 = no forced rotation (NIST 800-63B compliant)
+password_history_count = 5   # refuse the last 5 passwords
+max_age_days = 0             # 0 = no forced rotation (NIST SP 800-63B)
 expiry_warning_days = 14
-reject_breached = true            # Check new passwords against Have I Been Pwned (k-anonymity)
-breach_check_mode = "enforce"     # "enforce" | "warn" | "off"; env PASSWORD_BREACH_CHECK_MODE overrides
+reject_breached = true       # check new passwords against Have I Been Pwned (k-anonymity)
+breach_check_mode = "enforce"   # "enforce" | "warn" | "off"; PASSWORD_BREACH_CHECK_MODE overrides
 
-# Bot protection (Cloudflare Turnstile) is data-driven: the provider and public site key live in the
-# sign-in-experience row (admin PUT /admin/sign-in-experience, captcha.provider = "turnstile").
-# The secret key is env only: set TURNSTILE_SECRET in Dokploy. Nothing to configure here.
-
-# Conditional access — IP allowlisting and MFA enforcement
+# IP allow-listing and MFA from untrusted networks.
 [conditional_access]
-ip_allowlist_enabled = false      # Set true to restrict login to allowed_ips only
-allowed_ips = []                  # e.g. ["10.0.0.0/8", "203.0.113.5"]
-require_mfa_untrusted = false     # Set true to require MFA from non-trusted IPs
-trusted_ips = []                  # IPs that skip the untrusted-MFA check
-allowed_countries = []            # ISO 3166-1 alpha-2 codes, empty = all
+ip_allowlist_enabled = false
+allowed_ips = []             # e.g. ["10.0.0.0/8", "203.0.113.5"]
+require_mfa_untrusted = false
+trusted_ips = []
+allowed_countries = []       # ISO 3166-1 alpha-2 codes; empty = all
 
-# What the service calls itself where people see it: email subjects, bodies and sender name,
-# the text of an SMS code, the issuer in authenticator apps, and the passkey prompt (unless
-# [webauthn] rp_name is set). Env override: PRODUCT_NAME. No colon allowed.
+# What the service calls itself where people see it: email subjects and sender name, SMS text,
+# the authenticator-app issuer and the passkey prompt. PRODUCT_NAME overrides. No colon.
 [branding]
 product_name = "Lullaby"
 
-# SMS codes (phone sign-in, phone verification, recovery). Off until a provider is chosen.
-# See docs/src/advanced/messaging.md. Numbers are E.164 (+ and the country code); no country
-# is assumed. Env overrides: SMS_ENABLED, SMS_PROVIDER.
-#   provider = "twilio"          Twilio Messages API: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and
-#                                TWILIO_FROM or TWILIO_MESSAGING_SERVICE_SID
-#   provider = "webhook"         signed JSON POST to your own gateway: SMS_WEBHOOK_URL,
-#                                SMS_WEBHOOK_SECRET (32+ bytes)
-#   provider = "message_central" Message Central verification API (it makes and checks codes):
-#                                MESSAGE_CENTRAL_CUSTOMER_ID, MESSAGE_CENTRAL_PASSWORD,
-#                                MESSAGE_CENTRAL_COUNTRY (the account's country calling code)
-#   provider = "log"             development only: codes go to the server log; refused on
-#                                DEPLOYMENT_NAME=production
-# Secrets are read from the environment only, never from this file.
+# SMS codes (phone sign-in, verification, recovery). Off until enabled. Numbers are E.164; no country
+# is assumed. SMS_ENABLED and SMS_PROVIDER override. Credentials are environment-only:
+#   twilio           TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM or TWILIO_MESSAGING_SERVICE_SID
+#   webhook          SMS_WEBHOOK_URL, SMS_WEBHOOK_SECRET (32+ bytes): a signed POST to your gateway
+#   message_central  MESSAGE_CENTRAL_CUSTOMER_ID, MESSAGE_CENTRAL_PASSWORD, MESSAGE_CENTRAL_COUNTRY
+#                    (Message Central makes and checks the codes itself)
+#   log              development only: codes go to the server log
+# See docs/src/advanced/messaging.md.
 [sms]
 enabled = false
 # provider = "twilio"
@@ -123,92 +112,84 @@ otp_expiry_secs = 300
 # {code}, {product} and {minutes} are filled in. Not used by message_central.
 message = "{code} is your {product} verification code. It expires in {minutes} minutes."
 
-# Email. Off until a provider is chosen (or RESEND_API_KEY is set, which selects Resend).
-# See docs/src/advanced/messaging.md. Env overrides: EMAIL_PROVIDER, EMAIL_FROM, EMAIL_FROM_NAME.
-#   provider = "smtp"     any SMTP server: SMTP_HOST, SMTP_PORT, SMTP_SECURITY, SMTP_USERNAME,
-#                         SMTP_PASSWORD
-#   provider = "resend"   Resend HTTP API: RESEND_API_KEY
-#   provider = "webhook"  signed JSON POST to your own mailer: EMAIL_WEBHOOK_URL,
-#                         EMAIL_WEBHOOK_SECRET (32+ bytes)
-#   provider = "log"      development only: mail goes to the server log; refused on
-#                         DEPLOYMENT_NAME=production
+# Email. Off until a provider is chosen (setting RESEND_API_KEY alone selects Resend).
+# EMAIL_PROVIDER, EMAIL_FROM and EMAIL_FROM_NAME override. Providers:
+#   smtp     SMTP_HOST, SMTP_PORT, SMTP_SECURITY, SMTP_USERNAME, SMTP_PASSWORD
+#   resend   RESEND_API_KEY
+#   webhook  EMAIL_WEBHOOK_URL, EMAIL_WEBHOOK_SECRET (32+ bytes): a signed POST to your mailer
+#   log      development only: mail goes to the server log
 [email]
 # provider = "smtp"
-from_email = ""               # required once a provider is set, e.g. "no-reply@example.com"
-# from_name = "Lullaby"       # default: [branding] product_name
+from_email = ""              # required once a provider is set, e.g. "no-reply@example.com"
+# from_name = "Lullaby"      # default: [branding] product_name
 base_url = "http://localhost:3005"   # public origin used in links; BASE_URL overrides
 
 [email.smtp]
 host = ""
-# port = 587                  # default by security: starttls 587, tls 465, none 25
-security = "starttls"         # "starttls" | "tls" | "none" (none only to a loopback host)
+# port = 587                 # default by security: starttls 587, tls 465, none 25
+security = "starttls"        # "starttls" | "tls" | "none" (none only to a loopback host)
 username = ""
 
-# CORS — controls which origins can call Lullaby APIs
-# Empty allowed_origins = allow all (development default), but the service refuses
-# to boot on 0.0.0.0 with an empty list or "*" unless LULLABY_ALLOW_INSECURE=1.
-# Set specific origins for production
+# Origins allowed to call the API from a browser. CORS_ALLOWED_ORIGINS (comma-separated) overrides.
+# An empty list allows any origin for local development; a public bind refuses it.
 [cors]
-allowed_origins = []  # Set via CORS_ALLOWED_ORIGINS env var (comma-separated)
+allowed_origins = []
 max_age_secs = 3600
 
-# WebAuthn / passkeys — one relying party for web and native clients
-# rp_id is the registrable domain shared by every client, so passkeys made on the
-# web work in the iOS and Android apps. It cannot change without orphaning passkeys.
-# Env overrides: WEBAUTHN_RP_ID, WEBAUTHN_RP_NAME, WEBAUTHN_RP_ORIGINS (comma),
-# WEBAUTHN_ANDROID_APK_KEY_HASHES (comma), WEBAUTHN_ALLOW_SUBDOMAINS.
-# Legacy WEBAUTHN_RP_ORIGIN and BASE_URL still work: when WEBAUTHN_RP_ORIGINS is unset
-# the legacy value becomes the first origin.
+# Passkeys (WebAuthn): one relying party for web and native clients. rp_id is the registrable
+# domain every client shares; changing it orphans existing passkeys. Env: WEBAUTHN_RP_ID,
+# WEBAUTHN_RP_NAME, WEBAUTHN_RP_ORIGINS (comma), WEBAUTHN_ANDROID_APK_KEY_HASHES (comma),
+# WEBAUTHN_ALLOW_SUBDOMAINS.
 [webauthn]
-rp_id = "localhost"                       # production: your registrable domain, e.g. "example.com"
-# rp_name = "Lullaby"                     # default: [branding] product_name
-# First entry is the primary origin. iOS native sends https://<rp_id>, so list it.
-# Production example: ["https://example.com", "https://auth.example.com"]
+rp_id = "localhost"          # production: your domain, e.g. "example.com"
+# rp_name = "Lullaby"        # default: [branding] product_name
+# The first entry is the primary origin. iOS apps send https://<rp_id>, so list it.
 origins = ["http://localhost:3005"]
-# SHA-256 fingerprints of the Android app signing certificate (keytool -list -v),
-# colon-separated hex. The service turns each into android:apk-key-hash:<base64url>.
-# Include the Play App Signing key and any upload/debug key you want to accept.
+# SHA-256 fingerprints of the Android app signing certificates (colon-separated hex).
 android_apk_key_hashes = []
-# When true, https://auth.example.com also matches an origin of https://example.com.
-allow_subdomains = true
-# Reject passkey assertions made without biometric or PIN.
+allow_subdomains = true      # https://auth.example.com also matches an origin of https://example.com
 require_user_verification = true
 
-# Organization domain verification. A TXT record at _lullaby-verification.<domain> or the file
+# Social sign-in with Google and Apple ID tokens. Off here: on a public bind an enabled provider
+# needs its client ids (GOOGLE_CLIENT_ID, APPLE_CLIENT_ID, or the keys below).
+[social.google]
+enabled = false
+# web_client_id = "1234-abc.apps.googleusercontent.com"
+# native_client_ids = []
+
+[social.apple]
+enabled = false
+# web_client_id = "com.example.web"
+# native_client_ids = ["com.example.app"]
+
+# Organization domain verification. TXT records at _lullaby-verification.<domain> and the file
 # https://<domain>/.well-known/lullaby-verification.txt need no setting. The CNAME method points
-# _lullaby-verification.<domain> at <token>.<cname_zone>, a zone you run; leave it unset and the
-# CNAME method is refused. Env: DOMAIN_VERIFICATION_CNAME_ZONE.
+# _lullaby-verification.<domain> at <token>.<cname_zone>, a zone you run; unset, it is refused.
+# Env: DOMAIN_VERIFICATION_CNAME_ZONE.
 [domain_verification]
 # cname_zone = "verify.example.com"
 
-# Cache — optional Dragonfly/Redis for rate limiting, temp data, session cache
-# When enabled = false, falls back to PostgreSQL temp_data table (default)
-# Set DRAGONFLY_URL (or REDIS_URL) env var in production
-[cache]
-enabled = true
-url = ""              # Set via DRAGONFLY_URL env var
-default_ttl_secs = 300
-pool_size = 10
+# Upstream OpenID Connect providers (for example Microsoft Entra ID) live in the database (console,
+# /admin/upstream-providers), not here. A provider's client secret is an environment variable whose
+# name starts with UPSTREAM_SECRET_, named by the provider's row. Its redirect URI is
+# {JWT_ISSUER}/upstream/<id>/callback.
 
-# Upstream OIDC providers (Microsoft login) — no [section]: the providers live in the
-# upstream_providers table (admin API: /admin/upstream-providers), not in this file.
-# A provider's client secret is never stored; its row names an environment variable that
-# must start with UPSTREAM_SECRET_ and the value is set in Dokploy, for example:
-#   UPSTREAM_SECRET_MICROSOFT=<client secret from the Entra app registration>
-# The redirect URI to register with the provider is {JWT_ISSUER}/upstream/<id>/callback
-# (the admin API returns it as redirect_uri).
-
-# Data retention — how long to keep various data types
+# Retention fallbacks. The schedule itself is data (console "Retention", /admin/retention), seeded
+# with defaults you should review for the law that applies to you; these values apply only to a
+# class with no row. 0 keeps the data forever. Audit and sign-in logs are kept at least 365 days.
 [retention]
 login_history_days = 90
 audit_log_days = 365
 expired_session_days = 30
 temp_data_days = 1
 cleanup_interval_hours = 24
-# Webhook deliveries (hooks v2) older than this are deleted, 5,000 rows at a time, whatever
-# their status. Pending rows are kept: a delivery still being retried is at most 24 h old.
-# 0 keeps them forever.
 webhook_delivery_days = 30
+
+# The reporting clocks the incident register shows for each incident, in hours from detection.
+# Set them to the deadlines that apply to you (1 to 720).
+[incidents]
+authority_report_hours = 24  # to the national security authority (e.g. NIS2 early warning)
+regulator_report_hours = 72  # personal-data breach to the regulator (e.g. GDPR article 33)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # LDAP / IAM — Internal employee authentication for your staff
@@ -230,72 +211,73 @@ webhook_delivery_days = 30
 #   5. Fetches group memberships → maps to Lullaby roles
 #   6. Issues a normal Lullaby session/token
 #
-# Set enabled = true and fill in your LDAP server details to activate.
+# Uncomment the section, set enabled = true and fill in your LDAP server details to activate.
 # ─────────────────────────────────────────────────────────────────────────────
-[ldap]
-enabled = false
+# [ldap]
+# enabled = false
 
 # LDAP server URL — use ldaps:// for TLS (strongly recommended in production)
 # Examples:
 #   ldap://dc.corp.example.com:389
 #   ldaps://dc.corp.example.com:636
 #   ldap://openldap.internal:389
-url = "ldaps://ldap.example.com:636"
+# url = "ldaps://ldap.example.com:636"
 
 # Base DN — the root of your directory tree to search under
 # Active Directory example: "DC=corp,DC=example,DC=com"
 # OpenLDAP example:         "dc=example,dc=com"
-base_dn = "DC=corp,DC=example,DC=com"
+# base_dn = "DC=corp,DC=example,DC=com"
 
 # Service account — used for the initial bind to search the directory
 # This account needs read access to users and groups
 # Active Directory: use a dedicated service account (not admin)
 # Format: "CN=svc-lullaby,OU=ServiceAccounts,DC=corp,DC=example,DC=com"
-bind_dn = "CN=svc-lullaby,OU=ServiceAccounts,DC=corp,DC=example,DC=com"
-bind_password = ""  # Set via LDAP_BIND_PASSWORD env var in production
+# bind_dn = "CN=svc-lullaby,OU=ServiceAccounts,DC=corp,DC=example,DC=com"
+# bind_password = ""  # Set via LDAP_BIND_PASSWORD env var in production
 
 # User search — how to find a user by their login identifier
 # Filter uses {login} as a placeholder for the submitted username/email
 # Active Directory: "(|(sAMAccountName={login})(userPrincipalName={login}))"
 # OpenLDAP:         "(|(uid={login})(mail={login}))"
-user_search_base = "OU=Users,DC=corp,DC=example,DC=com"
-user_search_filter = "(|(sAMAccountName={login})(userPrincipalName={login}))"
+# user_search_base = "OU=Users,DC=corp,DC=example,DC=com"
+# user_search_filter = "(|(sAMAccountName={login})(userPrincipalName={login}))"
 
 # Attribute mapping — which LDAP attributes map to Lullaby user fields
-attr_email = "mail"              # or "userPrincipalName" for AD
-attr_display_name = "displayName"
-attr_first_name = "givenName"
-attr_last_name = "sn"
-attr_employee_id = "employeeID"  # Optional — stored as external_id
+# attr_email = "mail"              # or "userPrincipalName" for AD
+# attr_display_name = "displayName"
+# attr_first_name = "givenName"
+# attr_last_name = "sn"
+# attr_employee_id = "employeeID"  # Optional — stored as external_id
 
 # Group search — used to map LDAP groups to lullaby roles
 # Leave group_search_base empty to skip group sync
-group_search_base = "OU=Groups,DC=corp,DC=example,DC=com"
-group_search_filter = "(member={user_dn})"  # {user_dn} = authenticated user's DN
-attr_group_name = "cn"
+# group_search_base = "OU=Groups,DC=corp,DC=example,DC=com"
+# group_search_filter = "(member={user_dn})"  # {user_dn} = authenticated user's DN
+# attr_group_name = "cn"
 
 # Role mapping — maps LDAP group names (cn) to Lullaby roles
 # Format: "LDAP Group Name" = "role"
 # Roles: "admin", "support", "engineer", "viewer"
-[ldap.role_mappings]
-"Staff-Admins"    = "admin"
-"Staff-Engineers" = "engineer"
-"Staff-Support"   = "support"
-"Staff-Viewers"   = "viewer"
+# [ldap.role_mappings]
+# "Staff-Admins"    = "admin"
+# "Staff-Engineers" = "engineer"
+# "Staff-Support"   = "support"
+# "Staff-Viewers"   = "viewer"
 
 # Connection pool settings
-[ldap.pool]
-min_connections = 1
-max_connections = 10
-connection_timeout_secs = 5
-idle_timeout_secs = 300
+# [ldap.pool]
+# min_connections = 1
+# max_connections = 10
+# connection_timeout_secs = 5
+# idle_timeout_secs = 300
 
 # TLS settings (for ldaps:// or STARTTLS)
-[ldap.tls]
+# [ldap.tls]
 # Set to true to skip certificate verification (development only — NEVER in production)
-danger_accept_invalid_certs = false
+# danger_accept_invalid_certs = false
 # Path to CA certificate bundle (optional — uses system roots if empty)
-ca_cert_path = ""
+# ca_cert_path = ""
+
 
 # OAuth clients registered at boot (none by default). Optional: clients can also be created in
 # the console or through the admin API. Every entry is validated before anything is written, and

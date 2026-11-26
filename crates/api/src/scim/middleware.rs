@@ -6,7 +6,7 @@
 //! 3. The failed-authentication gate (`handlers::scim_limits`), keyed on (address, directory id),
 //!    reads the cache only: a locked pair is `429` and a cache outage is `503`, both before any
 //!    database read.
-//! 4. A `tscim_` bearer token (the scheme word is case-insensitive). Its SHA-256 is looked up
+//! 4. A `lscim_` bearer token (the scheme word is case-insensitive). Its SHA-256 is looked up
 //!    once; an unknown hash is remembered for five minutes so a repeat costs no database read.
 //!    The stored hash is compared in constant time, and the token's directory must be the
 //!    path's: a Lullaby JWT, a revoked token and another directory's token are all `401` and
@@ -30,8 +30,8 @@ use super::errors::{ScimError, ScimErrorInfo};
 use crate::handlers::scim_limits::{self, Refused};
 use crate::AppState;
 
-/// `tscim_` plus 43 base64url characters.
-const TOKEN_PREFIX: &str = "tscim_";
+/// `lscim_` plus 43 base64url characters.
+const TOKEN_PREFIX: &str = "lscim_";
 const TOKEN_LEN: usize = 49;
 /// What a paused directory tells the IdP to wait.
 const PAUSED_RETRY_SECS: u64 = 300;

@@ -1,4 +1,4 @@
-//! SCIM 2.0 directory sync (enterprise SSO phase E, `docs/designs/enterprise-sso-scim-phase-e.md`).
+//! SCIM 2.0 directory sync (enterprise SSO phase E, `docs/src/advanced/scim.md`).
 //!
 //! `scim_v2` gives the models and the RFC 7644 filter and PATCH-path grammar (E0); `types` holds
 //! the tolerance layer for what Entra and Okta really send; `errors` is SCIM's own error body;

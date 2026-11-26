@@ -101,7 +101,7 @@ pub struct ConsoleRoleView {
     /// `read_only`, `support`, `admin` or `super_admin` (the Owner).
     pub role: &'static str,
     /// What a person reads. The `support` role is "Console support", never "Support" alone: it
-    /// is not the backendgo platform role of that name.
+    /// is not the platform (global) role of that name.
     pub label: &'static str,
     /// 1 (Read-only) to 4 (Owner); an account with no console role has no rank.
     pub rank: u8,

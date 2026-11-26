@@ -218,7 +218,7 @@ fn request(contact: &str) -> Value {
     json!({ "contact_email": contact, "intents": ["sso", "domain"] })
 }
 
-/// The token in the invitation: `tsl_` and 43 characters after `#t=`.
+/// The token in the invitation: `lsl_` and 43 characters after `#t=`.
 fn token_in(mail: &Value) -> String {
     let text = mail["text"].as_str().unwrap();
     let at = text.find("#t=").expect("the link is in the mail") + 3;
@@ -254,7 +254,7 @@ async fn an_owner_with_an_anchored_proof_issues_and_the_mail_is_sent_after_commi
     let sent = fx.mail.to(&contact).remove(0);
     let token = token_in(&sent);
     assert!(
-        token.starts_with("tsl_") && token.len() == 4 + 43,
+        token.starts_with("lsl_") && token.len() == 4 + 43,
         "{token}"
     );
     assert!(sent["text"].as_str().unwrap().contains("/org-setup#t="));
@@ -310,7 +310,7 @@ async fn the_issue_answer_never_contains_the_token() {
     let token = token_in(&fx.mail.to(&contact)[0]);
     let text = res.text();
     assert!(
-        !text.contains(&token) && !text.contains("tsl_") && !text.contains("#t="),
+        !text.contains(&token) && !text.contains("lsl_") && !text.contains("#t="),
         "{text}"
     );
     assert!(!text.contains(&contact), "only a masked address");

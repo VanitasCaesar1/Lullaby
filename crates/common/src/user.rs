@@ -50,7 +50,8 @@ pub struct User {
     /// Whether the user must reset their password on next login
     #[serde(default)]
     pub must_reset_password: bool,
-    /// Under 18 (DPDP Act s.9): consent needs a guardian. Set by staff, never by the user.
+    /// A minor under the operator's applicable law: consent needs a guardian. Set by staff, never by
+    /// the user.
     #[serde(default)]
     pub is_minor: bool,
     /// The parent or guardian account that consents for a minor.

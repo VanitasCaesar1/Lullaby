@@ -149,10 +149,10 @@ mod tests {
 
     #[test]
     fn opaque_tokens_are_prefixed_and_unguessable() {
-        let a = opaque("tsl_");
-        let b = opaque("tsl_");
-        assert!(a.starts_with("tsl_"));
-        assert_eq!(a.len(), "tsl_".len() + 43);
+        let a = opaque("lsl_");
+        let b = opaque("lsl_");
+        assert!(a.starts_with("lsl_"));
+        assert_eq!(a.len(), "lsl_".len() + 43);
         assert_ne!(a, b);
     }
 

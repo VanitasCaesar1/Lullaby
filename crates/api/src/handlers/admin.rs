@@ -885,7 +885,7 @@ pub struct SetMinorResponse {
     pub guardian_user_id: Option<Uuid>,
 }
 
-/// PUT /admin/users/:id/minor - flag an account as a minor's (DPDP Act s.9) and link the
+/// PUT /admin/users/:id/minor - flag an account as a minor's and link the
 /// guardian who consents for it. A minor cannot grant a consent until a guardian is linked
 /// (`POST /account/consents` answers 422). The guardian must be another, active adult account.
 pub async fn set_user_minor(
@@ -922,7 +922,7 @@ pub async fn set_user_minor(
 
     let found = state
         .storage
-        .dpdp_consents()
+        .privacy_consents()
         .set_minor(user_id, req.is_minor, req.guardian_user_id)
         .await?;
     if !found {

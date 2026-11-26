@@ -105,7 +105,7 @@ pub async fn deactivate_in(
 
 /// What a deactivation does after the seat decision: end the organization's sessions, suspend the
 /// account under the Q1 rule, and record the directory's row and (only when `seat_suspended`) the
-/// one backendgo acts on, last. [`deactivate_in`] calls it after suspending the seat, and so does
+/// one the operator's backend acts on, last. [`deactivate_in`] calls it after suspending the seat, and so does
 /// the recompute worker for a person the directory deactivated or deleted while they were exempt
 /// (an owner) and who is not any more: the request path never ran for them, and the seat alone
 /// leaves their sessions and account alive. The caller has checked the exemption and locked the
@@ -156,7 +156,7 @@ pub async fn finish_deactivation_in(
             )
             .await?,
     );
-    // ... and, only when this call took the seat, the one backendgo acts on. It is the last
+    // ... and, only when this call took the seat, the one the operator's backend acts on. It is the last
     // statement before the commit.
     if seat_suspended {
         pending.extend(

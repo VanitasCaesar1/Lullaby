@@ -1,9 +1,8 @@
-//! Wave 6 protection: the keyed hashes behind every counter (`docs/designs/protection-wave6.md`,
-//! Terms and D15).
+//! Abuse protection: the keyed hashes behind every counter (`docs/src/advanced/protection.md`).
 //!
 //! A counter key or set member is `HMAC-SHA-256(PROTECTION_KEY, domain || 0x00 || value)`
 //! truncated to 16 hex characters, so a stolen cache or log cannot be brute-forced back to an
-//! IPv4 address or an Indian phone number, and the same value hashed as an address, a device and
+//! IPv4 address or a phone number, and the same value hashed as an address, a device and
 //! an account gives three unrelated keys. Raw values never go into a cache key or a log.
 //!
 //! The thresholds and the decision are in `lullaby_common::protection`; this file holds what needs
