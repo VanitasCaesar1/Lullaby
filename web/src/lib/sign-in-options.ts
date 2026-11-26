@@ -43,7 +43,7 @@ export function identifierCopy(type: IdentifierType): { label: string; placehold
   if (type === 'email') {
     return { label: 'Email address', placeholder: 'name@example.com', empty: 'Enter your email address' }
   }
-  return { label: 'Phone number or email address', placeholder: 'Email or +1 415 555 0123', empty: 'Enter your phone number or email' }
+  return { label: 'Phone number or email address', placeholder: 'Email or phone', empty: 'Enter your phone number or email' }
 }
 
 /** A phone number as typed, with its country code: `+` and 8 to 15 digits once spaces, dashes and brackets go. */

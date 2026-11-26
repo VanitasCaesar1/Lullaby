@@ -58,7 +58,8 @@
   animation: sf-rise 360ms var(--sf-ease) both;
 }
 .sf__wrap--wide { width: min(100%, 30rem); }
-@keyframes sf-rise { from { opacity: 0; transform: translateY(8px); } }
+/* Never from fully transparent: if the animation is paused or never runs, the card still shows. */
+@keyframes sf-rise { from { opacity: 0.4; transform: translateY(8px); } }
 
 /* The app's logo, or the product mark and name. */
 .sf__brand {

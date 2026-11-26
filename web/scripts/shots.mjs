@@ -60,6 +60,30 @@ function parseRoute(spec) {
   return { url, pathname, role, slug }
 }
 
+/**
+ * Wait until the page has something to show: the hosted sign-in card when the page has the frame (a cold Vite
+ * server can reload the page once while it optimises dependencies), then every entrance animation finished.
+ * Endless animations (spinners, skeleton pulses) are not waited for.
+ */
+async function settled(page) {
+  if (await page.locator('.sf').count()) {
+    await page.locator('.sf__card').first().waitFor({ state: 'visible', timeout: 10_000 }).catch(() => undefined)
+  }
+  await page
+    .evaluate(() =>
+      Promise.race([
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+            .map((a) => a.finished.catch(() => undefined)),
+        ),
+        new Promise((resolve) => setTimeout(resolve, 3000)),
+      ]),
+    )
+    .catch(() => undefined)
+}
+
 function freePort() {
   return new Promise((resolve, reject) => {
     const srv = net.createServer()
@@ -152,6 +176,7 @@ try {
           await page.waitForLoadState('networkidle').catch(() => undefined)
           await page.evaluate(() => document.fonts.ready)
           await page.waitForTimeout(500)
+          await settled(page)
           for (const text of opts.click) {
             await page.getByText(text, { exact: true }).first().click()
             await page.waitForTimeout(400)
