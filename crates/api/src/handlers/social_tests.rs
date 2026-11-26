@@ -953,7 +953,7 @@ async fn a_provider_the_sign_in_experience_turns_off_is_refused() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_provider_switched_off_in_the_config_answers_400_and_is_never_asked() {
-    let Some(env) = env_with(SocialProvider::Google, |p| p.enabled = false).await else {
+    let Some(env) = env_with(SocialProvider::Google, |p| p.enabled = Some(false)).await else {
         return;
     };
     let token = env.token(
@@ -970,6 +970,7 @@ async fn a_provider_switched_off_in_the_config_answers_400_and_is_never_asked() 
 async fn an_enabled_provider_without_client_ids_fails_closed_everywhere() {
     for provider in [SocialProvider::Google, SocialProvider::Apple] {
         let Some(mut env) = env_with(provider, |p| {
+            p.enabled = Some(true);
             p.web_client_id = None;
             p.native_client_ids = Vec::new();
         })

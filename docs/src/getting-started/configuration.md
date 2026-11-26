@@ -25,7 +25,7 @@ retention schedule, global roles and the organization role template.
 | `[sms]`, `[email]` | message providers: see [SMS and email delivery](../advanced/messaging.md) |
 | `[cors]` | browser origins (`CORS_ALLOWED_ORIGINS`, comma-separated) |
 | `[webauthn]` | passkey relying party: `rp_id`, origins, Android key hashes (`WEBAUTHN_*`) |
-| `[social.google]`, `[social.apple]` | ID-token sign-in; `enabled` and client ids (`GOOGLE_CLIENT_ID`, `APPLE_CLIENT_ID`, `SOCIAL_*_ENABLED`) |
+| `[social.google]`, `[social.apple]` | ID-token sign-in; client ids (`GOOGLE_CLIENT_ID`, `APPLE_CLIENT_ID`) and `enabled` (`SOCIAL_*_ENABLED`). Off unless configured: with `enabled` unset a provider is offered only when it has a client id |
 | `[domain_verification]` | `cname_zone` for the CNAME method of organization domain checks |
 | `[retention]` | fallbacks for the retention schedule (see [Privacy and compliance](../advanced/privacy.md)) |
 | `[incidents]` | the two reporting clocks of the incident register (`authority_report_hours`, `regulator_report_hours`) |
@@ -67,7 +67,7 @@ When the server binds a public interface (`0.0.0.0`), it refuses to start unless
 - `JWT_ISSUER` is not `http://localhost`;
 - `SECRETS_MASTER_KEYS` and `PROTECTION_KEY` are set and well formed;
 - `DEPLOYMENT_NAME` is `development` or `production` (and `PEER_CONSOLE_URL`, if set, is an `https` URL);
-- no enabled social provider lacks its client ids;
+- no social provider switched on with `enabled = true` lacks its client ids;
 - the SMS and email providers are not `log`.
 
 `LULLABY_ALLOW_INSECURE=1` turns these into warnings for a local run; never set it on a deployment people use. On

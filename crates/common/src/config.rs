@@ -307,13 +307,16 @@ pub struct SocialConfig {
     pub apple: SocialProviderConfig,
 }
 
-/// One social provider.
-#[derive(Debug, Clone, Deserialize)]
+/// One social provider. Off unless configured: with `enabled` unset, a provider is offered
+/// exactly when it has a client id.
+#[derive(Debug, Clone, Default, Deserialize)]
 pub struct SocialProviderConfig {
-    /// Offered by this deployment. A provider that is enabled and has no client ids is refused
-    /// at startup on a public interface and answers 400 `social_provider_not_configured`.
-    #[serde(default = "default_true")]
-    pub enabled: bool,
+    /// `Some(true)` offers the provider, `Some(false)` switches it off, unset (the default)
+    /// offers it only when it has client ids (see [`Self::is_enabled`]). A provider switched on
+    /// with no client ids is refused at startup on a public interface and answers 400
+    /// `social_provider_not_configured`.
+    #[serde(default)]
+    pub enabled: Option<bool>,
     /// The web client id (Google web client, Apple Services ID): the one the browser redirect
     /// flow signs in with and exchanges codes for.
     #[serde(default)]
@@ -328,18 +331,14 @@ pub struct SocialProviderConfig {
     pub issuer_override: Option<String>,
 }
 
-impl Default for SocialProviderConfig {
-    fn default() -> Self {
-        Self {
-            enabled: true,
-            web_client_id: None,
-            native_client_ids: Vec::new(),
-            issuer_override: None,
-        }
-    }
-}
-
 impl SocialProviderConfig {
+    /// Whether this deployment offers the provider: `enabled` when it is set, otherwise whether
+    /// the provider has a client id.
+    #[must_use]
+    pub fn is_enabled(&self) -> bool {
+        self.enabled.unwrap_or_else(|| !self.audiences().is_empty())
+    }
+
     /// Every client id an ID token may be issued to: the web id first, then the native ids,
     /// trimmed, without blanks or repeats.
     #[must_use]
@@ -385,8 +384,8 @@ impl SocialConfig {
     /// Apply the environment: `GOOGLE_CLIENT_ID` (web), `GOOGLE_IOS_CLIENT_ID` and
     /// `GOOGLE_ANDROID_CLIENT_ID` (native), `APPLE_CLIENT_ID` (Services ID, web) and
     /// `APPLE_BUNDLE_ID` (native), and `SOCIAL_GOOGLE_ENABLED` / `SOCIAL_APPLE_ENABLED`
-    /// (`0`, `false` or `no` switches a provider off). A variable that is set replaces the
-    /// `config.toml` value; blank values are ignored.
+    /// (`0`, `false` or `no` switches a provider off, `1`, `true` or `yes` on). A variable that
+    /// is set replaces the `config.toml` value; blank values are ignored.
     pub fn apply_env(&mut self, env: &dyn Fn(&str) -> Option<String>) {
         let get = |key: &str| {
             env(key)
@@ -414,8 +413,8 @@ impl SocialConfig {
             ("SOCIAL_APPLE_ENABLED", &mut self.apple),
         ] {
             match get(key).map(|v| v.to_ascii_lowercase()).as_deref() {
-                Some("0" | "false" | "no") => provider.enabled = false,
-                Some("1" | "true" | "yes") => provider.enabled = true,
+                Some("0" | "false" | "no") => provider.enabled = Some(false),
+                Some("1" | "true" | "yes") => provider.enabled = Some(true),
                 _ => {}
             }
         }
@@ -913,7 +912,7 @@ impl Config {
             ),
         ] {
             let social = self.social.provider(provider);
-            if social.enabled && social.audiences().is_empty() {
+            if social.is_enabled() && social.audiences().is_empty() {
                 problems.push(format!(
                     "social provider {provider} is enabled but has no client ids (set {name}, or \
                      SOCIAL_{}_ENABLED=false to switch it off)",
@@ -1356,7 +1355,7 @@ lockout_duration_secs = 900
         let c: Config = toml::from_str(&text).expect("config.toml parses");
         assert!(c.clients.is_empty());
         // The example offers no provider it has no credentials for, and its clocks are valid.
-        assert!(!c.social.google.enabled && !c.social.apple.enabled);
+        assert!(!c.social.google.is_enabled() && !c.social.apple.is_enabled());
         assert!(c.ldap.is_none());
         assert!(c.incidents.problems().is_empty());
     }
@@ -1430,6 +1429,7 @@ lockout_duration_secs = 900
                 "google" => &mut c.social.google,
                 _ => &mut c.social.apple,
             };
+            social.enabled = Some(true);
             social.web_client_id = None;
             social.native_client_ids.clear();
             let err = c.validate_with_env("0.0.0.0", &no_env).unwrap_err();
@@ -1449,10 +1449,18 @@ lockout_duration_secs = 900
                 "google" => &mut c.social.google,
                 _ => &mut c.social.apple,
             };
-            social.enabled = false;
+            social.enabled = Some(false);
+            assert_eq!(c.validate_with_env("0.0.0.0", &no_env), Ok(()));
+            // Left unset, a provider with no client ids is simply off.
+            let social = match provider {
+                "google" => &mut c.social.google,
+                _ => &mut c.social.apple,
+            };
+            social.enabled = None;
             assert_eq!(c.validate_with_env("0.0.0.0", &no_env), Ok(()));
         }
         let mut c = prod_config();
+        c.social.google.enabled = Some(true);
         c.social.google.web_client_id = None;
         assert_eq!(c.validate_with_env("127.0.0.1", &no_env), Ok(()));
         // The insecure override downgrades it like the other checks.
@@ -1465,13 +1473,35 @@ lockout_duration_secs = 900
     }
 
     #[test]
+    fn a_social_provider_is_off_unless_configured() {
+        let c: Config = toml::from_str(BASE).expect("base config parses");
+        assert!(!c.social.google.is_enabled() && !c.social.apple.is_enabled());
+
+        // A client id alone turns a provider on; `enabled = false` keeps it off anyway.
+        let with_ids = format!(
+            "{BASE}\n[social.google]\nweb_client_id = \"google-web\"\n\
+             [social.apple]\nenabled = false\nnative_client_ids = [\"app.example\"]\n"
+        );
+        let c: Config = toml::from_str(&with_ids).expect("config parses");
+        assert!(c.social.google.is_enabled());
+        assert!(!c.social.apple.is_enabled());
+
+        // The environment's client id does the same.
+        let mut c: Config = toml::from_str(BASE).expect("base config parses");
+        c.social
+            .apply_env(&env_of(&[("APPLE_BUNDLE_ID", "app.example")]));
+        assert!(c.social.apple.is_enabled() && !c.social.google.is_enabled());
+    }
+
+    #[test]
     fn social_settings_come_from_toml_and_the_environment() {
         let toml_text = format!(
             "{BASE}\n[social.apple]\nenabled = false\nnative_client_ids = [\"toml.bundle\"]\n"
         );
         let mut c: Config = toml::from_str(&toml_text).expect("config parses");
-        assert!(c.social.google.enabled && c.social.google.audiences().is_empty());
-        assert!(!c.social.apple.enabled);
+        // Off unless configured: no `enabled` and no client id is off.
+        assert!(!c.social.google.is_enabled() && c.social.google.audiences().is_empty());
+        assert!(!c.social.apple.is_enabled());
         assert_eq!(c.social.apple.audiences(), ["toml.bundle"]);
         // The issuer override is not a setting.
         let with_issuer =
@@ -1495,10 +1525,10 @@ lockout_duration_secs = 900
         // Web id first, then the native ones, no repeats, trimmed.
         assert_eq!(c.social.google.audiences(), ["web-id", "ios-id"]);
         assert_eq!(c.social.google.web_client(), Some("web-id"));
-        assert!(!c.social.google.enabled);
+        assert!(!c.social.google.is_enabled());
         // A blank variable changes nothing; the web id is added to the toml's native list.
         assert_eq!(c.social.apple.audiences(), ["services.id", "toml.bundle"]);
-        assert!(c.social.apple.enabled);
+        assert!(c.social.apple.is_enabled());
         assert_eq!(
             c.social.issuer(crate::SocialProvider::Apple),
             "https://appleid.apple.com"

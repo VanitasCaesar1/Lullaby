@@ -150,8 +150,9 @@ android_apk_key_hashes = []
 allow_subdomains = true      # https://auth.example.com also matches an origin of https://example.com
 require_user_verification = true
 
-# Social sign-in with Google and Apple ID tokens. Off here: on a public bind an enabled provider
-# needs its client ids (GOOGLE_CLIENT_ID, APPLE_CLIENT_ID, or the keys below).
+# Social sign-in with Google and Apple ID tokens. Off unless configured: with `enabled` unset a
+# provider is offered only when it has a client id (GOOGLE_CLIENT_ID, APPLE_CLIENT_ID, or the keys
+# below). `enabled = true` with no client id is refused at startup on a public bind.
 [social.google]
 enabled = false
 # web_client_id = "1234-abc.apps.googleusercontent.com"

@@ -582,7 +582,7 @@ fn not_configured() -> ApiError {
 /// in the config or has none.
 fn provider_audiences(state: &AppState, provider: SocialProvider) -> Vec<String> {
     let config = state.config.social.provider(provider);
-    if config.enabled {
+    if config.is_enabled() {
         config.audiences()
     } else {
         Vec::new()
@@ -593,7 +593,7 @@ fn provider_audiences(state: &AppState, provider: SocialProvider) -> Vec<String>
 fn provider_web_client(state: &AppState, provider: SocialProvider) -> Option<String> {
     let config = state.config.social.provider(provider);
     config
-        .enabled
+        .is_enabled()
         .then(|| config.web_client().map(str::to_string))
         .flatten()
 }
