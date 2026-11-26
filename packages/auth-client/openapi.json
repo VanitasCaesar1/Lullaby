@@ -830,6 +830,103 @@
         ]
       }
     },
+    "/account": {
+      "delete": {
+        "tags": [
+          "Account deletion"
+        ],
+        "summary": "Delete the signed-in account, now, with a deletion proof.",
+        "description": "The proof is spent first (single use, bound to this session and to the phone, email or\npassword that produced it), then the account is erased by the erasure engine: its sign-in\nmethods, sessions and personal data go, the `users` row becomes a tombstone, and the erasure\nproof is stored and returned. A refusal (`admin_account`, `organization_owner`) changes nothing\nbut the spent proof; ask for a new one once the cause is gone.",
+        "operationId": "delete_account",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The account was erased",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteAccountResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodedError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The proof is invalid, used or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodedError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Impersonation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodedError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This account cannot be deleted by its owner (`admin_account`, `organization_owner`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodedError"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "The token has no session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodedError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodedError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/account/activity": {
       "get": {
         "tags": [
@@ -5718,7 +5815,7 @@
     "/v1/security/deletion-methods": {
       "get": {
         "tags": [
-          "Health security"
+          "Account deletion"
         ],
         "summary": "Which ways this account can confirm a deletion, so the client shows the\nright first step without sending anything.",
         "operationId": "deletion_methods",
@@ -5747,7 +5844,7 @@
     "/v1/security/deletion-otp": {
       "post": {
         "tags": [
-          "Health security"
+          "Account deletion"
         ],
         "operationId": "start_deletion_otp",
         "requestBody": {
@@ -5852,7 +5949,7 @@
     "/v1/security/deletion-otp/{challenge_id}/verify": {
       "post": {
         "tags": [
-          "Health security"
+          "Account deletion"
         ],
         "operationId": "verify_deletion_otp",
         "parameters": [
@@ -5927,7 +6024,7 @@
     "/v1/security/deletion-password": {
       "post": {
         "tags": [
-          "Health security"
+          "Account deletion"
         ],
         "summary": "Confirms a deletion request or cancellation by re-entering the account\npassword. Returns the same single-use, session-bound proof as a code.",
         "operationId": "verify_deletion_password",
@@ -6704,6 +6801,37 @@
           }
         }
       },
+      "DeleteAccountRequest": {
+        "type": "object",
+        "description": "`DELETE /account`. `Debug` hides the proof.",
+        "required": [
+          "proof_token"
+        ],
+        "properties": {
+          "proof_token": {
+            "type": "string",
+            "description": "The proof from `/v1/security/deletion-otp/{challenge_id}/verify` or\n`/v1/security/deletion-password` (scope `account`, action `request`)."
+          }
+        }
+      },
+      "DeleteAccountResponse": {
+        "type": "object",
+        "required": [
+          "erasure_job_id",
+          "proof"
+        ],
+        "properties": {
+          "erasure_job_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The erasure job that ran."
+          },
+          "proof": {
+            "type": "object",
+            "description": "The erasure proof (what was erased, when, and its hash), as\n`GET /internal/users/{user_id}/erasure` returns it."
+          }
+        }
+      },
       "DeletionMethodsResponse": {
         "type": "object",
         "required": [
@@ -6738,7 +6866,8 @@
         ],
         "properties": {
           "action": {
-            "type": "string"
+            "type": "string",
+            "description": "Always `request`."
           },
           "channel": {
             "type": [
@@ -6748,7 +6877,8 @@
             "description": "Optional \"sms\" or \"email\". Without it, SMS is used when the account\nhas a verified phone, otherwise email."
           },
           "scope": {
-            "type": "string"
+            "type": "string",
+            "description": "Always `account`."
           }
         }
       },
@@ -6836,13 +6966,15 @@
         ],
         "properties": {
           "action": {
-            "type": "string"
+            "type": "string",
+            "description": "Always `request`."
           },
           "password": {
             "type": "string"
           },
           "scope": {
-            "type": "string"
+            "type": "string",
+            "description": "Always `account`."
           }
         }
       },

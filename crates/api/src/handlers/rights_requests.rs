@@ -214,8 +214,9 @@ pub async fn create_rights_request(
             next_step = Some(json!({
                 "action": "account_deletion",
                 "methods_url": DELETION_METHODS_PATH,
-                "message": "Erasure of the account itself is confirmed through the account \
-                            deletion flow, which asks you to prove it is you.",
+                "message": "Erasure of the account itself goes through the account deletion \
+                            flow: prove it is you (methods_url), then DELETE /account with \
+                            the proof.",
             }));
         }
         RightsKind::Correction | RightsKind::Grievance | RightsKind::Nomination => {}

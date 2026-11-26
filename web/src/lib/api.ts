@@ -671,7 +671,7 @@ export const accountApi = {
   revokeAllDevices: () => post<{ revoked_count: number }>('/account/devices/revoke-all'),
 }
 
-// ── Account deletion (proof from Treato ID, request at the Treato backend) ────
+// ── Account deletion (a proof, then DELETE /account with it) ──────────────────
 
 export const deletionApi = {
   methods: () => get<DeletionMethods>('/v1/security/deletion-methods'),

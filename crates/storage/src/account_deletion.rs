@@ -30,7 +30,7 @@ const CHALLENGE_COLUMNS: &str =
 pub enum DeletionOtpDestination {
     /// Verified phone; the SMS provider holds the code.
     Sms { phone_e164: String },
-    /// Verified email (lower-case); Treato holds a salted hash of the code.
+    /// Verified email (lower-case); this service holds a salted hash of the code.
     Email { email: String, code_hash: String },
 }
 

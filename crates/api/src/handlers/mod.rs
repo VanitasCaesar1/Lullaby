@@ -1,5 +1,7 @@
 pub mod account;
 pub mod account_deletion_otp;
+#[cfg(test)]
+mod account_deletion_tests;
 pub mod activity;
 pub mod adaptive_mfa;
 pub mod admin;
@@ -252,9 +254,10 @@ mod user_delete_tests;
 pub mod userinfo;
 pub mod webhooks_admin;
 
-pub use account::{change_password, delete_account, export_data, update_profile};
+pub use account::{change_password, export_data, update_profile};
 pub use account_deletion_otp::{
-    deletion_methods, start_deletion_otp, verify_deletion_otp, verify_deletion_password,
+    delete_account, deletion_methods, start_deletion_otp, verify_deletion_otp,
+    verify_deletion_password,
 };
 pub use activity::get_account_activity;
 pub use admin::{

@@ -67,7 +67,7 @@ async fn deletion_otp_storage_is_idempotent_bounded_and_phone_bound() {
                     id,
                     user_id,
                     session_id,
-                    "health",
+                    "account",
                     "request",
                     &DeletionOtpDestination::Sms {
                         phone_e164: phone.clone(),
@@ -107,7 +107,7 @@ async fn deletion_otp_storage_is_idempotent_bounded_and_phone_bound() {
                     Uuid::new_v4(),
                     user_id,
                     session_id,
-                    "health",
+                    "account",
                     "request",
                     &DeletionOtpDestination::Sms {
                         phone_e164: phone.clone()
@@ -175,7 +175,7 @@ async fn deletion_otp_storage_is_idempotent_bounded_and_phone_bound() {
             &format!("proof-hash-{user_id}"),
             user_id,
             session_id,
-            "health",
+            "account",
             "request"
         )
         .await
@@ -186,7 +186,7 @@ async fn deletion_otp_storage_is_idempotent_bounded_and_phone_bound() {
                 &format!("proof-hash-{user_id}"),
                 user_id,
                 session_id,
-                "health",
+                "account",
                 "request"
             )
             .await

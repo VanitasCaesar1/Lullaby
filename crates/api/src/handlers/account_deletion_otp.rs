@@ -1,3 +1,20 @@
+//! Deleting one's own account.
+//!
+//! The person proves it is them, then asks for the deletion with the proof:
+//! 1. `GET /v1/security/deletion-methods`: which ways this account can confirm (password, a code by
+//!    SMS, a code by email), without sending anything.
+//! 2. `POST /v1/security/deletion-otp` then `POST /v1/security/deletion-otp/:id/verify`, or
+//!    `POST /v1/security/deletion-password`: a single-use proof (`dpr_...`, five minutes), bound to
+//!    the session and to the phone, email or password that produced it, for scope `account` and
+//!    action `request`.
+//! 3. `DELETE /account` `{proof_token}`: spends the proof and erases the account now with the
+//!    erasure engine (`ErasureStore::erase_on_request`, reason `user_request`), the same rows,
+//!    tombstone and proof as `POST /internal/users/:id/erase` and the inactivity worker. The answer
+//!    carries the erasure proof.
+//!
+//! A rights request of kind `erasure` points here (`next_step.methods_url`). Errors are
+//! [`CodedError`]s.
+
 use axum::{
     extract::{Path, State},
     http::{HeaderMap, StatusCode},
@@ -6,8 +23,10 @@ use axum::{
 use chrono::{Duration, Utc};
 use serde::{Deserialize, Serialize};
 use treato_auth_core::{Channel, Claims, JwtService, PasswordService};
+use treato_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
 use treato_common::EmailTemplate;
 use treato_common::OtpAction;
+use treato_storage::erasure::{ErasureReason, RequestOutcome};
 use treato_storage::{DeletionOtpChallenge, DeletionOtpDestination, OtpReservation};
 use uuid::Uuid;
 
@@ -24,7 +43,9 @@ const PLACEHOLDER_EMAIL_DOMAINS: [&str; 1] = ["@treato.local"];
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct DeletionOtpStartRequest {
+    /// Always `account`.
     pub scope: String,
+    /// Always `request`.
     pub action: String,
     /// Optional "sms" or "email". Without it, SMS is used when the account
     /// has a verified phone, otherwise email.
@@ -62,7 +83,7 @@ pub struct DeletionOtpVerifyResponse {
 #[utoipa::path(
     post,
     path = "/v1/security/deletion-otp",
-    tag = "Health security",
+    tag = "Account deletion",
     operation_id = "start_deletion_otp",
     request_body = DeletionOtpStartRequest,
     responses(
@@ -89,7 +110,6 @@ pub async fn start_deletion_otp(
     let session_id = session_id(&claims)?;
     ensure_live_session(&state, user_id, session_id).await?;
     let (scope, action) = validate_scope_action(&request.scope, &request.action)?;
-    client_scope_allowed(&claims, scope)?;
     let user = state
         .storage
         .users()
@@ -225,12 +245,6 @@ pub async fn start_deletion_otp(
                 EmailTemplate::AccountDeletionCode {
                     user_name: user.name.clone(),
                     code,
-                    what: match scope {
-                        "health" => "your Treato Health data".to_string(),
-                        "family" => "a family profile you manage in Treato Health".to_string(),
-                        _ => "your Treato account".to_string(),
-                    },
-                    cancelling: action == "cancel",
                     expires_in_minutes: (CHALLENGE_TTL_SECS / 60) as u32,
                 },
             )
@@ -275,7 +289,7 @@ pub async fn start_deletion_otp(
 #[utoipa::path(
     post,
     path = "/v1/security/deletion-otp/{challenge_id}/verify",
-    tag = "Health security",
+    tag = "Account deletion",
     operation_id = "verify_deletion_otp",
     request_body = DeletionOtpVerifyRequest,
     params(("challenge_id" = String, Path)),
@@ -386,7 +400,7 @@ pub struct DeletionMethodsResponse {
 #[utoipa::path(
     get,
     path = "/v1/security/deletion-methods",
-    tag = "Health security",
+    tag = "Account deletion",
     operation_id = "deletion_methods",
     responses(
         (status = 200, description = "Success", body = DeletionMethodsResponse),
@@ -419,7 +433,9 @@ pub async fn deletion_methods(
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct DeletionPasswordRequest {
+    /// Always `account`.
     pub scope: String,
+    /// Always `request`.
     pub action: String,
     pub password: String,
 }
@@ -429,7 +445,7 @@ pub struct DeletionPasswordRequest {
 #[utoipa::path(
     post,
     path = "/v1/security/deletion-password",
-    tag = "Health security",
+    tag = "Account deletion",
     operation_id = "verify_deletion_password",
     request_body = DeletionPasswordRequest,
     responses(
@@ -451,7 +467,6 @@ pub async fn verify_deletion_password(
     let session_id = session_id(&claims)?;
     ensure_live_session(&state, user_id, session_id).await?;
     let (scope, action) = validate_scope_action(&request.scope, &request.action)?;
-    client_scope_allowed(&claims, scope)?;
     let user = active_user(&state, user_id).await?;
     if !user.has_password() {
         return Err(error(StatusCode::PRECONDITION_REQUIRED, "password_not_set"));
@@ -511,6 +526,162 @@ pub async fn verify_deletion_password(
         action: action.to_string(),
         expires_in: PROOF_TTL_SECS,
     }))
+}
+
+/// `DELETE /account`. `Debug` hides the proof.
+#[derive(Deserialize, utoipa::ToSchema)]
+pub struct DeleteAccountRequest {
+    /// The proof from `/v1/security/deletion-otp/{challenge_id}/verify` or
+    /// `/v1/security/deletion-password` (scope `account`, action `request`).
+    pub proof_token: String,
+}
+
+impl std::fmt::Debug for DeleteAccountRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DeleteAccountRequest")
+            .field("proof_token", &"<redacted>")
+            .finish()
+    }
+}
+
+#[derive(Debug, Serialize, utoipa::ToSchema)]
+pub struct DeleteAccountResponse {
+    /// The erasure job that ran.
+    pub erasure_job_id: Uuid,
+    /// The erasure proof (what was erased, when, and its hash), as
+    /// `GET /internal/users/{user_id}/erasure` returns it.
+    #[schema(value_type = Object)]
+    pub proof: serde_json::Value,
+}
+
+/// Longest proof token accepted (`dpr_` and 43 characters of base64url).
+const MAX_PROOF_LEN: usize = 128;
+
+/// Delete the signed-in account, now, with a deletion proof.
+///
+/// The proof is spent first (single use, bound to this session and to the phone, email or
+/// password that produced it), then the account is erased by the erasure engine: its sign-in
+/// methods, sessions and personal data go, the `users` row becomes a tombstone, and the erasure
+/// proof is stored and returned. A refusal (`admin_account`, `organization_owner`) changes nothing
+/// but the spent proof; ask for a new one once the cause is gone.
+#[utoipa::path(
+    delete,
+    path = "/account",
+    tag = "Account deletion",
+    operation_id = "delete_account",
+    request_body = DeleteAccountRequest,
+    responses(
+        (status = 200, description = "The account was erased", body = DeleteAccountResponse),
+        (status = 400, description = "Bad request", body = crate::openapi::CodedError),
+        (status = 401, description = "The proof is invalid, used or expired", body = crate::openapi::CodedError),
+        (status = 403, description = "Impersonation", body = crate::openapi::CodedError),
+        (status = 409, description = "This account cannot be deleted by its owner (`admin_account`, `organization_owner`)", body = crate::openapi::CodedError),
+        (status = 428, description = "The token has no session", body = crate::openapi::CodedError),
+        (status = 503, description = "Unavailable", body = crate::openapi::CodedError)
+    ),
+    security(("bearer" = []))
+)]
+pub async fn delete_account(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
+    Json(request): Json<DeleteAccountRequest>,
+) -> Result<Json<DeleteAccountResponse>, CodedError> {
+    reject_impersonation(&claims)?;
+    let user_id = subject(&claims)?;
+    let session_id = session_id(&claims)?;
+    if request.proof_token.is_empty() || request.proof_token.len() > MAX_PROOF_LEN {
+        return Err(CodedError::invalid_grant());
+    }
+    let proof_hash = digest(&request.proof_token);
+    let spent = state
+        .storage
+        .account_deletion()
+        .consume_proof(
+            &proof_hash,
+            user_id,
+            session_id,
+            SCOPE_ACCOUNT,
+            ACTION_REQUEST,
+        )
+        .await
+        .map_err(|_| CodedError::unavailable())?;
+    if !spent {
+        return Err(CodedError::invalid_grant());
+    }
+
+    // One erasure per proof: the key is the spent proof's hash.
+    let outcome = state
+        .storage
+        .erasure()
+        .erase_on_request(
+            user_id,
+            ErasureReason::UserRequest,
+            &format!("self:{proof_hash}"),
+            Utc::now(),
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!(error = %e, %user_id, "self-service erasure failed");
+            CodedError::unavailable()
+        })?;
+    let done = match outcome {
+        RequestOutcome::Erased(done) => {
+            let event = AuditEvent::new(key::USER_DELETED)
+                .actor(AuditActor::user(user_id))
+                .target(AuditTarget::new("user", user_id))
+                .metadata(serde_json::json!({
+                    "reason": ErasureReason::UserRequest.as_str(),
+                    "erasure_job_id": done.job_id,
+                    "proof_hash": done.proof_hash(),
+                    "requested_via": "self",
+                }));
+            let event = super::console_audit::with_request(event, &headers);
+            // The erasure is committed; a lost audit write is logged, not answered as an error.
+            if let Err(e) = state.storage.audit().record_event(&event).await {
+                tracing::error!(error = %e, %user_id, erasure_job_id = %done.job_id, "Failed to write User.Deleted audit event");
+            }
+            tracing::info!(%user_id, erasure_job_id = %done.job_id, "account erased by its owner");
+            done
+        }
+        RequestOutcome::AlreadyErased(done) => done,
+        RequestOutcome::NotFound => {
+            return Err(error(StatusCode::UNAUTHORIZED, "account_disabled"))
+        }
+        RequestOutcome::NotEligible { reason } => {
+            tracing::info!(%user_id, reason, "self-service erasure refused");
+            return Err(not_eligible(reason));
+        }
+        RequestOutcome::KeyConflict => {
+            tracing::error!(%user_id, "self-service erasure key belongs to another account");
+            return Err(CodedError::unavailable());
+        }
+    };
+    Ok(Json(DeleteAccountResponse {
+        erasure_job_id: done.job_id,
+        proof: done.proof,
+    }))
+}
+
+/// Why the erasure engine refused a deletion its owner asked for.
+fn not_eligible(reason: &str) -> CodedError {
+    match reason {
+        "admin_account" => CodedError::new(
+            StatusCode::CONFLICT,
+            "admin_account",
+            "A staff account cannot delete itself. Ask another administrator.",
+        ),
+        "organization_owner" => CodedError::new(
+            StatusCode::CONFLICT,
+            "organization_owner",
+            "Transfer or delete the organizations you own first.",
+        ),
+        _ => CodedError::new(
+            StatusCode::CONFLICT,
+            "not_eligible",
+            "This account cannot be deleted right now.",
+        ),
+    }
 }
 
 async fn active_user(state: &AppState, user_id: Uuid) -> Result<treato_common::User, CodedError> {
@@ -612,45 +783,19 @@ fn session_id(claims: &Claims) -> Result<Uuid, CodedError> {
         })
 }
 
-/// Liken (TRE-163) offers only whole-account deletion: a Liken session may mint a proof for
-/// the `account` scope and nothing else (no Health-only or family proof from that app).
-const LIKEN_AUDIENCE: &str = "liken";
-
-fn client_scope_allowed(claims: &Claims, scope: &str) -> Result<(), CodedError> {
-    let liken = claims
-        .aud
-        .as_ref()
-        .is_some_and(|aud| aud.iter().any(|a| a == LIKEN_AUDIENCE));
-    if liken && scope != "account" {
-        return Err(CodedError::invalid_request());
-    }
-    Ok(())
-}
+/// What a deletion proof confirms: deleting the whole account (`DELETE /account`). The only
+/// scope and action there are; the fields stay on the wire so a proof names what it is for.
+const SCOPE_ACCOUNT: &str = "account";
+const ACTION_REQUEST: &str = "request";
 
 fn validate_scope_action(
     scope: &str,
     action: &str,
 ) -> Result<(&'static str, &'static str), CodedError> {
-    // "family" deletes one managed family profile; it is never cancelled with
-    // a proof (undo needs none), so it exists only for "request".
-    if !matches!(scope, "health" | "account" | "family")
-        || !matches!(action, "request" | "cancel")
-        || (scope == "family" && action != "request")
-    {
+    if scope != SCOPE_ACCOUNT || action != ACTION_REQUEST {
         return Err(CodedError::invalid_request());
     }
-    Ok((
-        match scope {
-            "health" => "health",
-            "family" => "family",
-            _ => "account",
-        },
-        if action == "request" {
-            "request"
-        } else {
-            "cancel"
-        },
-    ))
+    Ok((SCOPE_ACCOUNT, ACTION_REQUEST))
 }
 
 fn valid_verified_phone(phone: &str) -> bool {
@@ -733,40 +878,22 @@ mod tests {
         ));
     }
 
-    fn claims_for(aud: &[&str]) -> Claims {
-        serde_json::from_value(serde_json::json!({
-            "sub": "00000000-0000-0000-0000-000000000001",
-            "iss": "https://auth.example.test",
-            "iat": 0,
-            "exp": 0,
-            "aud": aud,
-        }))
-        .expect("claims")
-    }
-
     #[test]
-    fn liken_sessions_mint_only_account_proofs() {
-        let liken = claims_for(&["liken"]);
-        assert!(client_scope_allowed(&liken, "account").is_ok());
-        assert!(client_scope_allowed(&liken, "health").is_err());
-        assert!(client_scope_allowed(&liken, "family").is_err());
-        let health = claims_for(&["treato-health"]);
-        for scope in ["account", "health", "family"] {
-            assert!(client_scope_allowed(&health, scope).is_ok(), "{scope}");
+    fn only_the_whole_account_can_be_confirmed() {
+        assert_eq!(
+            validate_scope_action("account", "request").ok(),
+            Some(("account", "request"))
+        );
+        for (scope, action) in [
+            ("account", "cancel"),
+            ("health", "request"),
+            ("family", "request"),
+            ("everything", "request"),
+        ] {
+            assert!(
+                validate_scope_action(scope, action).is_err(),
+                "{scope} {action}"
+            );
         }
-    }
-
-    #[test]
-    fn family_scope_is_request_only() {
-        assert_eq!(
-            validate_scope_action("family", "request").ok(),
-            Some(("family", "request"))
-        );
-        assert!(validate_scope_action("family", "cancel").is_err());
-        assert_eq!(
-            validate_scope_action("health", "cancel").ok(),
-            Some(("health", "cancel"))
-        );
-        assert!(validate_scope_action("everything", "request").is_err());
     }
 }

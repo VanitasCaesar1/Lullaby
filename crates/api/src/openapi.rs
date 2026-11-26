@@ -295,6 +295,7 @@ pub const APP_CALLED_PREFIXES: &[&str] = &[
         crate::handlers::account_deletion_otp::verify_deletion_otp,
         crate::handlers::account_deletion_otp::deletion_methods,
         crate::handlers::account_deletion_otp::verify_deletion_password,
+        crate::handlers::account_deletion_otp::delete_account,
         crate::handlers::account::export_data,
         crate::handlers::activity::get_account_activity,
         crate::handlers::reauth::send_reauth_otp,

@@ -516,18 +516,6 @@ pub async fn export_data(
     }))
 }
 
-// ==================== Legacy Account Deletion ====================
-
-/// The legacy identity endpoint cannot perform an immediate hard delete.
-/// Account deletion must use the canonical backend workflow, which records an
-/// explicit scope, fresh proof, cancellation window, and durable cleanup work.
-pub async fn delete_account() -> (StatusCode, &'static str) {
-    (
-        StatusCode::GONE,
-        "Use POST /api/users/me/deletion with scope=account and confirmation=DELETE to request full account deletion.",
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;

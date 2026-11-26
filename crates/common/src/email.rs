@@ -181,14 +181,10 @@ pub enum EmailTemplate {
         link: String,
         expires_in_minutes: u32,
     },
-    /// Code that confirms an account-deletion request or its cancellation,
-    /// for accounts without a verified phone.
+    /// Code that confirms deleting the account (`/v1/security/deletion-otp` by email).
     AccountDeletionCode {
         user_name: Option<String>,
         code: String,
-        /// "Treato Health" or "your Treato account"
-        what: String,
-        cancelling: bool,
         expires_in_minutes: u32,
     },
     /// 48-hour notice that an account unused for a long time will be erased (DPDP Rules 2025
@@ -320,12 +316,7 @@ impl EmailTemplate {
             } => "Your single sign-on service certificate has run out",
             Self::MagicLink { .. } => "Your Treato sign-in link",
             Self::MagicLinkSignUp { .. } => "Finish creating your Treato account",
-            Self::AccountDeletionCode {
-                cancelling: false, ..
-            } => "Your code to delete your Treato data",
-            Self::AccountDeletionCode {
-                cancelling: true, ..
-            } => "Your code to cancel deletion",
+            Self::AccountDeletionCode { .. } => "Your code to delete your account",
             Self::ErasureNotice { .. } => "Your Treato account will be erased in 48 hours",
         }
     }
@@ -765,28 +756,17 @@ impl EmailTemplate {
             Self::AccountDeletionCode {
                 user_name,
                 code,
-                what,
-                cancelling,
                 expires_in_minutes,
             } => {
                 let greeting = user_name
                     .as_ref()
                     .map(|n| format!("Hi {},", n))
                     .unwrap_or_else(|| "Hi,".to_string());
-                let purpose = if *cancelling {
-                    format!("Use this code to cancel the deletion of {what} and keep it:")
-                } else {
-                    format!("Use this code to confirm that you want to delete {what}:")
-                };
-                let warning = if *cancelling {
-                    String::new()
-                } else {
-                    "<p><strong>If you didn't ask to delete anything, don't share this code.</strong> Someone may be signed in to your account; change your password.</p>".to_string()
-                };
+                let warning = "<p><strong>If you didn't ask to delete your account, don't share this code.</strong> Someone may be signed in to your account; change your password.</p>";
                 format!(
                     r#"
                     <p>{greeting}</p>
-                    <p>{purpose}</p>
+                    <p>Use this code to confirm that you want to delete your account:</p>
                     <p style="text-align: center; margin: 30px 0;">
                         <span style="font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #0071E3; font-family: monospace;">{code}</span>
                     </p>
@@ -1053,19 +1033,13 @@ impl EmailTemplate {
             Self::AccountDeletionCode {
                 user_name,
                 code,
-                what,
-                cancelling,
                 expires_in_minutes,
             } => {
                 let g = user_name
                     .as_ref()
                     .map(|n| format!("Hi {},", n))
                     .unwrap_or_else(|| "Hi,".to_string());
-                if *cancelling {
-                    format!("{g}\n\nYour code to cancel the deletion of {what}: {code}\n\nExpires in {expires_in_minutes} minutes.")
-                } else {
-                    format!("{g}\n\nYour code to delete {what}: {code}\n\nExpires in {expires_in_minutes} minutes. If you didn't ask to delete anything, don't share this code and change your password.")
-                }
+                format!("{g}\n\nYour code to delete your account: {code}\n\nExpires in {expires_in_minutes} minutes. If you didn't ask to delete your account, don't share this code and change your password.")
             }
             Self::ErasureNotice {
                 user_name,
