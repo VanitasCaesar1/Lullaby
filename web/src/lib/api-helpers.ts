@@ -16,6 +16,10 @@ import type { OutboxStatus, ReconcileReport } from '@/lib/permissionsSync'
 import type { RevokeBody, SigningKeyRow, SigningKeysResponse } from '@/lib/signingKeys'
 import type { CreateBody as LogStreamCreate, ListAnswer as LogStreamList, UpdateBody as LogStreamUpdate, WriteAnswer as LogStreamWrite } from '@/lib/logStreams'
 import type {
+  Channel as MessagingChannel, ChannelView as MessagingChannelView, MessagingView, SaveBody as MessagingSaveBody,
+  TestAnswer as MessagingTestAnswer,
+} from '@/lib/messaging'
+import type {
   ApiKeyRow, CreateAppBody, CreateKeyBody, CreatedApiKey, CreatedCredential, DeveloperScope, MachineAppRow,
 } from '@/lib/developerCredentials'
 
@@ -1244,6 +1248,18 @@ export const deleteLogStream = (id: string, proof?: string) =>
 /** Sends one marked event to the receiver and says whether it took it (`error` is a fixed-form reason). */
 export const testLogStream = (id: string, proof?: string) =>
   adminJson<{ ok: boolean; error?: string }>('POST', `/admin/log-streams/${encodeURIComponent(id)}/test`, undefined, stepUpHeaders(proof))
+
+// ── Admin: email and SMS providers ────────────────────────────────
+
+export const getMessaging = () => adminJson<MessagingView>('GET', '/admin/messaging')
+/** Saving or removing a channel's provider needs a `console_messaging_change` step-up proof. */
+export const saveMessaging = (channel: MessagingChannel, body: MessagingSaveBody, proof?: string) =>
+  adminJson<MessagingChannelView>('PUT', `/admin/messaging/${channel}`, body, stepUpHeaders(proof))
+export const resetMessaging = (channel: MessagingChannel, proof?: string) =>
+  adminJson<MessagingChannelView>('DELETE', `/admin/messaging/${channel}`, undefined, stepUpHeaders(proof))
+/** One fixed test message through the provider in use; five an hour per administrator. */
+export const testMessaging = (channel: MessagingChannel, to: string) =>
+  adminJson<MessagingTestAnswer>('POST', `/admin/messaging/${channel}/test`, { to })
 
 // ── Account organizations (organizations v2) ────────────────────────
 // Used by /invite/:token and /account/organizations*. Calls carry the session cookie and

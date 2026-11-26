@@ -78,6 +78,8 @@ export type StepUpPurpose =
   | 'console_metadata_change'
   /** PUT /admin/users/:id/minor. */
   | 'console_user_minor_change'
+  /** PUT and DELETE /admin/messaging/:channel: whoever sets the email or SMS provider receives every sign-in code. */
+  | 'console_messaging_change'
   /**
    * Creating, changing, giving or deleting an organization's custom role that holds an administrative scope
    * (members, settings, billing or credentials write). Not anchored: a passkey, the app or a code is enough.

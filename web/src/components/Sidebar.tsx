@@ -4,7 +4,7 @@ import {
   LogOut, ChevronLeft, ChevronRight, Layers, BookOpen,
   Webhook, UserCircle, Network, Lock, Smartphone, AppWindow,
   Clock, History, KeyRound, Radio, UserCheck, Trash2, Globe, ShieldAlert, Mail,
-  ShieldCheck, GitMerge, Plug, Vault, BarChart3, Tag, RefreshCcwDot, UserCog,
+  ShieldCheck, GitMerge, Plug, Vault, BarChart3, Tag, RefreshCcwDot, UserCog, Send,
   type LucideProps,
 } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
@@ -38,6 +38,7 @@ const navItems: NavItem[] = [
   { href: '/dashboard/signing-keys', icon: KeyRound, label: 'Signing keys', admin: true, cap: 'signing_keys.read' },
   { href: '/dashboard/permissions-sync', icon: RefreshCcwDot, label: 'Permissions sync', admin: true, cap: 'authz.read' },
   { href: '/dashboard/log-streams', icon: Radio, label: 'Log streams', admin: true },
+  { href: '/dashboard/messaging', icon: Send, label: 'Email and SMS', admin: true, cap: 'messaging.read' },
   { href: '/dashboard/roles', icon: UserCog, label: 'Roles and scopes', admin: true, cap: 'access_catalog.read' },
   { href: '/dashboard/developer-scopes', icon: Tag, label: 'Developer scopes', admin: true, cap: 'developer_scopes.read' },
   { href: '/dashboard/settings', icon: Settings, label: 'Settings', admin: true, cap: 'settings.read' },

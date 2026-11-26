@@ -210,6 +210,27 @@ const userDetail = (u) => ({
   invitation: u.id === 'u-cx-12' ? { channel: 'email', invited_at: ago(60 * 20), invited_by: 'u-cx-1', last_sent_at: ago(60 * 20), send_count: 2, pending: true } : null,
 })
 
+const emailSecretSpecs = { resend: [{ name: 'api_key', label: 'API key', shows_last4: true }], smtp: [{ name: 'smtp_password', label: 'SMTP password', shows_last4: false }], webhook: [{ name: 'webhook_secret', label: 'Signing secret', shows_last4: true }], log: [] }
+const smsSecretSpecs = { twilio: [{ name: 'twilio_auth_token', label: 'Auth token', shows_last4: true }], webhook: [{ name: 'webhook_secret', label: 'Signing secret', shows_last4: true }], message_central: [{ name: 'message_central_password', label: 'Password', shows_last4: false }], log: [] }
+const messaging = {
+  production: false,
+  secrets_encrypted: true,
+  email: {
+    channel: 'email', source: 'database', provider: 'resend', load_error: null,
+    saved: { provider: 'resend', settings: { from_email: 'no-reply@northwind-traders-international.example', from_name: 'Northwind Accounts' }, secrets: [{ name: 'api_key', label: 'API key', set: true, last4: 'q7Zk', set_at: ago(60 * 26) }], updated_at: ago(60 * 26), updated_by: 'u-cx-1' },
+    environment: { provider: 'smtp', settings: { from_email: 'id@northwind.example', smtp_host: 'smtp.northwind.example', smtp_port: 587, smtp_security: 'starttls', smtp_username: 'lullaby' }, secrets: [{ name: 'smtp_password', set: true }] },
+    status: { provider: 'resend', last_success_at: ago(4), last_failure_at: ago(60 * 3), last_error_class: 'rejected', last_error: 'Resend returned 403 (validation_error)' },
+    providers: ['resend', 'smtp', 'webhook', 'log'].map((id) => ({ id, secrets: emailSecretSpecs[id], allowed: true })),
+  },
+  sms: {
+    channel: 'sms', source: 'environment', provider: 'twilio', load_error: null, saved: null,
+    environment: { provider: 'twilio', settings: { twilio_account_sid: 'AC3f1c9e0b7d2a4c6e8f0a1b2c3d4e5f60', twilio_from: '+14155550142' }, secrets: [{ name: 'twilio_auth_token', set: true }] },
+    status: null,
+    providers: ['twilio', 'webhook', 'message_central', 'log'].map((id) => ({ id, secrets: smsSecretSpecs[id], allowed: true })),
+  },
+  message_kinds: [{"id": "email_code", "channel": "email", "name": "Email code", "description": "A one-time code to sign in, sign up, confirm a sensitive change, recover an account or merge two accounts."}, {"id": "magic_link", "channel": "email", "name": "Sign-in link", "description": "A one-time link that signs in, or creates the account for a new address."}, {"id": "email_verification", "channel": "email", "name": "Email verification", "description": "A link that proves the person owns the address."}, {"id": "password_reset", "channel": "email", "name": "Password reset", "description": "A link to choose a new password, asked for by the person or sent by an administrator."}, {"id": "email_change", "channel": "email", "name": "Email change", "description": "A link to the new address that confirms an email change."}, {"id": "welcome", "channel": "email", "name": "Welcome", "description": "Sent once when an account is created with a password."}, {"id": "user_invitation", "channel": "email", "name": "Account invitation", "description": "An administrator created the account; the link sets its password."}, {"id": "organization_invitation", "channel": "email", "name": "Organization invitation", "description": "An invitation to join an organization."}, {"id": "new_sign_in", "channel": "email", "name": "New sign-in alert", "description": "A sign-in from a device or place the account has not used before."}, {"id": "password_changed", "channel": "email", "name": "Password changed", "description": "The account's password was changed or set."}, {"id": "two_factor_enabled", "channel": "email", "name": "Two-factor turned on", "description": "An authenticator app was added to the account."}, {"id": "two_factor_disabled", "channel": "email", "name": "Two-factor turned off", "description": "The account's authenticator app was removed."}, {"id": "security_notice", "channel": "email", "name": "Security alert", "description": "A security change on an account or an organization: a new passkey, a recovery, a break-glass sign-in, a paused SSO link."}, {"id": "account_deletion_code", "channel": "email", "name": "Account deletion code", "description": "The code that confirms deleting an account."}, {"id": "erasure_notice", "channel": "email", "name": "Inactive account notice", "description": "48 hours before an account unused for a long time is erased."}, {"id": "account_link_code", "channel": "email", "name": "Account link code", "description": "The code that links an account to an organization's single sign-on."}, {"id": "setup_link_invite", "channel": "email", "name": "SSO setup invitation", "description": "A link for an organization's IT contact to set up single sign-on."}, {"id": "setup_link_code", "channel": "email", "name": "SSO setup code", "description": "The code that opens an SSO setup link."}, {"id": "sso_change_requested", "channel": "email", "name": "SSO change approval", "description": "An organization owner is asked to approve a change to single sign-on."}, {"id": "sso_certificate_expiring", "channel": "email", "name": "SSO certificate expiry", "description": "An organization's single sign-on certificate runs out soon, or has."}, {"id": "sms_code", "channel": "sms", "name": "SMS code", "description": "A one-time code to sign in, sign up, verify a phone number, reset a password, recover an account, confirm a sensitive change or delete an account."}],
+}
+
 export const consoleRoutes = [
   // The roles and what each may do (Wave 2 leftovers, console team roles): the minimums mirror the server's route table.
   ['GET', /^\/admin\/console-roles$/, () => ok({
@@ -226,7 +247,7 @@ export const consoleRoutes = [
       'users.verification_email': 'support', 'users.invite': 'support', 'users.status': 'admin', 'users.contact': 'admin',
       'users.metadata': 'admin', 'users.mfa_remove': 'admin', 'users.export': 'admin', 'users.role': 'super_admin',
       'users.delete': 'super_admin', 'users.impersonate': 'super_admin', 'audit.export': 'admin',
-      'signing_keys.rotate': 'super_admin', 'log_streams.write': 'super_admin',
+      'signing_keys.rotate': 'super_admin', 'log_streams.write': 'super_admin', 'messaging.read': 'admin', 'messaging.write': 'admin',
     },
   })],
   ['GET', /^\/admin\/users$/, () => ok({ users: users.slice(0, 20), total: users.length, limit: 20, offset: 0 })],
@@ -357,6 +378,8 @@ export const consoleRoutes = [
     } },
     limits: { max_claims: 16, max_document_bytes: 4096, max_literal_chars: 128, max_resolved_bytes: 256, max_custom_bytes: 1024 },
   })],
+  // Email and SMS (/admin/messaging): email saved in the console (Resend, one failure after a success), SMS from the environment.
+  ['GET', /^\/admin\/messaging$/, () => ok(messaging)],
   ['GET', /^\/admin\/log-streams$/, () => ok({
     streams: [
       { id: 'b1a2c3d4-0000-4000-8000-000000000001', kind: 'datadog', name: 'Datadog EU', endpoint: 'datadoghq.eu', endpoint_has_query: false, settings: {}, key_prefixes: [], status: 'active', cursor_timestamp: ago(1), next_attempt_at: ago(0), consecutive_failures: 0, last_success_at: ago(1), last_error: null, created_by: 'u1', created_at: ago(60 * 24 * 3), updated_at: ago(1) },
