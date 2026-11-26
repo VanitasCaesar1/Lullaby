@@ -14,8 +14,7 @@
 //! # Passwordless first factors
 //!
 //! SMS and email codes (`/otp/verify`, `/phone/otp/verify`, `/email/otp/verify`), magic links,
-//! Google and Apple ID tokens (`/social/token`), upstream ID tokens and the Health OTP challenge
-//! go through [`passwordless_second_factor`]: a user with an authenticator app gets the same
+//! Google and Apple ID tokens (`/social/token`) and upstream ID tokens go through [`passwordless_second_factor`]: a user with an authenticator app gets the same
 //! `requires_mfa` challenge as after a password, and a user with no factor under `mandatory` gets
 //! the enrollment step. A passkey alone is not asked for after a code. The browser redirect
 //! sign-ins (Google, Apple, upstream callbacks) cannot show a step, so an account that owes one
@@ -25,7 +24,7 @@
 //!
 //! In the `mandatory` case the response's `mfa_token` is also an *enrollment token*. It is an
 //! opaque random id kept server-side (not a JWT), so no JWT-accepting route (admin, userinfo,
-//! introspection, token exchange, Health) can mistake it for an access token. `auth_middleware`
+//! introspection, token exchange) can mistake it for an access token. `auth_middleware`
 //! accepts it, in place of a bearer access token, on exactly the routes in
 //! [`is_enrollment_route`] and nowhere else. It lives while its `mfa_challenge:` entry lives
 //! (10 minutes, and until five failed `/login/mfa` attempts burn it), so after enrolling the
@@ -170,7 +169,7 @@ pub(crate) struct SecondFactorStep {
 }
 
 /// The MFA step after a passwordless first factor: an SMS or email code, a magic link, a
-/// social or upstream ID token, or the Health OTP challenge. The adaptive rules are evaluated
+/// social or upstream ID token. The adaptive rules are evaluated
 /// here, once, from `ctx`.
 ///
 /// - An authenticator app (TOTP) the user turned on is always asked for. Before this, any of
@@ -178,7 +177,7 @@ pub(crate) struct SecondFactorStep {
 ///   (no `reason`): the reason is kept for the audit event.
 /// - A user with no second factor under the `mandatory` policy must enroll one, as after a
 ///   password.
-/// - A passkey alone is not asked for: passkeys sign in by themselves, Health enrolls them
+/// - A passkey alone is not asked for: passkeys sign in by themselves, an app may enroll them
 ///   without asking, and no client can answer a passkey step after a code.
 /// - A person with no factor is never blocked by an adaptive rule: it only reaches the audit
 ///   event (and, in a later commit, the alert).
@@ -629,7 +628,7 @@ mod tests {
                 .owed
         );
 
-        // Health enrolls passkeys without asking; a passkey alone never blocks a code sign-in,
+        // An app may enroll passkeys without asking; a passkey alone never blocks a code sign-in,
         // whatever the policy (a passkey counts as the factor `mandatory` wants).
         let passkey = with_passkey(User::new(email, String::new()));
         assert!(passwordless_second_factor(&state, &passkey, &ctx())

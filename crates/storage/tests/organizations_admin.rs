@@ -36,7 +36,7 @@ async fn connect(url: &str) -> (Storage, PgPool) {
     (storage, pool)
 }
 
-/// A clinic with an owner member, a unique name and slug.
+/// An organization with an owner member, a unique name and slug.
 async fn org_with_owner(store: &OrganizationStore, kind: OrganizationKind) -> (Organization, Uuid) {
     let tag = Uuid::new_v4().simple().to_string();
     let owner = Uuid::new_v4();
@@ -88,7 +88,7 @@ async fn transfer_moves_owner_id_and_roles_in_one_step() {
     let Some(url) = test_url() else { return };
     let (storage, pool) = connect(&url).await;
     let store = storage.organizations();
-    let (org, owner) = org_with_owner(&store, OrganizationKind::Clinic).await;
+    let (org, owner) = org_with_owner(&store, OrganizationKind::Organization).await;
     let next = add(&store, org.id).await;
 
     assert_eq!(
@@ -139,7 +139,7 @@ async fn two_concurrent_transfers_make_exactly_one_new_owner() {
     let Some(url) = test_url() else { return };
     let (storage, pool) = connect(&url).await;
     let store = Arc::new(storage.organizations());
-    let (org, owner) = org_with_owner(&store, OrganizationKind::Clinic).await;
+    let (org, owner) = org_with_owner(&store, OrganizationKind::Organization).await;
     let (a, b) = (add(&store, org.id).await, add(&store, org.id).await);
 
     let barrier = Arc::new(Barrier::new(2));
@@ -195,7 +195,7 @@ async fn the_owner_cannot_be_removed_but_anyone_else_can() {
     let Some(url) = test_url() else { return };
     let (storage, pool) = connect(&url).await;
     let store = storage.organizations();
-    let (org, owner) = org_with_owner(&store, OrganizationKind::Clinic).await;
+    let (org, owner) = org_with_owner(&store, OrganizationKind::Organization).await;
     let member = add(&store, org.id).await;
 
     assert_eq!(
@@ -240,9 +240,9 @@ async fn resend_rotates_the_token_and_expiry_and_is_rate_limited() {
     let Some(url) = test_url() else { return };
     let (storage, pool) = connect(&url).await;
     let store = storage.organizations();
-    let (org, _) = org_with_owner(&store, OrganizationKind::Clinic).await;
+    let (org, _) = org_with_owner(&store, OrganizationKind::Organization).await;
     let roles = store
-        .resolve_role_names(org.id, &["viewer".to_string()])
+        .resolve_role_names(org.id, &["member".to_string()])
         .await
         .unwrap();
     let email = format!("resend-{}@example.invalid", Uuid::new_v4());
@@ -318,9 +318,9 @@ async fn an_expired_invitation_is_revived_by_a_resend() {
     let Some(url) = test_url() else { return };
     let (storage, pool) = connect(&url).await;
     let store = storage.organizations();
-    let (org, _) = org_with_owner(&store, OrganizationKind::Clinic).await;
+    let (org, _) = org_with_owner(&store, OrganizationKind::Organization).await;
     let roles = store
-        .resolve_role_names(org.id, &["viewer".to_string()])
+        .resolve_role_names(org.id, &["member".to_string()])
         .await
         .unwrap();
     let email = format!("expired-{}@example.invalid", Uuid::new_v4());
@@ -366,9 +366,9 @@ async fn two_concurrent_resends_send_once() {
     let Some(url) = test_url() else { return };
     let (storage, pool) = connect(&url).await;
     let store = Arc::new(storage.organizations());
-    let (org, _) = org_with_owner(&store, OrganizationKind::Clinic).await;
+    let (org, _) = org_with_owner(&store, OrganizationKind::Organization).await;
     let roles = store
-        .resolve_role_names(org.id, &["viewer".to_string()])
+        .resolve_role_names(org.id, &["member".to_string()])
         .await
         .unwrap();
     let email = format!("race-{}@example.invalid", Uuid::new_v4());
@@ -422,7 +422,7 @@ async fn private_metadata_is_stored_apart_from_the_public_object() {
     let Some(url) = test_url() else { return };
     let (storage, pool) = connect(&url).await;
     let store = storage.organizations();
-    let (org, _) = org_with_owner(&store, OrganizationKind::Clinic).await;
+    let (org, _) = org_with_owner(&store, OrganizationKind::Organization).await;
 
     assert_eq!(
         store.private_metadata(org.id).await.unwrap(),
@@ -480,8 +480,8 @@ async fn platform_list_filters_by_kind_and_sorts() {
     // Names sort B, A (by name: A first); member counts: B has two members, A one.
     let mut made = Vec::new();
     for (name, kind) in [
-        ("Beta", OrganizationKind::Hospital),
-        ("Alpha", OrganizationKind::Clinic),
+        ("Beta", OrganizationKind::Team),
+        ("Alpha", OrganizationKind::Organization),
     ] {
         let owner = Uuid::new_v4();
         let mut org = Organization::new(
@@ -509,7 +509,7 @@ async fn platform_list_filters_by_kind_and_sorts() {
         &store,
         &tag,
         OrganizationSort::Newest,
-        Some(OrganizationKind::Hospital),
+        Some(OrganizationKind::Team),
     )
     .await;
     assert_eq!((names, total), (vec![format!("Beta {tag}")], 1));
@@ -521,7 +521,7 @@ async fn has_children_sees_a_child_organization() {
     let Some(url) = test_url() else { return };
     let (storage, pool) = connect(&url).await;
     let store = storage.organizations();
-    let (parent, _) = org_with_owner(&store, OrganizationKind::Hospital).await;
+    let (parent, _) = org_with_owner(&store, OrganizationKind::Organization).await;
     assert!(!store.has_children(parent.id).await.unwrap());
     let tag = Uuid::new_v4().simple().to_string();
     let child = Organization::new(

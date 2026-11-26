@@ -5,8 +5,9 @@ Design: `docs/designs/console-team-roles-and-custom-roles.md`, Part B. Migration
 file is deployment proof: it describes the source, and each claim names the test that pins it.
 
 An organization's owner or admin can define roles of its own as named bundles of the scopes that already exist
-(`org:members:read`, `org:patients:read`, ...), give them to members next to the template roles (`owner`, `admin`,
-`doctor`, ...), and see them in tokens **only as scopes**.
+(`org:members:read`, `org:billing:write`, ...), give them to members next to the template roles (`owner`, `admin`,
+`member`), and see them in tokens **only as scopes**. The template and the scope vocabulary are described in
+`docs/src/concepts/organizations.md`.
 
 ## What a custom role is not
 
@@ -28,7 +29,7 @@ union custom scopes): `user_tenants` (token `tenants[].scopes`), `effective_scop
 `a_custom_role_of_org_a_grants_nothing_in_org_b`, `direct_scopes_includes_custom_scopes_held_directly_not_inherited`.
 
 A custom role changes Treato ID scopes only. It fires `Organization.Membership.Updated` with `custom:<slug>` in the
-text; whether backendgo honours custom-role scopes for clinic permissions is a founder decision outside this service.
+text; what an app does with custom-role scopes is the app's own decision.
 
 **Token size.** When the `treato` claims are over budget, scopes are now cleared from the newest tenant toward the
 oldest and only as far as needed (it used to clear every tenant's scopes at once), then tenants are dropped from the

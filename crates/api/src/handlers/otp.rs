@@ -5,7 +5,7 @@
 //!
 //! These are the "v2" endpoints used by treato-mobile. The older
 //! `/phone/otp/request` and `/phone/otp/verify` remain for backward
-//! compatibility (treato-clinic-mobile uses them).
+//! compatibility (older native apps use them).
 
 use super::org_sign_in::{require_org_sign_in_by_phone, SignInError};
 use axum::http::HeaderMap;

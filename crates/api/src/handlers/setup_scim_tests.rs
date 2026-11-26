@@ -324,7 +324,7 @@ async fn a_link_sees_counts_and_twenty_errors_and_no_users() {
     let (dir, _) = fx.owners_directory().await;
     let scim = fx.state.storage.scim();
     for i in 0..3 {
-        let name = format!("secret.person{i}@hospital.example.invalid");
+        let name = format!("secret.person{i}@acme.example.invalid");
         let resource = json!({ "userName": name });
         let mut tx = fx.state.storage.begin().await.unwrap();
         scim.insert_user_in(

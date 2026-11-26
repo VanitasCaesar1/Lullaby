@@ -263,7 +263,7 @@ async fn requested_scopes_are_a_subset_of_the_apps_and_of_the_registry() {
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
     assert_eq!(res.json()["scope"], json!("events:read"));
     // A scope the app does not hold, even a registered one, is refused.
-    let res = f.grant(Some("events:read patients:read"), "10.1.0.1").await;
+    let res = f.grant(Some("events:read records:read"), "10.1.0.1").await;
     assert_eq!(res.status, StatusCode::BAD_REQUEST);
     assert_eq!(res.json()["error"], json!("invalid_scope"));
     // Retiring a scope takes it out of what an app is granted, without rewriting the app. The

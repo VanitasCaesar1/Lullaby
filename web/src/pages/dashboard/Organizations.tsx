@@ -32,10 +32,9 @@ const PAGE_SIZE = 25
 
 const KIND_FILTER = [
   { id: '', label: 'All kinds' },
-  { id: 'hospital', label: 'Hospitals' },
-  { id: 'clinic', label: 'Clinics' },
+  { id: 'organization', label: 'Organizations' },
   { id: 'department', label: 'Departments' },
-  { id: 'company', label: 'Companies' },
+  { id: 'team', label: 'Teams' },
 ]
 const STATUS_FILTER: { id: OrgListing | ''; label: string }[] = [
   { id: '', label: 'Active' },

@@ -32,7 +32,7 @@ pub async fn record(state: &AppState, event: AuditEvent) {
     }
 }
 
-/// The `metadata.change` of a directory seat event: backendgo cuts clinic access on
+/// The `metadata.change` of a directory seat event: an app cuts the seat's access on
 /// [`SEAT_SUSPENDED`] and restores it on [`SEAT_LIFTED`] (its `authhooks` handler); the others are
 /// for the log.
 pub const SEAT_CREATED: &str = "directory_seat_created";

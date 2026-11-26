@@ -507,13 +507,13 @@ async fn admin_cancel_clears_the_flag_and_buys_a_full_inactivity_period() {
     assert!(!during.iter().any(|c| c.user_id == user.id));
 
     let cancelled = erasure
-        .cancel_job(job.id, "admin: patient called")
+        .cancel_job(job.id, "admin: customer called")
         .await
         .unwrap()
         .unwrap();
     assert_eq!(
         cancelled.cancelled_reason.as_deref(),
-        Some("admin: patient called")
+        Some("admin: customer called")
     );
     assert!(erasure.cancel_job(job.id, "again").await.unwrap().is_none());
     assert!(

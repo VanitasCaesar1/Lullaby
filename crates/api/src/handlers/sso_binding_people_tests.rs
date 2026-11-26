@@ -92,7 +92,7 @@ async fn a_bound_session_lists_and_revokes_only_its_orgs_sessions() {
         return;
     }
     let e = env(&[]).await;
-    // A session of the same person that no IdP signed in (a Health or app session).
+    // A session of the same person that no IdP signed in (an app session).
     let (_, ordinary) = session_token(&e.state, &e.user).await;
 
     for via in Via::BOTH {
@@ -257,7 +257,7 @@ struct People {
     owner: User,
     org: Uuid,
     bound: BoundSessions,
-    nurse: User,
+    plain: User,
     admin: User,
     co_owner: User,
     users: Vec<Uuid>,
@@ -282,8 +282,9 @@ async fn member(state: &AppState, org: Uuid, role: MemberRole, template: &str) -
 }
 
 /// An organization whose owner (`owner_id`, owner seat) has a bound bearer and cookie session in
-/// it, with a nurse, an admin and a co-owner.
+/// it, with a plain member, an admin and a co-owner.
 async fn people() -> People {
+    crate::test_support::ensure_test_vocabulary().await;
     let state = test_state().await;
     let app = app_for(state.clone()).await;
     let owner = make_user(&state, UserStatus::Active, UserRole::User).await;
@@ -299,26 +300,36 @@ async fn people() -> People {
         ))
         .await
         .unwrap();
-    let ids = store
-        .resolve_role_names(org.id, &["owner".to_string()])
+    // The owner also holds the test vocabulary, so it may hand out `test_reader`.
+    let ids: Vec<Uuid> = store
+        .resolve_role_names(
+            org.id,
+            &[
+                "owner".to_string(),
+                crate::test_support::TEST_STAFF_ROLE.to_string(),
+            ],
+        )
         .await
-        .unwrap();
+        .unwrap()
+        .into_iter()
+        .map(|r| r.id)
+        .collect();
     store
-        .set_member_roles(org.id, owner.id, &[ids[0].id], None)
+        .set_member_roles(org.id, owner.id, &ids, None)
         .await
         .unwrap();
-    let nurse = member(&state, org.id, MemberRole::Member, "nurse").await;
+    let plain = member(&state, org.id, MemberRole::Member, "member").await;
     let admin = member(&state, org.id, MemberRole::Admin, "admin").await;
     let co_owner = member(&state, org.id, MemberRole::Owner, "owner").await;
     let bound = bound_sessions(&state, &owner, org.id).await;
     People {
-        users: vec![owner.id, nurse.id, admin.id, co_owner.id],
+        users: vec![owner.id, plain.id, admin.id, co_owner.id],
         state,
         app,
         owner,
         org: org.id,
         bound,
-        nurse,
+        plain,
         admin,
         co_owner,
     }
@@ -389,7 +400,7 @@ fn email() -> String {
     format!("invitee-{}@example.invalid", Uuid::new_v4())
 }
 
-/// Invitation create and bulk: an admin role is refused, a nurse is allowed, and so is no role
+/// Invitation create and bulk: an admin role is refused, a plain role is allowed, and so is no role
 /// that carries `org:members:write` or `org:settings:write`.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_bound_session_invites_staff_and_never_an_admin() {
@@ -404,7 +415,7 @@ async fn a_bound_session_invites_staff_and_never_an_admin() {
     let manager = format!("manager_{}", &Uuid::new_v4().simple().to_string()[..8]);
     sqlx::query(
         "INSERT INTO roles (name, display_name, description, org_type, is_default, is_system) \
-         VALUES ($1, 'Manager', 'test', 'clinic', FALSE, FALSE)",
+         VALUES ($1, 'Manager', 'test', 'organization', FALSE, FALSE)",
     )
     .bind(&manager)
     .execute(&pool)
@@ -413,7 +424,7 @@ async fn a_bound_session_invites_staff_and_never_an_admin() {
     sqlx::query(
         "INSERT INTO organization_role_scopes (org_role_id, scope_id) \
          SELECT r.id, s.id FROM roles r, organization_scopes s \
-         WHERE r.name = $1 AND r.org_type = 'clinic' AND s.name = 'org:members:write'",
+         WHERE r.name = $1 AND r.org_type = 'organization' AND s.name = 'org:members:write'",
     )
     .bind(&manager)
     .execute(&pool)
@@ -446,7 +457,7 @@ async fn a_bound_session_invites_staff_and_never_an_admin() {
                 via,
                 Method::POST,
                 "/invitations",
-                Some(json!({"identifier": email(), "kind": "email", "roles": ["nurse"]})),
+                Some(json!({"identifier": email(), "kind": "email", "roles": ["member"]})),
             )
             .await;
         assert_eq!(res.status, StatusCode::CREATED, "{via:?}: {}", res.text());
@@ -455,7 +466,7 @@ async fn a_bound_session_invites_staff_and_never_an_admin() {
                 via,
                 Method::POST,
                 "/invitations/bulk",
-                Some(json!({"identifiers": [email()], "roles": ["nurse"]})),
+                Some(json!({"identifiers": [email()], "roles": ["member"]})),
             )
             .await;
         assert_eq!(res.status, StatusCode::OK, "{via:?}: {}", res.text());
@@ -484,12 +495,12 @@ async fn a_bound_session_invites_staff_and_never_an_admin() {
                 via,
                 Method::POST,
                 "/members",
-                Some(json!({"email": email(), "roles": ["nurse"]})),
+                Some(json!({"email": email(), "roles": ["member"]})),
             )
             .await;
         assert_eq!(res.status, StatusCode::ACCEPTED, "{via:?}: {}", res.text());
     }
-    let _ = sqlx::query("DELETE FROM roles WHERE name = $1 AND org_type = 'clinic'")
+    let _ = sqlx::query("DELETE FROM roles WHERE name = $1 AND org_type = 'organization'")
         .bind(&manager)
         .execute(&pool)
         .await;
@@ -524,26 +535,26 @@ async fn a_bound_session_cannot_resend_or_revoke_an_admin_invitation() {
         assert_bound_refusal(&res, &format!("{via:?} revoke an admin invitation"));
 
         // An ordinary invitation is not refused as a bound session.
-        let nurse_inv = p.invitation("nurse").await;
+        let plain_inv = p.invitation("member").await;
         let res = p
             .call(
                 via,
                 Method::POST,
-                &format!("/invitations/{nurse_inv}/resend"),
+                &format!("/invitations/{plain_inv}/resend"),
                 None,
             )
             .await;
         assert_ne!(
             res.json()["error"],
             BOUND,
-            "{via:?} resend nurse: {}",
+            "{via:?} resend plain: {}",
             res.text()
         );
         let res = p
             .call(
                 via,
                 Method::DELETE,
-                &format!("/invitations/{nurse_inv}"),
+                &format!("/invitations/{plain_inv}"),
                 None,
             )
             .await;
@@ -569,7 +580,7 @@ async fn a_bound_session_cannot_grant_admin_or_change_an_admin_by_roles() {
                 .call(
                     via,
                     Method::PUT,
-                    &format!("/members/{}/roles", p.nurse.id),
+                    &format!("/members/{}/roles", p.plain.id),
                     Some(json!({"role_names": [role]})),
                 )
                 .await;
@@ -580,7 +591,7 @@ async fn a_bound_session_cannot_grant_admin_or_change_an_admin_by_roles() {
                 via,
                 Method::PUT,
                 &format!("/members/{}/roles", p.admin.id),
-                Some(json!({"role_names": ["nurse"]})),
+                Some(json!({"role_names": ["member"]})),
             )
             .await;
         assert_bound_refusal(&res, &format!("{via:?} change an admin's roles"));
@@ -588,8 +599,8 @@ async fn a_bound_session_cannot_grant_admin_or_change_an_admin_by_roles() {
             .call(
                 via,
                 Method::PUT,
-                &format!("/members/{}/roles", p.nurse.id),
-                Some(json!({"role_names": ["viewer"]})),
+                &format!("/members/{}/roles", p.plain.id),
+                Some(json!({"role_names": [crate::test_support::TEST_READER_ROLE]})),
             )
             .await;
         assert_eq!(res.status, StatusCode::OK, "{via:?}: {}", res.text());
@@ -597,8 +608,8 @@ async fn a_bound_session_cannot_grant_admin_or_change_an_admin_by_roles() {
             .call(
                 via,
                 Method::PUT,
-                &format!("/members/{}/roles", p.nurse.id),
-                Some(json!({"role_names": ["nurse"]})),
+                &format!("/members/{}/roles", p.plain.id),
+                Some(json!({"role_names": ["member"]})),
             )
             .await;
         assert_eq!(res.status, StatusCode::OK, "{via:?}: {}", res.text());
@@ -618,7 +629,7 @@ async fn a_bound_owner_cannot_promote_demote_or_remove_the_seats_that_manage() {
             .call(
                 via,
                 Method::PUT,
-                &format!("/members/{}", p.nurse.id),
+                &format!("/members/{}", p.plain.id),
                 Some(json!("admin")),
             )
             .await;
@@ -645,7 +656,7 @@ async fn a_bound_owner_cannot_promote_demote_or_remove_the_seats_that_manage() {
             .call(
                 via,
                 Method::PUT,
-                &format!("/members/{}", p.nurse.id),
+                &format!("/members/{}", p.plain.id),
                 Some(json!("member")),
             )
             .await;
@@ -668,7 +679,7 @@ async fn a_bound_owner_cannot_promote_demote_or_remove_the_seats_that_manage() {
         .call(
             Via::Bearer,
             Method::DELETE,
-            &format!("/members/{}", p.nurse.id),
+            &format!("/members/{}", p.plain.id),
             None,
         )
         .await;
@@ -719,7 +730,7 @@ async fn every_org_guard_refuses_another_org_to_a_bound_session() {
             "add_member",
             Method::POST,
             format!("/organizations/{other}/members"),
-            Some(json!({"email": "x@example.invalid", "roles": ["nurse"]})),
+            Some(json!({"email": "x@example.invalid", "roles": ["member"]})),
         ),
         (
             "update_member_role",
@@ -804,13 +815,13 @@ async fn a_bound_session_cannot_be_granted_a_custom_role_with_privileged_scopes(
     let ops = make_role("ops", "org:settings:write").await;
     let keys = make_role("keys", "org:credentials:write").await;
     let people = make_role("people-admin", "org:members:write").await;
-    let view = make_role("viewer-plus", "org:patients:read").await;
+    let view = make_role("reader-plus", "org:members:read").await;
     let billing = make_role("billing-only", "org:billing:write").await;
 
-    let nurse = make_user(&state, UserStatus::Active, UserRole::User).await;
+    let plain = make_user(&state, UserStatus::Active, UserRole::User).await;
     let holder = make_user(&state, UserStatus::Active, UserRole::User).await;
     let viewer = make_user(&state, UserStatus::Active, UserRole::User).await;
-    for u in [&nurse, &holder, &viewer] {
+    for u in [&plain, &holder, &viewer] {
         store
             .add_member(&OrganizationMember::new(org.id, u.id, MemberRole::Member))
             .await
@@ -850,17 +861,17 @@ async fn a_bound_session_cannot_be_granted_a_custom_role_with_privileged_scopes(
 
     // Granting a role with a privileged scope is refused, each of the three.
     for role in [&ops, &keys, &people] {
-        let err = limits(&bound, nurse.id, vec![role.id]).await.unwrap_err();
+        let err = limits(&bound, plain.id, vec![role.id]).await.unwrap_err();
         assert_eq!(err.status(), StatusCode::FORBIDDEN, "{}", role.slug);
         assert_eq!(err.code(), BOUND, "{}", role.slug);
     }
     // One of them among harmless ones is refused too.
-    assert!(limits(&bound, nurse.id, vec![view.id, ops.id])
+    assert!(limits(&bound, plain.id, vec![view.id, ops.id])
         .await
         .is_err());
     // A role without them, and the billing-only role, may be given.
-    limits(&bound, nurse.id, vec![view.id]).await.unwrap();
-    limits(&bound, nurse.id, vec![billing.id]).await.unwrap();
+    limits(&bound, plain.id, vec![view.id]).await.unwrap();
+    limits(&bound, plain.id, vec![billing.id]).await.unwrap();
     // A member who holds a privileged custom role is untouchable, like an admin seat; one
     // who holds only a harmless role is not.
     let err = limits(&bound, holder.id, vec![]).await.unwrap_err();
@@ -870,7 +881,7 @@ async fn a_bound_session_cannot_be_granted_a_custom_role_with_privileged_scopes(
     limits(&unbound, holder.id, vec![ops.id]).await.unwrap();
 
     let _ = store.delete_organization(org.id).await;
-    for u in [&owner, &nurse, &holder, &viewer] {
+    for u in [&owner, &plain, &holder, &viewer] {
         let _ = state.storage.users().delete(u.id).await;
     }
 }

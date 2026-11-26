@@ -367,7 +367,7 @@ Rules:
   `sso_link_removed`, `sso_links_deleted`, `sso_session_widened`), account alerts or any `User.*`,
   `Session.*`, `Application.*` or sign-in event.
 - **Which organization.** A hook receives the events whose audit row names its organization **or a
-  descendant of it**: a company hears its clinics. The payload's `organization_id` is the
+  descendant of it**: an organization hears its departments and teams. The payload's `organization_id` is the
   organization the event is about, so **a child organization's event carries the child's id**, not
   the parent's. An event that names no organization is never delivered to an organization hook. An
   archived or suspended organization's hooks receive nothing, and their queued deliveries fail with

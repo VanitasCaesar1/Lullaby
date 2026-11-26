@@ -6,8 +6,8 @@ import {
 } from './customRoles'
 
 const ALL = [
-  'org:appointments:read', 'org:appointments:write', 'org:billing:write', 'org:credentials:write', 'org:members:read',
-  'org:members:write', 'org:patients:read', 'org:patients:write', 'org:prescriptions:write', 'org:settings:write',
+  'org:billing:write', 'org:credentials:write', 'org:members:read', 'org:members:write', 'org:settings:write',
+  'projects:read', 'projects:write', 'reports:read',
 ]
 
 describe('administrative scopes', () => {
@@ -19,18 +19,18 @@ describe('administrative scopes', () => {
   })
 
   it('make a save an owner\'s change when they are in the role before or after the edit', () => {
-    expect(involvesAdministrative(['org:patients:read'], ['org:patients:read', 'org:appointments:read'])).toBe(false)
-    expect(involvesAdministrative(['org:patients:read'], ['org:patients:read', 'org:billing:write'])).toBe(true)
+    expect(involvesAdministrative(['projects:read'], ['projects:read', 'reports:read'])).toBe(false)
+    expect(involvesAdministrative(['projects:read'], ['projects:read', 'org:billing:write'])).toBe(true)
     // Taking one away is as much a change as adding one.
-    expect(involvesAdministrative(['org:settings:write', 'org:patients:read'], ['org:patients:read'])).toBe(true)
+    expect(involvesAdministrative(['org:settings:write', 'projects:read'], ['projects:read'])).toBe(true)
     expect(involvesAdministrative([], [])).toBe(false)
   })
 })
 
 describe('grouping', () => {
   it('lists scopes by area in a fixed order, administrative ones marked by name not position', () => {
-    const groups = groupScopes(['org:prescriptions:write', 'org:billing:write', 'org:members:read', 'org:patients:read', 'org:appointments:write'])
-    expect(groups.map((g) => g.id)).toEqual(['members', 'billing', 'patients', 'appointments', 'prescriptions'])
+    const groups = groupScopes(['org:credentials:write', 'org:billing:write', 'org:members:read', 'org:settings:write'])
+    expect(groups.map((g) => g.id)).toEqual(['members', 'settings', 'billing', 'credentials'])
     expect(groups[0].scopes).toEqual(['org:members:read'])
     expect(groups.every((g) => g.label.length > 0)).toBe(true)
   })
@@ -42,7 +42,7 @@ describe('grouping', () => {
   })
 
   it('offers only the scopes the organization may use, sorted', () => {
-    expect(vocabularyOf({ scopes: [{ name: 'org:patients:read' }, { name: 'org:billing:write' }], roles: [{ scopes: ['org:billing:write'] }] }))
+    expect(vocabularyOf({ scopes: [{ name: 'projects:read' }, { name: 'org:billing:write' }], roles: [{ scopes: ['org:billing:write'] }] }))
       .toEqual(['org:billing:write'])
     // A scope no template role carries cannot be used, as on the server.
     expect(vocabularyOf({ scopes: [{ name: 'org:a' }], roles: [] })).toEqual([])
@@ -51,7 +51,7 @@ describe('grouping', () => {
 
 describe('the slug, as the server checks it', () => {
   it('accepts 2 to 40 lower-case letters, digits and single hyphens', () => {
-    for (const ok of ['front-desk', 'ab', 'ward-7', 'a1-b2-c3', 'x'.repeat(40)]) expect(slugProblem(ok), ok).toBeNull()
+    for (const ok of ['front-desk', 'ab', 'team-7', 'a1-b2-c3', 'x'.repeat(40)]) expect(slugProblem(ok), ok).toBeNull()
   })
 
   it('refuses the shapes the database check refuses', () => {
@@ -61,21 +61,22 @@ describe('the slug, as the server checks it', () => {
   })
 
   it('refuses every template role name and anything that starts with custom', () => {
-    expect(RESERVED_SLUGS).toHaveLength(13)
+    expect(RESERVED_SLUGS).toEqual(['owner', 'admin', 'member'])
     for (const name of RESERVED_SLUGS) expect(slugProblem(name.replace(/_/g, '-')) ?? slugProblem(name), name).not.toBeNull()
     expect(slugProblem('owner')).toMatch(/reserved/)
     expect(slugProblem('admin')).toMatch(/reserved/)
+    expect(slugProblem('member')).toMatch(/reserved/)
     expect(slugProblem('custom')).toMatch(/reserved/)
-    expect(slugProblem('custom-ward')).toMatch(/reserved/)
+    expect(slugProblem('custom-team')).toMatch(/reserved/)
     expect(slugProblem('customer-care')).toMatch(/reserved/)
     // The wire name is custom:<slug>, so a hyphenated near-miss is fine.
-    expect(slugProblem('lab-tech')).toBeNull()
-    expect(slugProblem('ward-nurse')).toBeNull()
+    expect(slugProblem('team-lead')).toBeNull()
+    expect(slugProblem('night-shift')).toBeNull()
   })
 
   it('is suggested from the display name', () => {
     expect(slugFromName('Front desk + billing')).toBe('front-desk-billing')
-    expect(slugFromName('  Ward  Nurse (night) ')).toBe('ward-nurse-night')
+    expect(slugFromName('  Team  Lead (night) ')).toBe('team-lead-night')
     expect(slugFromName('Ünïcode name')).toBe('n-code-name')
     expect(slugFromName('x'.repeat(60))).toHaveLength(40)
     expect(slugFromName('')).toBe('')
@@ -83,7 +84,7 @@ describe('the slug, as the server checks it', () => {
 })
 
 describe('a role as typed', () => {
-  const ok = { slug: 'front-desk', display_name: 'Front desk', description: '', scopes: ['org:patients:read'] }
+  const ok = { slug: 'front-desk', display_name: 'Front desk', description: '', scopes: ['projects:read'] }
 
   it('needs a name, a good slug and 1 to 12 scopes', () => {
     expect(roleProblem(ok)).toBeNull()
@@ -103,8 +104,8 @@ describe('a role as typed', () => {
 
 describe('the preview of a change', () => {
   it('names what a save adds and removes, in a stable order', () => {
-    const diff = diffScopes(['org:patients:read', 'org:settings:write'], ['org:patients:read', 'org:billing:write', 'org:appointments:read'])
-    expect(diff).toEqual({ added: ['org:appointments:read', 'org:billing:write'], removed: ['org:settings:write'] })
+    const diff = diffScopes(['projects:read', 'org:settings:write'], ['projects:read', 'org:billing:write', 'reports:read'])
+    expect(diff).toEqual({ added: ['org:billing:write', 'reports:read'], removed: ['org:settings:write'] })
     expect(diffScopes(['a'], ['a'])).toEqual({ added: [], removed: [] })
   })
 

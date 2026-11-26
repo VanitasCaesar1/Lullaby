@@ -1,4 +1,4 @@
-//! DB-backed test for the directory seat write and custom roles (OR4, Q-R6 default): backendgo's
+//! DB-backed test for the directory seat write and custom roles (OR4, Q-R6 default): a machine client's
 //! seat write replaces a member's template roles and cannot grant administrative power, so it must
 //! not be unable to take it away: in the same transaction it deletes the member's custom roles
 //! that hold an administrative scope, and leaves the other custom roles alone.
@@ -67,7 +67,7 @@ async fn a_directory_seat_write_deletes_the_members_administrative_custom_roles_
     };
     let admin_one = make("settings-admin", "org:settings:write").await;
     let admin_two = make("keys-admin", "org:credentials:write").await;
-    let front_desk = make("front-desk", "org:patients:read").await;
+    let front_desk = make("front-desk", "org:members:read").await;
     roles
         .set_member_roles(
             org.id,
@@ -78,10 +78,10 @@ async fn a_directory_seat_write_deletes_the_members_administrative_custom_roles_
         .await
         .unwrap();
 
-    // backendgo demotes the member to a plain doctor.
+    // The directory demotes the member to a plain member.
     let put = storage
         .directory()
-        .put_seat(org.id, user, MemberRole::Member, &["doctor".to_string()])
+        .put_seat(org.id, user, MemberRole::Member, &["member".to_string()])
         .await
         .unwrap();
     assert!(matches!(put, SeatPut::Applied { changed: true }), "{put:?}");
@@ -98,7 +98,7 @@ async fn a_directory_seat_write_deletes_the_members_administrative_custom_roles_
     let scopes = orgs.effective_scopes(org.id, user).await.unwrap();
     assert!(!scopes.contains(&"org:settings:write".to_string()));
     assert!(!scopes.contains(&"org:credentials:write".to_string()));
-    assert!(scopes.contains(&"org:patients:read".to_string()));
+    assert!(scopes.contains(&"org:members:read".to_string()));
 
     // A write that changes nothing else still reports a change when it took an admin role away,
     // and a repeat changes nothing.
@@ -108,13 +108,13 @@ async fn a_directory_seat_write_deletes_the_members_administrative_custom_roles_
         .unwrap();
     let put = storage
         .directory()
-        .put_seat(org.id, user, MemberRole::Member, &["doctor".to_string()])
+        .put_seat(org.id, user, MemberRole::Member, &["member".to_string()])
         .await
         .unwrap();
     assert!(matches!(put, SeatPut::Applied { changed: true }), "{put:?}");
     let put = storage
         .directory()
-        .put_seat(org.id, user, MemberRole::Member, &["doctor".to_string()])
+        .put_seat(org.id, user, MemberRole::Member, &["member".to_string()])
         .await
         .unwrap();
     assert!(
@@ -130,7 +130,7 @@ async fn a_directory_seat_write_deletes_the_members_administrative_custom_roles_
 }
 
 /// Phase E and Q-R6 together: a person whose seat the SCIM directory manages (an `idp` role row)
-/// holds an administrative custom role as well. backendgo's seat write takes the administrative
+/// holds an administrative custom role as well. the directory's seat write takes the administrative
 /// custom role away in its transaction, leaves the directory's `idp` row and the harmless custom
 /// role, and writes its own `manual` roles beside them.
 #[tokio::test(flavor = "multi_thread")]
@@ -162,14 +162,26 @@ async fn a_directory_seat_write_removes_the_administrative_custom_role_of_a_seat
     .execute(&pool)
     .await
     .unwrap();
-    // The directory's row: `billing`, written by the worker (`granted_via = 'idp'`).
+    // A template role of the test's own (no scopes), so the directory's row and the seat
+    // write's row are different roles.
+    let idp_role = format!("idp_{tag}");
+    sqlx::query(
+        "INSERT INTO roles (name, display_name, description, org_type, is_default, is_system) \
+         VALUES ($1, $1, 'Test template role', 'organization', FALSE, FALSE)",
+    )
+    .bind(&idp_role)
+    .execute(&pool)
+    .await
+    .unwrap();
+    // The directory's row, written by the worker (`granted_via = 'idp'`).
     sqlx::query(
         "INSERT INTO organization_member_roles (organization_id, user_id, role_id, granted_via) \
          SELECT $1, $2, r.id, 'idp' FROM roles r \
-         WHERE r.name = 'billing' AND r.org_type = 'clinic'",
+         WHERE r.name = $3 AND r.org_type = 'organization'",
     )
     .bind(org.id)
     .bind(user)
+    .bind(&idp_role)
     .execute(&pool)
     .await
     .unwrap();
@@ -193,7 +205,7 @@ async fn a_directory_seat_write_removes_the_administrative_custom_role_of_a_seat
         }
     };
     let admin = make("members-admin", "org:members:write").await;
-    let harmless = make("front-desk", "org:patients:read").await;
+    let harmless = make("front-desk", "org:members:read").await;
     roles
         .set_member_roles(org.id, user, &[admin.id, harmless.id], None)
         .await
@@ -201,7 +213,7 @@ async fn a_directory_seat_write_removes_the_administrative_custom_role_of_a_seat
 
     let put = storage
         .directory()
-        .put_seat(org.id, user, MemberRole::Member, &["viewer".to_string()])
+        .put_seat(org.id, user, MemberRole::Member, &["member".to_string()])
         .await
         .unwrap();
     assert!(matches!(put, SeatPut::Applied { changed: true }), "{put:?}");
@@ -222,18 +234,22 @@ async fn a_directory_seat_write_removes_the_administrative_custom_role_of_a_seat
     assert_eq!(
         rows,
         vec![
-            ("billing".to_string(), "idp".to_string()),
-            ("viewer".to_string(), "manual".to_string())
+            (idp_role.clone(), "idp".to_string()),
+            ("member".to_string(), "manual".to_string())
         ],
         "the directory's row stays and the seat write's own role is manual"
     );
     let scopes = orgs.effective_scopes(org.id, user).await.unwrap();
     assert!(!scopes.contains(&"org:members:write".to_string()));
-    assert!(scopes.contains(&"org:patients:read".to_string()));
+    assert!(scopes.contains(&"org:members:read".to_string()));
 
     let _ = orgs.delete_organization(org.id).await;
     let _ = sqlx::query("DELETE FROM users WHERE id = $1")
         .bind(user)
+        .execute(&pool)
+        .await;
+    let _ = sqlx::query("DELETE FROM roles WHERE name = $1 AND org_type = 'organization'")
+        .bind(&idp_role)
         .execute(&pool)
         .await;
 }

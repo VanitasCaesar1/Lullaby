@@ -58,7 +58,7 @@ async fn erasing_a_user_removes_their_custom_role_holder_rows_and_the_proof_list
             .await
             .unwrap();
     }
-    let scopes = vec!["org:patients:read".to_string()];
+    let scopes = vec!["org:members:read".to_string()];
     let role = storage
         .custom_roles()
         .create(&NewCustomRole {
@@ -157,7 +157,7 @@ async fn archiving_an_org_keeps_its_custom_roles_and_restoring_needs_nothing() {
     orgs.add_member(&OrganizationMember::new(org.id, user, MemberRole::Member))
         .await
         .unwrap();
-    let scopes = vec!["org:patients:read".to_string()];
+    let scopes = vec!["org:members:read".to_string()];
     let role = roles
         .create(&NewCustomRole {
             organization_id: org.id,
@@ -189,7 +189,7 @@ async fn archiving_an_org_keeps_its_custom_roles_and_restoring_needs_nothing() {
     assert!(orgs.user_tenants(user, 20).await.unwrap().0.is_empty());
     orgs.restore_organization(org.id).await.unwrap();
     let (tenants, _) = orgs.user_tenants(user, 20).await.unwrap();
-    assert_eq!(tenants[0].scopes, ["org:patients:read"]);
+    assert_eq!(tenants[0].scopes, ["org:members:read"]);
 
     let _ = orgs.delete_organization(org.id).await;
 }

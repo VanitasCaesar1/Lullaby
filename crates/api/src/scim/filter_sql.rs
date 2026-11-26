@@ -226,9 +226,9 @@ mod tests {
     #[test]
     fn group_filters_are_display_name_and_external_id() {
         assert_eq!(
-            group_conditions(r#"displayName eq "Doctors" and externalId eq "g-1""#),
+            group_conditions(r#"displayName eq "Engineers" and externalId eq "g-1""#),
             Ok(vec![
-                GroupCond::DisplayName("Doctors".into()),
+                GroupCond::DisplayName("Engineers".into()),
                 GroupCond::ExternalId("g-1".into())
             ])
         );

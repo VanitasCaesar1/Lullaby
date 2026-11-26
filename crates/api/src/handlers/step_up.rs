@@ -719,9 +719,9 @@ mod tests {
     }
 
     #[test]
-    fn clinic_records_export_is_a_purpose() {
-        assert!(valid_step_up_purpose("clinic_records_export"));
-        assert!(!valid_step_up_purpose("clinic_records"));
+    fn org_records_export_is_a_purpose() {
+        assert!(valid_step_up_purpose("org_records_export"));
+        assert!(!valid_step_up_purpose("org_records"));
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -737,15 +737,15 @@ mod tests {
         // Live session, active account: spent once.
         let (_t, live) = session_token(&state, &user).await;
         proofs
-            .insert_step_up_proof("hash-live", user.id, live, "clinic_records_export", expires)
+            .insert_step_up_proof("hash-live", user.id, live, "org_records_export", expires)
             .await
             .unwrap();
         assert!(proofs
-            .consume_step_up_proof("hash-live", user.id, live, "clinic_records_export")
+            .consume_step_up_proof("hash-live", user.id, live, "org_records_export")
             .await
             .unwrap());
         assert!(!proofs
-            .consume_step_up_proof("hash-live", user.id, live, "clinic_records_export")
+            .consume_step_up_proof("hash-live", user.id, live, "org_records_export")
             .await
             .unwrap());
 
@@ -755,7 +755,7 @@ mod tests {
             .await
             .unwrap();
         assert!(!proofs
-            .consume_step_up_proof("hash-purpose", user.id, live, "clinic_records_export")
+            .consume_step_up_proof("hash-purpose", user.id, live, "org_records_export")
             .await
             .unwrap());
 
@@ -766,7 +766,7 @@ mod tests {
                 "hash-revoked",
                 user.id,
                 revoked,
-                "clinic_records_export",
+                "org_records_export",
                 expires,
             )
             .await
@@ -778,7 +778,7 @@ mod tests {
             .await
             .unwrap();
         assert!(!proofs
-            .consume_step_up_proof("hash-revoked", user.id, revoked, "clinic_records_export")
+            .consume_step_up_proof("hash-revoked", user.id, revoked, "org_records_export")
             .await
             .unwrap());
 
@@ -790,13 +790,13 @@ mod tests {
                 "hash-suspended",
                 suspended.id,
                 sid,
-                "clinic_records_export",
+                "org_records_export",
                 expires,
             )
             .await
             .unwrap();
         assert!(!proofs
-            .consume_step_up_proof("hash-suspended", suspended.id, sid, "clinic_records_export")
+            .consume_step_up_proof("hash-suspended", suspended.id, sid, "org_records_export")
             .await
             .unwrap());
 
@@ -805,7 +805,7 @@ mod tests {
     }
 
     #[test]
-    fn clinic_billing_purposes_are_purposes() {
+    fn billing_purposes_are_purposes() {
         assert!(valid_step_up_purpose("billing_cancel"));
         assert!(valid_step_up_purpose("billing_refund"));
         assert!(!valid_step_up_purpose("billing"));

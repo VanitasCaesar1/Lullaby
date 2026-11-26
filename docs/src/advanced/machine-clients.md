@@ -69,7 +69,9 @@ Provision organizations and memberships from your own system of record, by id. E
 the whole result and is idempotent: repeating it changes nothing and audits nothing.
 
 - `POST /internal/organizations` `{id?, name, slug, kind, parent_id?}` creates an organization.
-  Pass your own `id` to keep one key across systems. `201 {id}` when created, `200 {id}` when it
+  `kind` is `organization`, `department` or `team` (see
+  [Organizations and roles](../concepts/organizations.md)). Pass your own `id` to keep one key
+  across systems. `201 {id}` when created, `200 {id}` when it
   already exists with that name and parent, `409` when the id or slug belongs to another one.
 - `PUT /internal/organizations/:id/members/:user_id` `{role, template_roles}` sets the whole
   membership: `role` is `owner`, `admin` or `member`, and `template_roles` names the

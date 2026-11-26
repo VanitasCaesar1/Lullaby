@@ -83,25 +83,18 @@ async fn member_roles_accept_template_and_custom_ids_together() {
     let Some(c) = ctx().await else { return };
     let o = org(&c).await;
     let user = member(&c, o.id).await;
-    let reception = template(&c, o.id, "receptionist").await;
+    let plain = template(&c, o.id, "member").await;
     let a = custom(&c, o.id, "front-desk-billing", &["org:billing:write"]).await;
-    let b = custom(&c, o.id, "ward-view", &["org:patients:read"]).await;
+    let b = custom(&c, o.id, "team-view", &["org:members:read"]).await;
     let orgs = c.storage.organizations();
 
-    orgs.set_member_role_sets(
-        o.id,
-        user,
-        &[reception],
-        &[a.id, b.id],
-        None,
-        AdminRoles::Allow,
-    )
-    .await
-    .unwrap();
+    orgs.set_member_role_sets(o.id, user, &[plain], &[a.id, b.id], None, AdminRoles::Allow)
+        .await
+        .unwrap();
     let m = orgs.get_member(o.id, user).await.unwrap().unwrap();
-    assert_eq!(m.roles, ["receptionist"]);
+    assert_eq!(m.roles, ["member"]);
     let slugs: Vec<&str> = m.custom_roles.iter().map(|r| r.slug.as_str()).collect();
-    assert_eq!(slugs, ["front-desk-billing", "ward-view"]);
+    assert_eq!(slugs, ["front-desk-billing", "team-view"]);
     assert!(orgs
         .effective_scopes(o.id, user)
         .await
@@ -118,14 +111,14 @@ async fn member_roles_accept_template_and_custom_ids_together() {
         "an empty template set is allowed with a custom role"
     );
     assert_eq!(m.custom_roles.len(), 1);
-    assert_eq!(m.custom_roles[0].slug, "ward-view");
+    assert_eq!(m.custom_roles[0].slug, "team-view");
 
     // The template-only writer leaves the custom roles alone.
-    orgs.set_member_roles(o.id, user, &[reception], None)
+    orgs.set_member_roles(o.id, user, &[plain], None)
         .await
         .unwrap();
     let m = orgs.get_member(o.id, user).await.unwrap().unwrap();
-    assert_eq!(m.roles, ["receptionist"]);
+    assert_eq!(m.roles, ["member"]);
     assert_eq!(
         m.custom_roles.len(),
         1,
@@ -140,7 +133,7 @@ async fn a_custom_only_member_gets_the_legacy_text_member_and_no_roles_claim() {
     let o = org(&c).await;
     let user = member(&c, o.id).await;
     let admin_role = template(&c, o.id, "admin").await;
-    let r = custom(&c, o.id, "only-custom", &["org:patients:read"]).await;
+    let r = custom(&c, o.id, "only-custom", &["org:members:read"]).await;
     let orgs = c.storage.organizations();
     // From an admin seat to a custom role alone: the legacy columns the token reads follow.
     orgs.set_member_roles(o.id, user, &[admin_role], None)
@@ -158,7 +151,7 @@ async fn a_custom_only_member_gets_the_legacy_text_member_and_no_roles_claim() {
     assert!(m.roles.is_empty());
     let (tenants, _) = orgs.user_tenants(user, 20).await.unwrap();
     assert!(tenants[0].roles.is_empty(), "no roles claim");
-    assert_eq!(tenants[0].scopes, ["org:patients:read"]);
+    assert_eq!(tenants[0].scopes, ["org:members:read"]);
     let _ = orgs.delete_organization(o.id).await;
 }
 
@@ -167,9 +160,9 @@ async fn at_least_one_role_of_either_kind_is_required() {
     let Some(c) = ctx().await else { return };
     let o = org(&c).await;
     let user = member(&c, o.id).await;
-    let staff = template(&c, o.id, "staff").await;
+    let plain = template(&c, o.id, "member").await;
     let orgs = c.storage.organizations();
-    orgs.set_member_roles(o.id, user, &[staff], None)
+    orgs.set_member_roles(o.id, user, &[plain], None)
         .await
         .unwrap();
     assert!(matches!(
@@ -182,7 +175,7 @@ async fn at_least_one_role_of_either_kind_is_required() {
     // Nothing changed.
     assert_eq!(
         orgs.get_member(o.id, user).await.unwrap().unwrap().roles,
-        ["staff"]
+        ["member"]
     );
     let _ = orgs.delete_organization(o.id).await;
 }
@@ -192,26 +185,26 @@ async fn a_foreign_custom_role_changes_nothing() {
     let Some(c) = ctx().await else { return };
     let (a, b) = (org(&c).await, org(&c).await);
     let user = member(&c, a.id).await;
-    let staff = template(&c, a.id, "staff").await;
-    let mine = custom(&c, a.id, "mine", &["org:patients:read"]).await;
-    let theirs = custom(&c, b.id, "theirs", &["org:patients:read"]).await;
+    let plain = template(&c, a.id, "member").await;
+    let mine = custom(&c, a.id, "mine", &["org:members:read"]).await;
+    let theirs = custom(&c, b.id, "theirs", &["org:members:read"]).await;
     let orgs = c.storage.organizations();
-    orgs.set_member_role_sets(a.id, user, &[staff], &[mine.id], None, AdminRoles::Allow)
+    orgs.set_member_role_sets(a.id, user, &[plain], &[mine.id], None, AdminRoles::Allow)
         .await
         .unwrap();
-    let nurse = template(&c, a.id, "nurse").await;
+    let admin = template(&c, a.id, "admin").await;
     assert!(matches!(
-        orgs.set_member_role_sets(a.id, user, &[nurse], &[theirs.id], None, AdminRoles::Allow)
+        orgs.set_member_role_sets(a.id, user, &[admin], &[theirs.id], None, AdminRoles::Allow)
             .await,
         Err(RoleError::NotFound)
     ));
     // The whole call rolled back: the template change did not happen either.
     let m = orgs.get_member(a.id, user).await.unwrap().unwrap();
-    assert_eq!(m.roles, ["staff"]);
+    assert_eq!(m.roles, ["member"]);
     assert_eq!(m.custom_roles[0].slug, "mine");
     // A user who is not a member is refused.
     assert!(matches!(
-        orgs.set_member_role_sets(a.id, Uuid::new_v4(), &[staff], &[], None, AdminRoles::Allow)
+        orgs.set_member_role_sets(a.id, Uuid::new_v4(), &[plain], &[], None, AdminRoles::Allow)
             .await,
         Err(RoleError::NotAMember)
     ));

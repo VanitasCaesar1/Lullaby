@@ -321,7 +321,7 @@ mod tests {
 
     #[test]
     fn hard_needs_the_ratio_not_only_the_spread() {
-        // 15 distinct accounts from a clinic NAT, mostly successes: never hard, not even soft.
+        // 15 distinct accounts from an office NAT, mostly successes: never hard, not even soft.
         assert_eq!(ip_level(15, 8, 400), Level::None);
         // Failures lead but not nine to one: soft, not hard.
         assert_eq!(ip_level(15, 8, 1), Level::Soft);

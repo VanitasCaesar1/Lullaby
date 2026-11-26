@@ -231,7 +231,7 @@ async fn spray_gets_delay_at_five_and_429_for_failing_requests_at_fifteen_with_t
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn clinic_crowd_with_mostly_successes_never_trips() {
+async fn office_crowd_with_mostly_successes_never_trips() {
     let Some((state, _redis)) = redis_state().await else {
         return;
     };

@@ -79,7 +79,7 @@ pub struct HandoffResponse {
 
 #[derive(Debug, Serialize)]
 pub struct HandoffAccount {
-    /// `a***@hospital.example`: enough to recognise, not enough to learn an address.
+    /// `a***@acme.example`: enough to recognise, not enough to learn an address.
     pub email_masked: String,
     pub org_name: String,
 }

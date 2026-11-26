@@ -33,7 +33,7 @@ async fn connect(url: &str) -> (Storage, PgPool) {
     (storage, pool)
 }
 
-async fn clinic(store: &OrganizationStore) -> (Organization, Uuid) {
+async fn org_with_owner(store: &OrganizationStore) -> (Organization, Uuid) {
     let tag = Uuid::new_v4().simple().to_string();
     let owner = Uuid::new_v4();
     let org = Organization::new(format!("Archive {tag}"), format!("ar-{tag}"), owner);
@@ -93,14 +93,17 @@ async fn archive_keeps_everything_records_who_and_restore_brings_it_back() {
     let Some(url) = test_url() else { return };
     let (storage, pool) = connect(&url).await;
     let store = storage.organizations();
-    let (org, owner) = clinic(&store).await;
+    let (org, owner) = org_with_owner(&store).await;
     let member = Uuid::new_v4();
     store
         .add_member(&OrganizationMember::new(org.id, member, MemberRole::Member))
         .await
         .unwrap();
-    let roles = store.list_template_roles(Some("clinic")).await.unwrap();
-    let role = roles.iter().find(|r| r.name == "viewer").unwrap();
+    let roles = store
+        .list_template_roles(Some("organization"))
+        .await
+        .unwrap();
+    let role = roles.iter().find(|r| r.name == "member").unwrap();
     store
         .set_member_roles(org.id, member, &[role.id], Some(owner))
         .await
@@ -211,7 +214,7 @@ async fn children_block_archive_and_an_archived_parent_blocks_restore() {
     let Some(url) = test_url() else { return };
     let (storage, pool) = connect(&url).await;
     let store = storage.organizations();
-    let (parent, _) = clinic(&store).await;
+    let (parent, _) = org_with_owner(&store).await;
     let tag = Uuid::new_v4().simple().to_string();
     let child = store
         .create_child(
@@ -253,7 +256,7 @@ async fn children_block_archive_and_an_archived_parent_blocks_restore() {
     let again = Organization::new(format!("K2 {tag}"), format!("k2-{tag}"), Uuid::new_v4());
     assert!(store.create_child(parent.id, &again).await.is_err());
     // A suspended organization is not restored by the archive route.
-    let (sus, _) = clinic(&store).await;
+    let (sus, _) = org_with_owner(&store).await;
     sqlx::query("UPDATE organizations SET status = 'suspended' WHERE id = $1")
         .bind(sus.id)
         .execute(&pool)
@@ -271,9 +274,12 @@ async fn an_invitation_to_an_archived_organization_is_not_accepted_until_it_is_r
     let Some(url) = test_url() else { return };
     let (storage, pool) = connect(&url).await;
     let store = storage.organizations();
-    let (org, owner) = clinic(&store).await;
-    let roles = store.list_template_roles(Some("clinic")).await.unwrap();
-    let role = roles.iter().find(|r| r.name == "viewer").unwrap();
+    let (org, owner) = org_with_owner(&store).await;
+    let roles = store
+        .list_template_roles(Some("organization"))
+        .await
+        .unwrap();
+    let role = roles.iter().find(|r| r.name == "member").unwrap();
     let invitee = format!("arch-{}@example.invalid", Uuid::new_v4());
     let created = match store
         .create_invitation(&NewInvitation {
@@ -317,8 +323,8 @@ async fn the_platform_list_hides_archived_organizations_unless_asked() {
     let Some(url) = test_url() else { return };
     let (storage, pool) = connect(&url).await;
     let store = storage.organizations();
-    let (live, _) = clinic(&store).await;
-    let (gone, _) = clinic(&store).await;
+    let (live, _) = org_with_owner(&store).await;
+    let (gone, _) = org_with_owner(&store).await;
     store
         .archive_organization(gone.id, Uuid::new_v4())
         .await

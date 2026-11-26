@@ -240,7 +240,7 @@ async fn organization_public_metadata_never_reads_the_private_object() {
     let orgs = storage.organizations();
     let tag = Uuid::new_v4().simple().to_string();
     let mut org = Organization::new(format!("T1 {tag}"), format!("t1-{tag}"), Uuid::new_v4());
-    org.kind = OrganizationKind::Clinic;
+    org.kind = OrganizationKind::Organization;
     orgs.create_organization(&org).await.unwrap();
 
     // Nothing set: an empty object, not an error.

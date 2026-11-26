@@ -18,7 +18,7 @@ pub const RIGHTS_REQUEST_SLA_DAYS: i32 = 90;
 /// Longest purpose or language tag we accept.
 const MAX_TAG_LEN: usize = 40;
 
-/// A purpose is a lower-case snake_case name (`account`, `health_data`, `marketing`).
+/// A purpose is a lower-case snake_case name (`account`, `marketing`, `analytics`).
 pub fn is_valid_purpose(purpose: &str) -> bool {
     !purpose.is_empty()
         && purpose.len() <= MAX_TAG_LEN
@@ -42,9 +42,10 @@ pub fn is_valid_language(language: &str) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ConsentChannel {
+    /// A browser.
     Web,
-    HealthApp,
-    DoctorApp,
+    /// A native app.
+    Mobile,
     /// Recorded by staff on the person's behalf; no endpoint a user can reach sets it.
     Admin,
     /// Carried over from a legacy system.
@@ -55,8 +56,7 @@ impl ConsentChannel {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Web => "web",
-            Self::HealthApp => "health_app",
-            Self::DoctorApp => "doctor_app",
+            Self::Mobile => "mobile",
             Self::Admin => "admin",
             Self::Import => "import",
         }
@@ -65,8 +65,7 @@ impl ConsentChannel {
     pub fn parse(s: &str) -> Option<Self> {
         match s {
             "web" => Some(Self::Web),
-            "health_app" => Some(Self::HealthApp),
-            "doctor_app" => Some(Self::DoctorApp),
+            "mobile" => Some(Self::Mobile),
             "admin" => Some(Self::Admin),
             "import" => Some(Self::Import),
             _ => None,
@@ -75,7 +74,7 @@ impl ConsentChannel {
 
     /// The channels a signed-in person may claim for their own consent.
     pub fn is_self_service(self) -> bool {
-        matches!(self, Self::Web | Self::HealthApp | Self::DoctorApp)
+        matches!(self, Self::Web | Self::Mobile)
     }
 }
 
@@ -244,13 +243,13 @@ mod tests {
 
     #[test]
     fn purposes_and_languages_are_validated() {
-        for ok in ["account", "health_data", "marketing", "a1"] {
+        for ok in ["account", "marketing", "analytics", "a1"] {
             assert!(is_valid_purpose(ok), "{ok}");
         }
         for bad in [
             "",
             "Account",
-            "health data",
+            "account data",
             "1abc",
             "_x",
             "a-b",
@@ -270,8 +269,7 @@ mod tests {
     fn wire_names_round_trip() {
         for c in [
             ConsentChannel::Web,
-            ConsentChannel::HealthApp,
-            ConsentChannel::DoctorApp,
+            ConsentChannel::Mobile,
             ConsentChannel::Admin,
             ConsentChannel::Import,
         ] {
@@ -298,6 +296,8 @@ mod tests {
             assert_eq!(serde_json::to_value(s).unwrap(), s.as_str());
         }
         assert_eq!(ConsentChannel::parse("sms"), None);
+        assert_eq!(ConsentChannel::parse("health_app"), None);
+        assert!(ConsentChannel::Web.is_self_service() && ConsentChannel::Mobile.is_self_service());
         assert!(!ConsentChannel::Admin.is_self_service());
         assert!(!ConsentChannel::Import.is_self_service());
         assert!(RightsStatus::InProgress.is_open() && !RightsStatus::Rejected.is_open());

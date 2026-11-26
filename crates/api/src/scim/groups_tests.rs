@@ -76,12 +76,12 @@ fn sorted(mut v: Vec<&str>) -> Vec<String> {
 async fn a_group_is_created_read_and_listed_with_its_members() {
     let Some(f) = fx().await else { return };
     let (a, b) = (user(&f, "a").await, user(&f, "b").await);
-    let res = group(&f, "Doctors", Some("g-1"), &[&a, &b]).await;
+    let res = group(&f, "Engineers", Some("g-1"), &[&a, &b]).await;
     assert_eq!(res.status, StatusCode::CREATED, "{}", res.text());
     assert!(res.headers.get(axum::http::header::LOCATION).is_some());
     let body = res.json();
     let id = body["id"].as_str().unwrap().to_string();
-    assert_eq!(body["displayName"], "Doctors");
+    assert_eq!(body["displayName"], "Engineers");
     assert_eq!(body["externalId"], "g-1");
     assert_eq!(body["meta"]["resourceType"], "Group");
     assert_eq!(member_values(&f, &id).await, sorted(vec![&a, &b]));
@@ -95,7 +95,7 @@ async fn a_group_is_created_read_and_listed_with_its_members() {
     .await
     .json();
     assert_eq!(user_body["groups"][0]["value"], id);
-    assert_eq!(user_body["groups"][0]["display"], "Doctors");
+    assert_eq!(user_body["groups"][0]["display"], "Engineers");
     let list = get(
         &f.app,
         &format!("/scim/v2/{}/Groups", f.dir.id),
@@ -118,8 +118,8 @@ async fn a_group_is_created_read_and_listed_with_its_members() {
 async fn filters_find_a_group_and_excluded_attributes_omit_members() {
     let Some(f) = fx().await else { return };
     let a = user(&f, "a").await;
-    group(&f, "Doctors", Some("g-1"), &[&a]).await;
-    group(&f, "Nurses", Some("g-2"), &[]).await;
+    group(&f, "Engineers", Some("g-1"), &[&a]).await;
+    group(&f, "Designers", Some("g-2"), &[]).await;
     let q = |filter: &str, extra: &str| {
         format!(
             "/scim/v2/{}/Groups?filter={}{extra}",
@@ -127,20 +127,23 @@ async fn filters_find_a_group_and_excluded_attributes_omit_members() {
             urlencoding::encode(filter)
         )
     };
-    for filter in [r#"displayName eq "doctors""#, r#"externalId eq "g-1""#] {
+    for filter in [r#"displayName eq "engineers""#, r#"externalId eq "g-1""#] {
         let res = get(&f.app, &q(filter, ""), Some(&f.token), &ip()).await;
         assert_eq!(res.json()["totalResults"], 1, "{filter}");
-        assert_eq!(res.json()["Resources"][0]["displayName"], "Doctors");
+        assert_eq!(res.json()["Resources"][0]["displayName"], "Engineers");
     }
     let res = get(
         &f.app,
-        &q(r#"displayName eq "Doctors""#, "&excludedAttributes=members"),
+        &q(
+            r#"displayName eq "Engineers""#,
+            "&excludedAttributes=members",
+        ),
         Some(&f.token),
         &ip(),
     )
     .await;
     let g = &res.json()["Resources"][0];
-    assert!(g.get("members").is_none() && g["displayName"] == "Doctors");
+    assert!(g.get("members").is_none() && g["displayName"] == "Engineers");
     // An unsupported filter is invalidFilter.
     let res = get(
         &f.app,
@@ -443,7 +446,7 @@ async fn two_concurrent_add_patches_both_end_up_in_the_group() {
         user(&f, "u2").await,
         user(&f, "u3").await,
     );
-    let created = group(&f, "Doctors", Some("g-race"), &[&u1]).await;
+    let created = group(&f, "Engineers", Some("g-race"), &[&u1]).await;
     let gid = created.json()["id"].as_str().unwrap().to_string();
     let add = |u: &str| json!([{"op": "add", "path": "members", "value": [{"value": u}]}]);
 
@@ -473,7 +476,7 @@ async fn two_concurrent_add_patches_both_end_up_in_the_group() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_patch_with_more_than_1000_operations_is_413_and_changes_nothing() {
     let Some(f) = fx().await else { return };
-    let created = group(&f, "Doctors", None, &[]).await;
+    let created = group(&f, "Engineers", None, &[]).await;
     let gid = created.json()["id"].as_str().unwrap().to_string();
     let ops = |n: usize| {
         Value::Array(
@@ -492,7 +495,7 @@ async fn a_patch_with_more_than_1000_operations_is_413_and_changes_nothing() {
     )
     .await
     .json();
-    assert_eq!(shown["displayName"], "Doctors", "nothing was applied");
+    assert_eq!(shown["displayName"], "Engineers", "nothing was applied");
     // The limit itself is fine.
     let res = patch(&f, &gid, ops(1000)).await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());

@@ -7,7 +7,7 @@ const SERVER_CODES = [
   'sso_invalid_state', 'sso_provider_error', 'sso_unavailable', 'sso_not_configured', 'sso_email_missing',
   'sso_domain_not_allowed', 'sso_email_unverified', 'sso_membership_suspended', 'sso_account_inactive',
   'sso_not_member', 'sso_not_provisioned', 'sso_deprovisioned', 'sso_link_unverified', 'sso_link_ambiguous',
-  'sso_link_paused', 'sso_busy', 'idp_mfa_required', 'sso_session_org_bound', 'sso_not_for_health',
+  'sso_link_paused', 'sso_busy', 'idp_mfa_required', 'sso_session_org_bound',
   'invalid_handoff', 'invalid_proof', 'proof_attempts_exceeded', 'proof_pending_expired', 'sso_required', 'sso_failed',
 ]
 

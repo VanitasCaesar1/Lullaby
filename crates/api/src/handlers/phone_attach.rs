@@ -1,7 +1,7 @@
 //! Attach a verified phone number to the **authenticated** account.
 //!
-//! Used after social (Google/Apple) sign-in, where the account has no phone but
-//! healthcare features require a verified +91 number. Distinct from `/otp/*`
+//! Used after social (Google/Apple) sign-in, where the account has no phone but an app may
+//! want a verified number. Distinct from `/otp/*`
 //! (which is login/registration by phone) — these endpoints attach the phone to
 //! the *current* user and never create or switch accounts.
 //!

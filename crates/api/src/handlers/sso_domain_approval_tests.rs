@@ -1,6 +1,6 @@
 //! A verified domain governs only once an owner approves it (enterprise SSO design, Phase B,
-//! commit B3b): home-realm discovery, the SSO domain gate, auto-join, the sign-in policy and
-//! Health's refusal all read approved domains; removing a domain takes its links with it.
+//! commit B3b): home-realm discovery, the SSO domain gate, auto-join and the sign-in policy all
+//! read approved domains; removing a domain takes its links with it.
 //!
 //! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`.
 
@@ -236,8 +236,7 @@ async fn a_verified_domain_governs_nothing_until_an_owner_approves_it() {
     let address = format!("someone@{domain}");
     let live_config = oidc("live-client");
 
-    // Unapproved: no discovery, no domain gate pass, no governing organization, no Health
-    // refusal, no auto-join. The claim check still sees the domain as taken.
+    // Unapproved: no discovery, no domain gate pass, no governing organization, no auto-join. The claim check still sees the domain as taken.
     assert_ne!(identify(&fx, &address).await["status"], "sso");
     assert_eq!(
         dry_run(
@@ -430,8 +429,8 @@ async fn approving_a_domain_needs_an_owner_a_verified_domain_and_an_anchored_pro
 async fn a_domain_verified_by_an_organization_with_no_enterprise_start_is_approved_at_once() {
     let Some(fx) = fx().await else { return };
     let orgs = fx.state.storage.organizations();
-    // A clinic: no draft has ever been saved (QB1).
-    let (id, _) = add_domain(&fx, "clinic", false, false).await;
+    // An organization that never started SSO: no draft has ever been saved (QB1).
+    let (id, _) = add_domain(&fx, "first", false, false).await;
     let done = orgs.mark_domain_verified(id).await.unwrap();
     assert!(matches!(
         done,
@@ -444,7 +443,7 @@ async fn a_domain_verified_by_an_organization_with_no_enterprise_start_is_approv
 
     // From the first draft, a domain that verifies waits for an owner.
     fx.draft(None, &oidc("c"), &fx.admin).await;
-    let (id, _) = add_domain(&fx, "hospital", false, false).await;
+    let (id, _) = add_domain(&fx, "second", false, false).await;
     orgs.mark_domain_verified(id).await.unwrap();
     let (at, _, _, verified) = approval(id).await;
     assert!(verified && at.is_none());

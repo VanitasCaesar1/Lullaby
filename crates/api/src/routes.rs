@@ -97,7 +97,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             handlers::register_email_complete,
         )
         .post("/register/email/resume", handlers::register_email_resume)
-        // Social login — web redirect flow (website / clinic)
+        // Social login — web redirect flow (browser apps)
         .get("/social/google/authorize", handlers::google_authorize)
         .get("/social/google/callback", handlers::google_callback)
         .get("/social/apple/authorize", handlers::apple_authorize)

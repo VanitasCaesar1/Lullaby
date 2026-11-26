@@ -148,7 +148,7 @@ async fn an_opened_route_creates_only_dot_invalid_test_accounts_that_can_sign_in
         &app,
         Method::POST,
         "/register",
-        &json!({ "email": test, "password": PASSWORD, "name": "E2E Doctor" }),
+        &json!({ "email": test, "password": PASSWORD, "name": "E2E Tester" }),
     )
     .await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());

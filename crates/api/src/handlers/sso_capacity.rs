@@ -4,7 +4,7 @@
 //! protocol writes a login state:
 //!
 //! * the **organization rate**: 1200 anonymous starts a minute across every address
-//!   (`PublicRateLimiter::sso_org`), so one organization's hospital-wide shift change cannot
+//!   (`PublicRateLimiter::sso_org`), so one organization's shift change cannot
 //!   eat the shared Postgres budget;
 //! * the **pending cap**: each start does `INCR sso_pending:<org>:<10-minute bucket>` in
 //!   Dragonfly (TTL 20 minutes, twice a login state's life). Above [`PENDING_CAP`] the start

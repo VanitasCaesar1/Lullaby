@@ -55,7 +55,7 @@ pub struct Session {
     /// Organization ID for org-scoped sessions
     #[serde(default)]
     pub org_id: Option<Uuid>,
-    /// Organization type: "clinic", "hospital", "advertiser_org"
+    /// The active organization's kind ("organization", "department", "team")
     #[serde(default)]
     pub org_type: Option<String>,
     // ── App source tracking (Section 17: Session Management) ──

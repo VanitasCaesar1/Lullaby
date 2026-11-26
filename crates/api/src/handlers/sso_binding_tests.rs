@@ -154,10 +154,11 @@ async fn the_claims_wrapper_narrows_a_bound_session_to_its_org() {
         return;
     }
     let e = env(&[]).await;
+    crate::test_support::ensure_test_vocabulary().await;
     e.state
         .storage
         .rbac()
-        .assign_global_role(e.user.id, "doctor", None)
+        .assign_global_role(e.user.id, crate::test_support::TEST_GLOBAL_ROLE, None)
         .await
         .unwrap();
     let unbound = SessionBinding::unbound(Uuid::new_v4());
@@ -170,7 +171,9 @@ async fn the_claims_wrapper_narrows_a_bound_session_to_its_org() {
     )
     .await
     .unwrap();
-    assert!(c.global_roles.contains(&"doctor".to_string()));
+    assert!(c
+        .global_roles
+        .contains(&crate::test_support::TEST_GLOBAL_ROLE.to_string()));
     assert_eq!(c.tenants.as_ref().unwrap().len(), 2);
     assert_eq!(c.active_org.as_ref().unwrap().id, e.other.to_string());
     assert_eq!(c.sso_org, None);

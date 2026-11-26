@@ -3,7 +3,7 @@
 //! This is the one rust-rules exception of phase E ("one `ApiError`"): the SCIM routes cannot
 //! answer in `ApiError`'s shape, because an IdP parses `urn:ietf:params:scim:api:messages:2.0:Error`.
 //! It follows the precedent `error.rs` already sets for endpoints with their own wire shapes
-//! (OAuth and Health bodies). The detail text is fixed per error and never holds an attribute
+//! (OAuth bodies). The detail text is fixed per error and never holds an attribute
 //! value, an address or a token.
 
 use axum::http::{header, HeaderValue, StatusCode};

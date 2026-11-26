@@ -1,7 +1,7 @@
 //! Approving and removing an organization's domains (enterprise SSO design, Phase B, commit B3b).
 //!
 //! A verified domain governs (home-realm discovery, the SSO domain gate, the sign-in policy,
-//! auto-join, Health's refusal of the hospital's mailbox) only once it is **approved**. An
+//! auto-join) only once it is **approved**. An
 //! organization that has not started enterprise SSO has its domains approved by the verification
 //! itself (QB1, `mark_domain_verified`); from the first draft on, an owner approves each one here,
 //! with a fresh proof of `sso_domain_approve` from an anchored passkey or authenticator app.

@@ -1213,7 +1213,7 @@ export const testLogStream = (id: string, proof?: string) =>
 // Used by /invite/:token and /account/organizations*. Calls carry the session cookie and
 // throw `ApiError` (status + the server's message) like the rest of the account pages.
 
-export type AccountOrgKind = 'hospital' | 'clinic' | 'department' | 'company'
+export type AccountOrgKind = 'organization' | 'department' | 'team'
 
 export interface AccountOrgBrief {
   id: string

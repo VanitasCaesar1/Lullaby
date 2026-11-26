@@ -104,7 +104,7 @@ export function MyOrganizations() {
 
   return (
     <SoftPage>
-      <SoftPageHeader title="Organizations" subtitle="Hospitals, clinics and companies you belong to" />
+      <SoftPageHeader title="Organizations" subtitle="Organizations, departments and teams you belong to" />
 
       <Feedback success={success} error={error} />
 

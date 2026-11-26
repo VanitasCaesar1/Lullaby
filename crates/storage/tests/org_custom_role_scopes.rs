@@ -124,33 +124,20 @@ async fn a_custom_roles_scopes_appear_in_tenants_scopes_and_the_roles_claim_is_u
     let Some(c) = ctx().await else { return };
     let o = org(&c, None).await;
     let kiran = member(&c, o.id).await;
-    give_template(&c, o.id, kiran, "receptionist").await;
+    give_template(&c, o.id, kiran, "member").await;
     let role = custom(
         &c,
         o.id,
         "front-desk-billing",
-        &[
-            "org:appointments:read",
-            "org:appointments:write",
-            "org:patients:read",
-            "org:billing:write",
-        ],
+        &["org:members:read", "org:billing:write"],
     )
     .await;
     give(&c, o.id, kiran, &role).await;
 
     let (roles, scopes) = tenant_scopes(&c, kiran, o.id).await.expect("a tenant");
     // The `roles` claim lists template roles only; the custom role is only in the scopes.
-    assert_eq!(roles, s(&["receptionist"]));
-    assert_eq!(
-        scopes,
-        s(&[
-            "org:appointments:read",
-            "org:appointments:write",
-            "org:billing:write",
-            "org:patients:read"
-        ])
-    );
+    assert_eq!(roles, s(&["member"]));
+    assert_eq!(scopes, s(&["org:billing:write", "org:members:read"]));
     // The member's legacy columns, which the token's role text reads, are untouched.
     let m = c
         .storage
@@ -159,7 +146,7 @@ async fn a_custom_roles_scopes_appear_in_tenants_scopes_and_the_roles_claim_is_u
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(m.roles, s(&["receptionist"]));
+    assert_eq!(m.roles, s(&["member"]));
     cleanup(&c, &[o.id]).await;
 }
 
@@ -171,17 +158,17 @@ async fn user_tenants_and_effective_scopes_agree_for_template_and_custom_roles()
         &c,
         o.id,
         "billing-view",
-        &["org:billing:write", "org:patients:read"],
+        &["org:billing:write", "org:members:read"],
     )
     .await;
     let orgs = c.storage.organizations();
 
     let template_only = member(&c, o.id).await;
-    give_template(&c, o.id, template_only, "nurse").await;
+    give_template(&c, o.id, template_only, "member").await;
     let custom_only = member(&c, o.id).await;
     give(&c, o.id, custom_only, &role).await;
     let both = member(&c, o.id).await;
-    give_template(&c, o.id, both, "doctor").await;
+    give_template(&c, o.id, both, "admin").await;
     give(&c, o.id, both, &role).await;
     let neither = member(&c, o.id).await;
 
@@ -197,11 +184,11 @@ async fn user_tenants_and_effective_scopes_agree_for_template_and_custom_roles()
     }
     assert_eq!(
         orgs.effective_scopes(o.id, custom_only).await.unwrap(),
-        s(&["org:billing:write", "org:patients:read"])
+        s(&["org:billing:write", "org:members:read"])
     );
     // Template plus custom is the union, each name once.
     let union = orgs.effective_scopes(o.id, both).await.unwrap();
-    assert!(union.contains(&"org:prescriptions:write".to_string()));
+    assert!(union.contains(&"org:settings:write".to_string()));
     assert!(union.contains(&"org:billing:write".to_string()));
     let mut dedup = union.clone();
     dedup.dedup();
@@ -244,13 +231,13 @@ async fn a_custom_role_on_a_parent_applies_to_its_children_like_a_template_role(
     );
     // Nothing is held directly on the child, and a child's role does not reach the parent.
     assert!(orgs.direct_scopes(child.id, user).await.unwrap().is_empty());
-    let child_role = custom(&c, child.id, "child-only", &["org:patients:read"]).await;
+    let child_role = custom(&c, child.id, "child-only", &["org:members:read"]).await;
     give(&c, child.id, user, &child_role).await;
     assert!(!orgs
         .effective_scopes(parent.id, user)
         .await
         .unwrap()
-        .contains(&"org:patients:read".to_string()));
+        .contains(&"org:members:read".to_string()));
     cleanup(&c, &[child.id, parent.id]).await;
 }
 
@@ -258,7 +245,7 @@ async fn a_custom_role_on_a_parent_applies_to_its_children_like_a_template_role(
 async fn a_suspended_member_gets_no_custom_scopes() {
     let Some(c) = ctx().await else { return };
     let o = org(&c, None).await;
-    let role = custom(&c, o.id, "suspended-role", &["org:patients:read"]).await;
+    let role = custom(&c, o.id, "suspended-role", &["org:members:read"]).await;
     let user = member(&c, o.id).await;
     give(&c, o.id, user, &role).await;
     let orgs = c.storage.organizations();
@@ -387,8 +374,8 @@ async fn members_list_custom_roles_beside_role_names_and_never_inside_them() {
     let o = org(&c, None).await;
     let orgs = c.storage.organizations();
     let user = member(&c, o.id).await;
-    give_template(&c, o.id, user, "nurse").await;
-    let b = custom(&c, o.id, "b-role", &["org:patients:read"]).await;
+    give_template(&c, o.id, user, "member").await;
+    let b = custom(&c, o.id, "b-role", &["org:members:read"]).await;
     let a = custom(&c, o.id, "a-role", &["org:billing:write"]).await;
     c.storage
         .custom_roles()
@@ -398,7 +385,11 @@ async fn members_list_custom_roles_beside_role_names_and_never_inside_them() {
     let plain = member(&c, o.id).await;
 
     let m = orgs.get_member(o.id, user).await.unwrap().unwrap();
-    assert_eq!(m.roles, s(&["nurse"]), "role names are template roles only");
+    assert_eq!(
+        m.roles,
+        s(&["member"]),
+        "role names are template roles only"
+    );
     let slugs: Vec<&str> = m.custom_roles.iter().map(|r| r.slug.as_str()).collect();
     assert_eq!(slugs, ["a-role", "b-role"], "by slug");
     assert_eq!(m.custom_roles[0].id, a.id);

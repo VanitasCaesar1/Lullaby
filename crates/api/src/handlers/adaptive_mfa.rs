@@ -3,7 +3,7 @@
 //!
 //! [`adaptive_reason`] is called once per successful first factor: a password (`POST /login`,
 //! `POST /login/phone`) and every passwordless sign-in (SMS and email codes, magic links, social
-//! and upstream ID tokens, the Health OTP challenge, all through
+//! and upstream ID tokens, all through
 //! `mfa_policy::passwordless_second_factor`), after the credential check and before tokens are
 //! issued. It takes a [`SignInContext`] and returns the first rule that fires, in this order:
 //!

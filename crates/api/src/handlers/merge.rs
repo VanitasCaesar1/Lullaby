@@ -27,7 +27,7 @@
 //! second proof).
 //!
 //! When the merge completes the donor is set to `merged` (it can sign in no more) and its
-//! sessions, stored tokens and Health refresh tokens are ended.
+//! sessions and stored tokens are ended.
 
 use axum::{
     extract::State,
@@ -566,7 +566,7 @@ pub async fn confirm_merge(
     }
 
     // The donor can sign in no more (`merged`), and what it already holds ends now: its
-    // sessions, stored tokens and Health refresh tokens. The merge is committed, so a failure
+    // sessions and stored tokens. The merge is committed, so a failure
     // here is logged and not returned; the `merged` status already refuses those tokens.
     end_donor_grants(&state, merge.donor_id).await;
 

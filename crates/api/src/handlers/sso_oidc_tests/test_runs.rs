@@ -188,7 +188,7 @@ async fn a_draft_test_runs_with_no_live_connection_creates_nothing_and_stores_a_
     assert_eq!(started.query["client_id"], fx.idp_client);
     let res = idp_answers(&env, &fx, &started, |c| {
         c["amr"] = json!(["pwd", "mfa"]);
-        c["groups"] = json!(["doctors"]);
+        c["groups"] = json!(["engineers"]);
     })
     .await;
     assert_bind_cookie_cleared(&res);
@@ -228,7 +228,7 @@ async fn a_draft_test_runs_with_no_live_connection_creates_nothing_and_stores_a_
         assert!(names.contains(&expected), "{names:?}");
     }
     let text = row.to_string();
-    for leaked in ["asha.rao", SUB, "doctors", "good-code", SECRET] {
+    for leaked in ["asha.rao", SUB, "engineers", "good-code", SECRET] {
         assert!(!text.contains(leaked), "{leaked} in {text}");
     }
 

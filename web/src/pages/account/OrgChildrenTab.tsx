@@ -34,7 +34,7 @@ export function OrgChildrenTab({ orgId }: { orgId: string }) {
   const [name, setName] = useState('')
   const [slug, setSlug] = useState('')
   const [slugEdited, setSlugEdited] = useState(false)
-  const [kind, setKind] = useState<AccountOrgKind>('clinic')
+  const [kind, setKind] = useState<AccountOrgKind>('department')
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')

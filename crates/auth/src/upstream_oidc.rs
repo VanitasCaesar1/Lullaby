@@ -1250,7 +1250,7 @@ mod stub_tests {
             key,
             &json!({
                 "iss": iss, "aud": aud, "sub": "AAAA-pairwise-sub", "nonce": nonce,
-                "iat": now, "exp": now + exp_in, "email": "dr@hospital.example", "name": "Dr",
+                "iat": now, "exp": now + exp_in, "email": "asha@acme.example", "name": "Dr",
             }),
         )
         .unwrap()
@@ -1308,7 +1308,7 @@ mod stub_tests {
         assert_eq!(ok.subject().as_str(), "AAAA-pairwise-sub");
         assert_eq!(
             UpstreamIdentity::from_claims(&ok, None).email.as_deref(),
-            Some("dr@hospital.example")
+            Some("asha@acme.example")
         );
 
         // Audience, nonce, expiry, signature and issuer stay strict.
@@ -1606,7 +1606,7 @@ mod org_tests {
                 "no",
                 Some(&PkceCodes::generate()),
                 "https://sp.example/cb",
-                Some("asha.rao@hospital.example"),
+                Some("asha.rao@acme.example"),
                 None,
             )
             .unwrap();
@@ -1617,7 +1617,7 @@ mod org_tests {
             .query_pairs()
             .find(|(k, _)| k == "login_hint")
             .map(|(_, v)| v.into_owned());
-        assert_eq!(hint.as_deref(), Some("asha.rao@hospital.example"));
+        assert_eq!(hint.as_deref(), Some("asha.rao@acme.example"));
         // ...and verifies tokens against the JWKS it fetched.
         let ok = oidc
             .verify_id_token(&token(&key, &base, "n"), "n")

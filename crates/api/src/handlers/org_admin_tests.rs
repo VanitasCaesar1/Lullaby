@@ -184,12 +184,12 @@ async fn platform_admin_adds_by_email_or_phone_and_learns_when_there_is_no_accou
             Method::POST,
             &f.uri("/members"),
             &admin,
-            Some(json!({"email": by_email.user.email.to_uppercase(), "roles": ["viewer"]})),
+            Some(json!({"email": by_email.user.email.to_uppercase(), "roles": ["member"]})),
         )
         .await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
     assert_eq!(res.json()["user_id"], by_email.user.id.to_string());
-    assert_eq!(res.json()["roles"], json!(["viewer"]));
+    assert_eq!(res.json()["roles"], json!(["member"]));
     // Phone.
     let res = f
         .call(
@@ -292,7 +292,7 @@ async fn an_org_owner_adding_by_email_always_invites_and_never_reveals_an_accoun
             Method::POST,
             &f.uri("/members"),
             &f.owner,
-            Some(json!({"email": existing.user.email, "roles": ["viewer"]})),
+            Some(json!({"email": existing.user.email, "roles": ["member"]})),
         )
         .await;
     let missing = f
@@ -300,7 +300,7 @@ async fn an_org_owner_adding_by_email_always_invites_and_never_reveals_an_accoun
             Method::POST,
             &f.uri("/members"),
             &f.owner,
-            Some(json!({"email": unknown, "roles": ["viewer"]})),
+            Some(json!({"email": unknown, "roles": ["member"]})),
         )
         .await;
     // Same status, same shape, whether or not the address has an account.
@@ -334,7 +334,7 @@ async fn an_org_owner_adding_by_email_always_invites_and_never_reveals_an_accoun
             Method::POST,
             &f.uri("/members"),
             &f.owner,
-            Some(json!({"email": existing.user.email, "roles": ["viewer"]})),
+            Some(json!({"email": existing.user.email, "roles": ["member"]})),
         )
         .await;
     assert_eq!(again.status, StatusCode::CONFLICT);
@@ -370,7 +370,7 @@ async fn a_plain_member_cannot_add_anyone() {
             Method::POST,
             &f.uri("/members"),
             &member,
-            Some(json!({"email": "z@example.invalid", "roles": ["viewer"]})),
+            Some(json!({"email": "z@example.invalid", "roles": ["member"]})),
         )
         .await;
     assert_eq!(res.status, StatusCode::FORBIDDEN, "{}", res.text());
@@ -385,7 +385,7 @@ fn parse_time(v: &Value) -> DateTime<Utc> {
 async fn invitations_take_a_custom_expiry_within_limits() {
     db_only!();
     let f = Fixture::new().await;
-    let invite = |email: &str, hours: Value| json!({"identifier": email, "kind": "email", "roles": ["viewer"], "expires_in_hours": hours});
+    let invite = |email: &str, hours: Value| json!({"identifier": email, "kind": "email", "roles": ["member"], "expires_in_hours": hours});
     let before = Utc::now();
     let res = f
         .call(
@@ -407,7 +407,7 @@ async fn invitations_take_a_custom_expiry_within_limits() {
             Method::POST,
             &f.uri("/invitations"),
             &f.owner,
-            Some(json!({"identifier": format!("b-{}@example.invalid", Uuid::new_v4()), "kind": "email", "roles": ["viewer"]})),
+            Some(json!({"identifier": format!("b-{}@example.invalid", Uuid::new_v4()), "kind": "email", "roles": ["member"]})),
         )
         .await;
     let expires = parse_time(&res.json()["expires_at"]);
@@ -451,7 +451,7 @@ async fn resend_gives_a_new_link_waits_a_minute_and_is_audited() {
             Method::POST,
             &f.uri("/invitations"),
             &f.owner,
-            Some(json!({"identifier": invitee.user.email, "kind": "email", "roles": ["viewer"]})),
+            Some(json!({"identifier": invitee.user.email, "kind": "email", "roles": ["member"]})),
         )
         .await;
     let inv_id = res.json()["id"].as_str().unwrap().to_string();
@@ -542,7 +542,7 @@ async fn resend_needs_the_right_to_manage_members() {
             Method::POST,
             &f.uri("/invitations"),
             &f.owner,
-            Some(json!({"identifier": "someone@example.invalid", "kind": "email", "roles": ["viewer"]})),
+            Some(json!({"identifier": "someone@example.invalid", "kind": "email", "roles": ["member"]})),
         )
         .await;
     let inv_id = res.json()["id"].as_str().unwrap().to_string();
@@ -571,7 +571,7 @@ async fn bulk_invitations_report_each_identifier_and_share_the_hourly_budget() {
             &f.owner,
             Some(json!({
                 "identifiers": [email, email.to_uppercase(), number, "not-valid", "12"],
-                "roles": ["viewer"],
+                "roles": ["member"],
                 "expires_in_hours": 72,
             })),
         )
@@ -612,7 +612,7 @@ async fn bulk_invitations_report_each_identifier_and_share_the_hourly_budget() {
             Method::POST,
             &f.uri("/invitations/bulk"),
             &f.owner,
-            Some(json!({"identifiers": [email], "roles": ["viewer"]})),
+            Some(json!({"identifiers": [email], "roles": ["member"]})),
         )
         .await;
     assert_eq!(res.json()["results"][0]["status"], "already_pending");
@@ -626,7 +626,7 @@ async fn bulk_invitations_report_each_identifier_and_share_the_hourly_budget() {
             Method::POST,
             &f.uri("/invitations/bulk"),
             &f.owner,
-            Some(json!({"identifiers": many, "roles": ["viewer"]})),
+            Some(json!({"identifiers": many, "roles": ["member"]})),
         )
         .await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
@@ -639,7 +639,7 @@ async fn bulk_invitations_report_each_identifier_and_share_the_hourly_budget() {
             Method::POST,
             &f.uri("/invitations"),
             &f.owner,
-            Some(json!({"identifier": "after@example.invalid", "kind": "email", "roles": ["viewer"]})),
+            Some(json!({"identifier": "after@example.invalid", "kind": "email", "roles": ["member"]})),
         )
         .await;
     assert_eq!(res.status, StatusCode::TOO_MANY_REQUESTS);
@@ -650,7 +650,7 @@ async fn bulk_invitations_report_each_identifier_and_share_the_hourly_budget() {
             Method::POST,
             &f.uri("/invitations/bulk"),
             &f.owner,
-            Some(json!({"identifiers": [], "roles": ["viewer"]})),
+            Some(json!({"identifiers": [], "roles": ["member"]})),
         )
         .await;
     assert_eq!(res.status, StatusCode::BAD_REQUEST);
@@ -660,7 +660,7 @@ async fn bulk_invitations_report_each_identifier_and_share_the_hourly_budget() {
             Method::POST,
             &f.uri("/invitations/bulk"),
             &f.owner,
-            Some(json!({"identifiers": twenty_one, "roles": ["viewer"]})),
+            Some(json!({"identifiers": twenty_one, "roles": ["member"]})),
         )
         .await;
     assert_eq!(res.status, StatusCode::BAD_REQUEST);
@@ -672,7 +672,7 @@ async fn bulk_invitations_need_manage_rights_and_grantable_roles() {
     db_only!();
     let mut f = Fixture::new().await;
     let member = f.member().await;
-    let body = json!({"identifiers": ["q@example.invalid"], "roles": ["viewer"]});
+    let body = json!({"identifiers": ["q@example.invalid"], "roles": ["member"]});
     let res = f
         .call(
             Method::POST,
@@ -1226,8 +1226,8 @@ async fn platform_list_searches_filters_and_sorts() {
     let tag = Uuid::new_v4().simple().to_string();
     let store = f.state.storage.organizations();
     for (name, kind) in [
-        ("Zeta", treato_common::OrganizationKind::Hospital),
-        ("Alpha", treato_common::OrganizationKind::Clinic),
+        ("Zeta", treato_common::OrganizationKind::Team),
+        ("Alpha", treato_common::OrganizationKind::Organization),
     ] {
         let mut org = Organization::new(
             format!("{name} {tag}"),
@@ -1262,7 +1262,7 @@ async fn platform_list_searches_filters_and_sorts() {
         .collect();
     assert_eq!(names, vec![format!("Alpha {tag}"), format!("Zeta {tag}")]);
     assert_eq!(body["total"], 2);
-    let body = list(format!("q={tag}&kind=hospital")).await;
+    let body = list(format!("q={tag}&kind=team")).await;
     assert_eq!(body["total"], 1);
     assert_eq!(body["organizations"][0]["name"], format!("Zeta {tag}"));
     for bad in ["kind=spaceship", "sort=chaos"] {
@@ -1316,7 +1316,7 @@ async fn adding_by_user_id_without_platform_power_invites_and_reveals_nothing() 
     db_only!();
     let mut f = Fixture::new().await;
     let existing = f.user(UserRole::User).await;
-    let add = |id: Uuid| json!({"user_id": id, "roles": ["viewer"]});
+    let add = |id: Uuid| json!({"user_id": id, "roles": ["member"]});
 
     let known = f
         .call(
@@ -1634,7 +1634,7 @@ async fn an_org_admin_cannot_touch_a_co_owner_but_the_owner_can() {
             Method::PUT,
             &roles_uri,
             &admin,
-            Some(json!({"role_names": ["viewer"]})),
+            Some(json!({"role_names": ["member"]})),
         )
         .await;
     assert_eq!(res.status, StatusCode::FORBIDDEN, "roles: {}", res.text());
@@ -1657,7 +1657,7 @@ async fn an_org_admin_cannot_touch_a_co_owner_but_the_owner_can() {
             Method::PUT,
             &roles_uri,
             &f.owner,
-            Some(json!({"role_names": ["viewer"]})),
+            Some(json!({"role_names": ["member"]})),
         )
         .await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());

@@ -32,7 +32,6 @@ pub fn parse_user_agent(ua: &str) -> DeviceInfo {
     // React Native/Expo sends UAs like:
     //   "Treato/1.0 (com.treato.app; build:42; iOS 18.0) Expo/54"
     //   "okhttp/4.12.0" (Android default)
-    //   "Treato-Clinic/1.0 (com.treato.clinic; iOS 17.2)"
     // woothee can't parse these, so we handle them first.
     let ua_lower = ua.to_lowercase();
 
@@ -49,16 +48,6 @@ pub fn parse_user_agent(ua: &str) -> DeviceInfo {
             device_type: "mobile".to_string(),
             os,
             browser: "Treato Mobile".to_string(),
-        };
-    }
-
-    if ua_lower.starts_with("treato-clinic/") || ua_lower.contains("com.treato.clinic") {
-        let os = extract_os_from_ua(ua).unwrap_or_else(|| "Mobile".to_string());
-        return DeviceInfo {
-            device_name: format!("Treato Clinic · {}", os),
-            device_type: "mobile".to_string(),
-            os,
-            browser: "Treato Clinic".to_string(),
         };
     }
 
@@ -301,15 +290,6 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_treato_clinic() {
-        let ua = "Treato-Clinic/1.0 (com.treato.clinic; iOS 17.2)";
-        let info = parse_user_agent(ua);
-        assert_eq!(info.device_type, "mobile");
-        assert_eq!(info.browser, "Treato Clinic");
-        assert!(info.device_name.contains("Treato Clinic"));
-    }
-
-    #[test]
     fn test_parse_okhttp_android() {
         let ua = "okhttp/4.12.0";
         let info = parse_user_agent(ua);
@@ -327,10 +307,10 @@ mod tests {
 
     #[test]
     fn test_parse_ios_native_networking() {
-        let info = parse_user_agent("TreatoDoctors/42 CFNetwork/3826.500.111 Darwin/25.0.0");
+        let info = parse_user_agent("AcmeApp/42 CFNetwork/3826.500.111 Darwin/25.0.0");
         assert_eq!(info.device_type, "mobile");
         assert_eq!(info.os, "iOS 26");
-        assert_eq!(info.device_name, "TreatoDoctors · iOS 26");
+        assert_eq!(info.device_name, "AcmeApp · iOS 26");
         // A Treato app UA keeps its app name and gains the iOS version.
         let treato = parse_user_agent("Treato/1 CFNetwork/1568 Darwin/24.1.0");
         assert_eq!(treato.device_name, "Treato Mobile · iOS 18");

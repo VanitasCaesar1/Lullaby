@@ -82,7 +82,7 @@ async fn client(state: &AppState, tag: &str) -> String {
 /// to look like registered and Treato claims.
 fn template() -> Value {
     json!({
-        "specialty": {"from": "user.public_metadata.specialty", "default": "general"},
+        "department": {"from": "user.public_metadata.department", "default": "general"},
         "plan":      {"from": "org.public_metadata.plan"},
         "org_slug":  {"from": "org.slug"},
         "role":      {"from": "membership.role"},
@@ -106,10 +106,11 @@ async fn fx() -> Fx {
     );
     user.email_verified = true;
     state.storage.users().create(&user).await.unwrap();
+    crate::test_support::ensure_test_vocabulary().await;
     state
         .storage
         .rbac()
-        .assign_global_role(user.id, "doctor", None)
+        .assign_global_role(user.id, crate::test_support::TEST_GLOBAL_ROLE, None)
         .await
         .unwrap();
     state
@@ -117,7 +118,7 @@ async fn fx() -> Fx {
         .user_admin()
         .set_metadata(
             user.id,
-            Some(&json!({"specialty": "cardiology"})),
+            Some(&json!({"department": "engineering"})),
             Some(&json!({"ssn": USER_SECRET})),
             user.id,
         )
@@ -202,7 +203,7 @@ async fn template_adds_custom_for_its_client_only() {
     assert_eq!(
         with["treato"]["custom"],
         json!({
-            "specialty": "cardiology",
+            "department": "engineering",
             "tier": "gold",
             "roles": "shadow",
             "org_id": "shadow",
@@ -214,10 +215,13 @@ async fn template_adds_custom_for_its_client_only() {
     // Nothing the template named reached the top level of the token (a template cannot shadow
     // `sub`, `roles`, `org_id` or `scope`), and the registered claims are the user's.
     assert_eq!(with["sub"], f.user.id.to_string());
-    for name in ["specialty", "tier", "plan", "roles", "org_id", "scope"] {
+    for name in ["department", "tier", "plan", "roles", "org_id", "scope"] {
         assert!(with.get(name).is_none(), "{name} leaked to the top level");
     }
-    assert_eq!(with["treato"]["global_roles"], json!(["doctor"]));
+    assert_eq!(
+        with["treato"]["global_roles"],
+        json!([crate::test_support::TEST_GLOBAL_ROLE])
+    );
 
     // The same user on a client with no template: the same block without `custom`.
     let body_without = f.login(&f.without).await;
@@ -282,7 +286,7 @@ async fn org_sources_read_the_active_organization_and_only_for_the_templates_cli
     assert_eq!(claims["custom"]["plan"], "pro");
     assert_eq!(claims["custom"]["org_slug"], f.org.slug);
     assert_eq!(claims["custom"]["role"], claims["active_org"]["role"]);
-    assert_eq!(claims["custom"]["specialty"], "cardiology");
+    assert_eq!(claims["custom"]["department"], "engineering");
 
     // The other organization is the active one: its facts.
     let claims = f.claims(&free, Some(f.other.id), Some(&f.with)).await;
@@ -321,7 +325,7 @@ async fn bound_session_reads_bound_org_only() {
     assert!(!custom.to_string().contains("enterprise"));
     assert!(!custom.to_string().contains(&f.other.slug));
     // The user's own public metadata and literals still render.
-    assert_eq!(custom["specialty"], "cardiology");
+    assert_eq!(custom["department"], "engineering");
     assert_eq!(custom["tier"], "gold");
     f.cleanup().await;
 }

@@ -15,10 +15,7 @@ export const MAX_CUSTOM_ROLES = 20
 export const MAX_SCOPES = 12
 
 /** Slugs a role may not take: every template role name (the server's list), and anything starting with `custom`. */
-export const RESERVED_SLUGS = [
-  'owner', 'admin', 'doctor', 'nurse', 'receptionist', 'lab_tech', 'pharmacist', 'staff', 'viewer', 'billing',
-  'campaign_manager', 'analyst', 'billing_admin',
-] as const
+export const RESERVED_SLUGS = ['owner', 'admin', 'member'] as const
 
 export interface CustomRole {
   id: string
@@ -60,9 +57,6 @@ const GROUPS: { id: string; label: string; match: string }[] = [
   { id: 'settings', label: 'Settings', match: 'org:settings:' },
   { id: 'billing', label: 'Billing', match: 'org:billing:' },
   { id: 'credentials', label: 'API keys', match: 'org:credentials:' },
-  { id: 'patients', label: 'Patients', match: 'org:patients:' },
-  { id: 'appointments', label: 'Appointments', match: 'org:appointments:' },
-  { id: 'prescriptions', label: 'Prescriptions', match: 'org:prescriptions:' },
 ]
 
 /** Scopes by area, in a fixed order; an area with none is left out and an unknown scope stays under Other. */

@@ -46,7 +46,7 @@ pub struct AuthorizeRequest {
 }
 
 /// OIDC `prompt` is a space-separated list. `login` means the person must sign in again, even
-/// when the browser already has a session (a shared desk computer, the Treato Clinic desktop app).
+/// when the browser already has a session (a shared desk computer, a desktop app).
 fn must_show_login(prompt: Option<&str>) -> bool {
     prompt.is_some_and(|p| p.split_whitespace().any(|v| v == "login"))
 }
@@ -666,8 +666,8 @@ pub async fn authorize_consent(
         }
     };
 
-    // First-party clients skip consent entirely (authorize flow issues their
-    // codes, including Health step-up checks); never mint one from here.
+    // First-party clients skip consent entirely (the authorize flow issues their
+    // codes); never mint one from here.
     if client.first_party {
         return Err(consent_error(
             StatusCode::BAD_REQUEST,

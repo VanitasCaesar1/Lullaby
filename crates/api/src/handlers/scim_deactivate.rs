@@ -3,10 +3,10 @@
 //!
 //! **The account rule (Q1, [`AccountReach`])**: a person the directory deactivates always loses
 //! their seat in this organization and their sessions that came through or are bound to it. Their
-//! *account* is suspended (and every session, token and Health refresh token ends) only when it is
-//! managed by this organization, has no active seat anywhere else, has no phone credential and has
-//! no live Health session or Health consent: nothing else can reach the person through another
-//! door. Any miss leaves the account active and only the seat suspended.
+//! *account* is suspended (and every session and token ends) only when it is managed by this
+//! organization, has no active seat anywhere else and has no phone credential: nothing else can
+//! reach the person through another door. Any miss leaves the account active and only the seat
+//! suspended.
 //!
 //! **Authority**: an administrator's suspension is never relabelled and never lifted (B2): the
 //! directory's account suspension is `INSERT ... ON CONFLICT DO NOTHING` and only when the account
@@ -14,10 +14,10 @@
 //! account with no row counts as administrator-suspended. An exempt person (an owner)
 //! is not touched at all; the owners are told.
 //!
-//! **Telling backendgo**: when the call changes the seat (suspends or lifts the directory's own
+//! **Telling the apps**: when the call changes the seat (suspends or lifts the directory's own
 //! suspension) it also records `Organization.Membership.Updated` with the shape the recompute
 //! worker sends for a group-driven seat change (`scim::audit::seat_event`), so a one-person
-//! deactivation reaches backendgo's clinic access the same way. Nothing is recorded when no seat
+//! deactivation reaches the apps that act on seat events the same way. Nothing is recorded when no seat
 //! changed. The hook is dispatched by the caller after the commit (QE2).
 
 use serde_json::json;
@@ -35,12 +35,9 @@ const SUSPENSION_REASON: &str = "Deactivated by your organization's directory";
 /// The facts of the account rule, as a pure value.
 pub type AccountReach = ReachFacts;
 
-/// Whether the deactivation may suspend the person's account (all four must hold).
+/// Whether the deactivation may suspend the person's account (all three must hold).
 pub fn suspends_account(reach: &AccountReach) -> bool {
-    reach.managed_by_this_org
-        && !reach.other_active_seat
-        && !reach.has_phone
-        && !reach.health_app_consent
+    reach.managed_by_this_org && !reach.other_active_seat && !reach.has_phone
 }
 
 /// What a deactivation did.
@@ -211,7 +208,7 @@ pub async fn reactivate_in(
     // Lift the directory's suspension only when its seat rule gives this person a seat, decided
     // here on the request's transaction (M1, 3 Nov 2026). Under `mapped_groups` somebody in no
     // mapped group stays suspended and the worker, to whom the request queued the person, decides:
-    // lifting here would restore clinic access (backendgo acts on the hook) until it re-suspends.
+    // lifting here would restore the seat's access (an app acts on the hook) until it re-suspends.
     let wanted = match scim.seat_rule_in(conn, directory_id).await? {
         Some(SeatRule::All) => true,
         Some(SeatRule::MappedGroups) => {
@@ -268,38 +265,33 @@ pub async fn reactivate_in(
 mod tests {
     use super::*;
 
-    fn reach(managed: bool, other: bool, phone: bool, health: bool) -> AccountReach {
+    fn reach(managed: bool, other: bool, phone: bool) -> AccountReach {
         AccountReach {
             managed_by_this_org: managed,
             other_active_seat: other,
             has_phone: phone,
-            health_app_consent: health,
         }
     }
 
     #[test]
     fn the_account_is_suspended_only_when_nothing_else_can_reach_the_person() {
-        assert!(suspends_account(&reach(true, false, false, false)));
+        assert!(suspends_account(&reach(true, false, false)));
         // Each miss alone keeps the account active.
         assert!(
-            !suspends_account(&reach(false, false, false, false)),
+            !suspends_account(&reach(false, false, false)),
             "not managed here"
         );
         assert!(
-            !suspends_account(&reach(true, true, false, false)),
+            !suspends_account(&reach(true, true, false)),
             "another active seat"
         );
         assert!(
-            !suspends_account(&reach(true, false, true, false)),
+            !suspends_account(&reach(true, false, true)),
             "a phone credential"
         );
-        assert!(
-            !suspends_account(&reach(true, false, false, true)),
-            "a Health session or consent"
-        );
-        for bits in 0..16u8 {
-            let r = reach(bits & 1 != 0, bits & 2 != 0, bits & 4 != 0, bits & 8 != 0);
-            assert_eq!(suspends_account(&r), bits == 1, "{bits:04b}");
+        for bits in 0..8u8 {
+            let r = reach(bits & 1 != 0, bits & 2 != 0, bits & 4 != 0);
+            assert_eq!(suspends_account(&r), bits == 1, "{bits:03b}");
         }
     }
 }

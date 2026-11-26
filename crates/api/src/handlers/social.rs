@@ -24,9 +24,9 @@
 //! (rejected), and a provider with no configured client id answers 400
 //! `social_provider_not_configured` instead of verifying anything.
 //!
-//! Mobile note: social accounts have no phone. Healthcare requires a verified
-//! +91 phone, so the mobile app funnels social sign-ins into the phone-link OTP
-//! step afterwards. This endpoint just returns the (phone-less) account.
+//! Mobile note: social accounts have no phone. An app that needs a verified phone
+//! sends the person through the phone-link OTP step afterwards (`/account/phone/*`).
+//! This endpoint just returns the (phone-less) account.
 
 use axum::{
     extract::{Path, Query, State},
@@ -779,7 +779,7 @@ fn identity_from_claims(
 }
 
 // ============================================================================
-// Web redirect flow (website / clinic) — Phase C
+// Web redirect flow (browser apps) — Phase C
 // ============================================================================
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]

@@ -368,10 +368,10 @@ async fn a_step_up_proof_records_its_method_and_is_spent_once_on_a_transaction()
         spend("h-old", "sso_session_widen").await.unwrap().method,
         None
     );
-    // Health's own writer still works and leaves the method empty.
+    // The method-less writer still works and leaves the method empty.
     proofs
         .insert_step_up_proof(
-            "h-health",
+            "h-legacy",
             user.id,
             session.id,
             "emergency_access",
@@ -380,7 +380,7 @@ async fn a_step_up_proof_records_its_method_and_is_spent_once_on_a_transaction()
         .await
         .unwrap();
     assert_eq!(
-        spend("h-health", "emergency_access").await.unwrap().method,
+        spend("h-legacy", "emergency_access").await.unwrap().method,
         None
     );
     // A bound session's proof says which organization it is for (migration 069); one spent on

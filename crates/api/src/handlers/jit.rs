@@ -85,7 +85,7 @@ mod tests {
     async fn org(state: &AppState) -> Organization {
         let tag = Uuid::new_v4().simple().to_string();
         let mut org = Organization::new(format!("JIT {tag}"), format!("jit-{tag}"), Uuid::new_v4());
-        org.kind = OrganizationKind::Clinic;
+        org.kind = OrganizationKind::Organization;
         state
             .storage
             .organizations()
@@ -148,7 +148,7 @@ mod tests {
         // A phone-only account's placeholder address is on `treato.local`; even a verified
         // auto-join domain by that name must not pull it in.
         let org = org(&state).await;
-        enable_jit(&state, &org, "treato.local", "viewer").await;
+        enable_jit(&state, &org, "treato.local", "member").await;
         let mut phone_only = User::new_with_phone(format!(
             "+91{:010}",
             Uuid::new_v4().as_u128() % 10_000_000_000
@@ -176,7 +176,7 @@ mod tests {
         let state = test_state().await;
         let org = org(&state).await;
         let domain = format!("jit-{}.example.invalid", Uuid::new_v4().simple());
-        enable_jit(&state, &org, &domain, "viewer").await;
+        enable_jit(&state, &org, &domain, "member").await;
         let store = state.storage.organizations();
 
         // Unverified email: nothing, however well the domain matches.
@@ -211,14 +211,10 @@ mod tests {
         assert_eq!(apply_jit_membership(&state, &joiner).await, Some(org.id));
         let member = store.get_member(org.id, joiner.id).await.unwrap().unwrap();
         assert_eq!(member.status, MemberStatus::Active);
-        assert_eq!(member.roles, ["viewer"]);
+        assert_eq!(member.roles, ["member"]);
         assert_eq!(
             store.effective_scopes(org.id, joiner.id).await.unwrap(),
-            [
-                "org:appointments:read",
-                "org:members:read",
-                "org:patients:read"
-            ]
+            ["org:members:read"]
         );
         let log = state
             .storage
@@ -236,17 +232,17 @@ mod tests {
         assert!(!event.contains("example.invalid"), "{event}");
 
         // Already a member: nothing more happens, roles an admin changed are not reset.
-        let doctor = store
-            .resolve_role_names(org.id, &["doctor".to_string()])
+        let admin = store
+            .resolve_role_names(org.id, &["admin".to_string()])
             .await
             .unwrap();
         store
-            .set_member_roles(org.id, joiner.id, &[doctor[0].id], None)
+            .set_member_roles(org.id, joiner.id, &[admin[0].id], None)
             .await
             .unwrap();
         assert_eq!(apply_jit_membership(&state, &joiner).await, None);
         let member = store.get_member(org.id, joiner.id).await.unwrap().unwrap();
-        assert_eq!(member.roles, ["doctor"]);
+        assert_eq!(member.roles, ["admin"]);
 
         cleanup(&state, &[org.id], &[unverified.id, elsewhere.id, joiner.id]).await;
     }
@@ -259,7 +255,7 @@ mod tests {
         let state = test_state().await;
         let org = org(&state).await;
         let domain = format!("jit-{}.example.invalid", Uuid::new_v4().simple());
-        enable_jit(&state, &org, &domain, "viewer").await;
+        enable_jit(&state, &org, &domain, "member").await;
         let joiner = user(
             &state,
             format!("scope-{}@{domain}", Uuid::new_v4().simple()),

@@ -2348,7 +2348,7 @@ async fn the_claim_mapping_picks_the_email_name_and_groups_claims() {
     let res = sign_in_with(&env, &fx, |c| {
         c["upn"] = json!(fx.email("Asha.Rao"));
         c["display"] = json!("  Dr. Asha Rao ");
-        c["roles"] = json!(["doctors", "oncall", 7, "x".repeat(400)]);
+        c["roles"] = json!(["engineers", "oncall", 7, "x".repeat(400)]);
         // Not the mapped claims: ignored.
         c["email"] = json!("someone-else@elsewhere.example.test");
         c["name"] = json!("Not Used");
@@ -2370,7 +2370,7 @@ async fn the_claim_mapping_picks_the_email_name_and_groups_claims() {
         .unwrap();
     assert_eq!(identity.name.as_deref(), Some("Dr. Asha Rao"));
     assert_eq!(identity.groups.len(), 3);
-    assert_eq!(&identity.groups[..2], ["doctors", "oncall"]);
+    assert_eq!(&identity.groups[..2], ["engineers", "oncall"]);
     assert_eq!(identity.groups[2].len(), 256);
     fx.cleanup(&env).await;
 }
@@ -2876,7 +2876,7 @@ async fn start_answers_the_idp_url_sets_the_cookie_and_the_flow_id_comes_back_in
     let res = post_start(
         &env,
         &fx.slug,
-        json!({ "flow_id": FLOW, "login_hint": "  Asha.Rao@Hospital.Example " }),
+        json!({ "flow_id": FLOW, "login_hint": "  Asha.Rao@Acme.Example " }),
     )
     .await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
@@ -2886,7 +2886,7 @@ async fn start_answers_the_idp_url_sets_the_cookie_and_the_flow_id_comes_back_in
         "{location}"
     );
     let query = query_of(&location);
-    assert_eq!(query["login_hint"], "asha.rao@hospital.example");
+    assert_eq!(query["login_hint"], "asha.rao@acme.example");
     let cookie = bind_cookie_pair(&res).expect("the binding cookie");
     let row = env
         .state

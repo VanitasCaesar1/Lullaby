@@ -356,11 +356,11 @@ async fn a_sign_in_never_joins_an_organization_by_domain_while_the_directory_is_
         e.fx.state
             .storage
             .organizations()
-            .list_template_roles(Some("clinic"))
+            .list_template_roles(Some("organization"))
             .await
             .unwrap()
             .into_iter()
-            .find(|r| r.name == "viewer")
+            .find(|r| r.name == "member")
             .unwrap();
     let orgs = e.fx.state.storage.organizations();
     orgs.set_jit_domains(e.fx.org.id, std::slice::from_ref(&e.domain))

@@ -272,7 +272,7 @@ async fn each_miss_of_the_account_rule_keeps_the_account_active_and_the_seat_sus
             .unwrap();
         o
     };
-    for miss in ["not_managed", "other_seat", "phone", "health"] {
+    for miss in ["not_managed", "other_seat", "phone"] {
         let p = person(&f, miss).await;
         match miss {
             "not_managed" => {
@@ -294,7 +294,7 @@ async fn each_miss_of_the_account_rule_keeps_the_account_active_and_the_seat_sus
                     .await
                     .unwrap();
             }
-            "phone" => {
+            _ => {
                 sqlx::query("UPDATE users SET phone = $2 WHERE id = $1")
                     .bind(p.account)
                     .bind(format!(
@@ -304,9 +304,6 @@ async fn each_miss_of_the_account_rule_keeps_the_account_active_and_the_seat_sus
                     .execute(&pool().await)
                     .await
                     .unwrap();
-            }
-            _ => {
-                sqlx::query("INSERT INTO consents (id, user_id, purpose, granted_at, channel) VALUES ($1, $2, 'account', NOW(), 'health_app')").bind(Uuid::new_v4()).bind(p.account).execute(&pool().await).await.unwrap();
             }
         }
         assert_eq!(
@@ -756,7 +753,7 @@ async fn a_reactivation_outside_every_mapped_group_does_not_lift_the_seat() {
         return;
     };
     let bob = person(&f, "bob").await;
-    group_with(&f, "Doctors", "g-docs", &[bob.id.as_str()]).await;
+    group_with(&f, "Engineers", "g-docs", &[bob.id.as_str()]).await;
     map_group(&f, "g-docs").await;
     set_seat_rule(&f, "mapped_groups").await;
     let hooks = record_hooks(&mut f).await;

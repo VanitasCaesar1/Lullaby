@@ -24,7 +24,7 @@ use crate::test_support::{app_for, send, test_database_url, test_state_with, Tes
 use crate::AppState;
 
 const USER_SECRET: &str = "private-marker-4471";
-const PUBLIC_VALUE: &str = "cardiology-9915";
+const PUBLIC_VALUE: &str = "engineering-9915";
 
 struct Fx {
     state: AppState,
@@ -33,7 +33,7 @@ struct Fx {
     token: String,
     session: Uuid,
     client: String,
-    /// A person with public metadata `{"specialty": PUBLIC_VALUE}` and a private one.
+    /// A person with public metadata `{"department": PUBLIC_VALUE}` and a private one.
     person: User,
     org: Uuid,
 }
@@ -62,7 +62,7 @@ async fn fx() -> Option<Fx> {
         .user_admin()
         .set_metadata(
             person.id,
-            Some(&json!({ "specialty": PUBLIC_VALUE })),
+            Some(&json!({ "department": PUBLIC_VALUE })),
             Some(&json!({ "ssn": USER_SECRET })),
             admin.id,
         )
@@ -197,7 +197,7 @@ fn is_step_up_refusal(res: &TestResponse) -> bool {
 
 fn claims() -> Value {
     json!({
-        "specialty": {"from": "user.public_metadata.specialty", "default": "general"},
+        "department": {"from": "user.public_metadata.department", "default": "general"},
         "plan": {"from": "org.public_metadata.plan"},
         "tier": {"literal": "gold"},
     })
@@ -424,7 +424,7 @@ async fn preview_renders_without_saving_and_audits() {
     assert_eq!(body["template"], "draft");
     assert_eq!(
         body["custom"],
-        json!({"specialty": PUBLIC_VALUE, "plan": "pro", "tier": "gold"})
+        json!({"department": PUBLIC_VALUE, "plan": "pro", "tier": "gold"})
     );
     assert_eq!(body["custom_truncated"], false);
     assert_eq!(body["active_org"], true);
@@ -439,7 +439,7 @@ async fn preview_renders_without_saving_and_audits() {
     assert_eq!(body["template"], "saved");
     assert_eq!(
         body["custom"],
-        json!({"specialty": PUBLIC_VALUE, "tier": "gold"})
+        json!({"department": PUBLIC_VALUE, "tier": "gold"})
     );
     assert_eq!(body["active_org"], false);
     assert_eq!(

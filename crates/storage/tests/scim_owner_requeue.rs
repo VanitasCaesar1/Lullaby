@@ -40,7 +40,7 @@ async fn account(env: &Env) -> User {
     user
 }
 
-/// A clinic whose `owner` holds the owner seat (and `owner_id`), with `target` an active member,
+/// An organization whose `owner` holds the owner seat (and `owner_id`), with `target` an active member,
 /// and an authoritative directory.
 struct World {
     org: Organization,
@@ -396,7 +396,7 @@ async fn backendgo_cannot_make_a_co_owner_while_the_directory_decides_seats() {
 /// The role a console demotion gives: any template role that is not `owner`.
 async fn viewer(env: &Env) -> Uuid {
     sqlx::query_scalar(
-        "SELECT id FROM roles WHERE name = 'viewer' AND org_type IS NOT NULL LIMIT 1",
+        "SELECT id FROM roles WHERE name = 'member' AND org_type = 'organization' LIMIT 1",
     )
     .fetch_one(&env.raw)
     .await

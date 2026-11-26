@@ -2,7 +2,7 @@
 //!
 //! POST /switch-org — Switch the active organization context.
 //! Issues a new access token with the selected org's role and permissions.
-//! Used by multi-clinic doctors, multi-org advertisers, etc.
+//! Used by people who belong to several organizations.
 
 use axum::{
     extract::State,
@@ -425,12 +425,12 @@ mod tests {
             ))
             .await
             .unwrap();
-        let doctor = store
-            .resolve_role_names(org.id, &["doctor".to_string()])
+        let plain = store
+            .resolve_role_names(org.id, &["member".to_string()])
             .await
             .unwrap();
         store
-            .set_member_roles(org.id, user.id, &[doctor[0].id], None)
+            .set_member_roles(org.id, user.id, &[plain[0].id], None)
             .await
             .unwrap();
         let session = Session::new(
@@ -457,12 +457,13 @@ mod tests {
         let res = authed(&app, Method::POST, "/switch-org", &bearer, Some(&body)).await;
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
         let json = res.json();
-        assert_eq!(json["active_org"]["role"], "doctor");
+        assert_eq!(json["active_org"]["role"], "member");
+        assert_eq!(json["active_org"]["org_type"], "organization");
         let response_permissions = json["active_org"]["permissions"].clone();
         assert!(response_permissions
             .as_array()
             .unwrap()
-            .contains(&json!("org:prescriptions:write")));
+            .contains(&json!("org:members:read")));
 
         // The token carries the same active org and lists the membership.
         let issued = state
@@ -476,10 +477,8 @@ mod tests {
         let tenants = treato.tenants.unwrap();
         assert_eq!(tenants.len(), 1);
         assert_eq!(tenants[0].id, org.id.to_string());
-        assert_eq!(tenants[0].roles, ["doctor"]);
-        assert!(tenants[0]
-            .scopes
-            .contains(&"org:prescriptions:write".to_string()));
+        assert_eq!(tenants[0].roles, ["member"]);
+        assert!(tenants[0].scopes.contains(&"org:members:read".to_string()));
 
         // A suspended member gets no organization context.
         let mut suspended = state

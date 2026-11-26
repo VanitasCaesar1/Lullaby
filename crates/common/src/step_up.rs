@@ -64,17 +64,18 @@ pub const ANCHORED_STEP_UP_PURPOSES: &[&str] = &[
 pub fn valid_step_up_purpose(value: &str) -> bool {
     matches!(
         value,
-        "health_data_export"
-            | "account_delete"
+        "account_delete"
             | "password_change"
             | "email_change"
             | "phone_change"
             | "passkey_change"
             | "mfa_change"
             | "revoke_other_sessions"
-            // Break-the-glass chart access (plan §7.7), consumed by backendgo.
+            // Purposes a relying party spends through `POST /internal/step-up/consume` for its
+            // own sensitive actions: break-the-glass access to records it guards, and cancelling
+            // or refunding a bill. An organization's IdP may vouch for these
+            // (`handlers::sso_reauth::IDP_REAUTH_PURPOSES`).
             | "emergency_access"
-            // Clinic billing in backendgo consumes these (cancel or refund a bill).
             | "billing_cancel"
             | "billing_refund"
             // Enrolling a new passkey or authenticator app on an account that already has a
@@ -107,9 +108,9 @@ pub fn valid_step_up_purpose(value: &str) -> bool {
             | "scim_authority"
             | "scim_group_map"
             | "org_webhook_change"
-            // A clinic owner downloads the clinic's records (treato-clinic
-            // docs/designs/clinic-records-export.md), consumed by backendgo.
-            | "clinic_records_export"
+            // An organization's owner exports the records a relying party keeps for it; spent
+            // by that relying party, never vouched for by the organization's IdP.
+            | "org_records_export"
             // Destructive admin-console actions, spent by Treato ID itself
             // (`handlers::console_guard::ConsolePurpose`).
             | "console_user_delete"
@@ -158,7 +159,8 @@ mod tests {
     fn step_up_inputs_are_allowlisted() {
         assert!(valid_idempotency_key("0123456789abcdef012345"));
         assert!(!valid_idempotency_key("short"));
-        assert!(valid_step_up_purpose("health_data_export"));
+        assert!(valid_step_up_purpose("account_delete"));
+        assert!(!valid_step_up_purpose("health_data_export"));
         assert!(!valid_step_up_purpose("anything"));
         for purpose in ANCHORED_STEP_UP_PURPOSES {
             assert!(valid_step_up_purpose(purpose), "{purpose}");

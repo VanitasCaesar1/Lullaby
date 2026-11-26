@@ -318,7 +318,7 @@ impl EmailService {
     /// Ask an owner of `org_name` to approve a change to the organization's single sign-on.
     /// `changes` are fixed-format lines (a secret only as "changed"). Unlike a security notice it
     /// also goes to an address on the organization's own domain: the request waits in the banner
-    /// either way, and an owner whose only address is the hospital's must still hear of it.
+    /// either way, and an owner whose only address is the organization's must still hear of it.
     pub async fn send_owner_change_notice(
         &self,
         to_email: &str,
@@ -390,7 +390,7 @@ mod tests {
     fn placeholder_addresses_are_recognised() {
         assert!(is_placeholder_address("phone_919876543210@treato.local"));
         assert!(is_placeholder_address("  Phone_1@TREATO.LOCAL "));
-        assert!(!is_placeholder_address("doctor@treatoapp.com"));
+        assert!(!is_placeholder_address("someone@treatoapp.com"));
         assert!(!is_placeholder_address("a@treato.local.example.com"));
     }
 

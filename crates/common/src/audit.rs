@@ -26,7 +26,7 @@ pub struct LoginAttempt {
     pub login_method: Option<LoginMethod>,
     /// OAuth client_id that initiated the login (for BFF apps)
     pub client_id: Option<String>,
-    /// Which app initiated the login (mobile, clinic, website, etc.)
+    /// Which app initiated the login (mobile, website, etc.)
     pub app_source: Option<String>,
     /// The keyed hash (16 hex) of the client's device fingerprint, for "which accounts did this
     /// device try" after an incident (migration 077). Never the fingerprint. Not part of the
@@ -665,8 +665,8 @@ pub mod key {
     // like the retention keys. Membership changes reuse `ORGANIZATION_MEMBERSHIP_UPDATED`
     // with `metadata.change`.
     pub const ORGANIZATION_DELETED: &str = "Organization.Deleted";
-    // Organizations are archived, never deleted (a Treato ID organization is a clinic whose
-    // patient records the backend must keep); a platform admin restores one.
+    // Organizations are archived, never deleted (the apps an organization signs in to may keep
+    // records that point at it); a platform admin restores one.
     pub const ORGANIZATION_ARCHIVED: &str = "Organization.Archived";
     pub const ORGANIZATION_RESTORED: &str = "Organization.Restored";
     pub const ORGANIZATION_METADATA_UPDATED: &str = "Organization.Metadata.Updated";

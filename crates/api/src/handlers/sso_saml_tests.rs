@@ -2331,7 +2331,7 @@ async fn start_gives_the_idp_url_with_the_login_hint_and_the_flow_id_comes_back_
     let res = post_start(
         &env,
         &fx.slug,
-        json!({ "flow_id": FLOW, "login_hint": "Asha.Rao@Hospital.Example" }),
+        json!({ "flow_id": FLOW, "login_hint": "Asha.Rao@Acme.Example" }),
     )
     .await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
@@ -2340,7 +2340,7 @@ async fn start_gives_the_idp_url_with_the_login_hint_and_the_flow_id_comes_back_
     assert_eq!(url.host_str(), Some("idp.example.test"));
     let pairs: std::collections::HashMap<_, _> = url.query_pairs().into_owned().collect();
     assert!(pairs.contains_key("SAMLRequest") && pairs.contains_key("RelayState"));
-    assert_eq!(pairs["login_hint"], "asha.rao@hospital.example");
+    assert_eq!(pairs["login_hint"], "asha.rao@acme.example");
     let cookie = bind_cookie_pair(&res).expect("the binding cookie");
     assert!(bind_set_cookie(&res).contains("SameSite=None"));
     let row = env

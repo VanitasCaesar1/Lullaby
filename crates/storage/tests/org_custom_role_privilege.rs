@@ -43,7 +43,7 @@ async fn a_custom_admin_holder_is_privileged_for_sso_jit_and_link_classification
     let mut cases: Vec<(Uuid, &str, bool)> = Vec::new();
     let mut scope_sets: Vec<(String, Vec<String>, bool)> = vec![
         ("plain".into(), vec![], false),
-        ("read-only".into(), vec!["org:patients:read".into()], false),
+        ("read-only".into(), vec!["org:members:read".into()], false),
     ];
     for scope in ADMIN_SCOPE_NAMES {
         scope_sets.push((

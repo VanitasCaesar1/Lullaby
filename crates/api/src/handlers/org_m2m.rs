@@ -9,7 +9,7 @@
 //! unknown or revoked or expired credential, a disabled app, an organization that is not active,
 //! a secret with the wrong marker or shape. Failures are counted per client id **and** address
 //! (10 in 15 minutes), because client ids are public (`azp` in every token): a counter on the id
-//! alone would let a stranger lock a hospital's integration out. A locked address is refused
+//! alone would let a stranger lock an organization's integration out. A locked address is refused
 //! before anything is checked.
 //!
 //! The token (`OrgM2mClaims`, issuer `<issuer>/m2m`, audience `treato-api`, signed by the ring's

@@ -7,7 +7,7 @@
 //! organization (design §A.9, §A.11): never a code to a phone or inbox, never IdP
 //! re-authentication, whether or not `console_step_up_required` is on. The proof is spent in the
 //! transaction that makes the draft live, so a refusal spends nothing. An owner may approve what
-//! they submitted themselves (QB12); a single-owner clinic is the norm.
+//! they submitted themselves (QB12); a single-owner organization is common.
 //!
 //! Removing the connection (`DELETE .../sso`, in `sso.rs`) takes the same proof and the same
 //! owner, and is refused while enforcement is active: an admin must not be able to lift

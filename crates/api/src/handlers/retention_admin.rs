@@ -1037,13 +1037,13 @@ pub(crate) mod tests {
             Method::POST,
             &uri,
             &token,
-            Some(&json!({ "reason": "patient called" })),
+            Some(&json!({ "reason": "customer called" })),
         )
         .await;
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
         let body = res.json();
         assert_eq!(body["status"], "cancelled");
-        assert_eq!(body["cancelled_reason"], "patient called");
+        assert_eq!(body["cancelled_reason"], "customer called");
         assert!(
             !state
                 .storage

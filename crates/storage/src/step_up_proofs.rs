@@ -16,7 +16,7 @@ pub struct NewStepUpProof<'a> {
     pub session_id: Uuid,
     pub purpose: &'a str,
     pub expires_at: DateTime<Utc>,
-    /// `otp`, `passkey`, `totp` or `idp_reauth`; `None` for a proof Health's own flow made.
+    /// `otp`, `passkey`, `totp` or `idp_reauth`; `None` for a proof written without one.
     pub method: Option<&'a str>,
     /// The organization a proof of an SSO-bound session is for (migration 069).
     pub sso_org_id: Option<Uuid>,

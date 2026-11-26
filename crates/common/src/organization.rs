@@ -38,33 +38,35 @@ fn empty_object() -> serde_json::Value {
     serde_json::json!({})
 }
 
-/// Kind of organization (`organizations.kind`).
+/// Kind of organization (`organizations.kind`, migration 118): a label for how an operator
+/// structures its tenants. Every kind shares the one role template (`roles.org_type =
+/// 'organization'`), so the kind never changes what a role grants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OrganizationKind {
-    Hospital,
+    /// A tenant: a company, a customer, a workspace. The default for a root.
     #[default]
-    Clinic,
+    Organization,
+    /// A part of an organization. The default for a child.
     Department,
-    Company,
+    /// A group of people inside an organization or a department.
+    Team,
 }
 
 impl OrganizationKind {
     pub fn as_str(self) -> &'static str {
         match self {
-            Self::Hospital => "hospital",
-            Self::Clinic => "clinic",
+            Self::Organization => "organization",
             Self::Department => "department",
-            Self::Company => "company",
+            Self::Team => "team",
         }
     }
 
     pub fn parse(s: &str) -> Option<Self> {
         match s {
-            "hospital" => Some(Self::Hospital),
-            "clinic" => Some(Self::Clinic),
+            "organization" => Some(Self::Organization),
             "department" => Some(Self::Department),
-            "company" => Some(Self::Company),
+            "team" => Some(Self::Team),
             _ => None,
         }
     }
@@ -478,7 +480,7 @@ impl Organization {
             updated_at: now,
             owner_id,
             is_mfa_required: false,
-            kind: OrganizationKind::Clinic,
+            kind: OrganizationKind::Organization,
             parent_id: None,
             path: String::new(),
             custom_data: empty_object(),
@@ -635,10 +637,11 @@ mod tests {
 
     #[test]
     fn enums_round_trip_and_unknown_values_fail_closed() {
-        for k in ["hospital", "clinic", "department", "company"] {
+        for k in ["organization", "department", "team"] {
             assert_eq!(OrganizationKind::parse(k).map(|k| k.as_str()), Some(k));
         }
         assert_eq!(OrganizationKind::parse("bank"), None);
+        assert_eq!(OrganizationKind::parse("clinic"), None);
         assert_eq!(
             OrganizationStatus::from_db("mystery"),
             OrganizationStatus::Archived

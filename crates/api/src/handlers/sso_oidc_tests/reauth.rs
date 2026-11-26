@@ -16,7 +16,7 @@ use crate::handlers::sso_reauth::MAX_AUTH_AGE_SECS;
 use crate::test_support::{bound_sessions, test_database_url, BoundSessions, Via};
 
 const SUB: &str = "sub-reauth";
-const RETURN_TO: &str = "/clinic/chart/42";
+const RETURN_TO: &str = "/records/42";
 
 struct Bound {
     user: User,
@@ -517,7 +517,7 @@ async fn start_is_limited_per_session_and_return_to_is_a_path_on_this_site() {
     let b = bound(&env, &mut fx).await;
     for bad in [
         "",
-        "clinic",
+        "records",
         "//evil.example/x",
         "https://evil.example/",
         "/a#frag",

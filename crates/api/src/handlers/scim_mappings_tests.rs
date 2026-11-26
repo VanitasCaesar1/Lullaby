@@ -35,7 +35,13 @@ async fn m() -> Option<M> {
         .await
         .unwrap();
     let group = scim
-        .insert_group_in(&mut tx, dir.id, "Doctors", Some("g-doctors"), &json!({}))
+        .insert_group_in(
+            &mut tx,
+            dir.id,
+            "Engineers",
+            Some("g-engineers"),
+            &json!({}),
+        )
         .await
         .unwrap();
     tx.commit().await.unwrap();
@@ -55,7 +61,7 @@ async fn pool() -> sqlx::PgPool {
 
 impl M {
     async fn role(&self, name: &str) -> Uuid {
-        sqlx::query_scalar("SELECT id FROM roles WHERE name = $1 AND org_type = 'clinic'")
+        sqlx::query_scalar("SELECT id FROM roles WHERE name = $1 AND org_type = 'organization'")
             .bind(name)
             .fetch_one(&pool().await)
             .await
@@ -136,13 +142,13 @@ fn error(res: &TestResponse) -> Value {
 async fn only_what_the_rules_allow_can_be_mapped() {
     let Some(m) = m().await else { return };
     // An ordinary role maps; the same call again changes nothing.
-    let viewer = m.role("viewer").await;
+    let viewer = m.role("member").await;
     let res = m.put(viewer, false).await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
-    assert_eq!(res.json()["role"], "viewer");
+    assert_eq!(res.json()["role"], "member");
     assert_eq!(
         res.json()["group_key"],
-        "g-doctors",
+        "g-engineers",
         "keyed by the group's external id"
     );
     assert_eq!(m.put(viewer, false).await.status, StatusCode::OK);
@@ -184,9 +190,16 @@ async fn only_what_the_rules_allow_can_be_mapped() {
             "{grants}"
         );
     }
-    // A role of another template (an advertiser role for a clinic) and an unknown role are refused.
-    let other: Uuid = sqlx::query_scalar("SELECT id FROM roles WHERE org_type IS NOT NULL AND org_type <> 'clinic' AND name = 'viewer' LIMIT 1")
-        .fetch_optional(&pool().await).await.unwrap().unwrap_or_else(Uuid::new_v4);
+    // A role of another template (one an operator added) and an unknown role are refused.
+    let other_template = format!("other_{}", Uuid::new_v4().simple());
+    let other: Uuid = sqlx::query_scalar(
+        "INSERT INTO roles (name, display_name, description, org_type, is_default, is_system) \
+         VALUES ('member', 'Member', 'test', $1, FALSE, FALSE) RETURNING id",
+    )
+    .bind(&other_template)
+    .fetch_one(&pool().await)
+    .await
+    .unwrap();
     for role in [other, Uuid::new_v4()] {
         let res = m.put(role, false).await;
         assert_eq!(
@@ -195,6 +208,11 @@ async fn only_what_the_rules_allow_can_be_mapped() {
             "{role}"
         );
     }
+    sqlx::query("DELETE FROM roles WHERE org_type = $1")
+        .bind(&other_template)
+        .execute(&pool().await)
+        .await
+        .unwrap();
     // A group of another directory (or none) is 404.
     let proof = m.proof().await;
     let res = m
@@ -219,7 +237,7 @@ async fn only_what_the_rules_allow_can_be_mapped() {
 #[tokio::test(flavor = "multi_thread")]
 async fn scim_mapping_refuses_a_custom_role() {
     let Some(m) = m().await else { return };
-    let scopes = vec!["org:patients:read".to_string()];
+    let scopes = vec!["org:members:read".to_string()];
     let custom =
         m.fx.state
             .storage
@@ -263,7 +281,7 @@ async fn scim_mapping_refuses_a_custom_role() {
 async fn only_an_owner_with_the_anchored_proof_maps_and_a_mapping_without_an_external_id_is_keyed_by_id(
 ) {
     let Some(m) = m().await else { return };
-    let viewer = m.role("viewer").await;
+    let viewer = m.role("member").await;
     let body = json!({"group_id": m.group.id, "role_id": viewer});
     // An admin who is not an owner, and an owner with no proof or another organization's.
     let admin_proof = mint_step_up_proof(
@@ -381,7 +399,7 @@ async fn a_mapping_is_deleted_by_id_and_a_change_clears_the_dry_run_and_queues_t
         .await
         .unwrap();
 
-    let viewer = m.role("viewer").await;
+    let viewer = m.role("member").await;
     let res = m.put(viewer, false).await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
     let id = res.json()["id"].as_str().unwrap().to_string();
@@ -458,7 +476,7 @@ async fn a_mapping_is_deleted_by_id_and_a_change_clears_the_dry_run_and_queues_t
             .unwrap()
             .events;
     assert_eq!(events.len(), 2);
-    assert!(!format!("{events:?}").contains("g-doctors"));
+    assert!(!format!("{events:?}").contains("g-engineers"));
     m.cleanup().await;
 }
 

@@ -470,7 +470,7 @@ impl EmailTemplate {
                     r#"
                     <p>{greeting}</p>
                     <p>Welcome to Treato ID! Your account has been created successfully.</p>
-                    <p>Treato ID provides secure access to the entire Treato healthcare ecosystem.</p>
+                    <p>You can now use it to sign in to every app that accepts Treato ID.</p>
                 "#
                 )
             }
@@ -1086,11 +1086,11 @@ mod tests {
 
     #[test]
     fn organization_invitation_carries_names_link_and_expiry() {
-        let t = invitation("City Clinic", "Dr Rao");
+        let t = invitation("Acme Corp", "Asha Rao");
         assert_eq!(t.subject(), "You have been invited to join an organization");
         for out in [t.render_html(), t.render_text()] {
-            assert!(out.contains("City Clinic"));
-            assert!(out.contains("Dr Rao"));
+            assert!(out.contains("Acme Corp"));
+            assert!(out.contains("Asha Rao"));
             assert!(out.contains("https://auth.example.test/invite/abc123"));
             assert!(out.contains("168 hours"));
         }

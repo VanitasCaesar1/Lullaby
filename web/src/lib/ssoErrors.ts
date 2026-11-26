@@ -22,7 +22,6 @@ const SSO_ERROR_TEXT: Record<string, string> = {
   sso_busy: 'Single sign-on is busy right now. Try again in a few minutes.',
   idp_mfa_required: 'Your organization requires a second step at its sign-in service. Sign in again and complete it.',
   sso_session_org_bound: 'This sign-in only works inside your organization.',
-  sso_not_for_health: 'Sign in to Treato Health with your phone number.',
   invalid_handoff: 'This sign-in could not be finished. Start the sign-in again.',
   invalid_proof: 'That did not work. Try again.',
   proof_attempts_exceeded: 'Too many attempts. Try again later.',

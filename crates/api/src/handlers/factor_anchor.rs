@@ -1,4 +1,4 @@
-//! Which second factors and phones an organization's IdP, or the hospital's mailbox, could not
+//! Which second factors and phones an organization's IdP, or the organization's mailbox, could not
 //! have created (enterprise SSO design §A.9, commit A11).
 //!
 //! A factor is *anchored* for an organization when it was on the account in a way the
@@ -10,7 +10,7 @@
 //! The rules, in order, for a passkey or the authenticator app (`enrolment_anchored`):
 //!
 //! 1. Not anchored when the enrolling session was bound (`sso_org_id`) or its `amr` holds `sso`,
-//!    `email_otp`, `magic_link` or `fed` (and `email`, the value Health's email-code sign-in wrote
+//!    `email_otp`, `magic_link` or `fed` (and `email`, the value an older email-code sign-in wrote
 //!    before A11).
 //! 2. Anchored when enrolled strictly before the organization's enterprise start (no start: every
 //!    factor is earlier). A factor with no recorded date counts as enrolled when migration 067
@@ -38,7 +38,7 @@ use crate::error::ApiError;
 use crate::AppState;
 
 /// `amr` values that say the enrolling session was signed in by something an organization's IdP
-/// or mailbox controls. `email` is the legacy Health email-code value.
+/// or mailbox controls. `email` is a legacy email-code value.
 const TAINTED_AMR: [&str; 5] = ["sso", "email_otp", "magic_link", "fed", "email"];
 
 /// How far a chain of `auth_factor_ref` is followed.

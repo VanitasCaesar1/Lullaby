@@ -1194,7 +1194,7 @@ async fn input_is_validated_and_registry_scopes_only() {
             "invalid_scopes",
         ),
         (
-            json!({"name": "ok", "scopes": ["patients:read"]}),
+            json!({"name": "ok", "scopes": ["records:read"]}),
             "unknown_scope",
         ),
         (
@@ -1348,7 +1348,7 @@ async fn machine_app_can_be_renamed_narrowed_disabled_and_deleted() {
             Method::PATCH,
             &path,
             Some(&proof),
-            Some(json!({"scopes": ["patients:read"]})),
+            Some(json!({"scopes": ["records:read"]})),
         )
         .await;
     assert_eq!(code(&res), "unknown_scope");
@@ -1675,7 +1675,7 @@ async fn a_create_refused_before_it_spends_leaves_the_proof_usable() {
             Method::POST,
             "/api-keys",
             Some(&proof),
-            Some(json!({"name": "ci", "scopes": ["patients:read"]})),
+            Some(json!({"name": "ci", "scopes": ["records:read"]})),
         )
         .await;
     assert_eq!(code(&res), "unknown_scope", "{}", res.text());

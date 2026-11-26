@@ -276,9 +276,6 @@ pub struct ReachFacts {
     pub other_active_seat: bool,
     /// The account has a phone credential (or phone number): it may be a person's own sign-in.
     pub has_phone: bool,
-    /// The account has an active consent given through the Health app (`consents.channel`
-    /// `health_app`).
-    pub health_app_consent: bool,
 }
 
 /// A role a mapping would name, with what the mapping rules need to know about it.
@@ -1242,16 +1239,14 @@ impl ScimStore {
         organization_id: Uuid,
         user_id: Uuid,
     ) -> Result<ReachFacts, Error> {
-        let (managed, other, phone, health): (bool, bool, bool, bool) = sqlx::query_as(
+        let (managed, other, phone): (bool, bool, bool) = sqlx::query_as(
             "SELECT \
                EXISTS (SELECT 1 FROM users WHERE id = $2 AND managed_by_org_id = $1), \
                EXISTS (SELECT 1 FROM organization_members \
                         WHERE user_id = $2 AND organization_id <> $1 AND status = 'active'), \
                EXISTS (SELECT 1 FROM users WHERE id = $2 AND phone IS NOT NULL) \
                  OR EXISTS (SELECT 1 FROM user_credentials \
-                             WHERE user_id = $2 AND credential_type = 'phone' AND detached_at IS NULL), \
-               EXISTS (SELECT 1 FROM consents \
-                        WHERE user_id = $2 AND channel = 'health_app' AND withdrawn_at IS NULL)",
+                             WHERE user_id = $2 AND credential_type = 'phone' AND detached_at IS NULL)",
         )
         .bind(organization_id)
         .bind(user_id)
@@ -1262,7 +1257,6 @@ impl ScimStore {
             managed_by_this_org: managed,
             other_active_seat: other,
             has_phone: phone,
-            health_app_consent: health,
         })
     }
 
@@ -2041,7 +2035,7 @@ impl ScimStore {
         role_id: Uuid,
     ) -> Result<Option<MappingRole>, Error> {
         let row: Option<(Uuid, String, Option<bool>)> = sqlx::query_as(&format!(
-            "SELECT r.id, r.name, (r.org_type = {}) \
+            "SELECT r.id, r.name, (o.id IS NOT NULL AND r.org_type = {}) \
                FROM roles r LEFT JOIN organizations o ON o.id = $1 WHERE r.id = $2",
             crate::organizations::ORG_TEMPLATE_SQL
         ))

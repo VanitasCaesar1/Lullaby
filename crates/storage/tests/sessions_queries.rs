@@ -251,7 +251,7 @@ fn full_session(user_id: Uuid, created_at: DateTime<Utc>) -> Session {
     s.country_code = Some("IN".into());
     s.city = Some("Mumbai".into());
     s.org_id = Some(Uuid::new_v4());
-    s.org_type = Some("clinic".into());
+    s.org_type = Some("organization".into());
     s.app_source = Some(format!("rt-app-{id}"));
     s.client_id = Some(format!("rt-client-{id}"));
     s.absolute_expires_at = Some(micros(created_at + Duration::days(3)));

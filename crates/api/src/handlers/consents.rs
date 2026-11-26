@@ -9,7 +9,7 @@
 //!   `language` (default `en`) with the English notice as the fallback.
 //! - `GET    /account/consents`: the caller's consents, newest first, withdrawn ones included.
 //! - `POST   /account/consents` `{purpose, language?, channel}`: grant against the current
-//!   notice. `channel` is `web`, `health_app` or `doctor_app` (`admin` and `import` are for
+//!   notice. `channel` is `web` or `mobile` (`admin` and `import` are for
 //!   staff and migrations). 201 for a new record, 200 when the same notice was already
 //!   granted. A minor needs a guardian on the account (staff set it, see
 //!   `PUT /admin/users/:id/minor`); the guardian is recorded on the consent.
@@ -210,12 +210,7 @@ pub async fn grant_consent(
     let language = language_or_default(req.language.as_deref())?;
     let channel = ConsentChannel::parse(&req.channel)
         .filter(|c| c.is_self_service())
-        .ok_or_else(|| {
-            ApiError::bad_request(
-                "invalid_channel",
-                "channel must be web, health_app or doctor_app",
-            )
-        })?;
+        .ok_or_else(|| ApiError::bad_request("invalid_channel", "channel must be web or mobile"))?;
 
     let user = state
         .storage
@@ -472,7 +467,7 @@ pub struct PublishNoticeRequest {
     pub body_sha256: String,
 }
 
-/// A path on this site (`/legal/health_data`) or an `https://` URL, without whitespace or
+/// A path on this site (`/legal/marketing`) or an `https://` URL, without whitespace or
 /// control characters.
 fn valid_body_url(url: &str) -> bool {
     let shape_ok = (url.starts_with('/') && !url.starts_with("//")) || url.starts_with("https://");
@@ -719,7 +714,7 @@ mod tests {
         let res = request(&app, Method::GET, "/legal/notices").await;
         let body: Value = res.json();
         assert_eq!(body["language"], "en");
-        for p in ["account", "health_data", "marketing"] {
+        for p in ["account", "marketing"] {
             assert!(
                 body["notices"]
                     .as_array()
@@ -744,7 +739,7 @@ mod tests {
         let purpose = unique_purpose();
         let notice = publish(&app, &admin_token, &purpose, "en", None).await;
 
-        let grant = json!({"purpose": purpose, "channel": "health_app"});
+        let grant = json!({"purpose": purpose, "channel": "mobile"});
         let res = authed(
             &app,
             Method::POST,
@@ -760,7 +755,7 @@ mod tests {
         assert_eq!(consent["purpose"], purpose.as_str());
         assert_eq!(consent["notice_id"], notice["id"]);
         assert_eq!(consent["notice_version"], 1);
-        assert_eq!(consent["channel"], "health_app");
+        assert_eq!(consent["channel"], "mobile");
         assert!(consent["withdrawn_at"].is_null());
         let consent_id = consent["id"].as_str().unwrap().to_string();
         // Evidence: request id and hashes, never the raw user agent.

@@ -266,10 +266,9 @@ async fn credentials_scope_is_on_every_owner_and_admin_role() {
     .fetch_all(&pool)
     .await
     .unwrap();
-    assert!(held.contains(&("clinic".to_string(), "owner".to_string())));
-    assert!(held.contains(&("clinic".to_string(), "admin".to_string())));
-    // ... advertiser_org has an owner and no admin, and nothing else is granted.
-    assert!(held.contains(&("advertiser_org".to_string(), "owner".to_string())));
+    assert!(held.contains(&("organization".to_string(), "owner".to_string())));
+    assert!(held.contains(&("organization".to_string(), "admin".to_string())));
+    // ... and nothing else is granted it.
     assert!(held
         .iter()
         .all(|(_, name)| name == "owner" || name == "admin"));
@@ -367,13 +366,13 @@ async fn key_scopes_must_be_registered_and_not_retired() {
             name: "x",
             secret_hash: [1u8; 32],
             secret_hint: "abcd",
-            scopes: &scopes(&["events:read", "patients:read", "patients:read"]),
+            scopes: &scopes(&["events:read", "records:read", "records:read"]),
             created_by: owner,
             expires_at: Utc::now() + Duration::days(1),
         })
         .await;
     match result {
-        Err(CreateKeyError::UnknownScopes(names)) => assert_eq!(names, scopes(&["patients:read"])),
+        Err(CreateKeyError::UnknownScopes(names)) => assert_eq!(names, scopes(&["records:read"])),
         other => panic!("expected UnknownScopes, got {other:?}"),
     }
     assert!(storage

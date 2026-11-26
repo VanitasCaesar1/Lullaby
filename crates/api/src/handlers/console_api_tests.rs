@@ -421,7 +421,7 @@ async fn platform_admins_list_every_organization() {
     assert_eq!(row["member_count"], json!(1));
     assert_eq!(row["has_sso"], json!(false));
     assert_eq!(row["domains"], json!([]));
-    assert_eq!(row["kind"], json!("clinic"));
+    assert_eq!(row["kind"], json!("organization"));
     // The admin is not a member of it, and it still shows.
     let res = env.get("/admin/organizations?q=zzz-no-such-org-zzz").await;
     assert_eq!(res.json()["total"], json!(0));

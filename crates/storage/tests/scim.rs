@@ -336,9 +336,9 @@ async fn a_member_row_and_a_queue_row_cannot_cross_directories() {
         .insert_group_in(
             &mut tx,
             a.id,
-            "Doctors",
+            "Engineers",
             Some("g-1"),
-            &json!({"displayName": "Doctors"}),
+            &json!({"displayName": "Engineers"}),
         )
         .await
         .unwrap();
@@ -388,7 +388,7 @@ async fn a_member_row_and_a_queue_row_cannot_cross_directories() {
     let mut tx = storage.begin().await.unwrap();
     let dup = storage
         .scim()
-        .insert_group_in(&mut tx, a.id, "Nurses", Some("g-1"), &json!({}))
+        .insert_group_in(&mut tx, a.id, "Designers", Some("g-1"), &json!({}))
         .await;
     assert!(matches!(dup, Err(GroupWriteError::ExternalIdTaken)));
     drop(tx);

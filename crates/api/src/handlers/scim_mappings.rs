@@ -10,8 +10,8 @@
 //! person of the organization may decide that.
 //!
 //! **What may be mapped** (review fix B3): the role must belong to the organization's own template
-//! (a clinic never maps an advertiser role); `owner` is never mappable, with or without
-//! `grants_admin`; a role carrying any `ADMIN_SCOPES` scope needs `grants_admin`, and `grants_admin`
+//! (a role an operator added under another template is refused); `owner` is never mappable, with
+//! or without `grants_admin`; a role carrying any `ADMIN_SCOPES` scope needs `grants_admin`, and `grants_admin`
 //! allows exactly the template `admin` role. `ADMIN_SCOPES` now includes `org:credentials:write`, so
 //! a group mapped with `grants_admin` also lets its people create API keys and machine apps; that is
 //! accepted (admin means admin) and said in `docs/SCIM.md`.

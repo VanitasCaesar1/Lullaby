@@ -2051,7 +2051,7 @@ mod tests {
             ("", ""),
             ("a@b.co", "<email>"),
             (
-                "Account suspended: Dr.Asha+test_1@clinic-mail.example.in by admin",
+                "Account suspended: Asha+test_1@acme-mail.example.in by admin",
                 "Account suspended: <email> by admin",
             ),
             ("mail a@b.com, c@d.org.", "mail <email>, <email>."),

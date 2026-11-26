@@ -116,12 +116,12 @@ fn consent_to(user: &User, purpose: &str, notice_id: Uuid) -> NewConsent {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn seeded_notices_exist_for_the_three_purposes() {
+async fn seeded_notices_exist_for_account_and_marketing_only() {
     let Some((storage, pool)) = setup().await else {
         return;
     };
     let consents = storage.dpdp_consents();
-    for purpose in ["account", "health_data", "marketing"] {
+    for purpose in ["account", "marketing"] {
         let n = consents
             .current_notice(purpose, "en")
             .await
@@ -132,7 +132,20 @@ async fn seeded_notices_exist_for_the_three_purposes() {
         assert_eq!(n.body_hash.len(), 32, "{purpose}: sha-256 sized hash");
     }
     let all = consents.current_notices("en").await.unwrap();
-    for purpose in ["account", "health_data", "marketing"] {
+    assert!(
+        all.iter().all(|n| n.purpose != "health_data"),
+        "no industry notice is seeded"
+    );
+    let account = all.iter().find(|n| n.purpose == "account").unwrap();
+    assert!(
+        account
+            .title
+            .as_deref()
+            .is_some_and(|t| !t.contains("Treato")),
+        "{:?}",
+        account.title
+    );
+    for purpose in ["account", "marketing"] {
         assert_eq!(
             all.iter().filter(|n| n.purpose == purpose).count(),
             1,

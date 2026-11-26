@@ -12,7 +12,7 @@ use base64::Engine;
 use crate::handlers::sso_reauth::MAX_AUTH_AGE_SECS;
 use crate::test_support::{bound_sessions, Via};
 
-const RETURN_TO: &str = "/clinic/chart/42";
+const RETURN_TO: &str = "/records/42";
 
 /// The AuthnRequest XML in an IdP redirect URL (HTTP-Redirect binding: deflated, base64).
 fn authn_request_xml(url: &str) -> String {

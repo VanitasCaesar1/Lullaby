@@ -112,8 +112,8 @@ impl View {
 async fn an_admin_reads_users_with_the_address_and_phone_masked() {
     let Some(v) = view().await else { return };
     v.person(
-        "asha.rao@hospital.example.invalid",
-        "asha.rao@hospital.example.invalid",
+        "asha.rao@acme.example.invalid",
+        "asha.rao@acme.example.invalid",
         true,
         "pending_link",
     )
@@ -123,8 +123,8 @@ async fn an_admin_reads_users_with_the_address_and_phone_masked() {
     let body = res.json();
     assert_eq!(body["total"], 1);
     let u = &body["users"][0];
-    assert_eq!(u["email_masked"], "a***@hospital.example.invalid");
-    assert_eq!(u["user_name_masked"], "a***@hospital.example.invalid");
+    assert_eq!(u["email_masked"], "a***@acme.example.invalid");
+    assert_eq!(u["user_name_masked"], "a***@acme.example.invalid");
     assert_eq!(u["phone_masked"], "***3210");
     assert_eq!(
         (
@@ -200,7 +200,13 @@ async fn groups_come_with_member_counts_and_mappings() {
     let scim = v.fx.state.storage.scim();
     let mut tx = v.fx.state.storage.begin().await.unwrap();
     let group = scim
-        .insert_group_in(&mut tx, v.dir.id, "Doctors", Some("g-doctors"), &json!({}))
+        .insert_group_in(
+            &mut tx,
+            v.dir.id,
+            "Engineers",
+            Some("g-engineers"),
+            &json!({}),
+        )
         .await
         .unwrap();
     scim.add_member_in(&mut tx, v.dir.id, group.id, a)
@@ -209,20 +215,21 @@ async fn groups_come_with_member_counts_and_mappings() {
     scim.add_member_in(&mut tx, v.dir.id, group.id, b)
         .await
         .unwrap();
-    scim.insert_group_in(&mut tx, v.dir.id, "Nurses", None, &json!({}))
+    scim.insert_group_in(&mut tx, v.dir.id, "Designers", None, &json!({}))
         .await
         .unwrap();
     tx.commit().await.unwrap();
-    let role: Uuid =
-        sqlx::query_scalar("SELECT id FROM roles WHERE name = 'viewer' AND org_type = 'clinic'")
-            .fetch_one(
-                &sqlx::PgPool::connect(&test_database_url().unwrap())
-                    .await
-                    .unwrap(),
-            )
+    let role: Uuid = sqlx::query_scalar(
+        "SELECT id FROM roles WHERE name = 'member' AND org_type = 'organization'",
+    )
+    .fetch_one(
+        &sqlx::PgPool::connect(&test_database_url().unwrap())
             .await
-            .unwrap();
-    sqlx::query("INSERT INTO org_idp_group_roles (organization_id, group_key, role_id, grants_admin) VALUES ($1, 'g-doctors', $2, FALSE)")
+            .unwrap(),
+    )
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO org_idp_group_roles (organization_id, group_key, role_id, grants_admin) VALUES ($1, 'g-engineers', $2, FALSE)")
         .bind(v.fx.org.id)
         .bind(role)
         .execute(&sqlx::PgPool::connect(&test_database_url().unwrap()).await.unwrap())
@@ -230,23 +237,23 @@ async fn groups_come_with_member_counts_and_mappings() {
         .unwrap();
     let body = v.get(&v.fx.admin_token, "groups").await.json();
     assert_eq!(body["total"], 2);
-    let doctors = body["groups"]
+    let engineers = body["groups"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|g| g["display_name"] == "Doctors")
+        .find(|g| g["display_name"] == "Engineers")
         .unwrap();
-    assert_eq!(doctors["members"], 2);
-    assert_eq!(doctors["mappings"][0]["role"], "viewer");
-    assert_eq!(doctors["mappings"][0]["grants_admin"], false);
-    let nurses = body["groups"]
+    assert_eq!(engineers["members"], 2);
+    assert_eq!(engineers["mappings"][0]["role"], "member");
+    assert_eq!(engineers["mappings"][0]["grants_admin"], false);
+    let designers = body["groups"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|g| g["display_name"] == "Nurses")
+        .find(|g| g["display_name"] == "Designers")
         .unwrap();
     assert_eq!(
-        (nurses["members"].clone(), nurses["mappings"].clone()),
+        (designers["members"].clone(), designers["mappings"].clone()),
         (json!(0), json!([]))
     );
     v.cleanup().await;

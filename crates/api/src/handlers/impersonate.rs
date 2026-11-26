@@ -771,7 +771,7 @@ pub(crate) mod tests {
         for role in ADMIN_ROLES {
             let err = refuse_admin_class_target(
                 &user_with_role(UserRole::User),
-                Ok(vec!["doctor".to_string(), role.to_string()]),
+                Ok(vec!["editor".to_string(), role.to_string()]),
             )
             .unwrap_err();
             assert_eq!(err.0, StatusCode::FORBIDDEN, "{role}");
@@ -786,10 +786,10 @@ pub(crate) mod tests {
 
         let roles = refuse_admin_class_target(
             &user_with_role(UserRole::User),
-            Ok(vec!["doctor".to_string()]),
+            Ok(vec!["editor".to_string()]),
         )
         .unwrap();
-        assert_eq!(roles, vec!["doctor".to_string()]);
+        assert_eq!(roles, vec!["editor".to_string()]);
     }
 
     #[tokio::test(flavor = "multi_thread")]

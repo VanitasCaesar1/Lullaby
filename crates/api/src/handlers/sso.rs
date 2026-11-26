@@ -48,7 +48,7 @@ pub struct OrganizationResponse {
     pub created_at: String,
     /// Members must use a second factor (additive).
     pub is_mfa_required: bool,
-    /// `hospital`, `clinic`, `department` or `company` (additive).
+    /// `organization`, `department` or `team` (additive).
     pub kind: OrganizationKind,
     /// Parent organization, null for a root (additive).
     pub parent_id: Option<Uuid>,
@@ -525,9 +525,8 @@ pub async fn update_organization(
     Ok(Json(org.into()))
 }
 
-/// `DELETE /organizations/:org_id`: archives the organization. Nothing is deleted. A Treato ID
-/// organization is a clinic in the backend, whose patient records must be kept, and a real
-/// delete cascades away members, roles, invitations, domains and SSO, and (through the seat
+/// `DELETE /organizations/:org_id`: archives the organization. Nothing is deleted. The apps an
+/// organization signs in to may keep records that point at it, and a real delete cascades away members, roles, invitations, domains and SSO, and (through the seat
 /// sync) every OpenFGA tuple. Archived is inert: no sign-in, token claim, switch, invitation or
 /// member write goes through it, and a platform admin can restore it
 /// (`POST /admin/organizations/:id/restore`). The answer is `204` as before, and `204` again
@@ -2007,7 +2006,6 @@ const NEW_PUBLIC_CODES: &[&str] = &[
     "sso_busy",
     "idp_mfa_required",
     "sso_session_org_bound",
-    "sso_not_for_health",
     "invalid_handoff",
     "invalid_proof",
     "proof_attempts_exceeded",
@@ -2448,13 +2446,13 @@ mod mask_tests {
 
     #[test]
     fn email_keeps_the_first_character_and_the_domain() {
-        assert_eq!(mask_email("asha.rao@clinic.in"), "a***@clinic.in");
+        assert_eq!(mask_email("asha.rao@acme.in"), "a***@acme.in");
         assert_eq!(mask_email("x@y.io"), "x***@y.io");
         assert_eq!(mask_email("Émile@example.fr"), "É***@example.fr");
         for odd in ["", "no-at-sign", "@", "trailing@"] {
             assert_eq!(mask_email(odd), "***", "{odd}");
         }
-        assert_eq!(mask_email("@clinic.in"), "***@clinic.in");
+        assert_eq!(mask_email("@acme.in"), "***@acme.in");
     }
 
     #[test]
@@ -2683,7 +2681,7 @@ mod hook_tests {
             Method::POST,
             "/organizations",
             &token,
-            Some(&json!({"name": "Hook Clinic", "slug": slug})),
+            Some(&json!({"name": "Hook Org", "slug": slug})),
         )
         .await;
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
@@ -2719,7 +2717,7 @@ mod hook_tests {
             Method::PUT,
             &format!("/organizations/{org_id}"),
             &token,
-            Some(&json!({"name": "Hook Clinic Renamed"})),
+            Some(&json!({"name": "Hook Org Renamed"})),
         )
         .await;
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
@@ -2736,7 +2734,7 @@ mod hook_tests {
             vec!["Organization.Data.Updated"]
         );
         // Names are not in the audit row (ids only).
-        assert!(!serde_json::to_string(&all).unwrap().contains("Hook Clinic"));
+        assert!(!serde_json::to_string(&all).unwrap().contains("Hook Org"));
 
         let _ = state.storage.webhooks().delete(hook).await;
         let _ = state

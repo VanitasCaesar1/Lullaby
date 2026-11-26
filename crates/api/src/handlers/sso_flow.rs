@@ -1024,10 +1024,10 @@ mod tests {
     use super::*;
     use treato_common::{MemberRole, SsoProviderType};
 
-    const DOMAIN: &str = "hospital.example";
+    const DOMAIN: &str = "acme.example";
 
     fn org(auto_provision: bool) -> Organization {
-        let mut org = Organization::new("Hospital".into(), "hospital".into(), Uuid::new_v4());
+        let mut org = Organization::new("Acme".into(), "acme".into(), Uuid::new_v4());
         org.settings.auto_provision_users = auto_provision;
         org
     }
@@ -1319,7 +1319,7 @@ mod tests {
     #[test]
     fn a_pending_link_proved_later_makes_no_seat_under_an_authoritative_directory() {
         let org = org(true);
-        let user = User::new("asha@hospital.example.test".into(), String::new());
+        let user = User::new("asha@acme.example.test".into(), String::new());
         assert!(matches!(
             decide_after_proof(&org, &user, None, false, None),
             Decision::SignIn { create_seat: true }

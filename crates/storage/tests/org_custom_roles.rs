@@ -116,46 +116,36 @@ async fn cleanup(c: &Ctx, orgs: &[Uuid], users: &[Uuid]) {
 #[tokio::test(flavor = "multi_thread")]
 async fn slug_is_unique_per_org_and_reserved_slugs_are_refused() {
     let Some(c) = ctx().await else { return };
-    let a = org(&c, OrganizationKind::Clinic).await;
-    let b = org(&c, OrganizationKind::Clinic).await;
+    let a = org(&c, OrganizationKind::Organization).await;
+    let b = org(&c, OrganizationKind::Organization).await;
 
-    let role = make(&c, a.id, "front-desk-billing", &["org:patients:read"])
+    let role = make(&c, a.id, "front-desk-billing", &["org:members:read"])
         .await
         .unwrap();
     assert_eq!(role.slug, "front-desk-billing");
     assert_eq!(role.version, 1);
-    assert_eq!(role.scopes, vec!["org:patients:read"]);
+    assert_eq!(role.scopes, vec!["org:members:read"]);
     assert_eq!(role.member_count, 0);
     assert!(matches!(
-        make(&c, a.id, "front-desk-billing", &["org:patients:read"]).await,
+        make(&c, a.id, "front-desk-billing", &["org:members:read"]).await,
         Err(RoleError::SlugTaken)
     ));
     // Another organization may use the same slug.
-    make(&c, b.id, "front-desk-billing", &["org:patients:read"])
+    make(&c, b.id, "front-desk-billing", &["org:members:read"])
         .await
         .unwrap();
 
     for reserved in [
         "owner",
         "admin",
-        "doctor",
-        "nurse",
-        "receptionist",
-        "lab_tech",
-        "pharmacist",
-        "staff",
-        "viewer",
-        "billing",
-        "campaign_manager",
-        "analyst",
-        "billing_admin",
+        "member",
         "custom",
-        "custom-ward",
+        "custom-team",
         "customer-care",
     ] {
         assert!(
             matches!(
-                make(&c, a.id, reserved, &["org:patients:read"]).await,
+                make(&c, a.id, reserved, &["org:members:read"]).await,
                 Err(RoleError::ReservedSlug | RoleError::InvalidSlug)
             ),
             "{reserved}"
@@ -165,22 +155,22 @@ async fn slug_is_unique_per_org_and_reserved_slugs_are_refused() {
     for bad in [
         "a",
         "Ward",
-        "ward_one",
-        "-ward",
-        "ward-",
-        "ward--one",
+        "team_one",
+        "-team",
+        "team-",
+        "team--one",
         &"w".repeat(41),
     ] {
         assert!(
             matches!(
-                make(&c, a.id, bad, &["org:patients:read"]).await,
+                make(&c, a.id, bad, &["org:members:read"]).await,
                 Err(RoleError::InvalidSlug)
             ),
             "{bad}"
         );
     }
     // The wire name is custom:<slug>, so these are fine even though they hold template words.
-    make(&c, a.id, "ward-nurse", &["org:patients:read"])
+    make(&c, a.id, "team-lead", &["org:members:read"])
         .await
         .unwrap();
     cleanup(&c, &[a.id, b.id], &[]).await;
@@ -189,14 +179,14 @@ async fn slug_is_unique_per_org_and_reserved_slugs_are_refused() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_twenty_first_role_is_refused_under_concurrent_creates() {
     let Some(c) = ctx().await else { return };
-    let o = org(&c, OrganizationKind::Clinic).await;
+    let o = org(&c, OrganizationKind::Organization).await;
     let store = std::sync::Arc::new(c.storage.custom_roles());
     let mut tasks = Vec::new();
     for i in 0..(MAX_CUSTOM_ROLES_PER_ORG + 6) {
         let store = store.clone();
         let org_id = o.id;
         tasks.push(tokio::spawn(async move {
-            let list = vec!["org:patients:read".to_string()];
+            let list = vec!["org:members:read".to_string()];
             let slug = format!("role-{i}");
             store
                 .create(&NewCustomRole {
@@ -230,57 +220,69 @@ async fn the_twenty_first_role_is_refused_under_concurrent_creates() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_scope_outside_the_orgs_template_vocabulary_is_refused() {
     let Some(c) = ctx().await else { return };
-    let clinic = org(&c, OrganizationKind::Clinic).await;
-    let company = org(&c, OrganizationKind::Company).await;
+    let o = org(&c, OrganizationKind::Organization).await;
+    let team = org(&c, OrganizationKind::Team).await;
     let roles = c.storage.custom_roles();
 
-    // The clinic template carries all ten, including the Wave 4 credentials scope.
-    let vocab = roles.vocabulary(clinic.id).await.unwrap();
-    for s in [
-        "org:patients:read",
-        "org:prescriptions:write",
-        "org:credentials:write",
-        "org:billing:write",
-    ] {
-        assert!(vocab.contains(&s.to_string()), "{s}");
+    // The template carries the five management scopes, the Wave 4 credentials scope included,
+    // whatever the organization's kind (other tests add `test:` scopes of their own beside them).
+    for id in [o.id, team.id] {
+        let vocab: Vec<String> = roles
+            .vocabulary(id)
+            .await
+            .unwrap()
+            .into_iter()
+            .filter(|s| s.starts_with("org:"))
+            .collect();
+        assert_eq!(
+            vocab,
+            [
+                "org:billing:write",
+                "org:credentials:write",
+                "org:members:read",
+                "org:members:write",
+                "org:settings:write"
+            ]
+        );
     }
-    assert_eq!(vocab.len(), 10);
-    make(&c, clinic.id, "api-admin", &["org:credentials:write"])
+    make(&c, o.id, "api-admin", &["org:credentials:write"])
         .await
         .unwrap();
-
-    // A company (advertiser) organization has no patients, appointments or prescriptions.
-    let vocab = roles.vocabulary(company.id).await.unwrap();
-    assert!(!vocab.contains(&"org:patients:read".to_string()));
-    assert!(vocab.contains(&"org:billing:write".to_string()));
-    assert!(vocab.contains(&"org:credentials:write".to_string()));
-    match make(&c, company.id, "patient-viewer", &["org:patients:read"]).await {
-        Err(RoleError::InvalidScope(s)) => assert_eq!(s, "org:patients:read"),
-        other => panic!("{other:?}"),
-    }
     make(
         &c,
-        company.id,
+        team.id,
         "keys-and-billing",
         &["org:credentials:write", "org:billing:write"],
     )
     .await
     .unwrap();
 
+    // A registered scope that no template role holds is outside the vocabulary.
+    let unheld = format!("test:unheld:{}", Uuid::new_v4().simple());
+    sqlx::query("INSERT INTO organization_scopes (name, description) VALUES ($1, 'test')")
+        .bind(&unheld)
+        .execute(&c.pool)
+        .await
+        .unwrap();
+    match make(&c, o.id, "unheld", &[unheld.as_str()]).await {
+        Err(RoleError::InvalidScope(s)) => assert_eq!(s, unheld),
+        other => panic!("{other:?}"),
+    }
+
     // A name that is not a scope at all, none, and too many.
     assert!(matches!(
-        make(&c, clinic.id, "made-up", &["org:nothing:read"]).await,
+        make(&c, o.id, "made-up", &["org:nothing:read"]).await,
         Err(RoleError::InvalidScope(_))
     ));
     assert!(matches!(
-        make(&c, clinic.id, "empty", &[]).await,
+        make(&c, o.id, "empty", &[]).await,
         Err(RoleError::NoScopes)
     ));
     let many: Vec<String> = (0..13).map(|i| format!("org:made:{i}")).collect();
     assert!(matches!(
         roles
             .create(&NewCustomRole {
-                organization_id: clinic.id,
+                organization_id: o.id,
                 slug: "too-many",
                 display_name: "Too many",
                 description: None,
@@ -291,12 +293,12 @@ async fn a_scope_outside_the_orgs_template_vocabulary_is_refused() {
         Err(RoleError::TooManyScopes)
     ));
     // An update is held to the same vocabulary.
-    let r = roles.list(company.id).await.unwrap().remove(0);
-    let bad = scopes(&["org:patients:read"]);
+    let r = roles.list(team.id).await.unwrap().remove(0);
+    let bad = scopes(&[unheld.as_str()]);
     assert!(matches!(
         roles
             .update(
-                company.id,
+                team.id,
                 r.id,
                 r.version,
                 &UpdateCustomRole {
@@ -307,15 +309,20 @@ async fn a_scope_outside_the_orgs_template_vocabulary_is_refused() {
             .await,
         Err(RoleError::InvalidScope(_))
     ));
-    cleanup(&c, &[clinic.id, company.id], &[]).await;
+    sqlx::query("DELETE FROM organization_scopes WHERE name = $1")
+        .bind(&unheld)
+        .execute(&c.pool)
+        .await
+        .unwrap();
+    cleanup(&c, &[o.id, team.id], &[]).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_holder_row_for_another_orgs_role_is_refused_by_the_composite_key() {
     let Some(c) = ctx().await else { return };
-    let a = org(&c, OrganizationKind::Clinic).await;
-    let b = org(&c, OrganizationKind::Clinic).await;
-    let role_b = make(&c, b.id, "b-only", &["org:patients:read"])
+    let a = org(&c, OrganizationKind::Organization).await;
+    let b = org(&c, OrganizationKind::Organization).await;
+    let role_b = make(&c, b.id, "b-only", &["org:members:read"])
         .await
         .unwrap();
     let user_a = member(&c, a.id).await;
@@ -344,7 +351,7 @@ async fn a_holder_row_for_another_orgs_role_is_refused_by_the_composite_key() {
         .and_then(|d| d.code().map(|c| c.to_string()));
     assert_eq!(code.as_deref(), Some("23503"), "foreign key violation");
     // A non-member cannot hold a role either.
-    let role_a = make(&c, a.id, "a-only", &["org:patients:read"])
+    let role_a = make(&c, a.id, "a-only", &["org:members:read"])
         .await
         .unwrap();
     assert!(matches!(
@@ -367,9 +374,9 @@ async fn a_holder_row_for_another_orgs_role_is_refused_by_the_composite_key() {
 #[tokio::test(flavor = "multi_thread")]
 async fn deleting_a_role_in_use_is_refused() {
     let Some(c) = ctx().await else { return };
-    let o = org(&c, OrganizationKind::Clinic).await;
+    let o = org(&c, OrganizationKind::Organization).await;
     let roles = c.storage.custom_roles();
-    let role = make(&c, o.id, "held-role", &["org:patients:read"])
+    let role = make(&c, o.id, "held-role", &["org:members:read"])
         .await
         .unwrap();
     let (u1, u2) = (member(&c, o.id).await, member(&c, o.id).await);
@@ -403,8 +410,8 @@ async fn deleting_a_role_in_use_is_refused() {
         Err(RoleError::NotFound)
     ));
     // Another organization's delete of this id is the same not found.
-    let other = org(&c, OrganizationKind::Clinic).await;
-    let kept = make(&c, o.id, "kept-role", &["org:patients:read"])
+    let other = org(&c, OrganizationKind::Organization).await;
+    let kept = make(&c, o.id, "kept-role", &["org:members:read"])
         .await
         .unwrap();
     assert!(matches!(
@@ -417,13 +424,13 @@ async fn deleting_a_role_in_use_is_refused() {
 #[tokio::test(flavor = "multi_thread")]
 async fn deleting_an_org_with_held_custom_roles_cascades() {
     let Some(c) = ctx().await else { return };
-    let o = org(&c, OrganizationKind::Clinic).await;
+    let o = org(&c, OrganizationKind::Organization).await;
     let roles = c.storage.custom_roles();
     let role = make(
         &c,
         o.id,
         "cascade-role",
-        &["org:patients:read", "org:billing:write"],
+        &["org:members:read", "org:billing:write"],
     )
     .await
     .unwrap();
@@ -465,8 +472,8 @@ async fn deleting_an_org_with_held_custom_roles_cascades() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_database_still_refuses_a_direct_delete_of_a_held_role() {
     let Some(c) = ctx().await else { return };
-    let o = org(&c, OrganizationKind::Clinic).await;
-    let role = make(&c, o.id, "held-raw", &["org:patients:read"])
+    let o = org(&c, OrganizationKind::Organization).await;
+    let role = make(&c, o.id, "held-raw", &["org:members:read"])
         .await
         .unwrap();
     let u = member(&c, o.id).await;
@@ -497,9 +504,9 @@ async fn the_database_still_refuses_a_direct_delete_of_a_held_role() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_holder_insert_queues_one_seat_row_and_bumps_authz_version() {
     let Some(c) = ctx().await else { return };
-    let o = org(&c, OrganizationKind::Clinic).await;
+    let o = org(&c, OrganizationKind::Organization).await;
     let roles = c.storage.custom_roles();
-    let role = make(&c, o.id, "seat-role", &["org:patients:read"])
+    let role = make(&c, o.id, "seat-role", &["org:members:read"])
         .await
         .unwrap();
     let user = user_row(&c).await;
@@ -542,9 +549,9 @@ async fn a_holder_insert_queues_one_seat_row_and_bumps_authz_version() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_scope_edit_bumps_every_holders_authz_version_once() {
     let Some(c) = ctx().await else { return };
-    let o = org(&c, OrganizationKind::Clinic).await;
+    let o = org(&c, OrganizationKind::Organization).await;
     let roles = c.storage.custom_roles();
-    let role = make(&c, o.id, "edit-role", &["org:patients:read"])
+    let role = make(&c, o.id, "edit-role", &["org:members:read"])
         .await
         .unwrap();
     let mut users = Vec::new();
@@ -568,7 +575,7 @@ async fn a_scope_edit_bumps_every_holders_authz_version_once() {
     }
     let outsider_before = authz_version(&c, outsider).await;
 
-    let new_scopes = scopes(&["org:billing:write", "org:patients:read"]); // sorted, as stored
+    let new_scopes = scopes(&["org:billing:write", "org:members:read"]); // sorted, as stored
     let change = roles
         .update(
             o.id,
@@ -626,8 +633,8 @@ async fn a_scope_edit_bumps_every_holders_authz_version_once() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_thousand_holders_are_written_in_one_statement_within_seconds() {
     let Some(c) = ctx().await else { return };
-    let o = org(&c, OrganizationKind::Clinic).await;
-    let role = make(&c, o.id, "bulk-role", &["org:patients:read"])
+    let o = org(&c, OrganizationKind::Organization).await;
+    let role = make(&c, o.id, "bulk-role", &["org:members:read"])
         .await
         .unwrap();
     sqlx::query(

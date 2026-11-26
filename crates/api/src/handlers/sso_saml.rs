@@ -1733,8 +1733,8 @@ mod unit_tests {
     #[test]
     fn emails_are_trimmed_lowered_and_checked() {
         assert_eq!(
-            normalize_email("  Asha.Rao@Clinic.IN "),
-            Some("asha.rao@clinic.in".to_string())
+            normalize_email("  Asha.Rao@Acme.IN "),
+            Some("asha.rao@acme.in".to_string())
         );
         for bad in ["", "no-at", "@x.in", "a@", "a@b@c", "a b@c.in"] {
             assert_eq!(normalize_email(bad), None, "{bad}");

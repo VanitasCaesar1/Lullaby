@@ -7,9 +7,10 @@ pub struct RbacStore {
     pool: PgPool,
 }
 
-/// A user's resolved org membership: their role name and the org type.
+/// A user's resolved org membership: their primary role name and the organization's kind.
 pub struct OrgMembership {
     pub role: String,
+    /// The organization's kind (`organizations.kind`), carried as `active_org.org_type`.
     pub org_type: String,
 }
 
@@ -18,7 +19,7 @@ impl RbacStore {
         Self { pool }
     }
 
-    /// Get a user's global role names (e.g. ["user", "doctor", "creator"]).
+    /// Get a user's global role names (e.g. ["admin"]).
     /// Joins user_global_roles → roles to return role names.
     pub async fn get_global_roles(&self, user_id: Uuid) -> Result<Vec<String>> {
         let rows: Vec<(String,)> = sqlx::query_as(
@@ -57,18 +58,15 @@ impl RbacStore {
     /// Get a user's membership info for a specific organization. An organization that is not
     /// active (archived, suspended) gives `None`: it cannot be switched into, and its role and
     /// permissions never reach a token.
-    /// Returns the user's role name and the org type (from the roles table).
-    /// Checks organization_members.roles JSONB array for the primary role,
-    /// falling back to the legacy TEXT role column.
+    /// Returns the user's primary role name (the first of the `organization_members.roles`
+    /// JSONB array, else the legacy TEXT `role`) and the organization's kind.
     pub async fn get_org_membership(
         &self,
         user_id: Uuid,
         org_id: Uuid,
     ) -> Result<Option<OrgMembership>> {
-        // organization_members has a `roles` JSONB column (array of role names)
-        // and a legacy `role` TEXT column. We read both and prefer the JSONB array.
-        let row: Option<(String, Option<serde_json::Value>)> = sqlx::query_as(
-            "SELECT om.role, om.roles FROM organization_members om \
+        let row: Option<(String, Option<serde_json::Value>, String)> = sqlx::query_as(
+            "SELECT om.role, om.roles, o.kind FROM organization_members om \
              JOIN organizations o ON o.id = om.organization_id AND o.status = 'active' \
              WHERE om.organization_id = $1 AND om.user_id = $2",
         )
@@ -78,35 +76,18 @@ impl RbacStore {
         .await
         .map_err(|e| Error::Storage(format!("Failed to get org membership: {}", e)))?;
 
-        let (legacy_role, roles_json) = match row {
-            Some(r) => r,
-            None => return Ok(None),
+        let Some((legacy_role, roles_json, kind)) = row else {
+            return Ok(None);
         };
 
-        // Extract primary role: first element of JSONB array, or legacy role
         let primary_role = roles_json
             .and_then(|v| v.as_array().cloned())
             .and_then(|arr| arr.first().and_then(|v| v.as_str().map(String::from)))
             .unwrap_or(legacy_role);
 
-        // Determine org_type from the organization table or from the role definition
-        let org_type: Option<(String,)> = sqlx::query_as(
-            "SELECT COALESCE(r.org_type, 'clinic') FROM roles r \
-             WHERE r.name = $1 AND r.org_type IS NOT NULL \
-             LIMIT 1",
-        )
-        .bind(&primary_role)
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(|e| Error::Storage(format!("Failed to resolve org type: {}", e)))?;
-
-        let org_type_str = org_type
-            .map(|r| r.0)
-            .unwrap_or_else(|| "clinic".to_string());
-
         Ok(Some(OrgMembership {
             role: primary_role,
-            org_type: org_type_str,
+            org_type: kind,
         }))
     }
 

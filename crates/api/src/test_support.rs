@@ -182,6 +182,106 @@ pub async fn test_state_with_cache(cache: CacheStore, tweak: impl FnOnce(&mut Co
     build_test_state(cache, tweak, test_database_url()).await
 }
 
+/// Template roles of the tests' own (`roles.org_type = 'organization'`), never seeded by a
+/// migration. Lullaby ships only the management scopes, so tests that need application scopes
+/// beside them (a custom role that is not administrative, two roles with different scopes) use
+/// these. [`ensure_test_vocabulary`] creates them; the rows stay for later runs.
+///
+/// - `test_staff`: `test:records:read`, `test:reports:read`, `test:reports:write`
+/// - `test_reader`: `test:records:read`, `test:reports:read`
+/// - `test_writer`: `test:orders:write`, `test:records:write`
+/// - `test_billing`: `org:billing:write`
+pub const TEST_STAFF_ROLE: &str = "test_staff";
+/// A global role of the tests' own (`roles.org_type IS NULL`): a token claim, no admin class.
+pub const TEST_GLOBAL_ROLE: &str = "test_global";
+pub const TEST_READER_ROLE: &str = "test_reader";
+pub const TEST_WRITER_ROLE: &str = "test_writer";
+/// Holds `org:billing:write`: a test gives it beside `admin` to stand for an admin who also
+/// manages billing.
+pub const TEST_BILLING_ROLE: &str = "test_billing";
+
+/// Create the test vocabulary of [`TEST_STAFF_ROLE`], [`TEST_READER_ROLE`] and
+/// [`TEST_WRITER_ROLE`], and the global [`TEST_GLOBAL_ROLE`], on the test database (idempotent,
+/// safe to race). No-op without one.
+pub async fn ensure_test_vocabulary() {
+    let Some(url) = test_database_url() else {
+        return;
+    };
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .connect(&url)
+        .await
+        .expect("connect to the test database");
+    let grants: [(&str, &[&str]); 4] = [
+        (TEST_BILLING_ROLE, &["org:billing:write"]),
+        (
+            TEST_STAFF_ROLE,
+            &[
+                "test:records:read",
+                "test:reports:read",
+                "test:reports:write",
+            ],
+        ),
+        (
+            TEST_READER_ROLE,
+            &["test:records:read", "test:reports:read"],
+        ),
+        (
+            TEST_WRITER_ROLE,
+            &["test:orders:write", "test:records:write"],
+        ),
+    ];
+    // `(name, NULL)` is never a conflict, so the global role is made under a lock.
+    let mut tx = pool.begin().await.expect("begin");
+    sqlx::query("SELECT pg_advisory_xact_lock(118118)")
+        .execute(&mut *tx)
+        .await
+        .expect("lock");
+    sqlx::query(
+        "INSERT INTO roles (name, display_name, description, org_type, is_default, is_system) \
+         SELECT $1, $1, 'Test global role', NULL, FALSE, FALSE \
+         WHERE NOT EXISTS (SELECT 1 FROM roles WHERE name = $1 AND org_type IS NULL)",
+    )
+    .bind(TEST_GLOBAL_ROLE)
+    .execute(&mut *tx)
+    .await
+    .expect("test global role");
+    tx.commit().await.expect("commit");
+    for (role, scopes) in grants {
+        sqlx::query(
+            "INSERT INTO roles (name, display_name, description, org_type, is_default, is_system) \
+             VALUES ($1, $1, 'Test template role', 'organization', FALSE, FALSE) \
+             ON CONFLICT (name, org_type) DO NOTHING",
+        )
+        .bind(role)
+        .execute(&pool)
+        .await
+        .expect("test template role");
+        for scope in scopes {
+            sqlx::query(
+                "INSERT INTO organization_scopes (name, description) VALUES ($1, 'Test scope') \
+                 ON CONFLICT (name) DO NOTHING",
+            )
+            .bind(scope)
+            .execute(&pool)
+            .await
+            .expect("test scope");
+            sqlx::query(
+                "INSERT INTO organization_role_scopes (org_role_id, scope_id) \
+                 SELECT r.id, s.id FROM roles r, organization_scopes s \
+                 WHERE r.name = $1 AND r.org_type = 'organization' AND s.name = $2 \
+                 ON CONFLICT DO NOTHING",
+            )
+            .bind(role)
+            .bind(scope)
+            .execute(&pool)
+            .await
+            .expect("test role scope");
+        }
+    }
+    pool.close().await;
+}
+
 /// One test at a time that counts every Owner (the last-owner rule): they share the schema of
 /// [`test_state_in_schema`] named `console_owners_test`, and hold this for their whole run.
 pub static OWNER_TESTS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());

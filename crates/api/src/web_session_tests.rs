@@ -543,7 +543,7 @@ async fn the_exchange_refuses_what_it_must() {
 }
 
 /// Only a session the hosted Treato ID sign-in created (no client; the hosted SSO sign-in makes
-/// one too) becomes a cookie. A website-BFF session, a Clinic OS session, a third-party client's
+/// one too) becomes a cookie. A website-BFF session, a desktop-app session, a third-party client's
 /// session and one of the retired `treato-sso` client are refused, and nothing about them changes.
 #[tokio::test(flavor = "multi_thread")]
 async fn only_a_hosted_sign_in_session_becomes_a_cookie() {

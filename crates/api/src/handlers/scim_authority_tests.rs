@@ -168,11 +168,12 @@ fn error(res: &TestResponse) -> Value {
 }
 
 async fn map_something(a: &A) {
-    let role: Uuid =
-        sqlx::query_scalar("SELECT id FROM roles WHERE name = 'viewer' AND org_type = 'clinic'")
-            .fetch_one(&pool().await)
-            .await
-            .unwrap();
+    let role: Uuid = sqlx::query_scalar(
+        "SELECT id FROM roles WHERE name = 'member' AND org_type = 'organization'",
+    )
+    .fetch_one(&pool().await)
+    .await
+    .unwrap();
     sqlx::query("INSERT INTO org_idp_group_roles (organization_id, group_key, role_id) VALUES ($1, 'g', $2)").bind(a.fx.org.id).bind(role).execute(&pool().await).await.unwrap();
 }
 

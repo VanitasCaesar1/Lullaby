@@ -40,23 +40,9 @@ pub const ADMIN_SCOPE_NAMES: [&str; 4] = [
 ];
 
 /// Slugs no custom role may take: every template role name, so a custom role can never read as
-/// an `owner`, `admin`, `doctor` or any other template role. A slug may not start with `custom`
-/// either (the wire name is `custom:<slug>`).
-pub const RESERVED_SLUGS: [&str; 13] = [
-    "owner",
-    "admin",
-    "doctor",
-    "nurse",
-    "receptionist",
-    "lab_tech",
-    "pharmacist",
-    "staff",
-    "viewer",
-    "billing",
-    "campaign_manager",
-    "analyst",
-    "billing_admin",
-];
+/// an `owner`, `admin` or `member`. A slug may not start with `custom` either (the wire name is
+/// `custom:<slug>`).
+pub const RESERVED_SLUGS: [&str; 3] = ["owner", "admin", "member"];
 
 /// A custom role with its scopes and how many members hold it.
 #[derive(Debug, Clone, PartialEq)]
@@ -373,8 +359,8 @@ impl CustomRoleStore {
     }
 
     /// The scope names a custom role of this organization may carry: those held by at least one
-    /// template role of the organization's own template (`company` organizations use
-    /// `advertiser_org`, the rest `clinic`). Sorted; empty for an unknown organization.
+    /// template role of the organization's template (`organization`). Sorted; empty for an
+    /// unknown organization.
     pub async fn vocabulary(&self, org_id: Uuid) -> Result<Vec<String>, RoleError> {
         let sql = format!(
             "SELECT DISTINCT s.name FROM organizations o \

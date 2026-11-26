@@ -14,6 +14,7 @@
 - [OAuth 2.0](./concepts/oauth2.md)
 - [OpenID Connect](./concepts/oidc.md)
 - [Two-Factor Authentication](./concepts/2fa.md)
+- [Organizations and Roles](./concepts/organizations.md)
 
 # API Reference
 

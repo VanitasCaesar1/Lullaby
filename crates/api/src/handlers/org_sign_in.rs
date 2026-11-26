@@ -5,8 +5,8 @@
 //!
 //! The organization that has **verified the email domain** of the account
 //! (`domain_verifications.verified` and approved, the same owner `approved_domain_owner` finds for
-//! SSO discovery). Membership is not used: one Treato ID serves many seats, and a doctor who joins a
-//! hospital as a member must not lose password or code sign-in to their own family account. An
+//! SSO discovery). Membership is not used: one Treato ID serves many seats, and a person who joins
+//! an organization as a member must not lose password or code sign-in to their own account. An
 //! address on a domain the organization has proven it owns is the organization's identity, as
 //! with Clerk and WorkOS domain-based enforcement.
 //!

@@ -49,9 +49,11 @@ const INVITATION_COLUMNS: &str = "id, organization_id, inviter_id, invitee_ident
      CASE WHEN status = 'pending' AND expires_at <= NOW() THEN 'expired' ELSE status END AS status, \
      created_at, updated_at, expires_at, accepted_user_id, invitee_user_id";
 
-/// The `roles.org_type` template an organization's kind uses.
-pub(crate) const ORG_TEMPLATE_SQL: &str =
-    "CASE o.kind WHEN 'company' THEN 'advertiser_org' ELSE 'clinic' END";
+/// The `roles.org_type` of the role template every organization uses, whatever its kind
+/// (migration 118).
+pub const ORG_TEMPLATE: &str = "organization";
+/// [`ORG_TEMPLATE`] as an SQL literal, for queries that compare `roles.org_type` with it.
+pub(crate) const ORG_TEMPLATE_SQL: &str = "'organization'";
 
 /// Deepest allowed nesting: a root is depth 0.
 pub const MAX_ORG_DEPTH: usize = 8;
@@ -723,7 +725,8 @@ impl OrganizationStore {
 
     /// Hard-delete an organization and, by cascade, its members, roles, invitations, domains
     /// and SSO configuration. No request handler calls this: the API archives
-    /// (`archive_organization`) because an organization is a clinic whose records must be kept.
+    /// (`archive_organization`) because the apps an organization signs in to may keep records
+    /// that point at it.
     /// It remains for test cleanup and for an operator's deliberate purge.
     pub async fn delete_organization(&self, id: Uuid) -> Result<()> {
         // Cascading deletes handle org_domains, members, domain_verifications
@@ -1788,7 +1791,7 @@ impl OrganizationStore {
             Err(e) if is_unique_violation(&e) => return Ok(DomainVerifyResult::ClaimedElsewhere),
             Err(e) => return Err(ctx(e)),
         }
-        // QB1: an organization that has not started enterprise SSO (every clinic today) has its
+        // QB1: an organization that has not started enterprise SSO (most of them) has its
         // domain approved by the verification itself; from the first draft, an owner approves.
         sqlx::query(
             "UPDATE domain_verifications SET approved_at = NOW(), approved_by = NULL \
@@ -1996,7 +1999,8 @@ impl OrganizationStore {
         Ok(rows.into_iter().map(Into::into).collect())
     }
 
-    /// Template roles. `org_type` limits the list to one template (`clinic`, `advertiser_org`).
+    /// Template roles. `org_type` limits the list to one template (`organization`, or one an
+    /// operator added).
     pub async fn list_template_roles(
         &self,
         org_type: Option<&str>,
@@ -2013,7 +2017,7 @@ impl OrganizationStore {
         Ok(rows.into_iter().map(Into::into).collect())
     }
 
-    /// The `roles.org_type` template the organization's kind uses, `None` if it is missing.
+    /// The `roles.org_type` template the organization uses, `None` if it is missing.
     pub async fn template_for_org(&self, org_id: Uuid) -> Result<Option<String>> {
         let sql = format!("SELECT {ORG_TEMPLATE_SQL} FROM organizations o WHERE o.id = $1");
         let row: Option<(String,)> = sqlx::query_as(&sql)
@@ -2234,8 +2238,8 @@ impl OrganizationStore {
 
     /// Scope names the user holds in the organization through their roles, including those
     /// inherited from every ancestor organization: the union of the user's scopes on `org_id`
-    /// and on each organization above it. A hospital admin therefore holds, on each of its
-    /// clinics and departments, whatever the admin role grants on the hospital, write scopes
+    /// and on each organization above it. An admin of an organization therefore holds, on each
+    /// of its departments and teams, whatever the admin role grants on the organization, write scopes
     /// included; a membership on a child grants nothing on its parent. Only `active` members
     /// have any; non-members and suspended members (per organization) contribute nothing.
     pub async fn effective_scopes(&self, org_id: Uuid, user_id: Uuid) -> Result<Vec<String>> {

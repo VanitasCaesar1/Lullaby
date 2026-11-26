@@ -19,8 +19,9 @@ use uuid::Uuid;
 use crate::handlers::console_guard::STEP_UP_HEADER;
 use crate::middleware::suspension_tests::{make_user, session_token};
 use crate::test_support::{
-    app_for, bound_sessions, mint_step_up_proof, send, test_database_url, test_state_with,
-    TestResponse,
+    app_for, bound_sessions, ensure_test_vocabulary, mint_step_up_proof, send, test_database_url,
+    test_state_with, TestResponse, TEST_BILLING_ROLE, TEST_READER_ROLE, TEST_STAFF_ROLE,
+    TEST_WRITER_ROLE,
 };
 use crate::AppState;
 
@@ -84,14 +85,41 @@ async fn fx() -> Option<Fx> {
             .await
             .unwrap();
     }
-    // The member holds the template `staff` role (appointments and patients read).
-    let staff = orgs
-        .resolve_role_names(org.id, &["staff".to_string()])
-        .await
-        .unwrap();
-    orgs.set_member_roles(org.id, member.user.id, &[staff[0].id], None)
-        .await
-        .unwrap();
+    // The test vocabulary stands in for an application's scopes: the member holds `test_staff`
+    // (records read, reports read and write); the owners and the admin hold every test scope
+    // beside their own role, and the admin billing too (`test_billing`): the admin holds every
+    // scope and lacks only owner authority.
+    ensure_test_vocabulary().await;
+    let names = |list: &[&str]| list.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+    for (who, roles) in [
+        (&owner, names(&["owner", TEST_STAFF_ROLE, TEST_WRITER_ROLE])),
+        (
+            &co_owner,
+            names(&["owner", TEST_STAFF_ROLE, TEST_WRITER_ROLE]),
+        ),
+        (
+            &admin,
+            names(&[
+                "admin",
+                TEST_STAFF_ROLE,
+                TEST_WRITER_ROLE,
+                TEST_BILLING_ROLE,
+            ]),
+        ),
+        (&member, names(&[TEST_STAFF_ROLE])),
+    ] {
+        let ids: Vec<Uuid> = orgs
+            .resolve_role_names(org.id, &roles)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|r| r.id)
+            .collect();
+        assert_eq!(ids.len(), roles.len(), "{roles:?}");
+        orgs.set_member_roles(org.id, who.user.id, &ids, None)
+            .await
+            .unwrap();
+    }
     let users = [&owner, &admin, &co_owner, &member, &platform, &outsider]
         .iter()
         .map(|p| p.user.id)
@@ -256,9 +284,9 @@ fn code(res: &TestResponse) -> String {
 }
 
 const PLAIN: [&str; 3] = [
-    "org:appointments:read",
-    "org:patients:read",
-    "org:appointments:write",
+    "test:reports:read",
+    "test:records:read",
+    "test:reports:write",
 ];
 
 #[tokio::test(flavor = "multi_thread")]
@@ -274,9 +302,9 @@ async fn an_admin_creates_a_role_without_administrative_scopes_with_no_proof() {
     assert_eq!(
         role["scopes"],
         json!([
-            "org:appointments:read",
-            "org:appointments:write",
-            "org:patients:read"
+            "test:records:read",
+            "test:reports:read",
+            "test:reports:write"
         ])
     );
     // An ordinary member, who lacks org:settings:write, may not; neither may an outsider.
@@ -323,7 +351,7 @@ async fn an_admin_creates_a_role_without_administrative_scopes_with_no_proof() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_administrative_scope_needs_role_authority_and_a_proof() {
     let Some(f) = fx().await else { return };
-    let scopes = ["org:patients:read", "org:billing:write"];
+    let scopes = ["test:records:read", "org:billing:write"];
     // An org admin holds every scope but is not an owner: no role authority, and no proof helps.
     let res = f.create(&f.admin, "billing-view", &scopes, true).await;
     assert_eq!(res.status, StatusCode::FORBIDDEN, "{}", res.text());
@@ -440,7 +468,7 @@ async fn role_authority_needs_a_proof_even_for_the_organizations_owner() {
 async fn a_co_owner_with_a_proof_may_edit_an_administrative_role() {
     let Some(f) = fx().await else { return };
     let role = f
-        .role("shared", &["org:billing:write", "org:patients:read"])
+        .role("shared", &["org:billing:write", "test:records:read"])
         .await;
     let id = role["id"].as_str().unwrap();
     let res = f
@@ -449,7 +477,7 @@ async fn a_co_owner_with_a_proof_may_edit_an_administrative_role() {
             id,
             Some(1),
             true,
-            json!({"scopes": ["org:billing:write", "org:patients:read", "org:patients:write"]}),
+            json!({"scopes": ["org:billing:write", "test:records:read", "test:records:write"]}),
         )
         .await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
@@ -471,7 +499,7 @@ async fn a_co_owner_with_a_proof_may_edit_an_administrative_role() {
 async fn an_admin_cannot_put_a_scope_they_lack_in_a_role() {
     let Some(f) = fx().await else { return };
     // The owner makes a role that gives its holder org:settings:write and nothing to read
-    // patients with, and gives it to the member.
+    // records with, and gives it to the member.
     let role = f.role("settings-only", &["org:settings:write"]).await;
     f.state
         .storage
@@ -484,31 +512,32 @@ async fn an_admin_cannot_put_a_scope_they_lack_in_a_role() {
         )
         .await
         .unwrap();
-    // The member now holds org:settings:write through it, and org:patients:read through staff.
+    // The member now holds org:settings:write through it, and test:records:read through
+    // test_staff.
     // Replace the template role so the member holds only the custom one.
-    let viewer = f
+    let reader = f
         .state
         .storage
         .organizations()
-        .resolve_role_names(f.org, &["lab_tech".to_string()])
+        .resolve_role_names(f.org, &[TEST_READER_ROLE.to_string()])
         .await
         .unwrap();
     f.state
         .storage
         .organizations()
-        .set_member_roles(f.org, f.member.user.id, &[viewer[0].id], None)
+        .set_member_roles(f.org, f.member.user.id, &[reader[0].id], None)
         .await
         .unwrap();
-    // lab_tech holds patients:read and appointments:read, no prescriptions: the member may not
-    // write a role carrying prescriptions:write.
+    // test_reader holds records read and reports read, no orders: the member may not write a role
+    // carrying test:orders:write.
     let res = f
-        .create(&f.member, "rx-role", &["org:prescriptions:write"], false)
+        .create(&f.member, "rx-role", &["test:orders:write"], false)
         .await;
     assert_eq!(res.status, StatusCode::FORBIDDEN, "{}", res.text());
     assert_eq!(code(&res), "cannot_grant_unheld_scope");
     // One they hold is fine.
     let res = f
-        .create(&f.member, "read-role", &["org:patients:read"], false)
+        .create(&f.member, "read-role", &["test:records:read"], false)
         .await;
     assert_eq!(res.status, StatusCode::CREATED, "{}", res.text());
     // Adding a scope they lack to a role they can edit is refused, and so is taking a scope they
@@ -520,12 +549,12 @@ async fn an_admin_cannot_put_a_scope_they_lack_in_a_role() {
             &id,
             Some(1),
             false,
-            json!({"scopes": ["org:patients:read", "org:prescriptions:write"]}),
+            json!({"scopes": ["test:records:read", "test:orders:write"]}),
         )
         .await;
     assert_eq!(code(&res), "cannot_grant_unheld_scope");
     let rx = f
-        .role("rx", &["org:prescriptions:write", "org:patients:read"])
+        .role("rx", &["test:orders:write", "test:records:read"])
         .await;
     let res = f
         .put(
@@ -533,7 +562,7 @@ async fn an_admin_cannot_put_a_scope_they_lack_in_a_role() {
             rx["id"].as_str().unwrap(),
             Some(1),
             false,
-            json!({"scopes": ["org:patients:read"]}),
+            json!({"scopes": ["test:records:read"]}),
         )
         .await;
     assert_eq!(code(&res), "cannot_grant_unheld_scope");
@@ -554,7 +583,7 @@ async fn an_admin_cannot_put_a_scope_they_lack_in_a_role() {
 async fn a_platform_admin_with_a_proof_may_do_all_of_it() {
     let Some(f) = fx().await else { return };
     // Without any seat in the organization, by console power: no scopes of its own to hold.
-    let scopes = ["org:billing:write", "org:prescriptions:write"];
+    let scopes = ["org:billing:write", "test:orders:write"];
     let res = f.create(&f.platform, "by-platform", &scopes, false).await;
     assert_eq!(code(&res), "step_up_required");
     let res = f.create(&f.platform, "by-platform", &scopes, true).await;
@@ -747,7 +776,7 @@ async fn an_update_naming_the_next_version_is_412_while_an_owner_makes_the_role_
             Method::PUT,
             &uri,
             None,
-            Some(json!({"scopes": ["org:patients:read"]})),
+            Some(json!({"scopes": ["test:records:read"]})),
             Some("2".into()),
         )
         .await
@@ -817,7 +846,7 @@ async fn a_delete_decided_on_a_role_that_became_administrative_meanwhile_is_412(
 #[tokio::test(flavor = "multi_thread")]
 async fn a_refused_administrative_write_leaves_the_owners_proof_unspent() {
     let Some(f) = fx().await else { return };
-    let admin_scopes = ["org:billing:write", "org:patients:read"];
+    let admin_scopes = ["org:billing:write", "test:records:read"];
     let first = f.role("ops", &admin_scopes).await;
     let id = first["id"].as_str().unwrap().to_string();
 
@@ -928,7 +957,7 @@ async fn a_foreign_role_id_is_404() {
             slug: "elsewhere",
             display_name: "Elsewhere",
             description: None,
-            scopes: &["org:patients:read".to_string()],
+            scopes: &["test:records:read".to_string()],
             actor: None,
         })
         .await
@@ -1083,7 +1112,13 @@ async fn the_audit_metadata_holds_slugs_and_scope_names_only() {
     let role = f.create(&f.admin, "audit-role", &PLAIN, false).await.json();
     let id = role["id"].as_str().unwrap();
     let res = f
-        .put(&f.admin, id, Some(1), false, json!({"scopes": ["org:patients:read", "org:appointments:read"], "description": "About"}))
+        .put(
+            &f.admin,
+            id,
+            Some(1),
+            false,
+            json!({"scopes": ["test:records:read", "test:reports:read"], "description": "About"}),
+        )
         .await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
     let res = f
@@ -1106,13 +1141,13 @@ async fn the_audit_metadata_holds_slugs_and_scope_names_only() {
     assert_eq!(
         m["added"],
         json!([
-            "org:appointments:read",
-            "org:appointments:write",
-            "org:patients:read"
+            "test:records:read",
+            "test:reports:read",
+            "test:reports:write"
         ])
     );
     let m = updated[0].metadata.clone().unwrap();
-    assert_eq!(m["removed"], json!(["org:appointments:write"]));
+    assert_eq!(m["removed"], json!(["test:reports:write"]));
     assert_eq!(m["added"], json!([]));
     // No person, no name, no e-mail anywhere in the three rows' metadata or description.
     for e in created.iter().chain(&updated).chain(&deleted) {
@@ -1268,18 +1303,18 @@ impl Fx {
 async fn member_roles_route_accepts_template_and_custom_ids_together() {
     let Some(f) = fx().await else { return };
     let desk = f.create(&f.admin, "front-desk", &PLAIN, false).await.json();
-    let reception = f.template_id("receptionist").await;
+    let staff_role = f.template_id(TEST_STAFF_ROLE).await;
     let res = f
         .assign(
             &f.admin,
             &f.member,
             false,
-            json!({"role_ids": [reception], "custom_role_ids": [desk["id"]]}),
+            json!({"role_ids": [staff_role], "custom_role_ids": [desk["id"]]}),
         )
         .await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
     let body = res.json();
-    assert_eq!(body["roles"][0]["name"], "receptionist");
+    assert_eq!(body["roles"][0]["name"], TEST_STAFF_ROLE);
     assert_eq!(body["custom_roles"][0]["slug"], "front-desk");
     // The members list shows both, apart.
     let res = f.call(&f.admin, Method::GET, "/members", None, None).await;
@@ -1290,7 +1325,7 @@ async fn member_roles_route_accepts_template_and_custom_ids_together() {
         .iter()
         .find(|m| m["user_id"] == f.member.user.id.to_string())
         .unwrap();
-    assert_eq!(row["roles"], json!(["receptionist"]));
+    assert_eq!(row["roles"], json!([TEST_STAFF_ROLE]));
     assert_eq!(row["custom_roles"][0]["slug"], "front-desk");
     f.cleanup().await;
 }
@@ -1327,7 +1362,7 @@ async fn a_custom_only_member_gets_the_legacy_text_member_and_no_roles_claim_ove
         .await
         .unwrap();
     assert!(tenants[0].roles.is_empty());
-    assert!(tenants[0].scopes.contains(&"org:patients:read".to_string()));
+    assert!(tenants[0].scopes.contains(&"test:records:read".to_string()));
     f.cleanup().await;
 }
 
@@ -1402,7 +1437,7 @@ async fn a_foreign_custom_role_id_is_404_when_assigned() {
 async fn assigning_an_administrative_custom_role_needs_role_authority_and_a_proof() {
     let Some(f) = fx().await else { return };
     let ops = f
-        .role("ops", &["org:billing:write", "org:patients:read"])
+        .role("ops", &["org:billing:write", "test:records:read"])
         .await;
     let ids = json!({"custom_role_ids": [ops["id"]]});
     // An org admin holds the scopes but is not an owner.
@@ -1420,7 +1455,7 @@ async fn assigning_an_administrative_custom_role_needs_role_authority_and_a_proo
             &f.admin,
             &f.member,
             true,
-            json!({"role_ids": [f.template_id("staff").await]}),
+            json!({"role_ids": [f.template_id(TEST_STAFF_ROLE).await]}),
         )
         .await;
     assert_eq!(code(&res), "owner_required");
@@ -1429,7 +1464,7 @@ async fn assigning_an_administrative_custom_role_needs_role_authority_and_a_proo
             &f.owner,
             &f.member,
             true,
-            json!({"role_ids": [f.template_id("staff").await]}),
+            json!({"role_ids": [f.template_id(TEST_STAFF_ROLE).await]}),
         )
         .await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
@@ -1447,7 +1482,7 @@ async fn assigning_an_administrative_custom_role_needs_role_authority_and_a_proo
 async fn one_proof_covers_an_administrative_role_change_on_an_owner_seat() {
     let Some(f) = fx().await else { return };
     let ops = f
-        .role("ops", &["org:billing:write", "org:patients:read"])
+        .role("ops", &["org:billing:write", "test:records:read"])
         .await;
     let ops_id = Uuid::parse_str(ops["id"].as_str().unwrap()).unwrap();
     let store = f.state.storage.custom_roles();
@@ -1455,7 +1490,7 @@ async fn one_proof_covers_an_administrative_role_change_on_an_owner_seat() {
         .set_member_roles(f.org, f.co_owner.user.id, &[ops_id], None)
         .await
         .unwrap();
-    let staff = f.template_id("staff").await;
+    let staff = f.template_id(TEST_STAFF_ROLE).await;
     let body = json!({"role_ids": [staff]});
     // A co-owner has role authority but may not change another owner seat: refused, whatever
     // proof they send.
@@ -1483,7 +1518,7 @@ async fn one_proof_covers_an_administrative_role_change_on_an_owner_seat() {
 async fn the_legacy_role_route_refuses_while_the_member_holds_an_administrative_custom_role() {
     let Some(mut f) = fx().await else { return };
     let ops = f
-        .role("ops", &["org:settings:write", "org:patients:read"])
+        .role("ops", &["org:settings:write", "test:records:read"])
         .await;
     let plain = f.role("plain", &PLAIN).await;
     let id = |v: &Value| Uuid::parse_str(v["id"].as_str().unwrap()).unwrap();
@@ -1518,7 +1553,7 @@ async fn the_legacy_role_route_refuses_while_the_member_holds_an_administrative_
             &f.owner,
             &f.admin,
             true,
-            json!({"role_ids": [f.template_id("staff").await]}),
+            json!({"role_ids": [f.template_id(TEST_STAFF_ROLE).await]}),
         )
         .await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
@@ -1557,10 +1592,7 @@ async fn removing_a_privileged_custom_role_needs_the_scopes_of_the_caller() {
     // The caller manages members (a custom role with org:members:write) but holds nothing else.
     let manager_role = f.role("manager", &["org:members:write"]).await;
     let held = f
-        .role(
-            "rx-manager",
-            &["org:members:write", "org:prescriptions:write"],
-        )
+        .role("rx-manager", &["org:members:write", "test:orders:write"])
         .await;
     let manager = f.extra_member().await;
     let target = f.extra_member().await;
@@ -1574,7 +1606,7 @@ async fn removing_a_privileged_custom_role_needs_the_scopes_of_the_caller() {
         .set_member_roles(f.org, target.user.id, &[id(&held)], None)
         .await
         .unwrap();
-    // Replacing it with a role the manager does hold takes away prescriptions:write, which the
+    // Replacing it with a role the manager does hold takes away test:orders:write, which the
     // manager lacks.
     let res = f
         .assign(
@@ -1712,7 +1744,7 @@ async fn invitation_rules_for_custom_roles() {
         .await;
     assert_eq!(res.json()["error"], "Too many roles");
     // The caller must hold every scope of the role: a member with settings:write alone cannot
-    // invite with a role that carries patient scopes they lack... they cannot invite at all
+    // invite with a role that carries record scopes they lack... they cannot invite at all
     // without a manage scope.
     let res = f
         .invite(
@@ -1766,7 +1798,7 @@ async fn accept_skips_a_role_that_gained_an_administrative_scope_and_the_audit_n
             grows["id"].as_str().unwrap(),
             Some(1),
             true,
-            json!({"scopes": ["org:appointments:read", "org:billing:write"]}),
+            json!({"scopes": ["test:reports:read", "org:billing:write"]}),
         )
         .await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
@@ -1813,7 +1845,7 @@ async fn jit_roles_refuse_a_custom_role_with_custom_role_not_allowed() {
             Method::PUT,
             "/jit",
             None,
-            Some(json!({"email_domains": [], "role_names": ["staff"]})),
+            Some(json!({"email_domains": [], "role_names": [TEST_STAFF_ROLE]})),
         )
         .await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());

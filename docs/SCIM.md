@@ -177,9 +177,8 @@ when it suspended an active seat, `directory_seat_lifted` when it lifted a suspe
 while the directory only observes, for an owner (exempt), for a seat an administrator suspended, or for a repeat of the
 same change; the hook is dispatched after the commit and never for a rolled-back request.
 
-backendgo acts on the hook (2 Nov 2026, `feat/directory-deprovision`, `authhooks`): `directory_seat_suspended` cuts the
-person's clinic access, `directory_seat_lifted` restores exactly what that cut took away. Role mapping into clinic
-membership is still not built (pending the founder); created and role changes are only logged there. The OpenFGA mirror
+An app acts on the hook: `directory_seat_suspended` should cut the person's access in the app, and
+`directory_seat_lifted` restore exactly what that cut took away. The OpenFGA mirror
 (`authz_outbox`, when `[openfga]` is configured) and the revoked sessions and grants still apply as before.
 
 ## Limits

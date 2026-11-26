@@ -263,15 +263,15 @@ mod tests {
     fn the_app_link_is_the_origin_of_an_http_or_https_address_and_nothing_else() {
         for (address, origin) in [
             (
-                "https://clinic.treatoapp.com/auth/callback?x=1#y",
-                "https://clinic.treatoapp.com",
+                "https://console.treatoapp.com/auth/callback?x=1#y",
+                "https://console.treatoapp.com",
             ),
             (
                 "https://app.example.test:8443/cb",
                 "https://app.example.test:8443",
             ),
             ("http://localhost:3010/callback", "http://localhost:3010"),
-            ("HTTPS://Clinic.Example/cb", "https://clinic.example"),
+            ("HTTPS://Acme.Example/cb", "https://acme.example"),
         ] {
             assert_eq!(origin_of(address).as_deref(), Some(origin), "{address}");
         }

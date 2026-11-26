@@ -75,10 +75,10 @@ fn invitation(org: Uuid, email: &str, roles: Vec<Uuid>) -> NewInvitation {
     }
 }
 
-async fn staff(c: &Ctx, org: Uuid) -> Uuid {
+async fn plain_member(c: &Ctx, org: Uuid) -> Uuid {
     c.storage
         .organizations()
-        .resolve_role_names(org, &["staff".to_string()])
+        .resolve_role_names(org, &["member".to_string()])
         .await
         .unwrap()[0]
         .id
@@ -89,22 +89,22 @@ async fn an_invitation_with_a_custom_role_grants_it_on_accept_and_skips_a_delete
     let Some(c) = ctx().await else { return };
     let (a, b) = (org(&c).await, org(&c).await);
     let orgs = c.storage.organizations();
-    let keep = role(&c, a.id, "keep", &["org:patients:read"]).await;
-    let doomed = role(&c, a.id, "doomed", &["org:patients:read"]).await;
-    let foreign = role(&c, b.id, "foreign", &["org:patients:read"]).await;
+    let keep = role(&c, a.id, "keep", &["org:members:read"]).await;
+    let doomed = role(&c, a.id, "doomed", &["org:members:read"]).await;
+    let foreign = role(&c, b.id, "foreign", &["org:members:read"]).await;
     let email = format!("{}@example.invalid", Uuid::new_v4().simple());
 
     // A foreign role cannot be put on an invitation in the first place.
     assert!(orgs
         .create_invitation_with_custom(
-            &invitation(a.id, &email, vec![staff(&c, a.id).await]),
+            &invitation(a.id, &email, vec![plain_member(&c, a.id).await]),
             &[foreign.id]
         )
         .await
         .is_err());
     let created = match orgs
         .create_invitation_with_custom(
-            &invitation(a.id, &email, vec![staff(&c, a.id).await]),
+            &invitation(a.id, &email, vec![plain_member(&c, a.id).await]),
             &[keep.id, doomed.id],
         )
         .await
@@ -143,7 +143,7 @@ async fn an_invitation_with_a_custom_role_grants_it_on_accept_and_skips_a_delete
         "a deleted or foreign role is skipped quietly: {skipped:?}"
     );
     let m = orgs.get_member(a.id, user).await.unwrap().unwrap();
-    assert_eq!(m.roles, ["staff"]);
+    assert_eq!(m.roles, ["member"]);
     let slugs: Vec<&str> = m.custom_roles.iter().map(|r| r.slug.as_str()).collect();
     assert_eq!(slugs, ["keep"]);
     // The foreign role granted nothing in A, and nothing in B.
@@ -158,8 +158,8 @@ async fn accept_skips_a_custom_role_that_gained_an_administrative_scope_and_name
     let Some(c) = ctx().await else { return };
     let a = org(&c).await;
     let orgs = c.storage.organizations();
-    let grows = role(&c, a.id, "grows", &["org:patients:read"]).await;
-    let steady = role(&c, a.id, "steady", &["org:patients:read"]).await;
+    let grows = role(&c, a.id, "grows", &["org:members:read"]).await;
+    let steady = role(&c, a.id, "steady", &["org:members:read"]).await;
     let email = format!("{}@example.invalid", Uuid::new_v4().simple());
     let created = match orgs
         .create_invitation_with_custom(&invitation(a.id, &email, vec![]), &[grows.id, steady.id])
@@ -171,7 +171,7 @@ async fn accept_skips_a_custom_role_that_gained_an_administrative_scope_and_name
     };
     // After the invitation was written the role gains org:settings:write.
     let more = vec![
-        "org:patients:read".to_string(),
+        "org:members:read".to_string(),
         "org:settings:write".to_string(),
     ];
     c.storage
@@ -223,7 +223,7 @@ async fn an_invitation_needs_a_role_of_either_kind() {
         .await
         .is_err());
     // A custom role alone is enough.
-    let r = role(&c, a.id, "alone", &["org:patients:read"]).await;
+    let r = role(&c, a.id, "alone", &["org:members:read"]).await;
     assert!(matches!(
         orgs.create_invitation_with_custom(&invitation(a.id, &email, vec![]), &[r.id])
             .await
@@ -233,7 +233,11 @@ async fn an_invitation_needs_a_role_of_either_kind() {
     // The plain accept still works for a template-only invitation, with no custom roles.
     let email2 = format!("{}@example.invalid", Uuid::new_v4().simple());
     let plain = match orgs
-        .create_invitation(&invitation(a.id, &email2, vec![staff(&c, a.id).await]))
+        .create_invitation(&invitation(
+            a.id,
+            &email2,
+            vec![plain_member(&c, a.id).await],
+        ))
         .await
         .unwrap()
     {

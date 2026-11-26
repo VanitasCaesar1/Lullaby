@@ -38,10 +38,11 @@ async fn user_with_seats(state: &AppState, role: MemberRole, seats: usize) -> (U
     let tag = Uuid::new_v4().simple().to_string();
     let user = User::new(format!("scope-{tag}@example.invalid"), "x".to_string());
     state.storage.users().create(&user).await.unwrap();
+    crate::test_support::ensure_test_vocabulary().await;
     state
         .storage
         .rbac()
-        .assign_global_role(user.id, "doctor", None)
+        .assign_global_role(user.id, crate::test_support::TEST_GLOBAL_ROLE, None)
         .await
         .unwrap();
     let orgs = state.storage.organizations();

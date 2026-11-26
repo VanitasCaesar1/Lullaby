@@ -1224,7 +1224,7 @@ mod tests {
     fn input<'a>() -> ResolveInput<'a> {
         ResolveInput {
             linked_user: None,
-            email: Some("dr@hospital.example"),
+            email: Some("asha@acme.example"),
             email_verified: true,
             email_user: None,
             email_user_verified: true,
@@ -1302,7 +1302,7 @@ mod tests {
 
     #[test]
     fn domain_allowlist_applies_to_every_path() {
-        let allowed = vec!["hospital.example".to_string()];
+        let allowed = vec!["acme.example".to_string()];
         let ok = resolve(&ResolveInput {
             allowed_domains: &allowed,
             ..input()
@@ -1314,8 +1314,8 @@ mod tests {
             (Some("x@gmail.example"), None, Some(Uuid::new_v4())),
             (None, Some(Uuid::new_v4()), None),
             // A look-alike suffix is not the domain.
-            (Some("x@evilhospital.example"), None, None),
-            (Some("x@hospital.example.evil"), None, None),
+            (Some("x@evilacme.example"), None, None),
+            (Some("x@acme.example.evil"), None, None),
         ] {
             let r = resolve(&ResolveInput {
                 email,
@@ -1332,7 +1332,7 @@ mod tests {
         }
         // Case does not matter.
         let r = resolve(&ResolveInput {
-            email: Some("X@Hospital.Example"),
+            email: Some("X@Acme.Example"),
             allowed_domains: &allowed,
             ..input()
         });
@@ -1387,7 +1387,7 @@ mod tests {
             "issuer": "https://login.microsoftonline.com/72f988bf-86f1-41af-91ab-2d7cd011db47/v2.0/",
             "client_id": "abc",
             "client_secret_ref": "UPSTREAM_SECRET_MICROSOFT",
-            "allowed_domains": [" Hospital.Example "],
+            "allowed_domains": [" Acme.Example "],
         })
     }
 
@@ -1399,10 +1399,7 @@ mod tests {
             "https://login.microsoftonline.com/72f988bf-86f1-41af-91ab-2d7cd011db47/v2.0"
         );
         assert_eq!(p.scopes, ["openid", "profile", "email"]);
-        assert_eq!(
-            p.allowed_domains,
-            Some(vec!["hospital.example".to_string()])
-        );
+        assert_eq!(p.allowed_domains, Some(vec!["acme.example".to_string()]));
         assert!(p.use_pkce && p.auto_onboarding && p.enabled);
         assert!(!p.auto_link && !p.trust_email);
 
@@ -2163,7 +2160,7 @@ mod tests {
 
         // Domain allowlist.
         let mut limited = provider_row(&stub, &client_id);
-        limited.allowed_domains = Some(vec!["hospital.example".to_string()]);
+        limited.allowed_domains = Some(vec!["acme.example".to_string()]);
         store.upsert(&limited).await.unwrap();
         let res = try_login(format!("sub-dom-{tag}"), email_for("other"), Some(true)).await;
         assert_eq!(

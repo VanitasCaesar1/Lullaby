@@ -1061,7 +1061,7 @@ mod tests {
 
     #[test]
     fn the_rebuilt_identity_keeps_name_groups_and_subject_and_no_raw_attributes() {
-        let user = User::new("asha@hospital.example".into(), String::new());
+        let user = User::new("asha@acme.example".into(), String::new());
         let pending = SsoLinkPending {
             id_hash: "h".into(),
             browser_hash: "b".into(),

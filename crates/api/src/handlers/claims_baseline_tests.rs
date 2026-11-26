@@ -38,10 +38,11 @@ async fn no_template_claims_unchanged() {
     let mut user = User::new(format!("baseline-{tag}@example.invalid"), hash);
     user.email_verified = true;
     state.storage.users().create(&user).await.unwrap();
+    crate::test_support::ensure_test_vocabulary().await;
     state
         .storage
         .rbac()
-        .assign_global_role(user.id, "doctor", None)
+        .assign_global_role(user.id, crate::test_support::TEST_GLOBAL_ROLE, None)
         .await
         .unwrap();
     let org = Organization::new(format!("Baseline {tag}"), format!("base-{tag}"), user.id);
@@ -55,7 +56,7 @@ async fn no_template_claims_unchanged() {
         .user_admin()
         .set_metadata(
             user.id,
-            Some(&json!({"specialty": "cardiology"})),
+            Some(&json!({"department": "engineering"})),
             Some(&json!({"note": "private"})),
             user.id,
         )
@@ -120,12 +121,12 @@ async fn no_template_claims_unchanged() {
         "sub": user.id.to_string(),
         "treato": {
             "authz_version": version,
-            "global_roles": ["doctor"],
+            "global_roles": [crate::test_support::TEST_GLOBAL_ROLE],
             "mfa_enabled": false,
-            "public_metadata": {"specialty": "cardiology"},
+            "public_metadata": {"department": "engineering"},
             "tenants": [{
                 "id": org.id.to_string(),
-                "kind": "clinic",
+                "kind": "organization",
                 "roles": ["admin"],
                 "scopes": scopes,
                 "slug": org.slug,

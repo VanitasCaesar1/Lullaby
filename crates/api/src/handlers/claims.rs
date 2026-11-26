@@ -87,8 +87,8 @@ enum TemplateSource<'a> {
 ///
 /// Not bound: global roles, every active membership as `tenants`, and, when `active_org` is set
 /// and the user is an active member of it, the active organization with its permissions (legacy
-/// role permissions plus effective scopes). `org_type_hint` is the organization type a session
-/// already carries (it overrides the type derived from the member's role).
+/// role permissions plus effective scopes). `org_type_hint` is the organization kind a session
+/// already carries (it overrides the kind read from the organization).
 ///
 /// Bound (`binding.sso_org_id = O`): no global roles, `tenants` only O (when the seat is
 /// active), `active_org` O or none (another organization is dropped), `mfa_enabled` false, and
@@ -715,12 +715,12 @@ mod tests {
         UserTenant {
             organization_id: Uuid::new_v4(),
             kind: if n.is_multiple_of(2) {
-                OrganizationKind::Clinic
+                OrganizationKind::Organization
             } else {
-                OrganizationKind::Hospital
+                OrganizationKind::Team
             },
-            slug: format!("clinic-{n:02}"),
-            roles: vec!["admin".to_string(), "doctor".to_string()],
+            slug: format!("org-{n:02}"),
+            roles: vec!["admin".to_string(), "member".to_string()],
             scopes: (0..scopes)
                 .map(|i| format!("org:resource{i:02}:write"))
                 .collect(),
@@ -752,9 +752,9 @@ mod tests {
             json["tenants"],
             serde_json::json!([{
                 "id": id,
-                "kind": "clinic",
+                "kind": "organization",
                 "slug": t.slug,
-                "roles": ["admin", "doctor"],
+                "roles": ["admin", "member"],
                 "scopes": t.scopes,
             }])
         );
@@ -795,7 +795,7 @@ mod tests {
         assert!(claims.tenants_truncated);
         let tenants = claims.tenants.as_ref().unwrap();
         assert!(tenants.iter().all(|t| t.scopes.is_empty()));
-        assert!(tenants.iter().all(|t| t.roles == ["admin", "doctor"]));
+        assert!(tenants.iter().all(|t| t.roles == ["admin", "member"]));
         assert!(fits(&claims));
 
         // Scopes are only dropped when needed: a lighter set keeps them.
@@ -828,15 +828,15 @@ mod tests {
     #[test]
     fn twenty_tenants_near_the_budget_with_one_wide_custom_role_keep_the_oldest_tenants_scopes() {
         const WIDE: [&str; 10] = [
-            "org:appointments:read",
-            "org:appointments:write",
             "org:billing:write",
             "org:credentials:write",
+            "org:documents:read",
+            "org:documents:write",
             "org:members:read",
             "org:members:write",
-            "org:patients:read",
-            "org:patients:write",
-            "org:prescriptions:write",
+            "org:projects:read",
+            "org:projects:write",
+            "org:reports:write",
             "org:settings:write",
         ];
         // Twenty tenants: the first `small` hold one scope, the newest holds all ten.
@@ -845,7 +845,7 @@ mod tests {
                 .map(|n| {
                     let mut t = tenant(n, 0);
                     t.slug = format!("c{n:02}");
-                    t.roles = vec!["staff".to_string()];
+                    t.roles = vec!["member".to_string()];
                     t.scopes = match n {
                         19 => WIDE.iter().map(|s| s.to_string()).collect(),
                         n if n < small => vec!["org:members:read".to_string()],
@@ -919,14 +919,14 @@ mod tests {
         let heavy: Vec<UserTenant> = (0..20).map(|n| tenant(n, 40)).collect();
         let active = TreatoActiveOrg {
             id: Uuid::new_v4().to_string(),
-            org_type: "clinic".into(),
+            org_type: "organization".into(),
             role: "admin".into(),
             permissions: (0..9)
                 .map(|i| format!("org:resource{i:02}:write"))
                 .collect(),
         };
         let claims = assemble(
-            vec!["user".into(), "doctor".into()],
+            vec!["user".into(), "admin".into()],
             heavy,
             true,
             Some(active),
@@ -977,31 +977,31 @@ mod tests {
             org.kind = kind;
             org
         };
-        let hospital = new_org(OrganizationKind::Hospital);
-        store.create_organization(&hospital).await.unwrap();
-        let clinic = store
-            .create_child(hospital.id, &new_org(OrganizationKind::Clinic))
+        let parent = new_org(OrganizationKind::Organization);
+        store.create_organization(&parent).await.unwrap();
+        let child = store
+            .create_child(parent.id, &new_org(OrganizationKind::Department))
             .await
             .unwrap();
         let user = Uuid::new_v4();
         store
             .add_member(&OrganizationMember::new(
-                hospital.id,
+                parent.id,
                 user,
                 MemberRole::Member,
             ))
             .await
             .unwrap();
         let admin = store
-            .resolve_role_names(hospital.id, &["admin".to_string()])
+            .resolve_role_names(parent.id, &["admin".to_string()])
             .await
             .unwrap();
         store
-            .set_member_roles(hospital.id, user, &[admin[0].id], None)
+            .set_member_roles(parent.id, user, &[admin[0].id], None)
             .await
             .unwrap();
 
-        // No active org: tenants only; the clinic is not a membership, so it is not listed.
+        // No active org: tenants only; the child is not a membership, so it is not listed.
         let claims = build_treato_claims_for_session(
             &state,
             &ClaimsRequest::new(user, &crate::sso_binding::SessionBinding::none()),
@@ -1012,11 +1012,11 @@ mod tests {
         assert!(claims.global_roles.is_empty());
         let tenants = claims.tenants.unwrap();
         assert_eq!(tenants.len(), 1);
-        assert_eq!(tenants[0].id, hospital.id.to_string());
-        assert_eq!(tenants[0].kind, "hospital");
+        assert_eq!(tenants[0].id, parent.id.to_string());
+        assert_eq!(tenants[0].kind, "organization");
         assert_eq!(tenants[0].roles, ["admin"]);
-        // The nine scopes of the admin template role plus `org:credentials:write` (migration 080).
-        assert_eq!(tenants[0].scopes.len(), 10);
+        // The four scopes of the admin template role (migration 118).
+        assert_eq!(tenants[0].scopes.len(), 4);
         assert!(tenants[0]
             .scopes
             .contains(&"org:credentials:write".to_string()));
@@ -1025,44 +1025,46 @@ mod tests {
         let claims = build_treato_claims_for_session(
             &state,
             &ClaimsRequest::new(user, &crate::sso_binding::SessionBinding::none())
-                .org(Some(hospital.id), None),
+                .org(Some(parent.id), None),
         )
         .await
         .unwrap();
         let active = claims.active_org.unwrap();
-        assert_eq!(active.id, hospital.id.to_string());
+        assert_eq!(active.id, parent.id.to_string());
         assert_eq!(active.role, "admin");
+        // `org_type` is the organization's kind.
+        assert_eq!(active.org_type, "organization");
         assert!(active
             .permissions
             .contains(&"org:members:write".to_string()));
-        // The org type of a session wins over the derived one.
+        // The org type a session carries wins over the kind read now.
         let claims = build_treato_claims_for_session(
             &state,
             &ClaimsRequest::new(user, &crate::sso_binding::SessionBinding::none())
-                .org(Some(hospital.id), Some("hospital")),
+                .org(Some(parent.id), Some("team")),
         )
         .await
         .unwrap();
-        assert_eq!(claims.active_org.unwrap().org_type, "hospital");
+        assert_eq!(claims.active_org.unwrap().org_type, "team");
 
         // An organization the user does not belong to, or a suspended membership, gives no
         // active org (the tenants list is unaffected).
         let claims = build_treato_claims_for_session(
             &state,
             &ClaimsRequest::new(user, &crate::sso_binding::SessionBinding::none())
-                .org(Some(clinic.id), None),
+                .org(Some(child.id), None),
         )
         .await
         .unwrap();
         assert!(claims.active_org.is_none());
         let other = Uuid::new_v4();
-        let mut suspended = OrganizationMember::new(hospital.id, other, MemberRole::Admin);
+        let mut suspended = OrganizationMember::new(parent.id, other, MemberRole::Admin);
         suspended.status = MemberStatus::Suspended;
         store.add_member(&suspended).await.unwrap();
         let claims = build_treato_claims_for_session(
             &state,
             &ClaimsRequest::new(other, &crate::sso_binding::SessionBinding::none())
-                .org(Some(hospital.id), None),
+                .org(Some(parent.id), None),
         )
         .await;
         assert!(claims.map(|c| c.active_org.is_none()).unwrap_or(true));
@@ -1071,7 +1073,7 @@ mod tests {
         let claims = build_treato_claims_for_session(
             &state,
             &ClaimsRequest::new(user, &crate::sso_binding::SessionBinding::none())
-                .org(Some(hospital.id), None),
+                .org(Some(parent.id), None),
         )
         .await;
         let token = state
@@ -1088,10 +1090,10 @@ mod tests {
             .unwrap();
         let back = state.jwt_service.verify_access_token(&token).unwrap();
         let treato = back.treato.unwrap();
-        assert_eq!(treato.tenants.unwrap()[0].id, hospital.id.to_string());
+        assert_eq!(treato.tenants.unwrap()[0].id, parent.id.to_string());
         assert!(!treato.tenants_truncated);
 
-        for id in [clinic.id, hospital.id] {
+        for id in [child.id, parent.id] {
             let _ = store.delete_organization(id).await;
         }
     }
@@ -1122,18 +1124,18 @@ mod tests {
             .add_member(&OrganizationMember::new(org.id, user, MemberRole::Member))
             .await
             .unwrap();
-        let receptionist = store
-            .resolve_role_names(org.id, &["receptionist".to_string()])
+        let plain = store
+            .resolve_role_names(org.id, &["member".to_string()])
             .await
             .unwrap();
         store
-            .set_member_roles(org.id, user, &[receptionist[0].id], None)
+            .set_member_roles(org.id, user, &[plain[0].id], None)
             .await
             .unwrap();
         let roles = state.storage.custom_roles();
         let scopes = vec![
             "org:billing:write".to_string(),
-            "org:patients:read".to_string(),
+            "org:members:read".to_string(),
         ];
         let role = roles
             .create(&NewCustomRole {
@@ -1162,11 +1164,9 @@ mod tests {
         assert!(active
             .permissions
             .contains(&"org:billing:write".to_string()));
-        assert!(active
-            .permissions
-            .contains(&"org:appointments:write".to_string()));
+        assert!(active.permissions.contains(&"org:members:read".to_string()));
         let tenants = claims.tenants.as_ref().unwrap();
-        assert_eq!(tenants[0].roles, ["receptionist"]);
+        assert_eq!(tenants[0].roles, ["member"]);
         assert!(tenants[0].scopes.contains(&"org:billing:write".to_string()));
         // The custom role is only in the scopes: no name of it anywhere in the claims.
         let json = serde_json::to_string(&claims).unwrap();

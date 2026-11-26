@@ -1,4 +1,4 @@
-//! The setup-link portal (enterprise SSO phase D): what a hospital's IT contact reaches with an
+//! The setup-link portal (enterprise SSO phase D): what an organization's IT contact reaches with an
 //! emailed link and no Treato account. This file is the front door (D5): `POST /setup/open` sends
 //! a code to the link's contact, `POST /setup/verify` turns the code into a portal session (the
 //! `__Host-treato_setup` cookie), and the session routes read `SetupContext`, which

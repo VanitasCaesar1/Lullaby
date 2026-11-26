@@ -133,17 +133,36 @@ async fn migration_seeds_scopes_and_role_sets() {
         "org:members:write",
         "org:settings:write",
         "org:billing:write",
-        "org:patients:read",
-        "org:patients:write",
-        "org:appointments:read",
-        "org:appointments:write",
-        "org:prescriptions:write",
         "org:credentials:write",
     ] {
         assert!(scopes.contains(&want.to_string()), "{want}");
     }
+    // Only the organization-management vocabulary is seeded (migration 118).
+    assert!(
+        scopes.iter().all(|s| !s.starts_with("org:")
+            || s.starts_with("org:members:")
+            || [
+                "org:settings:write",
+                "org:billing:write",
+                "org:credentials:write"
+            ]
+            .contains(&s.as_str())),
+        "{scopes:?}"
+    );
+    // One template, `organization`, with owner, admin and member (tests add their own rows
+    // beside them, so this checks that the three are there).
+    let templates: Vec<String> = store
+        .list_template_roles(Some("organization"))
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|r| r.name)
+        .collect();
+    for want in ["owner", "admin", "member"] {
+        assert!(templates.contains(&want.to_string()), "{want}");
+    }
 
-    let org = root(&store, OrganizationKind::Clinic).await;
+    let org = root(&store, OrganizationKind::Organization).await;
     let for_role = |name: &'static str| {
         let store = &store;
         async move {
@@ -151,35 +170,27 @@ async fn migration_seeds_scopes_and_role_sets() {
             store.scopes_for_roles(&ids(&r)).await.unwrap()
         }
     };
-    // The nine scopes of the clinic template and `org:credentials:write` (migration 080).
-    assert_eq!(for_role("owner").await.len(), 10);
-    assert_eq!(for_role("admin").await.len(), 10);
+    // The template of migration 118: billing is the owner's alone.
     assert_eq!(
-        for_role("doctor").await,
+        for_role("owner").await,
         [
-            "org:appointments:read",
-            "org:appointments:write",
-            "org:patients:read",
-            "org:patients:write",
-            "org:prescriptions:write"
-        ]
-    );
-    assert_eq!(
-        for_role("staff").await,
-        [
-            "org:appointments:read",
-            "org:appointments:write",
-            "org:patients:read"
-        ]
-    );
-    assert_eq!(
-        for_role("viewer").await,
-        [
-            "org:appointments:read",
+            "org:billing:write",
+            "org:credentials:write",
             "org:members:read",
-            "org:patients:read"
+            "org:members:write",
+            "org:settings:write"
         ]
     );
+    assert_eq!(
+        for_role("admin").await,
+        [
+            "org:credentials:write",
+            "org:members:read",
+            "org:members:write",
+            "org:settings:write"
+        ]
+    );
+    assert_eq!(for_role("member").await, ["org:members:read"]);
     cleanup(&pool, &[org.id]).await;
 }
 
@@ -189,10 +200,10 @@ async fn hierarchy_maintains_path_ancestors_and_descendants() {
     let (storage, pool) = connect(&url).await;
     let store = storage.organizations();
 
-    let top = root(&store, OrganizationKind::Hospital).await;
+    let top = root(&store, OrganizationKind::Organization).await;
     assert_eq!(top.path, "");
     let stored_top = store.get_organization(top.id).await.unwrap().unwrap();
-    assert_eq!(stored_top.kind, OrganizationKind::Hospital);
+    assert_eq!(stored_top.kind, OrganizationKind::Organization);
     assert_eq!(stored_top.parent_id, None);
     assert_eq!(stored_top.path, "");
 
@@ -204,19 +215,19 @@ async fn hierarchy_maintains_path_ancestors_and_descendants() {
     assert_eq!(dept.parent_id, Some(top.id));
     assert_eq!(dept.path, format!("{}/", top.id));
 
-    let ward = store
-        .create_child(dept.id, &new_org(OrganizationKind::Department))
+    let team = store
+        .create_child(dept.id, &new_org(OrganizationKind::Team))
         .await
         .unwrap();
-    assert_eq!(ward.path, format!("{}/{}/", top.id, dept.id));
+    assert_eq!(team.path, format!("{}/{}/", top.id, dept.id));
     let sibling = store
-        .create_child(top.id, &new_org(OrganizationKind::Clinic))
+        .create_child(top.id, &new_org(OrganizationKind::Department))
         .await
         .unwrap();
 
     // Ancestors: root first, not including the organization itself.
     let anc: Vec<Uuid> = store
-        .ancestors(ward.id)
+        .ancestors(team.id)
         .await
         .unwrap()
         .iter()
@@ -234,7 +245,7 @@ async fn hierarchy_maintains_path_ancestors_and_descendants() {
         .map(|o| o.id)
         .collect();
     below.sort();
-    let mut want = vec![dept.id, ward.id, sibling.id];
+    let mut want = vec![dept.id, team.id, sibling.id];
     want.sort();
     assert_eq!(below, want);
     let below_dept: Vec<Uuid> = store
@@ -244,23 +255,23 @@ async fn hierarchy_maintains_path_ancestors_and_descendants() {
         .iter()
         .map(|o| o.id)
         .collect();
-    assert_eq!(below_dept, [ward.id]);
-    assert!(store.descendants(ward.id).await.unwrap().is_empty());
+    assert_eq!(below_dept, [team.id]);
+    assert!(store.descendants(team.id).await.unwrap().is_empty());
 
     // Errors: unknown parent, taken slug, parent is protected from deletion while it has children.
     let err = store
-        .create_child(Uuid::new_v4(), &new_org(OrganizationKind::Clinic))
+        .create_child(Uuid::new_v4(), &new_org(OrganizationKind::Department))
         .await
         .unwrap_err();
     assert!(matches!(err, treato_common::Error::Validation(_)), "{err}");
-    let mut dup = new_org(OrganizationKind::Clinic);
+    let mut dup = new_org(OrganizationKind::Department);
     dup.slug = dept.slug.clone();
     let err = store.create_child(top.id, &dup).await.unwrap_err();
     assert!(matches!(err, treato_common::Error::Validation(_)), "{err}");
     assert!(store.delete_organization(top.id).await.is_err());
 
     // Depth cap.
-    let mut parent = ward;
+    let mut parent = team;
     let mut made = vec![top.id, dept.id, parent.id, sibling.id];
     loop {
         let depth = parent.path.matches('/').count();
@@ -288,7 +299,7 @@ async fn member_roles_drive_effective_scopes_and_legacy_columns() {
     let Some(url) = test_url() else { return };
     let (storage, pool) = connect(&url).await;
     let store = storage.organizations();
-    let org = root(&store, OrganizationKind::Clinic).await;
+    let org = root(&store, OrganizationKind::Organization).await;
     let user = member(&store, org.id).await;
 
     // A plain member holds no organization scopes.
@@ -298,19 +309,18 @@ async fn member_roles_drive_effective_scopes_and_legacy_columns() {
         .unwrap()
         .is_empty());
 
-    let doctor = roles(&store, org.id, &["doctor"]).await;
+    let plain = roles(&store, org.id, &["member"]).await;
     store
-        .set_member_roles(org.id, user, &ids(&doctor), None)
+        .set_member_roles(org.id, user, &ids(&plain), None)
         .await
         .unwrap();
-    assert!(store
-        .effective_scopes(org.id, user)
-        .await
-        .unwrap()
-        .contains(&"org:prescriptions:write".to_string()));
+    assert_eq!(
+        store.effective_scopes(org.id, user).await.unwrap(),
+        ["org:members:read"]
+    );
 
     // Several roles: the union of their scopes; replacing drops the old ones.
-    let both = roles(&store, org.id, &["staff", "viewer"]).await;
+    let both = roles(&store, org.id, &["admin", "member"]).await;
     store
         .set_member_roles(org.id, user, &ids(&both), Some(Uuid::new_v4()))
         .await
@@ -319,27 +329,27 @@ async fn member_roles_drive_effective_scopes_and_legacy_columns() {
     assert_eq!(
         scopes,
         [
-            "org:appointments:read",
-            "org:appointments:write",
+            "org:credentials:write",
             "org:members:read",
-            "org:patients:read"
+            "org:members:write",
+            "org:settings:write"
         ]
     );
     assert_eq!(
         names(&store.list_member_roles(org.id, user).await.unwrap()),
-        ["staff", "viewer"]
+        ["admin", "member"]
     );
 
     // Members list carries the role names and status.
     let listed = store.list_organization_members(org.id).await.unwrap();
     let me = listed.iter().find(|m| m.user_id == user).unwrap();
-    assert_eq!(me.roles, ["staff", "viewer"]);
+    assert_eq!(me.roles, ["admin", "member"]);
     assert_eq!(me.status, MemberStatus::Active);
 
     // Token claims read organization_members.roles: it follows, owner/admin first.
-    let admin_and_doctor = roles(&store, org.id, &["doctor", "admin"]).await;
+    let admin_and_member = roles(&store, org.id, &["member", "admin"]).await;
     store
-        .set_member_roles(org.id, user, &ids(&admin_and_doctor), None)
+        .set_member_roles(org.id, user, &ids(&admin_and_member), None)
         .await
         .unwrap();
     let (role_text, roles_json): (String, serde_json::Value) = sqlx::query_as(
@@ -351,26 +361,23 @@ async fn member_roles_drive_effective_scopes_and_legacy_columns() {
     .await
     .unwrap();
     assert_eq!(role_text, "admin");
-    assert_eq!(roles_json, serde_json::json!(["admin", "doctor"]));
-    // ...and the existing permission resolution (used by switch-org) sees the new roles.
+    assert_eq!(roles_json, serde_json::json!(["admin", "member"]));
+    // ...and the legacy permission resolution (used by switch-org) seeds nothing for them.
     let perms = storage
         .rbac()
         .resolve_org_permissions(user, org.id)
         .await
         .unwrap();
-    assert!(
-        perms.contains(&"clinic:members:read".to_string()),
-        "{perms:?}"
-    );
+    assert!(perms.is_empty(), "{perms:?}");
 
     // Rejected: empty set, non-member, global role id, unknown id. Nothing changes.
     let before = store.list_member_roles(org.id, user).await.unwrap().len();
-    let global_doctor: (Uuid,) =
-        sqlx::query_as("SELECT id FROM roles WHERE name = 'doctor' AND org_type IS NULL")
+    let global_admin: (Uuid,) =
+        sqlx::query_as("SELECT id FROM roles WHERE name = 'admin' AND org_type IS NULL")
             .fetch_one(&pool)
             .await
             .unwrap();
-    for bad in [vec![], vec![global_doctor.0], vec![Uuid::new_v4()]] {
+    for bad in [vec![], vec![global_admin.0], vec![Uuid::new_v4()]] {
         let err = store
             .set_member_roles(org.id, user, &bad, None)
             .await
@@ -378,7 +385,7 @@ async fn member_roles_drive_effective_scopes_and_legacy_columns() {
         assert!(matches!(err, treato_common::Error::Validation(_)), "{err}");
     }
     let err = store
-        .set_member_roles(org.id, Uuid::new_v4(), &ids(&doctor), None)
+        .set_member_roles(org.id, Uuid::new_v4(), &ids(&plain), None)
         .await
         .unwrap_err();
     assert!(matches!(err, treato_common::Error::Validation(_)), "{err}");
@@ -426,7 +433,7 @@ async fn member_roles_drive_effective_scopes_and_legacy_columns() {
             .await
             .unwrap()
             .len(),
-        10
+        5
     );
     // ...and demoting through update_member takes it away again.
     let mut m = store.get_member(org.id, owner_user).await.unwrap().unwrap();
@@ -446,8 +453,8 @@ async fn invitation_stores_only_a_hash_and_enforces_one_pending_per_invitee() {
     let Some(url) = test_url() else { return };
     let (storage, pool) = connect(&url).await;
     let store = storage.organizations();
-    let org = root(&store, OrganizationKind::Clinic).await;
-    let role_ids = ids(&roles(&store, org.id, &["doctor"]).await);
+    let org = root(&store, OrganizationKind::Organization).await;
+    let role_ids = ids(&roles(&store, org.id, &["member"]).await);
     let email = format!("invitee-{}@example.invalid", Uuid::new_v4());
 
     let new = invitation(org.id, &email, role_ids.clone(), Duration::days(7));
@@ -530,12 +537,12 @@ async fn two_concurrent_accepts_make_exactly_one_member() {
     let Some(url) = test_url() else { return };
     let (storage, pool) = connect(&url).await;
     let store = storage.organizations();
-    let org = root(&store, OrganizationKind::Clinic).await;
-    let doctor = roles(&store, org.id, &["doctor", "staff"]).await;
+    let org = root(&store, OrganizationKind::Organization).await;
+    let invited = roles(&store, org.id, &["admin", "member"]).await;
     let email = format!("race-{}@example.invalid", Uuid::new_v4());
     let (id, token) = created(
         &store,
-        &invitation(org.id, &email, ids(&doctor), Duration::days(1)),
+        &invitation(org.id, &email, ids(&invited), Duration::days(1)),
     )
     .await;
     let hash = store.invitation_token_hash(&token).await.unwrap();
@@ -575,12 +582,12 @@ async fn two_concurrent_accepts_make_exactly_one_member() {
     // The member and both roles landed with the acceptance, and the scopes follow.
     let m = store.get_member(org.id, user).await.unwrap().unwrap();
     assert_eq!(m.status, MemberStatus::Active);
-    assert_eq!(m.roles, ["doctor", "staff"]);
+    assert_eq!(m.roles, ["admin", "member"]);
     assert!(store
         .effective_scopes(org.id, user)
         .await
         .unwrap()
-        .contains(&"org:prescriptions:write".to_string()));
+        .contains(&"org:settings:write".to_string()));
     let n: (i64,) = sqlx::query_as(
         "SELECT COUNT(*) FROM organization_members WHERE organization_id = $1 AND user_id = $2",
     )
@@ -604,8 +611,8 @@ async fn accept_checks_identifier_expiry_and_suspension() {
     let Some(url) = test_url() else { return };
     let (storage, pool) = connect(&url).await;
     let store = storage.organizations();
-    let org = root(&store, OrganizationKind::Clinic).await;
-    let role_ids = ids(&roles(&store, org.id, &["viewer"]).await);
+    let org = root(&store, OrganizationKind::Organization).await;
+    let role_ids = ids(&roles(&store, org.id, &["member"]).await);
 
     // Wrong identifier: the invitation is not consumed.
     let email = format!("who-{}@example.invalid", Uuid::new_v4());
@@ -673,7 +680,7 @@ async fn accept_checks_identifier_expiry_and_suspension() {
     let m = store.get_member(org.id, user).await.unwrap().unwrap();
     assert_eq!(
         (m.status, m.roles),
-        (MemberStatus::Active, vec!["viewer".to_string()])
+        (MemberStatus::Active, vec!["member".to_string()])
     );
 
     // Expiry: a lapsed invitation reads as expired, cannot be accepted, and does not block a
@@ -738,8 +745,8 @@ async fn jit_domains_match_only_when_verified() {
     let Some(url) = test_url() else { return };
     let (storage, pool) = connect(&url).await;
     let store = storage.organizations();
-    let org = root(&store, OrganizationKind::Hospital).await;
-    let other = root(&store, OrganizationKind::Hospital).await;
+    let org = root(&store, OrganizationKind::Organization).await;
+    let other = root(&store, OrganizationKind::Organization).await;
     let tag = Uuid::new_v4().simple().to_string();
     let verified = format!("verified-{tag}.example.invalid");
     let unverified = format!("pending-{tag}.example.invalid");
@@ -852,15 +859,15 @@ async fn jit_domains_match_only_when_verified() {
     );
 
     // Roles: replaced as a set, template roles only.
-    let r = roles(&store, org.id, &["staff", "viewer"]).await;
+    let r = roles(&store, org.id, &["admin", "member"]).await;
     store.set_jit_roles(org.id, &ids(&r)).await.unwrap();
     assert_eq!(
         names(&store.jit_roles(org.id).await.unwrap()),
-        ["staff", "viewer"]
+        ["admin", "member"]
     );
-    let viewer = roles(&store, org.id, &["viewer"]).await;
-    store.set_jit_roles(org.id, &ids(&viewer)).await.unwrap();
-    assert_eq!(names(&store.jit_roles(org.id).await.unwrap()), ["viewer"]);
+    let plain = roles(&store, org.id, &["member"]).await;
+    store.set_jit_roles(org.id, &ids(&plain)).await.unwrap();
+    assert_eq!(names(&store.jit_roles(org.id).await.unwrap()), ["member"]);
     assert!(store
         .set_jit_roles(org.id, &[Uuid::new_v4()])
         .await
@@ -896,114 +903,101 @@ async fn effective_scopes_inherit_from_every_ancestor() {
     let Some(url) = test_url() else { return };
     let (storage, pool) = connect(&url).await;
     let store = storage.organizations();
-    let hospital = root(&store, OrganizationKind::Hospital).await;
-    let clinic = store
-        .create_child(hospital.id, &new_org(OrganizationKind::Clinic))
+    let top = root(&store, OrganizationKind::Organization).await;
+    let child = store
+        .create_child(top.id, &new_org(OrganizationKind::Department))
         .await
         .unwrap();
     let dept = store
-        .create_child(clinic.id, &new_org(OrganizationKind::Department))
+        .create_child(child.id, &new_org(OrganizationKind::Team))
         .await
         .unwrap();
-    let other_hospital = root(&store, OrganizationKind::Hospital).await;
+    let other_top = root(&store, OrganizationKind::Organization).await;
 
-    // Admin at the hospital: every scope, write scopes included, on all levels below it.
-    let boss = member(&store, hospital.id).await;
-    let admin = roles(&store, hospital.id, &["admin"]).await;
+    // Admin at the top: every admin scope, write scopes included, on all levels below it.
+    let boss = member(&store, top.id).await;
+    let admin = roles(&store, top.id, &["admin"]).await;
     store
-        .set_member_roles(hospital.id, boss, &ids(&admin), None)
+        .set_member_roles(top.id, boss, &ids(&admin), None)
         .await
         .unwrap();
-    for org in [hospital.id, clinic.id, dept.id] {
+    for org in [top.id, child.id, dept.id] {
         let scopes = store.effective_scopes(org, boss).await.unwrap();
-        assert_eq!(scopes.len(), 10, "admin scopes on {org}");
+        assert_eq!(scopes.len(), 4, "admin scopes on {org}");
         assert!(scopes.contains(&"org:members:write".to_string()));
         assert!(store.is_active_member_in_tree(org, boss).await.unwrap());
     }
     // ...and nothing on an unrelated tree.
     assert!(store
-        .effective_scopes(other_hospital.id, boss)
+        .effective_scopes(other_top.id, boss)
         .await
         .unwrap()
         .is_empty());
     assert!(!store
-        .is_active_member_in_tree(other_hospital.id, boss)
+        .is_active_member_in_tree(other_top.id, boss)
         .await
         .unwrap());
 
-    // The union of own and inherited: a viewer at the hospital who is a doctor at the clinic
-    // holds both sets at the clinic and the department, but only the viewer set above it.
-    let user = member(&store, hospital.id).await;
-    let viewer = roles(&store, hospital.id, &["viewer"]).await;
+    // The union of own and inherited: a member at the top who is an admin of the child holds
+    // both sets at the child and the department, but only the member set above it.
+    let user = member(&store, top.id).await;
+    let plain = roles(&store, top.id, &["member"]).await;
     store
-        .set_member_roles(hospital.id, user, &ids(&viewer), None)
+        .set_member_roles(top.id, user, &ids(&plain), None)
         .await
         .unwrap();
     store
-        .add_member(&OrganizationMember::new(
-            clinic.id,
-            user,
-            MemberRole::Member,
-        ))
+        .add_member(&OrganizationMember::new(child.id, user, MemberRole::Member))
         .await
         .unwrap();
-    let doctor = roles(&store, clinic.id, &["doctor"]).await;
+    let child_admin = roles(&store, child.id, &["admin"]).await;
     store
-        .set_member_roles(clinic.id, user, &ids(&doctor), None)
+        .set_member_roles(child.id, user, &ids(&child_admin), None)
         .await
         .unwrap();
-    let at_hospital = store.effective_scopes(hospital.id, user).await.unwrap();
+    let at_top = store.effective_scopes(top.id, user).await.unwrap();
+    assert_eq!(at_top, ["org:members:read"]);
+    let at_child = store.effective_scopes(child.id, user).await.unwrap();
     assert_eq!(
-        at_hospital,
+        at_child,
         [
-            "org:appointments:read",
+            "org:credentials:write",
             "org:members:read",
-            "org:patients:read"
+            "org:members:write",
+            "org:settings:write"
         ]
     );
-    let at_clinic = store.effective_scopes(clinic.id, user).await.unwrap();
-    assert_eq!(
-        at_clinic,
-        [
-            "org:appointments:read",
-            "org:appointments:write",
-            "org:members:read",
-            "org:patients:read",
-            "org:patients:write",
-            "org:prescriptions:write"
-        ]
-    );
-    // A department inherits the clinic's and the hospital's scopes without a membership.
+    // A department inherits the child's and the top's scopes without a membership.
     assert_eq!(
         store.effective_scopes(dept.id, user).await.unwrap(),
-        at_clinic
+        at_child
     );
 
     // A membership on a child grants nothing on its parent.
-    let clinic_only = Uuid::new_v4();
+    let child_only = Uuid::new_v4();
     store
         .add_member(&OrganizationMember::new(
-            clinic.id,
-            clinic_only,
+            child.id,
+            child_only,
             MemberRole::Admin,
         ))
         .await
         .unwrap();
     assert_eq!(
         store
-            .effective_scopes(clinic.id, clinic_only)
+            .effective_scopes(child.id, child_only)
             .await
             .unwrap()
             .len(),
-        10
+        4
     );
     assert!(store
-        .effective_scopes(hospital.id, clinic_only)
+        .effective_scopes(top.id, child_only)
         .await
         .unwrap()
         .is_empty());
     assert!(!store
-        .is_active_member_in_tree(hospital.id, clinic_only)
+        .is_active_member_in_tree(top.id, child_only)
         .await
         .unwrap());
 
@@ -1012,7 +1006,7 @@ async fn effective_scopes_inherit_from_every_ancestor() {
         "UPDATE organization_members SET status = 'suspended' \
          WHERE organization_id = $1 AND user_id = $2",
     )
-    .bind(hospital.id)
+    .bind(top.id)
     .bind(boss)
     .execute(&pool)
     .await
@@ -1024,7 +1018,7 @@ async fn effective_scopes_inherit_from_every_ancestor() {
         .is_empty());
     assert!(!store.is_active_member_in_tree(dept.id, boss).await.unwrap());
 
-    cleanup(&pool, &[hospital.id, clinic.id, dept.id, other_hospital.id]).await;
+    cleanup(&pool, &[top.id, child.id, dept.id, other_top.id]).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1032,24 +1026,20 @@ async fn user_tenants_lists_active_memberships_with_roles_and_inherited_scopes()
     let Some(url) = test_url() else { return };
     let (storage, pool) = connect(&url).await;
     let store = storage.organizations();
-    let hospital = root(&store, OrganizationKind::Hospital).await;
-    let clinic = store
-        .create_child(hospital.id, &new_org(OrganizationKind::Clinic))
+    let top = root(&store, OrganizationKind::Organization).await;
+    let child = store
+        .create_child(top.id, &new_org(OrganizationKind::Department))
         .await
         .unwrap();
-    let archived = root(&store, OrganizationKind::Company).await;
-    let user = member(&store, hospital.id).await;
-    let admin = roles(&store, hospital.id, &["admin", "doctor"]).await;
+    let archived = root(&store, OrganizationKind::Team).await;
+    let user = member(&store, top.id).await;
+    let admin = roles(&store, top.id, &["admin", "member"]).await;
     store
-        .set_member_roles(hospital.id, user, &ids(&admin), None)
+        .set_member_roles(top.id, user, &ids(&admin), None)
         .await
         .unwrap();
     store
-        .add_member(&OrganizationMember::new(
-            clinic.id,
-            user,
-            MemberRole::Member,
-        ))
+        .add_member(&OrganizationMember::new(child.id, user, MemberRole::Member))
         .await
         .unwrap();
     store
@@ -1066,7 +1056,7 @@ async fn user_tenants_lists_active_memberships_with_roles_and_inherited_scopes()
         .await
         .unwrap();
     // Make the join order deterministic.
-    for (org, hours) in [(hospital.id, 3), (clinic.id, 2), (archived.id, 1)] {
+    for (org, hours) in [(top.id, 3), (child.id, 2), (archived.id, 1)] {
         sqlx::query(
             "UPDATE organization_members SET joined_at = NOW() - make_interval(hours => $3) \
              WHERE organization_id = $1 AND user_id = $2",
@@ -1081,14 +1071,14 @@ async fn user_tenants_lists_active_memberships_with_roles_and_inherited_scopes()
 
     let (tenants, truncated) = store.user_tenants(user, 20).await.unwrap();
     assert!(!truncated);
-    // The archived organization is left out; hospital first (oldest membership).
+    // The archived organization is left out; the top first (oldest membership).
     assert_eq!(tenants.len(), 2);
-    assert_eq!(tenants[0].organization_id, hospital.id);
-    assert_eq!(tenants[0].kind, OrganizationKind::Hospital);
-    assert_eq!(tenants[0].slug, hospital.slug);
-    assert_eq!(tenants[0].roles, ["admin", "doctor"]);
-    // A membership with no roles still lists, with the scopes it inherits from the hospital.
-    assert_eq!(tenants[1].organization_id, clinic.id);
+    assert_eq!(tenants[0].organization_id, top.id);
+    assert_eq!(tenants[0].kind, OrganizationKind::Organization);
+    assert_eq!(tenants[0].slug, top.slug);
+    assert_eq!(tenants[0].roles, ["admin", "member"]);
+    // A membership with no roles still lists, with the scopes it inherits from the top.
+    assert_eq!(tenants[1].organization_id, child.id);
     assert!(tenants[1].roles.is_empty());
     // The scopes are exactly what effective_scopes answers for the same organization.
     for t in &tenants {
@@ -1100,18 +1090,18 @@ async fn user_tenants_lists_active_memberships_with_roles_and_inherited_scopes()
                 .unwrap()
         );
     }
-    assert_eq!(tenants[1].scopes.len(), 10);
+    assert_eq!(tenants[1].scopes.len(), 4);
 
     // The limit cuts the list and says so.
     let (first, truncated) = store.user_tenants(user, 1).await.unwrap();
     assert!(truncated);
     assert_eq!(first.len(), 1);
-    assert_eq!(first[0].organization_id, hospital.id);
+    assert_eq!(first[0].organization_id, top.id);
     // A user with nothing gets nothing.
     let (none, truncated) = store.user_tenants(Uuid::new_v4(), 20).await.unwrap();
     assert!(none.is_empty() && !truncated);
 
-    cleanup(&pool, &[hospital.id, clinic.id, archived.id]).await;
+    cleanup(&pool, &[top.id, child.id, archived.id]).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1119,7 +1109,7 @@ async fn join_via_jit_adds_a_member_once_with_the_jit_roles() {
     let Some(url) = test_url() else { return };
     let (storage, pool) = connect(&url).await;
     let store = storage.organizations();
-    let org = root(&store, OrganizationKind::Clinic).await;
+    let org = root(&store, OrganizationKind::Organization).await;
     let deny: Vec<String> = [
         "org:members:write",
         "org:settings:write",
@@ -1128,9 +1118,9 @@ async fn join_via_jit_adds_a_member_once_with_the_jit_roles() {
     .iter()
     .map(|s| s.to_string())
     .collect();
-    // viewer is configured; admin sneaks in through the database and must not be granted.
-    let viewer = roles(&store, org.id, &["viewer"]).await;
-    store.set_jit_roles(org.id, &ids(&viewer)).await.unwrap();
+    // member is configured; admin sneaks in through the database and must not be granted.
+    let plain = roles(&store, org.id, &["member"]).await;
+    store.set_jit_roles(org.id, &ids(&plain)).await.unwrap();
     let admin = roles(&store, org.id, &["admin"]).await;
     sqlx::query("INSERT INTO organization_jit_roles (organization_id, role_id) VALUES ($1, $2)")
         .bind(org.id)
@@ -1145,17 +1135,13 @@ async fn join_via_jit_adds_a_member_once_with_the_jit_roles() {
         .await
         .unwrap()
         .expect("joined");
-    assert_eq!(granted, ["viewer"]);
+    assert_eq!(granted, ["member"]);
     let m = store.get_member(org.id, user).await.unwrap().unwrap();
     assert_eq!(m.status, MemberStatus::Active);
-    assert_eq!(m.roles, ["viewer"]);
+    assert_eq!(m.roles, ["member"]);
     assert_eq!(
         store.effective_scopes(org.id, user).await.unwrap(),
-        [
-            "org:appointments:read",
-            "org:members:read",
-            "org:patients:read"
-        ]
+        ["org:members:read"]
     );
     // Second time: already a member, nothing changes.
     assert_eq!(store.join_via_jit(org.id, user, &deny).await.unwrap(), None);

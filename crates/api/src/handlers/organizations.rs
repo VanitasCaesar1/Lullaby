@@ -7,9 +7,10 @@
 //! - manage routes need `org:members:write` or `org:settings:write` on the target
 //!   organization, or a global admin account;
 //! - read routes (`tree`, `scopes`, `members`) need an active membership of the organization
-//!   or of one of its ancestors (a hospital's members can read its clinics), or a global admin;
-//! - scopes are inherited downwards: whatever a role grants on a hospital, write scopes
-//!   included, it grants on every clinic and department below it (`effective_scopes`);
+//!   or of one of its ancestors (an organization's members can read its departments), or a
+//!   global admin;
+//! - scopes are inherited downwards: whatever a role grants on an organization, write scopes
+//!   included, it grants on every department and team below it (`effective_scopes`);
 //! - `POST /organizations/invitations/:token/accept` needs only a signed-in user whose
 //!   verified email or phone is the one invited.
 //!
@@ -2196,8 +2197,8 @@ mod unit_tests {
     #[test]
     fn identifiers_are_normalized() {
         assert_eq!(
-            normalize_identifier(InviteeKind::Email, "  Dr.Rao@Clinic.IN "),
-            Some("dr.rao@clinic.in".to_string())
+            normalize_identifier(InviteeKind::Email, "  Asha.Rao@Acme.IN "),
+            Some("asha.rao@acme.in".to_string())
         );
         for bad in ["", "a@b", "@x.com", "a b@x.com", "a@@x.com"] {
             assert_eq!(normalize_identifier(InviteeKind::Email, bad), None, "{bad}");
@@ -2213,11 +2214,11 @@ mod unit_tests {
 
     #[test]
     fn slugs_and_domains_are_checked() {
-        assert!(valid_slug("city-hospital-2"));
+        assert!(valid_slug("acme-labs-2"));
         for bad in ["ab", "Has-Caps", "-lead", "trail-", "under_score"] {
             assert!(!valid_slug(bad), "{bad}");
         }
-        assert!(valid_email_domain("clinic.example.in"));
+        assert!(valid_email_domain("acme.example.in"));
         for bad in ["localhost", "-x.com", "a..com", "UPPER.com", "x.com/"] {
             assert!(!valid_email_domain(bad), "{bad}");
         }
@@ -2409,11 +2410,11 @@ mod tests {
         let mut f = Fixture::new().await;
         let org = f.org_id;
         let staff = f.user(true, None).await;
-        f.member_with(&staff, &["staff"]).await;
+        f.member_with(&staff, &["member"]).await;
         let outsider = f.user(true, None).await;
-        let invite = json!({"identifier": "new.person@example.invalid", "kind": "email", "roles": ["viewer"]});
+        let invite = json!({"identifier": "new.person@example.invalid", "kind": "email", "roles": ["member"]});
 
-        // A member with only appointment/patient scopes cannot manage anything.
+        // A member who can only read the member list cannot manage anything.
         for (method, uri, body) in [
             (
                 Method::POST,
@@ -2428,7 +2429,7 @@ mod tests {
             (
                 Method::POST,
                 format!("/organizations/{org}/children"),
-                Some(json!({"name": "Ward", "slug": "ward-x1"})),
+                Some(json!({"name": "Team", "slug": "team-x1"})),
             ),
             (
                 Method::PUT,
@@ -2539,7 +2540,7 @@ mod tests {
             .iter()
             .find(|m| m["user_id"] == json!(staff.user.id))
             .unwrap();
-        assert_eq!(me["roles"], json!(["staff"]));
+        assert_eq!(me["roles"], json!(["member"]));
         assert_eq!(me["status"], "active");
         for field in ["id", "user_id", "role", "joined_at", "has_sso_identity"] {
             assert!(me.get(field).is_some(), "{field}");
@@ -2573,10 +2574,10 @@ mod tests {
         // Validation and the happy create.
         let uri = format!("/organizations/{org}/invitations");
         for bad in [
-            json!({"identifier": "not-an-email", "kind": "email", "roles": ["viewer"]}),
+            json!({"identifier": "not-an-email", "kind": "email", "roles": ["member"]}),
             json!({"identifier": "x@example.invalid", "kind": "email", "roles": []}),
             json!({"identifier": "x@example.invalid", "kind": "email", "roles": ["no-such-role"]}),
-            json!({"identifier": "12345", "kind": "phone", "roles": ["viewer"]}),
+            json!({"identifier": "12345", "kind": "phone", "roles": ["member"]}),
         ] {
             let res = f
                 .call(Method::POST, &uri, &f.owner, Some(bad.clone()))
@@ -2584,7 +2585,7 @@ mod tests {
             assert_eq!(res.status, StatusCode::BAD_REQUEST, "{bad}: {}", res.text());
         }
         let res = f
-            .call(Method::POST, &uri, &f.owner, Some(json!({"identifier": invitee.user.email.to_uppercase(), "kind": "email", "roles": ["doctor", "staff"]})))
+            .call(Method::POST, &uri, &f.owner, Some(json!({"identifier": invitee.user.email.to_uppercase(), "kind": "email", "roles": ["admin", "member"]})))
             .await;
         assert_eq!(res.status, StatusCode::CREATED, "{}", res.text());
         assert!(res
@@ -2597,7 +2598,7 @@ mod tests {
         assert_eq!(token.len(), 64);
         assert_eq!(created["status"], "pending");
         assert_eq!(created["identifier"], json!(invitee.user.email));
-        assert_eq!(created["roles"], json!(["doctor", "staff"]));
+        assert_eq!(created["roles"], json!(["admin", "member"]));
         let invitation_id = created["id"].as_str().unwrap().to_string();
 
         // The token is shown once: listing never carries it.
@@ -2614,7 +2615,7 @@ mod tests {
                 &uri,
                 &f.owner,
                 Some(
-                    json!({"identifier": invitee.user.email, "kind": "email", "roles": ["viewer"]}),
+                    json!({"identifier": invitee.user.email, "kind": "email", "roles": ["member"]}),
                 ),
             )
             .await;
@@ -2630,7 +2631,7 @@ mod tests {
                 Method::POST,
                 &uri,
                 &f.owner,
-                Some(json!({"identifier": invited_email, "kind": "email", "roles": ["viewer"]})),
+                Some(json!({"identifier": invited_email, "kind": "email", "roles": ["member"]})),
             )
             .await;
         let unverified_token = res.json()["token"].as_str().unwrap().to_string();
@@ -2678,12 +2679,12 @@ mod tests {
             .iter()
             .map(|r| r["name"].as_str().unwrap())
             .collect();
-        assert_eq!(accepted, ["doctor", "staff"]);
+        assert_eq!(accepted, ["admin", "member"]);
         assert!(store
             .effective_scopes(org, invitee.user.id)
             .await
             .unwrap()
-            .contains(&"org:prescriptions:write".to_string()));
+            .contains(&"org:settings:write".to_string()));
         let res = f.call(Method::POST, &accept, &invitee, None).await;
         assert_eq!(res.status, StatusCode::NOT_FOUND);
         // Revoking a spent invitation: nothing pending.
@@ -2701,7 +2702,7 @@ mod tests {
         let phone = unique_phone();
         let phone_user = f.user(true, Some((phone.clone(), true))).await;
         let res = f
-            .call(Method::POST, &uri, &f.owner, Some(json!({"identifier": format!("{} {}", &phone[..3], &phone[3..]), "kind": "phone", "roles": ["viewer"]})))
+            .call(Method::POST, &uri, &f.owner, Some(json!({"identifier": format!("{} {}", &phone[..3], &phone[3..]), "kind": "phone", "roles": ["member"]})))
             .await;
         assert_eq!(res.status, StatusCode::CREATED, "{}", res.text());
         let phone_token = res.json()["token"].as_str().unwrap().to_string();
@@ -2721,7 +2722,7 @@ mod tests {
 
         // Revoke a pending one: gone for good.
         let res = f
-            .call(Method::POST, &uri, &f.owner, Some(json!({"identifier": "revoked.person@example.invalid", "kind": "email", "roles": ["viewer"]})))
+            .call(Method::POST, &uri, &f.owner, Some(json!({"identifier": "revoked.person@example.invalid", "kind": "email", "roles": ["member"]})))
             .await;
         let revoked = res.json();
         let res = f
@@ -2770,44 +2771,65 @@ mod tests {
         }
         let mut f = Fixture::new().await;
         let org = f.org_id;
-        // The advertiser "owner" template role carries members read/write, settings and billing
-        // but none of the clinical scopes: a manager that cannot hand out clinical roles.
+        // An admin manages members but holds no billing scope. A template role of the test's own
+        // carries billing: the admin can neither give it nor take it away.
         let store = f.state.storage.organizations();
-        let advertiser = store
-            .list_template_roles(Some("advertiser_org"))
+        let biller = format!("biller_{}", Uuid::new_v4().simple());
+        let pool = sqlx::PgPool::connect(&test_database_url().unwrap())
             .await
             .unwrap();
-        let role_id = |name: &str| advertiser.iter().find(|r| r.name == name).unwrap().id;
+        sqlx::query(
+            "INSERT INTO roles (name, display_name, description, org_type, is_default, is_system) \
+             VALUES ($1, $1, 'Test template role', 'organization', FALSE, FALSE)",
+        )
+        .bind(&biller)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO organization_role_scopes (org_role_id, scope_id) \
+             SELECT r.id, s.id FROM roles r JOIN organization_scopes s \
+               ON s.name IN ('org:billing:write', 'org:members:read') \
+             WHERE r.name = $1 AND r.org_type = 'organization'",
+        )
+        .bind(&biller)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let role_id = |name: String| {
+            let store = &store;
+            async move { store.resolve_role_names(org, &[name]).await.unwrap()[0].id }
+        };
+        let biller_id = role_id(biller.clone()).await;
         let manager = f.user(true, None).await;
         let target = f.user(true, None).await;
-        f.member_with(&manager, &[]).await;
-        f.member_with(&target, &["viewer"]).await;
-        // Straight in the store: no route hands out an owner template role any more.
+        f.member_with(&manager, &["admin"]).await;
+        f.member_with(&target, &[]).await;
         store
-            .set_member_roles(org, manager.user.id, &[role_id("owner")], None)
+            .set_member_roles(org, target.user.id, &[biller_id], None)
             .await
             .unwrap();
         let target_uri = format!("/organizations/{org}/members/{}/roles", target.user.id);
 
-        // The target holds viewer (patients and appointments read), which the manager lacks:
-        // the manager cannot take that role away.
+        // The target holds billing, which the manager lacks: the manager cannot take that role
+        // away.
         let res = f
             .call(
                 Method::PUT,
                 &target_uri,
                 &manager,
-                Some(json!({"role_ids": [role_id("billing_admin")]})),
+                Some(json!({"role_names": ["member"]})),
             )
             .await;
         assert_eq!(res.status, StatusCode::FORBIDDEN, "{}", res.text());
-        // Once the owner has moved the target to analyst (members read), the manager can assign
-        // billing_admin (billing, members read): both within the manager's own scopes.
+        // Once the owner has moved the target to member, the manager can give member (members
+        // read): within the manager's own scopes.
         let res = f
             .call(
                 Method::PUT,
                 &target_uri,
                 &f.owner,
-                Some(json!({"role_ids": [role_id("analyst")]})),
+                Some(json!({"role_names": ["member"]})),
             )
             .await;
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
@@ -2816,7 +2838,7 @@ mod tests {
                 Method::PUT,
                 &target_uri,
                 &manager,
-                Some(json!({"role_ids": [role_id("billing_admin")]})),
+                Some(json!({"role_ids": [role_id("member".to_string()).await]})),
             )
             .await;
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
@@ -2831,17 +2853,12 @@ mod tests {
             )
             .await;
         assert_eq!(res.status, StatusCode::FORBIDDEN, "{}", res.text());
-        let viewer_id = store
-            .resolve_role_names(org, &["viewer".to_string()])
-            .await
-            .unwrap()[0]
-            .id;
         let res = f
             .call(
                 Method::PUT,
                 &target_uri,
                 &manager,
-                Some(json!({"role_ids": [viewer_id]})),
+                Some(json!({"role_ids": [biller_id]})),
             )
             .await;
         assert_eq!(res.status, StatusCode::FORBIDDEN);
@@ -2851,7 +2868,7 @@ mod tests {
                 &format!("/organizations/{org}/invitations"),
                 &manager,
                 Some(
-                    json!({"identifier": "p@example.invalid", "kind": "email", "roles": ["admin"]}),
+                    json!({"identifier": "p@example.invalid", "kind": "email", "roles": [biller]}),
                 ),
             )
             .await;
@@ -2862,7 +2879,7 @@ mod tests {
                 Method::PUT,
                 &format!("/organizations/{org}/members/{}/roles", f.owner.user.id),
                 &manager,
-                Some(json!({"role_ids": [role_id("analyst")]})),
+                Some(json!({"role_names": ["member"]})),
             )
             .await;
         assert_eq!(res.status, StatusCode::FORBIDDEN);
@@ -2874,7 +2891,7 @@ mod tests {
                 Method::PUT,
                 &own,
                 &f.owner,
-                Some(json!({"role_names": ["doctor"]})),
+                Some(json!({"role_names": ["member"]})),
             )
             .await;
         assert_eq!(res.status, StatusCode::CONFLICT, "{}", res.text());
@@ -2883,7 +2900,7 @@ mod tests {
                 Method::PUT,
                 &format!("/organizations/{org}/members/{}/roles", Uuid::new_v4()),
                 &f.owner,
-                Some(json!({"role_names": ["doctor"]})),
+                Some(json!({"role_names": ["member"]})),
             )
             .await;
         assert_eq!(res.status, StatusCode::NOT_FOUND);
@@ -2908,9 +2925,7 @@ mod tests {
                 Method::PUT,
                 &jit,
                 &f.owner,
-                Some(
-                    json!({"email_domains": ["clinic-x.example.invalid"], "role_names": ["admin"]}),
-                ),
+                Some(json!({"email_domains": ["acme-x.example.invalid"], "role_names": ["admin"]})),
             )
             .await;
         assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
@@ -2919,7 +2934,7 @@ mod tests {
                 Method::PUT,
                 &jit,
                 &f.owner,
-                Some(json!({"email_domains": ["gmail.com"], "role_names": ["viewer"]})),
+                Some(json!({"email_domains": ["gmail.com"], "role_names": ["member"]})),
             )
             .await;
         assert_eq!(res.status, StatusCode::BAD_REQUEST);
@@ -2929,7 +2944,7 @@ mod tests {
                 Method::PUT,
                 &jit,
                 &f.owner,
-                Some(json!({"email_domains": [domain.to_uppercase()], "role_names": ["viewer"]})),
+                Some(json!({"email_domains": [domain.to_uppercase()], "role_names": ["member"]})),
             )
             .await;
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
@@ -2938,7 +2953,7 @@ mod tests {
             body["email_domains"],
             json!([{"domain": domain, "verified": false}])
         );
-        assert_eq!(body["roles"][0]["name"], "viewer");
+        assert_eq!(body["roles"][0]["name"], "member");
         let res = f.call(Method::GET, &jit, &f.owner, None).await;
         assert_eq!(res.json(), body);
         let log = f
@@ -2956,6 +2971,10 @@ mod tests {
             .any(|l| l.action == AuditAction::OrganizationMemberRolesChanged));
 
         f.cleanup().await;
+        let _ = sqlx::query("DELETE FROM roles WHERE name = $1 AND org_type = 'organization'")
+            .bind(&biller)
+            .execute(&pool)
+            .await;
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -2967,13 +2986,13 @@ mod tests {
         let mut f = Fixture::new().await;
         let org = f.org_id;
         let uri = format!("/organizations/{org}/children");
-        let slug = format!("ward-{}", Uuid::new_v4().simple());
+        let slug = format!("team-{}", Uuid::new_v4().simple());
 
         for bad in [
             json!({"name": "", "slug": slug}),
-            json!({"name": "Ward", "slug": "Bad Slug"}),
-            json!({"name": "Ward", "slug": slug, "custom_data": [1, 2]}),
-            json!({"name": "Ward", "slug": slug, "kind": "spaceship"}),
+            json!({"name": "Team", "slug": "Bad Slug"}),
+            json!({"name": "Team", "slug": slug, "custom_data": [1, 2]}),
+            json!({"name": "Team", "slug": slug, "kind": "spaceship"}),
         ] {
             let res = f
                 .call(Method::POST, &uri, &f.owner, Some(bad.clone()))
@@ -3009,19 +3028,18 @@ mod tests {
                 .await
                 .unwrap()
                 .len(),
-            // The owner template's nine scopes and `org:credentials:write` (migration 080).
-            10
+            // The owner template's five scopes (migration 118).
+            5
         );
-        assert!(
-            f.state
-                .storage
-                .rbac()
-                .resolve_org_permissions(f.owner.user.id, child_id)
-                .await
-                .unwrap()
-                .len()
-                > 1
-        );
+        let (role, roles): (String, serde_json::Value) = sqlx::query_as(
+            "SELECT role, roles FROM organization_members WHERE organization_id = $1 AND user_id = $2",
+        )
+        .bind(child_id)
+        .bind(f.owner.user.id)
+        .fetch_one(&sqlx::PgPool::connect(&test_database_url().unwrap()).await.unwrap())
+        .await
+        .unwrap();
+        assert_eq!((role.as_str(), roles), ("owner", json!(["owner"])));
         // Scopes inherit downwards: an admin of the parent manages the child too; someone
         // outside the tree does not.
         let colleague = f.user(true, None).await;
@@ -3100,7 +3118,7 @@ mod tests {
             .call(Method::GET, "/organization-scopes", &colleague, None)
             .await;
         assert_eq!(res.status, StatusCode::OK);
-        assert!(res.json().as_array().unwrap().len() >= 9);
+        assert!(res.json().as_array().unwrap().len() >= 5);
         let res = f
             .call(
                 Method::GET,
@@ -3111,17 +3129,14 @@ mod tests {
             .await;
         assert_eq!(res.status, StatusCode::OK);
         let body = res.json();
-        assert_eq!(body["my_scopes"].as_array().unwrap().len(), 10);
-        let doctor = body["roles"]
+        assert_eq!(body["my_scopes"].as_array().unwrap().len(), 5);
+        let member = body["roles"]
             .as_array()
             .unwrap()
             .iter()
-            .find(|r| r["name"] == "doctor")
+            .find(|r| r["name"] == "member")
             .unwrap();
-        assert!(doctor["scopes"]
-            .as_array()
-            .unwrap()
-            .contains(&json!("org:prescriptions:write")));
+        assert_eq!(member["scopes"], json!(["org:members:read"]));
         let log = f
             .state
             .storage
@@ -3147,7 +3162,7 @@ mod tests {
         }
         let mut f = Fixture::new().await;
         let staff = f.user(true, None).await;
-        f.member_with(&staff, &["staff"]).await; // PUT .../members/:user/roles
+        f.member_with(&staff, &["member"]).await; // PUT .../members/:user/roles
         assert_eq!(
             crate::test_support::audit_organizations(
                 &f.state,
@@ -3172,7 +3187,7 @@ mod tests {
                 Method::POST,
                 &format!("/organizations/{}/invitations", f.org_id),
                 &f.owner,
-                Some(json!({"identifier": "scope.person@example.invalid", "kind": "email", "roles": ["viewer"]})),
+                Some(json!({"identifier": "scope.person@example.invalid", "kind": "email", "roles": ["member"]})),
             )
             .await;
         assert_eq!(res.status, StatusCode::CREATED, "{}", res.text());
@@ -3200,7 +3215,7 @@ mod tests {
                 Method::POST,
                 &format!("/organizations/{}/children", f.org_id),
                 &f.owner,
-                Some(json!({"name": "Ward", "slug": format!("ward-{}", Uuid::new_v4().simple())})),
+                Some(json!({"name": "Team", "slug": format!("team-{}", Uuid::new_v4().simple())})),
             )
             .await;
         assert_eq!(res.status, StatusCode::CREATED, "{}", res.text());
@@ -3231,7 +3246,7 @@ mod tests {
                 Method::PUT,
                 &format!("/organizations/{}/jit", f.org_id),
                 &f.owner,
-                Some(json!({"email_domains": [domain], "role_names": ["viewer"]})),
+                Some(json!({"email_domains": [domain], "role_names": ["member"]})),
             )
             .await;
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
@@ -3276,7 +3291,7 @@ mod tests {
     }
 
     fn invite_body(email: &str) -> Value {
-        json!({"identifier": email, "kind": "email", "roles": ["viewer"]})
+        json!({"identifier": email, "kind": "email", "roles": ["member"]})
     }
 
     #[test]
@@ -3421,7 +3436,7 @@ mod tests {
         assert_eq!(res.json()["delivery"], "failed");
         assert_eq!(stub.received.lock().unwrap().len(), 1);
 
-        let phone = json!({"identifier": unique_phone(), "kind": "phone", "roles": ["viewer"]});
+        let phone = json!({"identifier": unique_phone(), "kind": "phone", "roles": ["member"]});
         let res = f.call(Method::POST, &uri, &f.owner, Some(phone)).await;
         assert_eq!(res.status, StatusCode::CREATED, "{}", res.text());
         assert_eq!(res.json()["delivery"], "failed");
@@ -3471,31 +3486,31 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn hospital_members_read_and_manage_child_organizations() {
+    async fn parent_members_read_and_manage_child_organizations() {
         // DB-backed.
         if test_database_url().is_none() {
             return;
         }
         let mut f = Fixture::new().await;
-        let hospital = f.org_id;
-        // A clinic below the owner's organization, created through the API.
+        let parent = f.org_id;
+        // A department below the owner's organization, created through the API.
         let res = f
             .call(
                 Method::POST,
-                &format!("/organizations/{hospital}/children"),
+                &format!("/organizations/{parent}/children"),
                 &f.owner,
-                Some(json!({"name": "Child clinic", "slug": format!("child-{}", Uuid::new_v4().simple())})),
+                Some(json!({"name": "Child department", "slug": format!("child-{}", Uuid::new_v4().simple())})),
             )
             .await;
         assert_eq!(res.status, StatusCode::CREATED, "{}", res.text());
-        let clinic: Uuid = res.json()["id"].as_str().unwrap().parse().unwrap();
-        f.orgs.push(clinic);
+        let child: Uuid = res.json()["id"].as_str().unwrap().parse().unwrap();
+        f.orgs.push(child);
 
-        // The hospital owner is not a member of the clinic, yet reads and manages it.
+        // The parent's owner is not a member of the child, yet reads and manages it.
         let res = f
             .call(
                 Method::GET,
-                &format!("/organizations/{clinic}/tree"),
+                &format!("/organizations/{child}/tree"),
                 &f.owner,
                 None,
             )
@@ -3504,18 +3519,19 @@ mod tests {
         let res = f
             .call(
                 Method::POST,
-                &format!("/organizations/{clinic}/invitations"),
+                &format!("/organizations/{child}/invitations"),
                 &f.owner,
                 Some(invite_body("inherits@example.invalid")),
             )
             .await;
         assert_eq!(res.status, StatusCode::CREATED, "{}", res.text());
 
-        // A hospital viewer reads the clinic but cannot manage it; an outsider does neither.
+        // A plain member of the parent reads the child but cannot manage it; an outsider does
+        // neither.
         let viewer = f.user(true, None).await;
-        f.member_with(&viewer, &["viewer"]).await;
+        f.member_with(&viewer, &["member"]).await;
         let outsider = f.user(true, None).await;
-        let tree = format!("/organizations/{clinic}/tree");
+        let tree = format!("/organizations/{child}/tree");
         assert_eq!(
             f.call(Method::GET, &tree, &viewer, None).await.status,
             StatusCode::OK
@@ -3527,7 +3543,7 @@ mod tests {
         assert_eq!(
             f.call(
                 Method::GET,
-                &format!("/organizations/{clinic}/invitations"),
+                &format!("/organizations/{child}/invitations"),
                 &viewer,
                 None
             )
@@ -3618,7 +3634,7 @@ mod tests {
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
         let body: Value = res.json();
         assert_eq!(body["is_mfa_required"], false);
-        assert_eq!(body["kind"], "clinic");
+        assert_eq!(body["kind"], "organization");
         assert!(body["parent_id"].is_null(), "{body}");
 
         f.state
@@ -3649,7 +3665,7 @@ mod tests {
         let roles = state.storage.custom_roles();
         let scopes = vec![
             "org:billing:write".to_string(),
-            "org:patients:read".to_string(),
+            "org:members:read".to_string(),
         ];
         let role = roles
             .create(&NewCustomRole {
@@ -3670,13 +3686,13 @@ mod tests {
         let ids = [role.id];
         // Holding only one of the two scopes is refused, in both directions of use.
         let err =
-            ensure_can_grant_custom(&state, &holds(&["org:patients:read"], false), org.id, &ids)
+            ensure_can_grant_custom(&state, &holds(&["org:members:read"], false), org.id, &ids)
                 .await
                 .unwrap_err();
         assert_eq!(err.status(), StatusCode::FORBIDDEN);
         assert_eq!(err.code(), "cannot_grant_unheld_scope");
         // Holding both is enough; so is console power; no custom role needs nothing.
-        let both = holds(&["org:patients:read", "org:billing:write"], false);
+        let both = holds(&["org:members:read", "org:billing:write"], false);
         ensure_can_grant_custom(&state, &both, org.id, &ids)
             .await
             .unwrap();

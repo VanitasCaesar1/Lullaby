@@ -1,6 +1,6 @@
 //! Where a second factor or a phone came from (enterprise SSO design §A.9, migration 067).
 //!
-//! An organization's IdP, or the hospital's mailbox, must not be able to create a factor that
+//! An organization's IdP, or the organization's mailbox, must not be able to create a factor that
 //! later passes for the person's own. The records here say how each factor got onto the account;
 //! `treato_api::handlers::factor_anchor::is_anchored` reads them.
 

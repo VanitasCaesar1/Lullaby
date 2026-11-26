@@ -46,7 +46,7 @@ async fn env() -> Option<Env> {
         .unwrap();
     let mapped = storage
         .scim()
-        .insert_group_in(&mut tx, dir.id, "Doctors", Some("g-mapped"), &json!({}))
+        .insert_group_in(&mut tx, dir.id, "Engineers", Some("g-mapped"), &json!({}))
         .await
         .unwrap();
     let unmapped = storage
@@ -54,11 +54,12 @@ async fn env() -> Option<Env> {
         .insert_group_in(&mut tx, dir.id, "Others", Some("g-unmapped"), &json!({}))
         .await
         .unwrap();
-    let role: Uuid =
-        sqlx::query_scalar("SELECT id FROM roles WHERE name = 'viewer' AND org_type = 'clinic'")
-            .fetch_one(&raw)
-            .await
-            .unwrap();
+    let role: Uuid = sqlx::query_scalar(
+        "SELECT id FROM roles WHERE name = 'member' AND org_type = 'organization'",
+    )
+    .fetch_one(&raw)
+    .await
+    .unwrap();
     storage
         .scim()
         .upsert_mapping_in(&mut tx, org.id, "g-mapped", role, false, None)

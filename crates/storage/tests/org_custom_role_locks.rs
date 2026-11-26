@@ -66,10 +66,10 @@ async fn role(c: &Ctx, org: Uuid, slug: &str, scopes: &[&str]) -> CustomRole {
         .unwrap()
 }
 
-async fn staff(c: &Ctx, org: Uuid) -> Uuid {
+async fn plain_member(c: &Ctx, org: Uuid) -> Uuid {
     c.storage
         .organizations()
-        .resolve_role_names(org, &["staff".to_string()])
+        .resolve_role_names(org, &["member".to_string()])
         .await
         .unwrap()[0]
         .id
@@ -156,11 +156,11 @@ async fn an_assignment_decided_before_an_edit_commits_does_not_give_the_administ
         .add_member(&OrganizationMember::new(o.id, user, MemberRole::Member))
         .await
         .unwrap();
-    let r = role(&c, o.id, "raced-assign", &["org:patients:read"]).await;
+    let r = role(&c, o.id, "raced-assign", &["org:members:read"]).await;
     let (tx, pid) = edit_in_flight(&c, o.id, r.id).await;
     // The assigner read the role as not administrative, so asked no authority and no proof.
     let storage = c.storage.clone();
-    let template = staff(&c, o.id).await;
+    let template = plain_member(&c, o.id).await;
     let assign = tokio::spawn(async move {
         storage
             .organizations()
@@ -182,7 +182,7 @@ async fn an_accept_decided_before_an_edit_commits_skips_the_role_that_became_adm
     let Some(c) = ctx().await else { return };
     let o = org(&c).await;
     let orgs = c.storage.organizations();
-    let r = role(&c, o.id, "raced-accept", &["org:patients:read"]).await;
+    let r = role(&c, o.id, "raced-accept", &["org:members:read"]).await;
     let email = format!("{}@example.invalid", Uuid::new_v4().simple());
     let created = match orgs
         .create_invitation_with_custom(
@@ -191,7 +191,7 @@ async fn an_accept_decided_before_an_edit_commits_skips_the_role_that_became_adm
                 inviter_id: Uuid::new_v4(),
                 identifier: email.clone(),
                 kind: InviteeKind::Email,
-                role_ids: vec![staff(&c, o.id).await],
+                role_ids: vec![plain_member(&c, o.id).await],
                 ttl: Duration::days(7),
                 invitee_user_id: None,
             },

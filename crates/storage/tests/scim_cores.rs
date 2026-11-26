@@ -411,7 +411,7 @@ async fn ending_an_organizations_sessions_takes_bound_and_signed_in_ones_only() 
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_reach_facts_read_the_four_things_the_account_rule_needs() {
+async fn the_reach_facts_read_the_three_things_the_account_rule_needs() {
     let Some(env) = env().await else { return };
     let (org, other) = (org(&env).await, org(&env).await);
     let person = account(&env).await;
@@ -421,10 +421,9 @@ async fn the_reach_facts_read_the_four_things_the_account_rule_needs() {
         (
             facts.managed_by_this_org,
             facts.other_active_seat,
-            facts.has_phone,
-            facts.health_app_consent
+            facts.has_phone
         ),
-        (false, false, false, false)
+        (false, false, false)
     );
 
     // Managed by this organization.
@@ -511,27 +510,6 @@ async fn the_reach_facts_read_the_four_things_the_account_rule_needs() {
             .has_phone
     );
 
-    // A Health-app consent (active, not withdrawn).
-    sqlx::query("INSERT INTO consents (id, user_id, purpose, granted_at, channel) VALUES ($1, $2, 'account', NOW(), 'health_app')")
-        .bind(Uuid::new_v4()).bind(person.id).execute(&env.raw).await.unwrap();
-    assert!(
-        scim.account_reach(org.id, person.id)
-            .await
-            .unwrap()
-            .health_app_consent
-    );
-    sqlx::query("UPDATE consents SET withdrawn_at = NOW() WHERE user_id = $1")
-        .bind(person.id)
-        .execute(&env.raw)
-        .await
-        .unwrap();
-    assert!(
-        !scim
-            .account_reach(org.id, person.id)
-            .await
-            .unwrap()
-            .health_app_consent
-    );
     for o in [&org, &other] {
         let _ = env.storage.organizations().delete_organization(o.id).await;
     }

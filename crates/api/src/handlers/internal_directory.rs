@@ -8,7 +8,8 @@
 //!   when the organization (by `id`, or by `slug` when no `id` is sent) already exists with that
 //!   name and parent; `409` when it exists with another name or parent, or the slug belongs to
 //!   another organization. `parent_id` puts it under an existing active organization:
-//!   `404 parent_not_found`, `409 parent_not_active`; a `company` takes no parent. The caller's
+//!   `404 parent_not_found`, `409 parent_not_active`. `kind` is `organization`, `department` or
+//!   `team`. The caller's
 //!   `id` lets it keep its own key for the organization. The organization has no owner user
 //!   (`owner_id` nil); memberships follow through the next route.
 //! - `PUT /internal/organizations/:id/members/:user_id` `{role: owner|admin|member,
@@ -237,11 +238,6 @@ pub async fn create_organization(
         if parent_id.is_nil() || Some(parent_id) == req.id {
             return Err(DirectoryError::InvalidRequest(
                 "parent_id must be another organization",
-            ));
-        }
-        if kind == OrganizationKind::Company {
-            return Err(DirectoryError::InvalidRequest(
-                "a company has no parent organization",
             ));
         }
     }
@@ -838,6 +834,41 @@ mod tests {
         name
     }
 
+    /// A template role of the test's own (`roles.org_type = 'organization'`, no scopes), for a
+    /// test that needs more roles than owner, admin and member. [`drop_template_roles`] removes
+    /// it.
+    async fn template_role(prefix: &str) -> String {
+        let name = format!("{prefix}_{}", Uuid::new_v4().simple());
+        let pool = test_pool().await;
+        sqlx::query(
+            "INSERT INTO roles (name, display_name, description, org_type, is_default, is_system) \
+             VALUES ($1, $1, 'Test template role', 'organization', FALSE, FALSE)",
+        )
+        .bind(&name)
+        .execute(&pool)
+        .await
+        .unwrap();
+        name
+    }
+
+    async fn drop_template_roles(names: &[String]) {
+        // The organizations that used them are deleted first, and their seats with them.
+        let pool = test_pool().await;
+        let _ = sqlx::query("DELETE FROM roles WHERE org_type = 'organization' AND name = ANY($1)")
+            .bind(names)
+            .execute(&pool)
+            .await;
+    }
+
+    async fn test_pool() -> sqlx::PgPool {
+        let url = test_database_url().expect("DB-backed");
+        sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .connect(&url)
+            .await
+            .unwrap()
+    }
+
     #[tokio::test(flavor = "multi_thread")]
     async fn create_organization_is_idempotent_by_id_and_slug_and_refuses_another_name() {
         if test_database_url().is_none() {
@@ -848,7 +879,7 @@ mod tests {
         let token = machine_token(&state, &app, SCOPE_DIRECTORY_WRITE).await;
         let id = Uuid::new_v4();
         let s = slug();
-        let body = json!({"id": id, "name": "Sunrise Clinic", "slug": s, "kind": "clinic"});
+        let body = json!({"id": id, "name": "Sunrise Ltd", "slug": s, "kind": "organization"});
 
         let res = call(
             &app,
@@ -868,7 +899,7 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(org.owner_id, Uuid::nil());
-        assert_eq!(org.kind.as_str(), "clinic");
+        assert_eq!(org.kind.as_str(), "organization");
 
         let res = call(
             &app,
@@ -881,7 +912,7 @@ mod tests {
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
         assert_eq!(res.json()["id"], json!(id));
 
-        let renamed = json!({"id": id, "name": "Other Clinic", "slug": s, "kind": "clinic"});
+        let renamed = json!({"id": id, "name": "Other Ltd", "slug": s, "kind": "organization"});
         let res = call(
             &app,
             Method::POST,
@@ -894,7 +925,7 @@ mod tests {
         assert_eq!(res.json()["error"], "organization_conflict");
 
         // No id: the slug finds it.
-        let by_slug = json!({"name": "Sunrise Clinic", "slug": s, "kind": "clinic"});
+        let by_slug = json!({"name": "Sunrise Ltd", "slug": s, "kind": "organization"});
         let res = call(
             &app,
             Method::POST,
@@ -905,7 +936,7 @@ mod tests {
         .await;
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
         assert_eq!(res.json()["id"], json!(id));
-        let clash = json!({"name": "Someone Else", "slug": s, "kind": "clinic"});
+        let clash = json!({"name": "Someone Else", "slug": s, "kind": "organization"});
         let res = call(
             &app,
             Method::POST,
@@ -918,7 +949,7 @@ mod tests {
         assert_eq!(res.json()["error"], "slug_already_taken");
         // A new id with a slug that belongs to another organization.
         let taken =
-            json!({"id": Uuid::new_v4(), "name": "Sunrise Clinic", "slug": s, "kind": "clinic"});
+            json!({"id": Uuid::new_v4(), "name": "Sunrise Ltd", "slug": s, "kind": "organization"});
         let res = call(
             &app,
             Method::POST,
@@ -931,10 +962,10 @@ mod tests {
         assert_eq!(res.json()["error"], "slug_already_taken");
 
         for bad in [
-            json!({"name": "X", "slug": "Has Space", "kind": "clinic"}),
-            json!({"name": " ", "slug": slug(), "kind": "clinic"}),
-            json!({"name": "X", "slug": slug(), "kind": "pharmacy"}),
-            json!({"name": "X", "slug": slug(), "kind": "clinic", "owner": "me"}),
+            json!({"name": "X", "slug": "Has Space", "kind": "organization"}),
+            json!({"name": " ", "slug": slug(), "kind": "organization"}),
+            json!({"name": "X", "slug": slug(), "kind": "warehouse"}),
+            json!({"name": "X", "slug": slug(), "kind": "organization", "owner": "me"}),
         ] {
             let res = call(
                 &app,
@@ -951,7 +982,7 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn a_clinic_of_an_enterprise_is_created_under_its_company_once() {
+    async fn a_department_is_created_under_its_organization_once() {
         if test_database_url().is_none() {
             return;
         }
@@ -971,28 +1002,28 @@ mod tests {
                 .await
             }
         };
-        let company = Uuid::new_v4();
+        let parent = Uuid::new_v4();
         let res = post(
-            json!({"id": company, "name": "Apex Hospitals", "slug": slug(), "kind": "company"}),
+            json!({"id": parent, "name": "Apex Group", "slug": slug(), "kind": "organization"}),
         )
         .await;
         assert_eq!(res.status, StatusCode::CREATED, "{}", res.text());
 
-        let clinic = Uuid::new_v4();
+        let child = Uuid::new_v4();
         let s = slug();
-        let body = json!({"id": clinic, "name": "Apex HQ", "slug": s, "kind": "clinic", "parent_id": company});
+        let body = json!({"id": child, "name": "Apex HQ", "slug": s, "kind": "department", "parent_id": parent});
         let res = post(body.clone()).await;
         assert_eq!(res.status, StatusCode::CREATED, "{}", res.text());
         let stored = state
             .storage
             .organizations()
-            .get_organization(clinic)
+            .get_organization(child)
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(stored.parent_id, Some(company));
+        assert_eq!(stored.parent_id, Some(parent));
         assert!(
-            stored.path.ends_with(&format!("{company}/")),
+            stored.path.ends_with(&format!("{parent}/")),
             "{}",
             stored.path
         );
@@ -1000,28 +1031,29 @@ mod tests {
         // A repeat is the same organization; the same id with no parent, or another, is not.
         let res = post(body).await;
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
-        let res = post(json!({"id": clinic, "name": "Apex HQ", "slug": s, "kind": "clinic"})).await;
+        let res =
+            post(json!({"id": child, "name": "Apex HQ", "slug": s, "kind": "organization"})).await;
         assert_eq!(res.status, StatusCode::CONFLICT);
         assert_eq!(res.json()["error"], "organization_conflict");
 
-        let res = post(json!({"id": Uuid::new_v4(), "name": "X", "slug": slug(), "kind": "clinic", "parent_id": Uuid::new_v4()})).await;
+        let res = post(json!({"id": Uuid::new_v4(), "name": "X", "slug": slug(), "kind": "organization", "parent_id": Uuid::new_v4()})).await;
         assert_eq!(res.status, StatusCode::NOT_FOUND);
         assert_eq!(res.json()["error"], "parent_not_found");
         for bad in [
-            json!({"name": "X", "slug": slug(), "kind": "company", "parent_id": company}),
-            json!({"id": company, "name": "X", "slug": slug(), "kind": "clinic", "parent_id": company}),
-            json!({"name": "X", "slug": slug(), "kind": "clinic", "parent_id": Uuid::nil()}),
+            json!({"name": "X", "slug": slug(), "kind": "bank"}),
+            json!({"id": parent, "name": "X", "slug": slug(), "kind": "department", "parent_id": parent}),
+            json!({"name": "X", "slug": slug(), "kind": "department", "parent_id": Uuid::nil()}),
         ] {
             let res = post(bad.clone()).await;
             assert_eq!(res.status, StatusCode::BAD_REQUEST, "{bad}");
         }
 
-        // An enterprise has admins (enterprise#admin): a company takes an admin seat.
+        // An organization takes an admin seat.
         let (user, _) = user_with_token(&state, UserRole::User).await;
         let res = call(
             &app,
             Method::PUT,
-            &format!("/internal/organizations/{company}/members/{}", user.id),
+            &format!("/internal/organizations/{parent}/members/{}", user.id),
             &token,
             Some(&json!({"role": "admin", "template_roles": []})),
         )
@@ -1030,7 +1062,7 @@ mod tests {
         let res = call(
             &app,
             Method::DELETE,
-            &format!("/internal/organizations/{company}/members/{}", user.id),
+            &format!("/internal/organizations/{parent}/members/{}", user.id),
             &token,
             None,
         )
@@ -1038,8 +1070,8 @@ mod tests {
         assert_eq!(res.status, StatusCode::NO_CONTENT);
 
         let orgs = state.storage.organizations();
-        let _ = orgs.delete_organization(clinic).await;
-        let _ = orgs.delete_organization(company).await;
+        let _ = orgs.delete_organization(child).await;
+        let _ = orgs.delete_organization(parent).await;
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -1051,7 +1083,8 @@ mod tests {
         let app = app_for(state.clone()).await;
         let token = machine_token(&state, &app, SCOPE_DIRECTORY_WRITE).await;
         let org_id = Uuid::new_v4();
-        let body = json!({"id": org_id, "name": "Seat Clinic", "slug": slug(), "kind": "clinic"});
+        let body =
+            json!({"id": org_id, "name": "Seat Org", "slug": slug(), "kind": "organization"});
         let res = call(
             &app,
             Method::POST,
@@ -1065,8 +1098,8 @@ mod tests {
         let uri = format!("/internal/organizations/{org_id}/members/{}", user.id);
         let outbox = state.storage.authz_outbox();
 
-        let doctor = json!({"role": "member", "template_roles": ["doctor"]});
-        let res = call(&app, Method::PUT, &uri, &token, Some(&doctor)).await;
+        let plain = json!({"role": "member", "template_roles": ["member"]});
+        let res = call(&app, Method::PUT, &uri, &token, Some(&plain)).await;
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
         let v1 = res.json()["authz_version"].as_i64().unwrap();
         assert!(v1 > 0, "the seat change bumps authz_version");
@@ -1083,10 +1116,10 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(member.roles, vec!["doctor".to_string()]);
+        assert_eq!(member.roles, vec!["member".to_string()]);
 
         // The same seat again: no bump, no new row.
-        let res = call(&app, Method::PUT, &uri, &token, Some(&doctor)).await;
+        let res = call(&app, Method::PUT, &uri, &token, Some(&plain)).await;
         assert_eq!(res.status, StatusCode::OK);
         assert_eq!(res.json()["authz_version"].as_i64().unwrap(), v1);
         assert_eq!(
@@ -1094,8 +1127,8 @@ mod tests {
             rows.len()
         );
 
-        // Owner and doctor, then the memberships read.
-        let owner = json!({"role": "owner", "template_roles": ["doctor"]});
+        // Owner and member, then the memberships read.
+        let owner = json!({"role": "owner", "template_roles": ["member"]});
         let res = call(&app, Method::PUT, &uri, &token, Some(&owner)).await;
         assert_eq!(res.status, StatusCode::OK);
         assert!(res.json()["authz_version"].as_i64().unwrap() > v1);
@@ -1118,8 +1151,8 @@ mod tests {
             .clone();
         assert_eq!(seat["role"], "owner");
         assert_eq!(seat["status"], "active");
-        assert_eq!(seat["template_roles"], json!(["doctor"]));
-        assert_eq!(seat["kind"], "clinic");
+        assert_eq!(seat["template_roles"], json!(["member"]));
+        assert_eq!(seat["kind"], "organization");
 
         // Back to a plain member: the legacy columns as add_member leaves them.
         let plain = json!({"role": "member"});
@@ -1159,7 +1192,7 @@ mod tests {
                 user.id
             ),
             &token,
-            Some(&doctor),
+            Some(&plain),
         )
         .await;
         assert_eq!(res.status, StatusCode::NOT_FOUND);
@@ -1172,7 +1205,7 @@ mod tests {
                 Uuid::new_v4()
             ),
             &token,
-            Some(&doctor),
+            Some(&plain),
         )
         .await;
         assert_eq!(res.status, StatusCode::NOT_FOUND);
@@ -1300,7 +1333,7 @@ mod tests {
             let res = call(&app, Method::PUT, &uri, token, Some(&json!({"add": [ra]}))).await;
             assert!(denied(res.status), "{}", res.status);
         }
-        let org = json!({"name": "Nope", "slug": slug(), "kind": "clinic"});
+        let org = json!({"name": "Nope", "slug": slug(), "kind": "organization"});
         for token in [&roles_token, &read_token, &user_token] {
             let res = call(
                 &app,
@@ -1337,7 +1370,8 @@ mod tests {
         let app = app_for(state.clone()).await;
         let token = machine_token(&state, &app, SCOPE_DIRECTORY_WRITE).await;
         let org_id = Uuid::new_v4();
-        let body = json!({"id": org_id, "name": "Owner Clinic", "slug": slug(), "kind": "clinic"});
+        let body =
+            json!({"id": org_id, "name": "Owner Org", "slug": slug(), "kind": "organization"});
         let res = call(
             &app,
             Method::POST,
@@ -1419,8 +1453,8 @@ mod tests {
             return;
         }
         let state = test_state().await;
-        let mut org = treato_common::Organization::new("Race Clinic".into(), slug(), Uuid::nil());
-        org.kind = treato_common::OrganizationKind::Clinic;
+        let mut org = treato_common::Organization::new("Race Org".into(), slug(), Uuid::nil());
+        org.kind = treato_common::OrganizationKind::Organization;
         state
             .storage
             .organizations()
@@ -1428,7 +1462,12 @@ mod tests {
             .await
             .unwrap();
         let (user, _) = user_with_token(&state, UserRole::User).await;
-        let sets: [&[&str]; 2] = [&["doctor", "billing"], &["nurse", "pharmacist"]];
+        let (a, b, c) = (
+            template_role("race").await,
+            template_role("race").await,
+            template_role("race").await,
+        );
+        let sets: [&[&str]; 2] = [&["member", &a], &[&b, &c]];
         for _ in 0..8 {
             let writes = sets.iter().map(|set| {
                 let dir = state.storage.directory();
@@ -1466,6 +1505,7 @@ mod tests {
             .delete_organization(org.id)
             .await;
         let _ = state.storage.users().delete(user.id).await;
+        drop_template_roles(&[a, b, c]).await;
     }
 
     // ---- bulk routes (W6.2b copy) ----
@@ -1761,7 +1801,7 @@ mod tests {
             Method::POST,
             "/internal/organizations",
             &directory,
-            Some(&json!({"id": org_id, "name": "Bulk Organization", "slug": slug(), "kind": "clinic"})),
+            Some(&json!({"id": org_id, "name": "Bulk Organization", "slug": slug(), "kind": "organization"})),
         )
         .await;
         assert_eq!(res.status, StatusCode::CREATED, "{}", res.text());
@@ -1773,7 +1813,7 @@ mod tests {
             Method::PUT,
             &format!("/internal/organizations/{org_id}/members/{}", seated.id),
             &directory,
-            Some(&json!({"role": "member", "template_roles": ["doctor"]})),
+            Some(&json!({"role": "member", "template_roles": ["member"]})),
         )
         .await;
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
@@ -1827,7 +1867,7 @@ mod tests {
         }
         assert_eq!(users[0]["global_roles"], json!([ra, rb]));
         assert_eq!(users[0]["orgs"][0]["id"], json!(org_id));
-        assert_eq!(users[0]["orgs"][0]["template_roles"], json!(["doctor"]));
+        assert_eq!(users[0]["orgs"][0]["template_roles"], json!(["member"]));
         assert_eq!(users[2]["orgs"], json!([]));
 
         let _ = state

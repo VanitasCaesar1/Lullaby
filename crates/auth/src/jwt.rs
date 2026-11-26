@@ -15,9 +15,9 @@ use crate::key_ring::{KeyRing, Snapshot};
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct TreatoActiveOrg {
     pub id: String,
-    /// Organization type: "clinic", "hospital", "advertiser_org", "channel"
+    /// The organization's kind: "organization", "department" or "team"
     pub org_type: String,
-    /// User's role within this org: "owner", "admin", "doctor", "staff", etc.
+    /// User's primary role within this org: "owner", "admin", "member" or another template role
     pub role: String,
     /// Resolved permissions for this org context
     pub permissions: Vec<String>,
@@ -31,7 +31,7 @@ pub struct TreatoActiveOrg {
 pub struct TreatoTenant {
     /// Organization id
     pub id: String,
-    /// Organization kind: "hospital", "clinic", "department", "company"
+    /// Organization kind: "organization", "department" or "team"
     pub kind: String,
     pub slug: String,
     /// The user's organization role names here

@@ -135,12 +135,12 @@ async fn a_recorded_entra_provisioning_cycle() {
         &f,
         &format!(
             "/Groups?excludedAttributes=members&filter={}",
-            enc("displayName eq \"Doctors\"")
+            enc("displayName eq \"Engineers\"")
         ),
     )
     .await;
     assert_eq!(scim(&none, StatusCode::OK)["totalResults"], 0);
-    let g = f.write(Method::POST, "/Groups", Some(json!({"schemas": ["urn:ietf:params:scim:schemas:core:2.0:Group"], "externalId": Uuid::new_v4().to_string(), "displayName": "Doctors", "members": []}))).await;
+    let g = f.write(Method::POST, "/Groups", Some(json!({"schemas": ["urn:ietf:params:scim:schemas:core:2.0:Group"], "externalId": Uuid::new_v4().to_string(), "displayName": "Engineers", "members": []}))).await;
     let gid = scim(&g, StatusCode::CREATED)["id"]
         .as_str()
         .unwrap()
@@ -244,7 +244,7 @@ async fn a_recorded_okta_provisioning_and_push_groups_cycle() {
     assert_eq!(scim(&r, StatusCode::OK)["active"], true);
 
     // 5. Push Groups: create with members, add and remove by value list, rename by PUT, delete.
-    let r = f.write(Method::POST, "/Groups", Some(json!({"schemas": ["urn:ietf:params:scim:schemas:core:2.0:Group"], "displayName": "Okta Doctors", "members": [{"value": id, "display": "Devan Menon"}]}))).await;
+    let r = f.write(Method::POST, "/Groups", Some(json!({"schemas": ["urn:ietf:params:scim:schemas:core:2.0:Group"], "displayName": "Okta Engineers", "members": [{"value": id, "display": "Devan Menon"}]}))).await;
     let g = scim(&r, StatusCode::CREATED);
     let gid = g["id"].as_str().unwrap().to_string();
     assert_eq!(g["members"][0]["value"], id);

@@ -32,7 +32,7 @@ pub struct PublicRateLimiter {
     /// token endpoints: /token, /refresh, /token/introspect, /token/revoke
     token: AdminRateLimiter,
     /// SSO starts (`GET /sso/:slug/login`, `POST /sso/:slug/start`), the SAML ACS, the OIDC
-    /// callback and `/sso/handoff` (design §A.16): a hospital shift change signs many people
+    /// callback and `/sso/handoff` (design §A.16): a shift change at a large organization signs many people
     /// in from one NAT address, so it is wider than `auth`.
     sso: AdminRateLimiter,
     /// anonymous SSO starts of one organization, across every address
@@ -580,7 +580,7 @@ mod tests {
             "/sso/acme/login",
             "/sso/acme/start",
             "/sso/login/login",
-            "/sso/token-hospital/start",
+            "/sso/token-acme/start",
             "/sso/saml/acme/acs",
             "/sso/saml/acme/slo",
             "/sso/oidc/acme/callback",
@@ -600,7 +600,7 @@ mod tests {
         let l = PublicRateLimiter::new();
         for method_path in [
             "/sso/saml/acme/slo",
-            "/sso/saml/token-hospital/slo",
+            "/sso/saml/token-acme/slo",
             "/sso/saml/login/slo",
         ] {
             assert_eq!(l.tier(method_path).name, "sso", "{method_path}");

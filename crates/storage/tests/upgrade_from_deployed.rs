@@ -431,7 +431,7 @@ async fn sso_identities_become_links_except_privileged_and_old_issuer_ones() {
     .await;
     let role_id = uuid::Uuid::new_v4();
     sqlx::query(
-        "INSERT INTO roles(id,name,display_name,org_type) VALUES($1,$2,'Upgrade test','clinic')",
+        "INSERT INTO roles(id,name,display_name,org_type) VALUES($1,$2,'Upgrade test','organization')",
     )
     .bind(role_id)
     .bind(format!("upgrade-{role_id}"))
@@ -1938,6 +1938,236 @@ async fn a_forked_audit_chain_stops_migration_106_until_it_is_resolved() {
     assert!(
         dup.is_err(),
         "a second claimant of a predecessor is refused"
+    );
+
+    pool.close().await;
+    drop_database(&url, name).await;
+}
+
+/// Migration 118 removes the industry vocabulary: an old clinic becomes an `organization`, its
+/// owner and admin seats move to the one neutral template, every other old template role is
+/// taken away (the seat stays), auto-join and invitations follow, and app-named consent
+/// channels become `mobile`.
+#[tokio::test]
+async fn migration_118_moves_seats_to_the_neutral_template_and_drops_the_domain_rows() {
+    let Some(url) = support::test_url() else {
+        return;
+    };
+    let name = "treato_test_upgrade_neutral_118";
+    let pool = fresh_database(&url, name).await;
+
+    let before: Vec<_> = FULL.iter().filter(|m| m.version < 118).cloned().collect();
+    Migrator {
+        migrations: Cow::Owned(before),
+        ignore_missing: FULL.ignore_missing,
+        locking: FULL.locking,
+        no_tx: FULL.no_tx,
+    }
+    .run(&pool)
+    .await
+    .expect("migrations before 118 apply");
+
+    let user = |pool: PgPool| async move {
+        let id = uuid::Uuid::new_v4();
+        sqlx::query("INSERT INTO users(id,email,status,role) VALUES($1,$2,'active','user')")
+            .bind(id)
+            .bind(format!("n118-{id}@example.invalid"))
+            .execute(&pool)
+            .await
+            .unwrap();
+        id
+    };
+    let (owner, admin, other) = (
+        user(pool.clone()).await,
+        user(pool.clone()).await,
+        user(pool.clone()).await,
+    );
+    let org = uuid::Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO organizations(id,name,slug,owner_id,kind) VALUES($1,'Old','old-118',$2,'clinic')",
+    )
+    .bind(org)
+    .bind(owner)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let old_role = |name: &'static str| {
+        let pool = pool.clone();
+        async move {
+            let id: uuid::Uuid =
+                sqlx::query_scalar("SELECT id FROM roles WHERE name = $1 AND org_type = 'clinic'")
+                    .bind(name)
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap();
+            id
+        }
+    };
+    for (who, role, names) in [
+        (owner, "owner", vec!["owner"]),
+        (admin, "admin", vec!["admin", "doctor"]),
+        (other, "member", vec!["doctor", "staff"]),
+    ] {
+        sqlx::query(
+            "INSERT INTO organization_members(organization_id,user_id,role,roles) \
+             VALUES($1,$2,$3,$4)",
+        )
+        .bind(org)
+        .bind(who)
+        .bind(role)
+        .bind(serde_json::json!(names))
+        .execute(&pool)
+        .await
+        .unwrap();
+        for n in names {
+            sqlx::query(
+                "INSERT INTO organization_member_roles(organization_id,user_id,role_id) \
+                 VALUES($1,$2,$3)",
+            )
+            .bind(org)
+            .bind(who)
+            .bind(old_role(n).await)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+    }
+    for n in ["admin", "viewer"] {
+        sqlx::query("INSERT INTO organization_jit_roles(organization_id,role_id) VALUES($1,$2)")
+            .bind(org)
+            .bind(old_role(n).await)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    let invitation = uuid::Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO organization_invitations \
+         (id, organization_id, inviter_id, invitee_identifier, invitee_kind, role_ids, token_hash, expires_at) \
+         VALUES ($1, $2, $3, 'x@example.invalid', 'email', $4, $5, NOW() + INTERVAL '1 day')",
+    )
+    .bind(invitation)
+    .bind(org)
+    .bind(owner)
+    .bind(vec![old_role("admin").await, old_role("nurse").await])
+    .bind("a".repeat(64))
+    .execute(&pool)
+    .await
+    .unwrap();
+    let doctor_global: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM roles WHERE name = 'doctor' AND org_type IS NULL")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    sqlx::query("INSERT INTO user_global_roles(user_id,role_id) VALUES($1,$2)")
+        .bind(other)
+        .bind(doctor_global)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO consents (id, user_id, purpose, granted_at, channel) \
+         VALUES ($1, $2, 'account', NOW(), 'health_app')",
+    )
+    .bind(uuid::Uuid::new_v4())
+    .bind(other)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    FULL.run(&pool).await.expect("118 applies");
+
+    let kind: String = sqlx::query_scalar("SELECT kind FROM organizations WHERE id = $1")
+        .bind(org)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(kind, "organization");
+    let seats: Vec<(uuid::Uuid, String, serde_json::Value, Vec<String>)> = sqlx::query_as(
+        "SELECT om.user_id, om.role, om.roles, \
+                COALESCE(array_agg(r.org_type || ':' || r.name ORDER BY r.name) \
+                         FILTER (WHERE r.id IS NOT NULL), '{}') \
+           FROM organization_members om \
+           LEFT JOIN organization_member_roles mr \
+             ON mr.organization_id = om.organization_id AND mr.user_id = om.user_id \
+           LEFT JOIN roles r ON r.id = mr.role_id \
+          WHERE om.organization_id = $1 GROUP BY om.user_id, om.role, om.roles",
+    )
+    .bind(org)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let seat = |who: uuid::Uuid| seats.iter().find(|s| s.0 == who).unwrap().clone();
+    assert_eq!(
+        seat(owner),
+        (
+            owner,
+            "owner".to_string(),
+            serde_json::json!(["owner"]),
+            vec!["organization:owner".to_string()]
+        )
+    );
+    assert_eq!(
+        seat(admin),
+        (
+            admin,
+            "admin".to_string(),
+            serde_json::json!(["admin"]),
+            vec!["organization:admin".to_string()]
+        )
+    );
+    assert_eq!(
+        seat(other),
+        (other, "member".to_string(), serde_json::json!([]), vec![])
+    );
+    let jit: Vec<String> = sqlx::query_scalar(
+        "SELECT r.org_type || ':' || r.name FROM organization_jit_roles j \
+           JOIN roles r ON r.id = j.role_id WHERE j.organization_id = $1",
+    )
+    .bind(org)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(jit, ["organization:admin"]);
+    let invited: Vec<String> = sqlx::query_scalar(
+        "SELECT r.org_type || ':' || r.name FROM organization_invitations i \
+           CROSS JOIN LATERAL unnest(i.role_ids) AS x(id) JOIN roles r ON r.id = x.id \
+          WHERE i.id = $1",
+    )
+    .bind(invitation)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(invited, ["organization:admin"]);
+
+    let leftovers: i64 = sqlx::query_scalar(
+        "SELECT (SELECT count(*) FROM roles WHERE org_type IS NOT NULL AND org_type <> 'organization') \
+              + (SELECT count(*) FROM roles WHERE org_type IS NULL \
+                  AND name IN ('doctor', 'creator', 'advertiser', 'support', 'compliance_officer')) \
+              + (SELECT count(*) FROM permissions) \
+              + (SELECT count(*) FROM organization_scopes WHERE name LIKE 'org:patients:%' \
+                  OR name LIKE 'org:appointments:%' OR name LIKE 'org:prescriptions:%') \
+              + (SELECT count(*) FROM user_global_roles WHERE user_id = $1) \
+              + (SELECT count(*) FROM consent_notices WHERE purpose = 'health_data')",
+    )
+    .bind(other)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(leftovers, 0);
+    let channels: Vec<String> =
+        sqlx::query_scalar("SELECT channel FROM consents WHERE user_id = $1")
+            .bind(other)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(channels, ["mobile"]);
+    assert!(
+        sqlx::query("UPDATE organizations SET kind = 'clinic' WHERE id = $1")
+            .bind(org)
+            .execute(&pool)
+            .await
+            .is_err()
     );
 
     pool.close().await;

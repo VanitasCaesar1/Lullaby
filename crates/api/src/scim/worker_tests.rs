@@ -64,11 +64,12 @@ pub(super) async fn group_with(f: &Fx, name: &str, external: &str, members: &[&s
 }
 
 pub(super) async fn map_group(f: &Fx, key: &str) {
-    let role: Uuid =
-        sqlx::query_scalar("SELECT id FROM roles WHERE name = 'viewer' AND org_type = 'clinic'")
-            .fetch_one(&pool().await)
-            .await
-            .unwrap();
+    let role: Uuid = sqlx::query_scalar(
+        "SELECT id FROM roles WHERE name = 'member' AND org_type = 'organization'",
+    )
+    .fetch_one(&pool().await)
+    .await
+    .unwrap();
     sqlx::query(
         "INSERT INTO org_idp_group_roles (organization_id, group_key, role_id) VALUES ($1, $2, $3)",
     )
@@ -117,7 +118,7 @@ async fn under_mapped_groups_only_a_person_in_a_mapped_group_has_a_seat_and_leav
     let Some(f) = setup().await else { return };
     let (a_id, a) = make(&f, "a").await;
     let (b_id, b) = make(&f, "b").await;
-    let g = group_with(&f, "Doctors", "g-docs", &[&a_id]).await;
+    let g = group_with(&f, "Engineers", "g-docs", &[&a_id]).await;
     group_with(&f, "Others", "g-others", &[&b_id]).await;
     map_group(&f, "g-docs").await;
     tick(&f).await;
@@ -206,7 +207,7 @@ async fn a_manual_admin_and_an_administrative_custom_role_holder_lose_the_seat_t
     let (ops_id, ops) = make(&f, "ops").await;
     let (keep_id, keep) = make(&f, "keep").await;
     // Everyone has a seat the directory wants (all in a mapped group), the admin's console-made.
-    let g = group_with(&f, "Doctors", "g-docs", &[&admin_id, &ops_id, &keep_id]).await;
+    let g = group_with(&f, "Engineers", "g-docs", &[&admin_id, &ops_id, &keep_id]).await;
     map_group(&f, "g-docs").await;
     for (account, role) in [
         (admin, MemberRole::Admin),
@@ -434,8 +435,9 @@ async fn role_rows(f: &Fx, account: Uuid) -> Vec<(String, String)> {
 }
 
 async fn map_role(f: &Fx, key: &str, role: &str, grants_admin: bool) {
+    crate::test_support::ensure_test_vocabulary().await;
     let id: Uuid =
-        sqlx::query_scalar("SELECT id FROM roles WHERE name = $1 AND org_type = 'clinic'")
+        sqlx::query_scalar("SELECT id FROM roles WHERE name = $1 AND org_type = 'organization'")
             .bind(role)
             .fetch_one(&pool().await)
             .await
@@ -460,46 +462,48 @@ async fn a_group_gives_idp_roles_only_never_over_a_manual_row_and_the_legacy_col
     let Some(f) = setup().await else { return };
     let (a_id, a) = make(&f, "a").await;
     group_with(&f, "Viewers", "g-view", &[&a_id]).await;
-    map_role(&f, "g-view", "viewer", false).await;
-    map_role(&f, "g-view", "billing", false).await;
-    // The person already holds `billing` by hand (the console) once the seat exists.
+    map_role(&f, "g-view", "test_reader", false).await;
+    map_role(&f, "g-view", "member", false).await;
+    // The person already holds `member` by hand (the console) once the seat exists.
     tick(&f).await;
     assert_eq!(
         role_rows(&f, a).await,
         vec![
-            ("billing".into(), "idp".into()),
-            ("viewer".into(), "idp".into())
+            ("member".into(), "idp".into()),
+            ("test_reader".into(), "idp".into())
         ]
     );
     let (role, roles) = legacy(&f, a).await;
     assert_eq!(role, "member");
     assert_eq!(
         roles,
-        json!(["billing", "viewer"]),
+        json!(["member", "test_reader"]),
         "the legacy roles column follows"
     );
-    // A console grant of `billing` upgrades the row to manual; the directory never takes it back.
-    let billing: Uuid =
-        sqlx::query_scalar("SELECT id FROM roles WHERE name = 'billing' AND org_type = 'clinic'")
-            .fetch_one(&pool().await)
-            .await
-            .unwrap();
-    let viewer: Uuid =
-        sqlx::query_scalar("SELECT id FROM roles WHERE name = 'viewer' AND org_type = 'clinic'")
-            .fetch_one(&pool().await)
-            .await
-            .unwrap();
+    // A console grant of `member` upgrades the row to manual; the directory never takes it back.
+    let member_id: Uuid = sqlx::query_scalar(
+        "SELECT id FROM roles WHERE name = 'member' AND org_type = 'organization'",
+    )
+    .fetch_one(&pool().await)
+    .await
+    .unwrap();
+    let reader_id: Uuid = sqlx::query_scalar(
+        "SELECT id FROM roles WHERE name = 'test_reader' AND org_type = 'organization'",
+    )
+    .fetch_one(&pool().await)
+    .await
+    .unwrap();
     f.state
         .storage
         .organizations()
-        .set_member_roles(f.org.id, a, &[billing, viewer], None)
+        .set_member_roles(f.org.id, a, &[member_id, reader_id], None)
         .await
         .unwrap();
     assert_eq!(
         role_rows(&f, a).await,
         vec![
-            ("billing".into(), "manual".into()),
-            ("viewer".into(), "manual".into())
+            ("member".into(), "manual".into()),
+            ("test_reader".into(), "manual".into())
         ]
     );
     // Dropping the mapping and recomputing removes only idp rows: here none are left.
@@ -527,11 +531,11 @@ async fn a_mapping_that_no_longer_gives_a_role_removes_the_idp_row_and_under_map
     let Some(f) = setup().await else { return };
     let (a_id, a) = make(&f, "a").await;
     let g = group_with(&f, "Viewers", "g-view", &[&a_id]).await;
-    map_role(&f, "g-view", "viewer", false).await;
+    map_role(&f, "g-view", "test_reader", false).await;
     tick(&f).await;
     assert_eq!(
         role_rows(&f, a).await,
-        vec![("viewer".into(), "idp".into())]
+        vec![("test_reader".into(), "idp".into())]
     );
     // The mapping is deleted but the group stays: no mapped group, so no seat is wanted.
     sqlx::query("DELETE FROM org_idp_group_roles WHERE organization_id = $1")
@@ -654,7 +658,7 @@ async fn a_one_person_deactivation_sends_the_payload_the_worker_sends_for_a_grou
     let hooks = super::deactivation_tests::record_hooks(&mut f).await;
     let (a_id, a) = make(&f, "a").await;
     let (b_id, b) = make(&f, "b").await;
-    let g = group_with(&f, "Doctors", "g-docs", &[&a_id, &b_id]).await;
+    let g = group_with(&f, "Engineers", "g-docs", &[&a_id, &b_id]).await;
     map_group(&f, "g-docs").await;
     tick(&f).await;
     for account in [a, b] {
@@ -870,11 +874,12 @@ async fn a_co_owner_demoted_in_the_console_is_recomputed() {
     deactivate(&f, &id).await;
     tick(&f).await;
     assert_eq!(seat_status(&f, co).await, Some(("active".into(), None)));
-    let viewer: Uuid =
-        sqlx::query_scalar("SELECT id FROM roles WHERE name = 'viewer' AND org_type = 'clinic'")
-            .fetch_one(&pool().await)
-            .await
-            .unwrap();
+    let viewer: Uuid = sqlx::query_scalar(
+        "SELECT id FROM roles WHERE name = 'member' AND org_type = 'organization'",
+    )
+    .fetch_one(&pool().await)
+    .await
+    .unwrap();
     f.state
         .storage
         .organizations()
@@ -1083,7 +1088,7 @@ async fn the_dry_run_counts_what_the_worker_then_creates() {
     }
     let m: Vec<&str> = mapped.iter().map(String::as_str).collect();
     let o: Vec<&str> = others.iter().map(String::as_str).collect();
-    group_with(&f, "Doctors", "g-docs", &m).await;
+    group_with(&f, "Engineers", "g-docs", &m).await;
     group_with(&f, "Others", "g-others", &o).await;
     map_group(&f, "g-docs").await;
 

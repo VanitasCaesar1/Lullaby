@@ -351,7 +351,7 @@ pub struct AdminOrganizationsQuery {
     pub offset: Option<usize>,
     /// Name or slug, substring.
     pub q: Option<String>,
-    /// `hospital`, `clinic`, `department` or `company`.
+    /// `organization`, `department` or `team`.
     pub kind: Option<String>,
     /// `newest` (default), `oldest`, `name` or `members`.
     pub sort: Option<String>,

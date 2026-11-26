@@ -1,8 +1,8 @@
 //! IdP re-authentication for the org-scoped step-ups of an SSO-bound session (enterprise SSO
 //! design §A.5 part 4, commit A13a).
 //!
-//! A session bound to organization O may do what the hospital's own IdP vouches for in O:
-//! clinical and billing step-ups (`emergency_access`, `billing_cancel`, `billing_refund`). It
+//! A session bound to organization O may do what O's own IdP vouches for in O: the org-scoped
+//! step-ups a relying party spends (`emergency_access`, `billing_cancel`, `billing_refund`). It
 //! gets the proof either from an anchored passkey or authenticator app (`complete_step_up`), or
 //! by signing in at the IdP again:
 //!
@@ -46,7 +46,8 @@ use crate::error::ApiError;
 use crate::sso_binding::{org_bound, SessionBinding};
 use crate::AppState;
 
-/// The step-up purposes the IdP may vouch for: what a person does for the clinic they sign in to.
+/// The step-up purposes the IdP may vouch for: what a person does for the organization they sign
+/// in to.
 pub const IDP_REAUTH_PURPOSES: &[&str] = &["emergency_access", "billing_cancel", "billing_refund"];
 /// How old the IdP's authentication may be (SAML `AuthnInstant`, OIDC `auth_time`), and the
 /// `max_age` sent.
@@ -422,12 +423,12 @@ mod tests {
 
     #[test]
     fn return_to_is_a_path_on_this_site() {
-        for ok in ["/", "/clinic/chart/42", "/a?b=c&d=e", "/a/b-c_d.e"] {
+        for ok in ["/", "/records/42", "/a?b=c&d=e", "/a/b-c_d.e"] {
             assert!(valid_return_to(ok), "{ok}");
         }
         for bad in [
             "",
-            "clinic",
+            "records",
             "//evil.example",
             "/\\evil.example",
             "https://evil.example/",
@@ -464,7 +465,7 @@ mod tests {
             "passkey_change",
             "mfa_change",
             "account_delete",
-            "health_data_export",
+            "org_records_export",
             "revoke_other_sessions",
             "factor_enrol",
             "sso_session_widen",

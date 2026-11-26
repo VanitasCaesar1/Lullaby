@@ -91,7 +91,7 @@ async fn the_cap_is_stamped_kept_and_restamped() {
     let scoped = session(&user, Some(&strict), false, Duration::minutes(1));
     sessions.create(&scoped).await.unwrap();
     sessions
-        .set_org(scoped.id, loose.id, "clinic")
+        .set_org(scoped.id, loose.id, "organization")
         .await
         .unwrap();
     let got = sessions.get(scoped.id).await.unwrap().unwrap();
@@ -99,7 +99,7 @@ async fn the_cap_is_stamped_kept_and_restamped() {
     assert_eq!(got.org_cap_at, Some(scoped.created_at + Duration::hours(8)));
     assert_eq!(got.org_idle_secs, Some(1800));
     sessions
-        .set_org(plain.id, strict.id, "clinic")
+        .set_org(plain.id, strict.id, "organization")
         .await
         .unwrap();
     let got = sessions.get(plain.id).await.unwrap().unwrap();

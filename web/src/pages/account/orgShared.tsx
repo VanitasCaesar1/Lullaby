@@ -6,13 +6,12 @@ import { Notice, TintTag, type TagTone } from '@/components/soft/soft-kit'
 import type { AccountOrgInvitation, AccountOrgKind } from '@/lib/api-helpers'
 
 export const KIND_LABEL: Record<string, string> = {
-  hospital: 'Hospital',
-  clinic: 'Clinic',
+  organization: 'Organization',
   department: 'Department',
-  company: 'Company',
+  team: 'Team',
 }
 
-export const KINDS: AccountOrgKind[] = ['hospital', 'clinic', 'department', 'company']
+export const KINDS: AccountOrgKind[] = ['organization', 'department', 'team']
 
 /** The server's text, with the console refusals (`step_up_required` and the like) and rate limits made readable. */
 export function errText(err: unknown): string {

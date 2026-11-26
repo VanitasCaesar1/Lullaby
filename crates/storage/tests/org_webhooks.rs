@@ -203,7 +203,7 @@ async fn an_organization_hook_hears_its_own_events_and_its_childrens_only() {
     let hook_b = env.org_hook(b, &ALL_ORG_EVENTS, false).await;
     let platform = env.platform_hook(&[]).await;
 
-    // Its own organization's event, and a descendant's (a company hears its clinics).
+    // Its own organization's event, and a descendant's (an organization hears its departments).
     for (org, hears) in [
         (a, [true, false, false]),
         (child, [true, true, false]),
@@ -358,7 +358,7 @@ async fn an_organization_payload_loses_country_and_extras_without_personal_data(
             key::ORGANIZATION_POLICY_UPDATED,
             Some(a),
             json!({"alert": "policy_updated", "user_id": user, "method": "passkey",
-                   "ip_country": "IN", "fields": ["enforce_sso"], "domain": "clinic.example"}),
+                   "ip_country": "IN", "fields": ["enforce_sso"], "domain": "acme.example"}),
         )
         .await;
     let q = env.queued(plain, id).await;
@@ -372,7 +372,7 @@ async fn an_organization_payload_loses_country_and_extras_without_personal_data(
     // A platform hook's payload is unchanged.
     let q = env.queued(platform, id).await;
     assert_eq!(q[0]["metadata"]["ip_country"], "IN");
-    assert_eq!(q[0]["metadata"]["domain"], "clinic.example");
+    assert_eq!(q[0]["metadata"]["domain"], "acme.example");
     env.cleanup().await;
 }
 
@@ -544,7 +544,7 @@ async fn a_replay_rebuilds_the_payload_with_the_hooks_current_include_pii() {
         .await;
     let audit = AuditEvent::new(key::ORGANIZATION_MEMBERSHIP_UPDATED)
         .actor(AuditActor::user(Uuid::new_v4()).named("Dr Asha Rao"))
-        .target(AuditTarget::new("user", Uuid::new_v4()).named("Nurse Meena"))
+        .target(AuditTarget::new("user", Uuid::new_v4()).named("Agent Meena"))
         .org(a)
         .context_from(Some("203.0.113.9"), Some("curl/8"), None);
     env.storage.audit().record_event(&audit).await.unwrap();

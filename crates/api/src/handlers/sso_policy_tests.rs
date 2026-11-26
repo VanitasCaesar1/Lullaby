@@ -161,7 +161,7 @@ async fn only_owners_change_security_fields_and_only_with_the_proof() {
     .await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
 
-    // A clinic with no SSO toggling auto-provisioning: no `sso_not_live`, only the proof.
+    // An organization with no SSO toggling auto-provisioning: no `sso_not_live`, only the proof.
     let res = put(
         &fx,
         &fx.owner_token,

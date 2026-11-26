@@ -1,5 +1,5 @@
 //! DB-backed tests for role provenance (enterprise SSO phase E, E1b, migration 093): an `idp`
-//! role row survives an SSO sign-in and a backendgo seat write untouched, a console or invitation
+//! role row survives an SSO sign-in and a machine directory seat write untouched, a console or invitation
 //! write is `manual` and upgrades an `idp` row with exactly one seat change, and the suspended-seat
 //! backfill labels every suspended seat `admin`.
 //!
@@ -38,8 +38,27 @@ async fn account(env: &Env) -> User {
     user
 }
 
-/// A clinic organization whose owner holds the owner seat.
-async fn clinic(env: &Env) -> (Organization, User) {
+/// Template roles of these tests' own, with no scopes: provenance needs several roles that are
+/// neither owner nor admin. Created once; the rows stay for later runs.
+const TEST_ROLES: [&str; 3] = ["prov_billing", "prov_staff", "prov_viewer"];
+
+async fn ensure_test_roles(env: &Env) {
+    for name in TEST_ROLES {
+        sqlx::query(
+            "INSERT INTO roles (name, display_name, description, org_type, is_default, is_system) \
+             VALUES ($1, $1, 'Test template role', 'organization', FALSE, FALSE) \
+             ON CONFLICT (name, org_type) DO NOTHING",
+        )
+        .bind(name)
+        .execute(&env.raw)
+        .await
+        .unwrap();
+    }
+}
+
+/// An organization whose owner holds the owner seat.
+async fn org_with_owner(env: &Env) -> (Organization, User) {
+    ensure_test_roles(env).await;
     let owner = account(env).await;
     let tag = Uuid::new_v4().simple().to_string();
     let org = Organization::new(format!("Prov {tag}"), format!("prov-{tag}"), owner.id);
@@ -56,7 +75,7 @@ async fn clinic(env: &Env) -> (Organization, User) {
 }
 
 async fn role_id(env: &Env, name: &str) -> Uuid {
-    sqlx::query_scalar("SELECT id FROM roles WHERE name = $1 AND org_type = 'clinic'")
+    sqlx::query_scalar("SELECT id FROM roles WHERE name = $1 AND org_type = 'organization'")
         .bind(name)
         .fetch_one(&env.raw)
         .await
@@ -157,7 +176,7 @@ fn rel(rows: &[(String, String)]) -> Vec<(&str, &str)> {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_idp_admins_sso_sign_in_leaves_the_role_row_and_the_seat_key_alone() {
     let Some(env) = env().await else { return };
-    let (org, _owner) = clinic(&env).await;
+    let (org, _owner) = org_with_owner(&env).await;
     let person = account(&env).await;
     idp_seat(&env, &org, &person, "admin").await;
     let orgs = env.storage.organizations();
@@ -192,7 +211,7 @@ async fn an_idp_admins_sso_sign_in_leaves_the_role_row_and_the_seat_key_alone() 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_changed_role_deletes_owner_and_admin_rows_of_any_provenance_and_writes_manual_ones() {
     let Some(env) = env().await else { return };
-    let (org, _owner) = clinic(&env).await;
+    let (org, _owner) = org_with_owner(&env).await;
     let person = account(&env).await;
     idp_seat(&env, &org, &person, "admin").await;
     let orgs = env.storage.organizations();
@@ -216,35 +235,36 @@ async fn a_changed_role_deletes_owner_and_admin_rows_of_any_provenance_and_write
 #[tokio::test(flavor = "multi_thread")]
 async fn put_seat_replaces_only_manual_rows_keeps_idp_ones_and_is_idempotent() {
     let Some(env) = env().await else { return };
-    let (org, _owner) = clinic(&env).await;
+    let (org, _owner) = org_with_owner(&env).await;
     let person = account(&env).await;
-    idp_seat(&env, &org, &person, "billing").await;
+    idp_seat(&env, &org, &person, "prov_billing").await;
     // A manual row beside the idp one.
     sqlx::query(
         "INSERT INTO organization_member_roles (organization_id, user_id, role_id) VALUES ($1, $2, $3)",
     )
     .bind(org.id)
     .bind(person.id)
-    .bind(role_id(&env, "viewer").await)
+    .bind(role_id(&env, "prov_viewer").await)
     .execute(&env.raw)
     .await
     .unwrap();
     let dir = env.storage.directory();
 
-    // backendgo asks for nothing but "staff": the manual viewer row goes, the idp one stays.
+    // The directory asks for nothing but "prov_staff": the manual viewer row goes, the idp one
+    // stays.
     let out = dir
         .put_seat(
             org.id,
             person.id,
             MemberRole::Member,
-            &["staff".to_string()],
+            &["prov_staff".to_string()],
         )
         .await
         .unwrap();
     assert!(matches!(out, SeatPut::Applied { changed: true }), "{out:?}");
     assert_eq!(
         rel(&provenance(&env, &org, &person).await),
-        vec![("billing", "idp"), ("staff", "manual")]
+        vec![("prov_billing", "idp"), ("prov_staff", "manual")]
     );
     // Repeating the call changes nothing.
     settle(&env, &org, &person).await;
@@ -254,7 +274,7 @@ async fn put_seat_replaces_only_manual_rows_keeps_idp_ones_and_is_idempotent() {
             org.id,
             person.id,
             MemberRole::Member,
-            &["staff".to_string()],
+            &["prov_staff".to_string()],
         )
         .await
         .unwrap();
@@ -271,14 +291,14 @@ async fn put_seat_replaces_only_manual_rows_keeps_idp_ones_and_is_idempotent() {
             org.id,
             person.id,
             MemberRole::Member,
-            &["staff".to_string(), "billing".to_string()],
+            &["prov_staff".to_string(), "prov_billing".to_string()],
         )
         .await
         .unwrap();
     assert!(matches!(out, SeatPut::Applied { changed: true }), "{out:?}");
     assert_eq!(
         rel(&provenance(&env, &org, &person).await),
-        vec![("billing", "manual"), ("staff", "manual")]
+        vec![("prov_billing", "manual"), ("prov_staff", "manual")]
     );
     assert_eq!(
         pending_seat_rows(&env, &org, &person).await,
@@ -294,7 +314,7 @@ async fn put_seat_replaces_only_manual_rows_keeps_idp_ones_and_is_idempotent() {
             org.id,
             person.id,
             MemberRole::Member,
-            &["staff".to_string(), "billing".to_string()],
+            &["prov_staff".to_string(), "prov_billing".to_string()],
         )
         .await
         .unwrap();
@@ -309,7 +329,7 @@ async fn put_seat_replaces_only_manual_rows_keeps_idp_ones_and_is_idempotent() {
 #[tokio::test(flavor = "multi_thread")]
 async fn transfer_ownership_and_console_role_writes_are_manual_and_upgrade_idp_rows() {
     let Some(env) = env().await else { return };
-    let (org, owner) = clinic(&env).await;
+    let (org, owner) = org_with_owner(&env).await;
     let successor = account(&env).await;
     idp_seat(&env, &org, &successor, "admin").await;
     let orgs = env.storage.organizations();
@@ -333,23 +353,33 @@ async fn transfer_ownership_and_console_role_writes_are_manual_and_upgrade_idp_r
 
     // set_member_roles: an idp row the console keeps becomes manual; one it drops is deleted.
     let other = account(&env).await;
-    idp_seat(&env, &org, &other, "billing").await;
-    set_idp_role(&env, &org, &other, "viewer").await;
+    idp_seat(&env, &org, &other, "prov_billing").await;
+    set_idp_role(&env, &org, &other, "prov_viewer").await;
     let before = version(&env, &other).await;
-    orgs.set_member_roles(org.id, other.id, &[role_id(&env, "billing").await], None)
-        .await
-        .unwrap();
+    orgs.set_member_roles(
+        org.id,
+        other.id,
+        &[role_id(&env, "prov_billing").await],
+        None,
+    )
+    .await
+    .unwrap();
     assert_eq!(
         rel(&provenance(&env, &org, &other).await),
-        vec![("billing", "manual")]
+        vec![("prov_billing", "manual")]
     );
     assert!(version(&env, &other).await > before);
     // The same write again changes nothing.
     settle(&env, &org, &other).await;
     let v = version(&env, &other).await;
-    orgs.set_member_roles(org.id, other.id, &[role_id(&env, "billing").await], None)
-        .await
-        .unwrap();
+    orgs.set_member_roles(
+        org.id,
+        other.id,
+        &[role_id(&env, "prov_billing").await],
+        None,
+    )
+    .await
+    .unwrap();
     assert_eq!(version(&env, &other).await, v);
     cleanup(&env, &org).await;
 }
@@ -357,12 +387,12 @@ async fn transfer_ownership_and_console_role_writes_are_manual_and_upgrade_idp_r
 #[tokio::test(flavor = "multi_thread")]
 async fn invitation_accept_and_jit_write_manual_rows() {
     let Some(env) = env().await else { return };
-    let (org, owner) = clinic(&env).await;
+    let (org, owner) = org_with_owner(&env).await;
     let orgs = env.storage.organizations();
 
     // An invitation accepted by someone who already holds the role through the directory.
     let invitee = account(&env).await;
-    idp_seat(&env, &org, &invitee, "billing").await;
+    idp_seat(&env, &org, &invitee, "prov_billing").await;
     let created = match orgs
         .create_invitation(&NewInvitation {
             organization_id: org.id,
@@ -370,8 +400,8 @@ async fn invitation_accept_and_jit_write_manual_rows() {
             identifier: invitee.email.clone(),
             kind: InviteeKind::Email,
             role_ids: vec![
-                role_id(&env, "billing").await,
-                role_id(&env, "viewer").await,
+                role_id(&env, "prov_billing").await,
+                role_id(&env, "prov_viewer").await,
             ],
             ttl: Duration::days(1),
             invitee_user_id: None,
@@ -390,22 +420,22 @@ async fn invitation_accept_and_jit_write_manual_rows() {
     assert!(matches!(out, AcceptOutcome::Accepted(_)), "{out:?}");
     assert_eq!(
         rel(&provenance(&env, &org, &invitee).await),
-        vec![("billing", "manual"), ("viewer", "manual")]
+        vec![("prov_billing", "manual"), ("prov_viewer", "manual")]
     );
 
     // JIT: a new seat with the auto-join roles, written manual.
     let jit = account(&env).await;
     sqlx::query("INSERT INTO organization_jit_roles (organization_id, role_id) VALUES ($1, $2)")
         .bind(org.id)
-        .bind(role_id(&env, "viewer").await)
+        .bind(role_id(&env, "prov_viewer").await)
         .execute(&env.raw)
         .await
         .unwrap();
     let joined = orgs.join_via_jit(org.id, jit.id, &[]).await.unwrap();
-    assert_eq!(joined, Some(vec!["viewer".to_string()]));
+    assert_eq!(joined, Some(vec!["prov_viewer".to_string()]));
     assert_eq!(
         rel(&provenance(&env, &org, &jit).await),
-        vec![("viewer", "manual")]
+        vec![("prov_viewer", "manual")]
     );
     cleanup(&env, &org).await;
 }
@@ -413,10 +443,10 @@ async fn invitation_accept_and_jit_write_manual_rows() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_legacy_member_columns_still_list_every_role_whatever_its_provenance() {
     let Some(env) = env().await else { return };
-    let (org, _owner) = clinic(&env).await;
+    let (org, _owner) = org_with_owner(&env).await;
     let person = account(&env).await;
     idp_seat(&env, &org, &person, "admin").await;
-    set_idp_role(&env, &org, &person, "billing").await;
+    set_idp_role(&env, &org, &person, "prov_billing").await;
     let seat = env
         .storage
         .organizations()
@@ -425,14 +455,17 @@ async fn the_legacy_member_columns_still_list_every_role_whatever_its_provenance
         .unwrap()
         .unwrap();
     assert_eq!(seat.role, MemberRole::Admin);
-    assert_eq!(seat.roles, vec!["admin".to_string(), "billing".to_string()]);
+    assert_eq!(
+        seat.roles,
+        vec!["admin".to_string(), "prov_billing".to_string()]
+    );
     cleanup(&env, &org).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_suspended_seat_written_before_093_reads_as_admin_suspended() {
     let Some(env) = env().await else { return };
-    let (org, _owner) = clinic(&env).await;
+    let (org, _owner) = org_with_owner(&env).await;
     let person = account(&env).await;
     env.storage
         .organizations()
@@ -481,7 +514,7 @@ async fn a_suspended_seat_written_before_093_reads_as_admin_suspended() {
 #[tokio::test(flavor = "multi_thread")]
 async fn only_an_owner_is_exempt_whatever_administrative_power_a_seat_holds() {
     let Some(env) = env().await else { return };
-    let (org, owner) = clinic(&env).await;
+    let (org, owner) = org_with_owner(&env).await;
     let scim = env.storage.scim();
     // The owner is exempt by owner_id and by its Owner seat.
     assert!(scim.is_exempt(org.id, owner.id).await.unwrap());
@@ -525,7 +558,7 @@ async fn only_an_owner_is_exempt_whatever_administrative_power_a_seat_holds() {
     );
     // A non-admin role of any provenance does not exempt.
     let billing = account(&env).await;
-    idp_seat(&env, &org, &billing, "billing").await;
+    idp_seat(&env, &org, &billing, "prov_billing").await;
     assert!(!scim.is_exempt(org.id, billing.id).await.unwrap());
     // A custom role carrying an administrative scope does not exempt either.
     let custom = account(&env).await;
@@ -573,7 +606,7 @@ async fn only_an_owner_is_exempt_whatever_administrative_power_a_seat_holds() {
         .unwrap();
     assert!(scim.is_exempt(org.id, co_owner.id).await.unwrap());
     // The person's exemption is per organization.
-    let (other_org, _) = clinic(&env).await;
+    let (other_org, _) = org_with_owner(&env).await;
     assert!(!scim.is_exempt(other_org.id, co_owner.id).await.unwrap());
     // The suspension source of a seat.
     assert!(!scim

@@ -72,11 +72,11 @@ impl Fx {
             .await
             .unwrap();
         let viewer = store
-            .list_template_roles(Some("clinic"))
+            .list_template_roles(Some("organization"))
             .await
             .unwrap()
             .into_iter()
-            .find(|r| r.name == "viewer")
+            .find(|r| r.name == "member")
             .unwrap();
         store
             .set_member_roles(org_id, member.user.id, &[viewer.id], Some(owner.user.id))
@@ -246,11 +246,11 @@ async fn an_archived_organization_takes_no_invitations_member_or_role_writes() {
     let mut f = Fx::new().await;
     let store = f.state.storage.organizations();
     let viewer = store
-        .list_template_roles(Some("clinic"))
+        .list_template_roles(Some("organization"))
         .await
         .unwrap()
         .into_iter()
-        .find(|r| r.name == "viewer")
+        .find(|r| r.name == "member")
         .unwrap();
     // An invitation made while the organization was active, for a user with that verified email.
     let mut invitee = who(&f.state, UserRole::User).await;
@@ -300,14 +300,14 @@ async fn an_archived_organization_takes_no_invitations_member_or_role_writes() {
             Method::POST,
             f.uri("/invitations"),
             Some(
-                json!({"identifier": "new@example.invalid", "kind": "email", "roles": ["viewer"]}),
+                json!({"identifier": "new@example.invalid", "kind": "email", "roles": ["member"]}),
             ),
         ),
         (
             "bulk invitations",
             Method::POST,
             f.uri("/invitations/bulk"),
-            Some(json!({"identifiers": ["n2@example.invalid"], "roles": ["viewer"]})),
+            Some(json!({"identifiers": ["n2@example.invalid"], "roles": ["member"]})),
         ),
         (
             "add member",
@@ -319,7 +319,7 @@ async fn an_archived_organization_takes_no_invitations_member_or_role_writes() {
             "set member roles",
             Method::PUT,
             format!("{member_uri}/roles"),
-            Some(json!({"role_names": ["viewer"]})),
+            Some(json!({"role_names": ["member"]})),
         ),
         (
             "change member role",
@@ -395,7 +395,7 @@ async fn single_sign_on_and_the_sign_in_policy_skip_an_archived_organization() {
 
     // The domain policy of an archived organization does not apply.
     let mut org = Organization::new("Policy".into(), "policy-x".into(), Uuid::new_v4());
-    org.kind = OrganizationKind::Clinic;
+    org.kind = OrganizationKind::Organization;
     org.settings = OrganizationSettings {
         enforce_sso: false,
         allow_password_login: false,
@@ -442,7 +442,7 @@ async fn a_platform_admin_restores_with_members_and_roles_as_they_were() {
         }
     };
     let roles_before = role_names(&f).await;
-    assert_eq!(roles_before, vec!["viewer".to_string()]);
+    assert_eq!(roles_before, vec!["member".to_string()]);
     let restore = format!("/admin/organizations/{}/restore", f.org_id);
 
     // The owner is not a platform admin: the route is not theirs.

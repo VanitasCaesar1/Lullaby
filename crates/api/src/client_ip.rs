@@ -1,7 +1,7 @@
 //! Which address a request really came from.
 //!
-//! Treato ID runs behind Cloudflare and the Dokploy proxy, and the website and
-//! Clinic OS servers call it on behalf of their users. Every rate limit, alert
+//! Treato ID runs behind a reverse proxy, and the apps' own
+//! servers call it on behalf of their users. Every rate limit, alert
 //! and audit row keys on the client address, so it is resolved once per request
 //! here and nowhere else.
 //!

@@ -10,7 +10,7 @@
 //!
 //! ```json
 //! { "claims": {
-//!     "specialty": {"from": "user.public_metadata.specialty", "default": "general"},
+//!     "department": {"from": "user.public_metadata.department", "default": "general"},
 //!     "plan":      {"from": "org.public_metadata.plan"},
 //!     "role":      {"from": "membership.role"},
 //!     "tier":      {"literal": "gold"} } }
@@ -485,7 +485,7 @@ mod tests {
     #[test]
     fn the_documented_template_parses_and_round_trips() {
         let doc = json!({ "claims": {
-            "specialty": {"from": "user.public_metadata.specialty", "default": "general"},
+            "department": {"from": "user.public_metadata.department", "default": "general"},
             "plan":      {"from": "org.public_metadata.plan"},
             "role":      {"from": "membership.role"},
             "roles":     {"from": "membership.roles"},
@@ -758,8 +758,8 @@ mod tests {
     fn org<'a>(public: &'a Value, roles: &'a [String]) -> RenderOrg<'a> {
         RenderOrg {
             id: "11111111-1111-1111-1111-111111111111",
-            slug: Some("acme-clinic"),
-            kind: Some("clinic"),
+            slug: Some("acme"),
+            kind: Some("organization"),
             public_metadata: Some(public),
             role: Some("admin"),
             roles: Some(roles),
@@ -769,7 +769,7 @@ mod tests {
     #[test]
     fn render_reads_every_source_and_applies_defaults() {
         let t = template(json!({
-            "specialty": {"from": "user.public_metadata.specialty", "default": "general"},
+            "department": {"from": "user.public_metadata.department", "default": "general"},
             "city":      {"from": "user.public_metadata.address.city"},
             "plan":      {"from": "org.public_metadata.plan"},
             "whole":     {"from": "org.public_metadata"},
@@ -783,9 +783,9 @@ mod tests {
             "beta":      {"literal": false},
             "fallback":  {"from": "user.public_metadata.missing", "default": 7},
         }));
-        let user = json!({"specialty": "cardiology", "address": {"city": "Pune"}});
+        let user = json!({"department": "engineering", "address": {"city": "Pune"}});
         let org_meta = json!({"plan": "pro"});
-        let roles = vec!["admin".to_string(), "doctor".to_string()];
+        let roles = vec!["admin".to_string(), "member".to_string()];
         let out = t.render(&RenderInput {
             user_public_metadata: Some(&user),
             org: Some(org(&org_meta, &roles)),
@@ -794,15 +794,15 @@ mod tests {
         assert_eq!(
             out,
             json!({
-                "specialty": "cardiology",
+                "department": "engineering",
                 "city": "Pune",
                 "plan": "pro",
                 "whole": {"plan": "pro"},
                 "org_id": "11111111-1111-1111-1111-111111111111",
-                "org_slug": "acme-clinic",
-                "org_kind": "clinic",
+                "org_slug": "acme",
+                "org_kind": "organization",
                 "role": "admin",
-                "roles": ["admin", "doctor"],
+                "roles": ["admin", "member"],
                 "tier": "gold",
                 "level": 3,
                 "beta": false,
@@ -817,16 +817,16 @@ mod tests {
             "plan": {"from": "org.public_metadata.plan", "default": "free"},
             "role": {"from": "membership.role"},
             "slug": {"from": "org.slug"},
-            "specialty": {"from": "user.public_metadata.specialty"},
+            "department": {"from": "user.public_metadata.department"},
         }));
-        let user = json!({"specialty": "ent"});
+        let user = json!({"department": "sales"});
         let out = t.render(&RenderInput {
             user_public_metadata: Some(&user),
             org: None,
         });
         assert_eq!(
             Value::Object(out),
-            json!({"plan": "free", "specialty": "ent"})
+            json!({"plan": "free", "department": "sales"})
         );
         // No metadata at all: nothing to read, and no default, so nothing is rendered.
         let none = t.render(&RenderInput::default());
