@@ -1,0 +1,1784 @@
+use serde::Deserialize;
+use std::path::Path;
+
+use crate::conditional_access::ConditionalAccessPolicy;
+use crate::email::EmailConfig;
+use crate::password_policy::PasswordPolicy;
+use crate::sms::SmsConfig;
+
+// Re-export LdapConfig from treato-auth-core so Config can embed it without a circular dep.
+// We define a mirror here to avoid pulling treato-auth-core into treato-common.
+pub use self::ldap_config::{LdapConfig as LdapConfigEmbed, LdapPoolConfig, LdapTlsConfig};
+
+mod ldap_config {
+    use serde::{Deserialize, Serialize};
+    use std::collections::HashMap;
+
+    #[derive(Debug, Clone, Deserialize, Serialize)]
+    pub struct LdapConfig {
+        #[serde(default)]
+        pub enabled: bool,
+        #[serde(default)]
+        pub url: String,
+        #[serde(default)]
+        pub base_dn: String,
+        #[serde(default)]
+        pub bind_dn: String,
+        #[serde(default)]
+        pub bind_password: String,
+        #[serde(default)]
+        pub user_search_base: String,
+        #[serde(default = "default_user_filter")]
+        pub user_search_filter: String,
+        #[serde(default = "default_attr_email")]
+        pub attr_email: String,
+        #[serde(default = "default_attr_display_name")]
+        pub attr_display_name: String,
+        #[serde(default = "default_attr_first_name")]
+        pub attr_first_name: String,
+        #[serde(default = "default_attr_last_name")]
+        pub attr_last_name: String,
+        #[serde(default = "default_attr_employee_id")]
+        pub attr_employee_id: String,
+        #[serde(default)]
+        pub group_search_base: String,
+        #[serde(default = "default_group_filter")]
+        pub group_search_filter: String,
+        #[serde(default = "default_attr_group_name")]
+        pub attr_group_name: String,
+        #[serde(default)]
+        pub role_mappings: HashMap<String, String>,
+        #[serde(default)]
+        pub pool: LdapPoolConfig,
+        #[serde(default)]
+        pub tls: LdapTlsConfig,
+    }
+
+    #[derive(Debug, Clone, Deserialize, Serialize)]
+    pub struct LdapPoolConfig {
+        #[serde(default = "default_min_conn")]
+        pub min_connections: u32,
+        #[serde(default = "default_max_conn")]
+        pub max_connections: u32,
+        #[serde(default = "default_conn_timeout")]
+        pub connection_timeout_secs: u64,
+        #[serde(default = "default_idle_timeout")]
+        pub idle_timeout_secs: u64,
+    }
+
+    impl Default for LdapPoolConfig {
+        fn default() -> Self {
+            Self {
+                min_connections: 1,
+                max_connections: 10,
+                connection_timeout_secs: 5,
+                idle_timeout_secs: 300,
+            }
+        }
+    }
+
+    #[derive(Debug, Clone, Deserialize, Serialize, Default)]
+    pub struct LdapTlsConfig {
+        #[serde(default)]
+        pub danger_accept_invalid_certs: bool,
+        #[serde(default)]
+        pub ca_cert_path: String,
+    }
+
+    fn default_user_filter() -> String {
+        "(|(sAMAccountName={login})(userPrincipalName={login}))".into()
+    }
+    fn default_attr_email() -> String {
+        "mail".into()
+    }
+    fn default_attr_display_name() -> String {
+        "displayName".into()
+    }
+    fn default_attr_first_name() -> String {
+        "givenName".into()
+    }
+    fn default_attr_last_name() -> String {
+        "sn".into()
+    }
+    fn default_attr_employee_id() -> String {
+        "employeeID".into()
+    }
+    fn default_group_filter() -> String {
+        "(member={user_dn})".into()
+    }
+    fn default_attr_group_name() -> String {
+        "cn".into()
+    }
+    fn default_min_conn() -> u32 {
+        1
+    }
+    fn default_max_conn() -> u32 {
+        10
+    }
+    fn default_conn_timeout() -> u64 {
+        5
+    }
+    fn default_idle_timeout() -> u64 {
+        300
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Config {
+    pub server: ServerConfig,
+    pub jwt: JwtConfig,
+    pub storage: StorageConfig,
+    pub security: SecurityConfig,
+    #[serde(default)]
+    pub sms: SmsConfig,
+    #[serde(default)]
+    pub email: EmailConfig,
+    #[serde(default)]
+    pub password_policy: PasswordPolicy,
+    #[serde(default)]
+    pub conditional_access: ConditionalAccessPolicy,
+    #[serde(default)]
+    pub keys: KeyConfig,
+    #[serde(default)]
+    pub cors: CorsConfig,
+    #[serde(default)]
+    pub retention: RetentionConfig,
+    #[serde(default)]
+    pub ldap: Option<LdapConfigEmbed>,
+    #[serde(default)]
+    pub cache: CacheConfig,
+    #[serde(default)]
+    pub database: DatabaseConfig,
+    #[serde(default)]
+    pub webauthn: WebauthnConfig,
+    #[serde(default)]
+    pub social: SocialConfig,
+    /// Which deployment this process is (`DEPLOYMENT_NAME`, `PEER_CONSOLE_URL`). Environment
+    /// only; `config.toml` cannot set it.
+    #[serde(skip)]
+    pub deployment: DeploymentConfig,
+}
+
+/// The two Treato ID deployments. Each has its own database; nothing is shared between them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeploymentName {
+    Development,
+    Production,
+}
+
+impl DeploymentName {
+    /// `development` or `production` (case-insensitive, surrounding space ignored).
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "development" => Some(Self::Development),
+            "production" => Some(Self::Production),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Development => "development",
+            Self::Production => "production",
+        }
+    }
+
+    /// The other deployment.
+    pub fn peer(self) -> Self {
+        match self {
+            Self::Development => Self::Production,
+            Self::Production => Self::Development,
+        }
+    }
+}
+
+/// Deployment identity: a property of the process and of Dokploy, like `JWT_ISSUER`, so it is
+/// read from the environment and never stored in the database.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DeploymentConfig {
+    /// `DEPLOYMENT_NAME`. `None` when unset or not one of the two names (a loopback run, the
+    /// tests); the public-bind check in `Config::validate_for_production` refuses both on a
+    /// public bind.
+    pub name: Option<DeploymentName>,
+    /// `PEER_CONSOLE_URL`: the other deployment's console, an HTTPS URL. `None` when unset or
+    /// not a valid one.
+    pub peer_console_url: Option<String>,
+    /// `SIGNING_KEY_REVOKE_ENABLED=1` (or `true`): lets a signing-key revoke run on production
+    /// (design D19). A verifier that never drops a key (backendgo until its fix ships) would keep
+    /// trusting a revoked one, so production refuses a revoke until the founder sets this. Read
+    /// only by the revoke route: it changes nothing at boot, and a development process needs no
+    /// flag.
+    pub signing_key_revoke_enabled: bool,
+}
+
+impl DeploymentConfig {
+    pub fn from_env(env: &dyn Fn(&str) -> Option<String>) -> Self {
+        Self {
+            name: env("DEPLOYMENT_NAME").and_then(|v| DeploymentName::parse(&v)),
+            peer_console_url: env("PEER_CONSOLE_URL")
+                .map(|v| v.trim().to_string())
+                .filter(|v| is_https_url(v)),
+            signing_key_revoke_enabled: env("SIGNING_KEY_REVOKE_ENABLED").is_some_and(|v| {
+                let v = v.trim();
+                v == "1" || v.eq_ignore_ascii_case("true")
+            }),
+        }
+    }
+
+    /// Whether a signing-key revoke may run here: always off production, and on production only
+    /// with `SIGNING_KEY_REVOKE_ENABLED` set.
+    pub fn revoke_allowed(&self) -> bool {
+        !self.is_production() || self.signing_key_revoke_enabled
+    }
+
+    /// The name to show: an unset name is `development` (the key marker is `dev`).
+    pub fn effective_name(&self) -> DeploymentName {
+        self.name.unwrap_or(DeploymentName::Development)
+    }
+
+    /// The marker API keys carry (`tsk_<marker>_...`): `live` on production, `dev` anywhere
+    /// else, including an unset name.
+    pub fn key_marker(&self) -> &'static str {
+        match self.name {
+            Some(DeploymentName::Production) => "live",
+            _ => "dev",
+        }
+    }
+
+    /// True on the production deployment, and only when `DEPLOYMENT_NAME=production`.
+    pub fn is_production(&self) -> bool {
+        self.name == Some(DeploymentName::Production)
+    }
+}
+
+/// An `https://` URL with a host (letters, digits, dots, hyphens), an optional port and path, and
+/// no credentials, spaces or control characters.
+fn is_https_url(raw: &str) -> bool {
+    let Some(rest) = raw.strip_prefix("https://") else {
+        return false;
+    };
+    if rest.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return false;
+    }
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let (host, port) = match authority.rsplit_once(':') {
+        Some((h, p)) => (h, Some(p)),
+        None => (authority, None),
+    };
+    if port.is_some_and(|p| p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit())) {
+        return false;
+    }
+    !host.is_empty()
+        && !host.starts_with(['.', '-'])
+        && !host.ends_with(['.', '-'])
+        && host
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
+}
+
+/// Google and Sign in with Apple settings: which client ids a provider's ID tokens may be
+/// issued to. Client secrets and the Apple signing key are not here; they stay in the
+/// environment (see `handlers/social.rs`).
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct SocialConfig {
+    #[serde(default)]
+    pub google: SocialProviderConfig,
+    #[serde(default)]
+    pub apple: SocialProviderConfig,
+}
+
+/// One social provider.
+#[derive(Debug, Clone, Deserialize)]
+pub struct SocialProviderConfig {
+    /// Offered by this deployment. A provider that is enabled and has no client ids is refused
+    /// at startup on a public interface and answers 400 `social_provider_not_configured`.
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    /// The web client id (Google web client, Apple Services ID): the one the browser redirect
+    /// flow signs in with and exchanges codes for.
+    #[serde(default)]
+    pub web_client_id: Option<String>,
+    /// Client ids of the native apps (Google iOS and Android, Apple bundle id). A native
+    /// SDK's ID token is issued to one of these.
+    #[serde(default)]
+    pub native_client_ids: Vec<String>,
+    /// Issuer to discover instead of the provider's own. Tests only: it cannot be set from
+    /// `config.toml` or the environment.
+    #[serde(skip)]
+    pub issuer_override: Option<String>,
+}
+
+impl Default for SocialProviderConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            web_client_id: None,
+            native_client_ids: Vec::new(),
+            issuer_override: None,
+        }
+    }
+}
+
+impl SocialProviderConfig {
+    /// Every client id an ID token may be issued to: the web id first, then the native ids,
+    /// trimmed, without blanks or repeats.
+    #[must_use]
+    pub fn audiences(&self) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for id in self.web_client_id.iter().chain(&self.native_client_ids) {
+            let id = id.trim();
+            if !id.is_empty() && !out.iter().any(|seen| seen == id) {
+                out.push(id.to_string());
+            }
+        }
+        out
+    }
+
+    /// The web client id, when set and not blank.
+    #[must_use]
+    pub fn web_client(&self) -> Option<&str> {
+        self.web_client_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|id| !id.is_empty())
+    }
+}
+
+impl SocialConfig {
+    #[must_use]
+    pub fn provider(&self, provider: crate::SocialProvider) -> &SocialProviderConfig {
+        match provider {
+            crate::SocialProvider::Google => &self.google,
+            crate::SocialProvider::Apple => &self.apple,
+        }
+    }
+
+    /// The issuer to discover for `provider`.
+    #[must_use]
+    pub fn issuer(&self, provider: crate::SocialProvider) -> String {
+        self.provider(provider)
+            .issuer_override
+            .clone()
+            .unwrap_or_else(|| provider.issuer().to_string())
+    }
+
+    /// Apply the environment: `GOOGLE_CLIENT_ID` (web), `GOOGLE_IOS_CLIENT_ID` and
+    /// `GOOGLE_ANDROID_CLIENT_ID` (native), `APPLE_CLIENT_ID` (Services ID, web) and
+    /// `APPLE_BUNDLE_ID` (native), and `SOCIAL_GOOGLE_ENABLED` / `SOCIAL_APPLE_ENABLED`
+    /// (`0`, `false` or `no` switches a provider off). A variable that is set replaces the
+    /// `config.toml` value; blank values are ignored.
+    pub fn apply_env(&mut self, env: &dyn Fn(&str) -> Option<String>) {
+        let get = |key: &str| {
+            env(key)
+                .map(|v| v.trim().to_string())
+                .filter(|v| !v.is_empty())
+        };
+        if let Some(v) = get("GOOGLE_CLIENT_ID") {
+            self.google.web_client_id = Some(v);
+        }
+        let native: Vec<String> = ["GOOGLE_IOS_CLIENT_ID", "GOOGLE_ANDROID_CLIENT_ID"]
+            .iter()
+            .filter_map(|k| get(k))
+            .collect();
+        if !native.is_empty() {
+            self.google.native_client_ids = native;
+        }
+        if let Some(v) = get("APPLE_CLIENT_ID") {
+            self.apple.web_client_id = Some(v);
+        }
+        if let Some(v) = get("APPLE_BUNDLE_ID") {
+            self.apple.native_client_ids = vec![v];
+        }
+        for (key, provider) in [
+            ("SOCIAL_GOOGLE_ENABLED", &mut self.google),
+            ("SOCIAL_APPLE_ENABLED", &mut self.apple),
+        ] {
+            match get(key).map(|v| v.to_ascii_lowercase()).as_deref() {
+                Some("0" | "false" | "no") => provider.enabled = false,
+                Some("1" | "true" | "yes") => provider.enabled = true,
+                _ => {}
+            }
+        }
+    }
+}
+
+/// Default WebAuthn relying-party ID (local development).
+pub const DEFAULT_WEBAUTHN_RP_ID: &str = "localhost";
+/// Default WebAuthn origin (local development).
+pub const DEFAULT_WEBAUTHN_ORIGIN: &str = "http://localhost:3005";
+
+/// WebAuthn / passkey relying-party settings.
+///
+/// One RP ID serves web and native clients. Browsers and iOS send an
+/// `https://...` origin; Android native sends
+/// `android:apk-key-hash:<base64url(sha256(signing cert))>`, built by the
+/// service from `android_apk_key_hashes`.
+#[derive(Debug, Clone, Deserialize)]
+pub struct WebauthnConfig {
+    /// Relying-party ID: the registrable domain shared by every client (e.g. `treatoapp.com`).
+    #[serde(default = "default_webauthn_rp_id")]
+    pub rp_id: String,
+    /// Relying-party display name shown by authenticators.
+    #[serde(default = "default_webauthn_rp_name")]
+    pub rp_name: String,
+    /// Allowed web origins. The first is the primary origin; the rest are appended.
+    #[serde(default = "default_webauthn_origins")]
+    pub origins: Vec<String>,
+    /// Android signing-certificate SHA-256 fingerprints, colon-separated hex
+    /// (`14:6D:E9:...`). Converted to `android:apk-key-hash:` origins.
+    #[serde(default)]
+    pub android_apk_key_hashes: Vec<String>,
+    /// Accept any subdomain of an allowed origin's host (e.g. `auth.` and `devauth.` for an
+    /// apex origin).
+    #[serde(default = "default_true")]
+    pub allow_subdomains: bool,
+    /// Reject assertions that lack user verification (biometric or PIN).
+    #[serde(default = "default_true")]
+    pub require_user_verification: bool,
+}
+
+impl Default for WebauthnConfig {
+    fn default() -> Self {
+        Self {
+            rp_id: default_webauthn_rp_id(),
+            rp_name: default_webauthn_rp_name(),
+            origins: default_webauthn_origins(),
+            android_apk_key_hashes: Vec::new(),
+            allow_subdomains: true,
+            require_user_verification: true,
+        }
+    }
+}
+
+fn default_webauthn_rp_id() -> String {
+    DEFAULT_WEBAUTHN_RP_ID.to_string()
+}
+
+fn default_webauthn_rp_name() -> String {
+    "Treato ID".to_string()
+}
+
+fn default_webauthn_origins() -> Vec<String> {
+    vec![DEFAULT_WEBAUTHN_ORIGIN.to_string()]
+}
+
+fn split_csv(v: &str) -> Vec<String> {
+    v.split(',')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
+impl WebauthnConfig {
+    /// Apply `WEBAUTHN_*` overrides. `WEBAUTHN_RP_ORIGIN` and `BASE_URL` (legacy names) are
+    /// resolved by the caller, which knows the server port.
+    pub fn apply_env(&mut self, env: &dyn Fn(&str) -> Option<String>) {
+        if let Some(v) = env("WEBAUTHN_RP_ID").filter(|v| !v.trim().is_empty()) {
+            self.rp_id = v.trim().to_string();
+        }
+        if let Some(v) = env("WEBAUTHN_RP_NAME").filter(|v| !v.trim().is_empty()) {
+            self.rp_name = v.trim().to_string();
+        }
+        if let Some(v) = env("WEBAUTHN_RP_ORIGINS") {
+            let list = split_csv(&v);
+            if !list.is_empty() {
+                self.origins = list;
+            }
+        }
+        if let Some(v) = env("WEBAUTHN_ANDROID_APK_KEY_HASHES") {
+            self.android_apk_key_hashes = split_csv(&v);
+        }
+        if let Some(v) = env("WEBAUTHN_ALLOW_SUBDOMAINS") {
+            match v.trim().to_ascii_lowercase().as_str() {
+                "1" | "true" | "yes" => self.allow_subdomains = true,
+                "0" | "false" | "no" => self.allow_subdomains = false,
+                _ => {}
+            }
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ServerConfig {
+    pub host: String,
+    pub port: u16,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct JwtConfig {
+    pub access_token_ttl_secs: u64,
+    pub refresh_token_ttl_secs: u64,
+    pub issuer: String,
+    /// Refresh token TTL for native mobile clients (no rotation, extend on use)
+    #[serde(default = "default_mobile_refresh_ttl")]
+    pub mobile_refresh_token_ttl_secs: u64,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct StorageConfig {
+    /// PostgreSQL connection URL (e.g. postgres://user:pass@host/db)
+    #[serde(default)]
+    pub database_url: String,
+    /// Legacy RocksDB path — ignored, kept for config compat
+    #[serde(default)]
+    pub path: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct SecurityConfig {
+    pub password_min_length: usize,
+    pub max_login_attempts: u32,
+    pub lockout_duration_secs: u64,
+    #[serde(default = "default_otp_ttl")]
+    pub otp_ttl_secs: u64,
+    /// When true, protected endpoints reject users who haven't verified their email
+    #[serde(default)]
+    pub require_email_verification: bool,
+    /// When true, sessions are bound to device fingerprint and requests with mismatched fingerprints are rejected
+    #[serde(default)]
+    pub enforce_session_binding: bool,
+    /// Enable progressive lockout delays (1min → 5min → 15min → 1hr)
+    #[serde(default = "default_true")]
+    pub progressive_lockout: bool,
+    /// Enable refresh token rotation (old token invalidated on use)
+    #[serde(default = "default_true")]
+    pub refresh_token_rotation: bool,
+    /// Detect logins from new/unknown IP addresses
+    #[serde(default)]
+    pub detect_suspicious_logins: bool,
+    /// Require email re-verification for logins from new IPs
+    #[serde(default)]
+    pub require_reverify_new_ip: bool,
+    /// Enable admin impersonation feature
+    #[serde(default = "default_true")]
+    pub allow_admin_impersonation: bool,
+    /// Impersonation token TTL in seconds (default 15 minutes)
+    #[serde(default = "default_impersonation_ttl")]
+    pub impersonation_ttl_secs: u64,
+    /// Admin routes refuse an administrator who has no second factor (a TOTP app or a
+    /// passkey): `403 {"error":"admin_mfa_required"}`. The account and enrolment routes stay
+    /// open, so such an administrator enrols a factor and the console works at once. Env
+    /// `ADMIN_MFA_REQUIRED=false` is the emergency switch (see docs/ADMIN_CONSOLE_SECURITY.md).
+    #[serde(default = "default_true")]
+    pub admin_mfa_required: bool,
+    /// `POST /register` creates test accounts (email + password, no code, `.invalid` addresses
+    /// only). Off by default; env `AUTH_ENABLE_UNVERIFIED_REGISTER=1` turns it on, on the DEV
+    /// sign-in service only, for the e2e scripts (security audit 30 Oct 2026).
+    #[serde(default)]
+    pub test_account_register: bool,
+    /// Destructive console actions (delete a user or client, suspend, rotate a secret, end an
+    /// impersonation) need a step-up proof in `X-Treato-Step-Up`. Env
+    /// `CONSOLE_STEP_UP_REQUIRED=false` turns it off.
+    #[serde(default = "default_true")]
+    pub console_step_up_required: bool,
+    /// The launch gate of enterprise SSO (design §A, T5): organization SSO signs people in only
+    /// when this is true. Off, `/sso/:slug/login`, `POST /sso/:slug/start`, the SAML ACS and the
+    /// OIDC callback answer `sso_unavailable`. Env `ENTERPRISE_SSO_ENABLED`; the default is
+    /// **false** (production), so DEV and local development set it to `true`. The founder turns
+    /// it on in production only after backendgo authorizes org actions from the token's
+    /// tenants, refuses a token whose `treato.sso_org` names another org, and refuses an
+    /// org-scoped step-up proof whose `sso_org_id` is another org.
+    #[serde(default)]
+    pub enterprise_sso_enabled: bool,
+    /// The launch gate of SCIM directory sync (phase E, QE1). Off, every `/scim/v2/*` path
+    /// answers a SCIM-shaped `404` and the directory management routes answer `409
+    /// scim_unavailable`: nothing SCIM is reachable. Env `SCIM_ENABLED`; the default is
+    /// **false**, and it stays unset in production until one live Entra or Okta pass has been
+    /// done (a launch condition, not a customer switch). DEV sets it only to exercise the
+    /// protocol.
+    #[serde(default)]
+    pub scim_enabled: bool,
+    /// Where the platform team's own notices go (today: an organization's SSO start cap was
+    /// reached, design §A.16). Env `PLATFORM_ALERT_EMAIL`; empty means no e-mail, and the
+    /// notice is logged and counted only.
+    #[serde(default)]
+    pub platform_alert_email: String,
+}
+
+/// Key persistence configuration — fixes the ephemeral key problem.
+/// When paths are set, keys are loaded from disk (or generated and saved on first run).
+/// When paths are empty, keys are generated in-memory (legacy behavior).
+#[derive(Debug, Clone, Deserialize, Default)]
+pub struct KeyConfig {
+    /// Path to the HS256 secret file for access tokens (e.g., "keys/hs256.key")
+    #[serde(default)]
+    pub hs256_secret_path: String,
+    /// Path to the RSA private key PEM for OIDC ID tokens (e.g., "keys/rsa_private.pem")
+    #[serde(default)]
+    pub rsa_private_key_path: String,
+    /// Path to the RSA public key PEM (e.g., "keys/rsa_public.pem")
+    #[serde(default)]
+    pub rsa_public_key_path: String,
+}
+
+fn default_otp_ttl() -> u64 {
+    300 // 5 minutes
+}
+
+fn default_mobile_refresh_ttl() -> u64 {
+    7776000 // 90 days
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_impersonation_ttl() -> u64 {
+    900
+} // 15 minutes
+
+/// A boolean env flag: `true`/`1`/`on` and `false`/`0`/`off` (any case). Anything else, and an
+/// unset variable, is `None`, so a typo never flips a security setting.
+fn env_flag(env: &dyn Fn(&str) -> Option<String>, name: &str) -> Option<bool> {
+    match env(name)?.trim().to_ascii_lowercase().as_str() {
+        "true" | "1" | "on" => Some(true),
+        "false" | "0" | "off" => Some(false),
+        _ => None,
+    }
+}
+
+/// Env var holding the Cloudflare Turnstile secret key.
+pub const TURNSTILE_SECRET_ENV: &str = "TURNSTILE_SECRET";
+
+/// The Turnstile secret from `TURNSTILE_SECRET`, or `None` when unset or blank.
+///
+/// Read from the environment only: it is not a `Config` field (so it cannot appear in
+/// `config.toml`, a `Debug` print of the config, or the sign-in-experience row) and the public
+/// sign-in-experience read never carries it.
+pub fn turnstile_secret_from_env() -> Option<String> {
+    turnstile_secret(&|k| std::env::var(k).ok())
+}
+
+fn turnstile_secret(env: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    env(TURNSTILE_SECRET_ENV)
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+}
+
+/// Env var holding the key that keys the protection counters (HMAC-SHA-256 of an address, a
+/// device or an identifier; `docs/designs/protection-wave6.md`, D15).
+pub const PROTECTION_KEY_ENV: &str = "PROTECTION_KEY";
+
+/// The shortest `PROTECTION_KEY` accepted, in bytes. `openssl rand -hex 32` gives 64.
+pub const PROTECTION_KEY_MIN_BYTES: usize = 32;
+
+/// The protection key from `PROTECTION_KEY` (its bytes, surrounding whitespace removed), `None`
+/// when unset or blank, an error when shorter than [`PROTECTION_KEY_MIN_BYTES`].
+///
+/// Environment only, like the Turnstile secret: it is not a `Config` field, so it cannot appear in
+/// `config.toml` or a `Debug` print. The error never carries the value.
+pub fn protection_key_from_env() -> Result<Option<Vec<u8>>, String> {
+    protection_key(&|k| std::env::var(k).ok())
+}
+
+fn protection_key(env: &dyn Fn(&str) -> Option<String>) -> Result<Option<Vec<u8>>, String> {
+    let Some(raw) = env(PROTECTION_KEY_ENV)
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+    else {
+        return Ok(None);
+    };
+    if raw.len() < PROTECTION_KEY_MIN_BYTES {
+        return Err(format!(
+            "{PROTECTION_KEY_ENV} is too short: it needs at least {PROTECTION_KEY_MIN_BYTES} bytes"
+        ));
+    }
+    Ok(Some(raw.into_bytes()))
+}
+
+impl Config {
+    pub fn load(path: impl AsRef<Path>) -> crate::Result<Self> {
+        let content = std::fs::read_to_string(path)?;
+        let mut config: Config = toml::from_str(&content)?;
+
+        // Environment variable overrides (secrets should NEVER be in config.toml)
+        if let Ok(url) = std::env::var("DATABASE_URL") {
+            config.storage.database_url = url;
+        }
+        if let Ok(host) = std::env::var("HOST") {
+            config.server.host = host;
+        }
+        if let Ok(port) = std::env::var("PORT") {
+            if let Ok(p) = port.parse() {
+                config.server.port = p;
+            }
+        }
+        if let Ok(issuer) = std::env::var("JWT_ISSUER") {
+            config.jwt.issuer = issuer;
+        }
+        if let Ok(origins) = std::env::var("CORS_ALLOWED_ORIGINS") {
+            config.cors.allowed_origins =
+                origins.split(',').map(|s| s.trim().to_string()).collect();
+        }
+        // `PASSWORD_BREACH_CHECK_MODE=enforce|warn|off`. An unknown value is ignored.
+        if let Some(mode) = std::env::var("PASSWORD_BREACH_CHECK_MODE")
+            .ok()
+            .and_then(|v| crate::password_policy::BreachCheckMode::parse(&v))
+        {
+            config.password_policy.breach_check_mode = mode;
+        }
+        if let Some(v) = env_flag(&|k| std::env::var(k).ok(), "ADMIN_MFA_REQUIRED") {
+            config.security.admin_mfa_required = v;
+        }
+        if let Some(v) = env_flag(
+            &|k| std::env::var(k).ok(),
+            "AUTH_ENABLE_UNVERIFIED_REGISTER",
+        ) {
+            config.security.test_account_register = v;
+        }
+        if let Some(v) = env_flag(&|k| std::env::var(k).ok(), "CONSOLE_STEP_UP_REQUIRED") {
+            config.security.console_step_up_required = v;
+        }
+        if let Some(v) = env_flag(&|k| std::env::var(k).ok(), "ENTERPRISE_SSO_ENABLED") {
+            config.security.enterprise_sso_enabled = v;
+        }
+        if let Some(v) = env_flag(&|k| std::env::var(k).ok(), "SCIM_ENABLED") {
+            config.security.scim_enabled = v;
+        }
+        config.deployment = DeploymentConfig::from_env(&|k| std::env::var(k).ok());
+        config.database.apply_env(&|k| std::env::var(k).ok())?;
+        config.webauthn.apply_env(&|k| std::env::var(k).ok());
+        config.social.apply_env(&|k| std::env::var(k).ok());
+        // LDAP bind password from env
+        if let Ok(pw) = std::env::var("LDAP_BIND_PASSWORD") {
+            if let Some(ref mut ldap) = config.ldap {
+                ldap.bind_password = pw;
+            }
+        }
+
+        if let Ok(v) = std::env::var("PLATFORM_ALERT_EMAIL") {
+            config.security.platform_alert_email = v.trim().to_string();
+        }
+
+        // SMS (Message Central) credentials from env
+        if let Ok(v) = std::env::var("MESSAGE_CENTRAL_CUSTOMER_ID") {
+            config.sms.customer_id = v;
+        }
+        if let Ok(v) = std::env::var("MESSAGE_CENTRAL_PASSWORD") {
+            config.sms.password = v;
+        }
+        if let Ok(v) = std::env::var("MESSAGE_CENTRAL_EMAIL") {
+            config.sms.email = v;
+        }
+        // Auto-enable SMS if credentials are present
+        if !config.sms.customer_id.is_empty() && !config.sms.password.is_empty() {
+            config.sms.enabled = true;
+        }
+
+        // Email (Resend) credentials from env
+        // Supports both RESEND_API_KEY and RESEND_API env var names
+        if let Ok(v) = std::env::var("RESEND_API_KEY") {
+            config.email.api_key = v;
+        } else if let Ok(v) = std::env::var("RESEND_API") {
+            config.email.api_key = v;
+        }
+        if let Ok(v) = std::env::var("RESEND_API_BASE") {
+            config.email.api_base = v;
+        }
+        // BASE_URL is already the canonical public Treato ID origin used by
+        // WebAuthn and social callbacks. Password-reset links must use the same
+        // externally reachable origin rather than the local config default.
+        if let Ok(v) = std::env::var("BASE_URL") {
+            config.email.base_url = v.trim_end_matches('/').to_string();
+        }
+
+        Ok(config)
+    }
+
+    /// True when `TREATO_ALLOW_INSECURE` is set to `1` or `true`. Local Docker runs
+    /// use it to downgrade production-readiness errors to warnings.
+    pub fn allow_insecure_from_env() -> bool {
+        allow_insecure(&|k| std::env::var(k).ok())
+    }
+
+    /// Fail-closed checks for a service bound to a public interface.
+    ///
+    /// Returns `Err` with one line per problem when `host` is `0.0.0.0` and the
+    /// CORS list is empty or contains `*`, the cache is enabled without a URL
+    /// (config or `DRAGONFLY_URL`/`REDIS_URL`), or the JWT issuer is still
+    /// `http://localhost...`. `TREATO_ALLOW_INSECURE=1` downgrades the error to
+    /// `Ok`; callers should log [`Config::production_problems`] as warnings then.
+    pub fn validate_for_production(&self, host: &str) -> Result<(), String> {
+        self.validate_with_env(host, &|k| std::env::var(k).ok())
+    }
+
+    /// The problems `validate_for_production` would report, reading the process env.
+    pub fn production_problems(&self, host: &str) -> Vec<String> {
+        self.problems_with_env(host, &|k| std::env::var(k).ok())
+    }
+
+    fn validate_with_env(
+        &self,
+        host: &str,
+        env: &dyn Fn(&str) -> Option<String>,
+    ) -> Result<(), String> {
+        let problems = self.problems_with_env(host, env);
+        if problems.is_empty() || allow_insecure(env) {
+            return Ok(());
+        }
+        Err(format!(
+            "refusing to start on {host} with an insecure configuration: {}. \
+             Fix the settings, or set TREATO_ALLOW_INSECURE=1 for a local run only.",
+            problems.join("; ")
+        ))
+    }
+
+    fn problems_with_env(&self, host: &str, env: &dyn Fn(&str) -> Option<String>) -> Vec<String> {
+        let mut problems = Vec::new();
+        if !matches!(host.trim(), "0.0.0.0" | "::" | "[::]") {
+            return problems;
+        }
+        if self.cors.is_insecure() {
+            problems.push(
+                "CORS allowed_origins is empty or contains \"*\" (set CORS_ALLOWED_ORIGINS)"
+                    .to_string(),
+            );
+        }
+        if self.cache.enabled {
+            let has_url = !self.cache.url.is_empty()
+                || ["DRAGONFLY_URL", "REDIS_URL"]
+                    .iter()
+                    .any(|k| env(k).is_some_and(|v| !v.is_empty()));
+            if !has_url {
+                problems.push(
+                    "cache is enabled but no DRAGONFLY_URL, REDIS_URL or cache.url is set"
+                        .to_string(),
+                );
+            }
+        }
+        if self.jwt.issuer.starts_with("http://localhost") {
+            problems.push("JWT issuer still points at http://localhost (set JWT_ISSUER)".into());
+        }
+        for (provider, name) in [
+            (
+                crate::SocialProvider::Google,
+                "GOOGLE_CLIENT_ID, GOOGLE_IOS_CLIENT_ID or GOOGLE_ANDROID_CLIENT_ID",
+            ),
+            (
+                crate::SocialProvider::Apple,
+                "APPLE_CLIENT_ID or APPLE_BUNDLE_ID",
+            ),
+        ] {
+            let social = self.social.provider(provider);
+            if social.enabled && social.audiences().is_empty() {
+                problems.push(format!(
+                    "social provider {provider} is enabled but has no client ids (set {name}, or \
+                     SOCIAL_{}_ENABLED=false to switch it off)",
+                    provider.as_str().to_ascii_uppercase()
+                ));
+            }
+        }
+        match env(crate::crypto::ENV_VAR).filter(|v| !v.trim().is_empty()) {
+            None => problems.push(
+                "SECRETS_MASTER_KEYS is not set (TOTP, backup-code, webhook and SSO secrets \
+                 would be stored as plaintext)"
+                    .to_string(),
+            ),
+            Some(spec) => {
+                if let Err(e) = crate::crypto::SecretBox::parse(&spec) {
+                    problems.push(format!("SECRETS_MASTER_KEYS is invalid: {e}"));
+                }
+            }
+        }
+        // Deployment identity (Wave 4, V1). Every production-only rule keys on
+        // `DEPLOYMENT_NAME == production`, so a public bind must say which deployment it is, and
+        // the console links to the other one.
+        if env("DEPLOYMENT_NAME")
+            .and_then(|v| DeploymentName::parse(&v))
+            .is_none()
+        {
+            problems.push(
+                "DEPLOYMENT_NAME is not set to `development` or `production` (set it in the app's \
+                 environment: `production` on auth.treatoapp.com, `development` on \
+                 devauth.treatoapp.com)"
+                    .to_string(),
+            );
+        }
+        if !env("PEER_CONSOLE_URL").is_some_and(|v| is_https_url(v.trim())) {
+            problems.push(
+                "PEER_CONSOLE_URL is not set to an https URL (the other deployment's console, \
+                 e.g. https://devauth.treatoapp.com on production)"
+                    .to_string(),
+            );
+        }
+        match protection_key(env) {
+            Ok(Some(_)) => {}
+            Ok(None) => problems.push(
+                "PROTECTION_KEY is not set (the stuffing and device-rate counters need a server \
+                 key; set 32 or more random bytes, e.g. `openssl rand -hex 32`)"
+                    .to_string(),
+            ),
+            Err(e) => problems.push(e),
+        }
+        problems
+    }
+}
+
+fn allow_insecure(env: &dyn Fn(&str) -> Option<String>) -> bool {
+    env("TREATO_ALLOW_INSECURE").is_some_and(|v| matches!(v.trim(), "1" | "true"))
+}
+
+/// PostgreSQL pool settings. Each field can be overridden by `DATABASE_<FIELD>`
+/// in upper case, e.g. `DATABASE_MAX_CONNECTIONS`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct DatabaseConfig {
+    /// Upper bound on open connections.
+    #[serde(default = "default_db_max_connections")]
+    pub max_connections: u32,
+    /// Connections kept open while idle.
+    #[serde(default = "default_db_min_connections")]
+    pub min_connections: u32,
+    /// How long a query waits for a free connection before failing.
+    #[serde(default = "default_db_acquire_timeout_secs")]
+    pub acquire_timeout_secs: u64,
+    /// Close connections idle longer than this (0 = never).
+    #[serde(default = "default_db_idle_timeout_secs")]
+    pub idle_timeout_secs: u64,
+    /// Recycle connections older than this (0 = never).
+    #[serde(default = "default_db_max_lifetime_secs")]
+    pub max_lifetime_secs: u64,
+}
+
+impl Default for DatabaseConfig {
+    fn default() -> Self {
+        Self {
+            max_connections: default_db_max_connections(),
+            min_connections: default_db_min_connections(),
+            acquire_timeout_secs: default_db_acquire_timeout_secs(),
+            idle_timeout_secs: default_db_idle_timeout_secs(),
+            max_lifetime_secs: default_db_max_lifetime_secs(),
+        }
+    }
+}
+
+fn default_db_max_connections() -> u32 {
+    20
+}
+fn default_db_min_connections() -> u32 {
+    1
+}
+fn default_db_acquire_timeout_secs() -> u64 {
+    5
+}
+fn default_db_idle_timeout_secs() -> u64 {
+    600
+}
+fn default_db_max_lifetime_secs() -> u64 {
+    1800
+}
+
+impl DatabaseConfig {
+    /// Apply `DATABASE_*` overrides. A set but unparsable value is an error, not
+    /// silently ignored, so a typo cannot leave the pool on a different size.
+    fn apply_env(&mut self, env: &dyn Fn(&str) -> Option<String>) -> crate::Result<()> {
+        fn read<T: std::str::FromStr>(
+            env: &dyn Fn(&str) -> Option<String>,
+            key: &str,
+            slot: &mut T,
+        ) -> crate::Result<()> {
+            if let Some(raw) = env(key) {
+                *slot = raw.trim().parse().map_err(|_| {
+                    crate::Error::Config(format!("{key} must be a non-negative integer"))
+                })?;
+            }
+            Ok(())
+        }
+        read(env, "DATABASE_MAX_CONNECTIONS", &mut self.max_connections)?;
+        read(env, "DATABASE_MIN_CONNECTIONS", &mut self.min_connections)?;
+        read(
+            env,
+            "DATABASE_ACQUIRE_TIMEOUT_SECS",
+            &mut self.acquire_timeout_secs,
+        )?;
+        read(
+            env,
+            "DATABASE_IDLE_TIMEOUT_SECS",
+            &mut self.idle_timeout_secs,
+        )?;
+        read(
+            env,
+            "DATABASE_MAX_LIFETIME_SECS",
+            &mut self.max_lifetime_secs,
+        )?;
+        self.validate()
+    }
+
+    /// Reject pool sizes and timeouts that would deadlock or fail every query.
+    pub fn validate(&self) -> crate::Result<()> {
+        if self.max_connections == 0 {
+            return Err(crate::Error::Config(
+                "database.max_connections must be at least 1".into(),
+            ));
+        }
+        if self.min_connections > self.max_connections {
+            return Err(crate::Error::Config(
+                "database.min_connections must not exceed max_connections".into(),
+            ));
+        }
+        if self.acquire_timeout_secs == 0 {
+            return Err(crate::Error::Config(
+                "database.acquire_timeout_secs must be at least 1".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// CORS configuration — controls which origins can call Treato ID APIs
+#[derive(Debug, Clone, Deserialize)]
+pub struct CorsConfig {
+    /// Allowed origins. Empty = allow all. Use ["*"] for wildcard.
+    #[serde(default)]
+    pub allowed_origins: Vec<String>,
+    /// Max age for preflight cache (seconds)
+    #[serde(default = "default_cors_max_age")]
+    pub max_age_secs: u64,
+}
+
+impl Default for CorsConfig {
+    fn default() -> Self {
+        Self {
+            allowed_origins: Vec::new(), // Empty = allow all (dev-friendly default)
+            max_age_secs: 3600,
+        }
+    }
+}
+
+impl CorsConfig {
+    /// L5: Check if CORS is configured with insecure defaults
+    pub fn is_insecure(&self) -> bool {
+        self.allowed_origins.is_empty() || self.allowed_origins.iter().any(|o| o == "*")
+    }
+}
+
+fn default_cors_max_age() -> u64 {
+    3600
+}
+
+/// Data retention configuration — how long to keep various data types
+#[derive(Debug, Clone, Deserialize)]
+pub struct RetentionConfig {
+    /// Days to keep login history entries (0 = forever)
+    #[serde(default = "default_login_history_days")]
+    pub login_history_days: u32,
+    /// Days to keep audit log entries (0 = forever)
+    #[serde(default = "default_audit_log_days")]
+    pub audit_log_days: u32,
+    /// Days to keep expired sessions after expiry (0 = forever)
+    #[serde(default = "default_expired_session_days")]
+    pub expired_session_days: u32,
+    /// Days to keep expired temp data (0 = forever)
+    #[serde(default = "default_temp_data_days")]
+    pub temp_data_days: u32,
+    /// How often to run cleanup (hours)
+    #[serde(default = "default_cleanup_interval_hours")]
+    pub cleanup_interval_hours: u32,
+    /// Days to keep webhook deliveries, delivered or failed (0 = forever)
+    #[serde(default = "default_webhook_delivery_days")]
+    pub webhook_delivery_days: u32,
+}
+
+impl Default for RetentionConfig {
+    fn default() -> Self {
+        Self {
+            login_history_days: 90,
+            audit_log_days: 365,
+            expired_session_days: 30,
+            temp_data_days: 1,
+            cleanup_interval_hours: 24,
+            webhook_delivery_days: 30,
+        }
+    }
+}
+
+fn default_login_history_days() -> u32 {
+    90
+}
+fn default_audit_log_days() -> u32 {
+    365
+}
+fn default_expired_session_days() -> u32 {
+    30
+}
+fn default_temp_data_days() -> u32 {
+    1
+}
+fn default_cleanup_interval_hours() -> u32 {
+    24
+}
+fn default_webhook_delivery_days() -> u32 {
+    30
+}
+
+/// Cache configuration (Dragonfly/Redis)
+#[derive(Debug, Clone, Deserialize)]
+pub struct CacheConfig {
+    /// Enable Dragonfly/Redis cache layer
+    #[serde(default)]
+    pub enabled: bool,
+    /// Redis/Dragonfly URL (overridden by DRAGONFLY_URL or REDIS_URL env var)
+    #[serde(default)]
+    pub url: String,
+    /// Default TTL for cached entries (seconds)
+    #[serde(default = "default_cache_ttl")]
+    pub default_ttl_secs: u64,
+    /// Connection pool size
+    #[serde(default = "default_cache_pool_size")]
+    pub pool_size: u32,
+}
+
+impl Default for CacheConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            url: String::new(),
+            default_ttl_secs: 300,
+            pool_size: 10,
+        }
+    }
+}
+
+fn default_cache_ttl() -> u64 {
+    300
+}
+fn default_cache_pool_size() -> u32 {
+    10
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn turnstile_secret_comes_from_env_only_and_blank_is_unset() {
+        let env =
+            |v: &'static str| move |k: &str| (k == TURNSTILE_SECRET_ENV).then(|| v.to_string());
+        assert_eq!(
+            turnstile_secret(&env("  0xSECRET ")).as_deref(),
+            Some("0xSECRET")
+        );
+        assert_eq!(turnstile_secret(&env("   ")), None);
+        assert_eq!(turnstile_secret(&|_| None), None);
+    }
+
+    #[test]
+    fn console_guards_default_on_and_a_typo_never_turns_them_off() {
+        let flag = |v: Option<&'static str>| env_flag(&move |_| v.map(str::to_string), "X");
+        assert_eq!(flag(Some("false")), Some(false));
+        assert_eq!(flag(Some(" OFF ")), Some(false));
+        assert_eq!(flag(Some("0")), Some(false));
+        assert_eq!(flag(Some("true")), Some(true));
+        assert_eq!(flag(Some("fasle")), None);
+        assert_eq!(flag(Some("")), None);
+        assert_eq!(flag(None), None);
+        let config: Config = toml::from_str(&format!("{BASE}\n")).unwrap();
+        assert!(config.security.admin_mfa_required);
+        assert!(config.security.console_step_up_required);
+    }
+
+    #[test]
+    fn enterprise_sso_is_off_unless_switched_on() {
+        // The launch gate fails closed: a config with no setting (production) is off.
+        let config: Config = toml::from_str(&format!("{BASE}\n")).unwrap();
+        assert!(!config.security.enterprise_sso_enabled);
+        let on: Config =
+            toml::from_str(&format!("{BASE}\nenterprise_sso_enabled = true\n")).unwrap();
+        assert!(on.security.enterprise_sso_enabled);
+    }
+
+    #[test]
+    fn scim_is_off_unless_the_config_says_so() {
+        // Fails closed: a config with no setting (production) has no SCIM.
+        let config: Config = toml::from_str(&format!("{BASE}\n")).unwrap();
+        assert!(!config.security.scim_enabled);
+        let on: Config = toml::from_str(&format!("{BASE}\nscim_enabled = true\n")).unwrap();
+        assert!(on.security.scim_enabled);
+    }
+
+    const BASE: &str = r#"
+[server]
+host = "0.0.0.0"
+port = 3005
+[jwt]
+access_token_ttl_secs = 900
+refresh_token_ttl_secs = 604800
+issuer = "https://auth.example.com"
+[storage]
+[security]
+password_min_length = 8
+max_login_attempts = 5
+lockout_duration_secs = 900
+"#;
+
+    fn prod_config() -> Config {
+        let mut c: Config = toml::from_str(BASE).expect("base config parses");
+        c.cors.allowed_origins = vec!["https://app.example.com".into()];
+        c.cache.enabled = true;
+        c.cache.url = "redis://cache:6379".into();
+        c.social.google.web_client_id = Some("google-web.example".into());
+        c.social.apple.native_client_ids = vec!["app.example.ios".into()];
+        c
+    }
+
+    /// A valid key list (test-only bytes), so the secrets check is quiet unless a test says
+    /// otherwise.
+    const TEST_KEYS: &str = "k1:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
+
+    /// The environment of a correctly configured production process.
+    fn no_env(k: &str) -> Option<String> {
+        match k {
+            "SECRETS_MASTER_KEYS" => Some(TEST_KEYS.to_string()),
+            "PROTECTION_KEY" => Some(TEST_PROTECTION_KEY.to_string()),
+            "DEPLOYMENT_NAME" => Some("development".to_string()),
+            "PEER_CONSOLE_URL" => Some("https://auth.example.com".to_string()),
+            _ => None,
+        }
+    }
+
+    /// 32 bytes, the shortest `PROTECTION_KEY` accepted (test-only).
+    const TEST_PROTECTION_KEY: &str = "0123456789abcdef0123456789abcdef";
+
+    /// `no_env` plus the given variables (which win).
+    fn env_of(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
+        let owned: Vec<(String, String)> = pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
+        move |k| {
+            owned
+                .iter()
+                .find(|(n, _)| n == k)
+                .map(|(_, v)| v.clone())
+                .or_else(|| no_env(k))
+        }
+    }
+
+    #[test]
+    fn production_config_passes() {
+        assert_eq!(prod_config().validate_with_env("0.0.0.0", &no_env), Ok(()));
+    }
+
+    #[test]
+    fn an_enabled_social_provider_without_client_ids_fails() {
+        for provider in ["google", "apple"] {
+            let mut c = prod_config();
+            let social = match provider {
+                "google" => &mut c.social.google,
+                _ => &mut c.social.apple,
+            };
+            social.web_client_id = None;
+            social.native_client_ids.clear();
+            let err = c.validate_with_env("0.0.0.0", &no_env).unwrap_err();
+            assert!(
+                err.contains(&format!("social provider {provider} is enabled")),
+                "{err}"
+            );
+            // Blank ids are no ids.
+            let social = match provider {
+                "google" => &mut c.social.google,
+                _ => &mut c.social.apple,
+            };
+            social.web_client_id = Some("  ".into());
+            assert!(c.validate_with_env("0.0.0.0", &no_env).is_err());
+            // Switched off, the provider needs none; so does a loopback host.
+            let social = match provider {
+                "google" => &mut c.social.google,
+                _ => &mut c.social.apple,
+            };
+            social.enabled = false;
+            assert_eq!(c.validate_with_env("0.0.0.0", &no_env), Ok(()));
+        }
+        let mut c = prod_config();
+        c.social.google.web_client_id = None;
+        assert_eq!(c.validate_with_env("127.0.0.1", &no_env), Ok(()));
+        // The insecure override downgrades it like the other checks.
+        let allow = env_of(&[("TREATO_ALLOW_INSECURE", "1")]);
+        assert_eq!(c.validate_with_env("0.0.0.0", &allow), Ok(()));
+        assert!(c
+            .problems_with_env("0.0.0.0", &no_env)
+            .iter()
+            .any(|p| p.contains("social provider google")));
+    }
+
+    #[test]
+    fn social_settings_come_from_toml_and_the_environment() {
+        let toml_text = format!(
+            "{BASE}\n[social.apple]\nenabled = false\nnative_client_ids = [\"toml.bundle\"]\n"
+        );
+        let mut c: Config = toml::from_str(&toml_text).expect("config parses");
+        assert!(c.social.google.enabled && c.social.google.audiences().is_empty());
+        assert!(!c.social.apple.enabled);
+        assert_eq!(c.social.apple.audiences(), ["toml.bundle"]);
+        // The issuer override is not a setting.
+        let with_issuer =
+            format!("{BASE}\n[social.google]\nissuer_override = \"https://evil.example\"\n");
+        let parsed: Config = toml::from_str(&with_issuer).expect("config parses");
+        assert_eq!(
+            parsed.social.issuer(crate::SocialProvider::Google),
+            "https://accounts.google.com"
+        );
+
+        let env = env_of(&[
+            ("GOOGLE_CLIENT_ID", " web-id "),
+            ("GOOGLE_IOS_CLIENT_ID", "ios-id"),
+            ("GOOGLE_ANDROID_CLIENT_ID", "web-id"),
+            ("APPLE_CLIENT_ID", "services.id"),
+            ("APPLE_BUNDLE_ID", "  "),
+            ("SOCIAL_APPLE_ENABLED", "true"),
+            ("SOCIAL_GOOGLE_ENABLED", "No"),
+        ]);
+        c.social.apply_env(&env);
+        // Web id first, then the native ones, no repeats, trimmed.
+        assert_eq!(c.social.google.audiences(), ["web-id", "ios-id"]);
+        assert_eq!(c.social.google.web_client(), Some("web-id"));
+        assert!(!c.social.google.enabled);
+        // A blank variable changes nothing; the web id is added to the toml's native list.
+        assert_eq!(c.social.apple.audiences(), ["services.id", "toml.bundle"]);
+        assert!(c.social.apple.enabled);
+        assert_eq!(
+            c.social.issuer(crate::SocialProvider::Apple),
+            "https://appleid.apple.com"
+        );
+    }
+
+    #[test]
+    fn loopback_host_is_not_checked() {
+        let mut c = prod_config();
+        c.cors.allowed_origins.clear();
+        c.jwt.issuer = "http://localhost:3005".into();
+        assert_eq!(c.validate_with_env("127.0.0.1", &no_env), Ok(()));
+    }
+
+    #[test]
+    fn empty_cors_fails() {
+        let mut c = prod_config();
+        c.cors.allowed_origins.clear();
+        let err = c.validate_with_env("0.0.0.0", &no_env).unwrap_err();
+        assert!(err.contains("CORS"), "{err}");
+    }
+
+    #[test]
+    fn wildcard_cors_fails() {
+        let mut c = prod_config();
+        c.cors.allowed_origins = vec!["https://app.example.com".into(), "*".into()];
+        let err = c.validate_with_env("0.0.0.0", &no_env).unwrap_err();
+        assert!(err.contains("CORS"), "{err}");
+    }
+
+    #[test]
+    fn cache_enabled_without_url_fails() {
+        let mut c = prod_config();
+        c.cache.url.clear();
+        let err = c.validate_with_env("0.0.0.0", &no_env).unwrap_err();
+        assert!(err.contains("cache"), "{err}");
+    }
+
+    #[test]
+    fn cache_url_from_env_satisfies_check() {
+        let mut c = prod_config();
+        c.cache.url.clear();
+        for key in ["DRAGONFLY_URL", "REDIS_URL"] {
+            let env = env_of(&[(key, "redis://cache:6379")]);
+            assert_eq!(c.validate_with_env("0.0.0.0", &env), Ok(()), "{key}");
+        }
+        let empty = env_of(&[("DRAGONFLY_URL", "")]);
+        assert!(c.validate_with_env("0.0.0.0", &empty).is_err());
+    }
+
+    #[test]
+    fn cache_disabled_needs_no_url() {
+        let mut c = prod_config();
+        c.cache.enabled = false;
+        c.cache.url.clear();
+        assert_eq!(c.validate_with_env("0.0.0.0", &no_env), Ok(()));
+    }
+
+    #[test]
+    fn localhost_issuer_fails() {
+        let mut c = prod_config();
+        c.jwt.issuer = "http://localhost:3005".into();
+        let err = c.validate_with_env("0.0.0.0", &no_env).unwrap_err();
+        assert!(err.contains("issuer"), "{err}");
+    }
+
+    #[test]
+    fn all_problems_are_reported_together() {
+        let mut c = prod_config();
+        c.cors.allowed_origins.clear();
+        c.cache.url.clear();
+        c.jwt.issuer = "http://localhost:3005".into();
+        assert_eq!(c.problems_with_env("0.0.0.0", &no_env).len(), 3);
+    }
+
+    #[test]
+    fn missing_master_keys_fail_closed() {
+        let c = prod_config();
+        let none = |_: &str| None;
+        let err = c.validate_with_env("0.0.0.0", &none).unwrap_err();
+        assert!(err.contains("SECRETS_MASTER_KEYS is not set"), "{err}");
+        let blank = env_of(&[("SECRETS_MASTER_KEYS", "  ")]);
+        assert!(c.validate_with_env("0.0.0.0", &blank).is_err());
+        // A loopback run is not checked, and TREATO_ALLOW_INSECURE downgrades it.
+        assert_eq!(c.validate_with_env("127.0.0.1", &none), Ok(()));
+        let allowed = |k: &str| (k == "TREATO_ALLOW_INSECURE").then(|| "1".to_string());
+        assert_eq!(c.validate_with_env("0.0.0.0", &allowed), Ok(()));
+        // Four are missing in `allowed`: SECRETS_MASTER_KEYS, PROTECTION_KEY, DEPLOYMENT_NAME and
+        // PEER_CONSOLE_URL.
+        assert_eq!(c.problems_with_env("0.0.0.0", &allowed).len(), 4);
+    }
+
+    #[test]
+    fn production_boot_without_the_protection_key_fails() {
+        let c = prod_config();
+        // Everything else is right; only PROTECTION_KEY is missing, blank or short.
+        let only_master = |k: &str| (k == "SECRETS_MASTER_KEYS").then(|| TEST_KEYS.to_string());
+        let err = c.validate_with_env("0.0.0.0", &only_master).unwrap_err();
+        assert!(err.contains("PROTECTION_KEY is not set"), "{err}");
+        let blank = env_of(&[("PROTECTION_KEY", "   ")]);
+        assert!(c.validate_with_env("0.0.0.0", &blank).is_err());
+        let short = env_of(&[("PROTECTION_KEY", "SHORTSECRETVALUE")]);
+        let err = c.validate_with_env("0.0.0.0", &short).unwrap_err();
+        assert!(err.contains("PROTECTION_KEY is too short"), "{err}");
+        assert!(!err.contains("SHORTSECRETVALUE"), "{err}");
+        // A correct key passes; a loopback run (dev, tests) is not checked.
+        assert_eq!(c.validate_with_env("0.0.0.0", &no_env), Ok(()));
+        let none = |_: &str| None;
+        assert_eq!(c.validate_with_env("127.0.0.1", &none), Ok(()));
+    }
+
+    #[test]
+    fn protection_key_reads_the_env_without_printing_it() {
+        let none = |_: &str| None;
+        assert_eq!(protection_key(&none), Ok(None));
+        let blank = |_: &str| Some("  ".to_string());
+        assert_eq!(protection_key(&blank), Ok(None));
+        let padded = |_: &str| Some(format!("  {TEST_PROTECTION_KEY}\n"));
+        assert_eq!(
+            protection_key(&padded),
+            Ok(Some(TEST_PROTECTION_KEY.as_bytes().to_vec()))
+        );
+        let short = |_: &str| Some("SHORTSECRETVALUE".to_string());
+        let err = protection_key(&short).unwrap_err();
+        assert!(!err.contains("SHORTSECRETVALUE"), "{err}");
+    }
+
+    #[test]
+    fn malformed_master_keys_are_reported_without_the_value() {
+        let c = prod_config();
+        let env = env_of(&[("SECRETS_MASTER_KEYS", "k1:not-a-key-SUPERSECRETVALUE")]);
+        let err = c.validate_with_env("0.0.0.0", &env).unwrap_err();
+        assert!(err.contains("SECRETS_MASTER_KEYS is invalid"), "{err}");
+        assert!(!err.contains("SUPERSECRETVALUE"), "{err}");
+    }
+
+    /// `no_env` with the two deployment variables replaced by the given ones (or absent).
+    fn env_with_deployment(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
+        let owned: Vec<(String, String)> = pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
+        move |k| {
+            if matches!(k, "DEPLOYMENT_NAME" | "PEER_CONSOLE_URL") {
+                return owned.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone());
+            }
+            no_env(k)
+        }
+    }
+
+    #[test]
+    fn public_bind_needs_deployment_name_and_https_peer() {
+        let c = prod_config();
+        // Neither set: both are reported, with the fix named, and the boot is refused.
+        let neither = env_with_deployment(&[]);
+        let problems = c.problems_with_env("0.0.0.0", &neither);
+        assert!(
+            problems.iter().any(|p| p.contains("DEPLOYMENT_NAME")),
+            "{problems:?}"
+        );
+        assert!(
+            problems.iter().any(|p| p.contains("PEER_CONSOLE_URL")),
+            "{problems:?}"
+        );
+        let err = c.validate_with_env("0.0.0.0", &neither).unwrap_err();
+        assert!(err.contains("DEPLOYMENT_NAME"), "{err}");
+        // A name that is neither `development` nor `production` is refused; blank is unset.
+        for bad in ["staging", "prod", "", "  "] {
+            let env = env_with_deployment(&[
+                ("DEPLOYMENT_NAME", bad),
+                ("PEER_CONSOLE_URL", "https://devauth.example.com"),
+            ]);
+            let problems = c.problems_with_env("0.0.0.0", &env);
+            assert!(
+                problems.iter().any(|p| p.contains("DEPLOYMENT_NAME")),
+                "{bad:?}: {problems:?}"
+            );
+            assert!(
+                !problems.iter().any(|p| p.contains("PEER_CONSOLE_URL")),
+                "{problems:?}"
+            );
+        }
+        // The peer must be an https URL with a host and no credentials.
+        for bad in [
+            "http://devauth.example.com",
+            "devauth.example.com",
+            "https://",
+            "https://user:pw@devauth.example.com",
+            "https://dev auth.example.com",
+            "ftp://devauth.example.com",
+            "",
+        ] {
+            let env = env_with_deployment(&[
+                ("DEPLOYMENT_NAME", "production"),
+                ("PEER_CONSOLE_URL", bad),
+            ]);
+            let problems = c.problems_with_env("0.0.0.0", &env);
+            assert!(
+                problems.iter().any(|p| p.contains("PEER_CONSOLE_URL")),
+                "{bad:?}: {problems:?}"
+            );
+            assert!(
+                !problems.iter().any(|p| p.contains("DEPLOYMENT_NAME")),
+                "{problems:?}"
+            );
+        }
+        // Both right: quiet, for either name.
+        for name in ["development", "production"] {
+            let env = env_with_deployment(&[
+                ("DEPLOYMENT_NAME", name),
+                ("PEER_CONSOLE_URL", "https://devauth.example.com/"),
+            ]);
+            assert_eq!(c.validate_with_env("0.0.0.0", &env), Ok(()), "{name}");
+        }
+        // A loopback run is not checked, and TREATO_ALLOW_INSECURE downgrades the refusal.
+        assert_eq!(c.validate_with_env("127.0.0.1", &neither), Ok(()));
+        let allow = |k: &str| {
+            (k == "TREATO_ALLOW_INSECURE")
+                .then(|| "1".to_string())
+                .or_else(|| neither(k))
+        };
+        assert_eq!(c.validate_with_env("0.0.0.0", &allow), Ok(()));
+    }
+
+    #[test]
+    fn unset_deployment_name_is_dev_marker() {
+        let none = |_: &str| None;
+        let unset = DeploymentConfig::from_env(&none);
+        assert_eq!(unset.name, None);
+        assert_eq!(unset.effective_name(), DeploymentName::Development);
+        assert_eq!(unset.key_marker(), "dev");
+        assert_eq!(unset.peer_console_url, None);
+        let dev = DeploymentConfig::from_env(&env_of(&[("DEPLOYMENT_NAME", " Development ")]));
+        assert_eq!(dev.name, Some(DeploymentName::Development));
+        assert_eq!(dev.key_marker(), "dev");
+        let prod = DeploymentConfig::from_env(&env_of(&[
+            ("DEPLOYMENT_NAME", "production"),
+            ("PEER_CONSOLE_URL", " https://devauth.example.com "),
+        ]));
+        assert_eq!(prod.name, Some(DeploymentName::Production));
+        assert_eq!(prod.key_marker(), "live");
+        assert_eq!(
+            prod.peer_console_url.as_deref(),
+            Some("https://devauth.example.com")
+        );
+        // A name nobody defined is not production: it reads as unset (the public-bind check
+        // refuses it; a loopback run keeps the dev marker).
+        let odd = DeploymentConfig::from_env(&env_of(&[("DEPLOYMENT_NAME", "prod")]));
+        assert_eq!(odd.name, None);
+        assert_eq!(odd.key_marker(), "dev");
+        // The two names point at each other.
+        assert_eq!(
+            DeploymentName::Development.peer(),
+            DeploymentName::Production
+        );
+        assert_eq!(
+            DeploymentName::Production.peer(),
+            DeploymentName::Development
+        );
+    }
+
+    #[test]
+    fn revoke_flag_gates_production_only_and_never_boot() {
+        let none = |_: &str| None;
+        let unset = DeploymentConfig::from_env(&none);
+        assert!(!unset.signing_key_revoke_enabled);
+        assert!(unset.revoke_allowed(), "an unset name is not production");
+        let prod = |flag: Option<&str>| {
+            let mut pairs = vec![("DEPLOYMENT_NAME", "production")];
+            if let Some(f) = flag {
+                pairs.push(("SIGNING_KEY_REVOKE_ENABLED", f));
+            }
+            DeploymentConfig::from_env(&env_of(&pairs))
+        };
+        assert!(!prod(None).revoke_allowed());
+        for off in ["0", "", "no", "false-ish", "2"] {
+            assert!(!prod(Some(off)).revoke_allowed(), "{off:?}");
+        }
+        for on in ["1", " 1 ", "true", "TRUE"] {
+            assert!(prod(Some(on)).revoke_allowed(), "{on:?}");
+        }
+        let dev = DeploymentConfig::from_env(&env_of(&[("DEPLOYMENT_NAME", "development")]));
+        assert!(dev.revoke_allowed());
+
+        // The flag is not a boot setting: the public-bind validation answers the same with it
+        // set, unset or malformed.
+        let answer = |flag: Option<&'static str>| {
+            let c = prod_config();
+            let env = move |k: &str| match (k, flag) {
+                ("SIGNING_KEY_REVOKE_ENABLED", Some(v)) => Some(v.to_string()),
+                _ => env_with_deployment(&[
+                    ("DEPLOYMENT_NAME", "production"),
+                    ("PEER_CONSOLE_URL", "https://devauth.example.com"),
+                ])(k),
+            };
+            c.validate_with_env("0.0.0.0", &env)
+        };
+        assert_eq!(answer(None), answer(Some("1")));
+        assert_eq!(answer(None), answer(Some("garbage")));
+    }
+
+    #[test]
+    fn allow_insecure_downgrades_error() {
+        let mut c = prod_config();
+        c.cors.allowed_origins.clear();
+        let env = env_of(&[("TREATO_ALLOW_INSECURE", "1")]);
+        assert_eq!(c.validate_with_env("0.0.0.0", &env), Ok(()));
+        assert_eq!(c.problems_with_env("0.0.0.0", &env).len(), 1);
+        assert!(allow_insecure(&env));
+    }
+
+    #[test]
+    fn allow_insecure_requires_explicit_truthy_value() {
+        let mut c = prod_config();
+        c.cors.allowed_origins.clear();
+        for v in ["0", "", "yes", "false"] {
+            let env = env_of(&[("TREATO_ALLOW_INSECURE", v)]);
+            assert!(c.validate_with_env("0.0.0.0", &env).is_err(), "{v:?}");
+        }
+    }
+
+    #[test]
+    fn database_section_defaults() {
+        let c: Config = toml::from_str(BASE).expect("parses");
+        assert_eq!(
+            c.database,
+            DatabaseConfig {
+                max_connections: 20,
+                min_connections: 1,
+                acquire_timeout_secs: 5,
+                idle_timeout_secs: 600,
+                max_lifetime_secs: 1800,
+            }
+        );
+    }
+
+    #[test]
+    fn database_section_partial_toml() {
+        let src = format!("{BASE}\n[database]\nmax_connections = 50\nidle_timeout_secs = 60\n");
+        let c: Config = toml::from_str(&src).expect("parses");
+        assert_eq!(c.database.max_connections, 50);
+        assert_eq!(c.database.idle_timeout_secs, 60);
+        assert_eq!(c.database.min_connections, 1);
+        assert_eq!(c.database.max_lifetime_secs, 1800);
+    }
+
+    #[test]
+    fn database_env_overrides_toml() {
+        let mut db = DatabaseConfig::default();
+        let env = env_of(&[
+            ("DATABASE_MAX_CONNECTIONS", "40"),
+            ("DATABASE_MIN_CONNECTIONS", "2"),
+            ("DATABASE_ACQUIRE_TIMEOUT_SECS", "3"),
+            ("DATABASE_IDLE_TIMEOUT_SECS", "120"),
+            ("DATABASE_MAX_LIFETIME_SECS", "900"),
+        ]);
+        db.apply_env(&env).expect("valid overrides");
+        assert_eq!(
+            db,
+            DatabaseConfig {
+                max_connections: 40,
+                min_connections: 2,
+                acquire_timeout_secs: 3,
+                idle_timeout_secs: 120,
+                max_lifetime_secs: 900,
+            }
+        );
+    }
+
+    #[test]
+    fn database_env_rejects_bad_values() {
+        for pairs in [
+            [("DATABASE_MAX_CONNECTIONS", "lots")],
+            [("DATABASE_MAX_CONNECTIONS", "0")],
+            [("DATABASE_MIN_CONNECTIONS", "99")],
+            [("DATABASE_ACQUIRE_TIMEOUT_SECS", "0")],
+        ] {
+            let mut db = DatabaseConfig::default();
+            assert!(db.apply_env(&env_of(&pairs)).is_err(), "{pairs:?}");
+        }
+    }
+
+    #[test]
+    fn webauthn_defaults_when_section_absent() {
+        let c: Config = toml::from_str(BASE).expect("base config parses");
+        assert_eq!(c.webauthn.rp_id, "localhost");
+        assert_eq!(c.webauthn.rp_name, "Treato ID");
+        assert_eq!(
+            c.webauthn.origins,
+            vec!["http://localhost:3005".to_string()]
+        );
+        assert!(c.webauthn.android_apk_key_hashes.is_empty());
+        assert!(c.webauthn.allow_subdomains);
+        assert!(c.webauthn.require_user_verification);
+    }
+
+    #[test]
+    fn webauthn_section_parses() {
+        let toml_src = format!(
+            "{BASE}\n[webauthn]\nrp_id = \"treatoapp.com\"\norigins = [\"https://treatoapp.com\"]\n\
+             android_apk_key_hashes = [\"AA:BB\"]\nallow_subdomains = false\n"
+        );
+        let c: Config = toml::from_str(&toml_src).expect("config parses");
+        assert_eq!(c.webauthn.rp_id, "treatoapp.com");
+        assert_eq!(
+            c.webauthn.origins,
+            vec!["https://treatoapp.com".to_string()]
+        );
+        assert_eq!(c.webauthn.android_apk_key_hashes, vec!["AA:BB".to_string()]);
+        assert!(!c.webauthn.allow_subdomains);
+        assert!(c.webauthn.require_user_verification);
+    }
+
+    #[test]
+    fn webauthn_env_overrides() {
+        let mut w = WebauthnConfig::default();
+        w.apply_env(&env_of(&[
+            ("WEBAUTHN_RP_ID", "treatoapp.com"),
+            ("WEBAUTHN_RP_NAME", "Treato"),
+            (
+                "WEBAUTHN_RP_ORIGINS",
+                "https://treatoapp.com, https://auth.treatoapp.com,",
+            ),
+            ("WEBAUTHN_ANDROID_APK_KEY_HASHES", "AA:BB,CC:DD"),
+            ("WEBAUTHN_ALLOW_SUBDOMAINS", "false"),
+        ]));
+        assert_eq!(w.rp_id, "treatoapp.com");
+        assert_eq!(w.rp_name, "Treato");
+        assert_eq!(
+            w.origins,
+            vec![
+                "https://treatoapp.com".to_string(),
+                "https://auth.treatoapp.com".to_string()
+            ]
+        );
+        assert_eq!(w.android_apk_key_hashes.len(), 2);
+        assert!(!w.allow_subdomains);
+    }
+
+    #[test]
+    fn webauthn_env_unset_keeps_config() {
+        let mut w = WebauthnConfig::default();
+        w.apply_env(&no_env);
+        assert_eq!(w.rp_id, "localhost");
+        assert_eq!(w.origins, default_webauthn_origins());
+    }
+}

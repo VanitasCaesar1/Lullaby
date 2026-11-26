@@ -1,0 +1,24 @@
+-- A consent row outlives its user row. Schema hardening TRE-98 (design D6), 4 Nov 2026.
+--
+-- `consents.user_id` was `REFERENCES users (id) ON DELETE CASCADE` (migration 033). Two code paths
+-- delete user rows: the admin hard delete (`UserStore::delete`, used by `DELETE /admin/users/:id`)
+-- and `ErasureStore::purge_tombstones` once an erased account's tombstone is old enough. Either
+-- one silently deleted the person's consent evidence, which docs/compliance/data-map.md and the
+-- erasure module docs say is kept on purpose (DPDP: proof of what the person agreed to and when).
+--
+-- The constraint is dropped; `consents.user_id` stays a plain uuid with its index
+-- (`idx_consents_user_purpose_granted`), the same as `audit_logs.user_id`, which has never had a
+-- foreign key. `ConsentStore::grant` still refuses an unknown user itself (it reads the user row
+-- before inserting), so nothing new can point at a user that does not exist. `credential_changes`
+-- is unchanged: erasure deletes it as personal data.
+--
+-- Rows already there are untouched. A test or script that deletes users and wants their consents
+-- gone now deletes the consents too (`crates/storage/tests/consents.rs`).
+--
+-- Rollback note (manual; migrations are append-only): after removing consent rows whose user no
+-- longer exists,
+--   ALTER TABLE consents ADD CONSTRAINT consents_user_id_fkey
+--       FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE;
+-- and remove 105 from _sqlx_migrations.
+
+ALTER TABLE consents DROP CONSTRAINT IF EXISTS consents_user_id_fkey;

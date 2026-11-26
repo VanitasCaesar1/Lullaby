@@ -1,0 +1,254 @@
+//! Dynamic Client Registration (RFC 7591)
+//! Allows clients to register themselves programmatically.
+
+use axum::{extract::State, http::StatusCode, Json};
+use chrono::Utc;
+use serde::{Deserialize, Serialize};
+use treato_auth_core::JwtService;
+use treato_common::{ClientType, OAuthClient};
+
+use crate::error::ApiError;
+use crate::AppState;
+
+#[derive(Debug, Deserialize)]
+pub struct DynamicRegistrationRequest {
+    /// Redirect URIs (required for authorization_code grant)
+    pub redirect_uris: Option<Vec<String>>,
+    /// Human-readable client name
+    pub client_name: Option<String>,
+    /// Client URI (homepage)
+    pub client_uri: Option<String>,
+    /// Logo URI
+    pub logo_uri: Option<String>,
+    /// Terms of service URI
+    pub tos_uri: Option<String>,
+    /// Privacy policy URI
+    pub policy_uri: Option<String>,
+    /// Requested scopes
+    pub scope: Option<String>,
+    /// Grant types (authorization_code, client_credentials, refresh_token)
+    #[serde(default)]
+    pub grant_types: Vec<String>,
+    /// Response types (code, token)
+    #[serde(default)]
+    pub response_types: Vec<String>,
+    /// Token endpoint auth method
+    pub token_endpoint_auth_method: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct DynamicRegistrationResponse {
+    pub client_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub client_secret: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub client_secret_expires_at: Option<i64>,
+    pub client_name: String,
+    pub redirect_uris: Vec<String>,
+    pub grant_types: Vec<String>,
+    pub response_types: Vec<String>,
+    pub token_endpoint_auth_method: String,
+    pub scope: String,
+    pub client_id_issued_at: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub logo_uri: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tos_uri: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub policy_uri: Option<String>,
+}
+
+/// POST /clients/register — RFC 7591 Dynamic Client Registration
+pub async fn dynamic_register_client(
+    State(state): State<AppState>,
+    axum::Extension(admin_id): axum::Extension<uuid::Uuid>,
+    headers: axum::http::HeaderMap,
+    Json(req): Json<DynamicRegistrationRequest>,
+) -> Result<(StatusCode, Json<DynamicRegistrationResponse>), ApiError> {
+    let redirect_uris = req.redirect_uris.unwrap_or_default();
+    let client_name = req
+        .client_name
+        .unwrap_or_else(|| "Unnamed Client".to_string());
+
+    // Determine auth method and client type
+    let auth_method = req
+        .token_endpoint_auth_method
+        .unwrap_or_else(|| "client_secret_basic".to_string());
+
+    let is_public = auth_method == "none";
+
+    // Parse scopes
+    let scopes: Vec<String> = req
+        .scope
+        .unwrap_or_else(|| "openid profile email".to_string())
+        .split_whitespace()
+        .map(String::from)
+        .collect();
+
+    // Generate client_id
+    let client_id = format!("dyn_{}", generate_id());
+
+    // Generate secret for confidential clients
+    let (secret_plain, secret_hash) = if !is_public {
+        let secret = generate_secret();
+        let hash = JwtService::hash_refresh_token(&secret);
+        (Some(secret), Some(hash))
+    } else {
+        (None, None)
+    };
+
+    let grant_types = if req.grant_types.is_empty() {
+        vec!["authorization_code".to_string()]
+    } else {
+        req.grant_types.clone()
+    };
+
+    let response_types = if req.response_types.is_empty() {
+        vec!["code".to_string()]
+    } else {
+        req.response_types.clone()
+    };
+
+    let mut client = OAuthClient::new(
+        client_id.clone(),
+        client_name.clone(),
+        redirect_uris.clone(),
+        scopes.clone(),
+    );
+    client.logo_url = req.logo_uri.clone();
+    client.privacy_policy_url = req.policy_uri.clone();
+    client.terms_url = req.tos_uri.clone();
+    client.description = req.client_uri.clone();
+    client.created_at = Utc::now();
+
+    if let Some(hash) = secret_hash {
+        client.secret_hash = Some(hash);
+        client.client_type = ClientType::Confidential;
+    }
+
+    state.storage.clients().upsert(&client).await?;
+
+    state.jwt_service.add_expected_audience(&client.id);
+    tracing::info!(client_id = %client_id, "Dynamic client registered (RFC 7591)");
+
+    // Audit: dynamic client registered
+    super::console_audit::record(
+        &state,
+        super::console_audit::admin_event(
+            admin_id,
+            &headers,
+            treato_common::AuditAction::OAuthClientDynamicRegistered,
+        )
+        .target(treato_common::audit::AuditTarget::new(
+            "application",
+            &client_id,
+        ))
+        .details(&format!("client_id={}, name={}", client_id, client_name)),
+    )
+    .await;
+
+    Ok((
+        StatusCode::CREATED,
+        Json(DynamicRegistrationResponse {
+            client_id,
+            client_secret: secret_plain,
+            client_secret_expires_at: Some(0), // 0 = never expires
+            client_name,
+            redirect_uris,
+            grant_types,
+            response_types,
+            token_endpoint_auth_method: auth_method,
+            scope: scopes.join(" "),
+            client_id_issued_at: Utc::now().timestamp(),
+            logo_uri: req.logo_uri,
+            tos_uri: req.tos_uri,
+            policy_uri: req.policy_uri,
+        }),
+    ))
+}
+
+fn generate_id() -> String {
+    use rand::rngs::OsRng;
+    use rand::Rng;
+    let bytes: [u8; 12] = OsRng.gen();
+    bytes.iter().map(|b| format!("{:02x}", b)).collect()
+}
+
+fn generate_secret() -> String {
+    use rand::rngs::OsRng;
+    use rand::Rng;
+    let bytes: [u8; 32] = OsRng.gen();
+    bytes.iter().map(|b| format!("{:02x}", b)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use axum::{
+        http::{Method, StatusCode},
+        routing::post,
+        Router,
+    };
+    use treato_common::config::DatabaseConfig;
+    use treato_storage::Storage;
+
+    use super::dynamic_register_client;
+    use crate::test_support::{request_json, test_state, TestResponse};
+
+    /// Storage pointed at a closed port: every query fails with a driver error
+    /// that names the host, user and database.
+    fn unreachable_storage() -> Arc<Storage> {
+        let lazy = DatabaseConfig {
+            max_connections: 1,
+            acquire_timeout_secs: 2,
+            ..Default::default()
+        };
+        Arc::new(
+            Storage::connect_lazy(
+                "postgres://treato:s3cret@127.0.0.1:1/treato_test_none",
+                &lazy,
+            )
+            .expect("lazy storage"),
+        )
+    }
+
+    fn assert_redacted(res: &TestResponse) {
+        assert_eq!(res.status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert!(res.content_type().starts_with("application/json"));
+        assert_eq!(res.json(), serde_json::json!({ "error": "Internal error" }));
+        let text = res.text().to_lowercase();
+        for leak in [
+            "sql",
+            "database",
+            "connect",
+            "127.0.0.1",
+            "s3cret",
+            "treato_test",
+        ] {
+            assert!(!text.contains(leak), "body leaked {leak:?}: {text}");
+        }
+    }
+
+    #[tokio::test]
+    async fn storage_failure_is_a_redacted_500() {
+        let mut state = test_state().await;
+        state.storage = unreachable_storage();
+        let app = Router::new()
+            .route("/clients/register", post(dynamic_register_client))
+            .layer(axum::Extension(uuid::Uuid::new_v4())) // the admin middleware sets it
+            .with_state(state);
+
+        let res = request_json(
+            &app,
+            Method::POST,
+            "/clients/register",
+            &serde_json::json!({
+                "client_name": "Test",
+                "redirect_uris": ["https://example.com/cb"],
+            }),
+        )
+        .await;
+        assert_redacted(&res);
+    }
+}

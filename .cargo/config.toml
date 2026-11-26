@@ -1,0 +1,10 @@
+# SAML (samael) links libxmlsec1 and its own libxml bindings. On macOS the linker would pick the
+# system /usr/lib/libxml2 for the bindings while libxmlsec1 (Homebrew) loads Homebrew's libxml2;
+# two libxml2 copies in one process crash (SIGSEGV) as soon as a document crosses from one to the
+# other. Put Homebrew's libxml2 first so there is only one. Linux (CI, Docker) has a single
+# libxml2 and needs nothing. `brew install libxml2 libxmlsec1` provides the directory.
+[target.aarch64-apple-darwin]
+rustflags = ["-L", "native=/opt/homebrew/opt/libxml2/lib"]
+
+[target.x86_64-apple-darwin]
+rustflags = ["-L", "native=/usr/local/opt/libxml2/lib"]

@@ -1,0 +1,78 @@
+/* Treato ID Documentation Theme */
+
+:root {
+  --treato-id-purple: #7c5cff;
+  --treato-id-purple-dark: #5a3fd4;
+  --treato-id-bg: #0d0d0d;
+  --treato-id-surface: #1a1a1a;
+}
+
+/* Links */
+.content a {
+  color: var(--treato-id-purple);
+}
+
+.content a:hover {
+  color: var(--treato-id-purple-dark);
+}
+
+/* Code blocks */
+pre {
+  border-radius: 8px;
+  border: 1px solid #333;
+}
+
+code {
+  border-radius: 4px;
+}
+
+/* Tables */
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th, td {
+  border: 1px solid #333;
+  padding: 8px 12px;
+}
+
+th {
+  background: var(--treato-id-surface);
+}
+
+/* Sidebar */
+.sidebar .sidebar-scrollbox {
+  padding: 10px;
+}
+
+/* Chapter titles */
+.chapter li.chapter-item {
+  margin-top: 8px;
+}
+
+/* Blockquotes */
+blockquote {
+  border-left: 4px solid var(--treato-id-purple);
+  padding-left: 16px;
+  margin-left: 0;
+  background: rgba(124, 92, 255, 0.1);
+  border-radius: 0 8px 8px 0;
+  padding: 12px 16px;
+}
+
+/* Headings */
+h1, h2, h3 {
+  border-bottom: none;
+}
+
+h2 {
+  margin-top: 2em;
+}
+
+/* Horizontal rules */
+hr {
+  border: none;
+  border-top: 1px solid #333;
+  margin: 2em 0;
+}

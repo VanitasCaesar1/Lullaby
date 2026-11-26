@@ -1,0 +1,529 @@
+import { useId, type ComponentProps, type ReactNode } from 'react'
+import { cn } from '@/lib/utils'
+import { usePageFrameClaim } from '@/components/shell/frame-claim'
+
+/**
+ * The soft kit on the Treato ID web (copied from treato-clinic src/components/soft; treato-health docs/SOFT_UI_STANDARD.md, ported 1:1 the way
+ * treato-website's components/appkit did): flat canvas, recessed Tray (radius 28), raised
+ * SoftCard (radius 24, 18 padding), short-noun section titles, blue only for the selection,
+ * the one action and the news. Colours are the website tokens; dark mode has no outlines.
+ */
+/**
+ * The soft surface: ink colour and the .soft scope. The tokens (--soft-*, shadcn bg-primary, border-border)
+ * are global (src/index.css, src/styles/soft-kit.css), so shadcn parts work inside it with no other wrapper.
+ */
+export function SoftScope({ className, ...props }: ComponentProps<'div'>) {
+  return <div {...props} className={cn('soft', className)} />
+}
+
+export function SoftSection({
+  title,
+  action,
+  footnote,
+  children,
+  className,
+  ...props
+}: Omit<ComponentProps<'section'>, 'title'> & {
+  title?: ReactNode
+  /** A blue text action or a control on the title row. */
+  action?: ReactNode
+  /** Explanations go here, not in the title. */
+  footnote?: ReactNode
+}) {
+  return (
+    <section {...props} className={cn('flex min-w-0 flex-col gap-3', className)}>
+      {title || action ? (
+        <div className="flex min-h-9 items-center justify-between gap-3 px-1">
+          {title ? <h2 className="m-0 truncate text-[18px] font-semibold leading-6">{title}</h2> : <span />}
+          {action ? <div className="flex shrink-0 flex-nowrap items-center gap-2">{action}</div> : null}
+        </div>
+      ) : null}
+      {children}
+      {footnote ? <p className="m-0 px-1 text-[13px] leading-5 text-[var(--soft-muted)]">{footnote}</p> : null}
+    </section>
+  )
+}
+
+/** The recessed grey group that holds raised cards or rows. */
+export function Tray({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      {...props}
+      className={cn('rounded-[28px] bg-[var(--soft-tray-fill)] p-2.5 shadow-[var(--shadow-recessed)]', className)}
+    />
+  )
+}
+
+/** A raised card. No border: the tone and the shadow separate it. */
+export function SoftCard({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      {...props}
+      className={cn('min-w-0 rounded-[24px] bg-[var(--soft-card)] p-[18px] shadow-[var(--shadow-raised)]', className)}
+    />
+  )
+}
+
+/** Card title row: what it is, one quiet line, and an optional action on the right. */
+export function CardHeader({
+  title,
+  subtitle,
+  action,
+  className,
+}: {
+  title: ReactNode
+  subtitle?: ReactNode
+  action?: ReactNode
+  className?: string
+}) {
+  return (
+    <div className={cn('flex min-w-0 items-start justify-between gap-3', className)}>
+      <div className="min-w-0">
+        <h3 className="m-0 truncate text-[15px] font-semibold leading-5">{title}</h3>
+        {subtitle ? <p className="m-0 mt-0.5 text-[13px] leading-5 text-[var(--soft-muted)]">{subtitle}</p> : null}
+      </div>
+      {action ? <div className="flex shrink-0 flex-nowrap items-center gap-1">{action}</div> : null}
+    </div>
+  )
+}
+
+/** A section or card link: blue text, no fill. */
+export function TextAction({ className, type = 'button', ...props }: ComponentProps<'button'>) {
+  return (
+    <button
+      {...props}
+      type={type}
+      className={cn(
+        'inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full px-2 text-[14px] font-semibold text-[var(--primary-text)] outline-none',
+        'hover:bg-[var(--surface-hover)] focus-visible:ring-2 focus-visible:ring-[var(--primary-fill)]',
+        className,
+      )}
+    />
+  )
+}
+
+/** Segments on a recessed track; the chosen one is a solid blue pill with white text. */
+export function SegmentedPill<T extends string>({
+  label,
+  items,
+  value,
+  onChange,
+  className,
+}: {
+  label: string
+  items: ReadonlyArray<{ value: T; label: string; title?: string }>
+  value: T
+  onChange: (value: T) => void
+  className?: string
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className={cn(
+        'inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--soft-tray-fill)] p-1 shadow-[var(--shadow-recessed)]',
+        className,
+      )}
+    >
+      {items.map((item) => {
+        const on = item.value === value
+        return (
+          <button
+            key={item.value}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            title={item.title}
+            onClick={() => onChange(item.value)}
+            className={cn(
+              'h-9 cursor-pointer rounded-full px-4 text-[14px] font-semibold outline-none transition-colors duration-150',
+              'focus-visible:ring-2 focus-visible:ring-[var(--primary-fill)]',
+              on
+                ? 'bg-[var(--primary-fill)] text-primary-foreground'
+                : 'text-[var(--soft-ink-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--soft-ink)]',
+            )}
+          >
+            {item.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+export type TagTone = 'neutral' | 'blue' | 'positive' | 'warning' | 'error'
+
+const TAG_TONE: Record<TagTone, string> = {
+  neutral: 'bg-[var(--surface-subtle)] text-[var(--soft-ink-2)]',
+  blue: 'bg-[var(--c-data-surface)] text-[var(--primary-text)]',
+  positive: 'bg-[var(--c-positive-surface)] text-[var(--c-positive)]',
+  warning: 'bg-[var(--c-warning-surface)] text-[var(--c-warning)]',
+  error: 'bg-[var(--c-error-surface)] text-[var(--c-error)]',
+}
+
+/** A small tinted pill for a state or a change ("+12% vs last week"). */
+export function TintTag({ tone = 'neutral', className, ...props }: ComponentProps<'span'> & { tone?: TagTone }) {
+  return (
+    <span
+      {...props}
+      className={cn(
+        'inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-semibold tabular-nums',
+        TAG_TONE[tone],
+        className,
+      )}
+    />
+  )
+}
+
+/** Receipt rows: label left, value right, a hairline between. */
+export function SoftRows({
+  rows,
+  className,
+}: {
+  rows: ReadonlyArray<{ label: ReactNode; value: ReactNode; hint?: ReactNode; key?: string }>
+  className?: string
+}) {
+  return (
+    <dl className={cn('m-0 flex flex-col', className)}>
+      {rows.map((row, i) => (
+        <div
+          key={row.key ?? (typeof row.label === 'string' ? row.label : i)}
+          className={cn('flex min-h-11 items-center justify-between gap-4 py-2', i > 0 && 'border-t border-[var(--soft-line)]')}
+        >
+          <dt className="min-w-0 text-[14px] leading-5 text-[var(--soft-ink-2)]">
+            {row.label}
+            {row.hint ? <span className="block text-[12px] text-[var(--soft-muted)]">{row.hint}</span> : null}
+          </dt>
+          <dd className="m-0 shrink-0 text-right text-[15px] font-semibold tabular-nums">{row.value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/** A labelled meter: recessed track, blue fill (amber when it is the warning). */
+export function SoftMeter({
+  label,
+  value,
+  max,
+  display,
+  tone = 'blue',
+  hint,
+}: {
+  label: ReactNode
+  value: number
+  max: number
+  display: ReactNode
+  tone?: 'blue' | 'warning' | 'muted'
+  hint?: ReactNode
+}) {
+  const ratio = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="min-w-0 truncate text-[14px] text-[var(--soft-ink-2)]">{label}</span>
+        <span className="shrink-0 text-[14px] font-semibold tabular-nums">{display}</span>
+      </div>
+      <div
+        role="meter"
+        aria-label={typeof label === 'string' ? label : undefined}
+        aria-valuenow={value}
+        aria-valuemin={0}
+        aria-valuemax={max}
+        className="h-2.5 overflow-hidden rounded-full bg-[var(--soft-tray-fill)] shadow-[var(--shadow-recessed)]"
+      >
+        <div
+          className={cn(
+            'h-full rounded-full transition-[width] duration-500 ease-out',
+            tone === 'warning' ? 'bg-[var(--c-warning)]' : tone === 'muted' ? 'bg-[var(--line-strong)]' : 'bg-[var(--primary-fill)]',
+          )}
+          style={{ width: `${ratio * 100}%` }}
+        />
+      </div>
+      {hint ? <span className="text-[12px] leading-4 text-[var(--soft-muted)]">{hint}</span> : null}
+    </div>
+  )
+}
+
+/** A daily series as a thin blue line over a faint fill. Oldest first. */
+export function Sparkline({ data, label, className }: { data: number[]; label: string; className?: string }) {
+  const id = `spark-${useId().replaceAll(':', '')}`
+  if (data.length < 2) return null
+  const max = Math.max(...data)
+  const min = Math.min(0, ...data)
+  const span = max - min || 1
+  const points = data.map((v, i) => [(i / (data.length - 1)) * 100, 34 - ((v - min) / span) * 30] as const)
+  const line = points.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(2)},${y.toFixed(2)}`).join(' ')
+  return (
+    <svg viewBox="0 0 100 36" preserveAspectRatio="none" role="img" aria-label={label} className={cn('h-9 w-full overflow-visible', className)}>
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--primary-fill)" stopOpacity={0.22} />
+          <stop offset="100%" stopColor="var(--primary-fill)" stopOpacity={0} />
+        </linearGradient>
+      </defs>
+      <path d={`${line} L100,36 L0,36 Z`} fill={`url(#${id})`} />
+      <path d={line} fill="none" stroke="var(--primary-fill)" strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  )
+}
+
+/** A raised key cap. */
+export function Keycap({ className, ...props }: ComponentProps<'kbd'>) {
+  return (
+    <kbd
+      {...props}
+      className={cn(
+        'inline-flex h-8 min-w-8 items-center justify-center rounded-[10px] bg-[var(--soft-card)] px-2 [font-family:inherit] text-[13px] font-semibold leading-none text-[var(--soft-ink)] shadow-[var(--shadow-raised)]',
+        className,
+      )}
+    />
+  )
+}
+
+/** Row-height grey bars in a tray: the loading state. */
+export function SoftSkeleton({ className }: { className?: string }) {
+  return <div aria-hidden className={cn('animate-pulse rounded-[24px] bg-[var(--surface-skeleton)]', className)} />
+}
+
+/* ---------- Page, list, form and state parts (shadcn underneath) ---------- */
+
+/**
+ * The page title row: back chevron (bare, never in a disc), large title, one quiet line, then the
+ * page's controls on the right. Replaces the page's own h1 block and the HeroUI-era Topbar title.
+ */
+export function SoftPageHeader({
+  title,
+  subtitle,
+  actions,
+  onBack,
+  stamp,
+  className,
+  claim = true,
+}: {
+  title: ReactNode
+  subtitle?: ReactNode
+  actions?: ReactNode
+  onBack?: () => void
+  /** A small status beside the title (a TintTag, a count). */
+  stamp?: ReactNode
+  className?: string
+  /** Tells the shell this page brings its own header (the shell's fallback title steps aside). Only the shell sets it false. */
+  claim?: boolean
+}) {
+  usePageFrameClaim('header', claim)
+  return (
+    <header className={cn('flex flex-wrap items-end justify-between gap-x-6 gap-y-3', className)}>
+      <div className="flex min-w-0 items-start gap-1.5">
+        {onBack ? (
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Go back"
+            className="-ms-2 mt-0.5 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-[var(--soft-ink)] outline-none hover:bg-[var(--surface-hover)] focus-visible:ring-2 focus-visible:ring-[var(--primary-fill)]"
+          >
+            <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+          </button>
+        ) : null}
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <h1 className="m-0 truncate text-[26px] font-semibold leading-8 tracking-tight">{title}</h1>
+            {stamp}
+          </div>
+          {subtitle ? <p className="m-0 mt-0.5 text-[14px] leading-5 text-[var(--soft-muted)]">{subtitle}</p> : null}
+        </div>
+      </div>
+      {actions ? <div className="flex shrink-0 flex-nowrap items-center gap-2 print:hidden">{actions}</div> : null}
+    </header>
+  )
+}
+
+/** The standard page body: flat canvas, page padding, 28px between sections. */
+export function SoftPage({ className, ...props }: ComponentProps<'div'>) {
+  usePageFrameClaim('page')
+  return <SoftScope {...props} className={cn('soft-skin flex min-h-full flex-col gap-7 px-4 pb-10 pt-4 md:px-6 md:pt-5', className)} />
+}
+
+/** A navigation or settings row: leading tile, title, subtitle, then detail text, a control or a chevron. */
+export function SoftListRow({
+  title,
+  subtitle,
+  leading,
+  detail,
+  trailing,
+  onClick,
+  href,
+  selected,
+  destructive,
+  className,
+}: {
+  title: ReactNode
+  subtitle?: ReactNode
+  /** An icon (drawn blue on the blue tint) or any node. */
+  leading?: ReactNode
+  detail?: ReactNode
+  trailing?: ReactNode
+  onClick?: () => void
+  href?: string
+  selected?: boolean
+  destructive?: boolean
+  className?: string
+}) {
+  const body = (
+    <>
+      {leading ? (
+        <span
+          aria-hidden
+          className={cn(
+            'grid size-9 shrink-0 place-items-center rounded-full [&_svg]:size-[18px]',
+            selected ? 'bg-[var(--primary-fill)] text-primary-foreground' : destructive ? 'bg-[var(--c-error-surface)] text-[var(--c-error)]' : 'bg-[var(--c-data-surface)] text-[var(--primary-text)]',
+          )}
+        >
+          {leading}
+        </span>
+      ) : null}
+      <span className="min-w-0 flex-1">
+        <span className={cn('block truncate text-[15px] font-medium leading-5', destructive && 'text-[var(--c-error)]')}>{title}</span>
+        {subtitle ? <span className="mt-0.5 block text-[13px] leading-5 text-[var(--soft-muted)]">{subtitle}</span> : null}
+      </span>
+      {detail ? <span className="shrink-0 text-[14px] tabular-nums text-[var(--soft-ink-2)]">{detail}</span> : null}
+      {trailing}
+      {(onClick || href) && !trailing ? (
+        <svg aria-hidden viewBox="0 0 24 24" className="size-4 shrink-0 text-[var(--soft-muted)]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+          <path d="m9 18 6-6-6-6" />
+        </svg>
+      ) : null}
+    </>
+  )
+  const cls = cn(
+    'flex min-h-14 w-full items-center gap-3 py-2.5 text-left',
+    (onClick || href) && 'cursor-pointer rounded-2xl outline-none hover:bg-[var(--surface-hover)] focus-visible:ring-2 focus-visible:ring-[var(--primary-fill)]',
+    className,
+  )
+  if (href) return <a href={href} className={cls}>{body}</a>
+  if (onClick) return <button type="button" onClick={onClick} className={cls}>{body}</button>
+  return <div className={cls}>{body}</div>
+}
+
+/** Rows on one raised card, split by hairlines. Replaces a HeroUI-era stack of bordered rows. */
+export function SoftList({ className, children, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      {...props}
+      className={cn('flex flex-col rounded-[24px] bg-[var(--soft-card)] px-3 py-1 shadow-[var(--shadow-raised)] [&>*+*]:border-t [&>*+*]:border-[var(--soft-line)]', className)}
+    >
+      {children}
+    </div>
+  )
+}
+
+export type NoticeTone = 'info' | 'positive' | 'warning' | 'error'
+
+const NOTICE_TONE: Record<NoticeTone, string> = {
+  info: 'bg-[var(--c-data-surface)] text-[var(--primary-text)]',
+  positive: 'bg-[var(--c-positive-surface)] text-[var(--c-positive)]',
+  warning: 'bg-[var(--c-warning-surface)] text-[var(--c-warning)]',
+  error: 'bg-[var(--c-error-surface)] text-[var(--c-error)]',
+}
+
+/**
+ * A status or a gate: tinted card, one title, one line, and the way out on the right.
+ * Replaces HeroUI Alert. A blocking state is `error` with an action, never a muted caption.
+ */
+export function Notice({
+  tone = 'info',
+  title,
+  children,
+  action,
+  icon,
+  className,
+}: {
+  tone?: NoticeTone
+  title?: ReactNode
+  children?: ReactNode
+  action?: ReactNode
+  icon?: ReactNode
+  className?: string
+}) {
+  return (
+    // A title-only notice is one line: centre it on the action instead of hanging it from the top.
+    <div
+      role={tone === 'error' ? 'alert' : 'status'}
+      className={cn('flex gap-3 rounded-[20px] px-4 py-3', children ? 'items-start' : 'items-center', NOTICE_TONE[tone], className)}
+    >
+      {icon ? <span aria-hidden className={cn('shrink-0 [&_svg]:size-5', children && 'mt-0.5')}>{icon}</span> : null}
+      <div className="min-w-0 flex-1 text-[var(--soft-ink)]">
+        {title ? <p className="m-0 text-[15px] font-semibold leading-5">{title}</p> : null}
+        {children ? <div className={cn('text-[14px] leading-5 text-[var(--soft-ink-2)]', title && 'mt-0.5')}>{children}</div> : null}
+      </div>
+      {action ? <div className="flex shrink-0 items-center gap-2">{action}</div> : null}
+    </div>
+  )
+}
+
+/** A coloured dot with its word. Replaces HeroUI Chip used as a state. */
+export function StatusDot({ tone = 'neutral', label, className }: { tone?: TagTone; label: ReactNode; className?: string }) {
+  const dot = {
+    neutral: 'bg-[var(--line-strong)]',
+    blue: 'bg-[var(--primary-fill)]',
+    positive: 'bg-[var(--c-positive)]',
+    warning: 'bg-[var(--c-warning)]',
+    error: 'bg-[var(--c-error)]',
+  }[tone]
+  return (
+    <span className={cn('inline-flex items-center gap-1.5 text-[14px] text-[var(--soft-ink-2)]', className)}>
+      <span aria-hidden className={cn('size-2 shrink-0 rounded-full', dot)} />
+      {label}
+    </span>
+  )
+}
+
+/** Nothing here yet: one line of what this place holds, and the action that fills it. Never repeats the control above it. */
+export function SoftEmpty({ title, children, action, className }: { title: ReactNode; children?: ReactNode; action?: ReactNode; className?: string }) {
+  return (
+    <div className={cn('flex flex-col items-center gap-1.5 rounded-[24px] px-6 py-10 text-center', className)}>
+      <p className="m-0 text-[16px] font-semibold">{title}</p>
+      {children ? <p className="m-0 max-w-md text-[14px] leading-5 text-[var(--soft-muted)]">{children}</p> : null}
+      {action ? <div className="mt-3 flex flex-wrap justify-center gap-2">{action}</div> : null}
+    </div>
+  )
+}
+
+/**
+ * A labelled form field: label, the control, then help or the error. Wraps any shadcn control
+ * (Input, Textarea, Select). Replaces HeroUI TextField label and description rows.
+ */
+export function SoftField({
+  label,
+  htmlFor,
+  help,
+  error,
+  required,
+  children,
+  className,
+}: {
+  label: ReactNode
+  htmlFor?: string
+  help?: ReactNode
+  error?: ReactNode
+  required?: boolean
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
+      <label htmlFor={htmlFor} className="text-[14px] font-medium leading-5 text-[var(--soft-ink)]">
+        {label}
+        {required ? <span className="text-[var(--c-error)]"> *</span> : null}
+      </label>
+      {children}
+      {error ? (
+        <p role="alert" className="m-0 text-[13px] leading-5 text-[var(--c-error)]">{error}</p>
+      ) : help ? (
+        <p className="m-0 text-[13px] leading-5 text-[var(--soft-muted)]">{help}</p>
+      ) : null}
+    </div>
+  )
+}

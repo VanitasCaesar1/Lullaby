@@ -1,0 +1,56 @@
+[package]
+name = "treato-auth-core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+treato-common = { workspace = true }
+treato-storage = { workspace = true }
+argon2 = { workspace = true }
+jsonwebtoken = { workspace = true }
+rand = { workspace = true }
+sha2 = { workspace = true }
+sha1 = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+utoipa = { workspace = true }
+chrono = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+rsa = { version = "0.9", features = ["std"] }
+samael = { workspace = true }
+# Organization domain verification (domain_verification.rs): DNS probe, IDNA, public suffixes.
+hickory-resolver = { workspace = true }
+psl = { workspace = true }
+idna = { workspace = true }
+subtle = { workspace = true }
+async-trait = { workspace = true }
+openssl = { workspace = true }
+totp-rs = { version = "5.6", features = ["gen_secret", "otpauth"] }
+base64 = "0.22"
+# M7 ACCEPTED RISK: "danger-allow-state-serialisation" is required to serialize
+# WebAuthn registration/authentication state to storage between the start and finish
+# steps of the ceremony. Without it, state would be lost between HTTP requests.
+# The risk is that serialized state could be replayed, but our challenge tokens
+# are single-use and time-limited, mitigating this concern.
+# "conditional-ui" adds the discoverable (username-less) login ceremony.
+webauthn-rs = { version = "0.5", features = ["danger-allow-state-serialisation", "conditional-ui"] }
+url = "2.5"
+hmac = "0.12"
+hex = "0.4"
+reqwest = { version = "0.12", features = ["json"] }
+ldap3 = { version = "0.11", features = ["tls-native"] }
+# Phase C SAML: our own scan of encrypted assertions and LogoutRequests (samael's types miss
+# SessionIndex elements, NotOnOrAfter and EncryptedID); already built through samael.
+quick-xml = { version = "0.41", features = ["serialize"] }
+# Phase C SAML: HTTP-Redirect binding deflate for signed requests and logout; already built
+# through samael and a dev-dependency of the api crate.
+flate2 = "1"
+openidconnect = { version = "4.0.1", default-features = false, features = ["reqwest", "rustls-tls", "accept-string-booleans"] }
+
+[dev-dependencies]
+proptest = "1.5"
+# Drives real register/login ceremonies against WebAuthnService with a software passkey.
+webauthn-authenticator-rs = { version = "0.5", default-features = false, features = ["softpasskey"] }

@@ -1,0 +1,1517 @@
+//! Google and Apple sign-in through the real router, verified by `UpstreamOidc` against a fake
+//! provider (`test_support::Stub`, an OpenID provider on 127.0.0.1 with discovery, a JWKS and a
+//! token endpoint).
+//!
+//! The provider's issuer is the fake's address: `SocialProviderConfig::issuer_override` points
+//! discovery at it (the issuer strings of Google and Apple are the defaults and cannot be set
+//! from `config.toml` or the environment). Every test has its own fake, hence its own issuer,
+//! so the crate's per-issuer discovery cache never leaks between tests.
+//!
+//! Skipped (each test returns at once) without `TREATO_TEST_DATABASE_URL`: the sign-in
+//! experience gate in front of every route reads the database. Accounts are created with
+//! `*@example.invalid` addresses and removed at the end of the test. The new-account rate limit
+//! is keyed by IP, so every request carries its own random `X-Real-IP`.
+//!
+//! Errors reach a client as `{"error": "<message>"}`, so the assertions compare messages.
+
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, OnceLock};
+use std::time::Duration;
+
+use axum::{
+    body::Body,
+    http::{header, Method, Request, StatusCode},
+    Router,
+};
+use chrono::Utc;
+use serde_json::{json, Value};
+use treato_auth_core::{backdate_cached_discovery, RsaKeyPair, UpstreamConfig};
+use treato_common::{OAuthClient, SocialLoginState, SocialProvider, User};
+use uuid::Uuid;
+
+use crate::handlers::sign_in_experience::tests::ROW_LOCK;
+use crate::test_support::{
+    app_for, send, spawn_stub, test_database_url, test_state_with, Stub, TestResponse,
+};
+use crate::AppState;
+
+const MSG_INVALID: &str = "Invalid social login token";
+const MSG_NOT_CONFIGURED: &str = "This sign-in provider is not configured";
+const MSG_NO_ACCOUNT: &str = "Failed to create account";
+const MSG_DISABLED: &str = "method_disabled";
+const MSG_TARGET: &str = "Invalid client or redirect_uri";
+/// The redirect URI the test client registers.
+const REDIRECT: &str = "https://app.example.invalid/cb";
+const GOOGLE_SECRET: &str = "google-secret-for-tests";
+const APPLE_TEAM: &str = "TEAM123456";
+const APPLE_KEY_ID: &str = "KEY1234567";
+
+/// What `POST /social/token` answered before verification moved onto `UpstreamOidc`, taken from
+/// the response the old handler built (`SocialTokenResponse`): these keys, in this order, with
+/// these values. The fields that differ per call are replaced by a marker before comparing.
+/// (The old verifier fetched Google's and Apple's real JWKS addresses, which cannot be pointed
+/// at a fake, so the old code cannot be driven here; the recording is of the struct it built.)
+const RECORDED_RESPONSE: &str = r#"{"user_id":"<uuid>","access_token":"<jwt>","refresh_token":"<opaque>","token_type":"Bearer","expires_in":900,"is_new_user":true,"session_id":"<uuid>"}"#;
+const RECORDED_KEYS: [&str; 7] = [
+    "user_id",
+    "access_token",
+    "refresh_token",
+    "token_type",
+    "expires_in",
+    "is_new_user",
+    "session_id",
+];
+
+// ── Fixture ─────────────────────────────────────────────────────────────────────
+
+struct Env {
+    state: AppState,
+    app: Router,
+    stub: Stub,
+    provider: SocialProvider,
+    /// Audience of a token from the browser flow (Google web client, Apple Services ID).
+    web_id: String,
+    /// Audience of a token from a native app (Google iOS client, Apple bundle id).
+    native_id: String,
+    /// A registered client whose only redirect URI is `REDIRECT`, for the browser flow.
+    client_id: String,
+    emails: Vec<String>,
+    /// The sign-in experience is one global row that other tests change; the routes read it, so
+    /// every test holds the lock for as long as it runs.
+    _row: crate::handlers::sign_in_experience::tests::RowGuard,
+}
+
+/// `None` (skip) without a database. `configure` can change the provider's settings before the
+/// state is built.
+async fn env_with(
+    provider: SocialProvider,
+    configure: impl FnOnce(&mut treato_common::config::SocialProviderConfig),
+) -> Option<Env> {
+    test_database_url()?;
+    let key = Arc::new(RsaKeyPair::generate().expect("generate RSA key"));
+    let stub = spawn_stub(key).await;
+    let web_id = format!("{provider}-web-{}", Uuid::new_v4().simple());
+    let native_id = format!("{provider}-native-{}", Uuid::new_v4().simple());
+    let (base, web, native) = (stub.base.clone(), web_id.clone(), native_id.clone());
+    let state = test_state_with(move |c| {
+        let social = match provider {
+            SocialProvider::Google => &mut c.social.google,
+            SocialProvider::Apple => &mut c.social.apple,
+        };
+        social.issuer_override = Some(base);
+        social.web_client_id = Some(web);
+        social.native_client_ids = vec![native];
+        configure(social);
+    })
+    .await;
+    let client_id = unique("social-client");
+    state
+        .storage
+        .clients()
+        .upsert(&OAuthClient::new(
+            client_id.clone(),
+            "Social test client".to_string(),
+            vec![REDIRECT.to_string()],
+            vec!["openid".to_string()],
+        ))
+        .await
+        .expect("register client");
+    let app = app_for(state.clone()).await;
+    let row = ROW_LOCK.lock().await;
+    Some(Env {
+        state,
+        app,
+        stub,
+        provider,
+        web_id,
+        native_id,
+        client_id,
+        emails: Vec::new(),
+        _row: row,
+    })
+}
+
+async fn env(provider: SocialProvider) -> Option<Env> {
+    env_with(provider, |_| {}).await
+}
+
+fn unique(what: &str) -> String {
+    format!("{what}-{}", Uuid::new_v4().simple())
+}
+
+fn email() -> String {
+    format!("{}@example.invalid", unique("social"))
+}
+
+fn random_ip() -> String {
+    let n = Uuid::new_v4().as_u128();
+    format!("198.18.{}.{}", (n >> 8) as u8, n as u8)
+}
+
+impl Env {
+    /// Claims of a Google ID token (`email_verified` is a bool).
+    fn google_claims(&self, sub: &str, email: &str, verified: bool) -> Value {
+        json!({
+            "sub": sub, "email": email, "email_verified": verified,
+            "name": "Asha Rao", "picture": "https://example.invalid/asha.png",
+            "hd": "example.invalid", "azp": self.native_id,
+        })
+    }
+
+    /// Claims of an Apple ID token (`email_verified` and `is_private_email` are strings).
+    fn apple_claims(&self, sub: &str, email: &str, private: bool) -> Value {
+        json!({
+            "sub": sub, "email": email, "email_verified": "true",
+            "is_private_email": if private { "true" } else { "false" },
+            "real_user_status": 2,
+        })
+    }
+
+    /// A token for `aud`, signed with the fake's key; `iat` is now.
+    fn token(&self, claims: Value, aud: &str) -> String {
+        self.stub.sign(claims, aud, 300)
+    }
+
+    /// A token signed by hand: `iat` and `exp` as given (seconds from now), the fake's key, its
+    /// own address as issuer unless `iss` is given.
+    fn token_at(
+        &self,
+        mut claims: Value,
+        aud: &str,
+        iat_in: i64,
+        exp_in: i64,
+        iss: Option<&str>,
+    ) -> String {
+        let now = Utc::now().timestamp();
+        claims["iss"] = json!(iss.unwrap_or(&self.stub.base));
+        claims["aud"] = json!(aud);
+        claims["iat"] = json!(now + iat_in);
+        claims["exp"] = json!(now + exp_in);
+        treato_auth_core::keys::sign_claims(&self.stub.key, &claims).expect("sign test token")
+    }
+
+    /// `POST /social/token` from a native app.
+    async fn sign_in(&self, id_token: &str, extra: Value) -> TestResponse {
+        let mut body = json!({"provider": self.provider.as_str(), "id_token": id_token});
+        if let (Some(body), Some(extra)) = (body.as_object_mut(), extra.as_object()) {
+            body.extend(extra.clone());
+        }
+        let req = Request::builder()
+            .method(Method::POST)
+            .uri("/social/token")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header("x-real-ip", random_ip())
+            .body(Body::from(body.to_string()))
+            .expect("valid request");
+        send(&self.app, req).await
+    }
+
+    /// `POST /social/link` as `user`.
+    async fn link(&self, user: &User, id_token: &str) -> TestResponse {
+        let bearer = self
+            .state
+            .jwt_service
+            .create_access_token(user.id, &user.email, None)
+            .expect("access token");
+        let body = json!({"provider": self.provider.as_str(), "id_token": id_token});
+        let req = Request::builder()
+            .method(Method::POST)
+            .uri("/social/link")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::AUTHORIZATION, format!("Bearer {bearer}"))
+            .body(Body::from(body.to_string()))
+            .expect("valid request");
+        send(&self.app, req).await
+    }
+
+    /// An existing account with a verified (or not) e-mail and no social identity.
+    async fn existing_user(&mut self, email: &str, verified: bool) -> User {
+        let mut user = User::new(email.to_string(), String::new());
+        user.email_verified = verified;
+        self.state
+            .storage
+            .users()
+            .create(&user)
+            .await
+            .expect("create user");
+        self.emails.push(email.to_string());
+        user
+    }
+
+    async fn user_by_email(&self, email: &str) -> Option<User> {
+        self.state
+            .storage
+            .users()
+            .get_by_email(&email.to_lowercase())
+            .await
+            .expect("lookup user")
+    }
+
+    async fn identity_owner(&self, sub: &str) -> Option<Uuid> {
+        self.state
+            .storage
+            .social()
+            .get_by_provider_sub(self.provider, sub)
+            .await
+            .expect("lookup identity")
+            .map(|a| a.user_id)
+    }
+
+    async fn identities_of(&self, user: Uuid) -> usize {
+        self.state
+            .storage
+            .social()
+            .list_by_user(user)
+            .await
+            .expect("list identities")
+            .len()
+    }
+
+    /// The account a sign-in created, and remember it for cleanup.
+    async fn created(&mut self, email: &str) -> User {
+        self.emails.push(email.to_string());
+        self.user_by_email(email).await.expect("account exists")
+    }
+
+    async fn cleanup(&self) {
+        let _ = self.state.storage.clients().delete(&self.client_id).await;
+        for email in &self.emails {
+            if let Some(user) = self.user_by_email(email).await {
+                let _ = self.state.storage.users().delete(user.id).await;
+            }
+        }
+    }
+
+    fn discovery_calls(&self) -> usize {
+        self.stub.discovery_calls.load(Ordering::SeqCst)
+    }
+
+    fn jwks_calls(&self) -> usize {
+        self.stub.jwks_calls.load(Ordering::SeqCst)
+    }
+}
+
+fn assert_refused(what: &str, res: &TestResponse) {
+    assert_eq!(
+        res.status,
+        StatusCode::UNAUTHORIZED,
+        "{what}: {}",
+        res.text()
+    );
+    assert_eq!(res.json(), json!({ "error": MSG_INVALID }), "{what}");
+}
+
+/// The recorded shape: the keys in order, every value as recorded, dynamic ones by marker.
+fn assert_recorded_shape(res: &TestResponse, is_new_user: bool) {
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    let text = res.text();
+    let positions: Vec<usize> = RECORDED_KEYS
+        .iter()
+        .map(|k| text.find(&format!("\"{k}\":")).expect(k))
+        .collect();
+    assert!(
+        positions.windows(2).all(|w| w[0] < w[1]),
+        "keys out of order: {text}"
+    );
+    let mut body = res.json();
+    let obj = body.as_object_mut().expect("object");
+    assert_eq!(obj.len(), RECORDED_KEYS.len(), "{text}");
+    let mark = |obj: &mut serde_json::Map<String, Value>, key: &str, ok: bool, marker: &str| {
+        assert!(ok, "{key} has an unexpected format: {text}");
+        obj.insert(key.to_string(), json!(marker));
+    };
+    for key in ["user_id", "session_id"] {
+        let ok = obj[key]
+            .as_str()
+            .is_some_and(|v| Uuid::parse_str(v).is_ok());
+        mark(obj, key, ok, "<uuid>");
+    }
+    let jwt = obj["access_token"]
+        .as_str()
+        .is_some_and(|v| v.split('.').count() == 3);
+    mark(obj, "access_token", jwt, "<jwt>");
+    let opaque = obj["refresh_token"].as_str().is_some_and(|v| !v.is_empty());
+    mark(obj, "refresh_token", opaque, "<opaque>");
+    let mut recorded: Value = serde_json::from_str(RECORDED_RESPONSE).expect("recorded json");
+    recorded["is_new_user"] = json!(is_new_user);
+    assert_eq!(body, recorded);
+}
+
+// ── Happy paths and the recorded shape ──────────────────────────────────────────
+
+#[tokio::test(flavor = "multi_thread")]
+async fn google_sign_in_creates_an_account_and_answers_in_the_recorded_shape() {
+    let Some(mut env) = env(SocialProvider::Google).await else {
+        return;
+    };
+    let (sub, mail) = (unique("g-sub"), email());
+
+    // A native token, issued to the iOS/Android client id.
+    let token = env.token(env.google_claims(&sub, &mail, true), &env.native_id);
+    let res = env.sign_in(&token, json!({})).await;
+    assert_recorded_shape(&res, true);
+
+    let user = env.created(&mail).await;
+    assert_eq!(res.json()["user_id"], json!(user.id.to_string()));
+    assert!(user.email_verified);
+    assert_eq!(user.name.as_deref(), Some("Asha Rao"));
+    assert_eq!(
+        user.avatar_url.as_deref(),
+        Some("https://example.invalid/asha.png")
+    );
+    assert_eq!(env.identity_owner(&sub).await, Some(user.id));
+    // The stored claims keep the provider's custom claims too (`hd`, `azp`).
+    let stored = env
+        .state
+        .storage
+        .social()
+        .get_by_provider_sub(SocialProvider::Google, &sub)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(stored.raw_claims["hd"], json!("example.invalid"));
+    assert_eq!(stored.raw_claims["azp"], json!(env.native_id));
+    assert_eq!(stored.raw_claims["email_verified"], json!(true));
+
+    // A token from the web client is accepted as well (every configured id is an audience).
+    let (sub2, mail2) = (unique("g-sub"), email());
+    let token = env.token(env.google_claims(&sub2, &mail2, true), &env.web_id);
+    assert_recorded_shape(&env.sign_in(&token, json!({})).await, true);
+    env.created(&mail2).await;
+
+    // Discovery and the JWKS were fetched once for both sign-ins.
+    assert_eq!(env.discovery_calls(), 1);
+    assert_eq!(env.jwks_calls(), 1);
+    env.cleanup().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn apple_sign_in_reads_string_booleans_and_the_first_login_name() {
+    let Some(mut env) = env(SocialProvider::Apple).await else {
+        return;
+    };
+    let (sub, mail) = (unique("a-sub"), email());
+
+    // Apple's ID token has no name; the app forwards it once beside the token.
+    let token = env.token(env.apple_claims(&sub, &mail, false), &env.native_id);
+    let res = env
+        .sign_in(
+            &token,
+            json!({"user": {"name": {"firstName": "Asha", "lastName": "Rao"}}}),
+        )
+        .await;
+    assert_recorded_shape(&res, true);
+    let user = env.created(&mail).await;
+    // `"email_verified": "true"` (a string) counts as verified.
+    assert!(user.email_verified);
+    assert_eq!(user.name.as_deref(), Some("Asha Rao"));
+    assert_eq!(env.identity_owner(&sub).await, Some(user.id));
+
+    // The Services ID (web) is an audience too.
+    let (sub2, mail2) = (unique("a-sub"), email());
+    let token = env.token(env.apple_claims(&sub2, &mail2, false), &env.web_id);
+    assert_recorded_shape(&env.sign_in(&token, json!({})).await, true);
+    env.created(&mail2).await;
+    env.cleanup().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn apple_private_relay_address_is_an_ordinary_verified_email() {
+    // As before the move: the relay address is not treated specially. It is the e-mail of the
+    // account that is created, it is verified (Apple only relays verified addresses), and the
+    // `is_private_email` claim is kept with the stored claims.
+    let Some(mut env) = env(SocialProvider::Apple).await else {
+        return;
+    };
+    let (sub, relay) = (
+        unique("a-sub"),
+        format!("{}@privaterelay.appleid.com", unique("relay")),
+    );
+    let token = env.token(env.apple_claims(&sub, &relay, true), &env.native_id);
+    let res = env.sign_in(&token, json!({})).await;
+    assert_recorded_shape(&res, true);
+    let user = env.created(&relay).await;
+    assert!(user.email_verified);
+    let stored = env
+        .state
+        .storage
+        .social()
+        .get_by_provider_sub(SocialProvider::Apple, &sub)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(stored.email.as_deref(), Some(relay.as_str()));
+    assert_eq!(stored.raw_claims["is_private_email"], json!("true"));
+
+    // The same relay address signs in again as the same user.
+    let token = env.token(env.apple_claims(&sub, &relay, true), &env.native_id);
+    let again = env.sign_in(&token, json!({})).await;
+    assert_recorded_shape(&again, false);
+    assert_eq!(again.json()["user_id"], json!(user.id.to_string()));
+    env.cleanup().await;
+}
+
+// ── Refusals ────────────────────────────────────────────────────────────────────
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_token_for_another_audience_is_refused() {
+    for provider in [SocialProvider::Google, SocialProvider::Apple] {
+        let Some(env) = env(provider).await else {
+            return;
+        };
+        let claims = |env: &Env, sub: &str| match env.provider {
+            SocialProvider::Google => env.google_claims(sub, &email(), true),
+            SocialProvider::Apple => env.apple_claims(sub, &email(), false),
+        };
+        for aud in ["someone-elses-app", ""] {
+            let token = env.token(claims(&env, &unique("sub")), aud);
+            assert_refused(
+                &format!("{provider} aud {aud:?}"),
+                &env.sign_in(&token, json!({})).await,
+            );
+        }
+        // A client id of the other provider is no more welcome.
+        let token = env.token(claims(&env, &unique("sub")), "google-web-other");
+        assert_refused("other provider's id", &env.sign_in(&token, json!({})).await);
+        // A token whose signature no longer matches is refused whatever its audience.
+        let mut tampered = env.token(claims(&env, &unique("sub")), &env.native_id);
+        tampered.push('x');
+        assert_refused("tampered", &env.sign_in(&tampered, json!({})).await);
+        // Discovery ran once for all of them.
+        assert_eq!(env.discovery_calls(), 1, "{provider}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_expired_or_mis_timed_token_is_refused() {
+    let Some(mut env) = env(SocialProvider::Google).await else {
+        return;
+    };
+    let claims = |env: &Env, sub: &str, mail: &str| env.google_claims(sub, mail, true);
+
+    // Expired (exp ten minutes ago).
+    let token = env
+        .stub
+        .sign(claims(&env, &unique("s"), &email()), &env.native_id, -600);
+    assert_refused("expired", &env.sign_in(&token, json!({})).await);
+
+    // Issued more than five minutes ago, though not expired.
+    let token = env.token_at(
+        claims(&env, &unique("s"), &email()),
+        &env.native_id,
+        -400,
+        300,
+        None,
+    );
+    assert_refused("issued too long ago", &env.sign_in(&token, json!({})).await);
+
+    // Issued in the future, beyond the skew.
+    let token = env.token_at(
+        claims(&env, &unique("s"), &email()),
+        &env.native_id,
+        600,
+        900,
+        None,
+    );
+    assert_refused(
+        "issued in the future",
+        &env.sign_in(&token, json!({})).await,
+    );
+
+    // A few seconds of clock difference is tolerated.
+    let mail = email();
+    let token = env.token_at(
+        claims(&env, &unique("s"), &mail),
+        &env.native_id,
+        30,
+        300,
+        None,
+    );
+    let res = env.sign_in(&token, json!({})).await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    env.created(&mail).await;
+    env.cleanup().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_token_signed_with_another_key_is_refused() {
+    let Some(env) = env(SocialProvider::Google).await else {
+        return;
+    };
+    let mail = email();
+    let claims = env.google_claims(&unique("s"), &mail, true);
+    let attacker = RsaKeyPair::generate().expect("attacker key");
+
+    // Another key, another `kid`: no such key at the provider.
+    let forged = env
+        .stub
+        .sign_with(&attacker, claims.clone(), &env.native_id, 300);
+    assert_refused("unknown kid", &env.sign_in(&forged, json!({})).await);
+
+    // Another key under the provider's own `kid`: the signature does not verify.
+    let mut impostor = RsaKeyPair::generate().expect("impostor key");
+    impostor.kid = env.stub.key.kid.clone();
+    let forged = env
+        .stub
+        .sign_with(&impostor, claims.clone(), &env.native_id, 300);
+    assert_refused(
+        "same kid, wrong key",
+        &env.sign_in(&forged, json!({})).await,
+    );
+
+    // The provider's own key still works, and nothing was created by the forgeries.
+    assert!(env.user_by_email(&mail).await.is_none());
+    let good = env.token(claims, &env.native_id);
+    assert_eq!(env.sign_in(&good, json!({})).await.status, StatusCode::OK);
+    let mut env = env;
+    env.created(&mail).await;
+    env.cleanup().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_unknown_kid_refreshes_the_provider_keys_once() {
+    let Some(mut env) = env(SocialProvider::Google).await else {
+        return;
+    };
+
+    // First sign-in under the provider's first key: discovery and the JWKS, once each.
+    let mail = email();
+    let token = env.token(env.google_claims(&unique("s"), &mail, true), &env.native_id);
+    assert_eq!(env.sign_in(&token, json!({})).await.status, StatusCode::OK);
+    env.created(&mail).await;
+    assert_eq!((env.discovery_calls(), env.jwks_calls()), (1, 1));
+
+    // The provider rotates: it now publishes a new key only, and signs with it.
+    let new_key = Arc::new(RsaKeyPair::generate().expect("rotated key"));
+    *env.stub.jwks_key.lock().expect("lock") = Some(Arc::clone(&new_key));
+    let mail2 = email();
+    let rotated = env.stub.sign_with(
+        &new_key,
+        env.google_claims(&unique("s"), &mail2, true),
+        &env.native_id,
+        300,
+    );
+
+    // Right after the keys were fetched the cached copy is too young to refresh (at most once a
+    // minute): refused, and the provider is not asked again.
+    assert_refused(
+        "too soon to refresh",
+        &env.sign_in(&rotated, json!({})).await,
+    );
+    assert_eq!(env.jwks_calls(), 1);
+
+    // Once the copy is over a minute old the unknown `kid` fetches the keys again and the same
+    // token is accepted: the JWKS endpoint has been hit exactly twice in all.
+    backdate_cached_discovery(
+        &UpstreamConfig {
+            issuer: env.stub.base.clone(),
+            ..UpstreamConfig::default()
+        },
+        Duration::from_secs(120),
+    )
+    .await;
+    let res = env.sign_in(&rotated, json!({})).await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    env.created(&mail2).await;
+    assert_eq!(env.jwks_calls(), 2);
+
+    // The refreshed keys are cached: the next sign-in does not fetch again, and the old key
+    // no longer verifies anything.
+    let mail3 = email();
+    let token = env.stub.sign_with(
+        &new_key,
+        env.google_claims(&unique("s"), &mail3, true),
+        &env.native_id,
+        300,
+    );
+    assert_eq!(env.sign_in(&token, json!({})).await.status, StatusCode::OK);
+    env.created(&mail3).await;
+    let old = env.token(
+        env.google_claims(&unique("s"), &email(), true),
+        &env.native_id,
+    );
+    assert_refused("retired key", &env.sign_in(&old, json!({})).await);
+    assert_eq!(env.jwks_calls(), 2);
+    env.cleanup().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_nonce_is_checked_when_the_client_sent_one() {
+    let Some(mut env) = env(SocialProvider::Apple).await else {
+        return;
+    };
+    let with_nonce = |env: &Env, nonce: &str, mail: &str| {
+        let mut c = env.apple_claims(&unique("s"), mail, false);
+        c["nonce"] = json!(nonce);
+        env.token(c, &env.native_id)
+    };
+
+    // Wrong nonce: refused. Case matters.
+    let token = with_nonce(&env, "n-right", &email());
+    assert_refused(
+        "wrong nonce",
+        &env.sign_in(&token, json!({"nonce": "n-wrong"})).await,
+    );
+    assert_refused(
+        "case",
+        &env.sign_in(&token, json!({"nonce": "N-RIGHT"})).await,
+    );
+
+    // The client sent a nonce and the token has none: refused.
+    let bare = env.token(
+        env.apple_claims(&unique("s"), &email(), false),
+        &env.native_id,
+    );
+    assert_refused(
+        "no nonce in token",
+        &env.sign_in(&bare, json!({"nonce": "n-right"})).await,
+    );
+
+    // The right nonce: accepted.
+    let mail = email();
+    let token = with_nonce(&env, "n-right", &mail);
+    let res = env.sign_in(&token, json!({"nonce": "n-right"})).await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    env.created(&mail).await;
+
+    // The client sent none: the token's nonce is not checked (what the apps do today).
+    let mail = email();
+    let token = with_nonce(&env, "anything", &mail);
+    assert_eq!(env.sign_in(&token, json!({})).await.status, StatusCode::OK);
+    env.created(&mail).await;
+    env.cleanup().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn another_issuer_is_refused() {
+    let Some(mut env) = env(SocialProvider::Google).await else {
+        return;
+    };
+    let base = env.stub.base.clone();
+    // The provider's own issuer is accepted; anything else is not, whatever it looks like.
+    let mail = email();
+    let own = env.google_claims(&unique("s"), &mail, true);
+    let ok = env.token_at(own, &env.native_id, 0, 300, Some(&base));
+    assert_eq!(env.sign_in(&ok, json!({})).await.status, StatusCode::OK);
+    env.created(&mail).await;
+    let claims = || env.google_claims(&unique("s"), &email(), true);
+    for iss in [
+        "https://evil.example.invalid".to_string(),
+        format!("{base}/"),
+        base.replacen("http://", "https://", 1),
+        format!("{base}.evil.example"),
+        // Google also signs the bare host in old tokens. The OpenID library cannot read an
+        // issuer that is not a URL, so such a token is refused as malformed (see the report).
+        "accounts.google.com".to_string(),
+        String::new(),
+    ] {
+        let token = env.token_at(claims(), &env.native_id, 0, 300, Some(&iss));
+        assert_refused(
+            &format!("iss {iss:?}"),
+            &env.sign_in(&token, json!({})).await,
+        );
+    }
+    // Garbage that is not a JWT at all.
+    for junk in ["", "a.b.c", "not-a-token"] {
+        assert_refused(junk, &env.sign_in(junk, json!({})).await);
+    }
+    env.cleanup().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_rs256_tokens_are_accepted() {
+    let Some(env) = env(SocialProvider::Google).await else {
+        return;
+    };
+    // An HS256 token "signed" with the public JWKS modulus or any string must never verify.
+    let now = Utc::now().timestamp();
+    let mut claims = env.google_claims(&unique("s"), &email(), true);
+    claims["iss"] = json!(env.stub.base);
+    claims["aud"] = json!(env.native_id);
+    claims["iat"] = json!(now);
+    claims["exp"] = json!(now + 300);
+    let mut header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
+    header.kid = Some(env.stub.key.kid.clone());
+    let forged = jsonwebtoken::encode(
+        &header,
+        &claims,
+        &jsonwebtoken::EncodingKey::from_secret(b"anything"),
+    )
+    .expect("encode");
+    assert_refused("HS256", &env.sign_in(&forged, json!({})).await);
+    // `alg: none`.
+    let none = {
+        use base64::Engine;
+        let enc = |v: &Value| {
+            base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(v.to_string().as_bytes())
+        };
+        format!(
+            "{}.{}.",
+            enc(&json!({"alg": "none", "typ": "JWT"})),
+            enc(&claims)
+        )
+    };
+    assert_refused("alg none", &env.sign_in(&none, json!({})).await);
+}
+
+// ── Linking ─────────────────────────────────────────────────────────────────────
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_verified_email_links_to_an_account_with_no_identity_for_the_provider() {
+    let Some(mut env) = env(SocialProvider::Google).await else {
+        return;
+    };
+    let mail = email();
+    let existing = env.existing_user(&mail, false).await;
+    let sub = unique("g-sub");
+    let token = env.token(env.google_claims(&sub, &mail, true), &env.native_id);
+    let res = env.sign_in(&token, json!({})).await;
+    assert_recorded_shape(&res, false);
+    assert_eq!(res.json()["user_id"], json!(existing.id.to_string()));
+    assert_eq!(env.identity_owner(&sub).await, Some(existing.id));
+    assert_eq!(env.identities_of(existing.id).await, 1);
+    env.cleanup().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_unverified_email_never_links_to_an_existing_account() {
+    // Before the move this fell through to "create an account" and failed on the e-mail's
+    // unique index: a 500 with a fixed message. Either way, never a link.
+    let Some(mut env) = env(SocialProvider::Google).await else {
+        return;
+    };
+    let mail = email();
+    let victim = env.existing_user(&mail, true).await;
+    let sub = unique("g-sub");
+    let token = env.token(env.google_claims(&sub, &mail, false), &env.native_id);
+    let res = env.sign_in(&token, json!({})).await;
+    assert_ne!(res.status, StatusCode::OK, "{}", res.text());
+    assert_eq!(res.status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(res.json(), json!({ "error": MSG_NO_ACCOUNT }));
+    assert!(res.json().get("access_token").is_none());
+    assert_eq!(env.identity_owner(&sub).await, None);
+    assert_eq!(env.identities_of(victim.id).await, 0);
+    let after = env.user_by_email(&mail).await.expect("still there");
+    assert_eq!(after.id, victim.id);
+
+    // The claim missing altogether counts as unverified.
+    let mut claims = env.google_claims(&sub, &mail, true);
+    claims
+        .as_object_mut()
+        .expect("object")
+        .remove("email_verified");
+    let token = env.token(claims, &env.native_id);
+    let res = env.sign_in(&token, json!({})).await;
+    assert_eq!(res.status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(env.identity_owner(&sub).await, None);
+
+    // And so does a verified claim of the wrong type.
+    let mut claims = env.google_claims(&sub, &mail, true);
+    claims["email_verified"] = json!("yes");
+    let token = env.token(claims, &env.native_id);
+    assert_ne!(env.sign_in(&token, json!({})).await.status, StatusCode::OK);
+    assert_eq!(env.identity_owner(&sub).await, None);
+
+    // The unverified address on a fresh account is allowed, and the account is unverified.
+    let fresh = email();
+    let token = env.token(
+        env.google_claims(&unique("g-sub"), &fresh, false),
+        &env.native_id,
+    );
+    assert_recorded_shape(&env.sign_in(&token, json!({})).await, true);
+    assert!(!env.created(&fresh).await.email_verified);
+    env.cleanup().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_second_identity_is_not_linked_by_email_to_an_account_that_has_one() {
+    let Some(mut env) = env(SocialProvider::Google).await else {
+        return;
+    };
+    let mail = email();
+    let (first, second) = (unique("g-sub"), unique("g-sub"));
+    let token = env.token(env.google_claims(&first, &mail, true), &env.native_id);
+    let created = env.sign_in(&token, json!({})).await;
+    assert_recorded_shape(&created, true);
+    let owner = env.created(&mail).await;
+
+    // The same address now arrives under another `sub` (a recycled mailbox): refused, with the
+    // message `/social/link` already uses for this case, and nothing is linked.
+    let token = env.token(env.google_claims(&second, &mail, true), &env.native_id);
+    let res = env.sign_in(&token, json!({})).await;
+    assert_eq!(res.status, StatusCode::CONFLICT, "{}", res.text());
+    assert_eq!(
+        res.json(),
+        json!({"error": "google is already linked. Unlink it before linking a different account."})
+    );
+    assert_eq!(env.identity_owner(&second).await, None);
+    assert_eq!(env.identities_of(owner.id).await, 1);
+
+    // The first identity still signs in.
+    let token = env.token(env.google_claims(&first, &mail, true), &env.native_id);
+    assert_eq!(env.sign_in(&token, json!({})).await.status, StatusCode::OK);
+    env.cleanup().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_linked_user_signs_in_again_without_a_duplicate_account() {
+    let Some(mut env) = env(SocialProvider::Google).await else {
+        return;
+    };
+    let (sub, mail) = (unique("g-sub"), email());
+    let token = env.token(env.google_claims(&sub, &mail, true), &env.native_id);
+    let first = env.sign_in(&token, json!({})).await;
+    assert_recorded_shape(&first, true);
+    let user = env.created(&mail).await;
+
+    // Same identity, a new token, even with another e-mail claim: the same user, no new account.
+    let renamed = email();
+    let token = env.token(env.google_claims(&sub, &renamed, true), &env.native_id);
+    let again = env.sign_in(&token, json!({})).await;
+    assert_recorded_shape(&again, false);
+    assert_eq!(again.json()["user_id"], first.json()["user_id"]);
+    assert_eq!(again.json()["user_id"], json!(user.id.to_string()));
+    assert_ne!(again.json()["session_id"], first.json()["session_id"]);
+    assert!(
+        env.user_by_email(&renamed).await.is_none(),
+        "no second account"
+    );
+    assert_eq!(env.identities_of(user.id).await, 1);
+    assert_eq!(env.identity_owner(&sub).await, Some(user.id));
+    env.cleanup().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn linking_through_the_authenticated_route_keeps_its_rules() {
+    let Some(mut env) = env(SocialProvider::Google).await else {
+        return;
+    };
+    let mail = email();
+    let user = env.existing_user(&mail, true).await;
+    let other = env.existing_user(&email(), true).await;
+    let sub = unique("g-sub");
+    let token = env.token(env.google_claims(&sub, &email(), true), &env.native_id);
+
+    let res = env.link(&user, &token).await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    assert_eq!(
+        res.json(),
+        json!({"linked": true, "provider": "google", "email_updated": false})
+    );
+    assert_eq!(env.identity_owner(&sub).await, Some(user.id));
+
+    // The same identity cannot be taken by another user; a second one cannot be added.
+    let res = env.link(&other, &token).await;
+    assert_eq!(res.status, StatusCode::CONFLICT);
+    assert_eq!(
+        res.json(),
+        json!({"error": "This social account is already linked to another user"})
+    );
+    let second = env.token(
+        env.google_claims(&unique("g-sub"), &email(), true),
+        &env.native_id,
+    );
+    let res = env.link(&user, &second).await;
+    assert_eq!(res.status, StatusCode::CONFLICT);
+    assert_eq!(env.identities_of(user.id).await, 1);
+
+    // A forged token is refused here too.
+    let forged = env.token(
+        env.google_claims(&unique("g-sub"), &email(), true),
+        "someone-else",
+    );
+    assert_refused("link", &env.link(&other, &forged).await);
+    env.cleanup().await;
+}
+
+// ── Provider switched off or not configured ─────────────────────────────────────
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_provider_the_sign_in_experience_turns_off_is_refused() {
+    let Some(env) = env(SocialProvider::Google).await else {
+        return;
+    };
+    let experience = env.state.storage.sign_in_experience();
+    let original = experience.get().await.expect("row");
+    let mut off = original.clone();
+    off.social.retain(|p| p != "google");
+    experience.update(&off, None).await.expect("update row");
+    let token = env.token(
+        env.google_claims(&unique("s"), &email(), true),
+        &env.native_id,
+    );
+    let res = env.sign_in(&token, json!({})).await;
+    experience
+        .update(&original, None)
+        .await
+        .expect("restore row");
+
+    assert_eq!(res.status, StatusCode::FORBIDDEN, "{}", res.text());
+    assert_eq!(res.json(), json!({ "error": MSG_DISABLED }));
+    assert_eq!(env.discovery_calls(), 0, "the provider was never asked");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_provider_switched_off_in_the_config_answers_400_and_is_never_asked() {
+    let Some(env) = env_with(SocialProvider::Google, |p| p.enabled = false).await else {
+        return;
+    };
+    let token = env.token(
+        env.google_claims(&unique("s"), &email(), true),
+        &env.native_id,
+    );
+    let res = env.sign_in(&token, json!({})).await;
+    assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
+    assert_eq!(res.json(), json!({ "error": MSG_NOT_CONFIGURED }));
+    assert_eq!(env.discovery_calls(), 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_enabled_provider_without_client_ids_fails_closed_everywhere() {
+    for provider in [SocialProvider::Google, SocialProvider::Apple] {
+        let Some(mut env) = env_with(provider, |p| {
+            p.web_client_id = None;
+            p.native_client_ids = Vec::new();
+        })
+        .await
+        else {
+            return;
+        };
+        let fixed = json!({ "error": MSG_NOT_CONFIGURED });
+        let claims = match provider {
+            SocialProvider::Google => env.google_claims(&unique("s"), &email(), true),
+            SocialProvider::Apple => env.apple_claims(&unique("s"), &email(), false),
+        };
+        // Even a token that would verify is not looked at.
+        let token = env.token(claims, "any-audience");
+        let res = env.sign_in(&token, json!({})).await;
+        assert_eq!(
+            res.status,
+            StatusCode::BAD_REQUEST,
+            "{provider}: {}",
+            res.text()
+        );
+        assert_eq!(res.json(), fixed, "{provider}");
+
+        // The link route and the browser flow answer the same.
+        let user = env.existing_user(&email(), true).await;
+        let res = env.link(&user, &token).await;
+        assert_eq!(res.status, StatusCode::BAD_REQUEST, "{provider}");
+        assert_eq!(res.json(), fixed, "{provider}");
+        let uri = format!(
+            "/social/{provider}/authorize?client_id={}&redirect_uri=https%3A%2F%2Fapp.example.invalid%2Fcb",
+            env.client_id
+        );
+        let res = send(
+            &env.app,
+            Request::builder()
+                .method(Method::GET)
+                .uri(uri)
+                .body(Body::empty())
+                .expect("valid request"),
+        )
+        .await;
+        assert_eq!(res.status, StatusCode::BAD_REQUEST, "{provider}");
+        assert_eq!(res.json(), fixed, "{provider}");
+        assert_eq!(env.discovery_calls(), 0, "{provider}: never asked");
+        env.cleanup().await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_native_id_alone_is_enough_to_verify_but_not_to_start_the_browser_flow() {
+    let Some(mut env) = env_with(SocialProvider::Apple, |p| p.web_client_id = None).await else {
+        return;
+    };
+    let (sub, mail) = (unique("a-sub"), email());
+    let token = env.token(env.apple_claims(&sub, &mail, false), &env.native_id);
+    assert_recorded_shape(&env.sign_in(&token, json!({})).await, true);
+    env.created(&mail).await;
+
+    let res = send(
+        &env.app,
+        Request::builder()
+            .method(Method::GET)
+            .uri(format!("/social/apple/authorize?client_id={}&redirect_uri=https%3A%2F%2Fapp.example.invalid%2Fcb", env.client_id))
+            .body(Body::empty())
+            .expect("valid request"),
+    )
+    .await;
+    assert_eq!(res.status, StatusCode::BAD_REQUEST);
+    assert_eq!(res.json(), json!({ "error": MSG_NOT_CONFIGURED }));
+    env.cleanup().await;
+}
+
+// ── Browser flow: the code exchange goes through the crate ──────────────────────
+
+/// A P-256 key for the Apple client secret, generated once, with `APPLE_*` and
+/// `GOOGLE_CLIENT_SECRET` set to match. (Process-wide and idempotent: every test that reads
+/// them wants the same values.)
+fn apple_public_pem() -> &'static str {
+    static KEY: OnceLock<String> = OnceLock::new();
+    KEY.get_or_init(|| {
+        let group = openssl::ec::EcGroup::from_curve_name(openssl::nid::Nid::X9_62_PRIME256V1)
+            .expect("curve");
+        let key = openssl::pkey::PKey::from_ec_key(
+            openssl::ec::EcKey::generate(&group).expect("generate EC key"),
+        )
+        .expect("pkey");
+        let private =
+            String::from_utf8(key.private_key_to_pem_pkcs8().expect("pem")).expect("utf8");
+        std::env::set_var("APPLE_TEAM_ID", APPLE_TEAM);
+        std::env::set_var("APPLE_KEY_ID", APPLE_KEY_ID);
+        std::env::set_var("APPLE_PRIVATE_KEY", private.replace('\n', "\\n"));
+        std::env::set_var("GOOGLE_CLIENT_SECRET", GOOGLE_SECRET);
+        String::from_utf8(key.public_key_to_pem().expect("public pem")).expect("utf8")
+    })
+}
+
+/// Save the state the authorize step would, and return its id.
+async fn saved_state(env: &Env, nonce: Option<&str>) -> String {
+    saved_state_for(env, nonce, REDIRECT).await
+}
+
+/// Like `saved_state`, for a state row that carries `redirect_uri` (one that may predate the
+/// check at the authorize step).
+async fn saved_state_for(env: &Env, nonce: Option<&str>, redirect_uri: &str) -> String {
+    let id = unique("state");
+    env.state
+        .storage
+        .social()
+        .save_state(&SocialLoginState {
+            id: id.clone(),
+            provider: env.provider,
+            oauth_params: json!({
+                "redirect_uri": redirect_uri,
+                "client_id": env.client_id,
+            }),
+            nonce: nonce.map(str::to_string),
+            created_at: Utc::now(),
+            expires_at: Utc::now() + chrono::Duration::minutes(10),
+        })
+        .await
+        .expect("save state");
+    id
+}
+
+async fn callback(env: &Env, code: &str, state: &str) -> TestResponse {
+    let req = match env.provider {
+        SocialProvider::Google => Request::builder()
+            .method(Method::GET)
+            .uri(format!("/social/google/callback?code={code}&state={state}"))
+            .header("x-real-ip", random_ip())
+            .body(Body::empty()),
+        SocialProvider::Apple => Request::builder()
+            .method(Method::POST)
+            .uri("/social/apple/callback")
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .header("x-real-ip", random_ip())
+            .body(Body::from(format!("code={code}&state={state}"))),
+    }
+    .expect("valid request");
+    send(&env.app, req).await
+}
+
+fn location(res: &TestResponse) -> String {
+    res.headers
+        .get(header::LOCATION)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default()
+        .to_string()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn google_code_exchange_runs_through_the_crate_with_basic_auth() {
+    apple_public_pem();
+    let Some(mut env) = env(SocialProvider::Google).await else {
+        return;
+    };
+    let (sub, mail) = (unique("g-sub"), email());
+    let nonce = unique("nonce");
+    let mut claims = env.google_claims(&sub, &mail, true);
+    claims["nonce"] = json!(nonce);
+    *env.stub.claims.lock().expect("lock") = claims;
+
+    let state = saved_state(&env, Some(&nonce)).await;
+    let res = callback(&env, "good-code", &state).await;
+    assert_eq!(res.status, StatusCode::SEE_OTHER, "{}", res.text());
+    assert!(
+        location(&res).starts_with(&format!("{REDIRECT}?code=")),
+        "{}",
+        location(&res)
+    );
+    let user = env.created(&mail).await;
+    assert_eq!(env.identity_owner(&sub).await, Some(user.id));
+
+    // The token request: the code and redirect, the web client id and secret as HTTP Basic.
+    let form = env.stub.last_form.lock().expect("lock").clone();
+    assert_eq!(
+        form.get("grant_type").map(String::as_str),
+        Some("authorization_code")
+    );
+    assert_eq!(form.get("code").map(String::as_str), Some("good-code"));
+    assert!(form["redirect_uri"].ends_with("/social/google/callback"));
+    assert_eq!(
+        *env.stub.last_basic.lock().expect("lock"),
+        Some((env.web_id.clone(), GOOGLE_SECRET.to_string()))
+    );
+    assert_eq!(env.stub.token_calls.load(Ordering::SeqCst), 1);
+
+    // The state is single use.
+    let again = callback(&env, "good-code", &state).await;
+    assert_eq!(again.status, StatusCode::BAD_REQUEST);
+    assert_eq!(again.json(), json!({"error": "Invalid or expired state"}));
+
+    // A rejected code is a bad gateway; an ID token with another nonce is a bad request.
+    let state = saved_state(&env, Some(&nonce)).await;
+    let res = callback(&env, "bad-code", &state).await;
+    assert_eq!(res.status, StatusCode::BAD_GATEWAY, "{}", res.text());
+    assert_eq!(res.json(), json!({"error": "Token exchange failed"}));
+    let state = saved_state(&env, Some("a-different-nonce")).await;
+    let res = callback(&env, "good-code", &state).await;
+    assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
+    assert_eq!(res.json(), json!({"error": "ID token validation failed"}));
+    // A state without a nonce is not one the authorize step made.
+    let state = saved_state(&env, None).await;
+    let res = callback(&env, "good-code", &state).await;
+    assert_eq!(res.status, StatusCode::BAD_REQUEST);
+    assert_eq!(res.json(), json!({"error": "Invalid or expired state"}));
+    env.cleanup().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn apple_code_exchange_sends_an_es256_client_secret_in_the_body() {
+    let public = apple_public_pem();
+    let Some(mut env) = env(SocialProvider::Apple).await else {
+        return;
+    };
+    let (sub, relay) = (
+        unique("a-sub"),
+        format!("{}@privaterelay.appleid.com", unique("relay")),
+    );
+    let nonce = unique("nonce");
+    let mut claims = env.apple_claims(&sub, &relay, true);
+    claims["nonce"] = json!(nonce);
+    *env.stub.claims.lock().expect("lock") = claims;
+
+    let state = saved_state(&env, Some(&nonce)).await;
+    let res = callback(&env, "good-code", &state).await;
+    assert_eq!(res.status, StatusCode::SEE_OTHER, "{}", res.text());
+    assert!(location(&res).starts_with(&format!("{REDIRECT}?code=")));
+    let user = env.created(&relay).await;
+    assert_eq!(env.identity_owner(&sub).await, Some(user.id));
+
+    // Apple takes the client id and the secret in the body, not as HTTP Basic.
+    let form = env.stub.last_form.lock().expect("lock").clone();
+    assert!(env.stub.last_basic.lock().expect("lock").is_none());
+    assert_eq!(form.get("client_id"), Some(&env.web_id));
+    let secret = form
+        .get("client_secret")
+        .expect("client_secret in the body");
+
+    // The secret is an ES256 JWT by the team, for the Services ID, signed with the `.p8` key.
+    let header = jsonwebtoken::decode_header(secret).expect("header");
+    assert_eq!(header.alg, jsonwebtoken::Algorithm::ES256);
+    assert_eq!(header.kid.as_deref(), Some(APPLE_KEY_ID));
+    let mut validation = jsonwebtoken::Validation::new(jsonwebtoken::Algorithm::ES256);
+    validation.set_audience(&["https://appleid.apple.com"]);
+    validation.set_issuer(&[APPLE_TEAM]);
+    validation.set_required_spec_claims(&["exp", "iss", "aud", "sub"]);
+    let decoded = jsonwebtoken::decode::<Value>(
+        secret,
+        &jsonwebtoken::DecodingKey::from_ec_pem(public.as_bytes()).expect("public key"),
+        &validation,
+    )
+    .expect("the client secret verifies with the public key");
+    assert_eq!(decoded.claims["sub"], json!(env.web_id));
+    let (iat, exp) = (
+        decoded.claims["iat"].as_i64().expect("iat"),
+        decoded.claims["exp"].as_i64().expect("exp"),
+    );
+    assert!(exp - iat <= 300, "short-lived: {}s", exp - iat);
+    env.cleanup().await;
+}
+
+// ── Browser flow: where the browser may be sent back to ─────────────────────────
+
+fn authorize_uri(env: &Env, client_id: &str, redirect_uri: &str) -> String {
+    format!(
+        "/social/{}/authorize?client_id={}&redirect_uri={}",
+        env.provider,
+        urlencoding::encode(client_id),
+        urlencoding::encode(redirect_uri)
+    )
+}
+
+async fn get(env: &Env, uri: &str) -> TestResponse {
+    send(
+        &env.app,
+        Request::builder()
+            .method(Method::GET)
+            .uri(uri)
+            .body(Body::empty())
+            .expect("valid request"),
+    )
+    .await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_browser_flow_only_starts_for_a_registered_client_and_redirect() {
+    for provider in [SocialProvider::Google, SocialProvider::Apple] {
+        let Some(env) = env(provider).await else {
+            return;
+        };
+        // Registered client, registered redirect: on to the provider, unchanged.
+        let res = get(&env, &authorize_uri(&env, &env.client_id, REDIRECT)).await;
+        assert_eq!(res.status, StatusCode::TEMPORARY_REDIRECT, "{}", res.text());
+        let to = location(&res);
+        let host = match provider {
+            SocialProvider::Google => "https://accounts.google.com/o/oauth2/v2/auth?",
+            SocialProvider::Apple => "https://appleid.apple.com/auth/authorize?",
+        };
+        assert!(to.starts_with(host), "{to}");
+        assert!(to.contains(&format!("client_id={}", env.web_id)), "{to}");
+
+        // A redirect that is not the client's (another host, a prefix, a trailing slash, another
+        // scheme, an extra query) is refused, and so is an unknown or empty client.
+        for (client, redirect) in [
+            (env.client_id.as_str(), "https://evil.example.invalid/cb"),
+            (env.client_id.as_str(), "https://app.example.invalid/cb/"),
+            (env.client_id.as_str(), "https://app.example.invalid/cb?x=1"),
+            (env.client_id.as_str(), "http://app.example.invalid/cb"),
+            (env.client_id.as_str(), "https://app.example.invalid"),
+            (env.client_id.as_str(), ""),
+            ("no-such-client", REDIRECT),
+            ("", REDIRECT),
+        ] {
+            let res = get(&env, &authorize_uri(&env, client, redirect)).await;
+            assert_eq!(
+                res.status,
+                StatusCode::BAD_REQUEST,
+                "{provider} {client:?} {redirect:?}: {}",
+                res.text()
+            );
+            assert_eq!(res.json(), json!({ "error": MSG_TARGET }));
+            assert!(res.headers.get(header::LOCATION).is_none());
+        }
+        env.cleanup().await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_state_with_an_unregistered_redirect_gets_no_code_at_the_callback() {
+    // A state row can predate the check at the authorize step: the callback looks again,
+    // before the provider is asked for anything and before any code is issued.
+    apple_public_pem(); // sets GOOGLE_CLIENT_SECRET for the last step
+    let Some(mut env) = env(SocialProvider::Google).await else {
+        return;
+    };
+    let (sub, mail) = (unique("g-sub"), email());
+    let nonce = unique("nonce");
+    let mut claims = env.google_claims(&sub, &mail, true);
+    claims["nonce"] = json!(nonce);
+    *env.stub.claims.lock().expect("lock") = claims;
+
+    for redirect in [
+        "https://evil.example.invalid/cb",
+        "https://app.example.invalid/cb/",
+    ] {
+        let state = saved_state_for(&env, Some(&nonce), redirect).await;
+        let res = callback(&env, "good-code", &state).await;
+        assert_eq!(
+            res.status,
+            StatusCode::BAD_REQUEST,
+            "{redirect}: {}",
+            res.text()
+        );
+        assert_eq!(res.json(), json!({ "error": MSG_TARGET }));
+        assert!(res.headers.get(header::LOCATION).is_none(), "{redirect}");
+    }
+    // A client that has since been removed is refused the same way.
+    let state = saved_state(&env, Some(&nonce)).await;
+    env.state
+        .storage
+        .clients()
+        .delete(&env.client_id)
+        .await
+        .expect("remove client");
+    let res = callback(&env, "good-code", &state).await;
+    assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
+    assert_eq!(res.json(), json!({ "error": MSG_TARGET }));
+
+    // The provider was never asked and nobody was signed in or created.
+    assert_eq!(env.stub.token_calls.load(Ordering::SeqCst), 0);
+    assert_eq!(env.discovery_calls(), 0);
+    assert!(env.user_by_email(&mail).await.is_none());
+    assert_eq!(env.identity_owner(&sub).await, None);
+
+    // Registered again, the same flow ends in the 303 with a code.
+    env.state
+        .storage
+        .clients()
+        .upsert(&OAuthClient::new(
+            env.client_id.clone(),
+            "Social test client".to_string(),
+            vec![REDIRECT.to_string()],
+            vec!["openid".to_string()],
+        ))
+        .await
+        .expect("register client");
+    let state = saved_state(&env, Some(&nonce)).await;
+    let res = callback(&env, "good-code", &state).await;
+    assert_eq!(res.status, StatusCode::SEE_OTHER, "{}", res.text());
+    assert!(location(&res).starts_with(&format!("{REDIRECT}?code=")));
+    env.created(&mail).await;
+    env.cleanup().await;
+}
+
+// ── Two links at once ───────────────────────────────────────────────────────────
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn links_racing_for_one_account_leave_exactly_one_identity() {
+    let Some(mut env) = env(SocialProvider::Google).await else {
+        return;
+    };
+    let user = env.existing_user(&email(), true).await;
+    let bearer = env
+        .state
+        .jwt_service
+        .create_access_token(user.id, &user.email, None)
+        .expect("access token");
+    let racers = 6;
+    let barrier = Arc::new(tokio::sync::Barrier::new(racers));
+    let mut tasks = Vec::new();
+    for _ in 0..racers {
+        let token = env.token(
+            env.google_claims(&unique("g-sub"), &email(), true),
+            &env.native_id,
+        );
+        let body = json!({"provider": "google", "id_token": token});
+        let (app, barrier, bearer) = (env.app.clone(), Arc::clone(&barrier), bearer.clone());
+        tasks.push(tokio::spawn(async move {
+            let req = Request::builder()
+                .method(Method::POST)
+                .uri("/social/link")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::AUTHORIZATION, format!("Bearer {bearer}"))
+                .body(Body::from(body.to_string()))
+                .expect("valid request");
+            barrier.wait().await;
+            send(&app, req).await
+        }));
+    }
+    let mut statuses = Vec::new();
+    for t in tasks {
+        let res = t.await.expect("task");
+        if res.status == StatusCode::CONFLICT {
+            assert_eq!(
+                res.json(),
+                json!({"error": "google is already linked. Unlink it before linking a different account."})
+            );
+        }
+        statuses.push(res.status);
+    }
+    let ok = statuses.iter().filter(|s| **s == StatusCode::OK).count();
+    let conflict = statuses
+        .iter()
+        .filter(|s| **s == StatusCode::CONFLICT)
+        .count();
+    assert_eq!((ok, conflict), (1, racers - 1), "{statuses:?}");
+    assert_eq!(env.identities_of(user.id).await, 1);
+    env.cleanup().await;
+}
+
+// ── The bare Google issuer is refused, and recorded ─────────────────────────────
+
+/// A `tracing` writer that keeps everything written to it.
+#[derive(Clone, Default)]
+struct Captured(Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl std::io::Write for Captured {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().expect("lock").extend_from_slice(buf);
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl Captured {
+    fn text(&self) -> String {
+        String::from_utf8_lossy(&self.0.lock().expect("lock")).into_owned()
+    }
+}
+
+// A current-thread runtime, so the thread-local log capture sees the whole request.
+#[tokio::test(flavor = "current_thread")]
+async fn a_bare_google_issuer_is_refused_as_before_and_recorded_with_its_reason() {
+    let Some(env) = env(SocialProvider::Google).await else {
+        return;
+    };
+    let captured = Captured::default();
+    let writer = captured.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_max_level(tracing::Level::WARN)
+        .with_ansi(false)
+        .with_writer(move || writer.clone())
+        .finish();
+    let _logs = tracing::subscriber::set_default(subscriber);
+
+    let (sub, mail) = (unique("g-sub"), email());
+    let bare = env.token_at(
+        env.google_claims(&sub, &mail, true),
+        &env.native_id,
+        0,
+        300,
+        Some("accounts.google.com"),
+    );
+    // The answer is the one every refused token gets.
+    let res = env.sign_in(&bare, json!({})).await;
+    assert_refused("bare issuer", &res);
+    let logged = captured.text();
+    assert!(
+        logged.contains("bare_google_issuer") && logged.contains("google"),
+        "{logged}"
+    );
+    // Neither the token nor any claim value is logged.
+    for secret in [
+        bare.as_str(),
+        sub.as_str(),
+        mail.as_str(),
+        env.native_id.as_str(),
+    ] {
+        assert!(!logged.contains(secret), "{secret} was logged: {logged}");
+    }
+    assert!(env.user_by_email(&mail).await.is_none());
+
+    // Other refusals keep their own record: no reason of that name. A token with some other
+    // issuer that is not a URL, one for another audience, and a link attempt.
+    let before = captured.text().len();
+    for token in [
+        env.token_at(
+            env.google_claims(&unique("s"), &email(), true),
+            &env.native_id,
+            0,
+            300,
+            Some("accounts.example.com"),
+        ),
+        env.token(
+            env.google_claims(&unique("s"), &email(), true),
+            "someone-elses-app",
+        ),
+    ] {
+        assert_refused("other", &env.sign_in(&token, json!({})).await);
+    }
+    let rest = captured.text()[before..].to_string();
+    assert!(rest.contains("verification failed"), "{rest}");
+    assert!(!rest.contains("bare_google_issuer"), "{rest}");
+
+    // The link route records it too, with the same answer.
+    let mut env = env;
+    let user = env.existing_user(&email(), true).await;
+    let res = env.link(&user, &bare).await;
+    assert_refused("link", &res);
+    assert!(captured.text().matches("bare_google_issuer").count() == 2);
+    env.cleanup().await;
+}

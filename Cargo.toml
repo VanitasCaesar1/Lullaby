@@ -1,0 +1,103 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/common",
+    "crates/auth",
+    "crates/storage",
+    "crates/api",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+license = "MIT OR Apache-2.0"
+
+[workspace.dependencies]
+# Internal
+treato-common = { path = "crates/common" }
+treato-auth-core = { path = "crates/auth" }
+treato-storage = { path = "crates/storage" }
+
+# Async
+tokio = { version = "1.0", features = ["full"] }
+
+# Storage
+sqlx = { version = "0.8", features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "chrono", "json"] }
+
+# Auth
+argon2 = "0.5"
+jsonwebtoken = "9.0"
+
+# Web
+axum = { version = "0.7", features = ["macros"] }
+tower = "0.5"
+tower-http = { version = "0.6", features = ["cors", "trace", "fs"] }
+
+# Crypto
+rand = "0.8"
+sha2 = { version = "0.10", features = ["oid"] }
+sha1 = { version = "0.10", features = ["oid"] }
+base64 = "0.22"
+hmac = "0.12"
+rsa = { version = "0.9", features = ["sha2"] }
+
+# SAML 2.0 service provider (xmlsec feature: XML signature verification through libxmlsec1).
+# Replaces the hand-written verifier (and its x509-parser and quick-xml dependencies).
+samael = { version = "0.0.22", features = ["xmlsec"] }
+# PEM/DER conversion for IdP signing certificates handed to samael (already in the lockfile
+# through samael).
+openssl = "0.10"
+
+# DNS TXT/CNAME lookups for organization domain verification (system resolver config, Tokio
+# runtime; no DoT/DoH/DNSSEC features). Already-present crates cover the rest.
+hickory-resolver = { version = "0.26", default-features = false, features = ["system-config", "tokio"] }
+# Public-suffix list: refuse `com`, `co.uk` and the like as organization domains.
+psl = "2.1"
+# IDNA to ASCII for organization domains (already in the lockfile through `url`).
+idna = "1.1"
+# Constant-time comparison of verification tokens (already used by the api crate).
+subtle = "2.6"
+# Object-safe async trait for the injectable domain probe (already in the lockfile).
+async-trait = "0.1"
+
+# LDAP
+ldap3 = { version = "0.11", features = ["tls-rustls"] }
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+uuid = { version = "1.0", features = ["v4", "v5", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+
+# OpenAPI document (docs/designs/tokens-developers-wave4.md, Item 5, O1): handlers carry
+# `#[utoipa::path]` and types `ToSchema`; `crates/api/src/openapi.rs` lists them. Chosen over
+# `utoipa-axum` and `aide` because those own route registration (design D13). Not in the
+# lockfile before.
+utoipa = { version = "5", features = ["uuid", "chrono"] }
+
+# Config
+toml = "0.8"
+
+# Error handling
+thiserror = "2.0"
+anyhow = "1.0"
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+
+# Validation
+validator = { version = "0.20", features = ["derive"] }
+
+# Sanitization
+ammonia = "4.0"
+
+# Cache (Dragonfly/Redis)
+redis = { version = "0.27", features = ["tokio-comp", "connection-manager"] }
+
+# User-Agent parsing
+woothee = "0.13"
+
+# GeoIP
+maxminddb = "0.27"

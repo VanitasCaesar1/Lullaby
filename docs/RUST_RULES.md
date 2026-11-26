@@ -1,0 +1,43 @@
+# Rust rules for treato-auth
+
+These are enforced by CI where a tool can enforce them and by review where it cannot. If a rule blocks you, change the rule in a commit of its own, not the code.
+
+## Build gates (CI, `.github/workflows/ci.yml`)
+
+- `cargo fmt --all --check`
+- `cargo clippy --workspace --all-targets -- -D warnings`
+- `cargo test --workspace` against a throwaway Postgres named `treato_test_*`
+- `cargo audit`
+- `cd web && npm ci && npm run build`
+
+## Code
+
+1. **No panics in request paths.** No `unwrap`, `expect`, `unreachable!`, `panic!`, indexing that can go out of bounds, or `as` casts that can truncate, anywhere a request can reach. Return an error. Tests may unwrap.
+2. **One error type per crate**, built with `thiserror`. The API crate has one `ApiError` with a single `IntoResponse` that emits the JSON shapes clients already parse (`{"error", "error_description"}` for OAuth and token endpoints, `{"error": {"code", "message"}}` for the Health API, `{"error": "<message>"}` elsewhere). Client-visible shapes never change; internal detail goes to the log, not the body. No `(StatusCode, String)` returns and no `e.to_string()` of a storage error in a response.
+3. **Async only.** No `block_in_place`, no `Handle::block_on`, no sync storage calls. CPU-heavy work (Argon2, RSA keygen) runs in `spawn_blocking` behind a bounded semaphore.
+4. **Database**: queries use `$n` binds only, never `format!`. Name the columns, no `SELECT *`. Anything read-then-written is one statement or one transaction with `FOR UPDATE`. Every consume (auth code, OTP, reset token, refresh token) is a single `UPDATE … WHERE … RETURNING`.
+5. **Ceremony and OTP state** lives server-side in the cache with a TTL and is consumed once. Failure to store it is an error the caller sees (503), never a silent `let _ =`.
+6. **No hand-written protocol or crypto code.** JWT, WebAuthn, SAML, OIDC, TOTP, password hashing, HMAC and constant-time compares come from the crates already in the workspace (`jsonwebtoken`, `webauthn-rs`, `totp-rs`, `argon2`, `hmac`, `subtle`). Adding a crate for a protocol is allowed; writing a parser is not.
+7. **Secrets**: never in a URL, a log line, a serialized config, or a test fixture. Config structs that hold secrets skip them in `Serialize`. Files holding keys are written with mode `0600`.
+8. **Logs**: `tracing` with structured fields. Never log an email, phone, name, token, OTP code, or IP together with a user id. Log `user_id`, hashes, counts, outcomes.
+9. **Audit**: every create, update, delete, or state change on users, credentials, sessions, tokens, organizations, memberships, clients, or consent writes an audit event with actor, action, target, and request id. Reads do not.
+10. **Fail closed.** Missing audience, unknown client, unregistered redirect, missing cache in prod, open CORS with `host = 0.0.0.0`: refuse at boot or refuse the request. Never default to permissive.
+11. **Rate limits and lockouts** are atomic in the cache, keyed by the thing being protected (phone, email, user), and trust proxy headers only from configured proxies.
+12. **Function shape**: more than seven parameters means a params struct. More than ~80 lines in a handler means a helper. Clippy's `too_many_arguments` and `type_complexity` are not allowed.
+13. **Dependencies**: add one only with a reason in the commit message; prefer crates already in `Cargo.lock`. No `cargo update` as a side effect of a feature commit; lockfile churn is its own commit.
+14. **Migrations** are append-only, numbered, idempotent where possible (`IF NOT EXISTS`), and each carries a comment saying how to roll it back.
+
+## Tests
+
+- Every bug fix ships with a test that failed before the fix.
+- Handler tests use the in-process harness in `crates/api/src/test_support.rs` (`test_app`, `send`, `request_json`). Do not start a server.
+- Database-backed tests read `TREATO_TEST_DATABASE_URL` and refuse any database whose name does not start with `treato_test_`. Never point tests at `.env`.
+- Concurrency-sensitive code (consume, rotate, lockout) gets a test that races two callers and asserts exactly one wins.
+- Ceremony code (WebAuthn) is tested with `webauthn-authenticator-rs` soft tokens, not mocked responses.
+
+## Review checklist (the reviewer reads the whole diff)
+
+- Scope matches the task; no drive-by edits.
+- Rules 1 to 14 hold.
+- Tests exist and fail without the change.
+- Commit message: what was broken, what changed, how it was tested.

@@ -1,0 +1,65 @@
+import { useState, useEffect } from 'react'
+import { appsApi, type ConnectedApp } from '@/lib/api'
+import { Button } from '@/components/shadcn/button'
+import { AppWindow, Trash2 } from 'lucide-react'
+import { fmt } from '@/lib/utils'
+import { SoftEmpty, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, Tray } from '@/components/soft/soft-kit'
+import { Feedback, ListLoading } from './_parts/Feedback'
+import { useConfirm } from './_parts/ConfirmDialog'
+
+export function ConnectedApps() {
+  const [apps, setApps] = useState<ConnectedApp[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+  const { confirm, dialog } = useConfirm()
+
+  useEffect(() => {
+    appsApi.list()
+      .then(setApps)
+      .catch((err) => setError(err?.message || 'Could not load your connected apps.'))
+      .finally(() => setLoading(false))
+  }, [])
+
+  const revokeApp = async (clientId: string) => {
+    if (!await confirm({ title: 'Revoke access for this app?', description: 'It can no longer use your Treato ID until you allow it again.', confirmLabel: 'Revoke', destructive: true })) return
+    try {
+      await appsApi.revoke(clientId)
+      setApps(a => a.filter(x => x.client_id !== clientId))
+      setSuccess('App access revoked')
+    } catch (err: any) { setError(err.message) }
+  }
+
+  return (
+    <SoftPage>
+      <SoftPageHeader title="Connected apps" subtitle="Apps that have access to your account" />
+
+      <Feedback success={success} error={error} />
+
+      {loading ? <ListLoading /> : apps.length > 0 ? (
+        <SoftSection title="Apps" footnote="Revoking an app stops it from signing in as you. It asks again the next time you open it.">
+          <Tray>
+            <SoftList>
+              {apps.map((app) => (
+                <SoftListRow
+                  key={app.client_id}
+                  leading={app.logo_uri ? <img src={app.logo_uri} alt="" className="size-6 rounded" /> : <AppWindow />}
+                  title={app.client_name}
+                  subtitle={`Authorized ${fmt.date(app.authorized_at)} · ${app.scopes.join(', ')}`}
+                  trailing={
+                    <Button variant="ghost" size="icon-sm" onClick={() => revokeApp(app.client_id)} aria-label="Revoke app access" className="text-[var(--soft-muted)] hover:text-[var(--c-error)]">
+                      <Trash2 />
+                    </Button>
+                  }
+                />
+              ))}
+            </SoftList>
+          </Tray>
+        </SoftSection>
+      ) : error ? null : (
+        <SoftEmpty title="No apps connected to your account">Apps you sign in to with your Treato ID appear here.</SoftEmpty>
+      )}
+      {dialog}
+    </SoftPage>
+  )
+}

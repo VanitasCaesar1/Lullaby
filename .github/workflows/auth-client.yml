@@ -1,0 +1,48 @@
+# Publishes packages/auth-client to GitHub Packages as @treato-private-limited/auth-client.
+# Runs only on a tag `auth-client-v<version>` whose version is the one in package.json; nothing
+# else triggers it. Apps alias the package as `@treato/auth-client` and pin the exact version.
+# (Docs: docs/DEVELOPER_GUIDE.md, "TypeScript client".)
+name: Publish auth-client
+
+on:
+  push:
+    tags: ['auth-client-v*']
+
+permissions:
+  contents: read
+  # GITHUB_TOKEN writes the package; no other secret is used.
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/auth-client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://npm.pkg.github.com
+          scope: '@treato-private-limited'
+          cache: npm
+          cache-dependency-path: packages/auth-client/package-lock.json
+      - name: The tag names the version being published
+        run: |
+          want="auth-client-v$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "$want" ]; then
+            echo "tag $GITHUB_REF_NAME does not match package.json (expected $want)" >&2
+            exit 1
+          fi
+      - run: npm ci
+      # `build` regenerates the client from the committed openapi.json; the tests include the
+      # token_stale retry against a stub and the error classes. The round trip against a running
+      # server is skipped here (no treato-auth in this job): scripts/e2e.sh runs it.
+      - run: npm run build
+      - run: npm test
+      # No --provenance: npm.pkg.github.com does not take npm provenance statements. Add it if
+      # GitHub Packages starts to (that also needs `id-token: write` above).
+      - run: npm publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

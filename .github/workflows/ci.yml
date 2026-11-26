@@ -1,0 +1,186 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  fmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --all --check
+
+  clippy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      # samael (SAML) links libxmlsec1 and generates its bindings with bindgen.
+      - name: Install SAML build libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libxml2-dev libxmlsec1-dev libclang-dev clang
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: treato_test_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      # SAML replay-guard tests need a real cache (SET NX); they skip without TREATO_TEST_REDIS_URL.
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      # samael (SAML) links libxmlsec1 and generates its bindings with bindgen.
+      - name: Install SAML build libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libxml2-dev libxmlsec1-dev libclang-dev clang
+      - uses: Swatinem/rust-cache@v2
+      # The seat-writer and role tests start a real OpenFGA per test (openfga_test_server.rs)
+      # and skip without one. Pinned release, checksum-checked.
+      - name: Install OpenFGA
+        run: |
+          v=1.22.0
+          curl -fsSLO "https://github.com/openfga/openfga/releases/download/v$v/openfga_${v}_linux_amd64.tar.gz"
+          curl -fsSLO "https://github.com/openfga/openfga/releases/download/v$v/checksums.txt"
+          grep " openfga_${v}_linux_amd64.tar.gz$" checksums.txt | sha256sum -c -
+          mkdir -p "$HOME/.local/bin" && tar -xzf "openfga_${v}_linux_amd64.tar.gz" -C "$HOME/.local/bin" openfga
+          echo "TREATO_TEST_OPENFGA_BIN=$HOME/.local/bin/openfga" >> "$GITHUB_ENV"
+      # DB-backed tests only run when this is set; the name must start with treato_test_.
+      # TREATO_REQUIRE_DB=1 turns a DB-backed test that finds no database into a failure.
+      - name: Test
+        env:
+          TREATO_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/treato_test_ci
+          TREATO_REQUIRE_DB: "1"
+          TREATO_TEST_REDIS_URL: redis://127.0.0.1:6379
+        run: cargo test --workspace
+
+  e2e:
+    # Server-based tests (crates/api/tests, `#[ignore = "requires running server"]`)
+    # against a real treato-api process, a throwaway database and Redis.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: treato_test_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install SAML build libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libxml2-dev libxmlsec1-dev libclang-dev clang
+      - uses: Swatinem/rust-cache@v2
+      - name: End-to-end
+        env:
+          TREATO_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/treato_test_e2e
+          TREATO_REQUIRE_DB: "1"
+          TREATO_TEST_REDIS_URL: redis://127.0.0.1:6379
+        run: scripts/e2e.sh
+      - name: Server log on failure
+        if: failure()
+        run: tail -200 /tmp/treato-e2e-server.log
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      # rust-cache also caches ~/.cargo/bin, so cargo-audit is reinstalled only on a miss
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo install cargo-audit --locked
+      - run: cargo audit
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      # Vitest unit tests of src/lib (web/vitest.config.ts).
+      - run: npm test
+      - run: npm run build
+
+  # The TypeScript client: regenerated from the committed openapi.json, type-checked, built and
+  # tested (the round trip against a running server is in scripts/e2e.sh).
+  auth-client:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/auth-client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: packages/auth-client/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+      # fetch, Request/Response and Zod in the jest-expo runtime the apps test with (uses ../dist).
+      - run: npm ci && npm test
+        working-directory: packages/auth-client/expo-check

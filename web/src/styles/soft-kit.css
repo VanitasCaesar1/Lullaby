@@ -1,0 +1,102 @@
+/*
+ * Soft UI (treato-health docs/SOFT_UI_STANDARD.md) on the web, from the website tokens only:
+ * flat canvas, recessed trays, raised cards, blue for the selection and the one action.
+ * Dark: the tray steps down to --soft-recessed so raised cards still read as raised, with no outline.
+ *
+ * The --soft-* aliases live on :root, not on .soft, so a portaled dialog, menu or toast (which sit outside any
+ * page root) read the same tokens as the page does. `.website-light` repeats them so a subtree pinned light
+ * (the sign-in frame) resolves them from the light tokens, not from the theme's.
+ */
+:root,
+.website-light {
+  --soft-tray-fill: var(--soft-tray);
+  --soft-card: var(--surface-raised);
+  --soft-ink: var(--text-primary);
+  --soft-ink-2: var(--text-secondary);
+  --soft-muted: var(--text-tertiary);
+  --soft-line: var(--line-subtle);
+}
+
+:root[data-theme='dark'],
+.dark,
+.website-dark {
+  --soft-tray-fill: var(--soft-recessed);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --soft-tray-fill: var(--soft-recessed);
+  }
+}
+
+.soft {
+  color: var(--soft-ink);
+}
+
+/*
+ * Soft skin for the shadcn parts a console page already uses (Table, ToggleGroup): the same tray /
+ * raised-card / blue-selection language without restyling every table. `.soft-skin` sits on the
+ * page root (SoftPage can carry it); portaled sheets and menus are outside it and keep their own look.
+ */
+
+/* shadcn Table: a raised card, quiet header, roomy rows with hairlines and a soft hover. */
+.soft-skin [data-slot='table-container'] {
+  border-radius: 24px;
+  background: var(--soft-card);
+  box-shadow: var(--shadow-raised);
+  padding: 4px 10px;
+}
+.soft-skin [data-slot='table'] {
+  font-size: 0.9375rem;
+}
+.soft-skin [data-slot='table-header'] tr {
+  border-bottom-color: var(--soft-line);
+}
+.soft-skin [data-slot='table-head'] {
+  height: 2.75rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--soft-muted);
+}
+.soft-skin [data-slot='table-row'] {
+  border-color: var(--soft-line);
+}
+.soft-skin [data-slot='table-body'] [data-slot='table-row'] {
+  height: 3.5rem;
+}
+.soft-skin [data-slot='table-body'] [data-slot='table-row']:hover {
+  background: var(--surface-hover);
+}
+.soft-skin [data-slot='table-footer'] {
+  background: transparent;
+  border-color: var(--soft-line);
+  font-weight: 600;
+}
+
+/* shadcn ToggleGroup (filters): a recessed track; the chosen item is a solid blue pill. */
+.soft-skin [data-slot='toggle-group'] {
+  gap: 2px;
+  padding: 4px;
+  border-radius: 9999px;
+  background: var(--soft-tray-fill);
+  box-shadow: var(--shadow-recessed);
+}
+.soft-skin [data-slot='toggle-group-item'] {
+  height: 2.25rem;
+  padding-inline: 1rem;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--soft-ink-2);
+  font-size: 0.875rem;
+  font-weight: 600;
+  box-shadow: none;
+}
+.soft-skin [data-slot='toggle-group-item']:hover {
+  background: var(--surface-hover);
+  color: var(--soft-ink);
+}
+.soft-skin [data-slot='toggle-group-item'][data-pressed] {
+  background: var(--primary-fill);
+  color: var(--on-primary);
+}

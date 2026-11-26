@@ -1,0 +1,34 @@
+[book]
+title = "Treato ID Documentation"
+authors = ["Treato Team"]
+description = "Complete documentation for Treato ID authentication service"
+language = "en"
+multilingual = false
+src = "src"
+
+[build]
+build-dir = "book"
+create-missing = true
+
+[output.html]
+default-theme = "navy"
+preferred-dark-theme = "navy"
+git-repository-url = "https://github.com/treatosearch/treato-id"
+edit-url-template = "https://github.com/treatosearch/treato-id/edit/main/docs/{path}"
+site-url = "/treato-id/"
+cname = "docs.treatoapp.com"
+additional-css = ["theme/custom.css"]
+
+[output.html.fold]
+enable = true
+level = 1
+
+[output.html.playground]
+editable = false
+copyable = true
+
+[output.html.search]
+enable = true
+limit-results = 30
+teaser-word-count = 30
+use-hierarchical-headings = true

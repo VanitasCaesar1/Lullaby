@@ -1,0 +1,22 @@
+[package]
+name = "treato-storage"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+treato-common = { workspace = true }
+sqlx = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+tokio = { workspace = true }
+# Constant-time comparison of the second-factor values in the scoped MFA writers.
+subtle = { workspace = true }
+redis = { workspace = true }
+woothee = { workspace = true }
+maxminddb = { workspace = true }
+# The domain of an address as the sign-in reads it (punycode), for the links an address departure ends.
+idna = { workspace = true }

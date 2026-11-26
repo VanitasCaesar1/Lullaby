@@ -1,0 +1,9 @@
+---
+description: Load auth-ui before any visual work in treato-auth web.
+globs: web/**/*.{tsx,css}
+alwaysApply: true
+---
+
+# Auth UI
+
+Before any UI/layout/styling/screen work in `web/`, read `.cursor/skills/auth-ui/SKILL.md` after global `high-grade-ui`. Clash Display on lockup only. Finish gate at 768 and 1280.

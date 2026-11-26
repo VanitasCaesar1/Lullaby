@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Treato ID Docs — Developer Documentation</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/docs.css">
+</head>
+<body>
+  <header class="docs-topbar">
+    <div class="docs-topbar-left">
+      <button class="docs-menu-toggle" id="sidebar-toggle" aria-label="Toggle menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <a href="/docs" class="docs-logo">
+        <svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="32" height="32" rx="8" fill="#0071E3"/>
+          <path d="M8 12h6v2H8v-2zm0 4h10v2H8v-2zm0 4h6v2H8v-2z" fill="white" opacity="0.6"/>
+          <rect x="18" y="10" width="6" height="12" rx="1.5" fill="white"/>
+          <path d="M20 14h2m-2 2h2m-2 2h2" stroke="#0071E3" stroke-width="0.75" stroke-linecap="round"/>
+        </svg>
+        <span>Treato ID <span class="docs-logo-label">Docs</span></span>
+      </a>
+    </div>
+    <div class="docs-topbar-right">
+      <a href="/" class="docs-topbar-link">Account</a>
+      <a href="/.well-known/openid-configuration" class="docs-topbar-link" target="_blank">Discovery</a>
+    </div>
+  </header>
+
+  <div class="docs-layout">
+    <nav class="docs-sidebar" id="docs-sidebar">
+      <div class="docs-sidebar-section">
+        <div class="docs-sidebar-heading">Getting Started</div>
+        <a class="docs-sidebar-link active" href="#overview" data-section="overview">Overview</a>
+        <a class="docs-sidebar-link" href="#quickstart" data-section="quickstart">Quick Start</a>
+        <a class="docs-sidebar-link" href="#concepts" data-section="concepts">Concepts</a>
+      </div>
+      <div class="docs-sidebar-section">
+        <div class="docs-sidebar-heading">OAuth 2.0 / OIDC</div>
+        <a class="docs-sidebar-link" href="#authorization-code" data-section="authorization-code">Authorization Code</a>
+        <a class="docs-sidebar-link" href="#pkce" data-section="pkce">PKCE</a>
+        <a class="docs-sidebar-link" href="#client-credentials" data-section="client-credentials">Client Credentials</a>
+        <a class="docs-sidebar-link" href="#device-flow" data-section="device-flow">Device Flow</a>
+        <a class="docs-sidebar-link" href="#token-exchange" data-section="token-exchange">Token Exchange</a>
+        <a class="docs-sidebar-link" href="#scopes" data-section="scopes">Scopes</a>
+      </div>
+      <div class="docs-sidebar-section">
+        <div class="docs-sidebar-heading">API Reference</div>
+        <a class="docs-sidebar-link" href="#api-auth" data-section="api-auth">Authentication</a>
+        <a class="docs-sidebar-link" href="#api-tokens" data-section="api-tokens">Tokens</a>
+        <a class="docs-sidebar-link" href="#api-account" data-section="api-account">Account</a>
+        <a class="docs-sidebar-link" href="#api-2fa" data-section="api-2fa">Two-Factor Auth</a>
+        <a class="docs-sidebar-link" href="#api-sessions" data-section="api-sessions">Sessions</a>
+        <a class="docs-sidebar-link" href="#api-clients" data-section="api-clients">Client Management</a>
+        <a class="docs-sidebar-link" href="#api-organizations" data-section="api-organizations">Organizations</a>
+        <a class="docs-sidebar-link" href="#api-admin" data-section="api-admin">Admin</a>
+      </div>
+      <div class="docs-sidebar-section">
+        <div class="docs-sidebar-heading">Guides</div>
+        <a class="docs-sidebar-link" href="#guide-nextjs" data-section="guide-nextjs">Next.js Integration</a>
+        <a class="docs-sidebar-link" href="#guide-spa" data-section="guide-spa">React SPA</a>
+        <a class="docs-sidebar-link" href="#guide-mobile" data-section="guide-mobile">Mobile (Expo)</a>
+        <a class="docs-sidebar-link" href="#guide-go" data-section="guide-go">Go Backend</a>
+        <a class="docs-sidebar-link" href="#guide-webhooks" data-section="guide-webhooks">Webhooks</a>
+      </div>
+      <div class="docs-sidebar-section">
+        <div class="docs-sidebar-heading">Reference</div>
+        <a class="docs-sidebar-link" href="#security" data-section="security">Security</a>
+        <a class="docs-sidebar-link" href="#errors" data-section="errors">Error Codes</a>
+        <a class="docs-sidebar-link" href="#rate-limits" data-section="rate-limits">Rate Limits</a>
+        <a class="docs-sidebar-link" href="#configuration" data-section="configuration">Configuration</a>
+      </div>
+    </nav>
+
+    <main class="docs-main" id="docs-main">
+</main>
+  </div>
+
+  <script src="/docs.js"></script>
+</body>
+</html>

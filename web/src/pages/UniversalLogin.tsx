@@ -1,0 +1,1817 @@
+/**
+ * Universal Login — Unified login page for all Treato ID OAuth clients.
+ *
+ * Supports: Phone OTP, Email OTP, Email+Password, Phone+Password,
+ * Passkeys (conditional mediation + explicit), MFA (TOTP, backup, passkey),
+ * SSO (SAML/OIDC), LDAP, inline email registration.
+ *
+ * Adapts UI based on client_id (which app is requesting login).
+ */
+
+import { useState, useEffect, useRef, useCallback } from 'react'
+import { useNavigate } from 'react-router'
+import { SignInFrame } from '@/components/auth/SignInFrame'
+import { Button } from '@/components/shadcn/button'
+import { Checkbox } from '@/components/shadcn/checkbox'
+import { Input } from '@/components/shadcn/input'
+import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/shadcn/input-group'
+import { Spinner } from '@/components/shadcn/spinner'
+import { Notice, SoftField } from '@/components/soft/soft-kit'
+import {
+  BackButton, FormError, LegalLine, OtherWays, OtpField, PasswordField, StepHeader, SubmitButton, TextLink,
+} from '@/pages/auth/signin-parts'
+import {
+  Fingerprint, Smartphone, Lock, Mail, Building2,
+  Server, KeyRound, UserPlus, Copy, Check,
+} from 'lucide-react'
+
+import { ApiError, startWebSession } from '@/lib/api'
+import { postSignInPath, readReturnTo, signedOutNotice } from '@/lib/returnTo'
+import { CaptchaWidget, CAPTCHA_PENDING } from '@/components/CaptchaWidget'
+import { getClientConfig, identifierCopy, type ClientConfig } from '@/lib/client-config'
+import { useAppName } from '@/lib/app-name'
+import { signInMaya } from '@/lib/signin-maya'
+import indiaFlag from '@/assets/india-flag.svg'
+import { beginSsoFlow, endSsoFlow, getOAuthParams, isOAuthFlow, completeOAuthFlow, followOAuthResult, type OAuthParams } from '@/lib/oauth'
+import { SSO_ERROR_CODES, ssoErrorText } from '@/lib/ssoErrors'
+import {
+  startConditionalMediation, serializeAssertionForServer, formatAssertionForServer,
+  parsePublicKeyOptions, parsePublicKeyCreationOptions, formatAttestationForServer,
+  silentPasskeyEnrollment, PASSKEY_SIGN_IN_SUPPORTS,
+} from '@/lib/webauthn'
+import {
+  apiPost, sendOtp, verifyOtp, loginWithPassword, verifyMfa, loginLdap, startEmailSignup, finishEmailSignup,
+  fetchMfaFactors, fetchCaptchaConfig, identifyAccount, isCaptchaRequired, fetchMagicLinkEnabled, type CaptchaConfig,
+  sendMagicLink, rememberOAuthState,
+  fetchRequiredTerms, acceptTerms, type PendingTerms,
+  friendlyError, redirectIfSsoRequired, ssoRequiredSlug, startSso, codeOf, retryAfterSeconds, isPasswordResetRequired, parseLockoutSeconds, isNoPasswordError, isMfaExpired, isExistingFactorRefusal,
+  completePasswordChange, isPasswordChangeTokenExpired,
+  type IdentifyResponse, type LoginResponse, type PasskeyLoginResponse,
+} from '@/lib/api-helpers'
+
+// ── Types ───────────────────────────────────────────────────────────
+
+type Step =
+  | 'identify'
+  | 'otp'
+  | 'password'
+  | 'passkey'
+  | 'register'
+  | 'mfa-totp'
+  | 'mfa-backup'
+  | 'enroll_mfa'
+  | 'sso'
+  | 'sso-choice'
+  | 'ldap'
+  | 'terms'
+  | 'change-password'
+
+// Steps that show the captcha widget: each can start a request the server gates. Changing a starting password ends
+// with a password sign-in, so that step carries the widget too.
+const CAPTCHA_STEPS: Step[] = ['identify', 'otp', 'password', 'register', 'change-password']
+
+/** Treato Health signs in with a phone number and refuses organization SSO, so its sign-in never asks about it. */
+const HEALTH_CLIENT_ID = 'treato-health'
+
+/** The enrolment-only token of a refused phone-code sign-in (`sso_enroll:<43 base64url>`), or null. */
+function ssoEnrolToken(err: unknown): string | null {
+  const body = err instanceof ApiError && err.body && typeof err.body === 'object' ? (err.body as Record<string, unknown>) : {}
+  const token = body.enroll_token
+  return typeof token === 'string' && /^sso_enroll:[A-Za-z0-9_-]{16,128}$/.test(token) ? token : null
+}
+
+/** What to tell the person when an SSO start was refused: the page's words for a public code, else the usual text. */
+function ssoStartError(err: unknown): string {
+  const code = codeOf(err)
+  return err instanceof ApiError && SSO_ERROR_CODES.includes(code) ? ssoErrorText(code) : friendlyError(err)
+}
+
+// ── Component ───────────────────────────────────────────────────────
+
+export function UniversalLogin() {
+  const navigate = useNavigate()
+  const [oauth] = useState(() => getOAuthParams())
+  const [config] = useState(() => getClientConfig(oauth.clientId))
+  // The app's display name: the config's, else the one GET /clients/:id/branding gives. Never the raw client id.
+  const appName = useAppName(oauth.clientId, config.appName)
+
+  // ── Core state ──
+  const [step, setStep] = useState<Step>('identify')
+  const [direction, setDirection] = useState<'forward' | 'backward'>('forward')
+  const [identifier, setIdentifier] = useState(oauth.loginHint)
+  const [identifyResult, setIdentifyResult] = useState<IdentifyResponse | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(() => signedOutNotice())
+
+  // ── OTP state ──
+  const [otpRequestId, setOtpRequestId] = useState('')
+  const [otpCode, setOtpCode] = useState('')
+  const [resendTimer, setResendTimer] = useState(0)
+  // Emailed sign-in link: offered only when the public sign-in experience turns it on for email.
+  const [magicLinkEnabled, setMagicLinkEnabled] = useState(false)
+  const [linkSent, setLinkSent] = useState(false)
+  const [linkSending, setLinkSending] = useState(false)
+  const resendIntervalRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined)
+
+  // ── Password state ──
+  const [password, setPassword] = useState('')
+  // A starting password an administrator set: the single-use change token (memory only) and the new password.
+  const [changeAfterBreach, setChangeAfterBreach] = useState(false)
+  const [changeToken, setChangeToken] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [newPasswordConfirm, setNewPasswordConfirm] = useState('')
+
+  // ── MFA state ──
+  const [mfaToken, setMfaToken] = useState('')
+  // Terms the client requires before the redirect, and the token that will finish it.
+  const [pendingTerms, setPendingTerms] = useState<PendingTerms | null>(null)
+  const [termsAccepted, setTermsAccepted] = useState(false)
+  const [termsToken, setTermsToken] = useState('')
+  const [mfaMethods, setMfaMethods] = useState<string[]>([])
+  const [mfaCode, setMfaCode] = useState('')
+
+  // ── MFA enrollment state (mandatory policy; the token lives in mfaToken, memory only) ──
+  const [enrollFactors, setEnrollFactors] = useState<string[]>([])
+  const [enrollView, setEnrollView] = useState<'pick' | 'totp' | 'backup'>('pick')
+  const [enrollQr, setEnrollQr] = useState('')
+  const [enrollSecret, setEnrollSecret] = useState('')
+  const [passkeyEnrolled, setPasskeyEnrolled] = useState(false)
+  // After TOTP is enabled and /login/mfa succeeds: the held access token (memory only) and the one-time backup codes.
+  const [enrollAccessToken, setEnrollAccessToken] = useState('')
+  const [enrollRefreshToken, setEnrollRefreshToken] = useState('')
+  const [backupCodes, setBackupCodes] = useState<string[]>([])
+  const [codesCopied, setCodesCopied] = useState(false)
+
+  // ── Register state ──
+  const [regName, setRegName] = useState('')
+  const [regPassword, setRegPassword] = useState('')
+  // Set while the code step finishes a code-first sign-up (`/register/email/*`) rather than a sign-in.
+  const [signupToken, setSignupToken] = useState<string | null>(null)
+  const [regConfirm, setRegConfirm] = useState('')
+
+  // ── SSO state ──
+  const [ssoSlug, setSsoSlug] = useState('')
+  // Set while the person adds a first passkey or authenticator app because their organization requires SSO and
+  // they have none (design §A.13): the enrolment ends at the organization's sign-in, not at a token.
+  const [ssoEnrol, setSsoEnrol] = useState<{ slug: string } | null>(null)
+
+  // ── LDAP state ──
+  const [ldapLogin, setLdapLogin] = useState('')
+  const [ldapPassword, setLdapPassword] = useState('')
+
+  // ── Lockout state ──
+  const [lockoutSeconds, setLockoutSeconds] = useState(0)
+  const [lockoutIsRateLimit, setLockoutIsRateLimit] = useState(false)
+  const lockoutIntervalRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined)
+
+  // ── Captcha (null unless the public sign-in experience says turnstile) ──
+  const [captcha, setCaptcha] = useState<CaptchaConfig | null>(null)
+  const captchaTokenRef = useRef('')
+  const captchaWidgetRef = useRef<string | undefined>(undefined)
+  const captchaUsedAtRef = useRef(0)
+
+  // ── Passkey mediation ──
+  const conditionalAbortRef = useRef<AbortController | undefined>(undefined)
+  const identifierInputRef = useRef<HTMLInputElement>(null)
+
+  // ── Derived ──
+  const isEmail = identifier.trim().includes('@') && !identifier.trim().startsWith('+')
+
+  // ── Navigation helpers ──
+  /** Show a sign-in error; an organization that enforces SSO sends the browser to its SSO instead. */
+  function fail(err: unknown) {
+    // A phone-code sign-in that SSO refuses may carry a token that adds a first factor: the factor is what proves
+    // the account when the organization's sign-in links to it.
+    const slug = ssoRequiredSlug(err)
+    const enrolToken = ssoEnrolToken(err)
+    if (slug && enrolToken) {
+      setSsoEnrol({ slug })
+      void beginEnrollment(enrolToken)
+      return
+    }
+    setError(friendlyError(err))
+    redirectIfSsoRequired(err, oauth, readReturnTo())
+  }
+
+  const goForward = (next: Step) => { setDirection('forward'); setError(''); setStep(next) }
+  const goBack = (prev: Step) => { setDirection('backward'); setError(''); setStep(prev) }
+
+  // ── Lifecycle ──
+  useEffect(() => {
+    fetchCaptchaConfig().then(setCaptcha)
+    fetchMagicLinkEnabled().then(setMagicLinkEnabled)
+  }, [])
+
+  useEffect(() => {
+    identifierInputRef.current?.focus()
+
+    return () => {
+      if (resendIntervalRef.current) clearInterval(resendIntervalRef.current)
+      if (lockoutIntervalRef.current) clearInterval(lockoutIntervalRef.current)
+    }
+  }, [])
+
+  // Passkey autofill runs only while the identifier step is showing: started when
+  // the step mounts, aborted when leaving it (submit, OTP/password/passkey switch, unmount).
+  useEffect(() => {
+    if (step !== 'identify') return
+    const abort = new AbortController()
+    conditionalAbortRef.current = abort
+    startConditionalMediation(apiPost, async (sessionId, credential) => {
+      await handlePasskeyFinish(sessionId, credential)
+    }, abort)
+
+    return () => {
+      abort.abort()
+      if (conditionalAbortRef.current === abort) conditionalAbortRef.current = undefined
+    }
+  }, [step])
+
+  // ── Resend timer ──
+  function startResendTimer() {
+    setResendTimer(30)
+    if (resendIntervalRef.current) clearInterval(resendIntervalRef.current)
+    resendIntervalRef.current = setInterval(() => {
+      setResendTimer(t => {
+        if (t <= 1) { clearInterval(resendIntervalRef.current!); return 0 }
+        return t - 1
+      })
+    }, 1000)
+  }
+
+  // ── Lockout timer ──
+  function startLockoutTimer(seconds: number) {
+    setLockoutSeconds(seconds)
+    if (lockoutIntervalRef.current) clearInterval(lockoutIntervalRef.current)
+    lockoutIntervalRef.current = setInterval(() => {
+      setLockoutSeconds(t => {
+        if (t <= 1) { clearInterval(lockoutIntervalRef.current!); return 0 }
+        return t - 1
+      })
+    }, 1000)
+  }
+
+  // ── Complete login (OAuth or dashboard redirect) ──
+  async function completeLogin(accessToken: string, loginMethod: 'password' | 'otp', refreshToken = '') {
+    await silentPasskeyEnrollment(accessToken, loginMethod).catch(() => {})
+
+    if (isOAuthFlow(oauth)) {
+      const terms = await fetchRequiredTerms(accessToken, oauth.clientId)
+      if (terms) {
+        setPendingTerms(terms)
+        setTermsToken(accessToken)
+        setTermsAccepted(false)
+        setLoading(false)
+        goForward('terms')
+        return
+      }
+      await finishOAuth(accessToken)
+    } else {
+      // No OAuth client waiting: this is a sign-in to the account pages. Trade the tokens for the
+      // session cookie, and go back to an invitation that was opened while signed out. A full load, so
+      // the auth provider asks who is signed in.
+      await startWebSession(accessToken, refreshToken)
+      window.location.href = postSignInPath()
+    }
+  }
+
+  async function finishOAuth(accessToken: string) {
+    try {
+      const redirectUrl = await completeOAuthFlow(accessToken, oauth)
+      // An app that needs the person's consent is answered on /authorize/consent. This sign-in belongs to
+      // that app, so it never becomes a site cookie (server 647938a): the consent page is opened in the app
+      // and posts with this access token, held in memory. The other outcomes leave this site and keep nothing.
+      followOAuthResult(redirectUrl, accessToken, navigate)
+    } catch (err) {
+      fail(err)
+      setLoading(false)
+    }
+  }
+
+  const handleAcceptTerms = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!termsAccepted) { setError('Tick the box to continue'); return }
+    setLoading(true)
+    setError('')
+    try {
+      await acceptTerms(termsToken)
+      await finishOAuth(termsToken)
+    } catch (err) {
+      fail(err)
+      setLoading(false)
+    }
+  }
+
+  // ════════════════════════════════════════════════════════════════════
+  // STEP 1: IDENTIFY
+  // ════════════════════════════════════════════════════════════════════
+
+  const handleIdentify = async (e: React.FormEvent) => {
+    e.preventDefault()
+    let id = identifier.trim()
+    if (!id) { setError(identifierCopy(config.identifierType).empty); return }
+
+    // Smart phone detection: if identifierType is phone-only, or input is all digits
+    const isDigitsOnly = /^\d{10,15}$/.test(id.replace(/[\s\-()]/g, ''))
+    const startsWithPlus = id.startsWith('+')
+
+    if (config.identifierType === 'phone') {
+      // Phone-only mode: auto-prefix +91 if user just typed digits
+      if (isDigitsOnly && !startsWithPlus) {
+        id = `+91${id.replace(/[\s\-()]/g, '')}`
+        setIdentifier(id)
+      } else if (startsWithPlus) {
+        const digits = id.slice(1).replace(/\D/g, '')
+        if (digits.length < 10 || digits.length > 15) {
+          setError('Enter a valid 10-digit phone number')
+          return
+        }
+      } else {
+        setError('Enter a valid 10-digit phone number')
+        return
+      }
+    } else if (config.identifierType === 'both') {
+      // Both mode: detect phone vs email
+      if (startsWithPlus) {
+        const digits = id.slice(1).replace(/\D/g, '')
+        if (digits.length < 10 || digits.length > 15) {
+          setError('Enter a valid phone number (e.g. +919876543210)')
+          return
+        }
+      } else if (isDigitsOnly) {
+        // User typed just digits — treat as Indian phone number
+        id = `+91${id.replace(/[\s\-()]/g, '')}`
+        setIdentifier(id)
+      } else if (!id.includes('@') || !id.includes('.')) {
+        setError('Enter a valid email address or phone number')
+        return
+      }
+    } else {
+      // Email-only mode
+      if (!id.includes('@') || !id.includes('.')) {
+        setError('Enter a valid email address')
+        return
+      }
+    }
+
+    conditionalAbortRef.current?.abort()
+
+    setLoading(true)
+    setError('')
+    setLinkSent(false)
+    try {
+      // The page can start an organization sign-in, so an address on an SSO domain may answer `sso`. Health cannot.
+      const supports = oauth.clientId === HEALTH_CLIENT_ID ? undefined : ['sso']
+      // No token at first: the server asks for one only once this client has asked about many identifiers
+      // (`captcha_required`). The widget is already on this step, so the retry spends its token.
+      let res: IdentifyResponse
+      try {
+        res = await identifyAccount<IdentifyResponse>(id, supports, undefined, oauth.clientId || undefined)
+      } catch (err) {
+        if (!isCaptchaRequired(err) || !captcha) throw err
+        res = await withCaptcha((token) => identifyAccount<IdentifyResponse>(id, supports, token, oauth.clientId || undefined))
+      }
+      setIdentifyResult(res)
+
+      if (res.status === 'sso' && res.sso) {
+        // Only the organization's own sign-in: go there. Otherwise let the person choose.
+        if (res.methods.every((m) => m === 'sso')) await beginSso(res.sso.org_slug, id)
+        else goForward('sso-choice')
+      } else if (res.status === 'new_user') {
+        if (res.is_email) {
+          if (config.showRegister) {
+            goForward('register')
+          } else {
+            setError('No account found. Contact your administrator.')
+          }
+        } else {
+          await doSendOtp(id, res.is_email || false)
+          goForward('otp')
+        }
+      } else {
+        // Prefer passkey → password (email) → OTP → password (phone fallback).
+        // Email accounts always include `email_otp` in methods; without this
+        // order we'd blast an OTP even when the user has a password set
+        // (parity with treato-clinic / treato-website AuthFlow).
+        const hasPassword =
+          res.password_set === true || res.methods.includes('password')
+        const emailLogin = res.is_email === true || id.includes('@')
+
+        if (res.passkey_available && res.methods.includes('passkey')) {
+          goForward('passkey')
+        } else if (emailLogin && hasPassword) {
+          goForward('password')
+        } else if (res.methods.includes('otp') || res.methods.includes('email_otp')) {
+          await doSendOtp(id, res.is_email || false)
+          goForward('otp')
+        } else if (hasPassword) {
+          goForward('password')
+        } else {
+          setError('No login methods available for this account.')
+        }
+      }
+    } catch (err) {
+      fail(err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // ════════════════════════════════════════════════════════════════════
+  // OTP SENDING
+  // ════════════════════════════════════════════════════════════════════
+
+  /**
+   * Run a start request with the current Turnstile token (none when captcha is off). The token
+   * is single use, so the widget is reset afterwards. The widget lives on the steps that start
+   * a gated request (CAPTCHA_STEPS); from any other step the user goes back to identify.
+   */
+  async function withCaptcha<T>(call: (token?: string) => Promise<T>): Promise<T> {
+    if (!captcha) return call(undefined)
+    let token = captchaTokenRef.current
+    // A request that just used the token has the widget making a new one; give it a moment
+    // (register, then send the code, is two gated requests in a row).
+    if (!token && Date.now() - captchaUsedAtRef.current < 20_000) {
+      for (let i = 0; i < 40 && !token; i++) {
+        await new Promise((r) => setTimeout(r, 250))
+        token = captchaTokenRef.current
+      }
+    }
+    if (!token) {
+      if (!CAPTCHA_STEPS.includes(step)) goBack('identify')
+      throw new Error(CAPTCHA_PENDING)
+    }
+    captchaTokenRef.current = ''
+    captchaUsedAtRef.current = Date.now()
+    try {
+      return await call(token)
+    } finally {
+      if (captchaWidgetRef.current) window.turnstile?.reset(captchaWidgetRef.current)
+    }
+  }
+
+  async function doSendOtp(id: string, emailFlag: boolean) {
+    const res = await withCaptcha((token) => sendOtp(id, emailFlag, token))
+    setOtpRequestId(res.request_id)
+    startResendTimer()
+  }
+
+  const handleResendOtp = async () => {
+    if (resendTimer > 0) return
+    setError('')
+    try {
+      if (signupToken) {
+        // A sign-up's code comes from its own start; a new start sends a new code.
+        const started = await withCaptcha((token) => startEmailSignup(identifier.trim(), token, oauth.clientId))
+        setSignupToken(started.signup_token)
+        setOtpRequestId(started.request_id)
+        startResendTimer()
+      } else {
+        await doSendOtp(identifier.trim(), isEmail)
+      }
+    } catch (err) {
+      fail(err)
+    }
+  }
+
+  /** Email a sign-in link instead of using the code. The OAuth request is parked for the link's page. */
+  const handleSendMagicLink = async () => {
+    if (linkSending) return
+    setLinkSending(true)
+    setError('')
+    try {
+      rememberOAuthState(oauth)
+      await withCaptcha((token) => sendMagicLink(identifier.trim(), oauth.clientId, token))
+      setLinkSent(true)
+    } catch (err) {
+      fail(err)
+    } finally {
+      setLinkSending(false)
+    }
+  }
+
+  // ════════════════════════════════════════════════════════════════════
+  // STEP 2a: OTP VERIFY
+  // ════════════════════════════════════════════════════════════════════
+
+  /**
+   * A new password owed after the second factor (the password was right but is in a known breach): open the change
+   * step with the token. True when it did, so the caller skips the sign-in.
+   */
+  function openBreachChangeStep(res: LoginResponse): boolean {
+    if (!res.password_change_required || !res.password_change_token) return false
+    setChangeToken(res.password_change_token)
+    setChangeAfterBreach(true)
+    setPassword(''); setNewPassword(''); setNewPasswordConfirm('')
+    setMfaCode('')
+    goForward('change-password')
+    return true
+  }
+
+  /** The second-factor step owed after a password or a code (`requires_mfa`). */
+  async function startSecondFactor(res: LoginResponse) {
+    if (!res.mfa_token) return
+    if (res.enrollment_required) {
+      await beginEnrollment(res.mfa_token)
+      return
+    }
+    setMfaToken(res.mfa_token)
+    setMfaMethods(res.mfa_methods || ['totp'])
+    if (res.mfa_methods?.includes('passkey')) {
+      await triggerPasskeyMfa(res.mfa_token)
+    } else if (res.mfa_methods?.includes('totp')) {
+      goForward('mfa-totp')
+    } else if (res.mfa_methods?.includes('backup')) {
+      goForward('mfa-backup')
+    }
+  }
+
+  const handleVerifyOtp = async (e?: React.FormEvent, codeOverride?: string) => {
+    e?.preventDefault()
+    const code = codeOverride || otpCode
+    if (code.length < 4) { setError('Enter the verification code'); return }
+
+    setLoading(true)
+    setError('')
+    try {
+      if (signupToken) {
+        const done = await finishEmailSignup(signupToken, code, regPassword, regName || undefined, oauth.clientId)
+        setSignupToken(null)
+        await completeLogin(done.access_token, 'otp', done.refresh_token)
+        return
+      }
+      const res = await verifyOtp(identifier.trim(), code, otpRequestId, isEmail, oauth.clientId)
+      if (res.mfa) {
+        await startSecondFactor(res.mfa)
+        return
+      }
+      await completeLogin(res.accessToken, 'otp', res.refreshToken)
+    } catch (err) {
+      fail(err)
+      setOtpCode('')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleOtpComplete = useCallback((value: string) => {
+    setOtpCode(value)
+    // Auto-submit with the value directly — don't read from state (race condition)
+    handleVerifyOtp(undefined, value)
+  }, [identifier, otpRequestId, isEmail, oauth.clientId, signupToken, regPassword, regName])
+
+  // ════════════════════════════════════════════════════════════════════
+  // STEP 2b: PASSWORD
+  // ════════════════════════════════════════════════════════════════════
+
+  const handlePasswordLogin = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!password) { setError('Enter your password'); return }
+
+    setLoading(true)
+    setError('')
+    try {
+      const res = await withCaptcha((token) =>
+        loginWithPassword(identifier.trim(), password, isEmail, oauth.clientId, token),
+      )
+
+      if (res.password_change_required && res.password_change_token) {
+        // The right starting password: choose a new one before anything else.
+        setChangeToken(res.password_change_token)
+        setChangeAfterBreach(false)
+        setPassword(''); setNewPassword(''); setNewPasswordConfirm('')
+        goForward('change-password')
+      } else if (res.requires_mfa && res.mfa_token) {
+        await startSecondFactor(res)
+      } else if (res.access_token) {
+        await completeLogin(res.access_token, 'password', res.refresh_token)
+      }
+    } catch (err) {
+      const lockout = parseLockoutSeconds(err) ?? retryAfterSeconds(err)
+      if (lockout !== null) {
+        const locked = parseLockoutSeconds(err) !== null
+        setLockoutIsRateLimit(!locked)
+        startLockoutTimer(lockout)
+        setError('')
+      } else if (isPasswordResetRequired(err)) {
+        const id = identifier.trim()
+        if (isEmail) {
+          window.location.href = `/password/reset?email=${encodeURIComponent(id)}`
+        } else {
+          window.location.href = `/reset-password?phone=${encodeURIComponent(id)}`
+        }
+        return
+      } else if (isNoPasswordError(err)) {
+        setError('This account uses OTP login only.')
+      } else {
+        fail(err)
+      }
+      setPassword('')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // ════════════════════════════════════════════════════════════════════
+  // STEP 2b': CHANGE A STARTING PASSWORD (account an administrator created)
+  // ════════════════════════════════════════════════════════════════════
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newPassword) { setError('Enter a new password'); return }
+    if (newPassword !== newPasswordConfirm) { setError("Passwords don't match"); return }
+
+    setLoading(true)
+    setError('')
+    try {
+      await completePasswordChange(changeToken, newPassword)
+    } catch (err) {
+      if (isPasswordChangeTokenExpired(err)) {
+        // Spent or older than 5 minutes: the starting password still works, so sign in with it again.
+        setChangeToken(''); setNewPassword(''); setNewPasswordConfirm(''); setPassword('')
+        goBack('password')
+        setError(changeAfterBreach
+          ? 'That took too long. Sign in again.'
+          : 'That took too long. Sign in again with the password you were given.')
+      } else {
+        const msg = err instanceof Error ? err.message : ''
+        // The policy's rules come joined with ';': one per line.
+        setError(msg.includes(';') ? msg.split(';').map((s) => s.trim()).filter(Boolean).join('\n') : friendlyError(err))
+      }
+      setLoading(false)
+      return
+    }
+
+    // Changed. The server issued no tokens and ended every session: continue the sign-in with the new password, so
+    // the second-factor rules apply as on any sign-in.
+    setChangeToken('')
+    setChangeAfterBreach(false)
+    const chosen = newPassword
+    setNewPassword(''); setNewPasswordConfirm('')
+    try {
+      const res = await withCaptcha((token) =>
+        loginWithPassword(identifier.trim(), chosen, isEmail, oauth.clientId, token),
+      )
+      if (res.requires_mfa && res.mfa_token) {
+        await startSecondFactor(res)
+      } else if (res.access_token) {
+        await completeLogin(res.access_token, 'password', res.refresh_token)
+      } else {
+        setPassword('')
+        goBack('password')
+        setError('Your password is changed. Sign in with your new password.')
+      }
+    } catch (err) {
+      // The change stands; only the sign-in after it failed.
+      setPassword('')
+      goBack('password')
+      setError(`Your password is changed. ${friendlyError(err)}`)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const forgotPasswordHref = () => {
+    const id = identifier.trim()
+    if (isEmail) return `/password/reset?email=${encodeURIComponent(id)}`
+    return `/reset-password?phone=${encodeURIComponent(id)}`
+  }
+
+  // ════════════════════════════════════════════════════════════════════
+  // STEP 2c: PASSKEY
+  // ════════════════════════════════════════════════════════════════════
+
+  async function triggerPasskeyLogin() {
+    setLoading(true)
+    setError('')
+    try {
+      const beginRes = await apiPost<{ challenge: any; session_id: string }>(
+        '/login/passkey/start', { identifier: identifier.trim(), supports: PASSKEY_SIGN_IN_SUPPORTS }
+      )
+      const opts = parsePublicKeyOptions(beginRes.challenge)
+      const credential = await navigator.credentials.get({
+        publicKey: { ...opts, userVerification: 'required' },
+      }) as PublicKeyCredential
+      await handlePasskeyFinish(beginRes.session_id, credential)
+    } catch (err: any) {
+      if (err?.name === 'NotAllowedError' || err?.name === 'AbortError') {
+        setError('')
+      } else {
+        fail(err)
+      }
+      setLoading(false)
+    }
+  }
+
+  async function handlePasskeyFinish(sessionId: string, credential: PublicKeyCredential) {
+    setLoading(true)
+    setError('')
+    try {
+      const res = await apiPost<PasskeyLoginResponse | LoginResponse>('/login/passkey/finish', {
+        session_id: sessionId,
+        credential: serializeAssertionForServer(credential),
+        client_id: oauth.clientId || undefined,
+      })
+      // A rule fired and the account has an authenticator app: the passkey was the first factor, the code is next.
+      if ('requires_mfa' in res && res.requires_mfa && res.mfa_token) {
+        await startSecondFactor(res)
+        setLoading(false)
+        return
+      }
+      const tokens = res as PasskeyLoginResponse
+      await completeLogin(tokens.access_token, 'password', tokens.refresh_token)
+    } catch (err) {
+      fail(err)
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (step === 'passkey') {
+      triggerPasskeyLogin()
+    }
+  }, [step])
+
+  // ════════════════════════════════════════════════════════════════════
+  // STEP 2d: REGISTER
+  // ════════════════════════════════════════════════════════════════════
+
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (regPassword.length < 8) { setError('Password must be at least 8 characters'); return }
+    if (regPassword !== regConfirm) { setError("Passwords don't match"); return }
+
+    setLoading(true)
+    setError('')
+    try {
+      // Code first: the account exists only after the code sent to this address is entered.
+      const started = await withCaptcha((token) => startEmailSignup(identifier.trim(), token, oauth.clientId))
+      setSignupToken(started.signup_token)
+      setOtpRequestId(started.request_id)
+      setOtpCode('')
+      startResendTimer()
+      goForward('otp')
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : ''
+      if (msg.includes(';')) {
+        setError(msg.split(';').map(s => s.trim()).filter(Boolean).join('\n'))
+      } else {
+        fail(err)
+      }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // ════════════════════════════════════════════════════════════════════
+  // STEP 3: MFA
+  // ════════════════════════════════════════════════════════════════════
+
+  const handleMfaTotp = async (e?: React.FormEvent, codeOverride?: string) => {
+    e?.preventDefault()
+    const code = codeOverride || mfaCode
+    if (code.length < 6) { setError('Enter the 6-digit code'); return }
+
+    setLoading(true)
+    setError('')
+    try {
+      const res = await verifyMfa(mfaToken, code, 'totp', oauth.clientId)
+      if (openBreachChangeStep(res)) return
+      if (res.access_token) await completeLogin(res.access_token, 'password', res.refresh_token)
+    } catch (err) {
+      if (isMfaExpired(err)) {
+        fail(err)
+        setTimeout(() => goBack('identify'), 2000)
+      } else {
+        fail(err)
+        setMfaCode('')
+      }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleMfaBackup = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!mfaCode.trim()) { setError('Enter your backup code'); return }
+
+    setLoading(true)
+    setError('')
+    try {
+      const res = await verifyMfa(mfaToken, mfaCode.trim(), 'backup', oauth.clientId)
+      if (openBreachChangeStep(res)) return
+      if (res.access_token) await completeLogin(res.access_token, 'password', res.refresh_token)
+    } catch (err) {
+      if (isMfaExpired(err)) {
+        fail(err)
+        setTimeout(() => goBack('identify'), 2000)
+      } else {
+        fail(err)
+        setMfaCode('')
+      }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function triggerPasskeyMfa(token: string, onFail?: (err: unknown) => void) {
+    setLoading(true)
+    setError('')
+    try {
+      const beginRes = await apiPost<{ challenge: any; session_id: string }>(
+        '/login/mfa/passkey/start', { mfa_token: token }
+      )
+      const opts = parsePublicKeyOptions(beginRes.challenge)
+      const credential = await navigator.credentials.get({
+        publicKey: { ...opts, userVerification: 'required' },
+      }) as PublicKeyCredential
+
+      const res = await apiPost<LoginResponse>('/login/mfa/passkey/finish', {
+        mfa_token: token,
+        session_id: beginRes.session_id,
+        credential: formatAssertionForServer(credential),
+        client_id: oauth.clientId || undefined,
+      })
+      if (openBreachChangeStep(res)) return
+      if (res.access_token) await completeLogin(res.access_token, 'password', res.refresh_token)
+    } catch (err) {
+      if (onFail) onFail(err)
+      else goForward(mfaMethods.includes('totp') ? 'mfa-totp' : 'mfa-backup')
+      setLoading(false)
+    }
+  }
+
+  // ════════════════════════════════════════════════════════════════════
+  // STEP 3c: ENROLL MFA (mandatory policy, user has no factor yet)
+  // ════════════════════════════════════════════════════════════════════
+
+  function clearEnrollment() {
+    setSsoEnrol(null)
+    setMfaToken('')
+    setMfaCode('')
+    setEnrollQr('')
+    setEnrollSecret('')
+    setEnrollView('pick')
+    setPasskeyEnrolled(false)
+    setEnrollAccessToken('')
+    setEnrollRefreshToken('')
+    setBackupCodes([])
+    setCodesCopied(false)
+  }
+
+  // The enrollment token is a 10-minute bearer; a 401 means it is gone.
+  function enrollmentExpired() {
+    clearEnrollment()
+    goBack('identify')
+    setError('Session expired. Please sign in again.')
+  }
+
+  const isUnauthorized = (err: unknown) => (err as { status?: number })?.status === 401
+
+  // The account already has a passkey or an authenticator app, so this forced enrolment cannot add one (server
+  // 39550c8). Back to the start, saying what to do: sign in with that factor, then add another from Security.
+  function enrollmentHasFactor() {
+    clearEnrollment()
+    goBack('identify')
+    setError('This account already has a passkey or an authenticator app. Sign in with it to continue. You can add another one from Security in your account.')
+  }
+
+  async function beginEnrollment(token: string) {
+    setMfaToken(token)
+    setMfaMethods([])
+    setMfaCode('')
+    setPasskeyEnrolled(false)
+
+    // The public view may not list factors; then offer what the browser can do and let the server decide.
+    const allowed = (await fetchMfaFactors()) ?? ['totp', 'webauthn']
+    const canPasskey = typeof window !== 'undefined' && !!window.PublicKeyCredential
+    const factors = allowed.filter(f => f === 'totp' || (f === 'webauthn' && canPasskey))
+    if (factors.length === 0) {
+      setMfaToken('')
+      setError('This browser cannot set up 2-step verification. Try another browser.')
+      return
+    }
+
+    setEnrollFactors(factors)
+    setEnrollView('pick')
+    goForward('enroll_mfa')
+    if (factors.length === 1 && factors[0] === 'totp') await startEnrollTotp(token)
+  }
+
+  async function startEnrollTotp(token: string = mfaToken) {
+    setLoading(true)
+    setError('')
+    try {
+      const res = await apiPost<{ qr_uri: string; secret: string }>('/2fa/totp/setup', {}, token)
+      // Rendered locally so the secret never leaves the page.
+      const QRCode = (await import('qrcode')).default
+      const dataUrl = await QRCode.toDataURL(res.qr_uri, {
+        width: 200,
+        margin: 2,
+        color: { dark: '#000000', light: '#FFFFFF' },
+      })
+      setEnrollQr(dataUrl)
+      setEnrollSecret(res.secret)
+      setMfaCode('')
+      setEnrollView('totp')
+    } catch (err) {
+      if (isUnauthorized(err)) enrollmentExpired()
+      else if (isExistingFactorRefusal(err)) enrollmentHasFactor()
+      else fail(err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleEnrollTotp = async (e?: React.FormEvent, codeOverride?: string) => {
+    e?.preventDefault()
+    const code = codeOverride || mfaCode
+    if (code.length < 6) { setError('Enter the 6-digit code'); return }
+
+    setLoading(true)
+    setError('')
+    let codes: string[] = []
+    try {
+      const res = await apiPost<{ enabled: boolean; backup_codes: string[] }>('/2fa/totp/enable', { code }, mfaToken)
+      codes = res.backup_codes
+    } catch (err) {
+      if (isUnauthorized(err)) enrollmentExpired()
+      else { fail(err); setMfaCode('') }
+      setLoading(false)
+      return
+    }
+
+    // The enrolment token signs nobody in: show the backup codes, then send the person to their organization.
+    if (ssoEnrol) {
+      setBackupCodes(codes)
+      setEnrollView('backup')
+      setLoading(false)
+      return
+    }
+
+    // Finish the sign-in with the same code while it is still fresh. The result is held, not passed to
+    // completeLogin, so the backup codes can be shown first; Continue completes the login from it.
+    try {
+      const res = await verifyMfa(mfaToken, code, 'totp', oauth.clientId)
+      if (res.access_token) {
+        setEnrollAccessToken(res.access_token)
+        setEnrollRefreshToken(res.refresh_token ?? '')
+        setBackupCodes(codes)
+        setEnrollView('backup')
+      } else {
+        setError('Sign-in did not finish. Enter the code again.')
+        setMfaCode('')
+      }
+    } catch (err) {
+      if (isMfaExpired(err)) enrollmentExpired()
+      else { fail(err); setMfaCode('') }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const copyBackupCodes = async () => {
+    try {
+      await navigator.clipboard.writeText(backupCodes.join('\n'))
+      setCodesCopied(true)
+      setTimeout(() => setCodesCopied(false), 2000)
+    } catch { /* clipboard blocked: the codes stay on screen */ }
+  }
+
+  // Completes the sign-in from the result held after enable. No second /login/mfa call, no re-enable.
+  const handleEnrollContinue = async () => {
+    if (ssoEnrol) {
+      await beginSso(ssoEnrol.slug, isEmail ? identifier.trim() : undefined)
+      return
+    }
+    if (!enrollAccessToken) return
+    setLoading(true)
+    setError('')
+    try {
+      await completeLogin(enrollAccessToken, 'password', enrollRefreshToken)
+    } catch (err) {
+      fail(err)
+      setLoading(false)
+    }
+  }
+
+  const handleEnrollPasskey = async () => {
+    setLoading(true)
+    setError('')
+    if (!passkeyEnrolled) {
+      try {
+        const start = await apiPost<{ challenge: any; session_id: string }>(
+          '/2fa/passkey/register/start', {}, mfaToken
+        )
+        const publicKey = parsePublicKeyCreationOptions(start.challenge)
+        const credential = await navigator.credentials.create({ publicKey }) as PublicKeyCredential | null
+        if (!credential) { setLoading(false); return }
+        await apiPost('/2fa/passkey/register/finish', {
+          session_id: start.session_id,
+          name: `${navigator.platform} — ${new Date().toLocaleDateString()}`,
+          credential: formatAttestationForServer(credential),
+        }, mfaToken)
+        setPasskeyEnrolled(true)
+      } catch (err) {
+        if (isUnauthorized(err)) enrollmentExpired()
+        else if (isExistingFactorRefusal(err)) enrollmentHasFactor()
+        else if ((err as { name?: string })?.name === 'NotAllowedError') setError('Passkey setup was cancelled.')
+        else fail(err)
+        setLoading(false)
+        return
+      }
+    }
+
+    // The passkey now exists. An enrolment for SSO ends at the organization's sign-in, which links the account
+    // with it; any other enrolment finishes the login through the normal passkey MFA path.
+    if (ssoEnrol) {
+      await beginSso(ssoEnrol.slug, isEmail ? identifier.trim() : undefined)
+      return
+    }
+    await triggerPasskeyMfa(mfaToken, (err) => {
+      if (isMfaExpired(err) || isUnauthorized(err)) enrollmentExpired()
+      else setError('Passkey saved, but sign-in did not finish. Try again.')
+    })
+  }
+
+  // ════════════════════════════════════════════════════════════════════
+  // STEP S: SSO
+  // ════════════════════════════════════════════════════════════════════
+
+  /**
+   * Leave for the organization's identity provider. The OAuth request is parked in this tab first, under the
+   * `flow_id` the server hands back with the finished sign-in, so `/sign-in/sso` can complete it (design §A.1).
+   * `hint` is the address the person typed; it travels in the body and reaches the IdP as a login hint.
+   */
+  async function beginSso(slug: string, hint?: string) {
+    setLoading(true)
+    setError('')
+    try {
+      const flowId = beginSsoFlow(oauth, readReturnTo())
+      window.location.href = await startSso(slug, flowId, hint)
+    } catch (err) {
+      endSsoFlow()
+      setError(ssoStartError(err))
+      setLoading(false)
+    }
+  }
+
+  const handleSso = (e: React.FormEvent) => {
+    e.preventDefault()
+    const slug = ssoSlug.trim().toLowerCase()
+    if (!slug) { setError('Enter your organization identifier'); return }
+    void beginSso(slug, isEmail ? identifier.trim() : undefined)
+  }
+
+  // ════════════════════════════════════════════════════════════════════
+  // STEP L: LDAP
+  // ════════════════════════════════════════════════════════════════════
+
+  const handleLdap = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!ldapLogin.trim()) { setError('Enter your username'); return }
+    if (!ldapPassword) { setError('Enter your password'); return }
+
+    setLoading(true)
+    setError('')
+    try {
+      const res = await loginLdap(ldapLogin.trim(), ldapPassword, oauth.clientId)
+      if (res.requires_mfa && res.mfa_token) await startSecondFactor(res)
+      else if (res.access_token) await completeLogin(res.access_token, 'password', res.refresh_token)
+    } catch (err) {
+      fail(err)
+      setLdapPassword('')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // ════════════════════════════════════════════════════════════════════
+  // METHOD SWITCHING
+  // ════════════════════════════════════════════════════════════════════
+
+  const switchToOtp = async () => {
+    setError('')
+    try {
+      await doSendOtp(identifier.trim(), isEmail)
+      goForward('otp')
+    } catch (err) {
+      fail(err)
+    }
+  }
+
+  const switchToPassword = () => { setPassword(''); goForward('password') }
+  const switchToPasskey = () => { goForward('passkey') }
+
+  // ════════════════════════════════════════════════════════════════════
+  // RENDER
+  // ════════════════════════════════════════════════════════════════════
+
+  const animClass = direction === 'forward' ? 'animate-slide-left' : 'animate-slide-right'
+
+  // Which "other ways in" the start step offers. Treato Health signs in with a phone number and refuses
+  // organization SSO (see HEALTH_CLIENT_ID), and it has no email sign-up page: it shows neither.
+  const isHealth = oauth.clientId === HEALTH_CLIENT_ID
+  const showSsoTile = config.showSSO && !isHealth
+  const showCreateAccount = config.showRegister && !isHealth
+
+  // Maya on the card reacts to the step; she reads state the page already holds and changes nothing.
+  const maya = signInMaya({
+    step, loading, hasError: !!error, identifier, identifierType: config.identifierType, codeLength: otpCode.length,
+  })
+
+  return (
+    <SignInFrame maya={maya}>
+
+          {/* ── STEP 1: IDENTIFY ── */}
+          {step === 'identify' && (
+            <div className={animClass}>
+              <StepHeader title="Sign in">
+                {isOAuthFlow(oauth) && appName && <>to continue to {appName}</>}
+              </StepHeader>
+
+              <form onSubmit={handleIdentify} className="flex flex-col gap-5">
+                <SoftField label={identifierCopy(config.identifierType).label} htmlFor="identifier">
+                  <InputGroup>
+                    {config.identifierType === 'phone' && (
+                      <InputGroupAddon>
+                        <img src={indiaFlag} alt="" width={21} height={15} className="h-[15px] w-[21px] rounded-[3px] ring-1 ring-[var(--line-default)]" />
+                        <InputGroupText>+91</InputGroupText>
+                        <span className="h-6 w-px bg-[var(--line-default)]" aria-hidden />
+                      </InputGroupAddon>
+                    )}
+                    <InputGroupInput
+                      id="identifier"
+                      name="identifier"
+                      ref={identifierInputRef}
+                      type={config.identifierType === 'email' ? 'email' : 'text'}
+                      inputMode={config.identifierType === 'phone' ? 'numeric' : undefined}
+                      placeholder={identifierCopy(config.identifierType).placeholder}
+                      value={identifier}
+                      onChange={(e) => setIdentifier(e.target.value)}
+                      autoComplete="username webauthn"
+                      autoFocus
+                    />
+                  </InputGroup>
+                </SoftField>
+
+                {captcha && (
+                  <CaptchaWidget siteKey={captcha.siteKey} tokenRef={captchaTokenRef} widgetRef={captchaWidgetRef} />
+                )}
+
+                <FormError error={error} />
+
+                <SubmitButton pending={loading} busy="Continuing...">Continue</SubmitButton>
+              </form>
+
+              {/* SSO / LDAP / Register */}
+              {(showSsoTile || config.showLDAP || showCreateAccount) && (
+                <OtherWays>
+                  {showSsoTile && (
+                    <Button type="button" variant="outline" className="w-full" onClick={() => goForward('sso')}>
+                      <Building2 aria-hidden /> Sign in with SSO
+                    </Button>
+                  )}
+                  {config.showLDAP && (
+                    <Button type="button" variant="outline" className="w-full" onClick={() => goForward('ldap')}>
+                      <Server aria-hidden /> Corporate Directory
+                    </Button>
+                  )}
+                  {showCreateAccount && (
+                    <p className="m-0 pt-2 text-center text-[14px] text-[var(--soft-ink-2)]">
+                      New to Treato?{' '}
+                      {/* A new email entered above leads to the code-first sign-up; this only puts the person there. */}
+                      <button
+                        type="button"
+                        onClick={() => document.getElementById('identifier')?.focus()}
+                        className="rounded-full border-0 bg-transparent p-0 text-[14px] font-semibold text-[var(--primary-text)] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[var(--primary-fill)]"
+                      >
+                        Create account
+                      </button>
+                    </p>
+                  )}
+                </OtherWays>
+              )}
+
+              <LegalLine lead="By continuing, you agree to our" className="mt-6" />
+            </div>
+          )}
+
+          {/* ── STEP 2a: OTP ── */}
+          {step === 'otp' && (
+            <div className={animClass}>
+              <BackButton onClick={() => { goBack('identify'); setOtpCode(''); setSignupToken(null) }} />
+              <StepHeader
+                title={identifyResult?.status === 'existing_user' && identifyResult?.first_name
+                  ? `Welcome back, ${identifyResult.first_name}`
+                  : isEmail ? 'Verify your email' : 'Verify your phone'}
+              >
+                We sent a code{' '}
+                {isEmail ? 'to' : 'via SMS to'}{' '}
+                <span className="font-medium text-[var(--soft-ink)]">{identifier}</span>
+              </StepHeader>
+
+              {linkSent ? (
+                <div className="flex flex-col gap-3">
+                  <Notice tone="positive">Check your email for a sign-in link.</Notice>
+                  <div className="text-center">
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setLinkSent(false)}>
+                      Use a code instead
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <form onSubmit={handleVerifyOtp} className="flex flex-col gap-5">
+                    <OtpField
+                      value={otpCode}
+                      onChange={(val) => { setOtpCode(val); setError('') }}
+                      onComplete={handleOtpComplete}
+                    />
+
+                    {captcha && (
+                      <CaptchaWidget siteKey={captcha.siteKey} tokenRef={captchaTokenRef} widgetRef={captchaWidgetRef} />
+                    )}
+
+                    <FormError error={error} />
+
+                    <SubmitButton pending={loading} busy="Verifying...">Verify &amp; Continue</SubmitButton>
+                  </form>
+
+                  {/* Resend */}
+                  <div className="mt-4 text-center">
+                    {resendTimer > 0 ? (
+                      <p className="m-0 text-[14px] text-[var(--soft-muted)]">Resend code in {resendTimer}s</p>
+                    ) : (
+                      <Button type="button" variant="ghost" size="sm" onClick={handleResendOtp}>
+                        Didn't receive the code? Resend
+                      </Button>
+                    )}
+                  </div>
+
+                  {isEmail && magicLinkEnabled && !signupToken && (
+                    <div className="mt-1 text-center">
+                      <Button type="button" variant="ghost" size="sm" onClick={handleSendMagicLink} disabled={linkSending}>
+                        {linkSending && <Spinner aria-hidden />} Email me a sign-in link
+                      </Button>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {/* Alternative methods */}
+              {identifyResult?.methods && identifyResult.methods.length > 1 && (
+                <OtherWays>
+                  <p className="m-0 text-[13px] text-[var(--soft-muted)]">Other sign-in methods</p>
+                  {identifyResult?.password_set && (
+                    <Button type="button" variant="ghost" className="w-full" onClick={switchToPassword}>
+                      <Lock aria-hidden /> Use password instead
+                    </Button>
+                  )}
+                  {identifyResult?.passkey_available && (
+                    <Button type="button" variant="ghost" className="w-full" onClick={switchToPasskey}>
+                      <Fingerprint aria-hidden /> Use passkey instead
+                    </Button>
+                  )}
+                </OtherWays>
+              )}
+            </div>
+          )}
+
+          {/* ── STEP 2b: PASSWORD ── */}
+          {step === 'password' && (
+            <div className={animClass}>
+              <BackButton onClick={() => { goBack('identify'); setPassword('') }} />
+              <StepHeader title={`Welcome back${identifyResult?.first_name ? `, ${identifyResult.first_name}` : ''}`}>
+                {identifier}
+              </StepHeader>
+
+              <form onSubmit={handlePasswordLogin} className="flex flex-col gap-5">
+                <PasswordField
+                  label="Password"
+                  name="password"
+                  value={password}
+                  onChange={setPassword}
+                  placeholder="Enter your password"
+                  autoComplete="current-password"
+                  autoFocus
+                />
+
+                {captcha && (
+                  <CaptchaWidget siteKey={captcha.siteKey} tokenRef={captchaTokenRef} widgetRef={captchaWidgetRef} />
+                )}
+
+                <FormError error={error} />
+
+                {lockoutSeconds > 0 && (
+                  <div role="alert">
+                    <Notice tone="warning">
+                      {lockoutIsRateLimit ? 'Too many attempts.' : 'Account locked.'} Try again in {lockoutSeconds}s
+                    </Notice>
+                  </div>
+                )}
+
+                <SubmitButton pending={loading} busy="Signing in..." disabled={lockoutSeconds > 0}>Sign in</SubmitButton>
+                <p className="m-0 text-center">
+                  <TextLink href={forgotPasswordHref()}>Forgot password?</TextLink>
+                </p>
+              </form>
+
+              {/* Alternative methods */}
+              <OtherWays>
+                <Button type="button" variant="ghost" className="w-full" onClick={switchToOtp}>
+                  {isEmail ? <Mail aria-hidden /> : <Smartphone aria-hidden />}
+                  Use OTP instead
+                </Button>
+                {identifyResult?.passkey_available && (
+                  <Button type="button" variant="ghost" className="w-full" onClick={switchToPasskey}>
+                    <Fingerprint aria-hidden /> Use passkey instead
+                  </Button>
+                )}
+              </OtherWays>
+            </div>
+          )}
+
+          {/* ── STEP 2b': NEW PASSWORD FOR A STARTING PASSWORD ── */}
+          {step === 'change-password' && (
+            <div className={animClass}>
+              <BackButton onClick={() => { goBack('password'); setPassword(''); setChangeToken(''); setNewPassword(''); setNewPasswordConfirm('') }} />
+              {changeAfterBreach ? (
+                <StepHeader title="Choose a new password">
+                  The password you signed in with has appeared in a data breach of another service. Choose a new
+                  one for <span className="font-medium text-[var(--soft-ink)]">{identifier}</span> to continue.
+                </StepHeader>
+              ) : (
+                <StepHeader title="Choose your own password">
+                  The password you were given was for your first sign-in only. Choose a new one for{' '}
+                  <span className="font-medium text-[var(--soft-ink)]">{identifier}</span> to continue.
+                </StepHeader>
+              )}
+
+              <form onSubmit={handleChangePassword} className="flex flex-col gap-4">
+                <PasswordField
+                  label="New password"
+                  name="new-password"
+                  value={newPassword}
+                  onChange={setNewPassword}
+                  placeholder="Create a password"
+                  autoComplete="new-password"
+                  autoFocus
+                />
+
+                <SoftField label="Confirm password" htmlFor="change-confirm">
+                  <Input
+                    id="change-confirm"
+                    name="confirm-password"
+                    type="password"
+                    placeholder="Confirm password"
+                    value={newPasswordConfirm}
+                    onChange={(e) => setNewPasswordConfirm(e.target.value)}
+                    autoComplete="new-password"
+                  />
+                </SoftField>
+
+                {captcha && (
+                  <CaptchaWidget siteKey={captcha.siteKey} tokenRef={captchaTokenRef} widgetRef={captchaWidgetRef} />
+                )}
+
+                <FormError
+                  error={error.includes('\n')
+                    ? <ul className="m-0 list-disc space-y-1 pl-4">{error.split('\n').map((e, i) => <li key={i}>{e}</li>)}</ul>
+                    : error}
+                />
+
+                <SubmitButton pending={loading} busy="Saving...">Set password and continue</SubmitButton>
+              </form>
+            </div>
+          )}
+
+          {/* ── STEP 2c: PASSKEY ── */}
+          {step === 'passkey' && (
+            <div className={animClass}>
+              <BackButton onClick={() => goBack('identify')} />
+              <StepHeader title={`Welcome back${identifyResult?.first_name ? `, ${identifyResult.first_name}` : ''}`}>
+                Confirm your identity with your passkey
+                {identifyResult?.passkey_hint && (
+                  <span className="mt-1 block text-[13px] leading-5 text-[var(--soft-muted)]">{identifyResult.passkey_hint}</span>
+                )}
+              </StepHeader>
+
+              <div className="flex flex-col items-center gap-3 py-4">
+                <div className="flex size-16 items-center justify-center rounded-full bg-[var(--c-data-surface)]">
+                  <Fingerprint size={32} className="text-[var(--primary-text)]" aria-hidden />
+                </div>
+                <p className="m-0 text-center text-[15px] text-[var(--soft-ink-2)]" aria-live="polite">
+                  {loading ? 'Waiting for your passkey...' : 'Passkey verification cancelled'}
+                </p>
+                {!loading && (
+                  <Button type="button" variant="ghost" size="sm" onClick={triggerPasskeyLogin}>
+                    Try again
+                  </Button>
+                )}
+                {error && <FormError error={error} className="w-full" />}
+              </div>
+
+              {/* Fallback methods */}
+              <OtherWays>
+                <Button type="button" variant="ghost" className="w-full" onClick={switchToOtp}>
+                  {isEmail ? <Mail aria-hidden /> : <Smartphone aria-hidden />}
+                  Use OTP instead
+                </Button>
+                {identifyResult?.password_set && (
+                  <Button type="button" variant="ghost" className="w-full" onClick={switchToPassword}>
+                    <Lock aria-hidden /> Use password instead
+                  </Button>
+                )}
+              </OtherWays>
+            </div>
+          )}
+
+          {/* ── STEP 2d: REGISTER ── */}
+          {step === 'register' && (
+            <div className={animClass}>
+              <BackButton onClick={() => { goBack('identify'); setRegPassword(''); setRegConfirm('') }} />
+              <StepHeader title="Create your account">
+                Set up your Treato ID with <span className="font-medium text-[var(--soft-ink)]">{identifier}</span>
+              </StepHeader>
+
+              <form onSubmit={handleRegister} className="flex flex-col gap-4">
+                <SoftField label="Full name (optional)" htmlFor="reg-name">
+                  <Input
+                    id="reg-name"
+                    name="name"
+                    type="text"
+                    placeholder="Full name (optional)"
+                    value={regName}
+                    onChange={(e) => setRegName(e.target.value)}
+                    autoComplete="name"
+                    autoFocus
+                  />
+                </SoftField>
+
+                <PasswordField
+                  label="New password"
+                  name="new-password"
+                  value={regPassword}
+                  onChange={setRegPassword}
+                  placeholder="Create a password"
+                  autoComplete="new-password"
+                />
+
+                <SoftField label="Confirm password" htmlFor="reg-confirm">
+                  <Input
+                    id="reg-confirm"
+                    name="confirm-password"
+                    type="password"
+                    placeholder="Confirm password"
+                    value={regConfirm}
+                    onChange={(e) => setRegConfirm(e.target.value)}
+                    autoComplete="new-password"
+                  />
+                </SoftField>
+
+                {captcha && (
+                  <CaptchaWidget siteKey={captcha.siteKey} tokenRef={captchaTokenRef} widgetRef={captchaWidgetRef} />
+                )}
+
+                <FormError
+                  error={error.includes('\n')
+                    ? <ul className="m-0 list-disc space-y-1 pl-4">{error.split('\n').map((e, i) => <li key={i}>{e}</li>)}</ul>
+                    : error}
+                />
+
+                <SubmitButton pending={loading} busy="Creating..."><UserPlus aria-hidden /> Create account</SubmitButton>
+              </form>
+
+              <LegalLine lead="By creating an account, you agree to our" className="mt-4" />
+            </div>
+          )}
+
+          {/* ── STEP 3a: MFA TOTP ── */}
+          {step === 'mfa-totp' && (
+            <div className={animClass}>
+              <BackButton onClick={() => goBack('password')} />
+              <StepHeader title="2-Step Verification">Enter the 6-digit code from your authenticator app</StepHeader>
+
+              <form onSubmit={handleMfaTotp} className="flex flex-col gap-5">
+                <OtpField
+                  value={mfaCode}
+                  onChange={(val) => { setMfaCode(val); setError('') }}
+                  onComplete={(val) => { setMfaCode(val); handleMfaTotp(undefined, val) }}
+                />
+
+                <FormError error={error} />
+
+                <SubmitButton pending={loading} busy="Verifying..." disabled={mfaCode.length < 6}>Verify</SubmitButton>
+              </form>
+
+              <p className="m-0 mt-4 text-center text-[13px] leading-5 text-[var(--soft-muted)]">
+                Lost your authenticator app?{' '}
+                <TextLink href="/recover" className="text-[13px] font-medium">Recover your account</TextLink>
+              </p>
+
+              {(mfaMethods.includes('backup') || mfaMethods.includes('passkey')) && (
+                <OtherWays>
+                  {mfaMethods.includes('backup') && (
+                    <Button type="button" variant="ghost" className="w-full" onClick={() => { setMfaCode(''); setError(''); goForward('mfa-backup') }}>
+                      Use backup code
+                    </Button>
+                  )}
+                  {mfaMethods.includes('passkey') && (
+                    <Button type="button" variant="ghost" className="w-full" onClick={() => triggerPasskeyMfa(mfaToken)}>
+                      <KeyRound aria-hidden /> Use passkey instead
+                    </Button>
+                  )}
+                </OtherWays>
+              )}
+            </div>
+          )}
+
+          {/* ── STEP 3c: ENROLL MFA (mandatory policy) ── */}
+          {step === 'enroll_mfa' && (
+            <div className={animClass}>
+              {enrollView !== 'backup' && (
+                <BackButton
+                  onClick={() => {
+                    if (enrollView === 'totp' && enrollFactors.length > 1) { setMfaCode(''); setError(''); setEnrollView('pick') }
+                    else { clearEnrollment(); goBack('identify') }
+                  }}
+                />
+              )}
+              <StepHeader title={enrollView === 'backup' ? 'Save your backup codes' : 'Set up 2-Step Verification'}>
+                {enrollView === 'backup'
+                  ? 'Keep them somewhere safe'
+                  : enrollView === 'totp'
+                    ? 'Scan the QR code with your authenticator app, then enter the 6-digit code'
+                    : ssoEnrol
+                      ? 'Your organization signs you in with single sign-on. Add a passkey or an authenticator app first, so we can link your account to it'
+                      : 'Add a second step to finish signing in'}
+              </StepHeader>
+
+              {enrollView === 'pick' && (
+                <div className="flex flex-col gap-3">
+                  {enrollFactors.includes('totp') && (
+                    <Button type="button" className="w-full" disabled={loading} aria-busy={loading || undefined} onClick={() => startEnrollTotp()}>
+                      {loading ? <Spinner aria-hidden /> : <Smartphone aria-hidden />} Authenticator app
+                    </Button>
+                  )}
+                  {enrollFactors.includes('webauthn') && (
+                    <Button type="button" variant="outline" className="w-full" disabled={loading} onClick={handleEnrollPasskey}>
+                      <Fingerprint aria-hidden /> {passkeyEnrolled ? 'Continue with passkey' : 'Passkey'}
+                    </Button>
+                  )}
+
+                  <FormError error={error} />
+                </div>
+              )}
+
+              {enrollView === 'totp' && (
+                <form onSubmit={handleEnrollTotp} className="flex flex-col gap-5">
+                  {enrollQr && (
+                    // A QR code needs a light quiet zone to scan, in dark mode too: the one fixed light surface.
+                    <div className="flex justify-center rounded-3xl bg-[var(--on-primary)] p-4">
+                      <img src={enrollQr} alt="Scan this QR code with your authenticator app" className="size-48" />
+                    </div>
+                  )}
+
+                  {enrollSecret && (
+                    <div>
+                      <p className="m-0 mb-1.5 text-[13px] text-[var(--soft-muted)]">Can't scan? Enter this key manually:</p>
+                      <div className="rounded-2xl bg-[var(--soft-tray)] p-3">
+                        <code className="break-all font-mono text-[13px] text-[var(--soft-ink-2)]">{enrollSecret}</code>
+                      </div>
+                    </div>
+                  )}
+
+                  <OtpField
+                    value={mfaCode}
+                    onChange={(val) => { setMfaCode(val); setError('') }}
+                    onComplete={(val) => { setMfaCode(val); handleEnrollTotp(undefined, val) }}
+                  />
+
+                  <FormError error={error} />
+
+                  <SubmitButton pending={loading} busy="Verifying..." disabled={mfaCode.length < 6}>Verify</SubmitButton>
+                </form>
+              )}
+
+              {enrollView === 'backup' && (
+                <div className="flex flex-col gap-5">
+                  <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                    {backupCodes.map((code, i) => (
+                      <div key={i} className="rounded-2xl bg-[var(--soft-tray)] px-3 py-2.5 text-center font-mono text-[14px] tracking-wider text-[var(--soft-ink)]">
+                        {code}
+                      </div>
+                    ))}
+                  </div>
+
+                  <p className="m-0 text-center text-[14px] text-[var(--soft-ink-2)]">Each code works once. You won't see them again.</p>
+
+                  <div className="flex flex-col gap-3">
+                    <SubmitButton type="button" pending={loading} busy={ssoEnrol ? 'Opening...' : 'Signing in...'} onClick={handleEnrollContinue}>
+                      {ssoEnrol ? 'Continue to your organization' : 'Continue'}
+                    </SubmitButton>
+                    <Button type="button" variant="outline" className="w-full" onClick={copyBackupCodes}>
+                      {codesCopied ? <><Check aria-hidden /> Copied</> : <><Copy aria-hidden /> Copy codes</>}
+                    </Button>
+                  </div>
+
+                  <FormError error={error} />
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ── STEP 3b: MFA BACKUP ── */}
+          {step === 'mfa-backup' && (
+            <div className={animClass}>
+              <BackButton onClick={() => { setMfaCode(''); setError(''); goBack(mfaMethods.includes('totp') ? 'mfa-totp' : 'password') }} />
+              <StepHeader title="Use a backup code">Enter one of your backup codes</StepHeader>
+
+              <form onSubmit={handleMfaBackup} className="flex flex-col gap-5">
+                <SoftField label="Backup code" htmlFor="backup-code">
+                  <Input
+                    id="backup-code"
+                    name="backup-code"
+                    type="text"
+                    placeholder="Enter backup code"
+                    value={mfaCode}
+                    onChange={(e) => setMfaCode(e.target.value)}
+                    autoComplete="off"
+                    autoFocus
+                  />
+                </SoftField>
+
+                <FormError error={error} />
+
+                <SubmitButton pending={loading} busy="Verifying...">Verify</SubmitButton>
+              </form>
+
+              <p className="m-0 mt-4 text-center text-[13px] leading-5 text-[var(--soft-muted)]">
+                Lost your authenticator app and backup codes?{' '}
+                <TextLink href="/recover" className="text-[13px] font-medium">Recover your account</TextLink>
+              </p>
+
+              {(mfaMethods.includes('totp') || mfaMethods.includes('passkey')) && (
+                <OtherWays>
+                  {mfaMethods.includes('totp') && (
+                    <Button type="button" variant="ghost" className="w-full" onClick={() => { setMfaCode(''); setError(''); goBack('mfa-totp') }}>
+                      Use authenticator app
+                    </Button>
+                  )}
+                  {mfaMethods.includes('passkey') && (
+                    <Button type="button" variant="ghost" className="w-full" onClick={() => triggerPasskeyMfa(mfaToken)}>
+                      <KeyRound aria-hidden /> Use passkey instead
+                    </Button>
+                  )}
+                </OtherWays>
+              )}
+            </div>
+          )}
+
+          {/* ── STEP T: TERMS (client requires the current terms) ── */}
+          {step === 'terms' && pendingTerms && (
+            <div className={animClass}>
+              <StepHeader title="Before you continue">
+                {appName || 'This app'} needs you to accept the Treato terms of service and privacy policy.
+              </StepHeader>
+
+              <form onSubmit={handleAcceptTerms} className="flex flex-col gap-5">
+                <TextLink href={pendingTerms.body_url} external className="block">
+                  {pendingTerms.title ?? 'Terms of service and privacy policy'}
+                </TextLink>
+
+                <label className="flex cursor-pointer items-start gap-3 text-[15px] leading-5 text-[var(--soft-ink)]">
+                  <Checkbox checked={termsAccepted} onCheckedChange={(v) => setTermsAccepted(v === true)} className="mt-px size-5 rounded-md" />
+                  <span>I have read and accept them</span>
+                </label>
+
+                <FormError error={error} />
+
+                <SubmitButton pending={loading} busy="Continuing...">Continue</SubmitButton>
+              </form>
+            </div>
+          )}
+
+          {/* ── STEP S0: an address on an SSO domain (home-realm discovery) ── */}
+          {step === 'sso-choice' && identifyResult?.sso && (() => {
+            const org = identifyResult.sso
+            const others = identifyResult.methods.filter((m) => m !== 'sso')
+            return (
+              <div className={animClass}>
+                <BackButton onClick={() => goBack('identify')} />
+                <StepHeader title="Sign in with your organization">
+                  {identifier.trim()} belongs to {org.org_name}.
+                </StepHeader>
+                <div className="flex flex-col gap-3">
+                  <SubmitButton type="button" pending={loading} busy="Opening..." onClick={() => beginSso(org.org_slug, identifier.trim())}>
+                    <Building2 aria-hidden /> Continue to your organization
+                  </SubmitButton>
+                  {others.includes('passkey') && (
+                    <Button type="button" variant="outline" className="w-full" disabled={loading} onClick={() => goForward('passkey')}>
+                      <Fingerprint aria-hidden /> Use a passkey
+                    </Button>
+                  )}
+                  {others.includes('password') && (
+                    <Button type="button" variant="outline" className="w-full" disabled={loading} onClick={() => goForward('password')}>
+                      <Lock aria-hidden /> Use my password
+                    </Button>
+                  )}
+                  {others.includes('email_otp') && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full"
+                      disabled={loading}
+                      onClick={async () => {
+                        setLoading(true)
+                        setError('')
+                        try {
+                          await doSendOtp(identifier.trim(), true)
+                          goForward('otp')
+                        } catch (err) {
+                          fail(err)
+                        } finally {
+                          setLoading(false)
+                        }
+                      }}
+                    >
+                      <Mail aria-hidden /> Email me a code
+                    </Button>
+                  )}
+                  <FormError error={error} />
+                </div>
+              </div>
+            )
+          })()}
+
+          {/* ── STEP S: SSO ── */}
+          {step === 'sso' && (
+            <div className={animClass}>
+              <BackButton onClick={() => goBack('identify')} />
+              <StepHeader title="Sign in with SSO">Enter your organization's identifier</StepHeader>
+
+              <form onSubmit={handleSso} className="flex flex-col gap-5">
+                <SoftField label="Organization identifier" htmlFor="sso-slug">
+                  <Input
+                    id="sso-slug"
+                    name="sso-slug"
+                    type="text"
+                    placeholder="Organization slug (e.g. acme-corp)"
+                    value={ssoSlug}
+                    onChange={(e) => setSsoSlug(e.target.value)}
+                    autoComplete="organization"
+                    autoFocus
+                  />
+                </SoftField>
+
+                <FormError error={error} />
+
+                <SubmitButton>Continue with SSO</SubmitButton>
+              </form>
+
+              <p className="m-0 mt-4 text-center text-[13px] text-[var(--soft-muted)]">
+                Don't know your org slug? Contact your IT administrator.
+              </p>
+            </div>
+          )}
+
+          {/* ── STEP L: LDAP ── */}
+          {step === 'ldap' && (
+            <div className={animClass}>
+              <BackButton onClick={() => { goBack('identify'); setLdapPassword('') }} />
+              <StepHeader title="Corporate Directory">Sign in with your corporate credentials</StepHeader>
+
+              <form onSubmit={handleLdap} className="flex flex-col gap-4">
+                <SoftField label="Username" htmlFor="ldap-username">
+                  <Input
+                    id="ldap-username"
+                    name="ldap-username"
+                    type="text"
+                    placeholder="Email or username"
+                    value={ldapLogin}
+                    onChange={(e) => setLdapLogin(e.target.value)}
+                    autoComplete="username"
+                    autoFocus
+                  />
+                </SoftField>
+
+                <PasswordField
+                  label="Password"
+                  name="ldap-password"
+                  value={ldapPassword}
+                  onChange={setLdapPassword}
+                  placeholder="Password"
+                  autoComplete="current-password"
+                />
+
+                <FormError error={error} />
+
+                <SubmitButton pending={loading} busy="Signing in...">Sign in</SubmitButton>
+              </form>
+            </div>
+          )}
+
+    </SignInFrame>
+  )
+}

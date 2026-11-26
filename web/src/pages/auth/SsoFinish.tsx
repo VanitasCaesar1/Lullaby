@@ -1,0 +1,233 @@
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
+import { Building2 } from 'lucide-react'
+import { SignInFrame } from '@/components/auth/SignInFrame'
+import { StatusCard, StatusLink } from '@/components/StatusCard'
+import { Checkbox } from '@/components/shadcn/checkbox'
+import { Notice } from '@/components/soft/soft-kit'
+import { FormError, IconBadge, StepHeader, SubmitButton, TextLink } from '@/pages/auth/signin-parts'
+import { startWebSession } from '@/lib/api'
+import {
+  acceptTerms, codeOf, consumeSsoHandoff, fetchRequiredTerms, friendlyError, type PendingTerms, type SsoHandoff,
+} from '@/lib/api-helpers'
+import {
+  completeOAuthFlow, endSsoFlow, followOAuthResult, readSsoFlow, type SsoFlow,
+} from '@/lib/oauth'
+import { postSignInPath, safeReturnTo, signInPath, ssoRestartPath } from '@/lib/returnTo'
+import { parseSsoHash, ssoErrorText } from '@/lib/ssoErrors'
+
+/**
+ * `/sign-in/sso`: where an organization sign-in comes back to (enterprise SSO design §A.1). The fragment says what
+ * happened: `#h=` a finished sign-in to pick up, `#e=` a refusal with a public code, and `#p=` (which belongs on the
+ * confirm page) is passed on. The secret never leaves the fragment and the address bar: it is scrubbed as soon as
+ * it is read, and it is spent on one call that the server answers once.
+ *
+ * Finishing: the page sends `use: "auto"` and the `flow_id` of the OAuth request this tab parked before it left for
+ * the IdP (`readSsoFlow`), and the server chooses on the handoff it spends (design Phase B, B0a):
+ * - an access token and no refresh token: this tab's own sign-in, and the app's request is completed with it;
+ *   another tab's sign-in answers `409 handoff_other_tab` and never finishes this one;
+ * - a refresh-token pair: a web session. A sign-in the person started here finishes at once; one that started at
+ *   the organization's portal waits for a click, and says when it would replace another account.
+ */
+
+type View =
+  | { kind: 'working' }
+  | { kind: 'error'; title: string; message: string; flow: SsoFlow | null }
+  | { kind: 'continue'; handoff: SsoHandoff; flow: SsoFlow | null }
+  | { kind: 'terms'; terms: PendingTerms; token: string; flow: SsoFlow & { oauth: NonNullable<SsoFlow['oauth']> } }
+
+const ANOTHER_TAB: Pick<Extract<View, { kind: 'error' }>, 'title' | 'message'> = {
+  title: 'Sign-in finished in another tab',
+  message: 'This sign-in belongs to another tab or window. Go back to it, or sign in again here.',
+}
+
+function failed(code: string, flow: SsoFlow | null): View {
+  return { kind: 'error', title: 'Single sign-on did not finish', message: ssoErrorText(code), flow }
+}
+
+/** Open the signed-in account pages: the page the sign-in was for, else the usual place. A full load. */
+function openAccount(flow: SsoFlow | null): void {
+  endSsoFlow()
+  window.location.replace(safeReturnTo(flow?.returnTo) ?? postSignInPath())
+}
+
+export function SsoFinish() {
+  const navigate = useNavigate()
+  const [view, setView] = useState<View>({ kind: 'working' })
+  const [termsAccepted, setTermsAccepted] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const started = useRef(false)
+
+  useEffect(() => {
+    // Run once: a second run (the dev double mount) would find the fragment gone and the handoff spent.
+    if (started.current) return
+    started.current = true
+    const hash = parseSsoHash(window.location.hash)
+    // Out of the address bar and the history entry at once.
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`)
+    const flow = readSsoFlow()
+
+    if (hash.kind === 'error') {
+      endSsoFlow()
+      setView(failed(hash.code, flow))
+      return
+    }
+    if (hash.kind === 'proof') {
+      navigate(`/sign-in/sso-confirm#p=${hash.secret}`, { replace: true })
+      return
+    }
+    if (hash.kind === 'none') {
+      setView(failed('invalid_handoff', flow))
+      return
+    }
+    void pickUp(hash.secret, flow)
+  }, [navigate])
+
+  async function pickUp(secret: string, flow: SsoFlow | null) {
+    // The server chooses from the row it spends (it alone knows who started the sign-in): an access token only when
+    // it is the one this tab's parked OAuth request started, else the pair for a web session.
+    let handoff: SsoHandoff
+    try {
+      handoff = await consumeSsoHandoff(secret, 'auto', flow?.oauth ? flow.flowId : undefined)
+    } catch (err) {
+      endSsoFlow()
+      const code = codeOf(err)
+      if (code === 'handoff_other_tab') {
+        setView({ kind: 'error', ...ANOTHER_TAB, flow })
+        return
+      }
+      setView(failed(/^[a-z_]{1,64}$/.test(code) ? code : 'sso_failed', flow))
+      return
+    }
+
+    if (!handoff.refresh_token) {
+      if (!flow?.oauth || handoff.initiated !== 'sp' || handoff.flow_id !== flow.flowId) {
+        endSsoFlow()
+        setView({ kind: 'error', ...ANOTHER_TAB, flow })
+        return
+      }
+      await finishApp(handoff.access_token, { ...flow, oauth: flow.oauth })
+      return
+    }
+
+    // A sign-in this tab did not start, for a request this tab knows nothing about.
+    if (handoff.flow_id && flow && handoff.flow_id !== flow.flowId) {
+      endSsoFlow()
+      setView({ kind: 'error', ...ANOTHER_TAB, flow })
+      return
+    }
+    if (handoff.initiated === 'idp') {
+      setView({ kind: 'continue', handoff, flow })
+      return
+    }
+    await finishWeb(handoff, flow)
+  }
+
+  async function finishWeb(handoff: SsoHandoff, flow: SsoFlow | null) {
+    try {
+      await startWebSession(handoff.access_token, handoff.refresh_token || '')
+      openAccount(flow)
+    } catch (err) {
+      endSsoFlow()
+      setView({ kind: 'error', title: 'Single sign-on did not finish', message: friendlyError(err), flow })
+    }
+  }
+
+  async function finishApp(accessToken: string, flow: SsoFlow & { oauth: NonNullable<SsoFlow['oauth']> }) {
+    const terms = await fetchRequiredTerms(accessToken, flow.oauth.clientId)
+    if (terms) {
+      setView({ kind: 'terms', terms, token: accessToken, flow })
+      return
+    }
+    await completeApp(accessToken, flow)
+  }
+
+  async function completeApp(accessToken: string, flow: SsoFlow & { oauth: NonNullable<SsoFlow['oauth']> }) {
+    try {
+      const redirectUrl = await completeOAuthFlow(accessToken, flow.oauth)
+      endSsoFlow()
+      // As UniversalLogin does: consent is opened in the app with the token held in memory, every other outcome
+      // is the app's redirect URI.
+      followOAuthResult(redirectUrl, accessToken, navigate)
+    } catch (err) {
+      endSsoFlow()
+      setView({ kind: 'error', title: 'Single sign-on did not finish', message: friendlyError(err), flow })
+    }
+  }
+
+  if (view.kind === 'working') return <StatusCard status="loading" title="Finishing single sign-on..." />
+
+  if (view.kind === 'error') {
+    return (
+      <StatusCard
+        status="error"
+        title={view.title}
+        message={view.message}
+        action={<StatusLink href={ssoRestartPath(view.flow)}>Sign in</StatusLink>}
+      />
+    )
+  }
+
+  if (view.kind === 'terms') {
+    const { terms, token, flow } = view
+    const accept = async (e: React.FormEvent) => {
+      e.preventDefault()
+      if (!termsAccepted) { setError('Tick the box to continue'); return }
+      setPending(true)
+      setError('')
+      try {
+        await acceptTerms(token)
+        await completeApp(token, flow)
+      } catch (err) {
+        setError(friendlyError(err))
+        setPending(false)
+      }
+    }
+    return (
+      <SignInFrame>
+        <StepHeader title="Before you continue">
+          The app needs you to accept the Treato terms of service and privacy policy.
+        </StepHeader>
+        <form onSubmit={accept} className="flex flex-col gap-5">
+          <TextLink href={terms.body_url} external className="block">
+            {terms.title ?? 'Terms of service and privacy policy'}
+          </TextLink>
+          <label className="flex cursor-pointer items-start gap-3 text-[15px] leading-5 text-[var(--soft-ink)]">
+            <Checkbox checked={termsAccepted} onCheckedChange={(v) => setTermsAccepted(v === true)} className="mt-px size-5 rounded-md" />
+            <span>I have read and accept them</span>
+          </label>
+          <FormError error={error} />
+          <SubmitButton pending={pending} busy="Continuing...">Continue</SubmitButton>
+        </form>
+      </SignInFrame>
+    )
+  }
+
+  // The organization's portal started this sign-in: nothing happens until the person says so.
+  const { handoff, flow } = view
+  const go = async () => {
+    setPending(true)
+    await finishWeb(handoff, flow)
+  }
+  return (
+    <SignInFrame>
+      <IconBadge><Building2 aria-hidden /></IconBadge>
+      <StepHeader title="Continue to Treato?">
+        Continue as <strong className="font-semibold text-[var(--soft-ink)]">{handoff.account.email_masked}</strong>
+        {' '}from {handoff.account.org_name}.
+      </StepHeader>
+      <div className="flex flex-col gap-5">
+        {handoff.replaces_other_account && (
+          <Notice tone="warning">
+            This browser is signed in to a different Treato account. Continuing signs that account out.
+          </Notice>
+        )}
+        <SubmitButton type="button" pending={pending} busy="Continuing..." onClick={go}>Continue</SubmitButton>
+        <p className="m-0 text-center">
+          <TextLink href={signInPath()}>Not you? Sign in another way</TextLink>
+        </p>
+      </div>
+    </SignInFrame>
+  )
+}

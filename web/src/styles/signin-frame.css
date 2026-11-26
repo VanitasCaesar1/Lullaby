@@ -1,0 +1,355 @@
+/*
+ * The hosted sign-in frame (components/auth/SignInFrame.tsx), after treato-clinic's approved sign-in
+ * (founder, 28 Oct 2026): the home page's grained sky, one raised card with a pixel clinic across its top,
+ * Maya on its edge, India in dots behind it, and, for clinic apps from 880px, the clinic's day beside it.
+ *
+ * Colours are the website tokens only. `.website-light` (generated into website-tokens.css) pins the light
+ * values on the frame, so the page is light whatever the theme; the sky, shadows and tints below are
+ * `color-mix` of those tokens, never a hex. (Maya's own palette is in components/maya/maya.css: the mascot's art.)
+ * The form inside takes treato-website's /login look: a 56px field shell, pill buttons, soft tiles.
+ */
+
+.sf {
+  --sf-ink: var(--text-primary);
+  --sf-ink-2: var(--text-secondary);
+  --sf-muted: var(--text-tertiary);
+  --sf-line: var(--line-subtle);
+  --sf-blue: var(--primary-fill);
+  --sf-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --sf-shade: var(--text-primary);
+  --sf-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
+  position: relative;
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  overflow: clip;
+  background:
+    var(--sf-noise),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--primary-fill) 28%, var(--surface-raised)) 0%,
+      color-mix(in srgb, var(--primary-fill) 17%, var(--surface-raised)) 30%,
+      color-mix(in srgb, var(--primary-fill) 7%, var(--surface-raised)) 62%,
+      var(--surface-canvas) 100%
+    );
+  color: var(--sf-ink);
+  font-family: var(--font-sans);
+}
+/* Soft clouds across the top of the sky. */
+.sf::before {
+  position: absolute;
+  inset: 0 0 45%;
+  z-index: 0;
+  background:
+    radial-gradient(24% 18% at 14% 26%, var(--surface-raised), transparent 70%),
+    radial-gradient(30% 20% at 36% 12%, color-mix(in srgb, var(--surface-raised) 90%, transparent), transparent 70%),
+    radial-gradient(26% 18% at 76% 22%, var(--surface-raised), transparent 70%),
+    radial-gradient(22% 16% at 92% 10%, color-mix(in srgb, var(--surface-raised) 85%, transparent), transparent 70%);
+  content: '';
+  pointer-events: none;
+}
+
+/* ── The bar ─────────────────────────────────────────────────────── */
+.sf__bar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  width: min(100% - 2rem, 1180px);
+  height: 4rem;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0.75rem auto 0;
+  padding: 0 1.25rem;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--surface-raised) 82%, transparent);
+  box-shadow:
+    inset 0 0 0 1px var(--sf-line),
+    0 10px 30px -18px color-mix(in srgb, var(--sf-shade) 35%, transparent);
+  backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+}
+.sf__help {
+  border-radius: 999px;
+  color: var(--sf-ink-2);
+  font-size: 0.92rem;
+  font-weight: 600;
+  outline: none;
+}
+.sf__help:hover { color: var(--sf-ink); }
+.sf__help:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-fill) 40%, transparent); }
+
+/* ── The stage ───────────────────────────────────────────────────── */
+.sf__main {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+}
+.sf__side { position: relative; display: flex; width: 100%; justify-content: center; }
+.sf__wrap {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 27.5rem);
+  margin-top: 3.25rem;
+  animation: sf-rise 700ms var(--sf-ease) both;
+}
+.sf__wrap--wide { width: min(100%, 30rem); }
+@keyframes sf-rise { from { opacity: 0; transform: translateY(14px); filter: blur(6px); } }
+
+/* Maya sits on the card's top edge; her line is a bubble beside her. */
+.sf__maya {
+  position: absolute;
+  bottom: calc(100% - 2.4rem);
+  left: 1.1rem;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+.sf__maya .maya { filter: drop-shadow(0 12px 16px color-mix(in srgb, var(--maya) 30%, transparent)); }
+.sf__say {
+  max-width: 15.5rem;
+  margin: 0.35rem 0 0;
+  padding: 0.55rem 0.85rem;
+  border-radius: 16px 16px 16px 5px;
+  background: var(--surface-raised);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--sf-shade) 8%, transparent),
+    0 14px 28px -14px color-mix(in srgb, var(--sf-shade) 35%, transparent),
+    inset 0 0 0 1px var(--sf-line);
+  color: var(--sf-ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.35;
+  animation: sf-bubble 380ms var(--sf-ease) both;
+}
+@keyframes sf-bubble { from { opacity: 0; transform: translate(-6px, 4px) scale(0.96); } }
+
+/* The card. */
+.sf__card {
+  position: relative;
+  overflow: hidden;
+  padding: 0 2rem 2rem;
+  border-radius: 28px;
+  background: var(--surface-raised);
+  color: var(--sf-ink);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--sf-shade) 6%, transparent),
+    0 30px 60px -28px color-mix(in srgb, var(--sf-shade) 42%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--sf-shade) 6%, transparent);
+}
+.sf__scene {
+  position: relative;
+  margin: 0 -2rem 1.75rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--sf-shade) 6%, transparent);
+  background: color-mix(in srgb, var(--primary-fill) 10%, var(--surface-raised));
+}
+.sf__pixel { display: block; width: 100%; height: auto; aspect-ratio: 300 / 80; }
+@media (max-width: 640px) {
+  .sf__card { padding: 0 1.25rem 1.5rem; }
+  .sf__scene { margin-inline: -1.25rem; }
+}
+
+/* ── India in dots, behind everything ────────────────────────────── */
+.sf__india { position: absolute; inset: -30vh -40vw; z-index: -1; display: grid; place-items: center; pointer-events: none; }
+.sf__india-map {
+  height: min(112vh, 1080px);
+  max-width: none;
+  translate: 9% 2%;
+  -webkit-mask-image: radial-gradient(closest-side, black 72%, transparent);
+  mask-image: radial-gradient(closest-side, black 72%, transparent);
+}
+.sf__india-map > img { opacity: 0.42; }
+.sf .india__city { font-size: 12px; font-weight: 650; transition: opacity 250ms var(--sf-ease); }
+.sf .india__city.is-under { opacity: 0; }
+.sf .india__dot {
+  position: relative;
+  width: 0.55rem;
+  height: 0.55rem;
+  border: 1.5px solid var(--primary-fill);
+  border-radius: 999px;
+  background: var(--surface-raised);
+}
+.sf .india__dot::after {
+  position: absolute;
+  inset: -1.5px;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--primary-fill) 45%, transparent);
+  content: '';
+  animation: sf-city 3.6s var(--sf-ease) infinite;
+  animation-delay: calc(var(--i) * 600ms);
+}
+@keyframes sf-city { 0% { transform: scale(1); opacity: 0.9; } 70%, 100% { transform: scale(3.2); opacity: 0; } }
+.sf .india__name {
+  padding: 0.1rem 0.45rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface-raised) 82%, transparent);
+  box-shadow: 0 2px 6px -3px color-mix(in srgb, var(--sf-shade) 25%, transparent);
+  color: var(--sf-ink-2);
+}
+@media (max-width: 640px) {
+  .sf__india-map { height: 88vh; translate: 4% -4%; }
+  .sf__india-map > img { opacity: 0.24; }
+  .sf .india__city { display: none; }
+}
+
+/* ── Foot ────────────────────────────────────────────────────────── */
+.sf__foot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding: 0.9rem 1.5rem 1.1rem;
+  color: var(--sf-muted);
+  font-size: 0.8125rem;
+}
+.sf__foot a { border-radius: 999px; outline: none; }
+.sf__foot a:hover { color: var(--sf-ink); }
+.sf__foot a:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-fill) 40%, transparent); }
+
+/* ── Clinic apps: the clinic's day beside the card (from 880px) ──── */
+.sf__pitch { display: none; }
+@media (min-width: 880px) {
+  .sf[data-clinic] .sf__main {
+    display: grid;
+    width: min(100%, 1180px);
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2.5rem;
+    align-items: center;
+    margin-inline: auto;
+    padding: 2rem;
+  }
+  .sf__pitch { display: grid; max-width: 32rem; gap: 1.1rem; justify-self: end; animation: sf-rise 800ms var(--sf-ease) both; }
+  .sf[data-clinic] .sf__side .sf__wrap { width: 25.5rem; }
+  .sf[data-clinic] .sf__side .sf__wrap--wide { width: 28rem; }
+}
+@media (min-width: 880px) and (max-width: 1099px) {
+  .sf__title { font-size: 2.4rem; }
+  .sf__stack { height: 17rem; }
+  .sf__note { height: 3.9rem; }
+}
+@media (min-width: 1100px) {
+  .sf[data-clinic] .sf__main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3.5rem; padding: 2rem 2.5rem; }
+  .sf[data-clinic] .sf__side .sf__wrap { width: min(100%, 27.5rem); }
+  .sf[data-clinic] .sf__side .sf__wrap--wide { width: min(100%, 30rem); }
+}
+.sf__title {
+  margin: 0;
+  color: var(--sf-ink);
+  font-size: clamp(2.6rem, 3.8vw, 3.6rem);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+.sf__em { color: var(--primary-text); }
+
+/* The clinic's day as notifications: frosted cards stacking newest first, older ones settling back. */
+.sf__feed { display: grid; gap: 0.75rem; margin-top: 0.4rem; }
+.sf__feed-head { display: flex; align-items: center; gap: 0.5rem; margin: 0; color: var(--sf-ink-2); font-size: 0.86rem; font-weight: 650; letter-spacing: 0.01em; }
+.sf__live { display: inline-block; width: 7px; height: 7px; border-radius: 999px; background: var(--c-positive); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-positive) 18%, transparent); }
+.sf__stack {
+  --note-h: 4.35rem;
+  --note-gap: 0.6rem;
+  position: relative;
+  height: 19.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  -webkit-mask-image: linear-gradient(180deg, black 72%, transparent);
+  mask-image: linear-gradient(180deg, black 72%, transparent);
+}
+.sf__note {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: calc(5 - var(--i));
+  display: flex;
+  height: var(--note-h);
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0 1rem 0 0.9rem;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--surface-raised) 78%, transparent);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--sf-shade) 6%, transparent),
+    0 16px 32px -20px color-mix(in srgb, var(--sf-shade) 45%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--surface-raised) 70%, transparent);
+  backdrop-filter: blur(14px) saturate(1.5);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  transform-origin: 50% 0;
+  transform: translateY(calc(var(--i) * (var(--note-h) + var(--note-gap)))) scale(calc(1 - var(--i) * 0.025));
+  opacity: calc(1 - var(--i) * 0.2);
+  transition: transform 600ms var(--sf-ease), opacity 600ms var(--sf-ease);
+  animation: sf-note-in 600ms var(--sf-ease) both;
+}
+.sf__note[data-leaving] { opacity: 0; }
+@keyframes sf-note-in { from { opacity: 0; transform: translateY(-18px) scale(0.94); } }
+.sf__gloss {
+  --tone: var(--primary-fill);
+  display: inline-grid;
+  width: 2.4rem;
+  height: 2.4rem;
+  flex: none;
+  place-items: center;
+  border-radius: 12px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tone) 78%, var(--surface-raised)), var(--tone));
+  color: var(--on-primary);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--surface-raised) 35%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--sf-shade) 12%, transparent);
+}
+.sf__gloss svg { width: 1.1rem; height: 1.1rem; }
+.sf__gloss--teal { --tone: var(--c-data-secondary); }
+.sf__gloss--green { --tone: var(--c-positive); }
+.sf__gloss--orange { --tone: var(--maya); }
+.sf__note-text { display: grid; min-width: 0; flex: 1; }
+.sf__note-text b { overflow: hidden; color: var(--sf-ink); font-size: 0.95rem; font-weight: 650; white-space: nowrap; text-overflow: ellipsis; }
+.sf__note-text span { overflow: hidden; color: var(--sf-muted); font-size: 0.84rem; white-space: nowrap; text-overflow: ellipsis; }
+.sf__note time { align-self: flex-start; margin-top: 0.85rem; color: var(--sf-muted); font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sf__wrap, .sf__say, .sf__pitch, .sf__note, .sf .india__dot::after { animation: none; }
+  .sf__note { transition: none; }
+}
+
+/* ── The form inside the card: treato-website's /login look ──────────
+   A 56px field shell, pill buttons, soft tiles. Unlayered on purpose: it wins over the shadcn utilities for
+   the parts inside this card only, so the console's controls keep their own size. */
+.sf__card [data-slot='input'],
+.sf__card [data-slot='input-group'] {
+  height: 3.5rem;
+  border: 1px solid var(--line-default);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  padding-inline: 1rem;
+  transition: border-color 200ms var(--sf-ease), box-shadow 200ms var(--sf-ease);
+}
+.sf__card [data-slot='input-group'] { padding-inline: 1rem 0; }
+.sf__card [data-slot='input-group-control'] { padding-inline: 0.25rem 1rem; font-size: 1rem; font-weight: 500; }
+.sf__card [data-slot='input']:focus-visible,
+.sf__card [data-slot='input-group']:has([data-slot='input-group-control']:focus-visible) {
+  border-color: var(--primary-fill);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary-fill) 14%, transparent);
+}
+.sf__card [data-slot='input-group-addon'] { padding: 0; color: var(--sf-ink); font-size: 1rem; font-weight: 600; gap: 0.5rem; }
+.sf__card [data-slot='input-group-addon'] span { color: var(--sf-ink); font-size: 1rem; font-weight: 600; }
+.sf__card [data-slot='input'][aria-invalid='true'],
+.sf__card [data-slot='input-group']:has([aria-invalid='true']) {
+  border-color: var(--c-error);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c-error) 10%, transparent);
+}
+/* Full-width buttons in the card are the website's pills: 48px. The primary stays the one action. */
+.sf__card [data-slot='button'].w-full { height: var(--control-large); font-size: 0.95rem; }
+/* The other ways in (SSO, directory): the website's soft tile, not an outline. */
+.sf__card [data-slot='button'][data-variant='outline'] {
+  background: var(--soft-tray);
+  box-shadow: none;
+  color: var(--sf-ink);
+}
+.sf__card [data-slot='button'][data-variant='outline']:hover { background: var(--soft-recessed); }
+.sf__card [data-slot='button'][data-variant='outline'] svg { color: var(--sf-ink-2); }
+.sf__card ::placeholder { color: var(--sf-muted); font-weight: 400; opacity: 1; }

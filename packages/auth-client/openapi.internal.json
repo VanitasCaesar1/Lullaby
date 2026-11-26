@@ -1,0 +1,345 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Treato ID internal",
+    "description": "Routes for first-party services (the backend), behind a service token.",
+    "license": {
+      "name": "Proprietary"
+    },
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/internal/api-keys/verify": {
+      "post": {
+        "tags": [
+          "Internal"
+        ],
+        "summary": "POST /internal/api-keys/verify: is this organization API key good?",
+        "operationId": "verify_api_key",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "`valid: true` with the key's facts, or `valid: false`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorCoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/EmptyRefusal"
+          },
+          "403": {
+            "$ref": "#/components/responses/EmptyRefusal"
+          },
+          "429": {
+            "$ref": "#/components/responses/EmptyRefusal"
+          },
+          "503": {
+            "description": "Unavailable (never `valid: false`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorCoded"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/internal/events": {
+      "get": {
+        "tags": [
+          "Internal"
+        ],
+        "summary": "GET /internal/events: every hook event, optionally one organization (the backend's feed).",
+        "operationId": "internal_events",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "description": "A `next_cursor` from an earlier page. Not with `range_start`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "range_start",
+            "in": "query",
+            "description": "RFC 3339 time to start from. Not with `after`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "events",
+            "in": "query",
+            "description": "Comma list of event names.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 to 100, default 50.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "organization_id",
+            "in": "query",
+            "description": "Only on the internal feed; the developer feed is always its credential's organization.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorCoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/EmptyRefusal"
+          },
+          "403": {
+            "$ref": "#/components/responses/EmptyRefusal"
+          },
+          "410": {
+            "description": "The cursor is older than the audit log is kept (`cursor_expired`, with `oldest_available`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorCoded"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/EmptyRefusal"
+          },
+          "503": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorCoded"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApiErrorCoded": {
+        "type": "object",
+        "description": "`{\"error\": \"<code>\", \"message\": \"<text>\"}`, with more fields on some routes (a count, a\nretry time): `ApiError::coded`. Clients branch on `error`.",
+        "required": [
+          "error",
+          "message"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Stable machine-readable code."
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {
+          "description": "Further fields of some codes."
+        }
+      },
+      "FeedItem": {
+        "type": "object",
+        "description": "One event of the feed: the body a webhook gets, in a wrapper.",
+        "required": [
+          "id",
+          "event",
+          "created_at",
+          "data"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "description": "RFC 3339."
+          },
+          "data": {
+            "description": "The webhook payload without personal data."
+          },
+          "event": {
+            "type": "string",
+            "description": "The webhook event name, such as `organization.created`."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "FeedPage": {
+        "type": "object",
+        "description": "A page of the feed, oldest first.",
+        "required": [
+          "object",
+          "data",
+          "has_more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedItem"
+            }
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Send as `after` for the next page; absent when the feed is empty."
+          },
+          "object": {
+            "type": "string",
+            "description": "Always `list`."
+          }
+        }
+      },
+      "VerifyRequest": {
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The whole key, as the organization holds it (`tsk_<live|dev>_<id>.<secret>`)."
+          }
+        },
+        "additionalProperties": false
+      },
+      "VerifyResponse": {
+        "type": "object",
+        "description": "The answer: `valid: false` alone for every refusal, the key's facts when it is good.",
+        "required": [
+          "valid"
+        ],
+        "properties": {
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "key_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "organization_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "scopes": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "valid": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "responses": {
+      "EmptyRefusal": {
+        "description": "Refused with no body (status line only)"
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "An access token from a sign-in route or `POST /token`."
+      }
+    }
+  }
+}

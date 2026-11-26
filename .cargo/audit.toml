@@ -1,0 +1,23 @@
+# cargo-audit configuration (read by the CI audit job).
+[advisories]
+ignore = [
+    # RUSTSEC-2023-0071: `rsa` Marvin timing side channel. No fixed release
+    # exists. We use `rsa` only to sign RS256 access tokens with a local key;
+    # the attack needs an oracle that decrypts attacker-chosen ciphertexts,
+    # which this service never does. Revisit when rsa 0.10 ships.
+    "RUSTSEC-2023-0071",
+    # RUSTSEC-2026-0381: webpki-roots 0.26 bundles distrusted emSign
+    # intermediates. The 0.26 line is pinned by sqlx-core 0.8 (tls-rustls)
+    # and only ever verifies our own Postgres server, which we connect to
+    # with sslmode=prefer on a private network; those roots are never used
+    # to validate a third-party certificate. Our HTTP clients use
+    # webpki-roots 1.0.10, which is fixed. Drop when sqlx moves to 1.x.
+    "RUSTSEC-2026-0381",
+    # RUSTSEC-2026-0387: crypto-bigint 0.5 timing variability in operations
+    # meant to be constant time. Fixed in 0.7.6, which needs elliptic-curve
+    # 0.14; our only path is openidconnect 4 -> p256/p384 0.13. We use those
+    # curves solely to verify ECDSA signatures on upstream ID tokens with the
+    # provider's public key; no private scalar is ever handled, so timing
+    # leaks expose nothing secret. Drop when openidconnect moves to p256 0.14.
+    "RUSTSEC-2026-0387",
+]

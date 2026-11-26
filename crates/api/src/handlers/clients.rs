@@ -1,0 +1,534 @@
+use axum::{
+    extract::{Path, State},
+    http::StatusCode,
+    Extension, Json,
+};
+use serde::{Deserialize, Serialize};
+use treato_auth_core::JwtService;
+use treato_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
+use treato_common::{ClientType, OAuthClient};
+use uuid::Uuid;
+
+use crate::AppState;
+
+use super::register::ErrorResponse;
+
+#[derive(Debug, Deserialize)]
+pub struct CreateClientRequest {
+    pub client_id: String,
+    pub name: String,
+    pub redirect_uris: Vec<String>,
+    pub scopes: Vec<String>,
+    pub client_type: Option<String>,
+    pub logo_url: Option<String>,
+    pub description: Option<String>,
+    pub privacy_policy_url: Option<String>,
+    pub terms_url: Option<String>,
+    pub first_party: Option<bool>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct CreateClientResponse {
+    pub client_id: String,
+    pub client_secret: Option<String>,
+    pub name: String,
+    pub redirect_uris: Vec<String>,
+    pub scopes: Vec<String>,
+    pub client_type: String,
+    pub logo_url: Option<String>,
+    pub description: Option<String>,
+    pub privacy_policy_url: Option<String>,
+    pub terms_url: Option<String>,
+    pub first_party: bool,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ClientInfo {
+    pub client_id: String,
+    pub name: String,
+    pub redirect_uris: Vec<String>,
+    pub scopes: Vec<String>,
+    pub client_type: String,
+    pub created_at: String,
+    pub logo_url: Option<String>,
+    pub description: Option<String>,
+    pub privacy_policy_url: Option<String>,
+    pub terms_url: Option<String>,
+    pub first_party: bool,
+}
+
+/// POST /clients - Register a new OAuth client
+pub async fn create_client(
+    State(state): State<AppState>,
+    Extension(admin_id): Extension<Uuid>,
+    headers: axum::http::HeaderMap,
+    step_up: super::console_guard::StepUp,
+    Json(req): Json<CreateClientRequest>,
+) -> Result<Json<CreateClientResponse>, (StatusCode, Json<ErrorResponse>)> {
+    // A first-party client skips consent and may sign people in directly: creating one needs a
+    // proof. Spent first, so a refused caller learns nothing about which ids exist.
+    if req.first_party == Some(true) {
+        step_up
+            .require(&state, super::console_guard::ConsolePurpose::ClientChange)
+            .await
+            .map_err(super::sign_in_experience::plain_error)?;
+    }
+    // `m2m_` ids and `treato-api` belong to organizations' machine apps and their tokens.
+    if treato_common::oauth::is_reserved_client_id(&req.client_id) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(ErrorResponse {
+                error: "That client id is reserved".to_string(),
+            }),
+        ));
+    }
+    // Check if client already exists
+    if state
+        .storage
+        .clients()
+        .get(&req.client_id)
+        .await
+        .ok()
+        .flatten()
+        .is_some()
+    {
+        return Err((
+            StatusCode::CONFLICT,
+            Json(ErrorResponse {
+                error: "Client ID already exists".to_string(),
+            }),
+        ));
+    }
+
+    let client_type = match req.client_type.as_deref() {
+        Some("confidential") => ClientType::Confidential,
+        _ => ClientType::Public,
+    };
+
+    let mut client = OAuthClient::new(
+        req.client_id.clone(),
+        req.name.clone(),
+        req.redirect_uris.clone(),
+        req.scopes.clone(),
+    );
+    client.logo_url = req.logo_url.clone();
+    client.description = req.description.clone();
+    client.privacy_policy_url = req.privacy_policy_url.clone();
+    client.terms_url = req.terms_url.clone();
+    client.first_party = req.first_party.unwrap_or(false);
+
+    // Generate secret for confidential clients
+    let client_secret = if client_type == ClientType::Confidential {
+        let secret = state.jwt_service.create_refresh_token(); // Reuse random token generation
+        let secret_hash = JwtService::hash_refresh_token(&secret);
+        client = client.with_secret(secret_hash);
+        Some(secret)
+    } else {
+        None
+    };
+
+    state.storage.clients().upsert(&client).await.map_err(|e| {
+        tracing::error!("Failed to create client: {}", e);
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: "Failed to create client".to_string(),
+            }),
+        )
+    })?;
+
+    state.jwt_service.add_expected_audience(&client.id);
+    tracing::info!(client_id = %req.client_id, "OAuth client created");
+
+    // Audit: OAuth client created, by the admin who made the call
+    super::console_audit::record(
+        &state,
+        super::console_audit::admin_event(
+            admin_id,
+            &headers,
+            treato_common::AuditAction::OAuthClientCreated,
+        )
+        .target(AuditTarget::new("application", &req.client_id))
+        .details(&format!("client_id={}, name={}", req.client_id, req.name)),
+    )
+    .await;
+
+    Ok(Json(CreateClientResponse {
+        client_id: client.id,
+        client_secret,
+        name: client.name,
+        redirect_uris: client.redirect_uris,
+        scopes: client.scopes,
+        client_type: match client.client_type {
+            ClientType::Public => "public".to_string(),
+            ClientType::Confidential => "confidential".to_string(),
+        },
+        logo_url: client.logo_url,
+        description: client.description,
+        privacy_policy_url: client.privacy_policy_url,
+        terms_url: client.terms_url,
+        first_party: client.first_party,
+    }))
+}
+
+/// GET /clients - List all OAuth clients
+pub async fn list_clients(
+    State(state): State<AppState>,
+) -> Result<Json<Vec<ClientInfo>>, (StatusCode, Json<ErrorResponse>)> {
+    let clients = state.storage.clients().list().await.map_err(|e| {
+        tracing::error!("Failed to list clients: {}", e);
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: "Failed to list clients".to_string(),
+            }),
+        )
+    })?;
+
+    let client_infos: Vec<ClientInfo> = clients
+        .into_iter()
+        .map(|c| ClientInfo {
+            client_id: c.id,
+            name: c.name,
+            redirect_uris: c.redirect_uris,
+            scopes: c.scopes,
+            client_type: match c.client_type {
+                ClientType::Public => "public".to_string(),
+                ClientType::Confidential => "confidential".to_string(),
+            },
+            created_at: c.created_at.to_rfc3339(),
+            logo_url: c.logo_url,
+            description: c.description,
+            privacy_policy_url: c.privacy_policy_url,
+            terms_url: c.terms_url,
+            first_party: c.first_party,
+        })
+        .collect();
+
+    Ok(Json(client_infos))
+}
+
+/// GET /clients/:client_id - Get a specific OAuth client
+pub async fn get_client(
+    State(state): State<AppState>,
+    Path(client_id): Path<String>,
+) -> Result<Json<ClientInfo>, (StatusCode, Json<ErrorResponse>)> {
+    let client = state
+        .storage
+        .clients()
+        .get(&client_id)
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to get client: {}", e);
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(ErrorResponse {
+                    error: "Failed to get client".to_string(),
+                }),
+            )
+        })?
+        .ok_or_else(|| {
+            (
+                StatusCode::NOT_FOUND,
+                Json(ErrorResponse {
+                    error: "Client not found".to_string(),
+                }),
+            )
+        })?;
+
+    Ok(Json(ClientInfo {
+        client_id: client.id,
+        name: client.name,
+        redirect_uris: client.redirect_uris,
+        scopes: client.scopes,
+        client_type: match client.client_type {
+            ClientType::Public => "public".to_string(),
+            ClientType::Confidential => "confidential".to_string(),
+        },
+        created_at: client.created_at.to_rfc3339(),
+        logo_url: client.logo_url,
+        description: client.description,
+        privacy_policy_url: client.privacy_policy_url,
+        terms_url: client.terms_url,
+        first_party: client.first_party,
+    }))
+}
+
+/// Body of `PUT /clients/:client_id`: the editable fields of `POST /clients`, without the id.
+/// `client_type` cannot change (a public client has no secret and a confidential one must keep
+/// its own); sending the stored value is fine.
+#[derive(Debug, Deserialize)]
+pub struct UpdateClientRequest {
+    pub name: String,
+    pub redirect_uris: Vec<String>,
+    pub scopes: Vec<String>,
+    pub client_type: Option<String>,
+    pub logo_url: Option<String>,
+    pub description: Option<String>,
+    pub privacy_policy_url: Option<String>,
+    pub terms_url: Option<String>,
+    pub first_party: Option<bool>,
+}
+
+fn client_error(status: StatusCode, msg: &str) -> (StatusCode, Json<ErrorResponse>) {
+    (
+        status,
+        Json(ErrorResponse {
+            error: msg.to_string(),
+        }),
+    )
+}
+
+/// A redirect URI an admin may register: non-empty, no whitespace, no fragment, no wildcard.
+fn valid_redirect_uri(uri: &str) -> bool {
+    !uri.is_empty()
+        && uri.len() <= 2048
+        && !uri.contains(char::is_whitespace)
+        && !uri.contains('#')
+        && !uri.contains('*')
+        && uri.contains(':')
+}
+
+/// An optional link field: absent or empty clears it; otherwise it must be an http(s) URL.
+fn optional_url(
+    v: &Option<String>,
+    what: &str,
+) -> Result<Option<String>, (StatusCode, Json<ErrorResponse>)> {
+    match v.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+        None => Ok(None),
+        Some(u) if u.len() <= 2048 && (u.starts_with("https://") || u.starts_with("http://")) => {
+            Ok(Some(u.to_string()))
+        }
+        Some(_) => Err(client_error(
+            StatusCode::BAD_REQUEST,
+            &format!("{what} must be an http(s) URL"),
+        )),
+    }
+}
+
+/// PUT /clients/:client_id - Replace an OAuth client's editable fields
+///
+/// Keeps the id, the secret, the creation time and the branding and token settings the console
+/// does not send. The change is audited with the acting admin.
+pub async fn update_client(
+    State(state): State<AppState>,
+    Extension(admin_id): Extension<Uuid>,
+    headers: axum::http::HeaderMap,
+    Path(client_id): Path<String>,
+    Json(req): Json<UpdateClientRequest>,
+) -> Result<Json<ClientInfo>, (StatusCode, Json<ErrorResponse>)> {
+    let mut client = state
+        .storage
+        .clients()
+        .get(&client_id)
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to get client: {}", e);
+            client_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to get client")
+        })?
+        .ok_or_else(|| client_error(StatusCode::NOT_FOUND, "Client not found"))?;
+
+    let name = req.name.trim();
+    if name.is_empty() || name.chars().count() > 200 {
+        return Err(client_error(
+            StatusCode::BAD_REQUEST,
+            "name must be 1 to 200 characters",
+        ));
+    }
+    if req.redirect_uris.len() > 50 || !req.redirect_uris.iter().all(|u| valid_redirect_uri(u)) {
+        return Err(client_error(
+            StatusCode::BAD_REQUEST,
+            "redirect_uris must be at most 50 exact URIs, without wildcards or fragments",
+        ));
+    }
+    if req.scopes.len() > 100
+        || req
+            .scopes
+            .iter()
+            .any(|s| s.is_empty() || s.contains(char::is_whitespace))
+    {
+        return Err(client_error(
+            StatusCode::BAD_REQUEST,
+            "scopes must be non-empty names without spaces",
+        ));
+    }
+    let stored_type = match client.client_type {
+        ClientType::Public => "public",
+        ClientType::Confidential => "confidential",
+    };
+    if req.client_type.as_deref().is_some_and(|t| t != stored_type) {
+        return Err(client_error(
+            StatusCode::BAD_REQUEST,
+            "client_type cannot be changed; create a new client instead",
+        ));
+    }
+    let logo_url = optional_url(&req.logo_url, "logo_url")?;
+    let privacy_policy_url = optional_url(&req.privacy_policy_url, "privacy_policy_url")?;
+    let terms_url = optional_url(&req.terms_url, "terms_url")?;
+
+    client.name = name.to_string();
+    client.redirect_uris = req.redirect_uris;
+    client.scopes = req.scopes;
+    client.logo_url = logo_url;
+    client.description = req
+        .description
+        .map(|d| d.trim().to_string())
+        .filter(|d| !d.is_empty());
+    client.privacy_policy_url = privacy_policy_url;
+    client.terms_url = terms_url;
+    if let Some(first_party) = req.first_party {
+        client.first_party = first_party;
+    }
+
+    state.storage.clients().upsert(&client).await.map_err(|e| {
+        tracing::error!("Failed to update client: {}", e);
+        client_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to update client")
+    })?;
+    tracing::info!(client_id = %client_id, admin_id = %admin_id, "OAuth client updated");
+
+    let event = AuditEvent::new(key::APPLICATION_UPDATED)
+        .actor(AuditActor::admin(admin_id))
+        .target(AuditTarget::new("application", &client_id))
+        .metadata(serde_json::json!({ "client_id": client_id }));
+    super::console_audit::record(&state, super::console_audit::with_request(event, &headers)).await;
+
+    Ok(Json(ClientInfo {
+        client_id: client.id,
+        name: client.name,
+        redirect_uris: client.redirect_uris,
+        scopes: client.scopes,
+        client_type: stored_type.to_string(),
+        created_at: client.created_at.to_rfc3339(),
+        logo_url: client.logo_url,
+        description: client.description,
+        privacy_policy_url: client.privacy_policy_url,
+        terms_url: client.terms_url,
+        first_party: client.first_party,
+    }))
+}
+
+/// DELETE /clients/:client_id - Delete an OAuth client
+pub async fn delete_client(
+    State(state): State<AppState>,
+    Extension(admin_id): Extension<Uuid>,
+    headers: axum::http::HeaderMap,
+    Path(client_id): Path<String>,
+) -> Result<StatusCode, (StatusCode, Json<ErrorResponse>)> {
+    state
+        .storage
+        .clients()
+        .delete(&client_id)
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to delete client: {}", e);
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(ErrorResponse {
+                    error: "Failed to delete client".to_string(),
+                }),
+            )
+        })?;
+
+    // Audit: OAuth client deleted, by the admin who made the call
+    super::console_audit::record(
+        &state,
+        super::console_audit::admin_event(
+            admin_id,
+            &headers,
+            treato_common::AuditAction::OAuthClientDeleted,
+        )
+        .target(AuditTarget::new("application", &client_id))
+        .details(&format!("client_id={}", client_id)),
+    )
+    .await;
+
+    Ok(StatusCode::NO_CONTENT)
+}
+/// POST /admin/clients/:client_id/rotate-secret - Rotate client secret (admin only)
+///
+/// Generates a new secret, hashes it, updates the DB, and returns the plaintext once.
+/// The old secret is immediately invalidated.
+pub async fn rotate_client_secret(
+    State(state): State<AppState>,
+    Extension(admin_id): Extension<Uuid>,
+    headers: axum::http::HeaderMap,
+    Path(client_id): Path<String>,
+) -> Result<Json<RotateSecretResponse>, (StatusCode, Json<ErrorResponse>)> {
+    // Get existing client
+    let mut client = state
+        .storage
+        .clients()
+        .get(&client_id)
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to get client: {}", e);
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(ErrorResponse {
+                    error: "Failed to get client".to_string(),
+                }),
+            )
+        })?
+        .ok_or_else(|| {
+            (
+                StatusCode::NOT_FOUND,
+                Json(ErrorResponse {
+                    error: "Client not found".to_string(),
+                }),
+            )
+        })?;
+
+    // Only confidential clients have secrets
+    if client.client_type != ClientType::Confidential {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(ErrorResponse {
+                error: "Public clients do not have secrets".to_string(),
+            }),
+        ));
+    }
+
+    // Generate new secret
+    let new_secret = state.jwt_service.create_refresh_token();
+    let new_hash = JwtService::hash_refresh_token(&new_secret);
+
+    // Update the client with new hash
+    client.secret_hash = Some(new_hash);
+    state.storage.clients().upsert(&client).await.map_err(|e| {
+        tracing::error!("Failed to rotate client secret: {}", e);
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: "Failed to rotate secret".to_string(),
+            }),
+        )
+    })?;
+
+    tracing::info!(client_id = %client_id, "Client secret rotated");
+
+    // Audit: OAuth client secret rotated
+    super::console_audit::record(
+        &state,
+        super::console_audit::admin_event(
+            admin_id,
+            &headers,
+            treato_common::AuditAction::OAuthClientSecretRotated,
+        )
+        .target(AuditTarget::new("application", &client_id))
+        .details(&format!("client_id={}", client_id)),
+    )
+    .await;
+
+    Ok(Json(RotateSecretResponse {
+        client_id,
+        client_secret: new_secret,
+        message: "Secret rotated. Copy the new secret now — it won't be shown again.".to_string(),
+    }))
+}
+
+#[derive(Debug, Serialize)]
+pub struct RotateSecretResponse {
+    pub client_id: String,
+    pub client_secret: String,
+    pub message: String,
+}

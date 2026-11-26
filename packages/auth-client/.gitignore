@@ -1,0 +1,4 @@
+node_modules/
+dist/
+# Built from openapi.json by `npm run generate` (`npm run build` and `npm test` do it first).
+src/generated/

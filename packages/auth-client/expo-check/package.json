@@ -1,0 +1,30 @@
+{
+  "name": "auth-client-expo-check",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Runs the built @treato-private-limited/auth-client (fetch, Zod, the retry core, the native adapter) under the jest-expo preset the apps test with.",
+  "scripts": {
+    "test": "jest"
+  },
+  "jest": {
+    "preset": "jest-expo",
+    "testMatch": [
+      "<rootDir>/*.test.ts"
+    ],
+    "moduleNameMapper": {
+      "^@treato-private-limited/auth-client$": "<rootDir>/../dist/index.cjs",
+      "^@treato-private-limited/auth-client/native$": "<rootDir>/../dist/native/index.cjs"
+    }
+  },
+  "devDependencies": {
+    "@react-native/jest-preset": "0.88.1",
+    "@types/jest": "30.0.0",
+    "expo": "58.0.10",
+    "jest": "30.5.2",
+    "jest-expo": "58.0.10",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "typescript": "5.9.3",
+    "zod": "4.6.7"
+  }
+}

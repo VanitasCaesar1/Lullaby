@@ -1,0 +1,61 @@
+[package]
+name = "treato-api"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+treato-common = { workspace = true }
+treato-auth-core = { workspace = true }
+treato-storage = { workspace = true }
+tokio = { workspace = true }
+axum = { workspace = true, features = ["macros", "form"] }
+tower = { workspace = true }
+tower-http = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+utoipa = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }
+thiserror = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+validator = { workspace = true }
+rand = { workspace = true }
+argon2 = { workspace = true }
+base64 = { workspace = true }
+sha2 = { workspace = true }
+hmac = "0.12" # keyed hashes of addresses, devices and identifiers (protection.rs)
+webauthn-rs = { version = "0.5", features = ["danger-allow-state-serialisation"] }
+reqwest = { version = "0.12", features = ["json"] }
+urlencoding = "2.1"
+http = "1.0"
+ammonia = { workspace = true }
+subtle = "2.6"
+ipnet = "2"
+hex = "0.4"
+dotenvy = "0.15"
+jsonwebtoken = "9"
+# Streams the admin user export (CSV) page by page; already in the lockfile through axum.
+futures-util = { version = "0.3", default-features = false }
+# SCIM 2.0 models, filter and PATCH-path parsers (phase E0: the only maintained crate with the full RFC 7644 grammar; pinned exactly because three releases landed in five weeks).
+scim_v2 = "=1.0.0"
+
+[dev-dependencies]
+# FakeProbe in test_support implements the `DomainProbe` async trait.
+async-trait = { workspace = true }
+# SAML handler tests build an IdP in-process (key, certificate, signed responses).
+samael = { workspace = true }
+openssl = { workspace = true }
+reqwest = { version = "0.12", features = ["json"] }
+uuid = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["full"] }
+# Passkey handler tests drive a full registration with a software authenticator (same crate and
+# version as treato-auth-core's tests).
+webauthn-authenticator-rs = { version = "0.5", default-features = false, features = ["softpasskey"] }
+# Organization route tests age an invitation row to test the resend cooldown.
+sqlx = { workspace = true }
+# The SAML re-authentication test inflates the redirect binding's AuthnRequest to read ForceAuthn
+# (a version already in the lockfile through samael).
+flate2 = "1"

@@ -1,0 +1,266 @@
+[server]
+host = "127.0.0.1"
+port = 3005
+
+[jwt]
+access_token_ttl_secs = 900           # 15 minutes
+refresh_token_ttl_secs = 2592000      # 30 days (web clients)
+mobile_refresh_token_ttl_secs = 7776000  # 90 days (mobile clients — no rotation)
+issuer = "http://localhost:3005"
+
+[storage]
+path = "./data"  # Legacy — ignored, kept for config compat
+database_url = ""  # Set via DATABASE_URL env var
+
+# PostgreSQL pool. Each key can be overridden by DATABASE_<KEY> in upper case,
+# e.g. DATABASE_MAX_CONNECTIONS. Keep max_connections * replicas below the
+# server's max_connections.
+[database]
+max_connections = 20       # upper bound on open connections
+min_connections = 1        # connections kept warm while idle
+acquire_timeout_secs = 5   # a query waits this long for a free connection, then fails
+idle_timeout_secs = 600    # close connections idle this long (0 = never)
+max_lifetime_secs = 1800   # recycle connections older than this (0 = never)
+
+[security]
+password_min_length = 8
+max_login_attempts = 5
+lockout_duration_secs = 900
+otp_ttl_secs = 300                # 5 minutes
+require_email_verification = false # Set true to require verified email for protected endpoints
+
+# Key persistence — keys survive restarts (critical for production)
+# On first run, keys are auto-generated and saved to these paths.
+# On subsequent runs, they're loaded from disk.
+# RS256 signing key (Wave 4): with SECRETS_MASTER_KEYS set, the `signing_keys` table is the source
+# of truth. An empty table imports RSA_PRIVATE_KEY (else the key file) under its existing kid,
+# sealed with the master key; once the table has rows an env or file key is ignored. With no key
+# anywhere, DEPLOYMENT_NAME=production refuses to start and any other deployment generates one and
+# stores it. An RSA_PRIVATE_KEY that does not decode refuses to boot on 0.0.0.0, whatever
+# TREATO_ALLOW_INSECURE says: a different key would change the kid every verifier has cached.
+# Instances learn of a change to `signing_keys` through Postgres LISTEN/NOTIFY (a direct
+# connection on DATABASE_URL, not a transaction-pooling proxy), backed by a 10-second epoch poll
+# and a rate-limited reload (one per 5 seconds) when a token names an unknown kid.
+# The console rotates (Owner role and a step-up proof): a new key is published `pending` for 30
+# minutes, then a task (every minute) makes it active and keeps the old key verifying for the
+# longest token life plus 15 minutes. Revoke wipes a key at once; on DEPLOYMENT_NAME=production it
+# answers 409 until SIGNING_KEY_REVOKE_ENABLED=1 is set (env only; read by the revoke route, never
+# at boot). Set it once backendgo drops keys that leave the JWKS.
+[keys]
+hs256_secret_path = "keys/hs256.key"
+rsa_private_key_path = "keys/rsa_private.pem"
+rsa_public_key_path = "keys/rsa_public.pem"
+
+# Secrets at rest (env only, nothing to configure here): set SECRETS_MASTER_KEYS in Dokploy to
+# "kid:base64(32 bytes),olderkid:base64(32 bytes)". The first entry encrypts new values
+# (TOTP secrets, backup codes, webhook signing secrets, SSO client secrets); every entry can
+# decrypt. To rotate: put the new key first, keep the old one listed, POST /admin/secrets/rotate,
+# check GET /admin/secrets/status shows no stragglers, then drop the old key. Generate a key with
+# `openssl rand -base64 32`. The service refuses to boot on 0.0.0.0 without it unless
+# TREATO_ALLOW_INSECURE=1.
+
+# Protection key (env only): set PROTECTION_KEY in Dokploy to 32 or more random bytes
+# (`openssl rand -hex 32`). It keys the HMAC of every address, device and identifier the
+# credential-stuffing counters hold, so a stolen cache cannot be turned back into IP addresses or
+# phone numbers. The service refuses to boot on 0.0.0.0 without it unless TREATO_ALLOW_INSECURE=1;
+# a loopback run (dev, tests) uses a random key per process. Changing it only resets the counters.
+
+# Deployment identity (env only): set DEPLOYMENT_NAME (`development` or `production`) and
+# PEER_CONSOLE_URL (an https URL: the other deployment's console) in Dokploy. The service refuses
+# to boot on 0.0.0.0 without both unless TREATO_ALLOW_INSECURE=1; the console shows the name and
+# links to the peer, and production-only rules key on DEPLOYMENT_NAME=production.
+
+# Password policy — enforced on registration and password change
+[password_policy]
+min_length = 8
+max_length = 128
+require_uppercase = true
+require_lowercase = true
+require_digit = true
+require_special = false
+password_history_count = 5        # Prevent reuse of last 5 passwords
+max_age_days = 0                  # 0 = no forced rotation (NIST 800-63B compliant)
+expiry_warning_days = 14
+reject_breached = true            # Check new passwords against Have I Been Pwned (k-anonymity)
+breach_check_mode = "enforce"     # "enforce" | "warn" | "off"; env PASSWORD_BREACH_CHECK_MODE overrides
+
+# Bot protection (Cloudflare Turnstile) is data-driven: the provider and public site key live in the
+# sign-in-experience row (admin PUT /admin/sign-in-experience, captcha.provider = "turnstile").
+# The secret key is env only: set TURNSTILE_SECRET in Dokploy. Nothing to configure here.
+
+# Conditional access — IP allowlisting and MFA enforcement
+[conditional_access]
+ip_allowlist_enabled = false      # Set true to restrict login to allowed_ips only
+allowed_ips = []                  # e.g. ["10.0.0.0/8", "203.0.113.5"]
+require_mfa_untrusted = false     # Set true to require MFA from non-trusted IPs
+trusted_ips = []                  # IPs that skip the untrusted-MFA check
+allowed_countries = []            # ISO 3166-1 alpha-2 codes, empty = all
+
+# SMS/OTP via Message Central (direct API integration)
+# Set MESSAGE_CENTRAL_CUSTOMER_ID, MESSAGE_CENTRAL_PASSWORD, MESSAGE_CENTRAL_EMAIL
+# env vars to enable. Auto-enables when credentials are present.
+[sms]
+enabled = false
+provider = "message_central"
+customer_id = ""              # Set via MESSAGE_CENTRAL_CUSTOMER_ID env var
+password = ""                 # Set via MESSAGE_CENTRAL_PASSWORD env var
+email = ""                    # Set via MESSAGE_CENTRAL_EMAIL env var
+otp_length = 6
+otp_expiry_secs = 300
+default_country_code = "91"
+
+# Email via Resend (HTTP API)
+# Set RESEND_API_KEY env var to enable. Auto-enables when key is present.
+[email]
+enabled = false
+provider = "resend"
+api_key = ""                  # Set via RESEND_API_KEY env var
+from_email = "noreply@treatoapp.com"
+from_name = "Treato ID"
+base_url = "http://localhost:3005"
+
+# CORS — controls which origins can call Treato Auth APIs
+# Empty allowed_origins = allow all (development default), but the service refuses
+# to boot on 0.0.0.0 with an empty list or "*" unless TREATO_ALLOW_INSECURE=1.
+# Set specific origins for production
+[cors]
+allowed_origins = []  # Set via CORS_ALLOWED_ORIGINS env var (comma-separated)
+max_age_secs = 3600
+
+# WebAuthn / passkeys — one relying party for web and native clients
+# rp_id is the registrable domain shared by every client, so passkeys made on the
+# web work in the iOS and Android apps. It cannot change without orphaning passkeys.
+# Env overrides: WEBAUTHN_RP_ID, WEBAUTHN_RP_NAME, WEBAUTHN_RP_ORIGINS (comma),
+# WEBAUTHN_ANDROID_APK_KEY_HASHES (comma), WEBAUTHN_ALLOW_SUBDOMAINS.
+# Legacy WEBAUTHN_RP_ORIGIN and BASE_URL still work: when WEBAUTHN_RP_ORIGINS is unset
+# the legacy value becomes the first origin.
+[webauthn]
+rp_id = "localhost"                       # production: "treatoapp.com"
+rp_name = "Treato ID"
+# First entry is the primary origin. iOS native sends https://<rp_id>, so list it.
+# Production example: ["https://treatoapp.com", "https://auth.treatoapp.com", "https://devauth.treatoapp.com"]
+origins = ["http://localhost:3005"]
+# SHA-256 fingerprints of the Android app signing certificate (keytool -list -v),
+# colon-separated hex. The service turns each into android:apk-key-hash:<base64url>.
+# Include the Play App Signing key and any upload/debug key you want to accept.
+android_apk_key_hashes = []
+# When true, https://auth.treatoapp.com also matches an origin of https://treatoapp.com.
+allow_subdomains = true
+# Reject passkey assertions made without biometric or PIN.
+require_user_verification = true
+
+# Cache — optional Dragonfly/Redis for rate limiting, temp data, session cache
+# When enabled = false, falls back to PostgreSQL temp_data table (default)
+# Set DRAGONFLY_URL (or REDIS_URL) env var in production
+[cache]
+enabled = true
+url = ""              # Set via DRAGONFLY_URL env var
+default_ttl_secs = 300
+pool_size = 10
+
+# Upstream OIDC providers (Microsoft login) — no [section]: the providers live in the
+# upstream_providers table (admin API: /admin/upstream-providers), not in this file.
+# A provider's client secret is never stored; its row names an environment variable that
+# must start with UPSTREAM_SECRET_ and the value is set in Dokploy, for example:
+#   UPSTREAM_SECRET_MICROSOFT=<client secret from the Entra app registration>
+# The redirect URI to register with the provider is {JWT_ISSUER}/upstream/<id>/callback
+# (the admin API returns it as redirect_uri).
+
+# Data retention — how long to keep various data types
+[retention]
+login_history_days = 90
+audit_log_days = 365
+expired_session_days = 30
+temp_data_days = 1
+cleanup_interval_hours = 24
+# Webhook deliveries (hooks v2) older than this are deleted, 5,000 rows at a time, whatever
+# their status. Pending rows are kept: a delivery still being retried is at most 24 h old.
+# 0 keeps them forever.
+webhook_delivery_days = 30
+
+# ─────────────────────────────────────────────────────────────────────────────
+# LDAP / IAM — Internal employee authentication for Treato staff
+#
+# Use this to let Treato employees log in to internal tools (treato-admin,
+# internal dashboards) using their corporate directory credentials.
+#
+# Supported backends:
+#   - Active Directory (Microsoft AD / Azure AD DS)
+#   - OpenLDAP
+#   - Google Workspace (via LDAP bridge)
+#   - Any RFC 4511-compliant LDAP server
+#
+# How it works:
+#   1. Employee enters their corporate email on the treato-admin login page
+#   2. treato-auth binds to LDAP with the service account
+#   3. Searches for the user by email (or sAMAccountName)
+#   4. Performs a bind with the user's DN + password to verify credentials
+#   5. Fetches group memberships → maps to treato-auth roles
+#   6. Issues a normal treato-auth session/token
+#
+# Set enabled = true and fill in your LDAP server details to activate.
+# ─────────────────────────────────────────────────────────────────────────────
+[ldap]
+enabled = false
+
+# LDAP server URL — use ldaps:// for TLS (strongly recommended in production)
+# Examples:
+#   ldap://dc.corp.treato.com:389
+#   ldaps://dc.corp.treato.com:636
+#   ldap://openldap.internal:389
+url = "ldaps://ldap.treato.com:636"
+
+# Base DN — the root of your directory tree to search under
+# Active Directory example: "DC=corp,DC=treato,DC=com"
+# OpenLDAP example:         "dc=treato,dc=com"
+base_dn = "DC=corp,DC=treato,DC=com"
+
+# Service account — used for the initial bind to search the directory
+# This account needs read access to users and groups
+# Active Directory: use a dedicated service account (not admin)
+# Format: "CN=svc-treato-auth,OU=ServiceAccounts,DC=corp,DC=treato,DC=com"
+bind_dn = "CN=svc-treato-auth,OU=ServiceAccounts,DC=corp,DC=treato,DC=com"
+bind_password = ""  # Set via LDAP_BIND_PASSWORD env var in production
+
+# User search — how to find a user by their login identifier
+# Filter uses {login} as a placeholder for the submitted username/email
+# Active Directory: "(|(sAMAccountName={login})(userPrincipalName={login}))"
+# OpenLDAP:         "(|(uid={login})(mail={login}))"
+user_search_base = "OU=Users,DC=corp,DC=treato,DC=com"
+user_search_filter = "(|(sAMAccountName={login})(userPrincipalName={login}))"
+
+# Attribute mapping — which LDAP attributes map to treato-auth user fields
+attr_email = "mail"              # or "userPrincipalName" for AD
+attr_display_name = "displayName"
+attr_first_name = "givenName"
+attr_last_name = "sn"
+attr_employee_id = "employeeID"  # Optional — stored as external_id
+
+# Group search — used to map LDAP groups to treato-auth roles
+# Leave group_search_base empty to skip group sync
+group_search_base = "OU=Groups,DC=corp,DC=treato,DC=com"
+group_search_filter = "(member={user_dn})"  # {user_dn} = authenticated user's DN
+attr_group_name = "cn"
+
+# Role mapping — maps LDAP group names (cn) to treato-auth roles
+# Format: "LDAP Group Name" = "treato-auth-role"
+# Roles: "admin", "support", "engineer", "viewer"
+[ldap.role_mappings]
+"Treato-Admins"    = "admin"
+"Treato-Engineers" = "engineer"
+"Treato-Support"   = "support"
+"Treato-Viewers"   = "viewer"
+
+# Connection pool settings
+[ldap.pool]
+min_connections = 1
+max_connections = 10
+connection_timeout_secs = 5
+idle_timeout_secs = 300
+
+# TLS settings (for ldaps:// or STARTTLS)
+[ldap.tls]
+# Set to true to skip certificate verification (development only — NEVER in production)
+danger_accept_invalid_certs = false
+# Path to CA certificate bundle (optional — uses system roots if empty)
+ca_cert_path = ""
