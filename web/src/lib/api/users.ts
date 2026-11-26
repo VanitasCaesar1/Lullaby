@@ -1,5 +1,5 @@
 /**
- * User calls added in Wave 2 ("Users, end to end"): create and invite, edit the profile, metadata, verification,
+ * User calls: create and invite, edit the profile, metadata, verification,
  * password reset, second factors, and the per-user feeds (devices, identities, sign-in history, organizations), plus
  * the CSV export. The list, status, role, unlock and impersonation calls stay in `lib/api.ts` (`adminApi`).
  * Server side: `crates/api/src/handlers/admin_users.rs`; metadata rules in `docs/src/concepts/user-metadata.md`.

@@ -1,4 +1,4 @@
-//! The budgets of the setup-link portal's front door (enterprise SSO phase D, D5): sends per
+//! The budgets of the setup-link portal's front door: sends per
 //! link, requests per client address, and wrong fresh codes per link. Windows are fixed (a counter
 //! per window number) and the counters are atomic in the cache. A cache that cannot be read is a
 //! `503`: attempt limiting must never silently stop. They are the portal's own: nothing here

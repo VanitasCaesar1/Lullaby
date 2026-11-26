@@ -1,4 +1,4 @@
-//! The connection step of the setup-link portal (enterprise SSO phase D, D7): a link saves, tests
+//! The connection step of the setup-link portal: a link saves, tests
 //! and submits a SAML draft through the same cores as the console, with its own budgets, no user
 //! columns and no verdict. Children of `sso_saml_tests` for its fixture and IdP.
 //!
@@ -1041,7 +1041,7 @@ async fn the_oidc_routes_reach_the_same_cores_under_the_links_budget() {
     fx.cleanup(&env).await;
 }
 
-// ── End to end (D12) ────────────────────────────────────────────────────────────
+// ── End to end ────────────────────────────────────────────────────────────
 
 /// The owner's request with an anchored proof of `purpose` for this organization.
 async fn owner_call(
@@ -1311,7 +1311,7 @@ async fn a_full_setup_runs_end_to_end_in_process() {
     fx.cleanup(&env).await;
 }
 
-// ── The SP key (phase C, C3) ─────────────────────────────────────────────────────
+// ── The SP key ─────────────────────────────────────────────────────
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_link_prepares_the_sp_key_and_no_user_id_is_written_for_it() {

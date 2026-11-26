@@ -840,7 +840,7 @@ async fn handle_refresh_token(
         ));
     }
 
-    // Idle and absolute lifetime of the session's class, recorded when it was created (D5).
+    // Idle and absolute lifetime of the session's class, recorded when it was created.
     let lifetime = session.lifetime();
     let refreshed_at = Utc::now();
     let Some(new_expires_at) = session.refreshed_expiry(refreshed_at, lifetime) else {
@@ -1174,7 +1174,7 @@ mod tests {
             .expect("a request with only a grant type")
     }
 
-    /// Characterization (‡, Wave 4 K1): the Basic-auth decoder accepts padded and unpadded
+    /// Characterization (‡): the Basic-auth decoder accepts padded and unpadded
     /// base64, as the hand-written one did. Ids of every length mod 3 cover all three padding
     /// shapes.
     #[test]

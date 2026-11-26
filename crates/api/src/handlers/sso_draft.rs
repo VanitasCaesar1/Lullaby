@@ -1,4 +1,4 @@
-//! Drafts of an organization's SSO connection (enterprise SSO design, Phase B, commit B1).
+//! Drafts of an organization's SSO connection.
 //!
 //! `organizations.sso_config` is the live connection and is written only by an approval
 //! ([`publish`]), by removal and by a key rotation. Configure and the SAML metadata refresh write
@@ -7,7 +7,7 @@
 //! its version in quotes; a version never repeats (`organizations.sso_version_seq`).
 //!
 //! The cores take an [`Actor`]; authorization stays in the handlers. A draft is `editing` until
-//! [`submit`] freezes it for the owners (B3a); `POST .../sso/draft/approve` (`sso_approval.rs`)
+//! [`submit`] freezes it for the owners; `POST .../sso/draft/approve` (`sso_approval.rs`)
 //! then makes it live. [`publish`] is the core that copies a draft live, and does nothing about
 //! who may ask: the approval route checks that, and tests that need a live connection call it
 //! through `test_support::publish_draft`.
@@ -39,7 +39,7 @@ use lullaby_storage::{DiscardOutcome, SaveOutcome, SsoDraft, SubmitOutcome};
 use crate::error::ApiError;
 use crate::AppState;
 
-/// Who does a draft operation. A setup-link actor (phase D) is the link, not a person: it has no
+/// Who does a draft operation. A setup-link actor is the link, not a person: it has no
 /// user id, so it can never land in a user column, and it cannot become a [`MemberActor`], which
 /// the owner-only operations require.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,7 +48,7 @@ pub enum Actor {
     /// Acting by platform-admin power, not as an owner or admin of the organization.
     PlatformAdmin(Uuid),
     /// A setup link (its id), acting through the portal.
-    #[allow(dead_code)] // constructed by the portal routes (D5 onward)
+    #[allow(dead_code)] // constructed by the portal routes
     SetupLink(Uuid),
 }
 
@@ -324,8 +324,8 @@ pub enum OwnerMail {
     OncePer { key: String, secs: u64 },
 }
 
-/// Freeze the draft at `expected` for the owners' approval and mail each owner what it changes
-/// (B3a). Submitting a draft that is already submitted at that version is a no-op for the draft
+/// Freeze the draft at `expected` for the owners' approval and mail each owner what it changes.
+/// Submitting a draft that is already submitted at that version is a no-op for the draft
 /// and mails again: the one who asks may be reminding. Returns the draft as it stands and whether
 /// the owners were mailed.
 pub async fn submit(
@@ -581,7 +581,7 @@ pub fn change_lines(changes: &[FieldChange]) -> Vec<String> {
 }
 
 /// Every change is approval-class except `sign_requests` going from off to on, which asks the IdP
-/// for less trust, not more (design Phase B, B1). A draft that changes nothing has nothing to
+/// for less trust, not more. A draft that changes nothing has nothing to
 /// approve. `metadata_fetched_at` is ignored when deciding "only signing on": a metadata fetch
 /// moves it whenever it runs, and a draft that turned signing on from fetched metadata would
 /// otherwise always need approval (it stays in [`diff`], so the approval mail still lists it).
@@ -876,7 +876,7 @@ mod tests {
     fn a_metadata_refresh_that_only_turns_sign_requests_on_is_immediate() {
         // A metadata fetch moves `metadata_fetched_at` whenever it runs. A draft that turned
         // signing on from fetched metadata changes exactly these two fields, and is immediate;
-        // before C4 it was approval-class because of the timestamp.
+        // before signed AuthnRequests it was approval-class because of the timestamp.
         let live = SsoConfig::Saml(saml());
         let mut refreshed = saml();
         refreshed.sign_requests = true;

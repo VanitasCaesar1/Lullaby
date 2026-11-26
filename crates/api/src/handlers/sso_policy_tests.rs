@@ -1,4 +1,4 @@
-//! The policy route (enterprise SSO design, Phase B, commit B5a): every refusal with its trigger
+//! The policy route: every refusal with its trigger
 //! and none outside it, the proof only for a security field, the dry run, and `enforced_domains`.
 //!
 //! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.

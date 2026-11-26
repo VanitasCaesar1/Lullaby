@@ -1,4 +1,4 @@
-//! What the admin console keeps beside a user (Wave 2, "Users, end to end"): metadata, the
+//! What the admin console keeps beside a user: metadata, the
 //! reason for a suspension, the invitation record, targeted profile and factor updates, a
 //! user's organization memberships, and a keyset page of users for the CSV export.
 //!
@@ -388,7 +388,7 @@ impl UserAdminStore {
     /// [`Self::change_contact`] that also says which organizations' SSO links were deleted:
     /// the old e-mail addresses leave the account, so its links in the organizations that
     /// verified their domains go with them (except one that manages the account), in the same
-    /// transaction (design §A.17). `None` when the user does not exist; the list is empty for a
+    /// transaction. `None` when the user does not exist; the list is empty for a
     /// phone change.
     pub async fn change_contact_unlinking(
         &self,

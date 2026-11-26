@@ -1,6 +1,6 @@
-//! DB-backed tests for the transaction-scoped cores phase E builds on (E1c): a rolled-back
+//! DB-backed tests for the transaction-scoped cores phase E builds on: a rolled-back
 //! deactivation leaves no trace and announces nothing, a directory suspension never relabels an
-//! administrator's (B2), the lift takes only a row of its own organization, and the org's sessions
+//! administrator's, the lift takes only a row of its own organization, and the org's sessions
 //! end through the shared revocation.
 //!
 //! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database

@@ -171,7 +171,7 @@ pub(crate) enum CredentialAccess {
     Platform,
 }
 
-/// Who may manage the organization's API keys and machine apps (Wave 4, Item 3). A session bound
+/// Who may manage the organization's API keys and machine apps. A session bound
 /// to an organization's IdP never may. Then a direct seat that holds `org:credentials:write`
 /// ([`OrganizationStore::direct_scopes`]: no scope inherited from a parent organization, so a
 /// parent's administrator cannot create or see a child's credentials), else a platform

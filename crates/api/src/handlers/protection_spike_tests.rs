@@ -1,4 +1,4 @@
-//! The operator signals (Wave 6, row 6.15): S5, the platform-wide rise of failed credential checks
+//! The operator signals: S5, the platform-wide rise of failed credential checks
 //! and of sends per five minutes, and S7, the SMS budget per hour with its hard ceiling.
 //!
 //! They need a real Redis (a throwaway local `redis-server`, or `LULLABY_TEST_REDIS_URL`) and the

@@ -28,27 +28,27 @@ pub const FACTOR_ONLY_STEP_UP_PURPOSES: &[&str] = &[
 ];
 
 /// The step-up purposes whose proof is minted only by a passkey or the authenticator app, and
-/// only when that factor is anchored for the organization the request names (design §A.11).
+/// only when that factor is anchored for the organization the request names.
 pub const ANCHORED_STEP_UP_PURPOSES: &[&str] = &[
     "sso_session_widen",
     "sso_link_allow",
     "sso_link_remove",
-    // Approving or removing an organization's SSO connection (design Phase B, B3a): an owner or
+    // Approving or removing an organization's SSO connection: an owner or
     // a platform admin, with an anchored factor; never IdP re-authentication.
     "sso_config_approve",
-    // Approving a verified domain, and removing an approved one (B3b).
+    // Approving a verified domain, and removing an approved one.
     "sso_domain_approve",
-    // Carrying links over to a new IdP key after a key change (B4).
+    // Carrying links over to a new IdP key after a key change.
     "sso_links_carry",
-    // Changing a security field of an organization's sign-in policy (B5a).
+    // Changing a security field of an organization's sign-in policy.
     "sso_policy_change",
-    // Issuing or revoking an organization's IT setup link (phase D): an owner or platform admin,
+    // Issuing or revoking an organization's IT setup link: an owner or platform admin,
     // with an anchored factor, spent in the transaction of the change.
     "setup_link_manage",
-    // Rotating, promoting, cancelling or revoking a SAML connection's SP key (phase C): an owner,
+    // Rotating, promoting, cancelling or revoking a SAML connection's SP key: an owner,
     // with an anchored factor, spent in the transaction of the change.
     "sso_sp_key_change",
-    // Directory sync (phase E): creating a directory or its tokens, switching it between
+    // Directory sync: creating a directory or its tokens, switching it between
     // observing, authoritative and paused, and mapping IdP groups to roles. An owner or platform
     // admin, with an anchored factor, spent in the transaction of the change.
     "scim_manage",
@@ -136,7 +136,7 @@ pub fn valid_step_up_purpose(value: &str) -> bool {
             // passkey or the authenticator app (`FACTOR_ONLY_STEP_UP_PURPOSES`).
             | "session_revoke_held"
             // Creating an organization API key, machine app or machine credential, or widening an
-            // app's scopes (Wave 4 M2). Not anchored: a passkey, an authenticator code or a code
+            // app's scopes. Not anchored: a passkey, an authenticator code or a code
             // to the person's own phone or inbox is enough, and it is spent by Lullaby itself.
             | "org_credential_create"
             // Starting an account merge (`POST /merge/initiate`): the signed-in account (the
@@ -144,7 +144,7 @@ pub fn valid_step_up_purpose(value: &str) -> bool {
             // it. Not factor-only: a passkey, the app or a code to the survivor's own verified
             // phone or inbox is enough, as for an email change. Spent by Lullaby itself.
             | "account_merge"
-            // Enterprise SSO (design §A.5, §A.17): minted only with a passkey or the
+            // Enterprise SSO: minted only with a passkey or the
             // authenticator app that is anchored for the organization named in the request.
             | "sso_session_widen"
             | "sso_link_allow"

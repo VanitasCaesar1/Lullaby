@@ -1,4 +1,4 @@
-//! An organization's MFA requirement with SSO (enterprise SSO design, Phase B, commit B6; Q3).
+//! An organization's MFA requirement with SSO.
 //!
 //! A sign-in through the organization's IdP satisfies `is_mfa_required` when the IdP said the
 //! person used more than one factor (`idp_mfa`: OIDC `amr` with `mfa`; SAML Entra's

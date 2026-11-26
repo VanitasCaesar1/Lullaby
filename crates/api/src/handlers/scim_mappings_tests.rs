@@ -1,4 +1,4 @@
-//! Group-to-role mappings (enterprise SSO phase E, E8): what may be mapped, who may map, how a
+//! Group-to-role mappings: what may be mapped, who may map, how a
 //! mapping is keyed and deleted, and what a change does to the dry run and the queue.
 //!
 //! DB-backed with a real Redis; each test returns at once without them.

@@ -306,7 +306,7 @@ fn hex_encode(data: &[u8]) -> String {
 
 // ---- the key the process boots with ----
 
-/// The one decoder of `RSA_PRIVATE_KEY` (Wave 4, K1). Raw PEM, or base64 of a PEM, with the NUL
+/// The one decoder of `RSA_PRIVATE_KEY`. Raw PEM, or base64 of a PEM, with the NUL
 /// bytes some hosting platforms inject removed. It strips every ASCII whitespace (so a 76-column wrapped value
 /// works) and accepts padded and unpadded base64, as the two hand-written decoders it replaces did,
 /// so the `kid` of today's key cannot change. The error says nothing about the value.
@@ -463,7 +463,7 @@ fn no_key_on_production() -> Error {
     )
 }
 
-/// Decide the process's signing key (Wave 4, K1; design Item 1, "Boot").
+/// Decide the process's signing key.
 ///
 /// * **Master keys set** (`SECRETS_MASTER_KEYS`): the table is the source of truth. If it is
 ///   empty, today's key (`RSA_PRIVATE_KEY`, else the key file) is imported as `active` under its

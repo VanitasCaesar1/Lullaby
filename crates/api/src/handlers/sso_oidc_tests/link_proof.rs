@@ -1,4 +1,4 @@
-//! The first-link proof of an SSO sign-in (enterprise SSO design §A.11, commit A13), through the
+//! The first-link proof of an SSO sign-in, through the
 //! real router: the callback leaves a pending link, the person proves the account, and the link,
 //! the seat, the session and its handoff appear in one transaction.
 //!

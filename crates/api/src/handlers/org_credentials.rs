@@ -1,6 +1,6 @@
-//! An organization's API keys and machine apps (Wave 4, M2; design Item 3). Every route is behind
+//! An organization's API keys and machine apps. Every route is behind
 //! `auth_middleware`, declared `Refuse` for a session bound to an organization's IdP
-//! (`route_policy.rs`, T15), and checked by [`require_credential_admin`]: an active seat held
+//! (`route_policy.rs`), and checked by [`require_credential_admin`]: an active seat held
 //! directly in the organization with `org:credentials:write` (not inherited from a parent), or a
 //! platform administrator, who may list, revoke and disable but never create.
 //!

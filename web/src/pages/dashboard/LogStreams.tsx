@@ -27,7 +27,7 @@ const KINDS: { id: StreamKind; label: string }[] = [
 ]
 
 /**
- * Log streams (Wave 4, E4): the audit log sent to Datadog, Splunk or an HTTPS endpoint as it is written. Every change
+ * Log streams: the audit log sent to Datadog, Splunk or an HTTPS endpoint as it is written. Every change
  * needs the Owner role and a step-up proof, because the log names people and leaves Lullaby. A secret is typed once
  * and never shown again; an HTTPS stream's signing key is made by the server and shown once, after saving. The rules
  * (what the form accepts and sends, what a row says) are in `lib/logStreams.ts`.

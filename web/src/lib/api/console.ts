@@ -1,5 +1,5 @@
 /**
- * Console calls added in Wave 2, item 3 and 4: the second-factor rule, step-up before destructive actions, and the
+ * Console calls: the second-factor rule, step-up before destructive actions, and the
  * analytics time series. Server side: `crates/api/src/handlers/console_guard.rs` (docs/src/advanced/admin-console.md) and
  * `analytics.rs` (docs/src/advanced/admin-console.md).
  *
@@ -36,7 +36,7 @@ export type StepUpPurpose =
   | 'console_upstream_change'
   /** Org SSO configure or remove by platform-admin power (not as the owner or an org Owner/Admin). */
   | 'console_org_sso_change'
-  /** SAML SP key rotate, promote, cancel and revoke by platform-admin power (enterprise SSO phase C). */
+  /** SAML SP key rotate, promote, cancel and revoke by platform-admin power. */
   | 'console_org_sp_key_change'
   /** POST /admin/impersonate/:user_id. */
   | 'console_impersonation_start'
@@ -53,7 +53,7 @@ export type StepUpPurpose =
   /** POST /admin/signing-keys/:kid/revoke (console Owner role). */
   | 'console_signing_key_revoke'
   /**
-   * Creating an organization API key, machine app or machine credential (Wave 4, M2). Not anchored: a passkey, the app or a
+   * Creating an organization API key, machine app or machine credential. Not anchored: a passkey, the app or a
    * code is enough. Revoking and disabling need none.
    */
   | 'org_credential_create'
@@ -62,21 +62,21 @@ export type StepUpPurpose =
    * anchored and not factor-only: a passkey, the app or a code to the account's own verified phone or inbox is enough.
    */
   | 'account_merge'
-  /** Log-stream writes and the test button (Wave 4, E3d; console Owner role). */
+  /** Log-stream writes and the test button (console Owner role). */
   | 'console_log_stream_change'
-  /** POST /admin/authz/outbox/:id/retry and POST /admin/authz/reconcile (W9.1). */
+  /** POST /admin/authz/outbox/:id/retry and POST /admin/authz/reconcile. */
   | 'console_authz_repair'
-  /** POST, PUT and DELETE /admin/developer-scopes (W9.1). */
+  /** POST, PUT and DELETE /admin/developer-scopes. */
   | 'console_developer_scope_change'
   /** POST, PUT and DELETE /admin/global-roles, /admin/organization-scopes and /admin/organization-roles. */
   | 'console_access_catalog_change'
-  /** POST /admin/consent-notices (W9.1). */
+  /** POST /admin/consent-notices. */
   | 'console_consent_notice_publish'
-  /** POST /admin/erasure-jobs/:id/cancel (W9.1). */
+  /** POST /admin/erasure-jobs/:id/cancel. */
   | 'console_erasure_cancel'
-  /** PUT /admin/users/:id/metadata and PUT /admin/organizations/:id/metadata (W9.1). */
+  /** PUT /admin/users/:id/metadata and PUT /admin/organizations/:id/metadata. */
   | 'console_metadata_change'
-  /** PUT /admin/users/:id/minor (W9.1). */
+  /** PUT /admin/users/:id/minor. */
   | 'console_user_minor_change'
   /**
    * Creating, changing, giving or deleting an organization's custom role that holds an administrative scope
@@ -103,23 +103,23 @@ export type StepUpPurpose =
    */
   | 'sso_link_remove'
   /**
-   * PUT /organizations/:id/policy and a sign-in field of PUT /organizations/:id (enterprise SSO phase B, B5a/B5b). Minted
+   * PUT /organizations/:id/policy and a sign-in field of PUT /organizations/:id (B5a/B5b). Minted
    * only with a passkey or the app that is anchored for the organization it names: the server refuses `method: "otp"`.
    */
   | 'sso_policy_change'
   /**
-   * POST and DELETE /organizations/:id/setup-link: issuing or revoking the IT setup link (enterprise SSO phase D). Minted
+   * POST and DELETE /organizations/:id/setup-link: issuing or revoking the IT setup link. Minted
    * only with a passkey or the app that is anchored for the organization it names: the server refuses `method: "otp"`.
    */
   | 'setup_link_manage'
   /**
-   * POST .../sso/saml/sp-key/{rotate,promote,revoke} and DELETE .../sp-key/next: an owner changing a SAML connection's SP key
-   * (enterprise SSO phase C). Minted only with a passkey or the app that is anchored for the organization it names: the
+   * POST .../sso/saml/sp-key/{rotate,promote,revoke} and DELETE .../sp-key/next: an owner changing a SAML connection's SP key.
+   * Minted only with a passkey or the app that is anchored for the organization it names: the
    * server refuses `method: "otp"`.
    */
   | 'sso_sp_key_change'
   /**
-   * Directory sync (SCIM, enterprise SSO phase E): creating the directory or a token (`scim_manage`), switching it between
+   * Directory sync (SCIM): creating the directory or a token (`scim_manage`), switching it between
    * observing, authoritative and paused (`scim_authority`) and mapping IdP groups to roles (`scim_group_map`). Minted
    * only with a passkey or the app that is anchored for the organization it names: the server refuses `method: "otp"`.
    */

@@ -1,7 +1,7 @@
-//! Passkeys and LDAP obey enforced SSO, and an owner can still get in (enterprise SSO design
-//! §A.12, commit A16): a governed passkey sign-in is `403 sso_required`; `allow_password_login`
-//! keeps passkeys; the organization's owner signs in with an anchored passkey, or with the
-//! password followed by an anchored authenticator app, and that is audited and alerted.
+//! Passkeys and LDAP obey enforced SSO, and an owner can still get in: a governed passkey sign-in
+//! is `403 sso_required`; `allow_password_login` keeps passkeys; the organization's owner signs in
+//! with an anchored passkey, or with the password followed by an anchored authenticator app, and
+//! that is audited and alerted.
 //!
 //! DB-backed: every test returns at once without `LULLABY_TEST_DATABASE_URL`. The e-mail to the
 //! owners is queued by `security_alert::raise` (the recipients are tested in that module); the

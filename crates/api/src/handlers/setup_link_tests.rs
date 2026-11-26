@@ -1,4 +1,4 @@
-//! Issuing, reading and revoking a setup link (enterprise SSO phase D, D4): who may, with what
+//! Issuing, reading and revoking a setup link: who may, with what
 //! proof, what is mailed and when, the limits, and that the token never leaves the mail.
 //!
 //! DB-backed with a real Redis (the issue limits and the alerts need a cache) and a stand-in for

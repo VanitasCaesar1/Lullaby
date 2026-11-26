@@ -12,7 +12,7 @@ use uuid::Uuid;
 use crate::AppState;
 
 /// `lullaby_sso_start_capped_total{org}`: SSO starts refused because the organization's pending
-/// sign-ins were over the cap (design §A.16). Counted in this process since it started, like any
+/// sign-ins were over the cap. Counted in this process since it started, like any
 /// Prometheus counter; one series per organization that was ever capped.
 static SSO_START_CAPPED: Mutex<BTreeMap<Uuid, u64>> = Mutex::new(BTreeMap::new());
 

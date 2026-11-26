@@ -1,6 +1,6 @@
 //! Social login — Google & Sign in with Apple.
 //!
-//! Phase A: native mobile flow only. The client's native SDK obtains a signed
+//! The native mobile flow: the client's native SDK obtains a signed
 //! ID token from Google/Apple and posts it to `POST /social/token`; we verify
 //! it, find-or-create the Lullaby account, and issue Lullaby tokens.
 //!
@@ -779,7 +779,7 @@ fn identity_from_claims(
 }
 
 // ============================================================================
-// Web redirect flow (browser apps) — Phase C
+// Web redirect flow (browser apps)
 // ============================================================================
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -889,7 +889,7 @@ async fn social_authorize(
             .verify_bearer(token)
             .await
             .map_err(|_| ApiError::unauthorized("invalid_access_token", "Invalid access token"))?;
-        // A session signed in through an organization's IdP cannot link a provider (§A.5).
+        // A session signed in through an organization's IdP cannot link a provider.
         let (user, binding) = super::require_user_subject(state, &claims).await?;
         crate::sso_binding::refuse_if_bound(&binding)?;
         let user_id = user.id;

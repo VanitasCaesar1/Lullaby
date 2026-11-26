@@ -684,7 +684,7 @@ impl AuditStore {
         Ok(rows.into_iter().map(StoredAuditEvent::from).collect())
     }
 
-    // ==================== Events feed (Wave 4, E1) ====================
+    // ==================== Events feed ====================
 
     /// One page of the event feed: the events after a position, oldest first, in chain order.
     ///

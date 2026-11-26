@@ -1,4 +1,4 @@
-//! Certificate-expiry notices (enterprise SSO design, Phase B, commit B8), with a fixed clock: one
+//! Certificate-expiry notices, with a fixed clock: one
 //! mail per owner per threshold, a passed threshold recorded without a mail, a rolled certificate
 //! and an archived or OIDC organization left alone, two concurrent runs sending one set, and a
 //! failed send retried.
@@ -278,7 +278,7 @@ async fn two_runs_at_once_send_one_set_and_a_failed_send_is_retried() {
     cleanup(&state, &[&o]).await;
 }
 
-// ── The SP certificates (phase C, C10) ───────────────────────────────────────────────────────
+// ── The SP certificates ───────────────────────────────────────────────────────
 
 /// A key row for `org` as `status`, with a certificate that runs out at `not_after`. Written by
 /// hand: these notices read the certificate and the status, not the sealed key.

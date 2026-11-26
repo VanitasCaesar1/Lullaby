@@ -1,7 +1,6 @@
-//! The log-stream worker (Wave 4, E3a; design Item 4, "Worker", "Failure model", "Retention
-//! floor"), run against a stub sink: the checkpoint moves only after a 2xx, a sink that was down
-//! is caught up in order and exactly once, five failures in a row make a stream `failing` once,
-//! and a position behind the audit retention floor skips forward and says so.
+//! The log-stream worker, run against a stub sink: the checkpoint moves only after a 2xx, a sink
+//! that was down is caught up in order and exactly once, five failures in a row make a stream
+//! `failing` once, and a position behind the audit retention floor skips forward and says so.
 //!
 //! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`. A stream filters by
 //! the key `LogStream.Updated`, which only these tests write, and the assertions look at the

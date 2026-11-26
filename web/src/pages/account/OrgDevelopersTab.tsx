@@ -20,7 +20,7 @@ import { Feedback, ListLoading } from './_parts/Feedback'
 import { errText } from './orgShared'
 
 /**
- * The organization's API keys and machine apps (Wave 4, M4). A key lets a service ask Lullaby whether it is valid; a
+ * The organization's API keys and machine apps. A key lets a service ask Lullaby whether it is valid; a
  * machine app trades a secret for a short-lived JWT. Creating needs a seat held directly in this organization and a fresh
  * proof; a platform administrator can list, revoke and disable. The rules are in `lib/developerCredentials.ts`.
  */

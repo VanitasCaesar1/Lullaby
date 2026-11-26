@@ -1,4 +1,4 @@
-//! Adaptive MFA on passkey sign-in, opt in (Wave 6, row 6.16): a caller that sends
+//! Adaptive MFA on passkey sign-in, opt in: a caller that sends
 //! `supports: ["mfa"]` to `/login/passkey/start` is asked for the authenticator code when a rule
 //! fired; every other caller gets tokens, as before, and the account holder an alert.
 //!

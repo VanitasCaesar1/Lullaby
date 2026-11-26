@@ -1,4 +1,4 @@
-//! The SP key life cycle through the router (enterprise SSO phase C, C9): rotate, promote,
+//! The SP key life cycle through the router: rotate, promote,
 //! cancel, revoke, who may do it and with what proof, what each step does to the metadata and to
 //! decryption, and the alerts. Children of `sso_saml_tests` for its fixture and IdP.
 

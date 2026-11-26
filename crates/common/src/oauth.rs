@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-/// Prefix of a machine app's client id (`m2m_<32 hex>`, Wave 4 item 3). Reserved: no
+/// Prefix of a machine app's client id (`m2m_<32 hex>`). Reserved: no
 /// administrator-chosen or dynamically registered client may use it, so `/token` can branch on it
 /// and an organization's app can never be a row of `oauth_clients`.
 pub const MACHINE_APP_CLIENT_PREFIX: &str = "m2m_";
@@ -219,7 +219,7 @@ pub struct AuthorizationCode {
     pub acr: Option<String>,
     #[serde(default)]
     pub auth_time: Option<DateTime<Utc>>,
-    /// The organization the minting session is bound to (enterprise SSO design §A.5).
+    /// The organization the minting session is bound to.
     #[serde(default)]
     pub sso_org_id: Option<uuid::Uuid>,
 }

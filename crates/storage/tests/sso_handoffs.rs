@@ -1,4 +1,4 @@
-//! DB-backed tests for the SSO handoff (enterprise SSO design §A.1, commit A8):
+//! DB-backed tests for the SSO handoff:
 //! a handoff is taken exactly once, an expired one is not handed out, and it goes with its
 //! session.
 //!

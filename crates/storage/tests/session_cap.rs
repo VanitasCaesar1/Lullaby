@@ -1,4 +1,4 @@
-//! DB-backed tests for an organization's session cap (enterprise SSO design, Phase B, B7): the
+//! DB-backed tests for an organization's session cap: the
 //! store stamps it at creation from the organization a session acts in, keeps the stricter one on
 //! an organization switch, never loses it to `update`, and a restamp ends an over-cap session.
 //!

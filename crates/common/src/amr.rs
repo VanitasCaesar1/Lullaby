@@ -185,8 +185,8 @@ mod tests {
 
     #[test]
     fn sso_and_idp_mfa_are_no_factor_class() {
-        // The IdP's word that the person used more than one factor is not a factor of ours
-        // (design §A.6): a session signed in by SSO is never multi-factor on it.
+        // The IdP's word that the person used more than one factor is not a factor of ours:
+        // a session signed in by SSO is never multi-factor on it.
         assert_eq!(factor_classes(&amr(&["sso", "idp_mfa"])), 0);
         assert!(!is_multi_factor(&amr(&["sso", "idp_mfa"])));
         assert_eq!(

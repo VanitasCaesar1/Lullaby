@@ -16,7 +16,7 @@
 //! unsolicited response only when the organization allows IdP-initiated sign-in; verify the
 //! response on a blocking thread; claim the assertion ID in the cache (a second use is a replay;
 //! a cache failure is a 503); map the identity; check the e-mail domain; sign the user in and
-//! answer `303 /sign-in/sso#h=<handoff secret>` (design §A.1). Nothing in the SAML message or the
+//! answer `303 /sign-in/sso#h=<handoff secret>`. Nothing in the SAML message or the
 //! RelayState picks a redirect, and nothing here mints an authorization code: an unsolicited
 //! response ends in a handoff with `initiated = idp`, which the hosted page spends only after the
 //! person confirms.
@@ -69,10 +69,10 @@ use crate::error::ApiError;
 use crate::AppState;
 
 /// The SP metadata lists an encryption `KeyDescriptor` only when assertions can be decrypted: an
-/// IdP that imported it and turned encryption on would otherwise fail every sign-in. True since
-/// C5 (the ACS decrypts AES-128 CBC and GCM with RSA-OAEP, `saml_encryption`).
+/// IdP that imported it and turned encryption on would otherwise fail every sign-in. True: the
+/// ACS decrypts AES-128 CBC and GCM with RSA-OAEP (`saml_encryption`).
 const ADVERTISE_ENCRYPTION: bool = true;
-/// The SP metadata lists the single-logout endpoints only when the endpoint exists. True since C7
+/// The SP metadata lists the single-logout endpoints only when the endpoint exists. True
 /// (`sso_slo`): an organization with an active SP key and a SAML connection advertises them.
 const ADVERTISE_SLO: bool = true;
 
@@ -101,12 +101,12 @@ pub struct ConfigureSamlRequest {
     pub idp_initiated_client_id: Option<String>,
     pub attribute_mapping: Option<SamlAttributeMapping>,
     pub name_id_format: Option<NameIdFormat>,
-    /// The IdP requires more than one factor for every sign-in (B6). Absent keeps the previous.
+    /// The IdP requires more than one factor for every sign-in. Absent keeps the previous.
     pub idp_enforces_mfa: Option<bool>,
-    /// `AuthnContextClassRef` values that mean more than one factor (B6). Absent keeps the
+    /// `AuthnContextClassRef` values that mean more than one factor. Absent keeps the
     /// previous.
     pub mfa_context_classes: Option<Vec<String>>,
-    /// Sign the AuthnRequest with the connection's SP key (C4). An explicit value wins; absent,
+    /// Sign the AuthnRequest with the connection's SP key. An explicit value wins; absent,
     /// a metadata-sourced setup follows the IdP's `WantAuthnRequestsSigned`, and otherwise the
     /// previous value stays.
     pub sign_requests: Option<bool>,
@@ -1136,7 +1136,7 @@ fn assertion_email(config: &SamlConfig, identity: &VerifiedSamlIdentity) -> Opti
     normalize_email(raw)
 }
 
-/// The link key of an assertion (design §A.4): the IdP's entity id plus how it names people,
+/// The link key of an assertion: the IdP's entity id plus how it names people,
 /// and the subject. With an id attribute mapped the subject is the attribute's first value and
 /// a response without it is refused (there is no falling back to the NameID, which an IdP may
 /// reassign); with none mapped it is the NameID, and the configured NameID format is kept on
@@ -1173,7 +1173,7 @@ fn link_key(
             (name_id, Some(name_id_format_label(&config.name_id_format)))
         }
     };
-    // The connection's key, derived as an approval derives it (B4), so the two never disagree.
+    // The connection's key, derived as an approval derives it, so the two never disagree.
     let idp_key = super::sso_key::saml_idp_key(config).ok_or((
         "idp_key_invalid",
         ApiError::bad_request("saml_config_invalid", "SAML is not configured correctly"),
@@ -1243,10 +1243,10 @@ enum Mode {
     Solicited {
         request_id: String,
         flow_id: Option<String>,
-        /// The step-up re-authentication this state was started for (design §A.5 part 4): the
+        /// The step-up re-authentication this state was started for: the
         /// answer signs nobody in.
         reauth: Option<super::sso_reauth::ReauthState>,
-        /// The test sign-in this state was started for (design Phase B, B2): the answer signs
+        /// The test sign-in this state was started for: the answer signs
         /// nobody in and is stored as a masked result.
         test: Option<TestState>,
     },
@@ -1605,7 +1605,7 @@ async fn acs(
     };
     let signed_in = match sign_in(state, &org, attempt).await {
         Ok(Outcome::SignedIn(signed_in)) => *signed_in,
-        // An existing account the person has to prove they hold (design §A.11).
+        // An existing account the person has to prove they hold.
         Ok(Outcome::NeedsProof(pending)) => return pending_redirect(state, &pending),
         Err((reason, e)) => {
             return Err(reject(state, headers, org.id, reason, Some(&assertion_id), e).await)
@@ -1617,13 +1617,13 @@ async fn acs(
 }
 
 /// The attribute Microsoft Entra sends with the authentication methods, and the value that
-/// says more than one factor was used (design §A.6).
+/// says more than one factor was used.
 const AUTHN_METHODS_ATTRIBUTE: &str = "http://schemas.microsoft.com/claims/authnmethodsreferences";
 const MULTIPLE_AUTHN: &str = "http://schemas.microsoft.com/claims/multipleauthn";
 
 /// The assertion says the person used more than one factor at the IdP: Entra's authentication
 /// methods attribute names `multipleauthn`, or an `AuthnContextClassRef` of any statement is one
-/// the connection lists in `mfa_context_classes` (B6).
+/// the connection lists in `mfa_context_classes`.
 fn idp_mfa(config: &SamlConfig, identity: &VerifiedSamlIdentity) -> bool {
     identity
         .attributes

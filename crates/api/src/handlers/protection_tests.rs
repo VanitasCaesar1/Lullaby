@@ -1,4 +1,4 @@
-//! Credential-stuffing and device-rate signals (Wave 6, item 3): the counters, the pre-check and
+//! Credential-stuffing and device-rate signals: the counters, the pre-check and
 //! what the routes do with them.
 //!
 //! These need a real Redis (a throwaway local `redis-server`, or `LULLABY_TEST_REDIS_URL`): each

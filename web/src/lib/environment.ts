@@ -1,5 +1,5 @@
 /**
- * Which deployment this console is (Wave 4, V1). DEV and production are separate processes with separate
+ * Which deployment this console is (V1). DEV and production are separate processes with separate
  * databases, so there is nothing to switch inside one console: it says which one it is and links to the other.
  */
 

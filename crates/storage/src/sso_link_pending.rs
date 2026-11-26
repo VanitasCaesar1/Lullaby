@@ -1,6 +1,6 @@
-//! The pending first-link proof of an SSO sign-in (enterprise SSO design §A.11,
-//! commit A13). The callback leaves one when the subject has no link and an existing account
-//! holds the address; the person's proof turns it into a link and a session.
+//! The pending first-link proof of an SSO sign-in. The callback leaves one when the subject has no
+//! link and an existing account holds the address; the person's proof turns it into a link and a
+//! session.
 //!
 //! Only hashes of the two secrets are stored (the URL-fragment secret and the `HttpOnly` cookie's
 //! token). The consume is one `DELETE ... RETURNING`, so of two concurrent proofs of one pending
@@ -13,7 +13,7 @@ use uuid::Uuid;
 
 use crate::Initiated;
 
-/// How long a pending link lives (§A.11).
+/// How long a pending link lives.
 pub const PENDING_TTL_SECS: i64 = 600;
 /// Failed proofs one pending link allows.
 pub const MAX_PENDING_ATTEMPTS: i32 = 5;
@@ -36,8 +36,8 @@ pub struct SsoLinkPending {
     pub initiated: Initiated,
     pub flow_id: Option<String>,
     /// `{"name", "groups", "external_id", "idp_session_hash"}`: never the address, the IdP's
-    /// raw attributes or the NameID (the hash is keyed; absent for OIDC and for rows from before
-    /// phase C).
+    /// raw attributes or the NameID (the hash is keyed; absent for OIDC and for rows written before
+    /// single logout was added).
     pub identity: serde_json::Value,
     /// The e-mail code requested for this link, if any.
     pub otp_request_id: Option<Uuid>,

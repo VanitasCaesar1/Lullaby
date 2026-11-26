@@ -1,5 +1,5 @@
 //! Personal API keys: NOT AVAILABLE, and not planned. Keys belong to organizations
-//! (`handlers/org_credentials.rs`, Wave 4 Item 3; product decision): a key owned by a person
+//! (`handlers/org_credentials.rs`; product decision): a key owned by a person
 //! would outlive their seat. Nothing here accepts a key as a credential, so one created here
 //! would authenticate nothing while the page said it was a working key. The feature says so:
 //!

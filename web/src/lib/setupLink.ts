@@ -1,5 +1,5 @@
 /**
- * The setup-link portal's pure parts (enterprise SSO phase D, D11): reading and scrubbing the token fragment, the
+ * The setup-link portal's pure parts: reading and scrubbing the token fragment, the
  * words for each code the portal's routes answer with, the order of the wizard's steps, and a test result in plain
  * words. Server side: `crates/api/src/handlers/setup_portal.rs`, `setup_limits.rs`, `middleware.rs`
  * (`setup_middleware`).

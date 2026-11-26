@@ -1,4 +1,4 @@
-//! The setup portal's directory-sync step (enterprise SSO phase D, D8): `/setup/scim/*`, intent
+//! The setup portal's directory-sync step: `/setup/scim/*`, intent
 //! `scim`.
 //!
 //! The contact makes the organization's directory (always `observing`), makes tokens for the

@@ -1,4 +1,4 @@
-//! Factor and phone provenance (enterprise SSO design §A.9, commit A11): every site that enrols a
+//! Factor and phone provenance: every site that enrols a
 //! passkey or the authenticator app, attaches a phone, or signs a session in records where the
 //! factor came from, and `passkey_login` refuses a passkey enrolled in an SSO-bound session. The
 //! rules that read the records are tested in `factor_anchor`.

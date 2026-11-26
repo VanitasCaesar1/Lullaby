@@ -1,4 +1,4 @@
-//! The actor types of phase D, D2: a setup-link actor audits as `setup_link` with no name, has no
+//! The actor types: a setup-link actor audits as `setup_link` with no name, has no
 //! user id, and cannot become the member actor the owner-only operations take.
 //!
 //! The DB-backed test is skipped without `LULLABY_TEST_DATABASE_URL`; the others run anywhere.
@@ -60,17 +60,17 @@ const OWNER_ONLY_CALLERS: &[(&str, &str, usize)] = &[
     // `sso.rs` also asks it in `get_sso_config`, only to tell the console how the caller changes
     // the SP key (`sp_key.change_as`); the answer is not used to authorize anything.
     ("sso.rs", include_str!("sso.rs"), 2),
-    // The owner's side of the IT setup link (D4): issue and revoke, each holding the member actor.
+    // The owner's side of the IT setup link: issue and revoke, each holding the member actor.
     ("setup_link.rs", include_str!("setup_link.rs"), 2),
-    // The owner's side of the SAML SP key life cycle (phase C, C9): rotate, promote, cancel and
+    // The owner's side of the SAML SP key life cycle: rotate, promote, cancel and
     // revoke share one `check`, which holds the member actor.
     ("sso_sp_key.rs", include_str!("sso_sp_key.rs"), 1),
-    // The owner's side of directory sync (E2b): create the directory, make and revoke a token. The
+    // The owner's side of directory sync: create the directory, make and revoke a token. The
     // cores take an `Actor` so the setup portal can call them; these three routes hold a member.
     ("scim_admin.rs", include_str!("scim_admin.rs"), 3),
-    // Group-to-role mappings (E8): make and delete, each holding the member actor.
+    // Group-to-role mappings: make and delete, each holding the member actor.
     ("scim_mappings.rs", include_str!("scim_mappings.rs"), 2),
-    // The switch and its dry run (E5a): the dry run and every state change that is not a pause.
+    // The switch and its dry run: the dry run and every state change that is not a pause.
     ("scim_authority.rs", include_str!("scim_authority.rs"), 3),
 ];
 

@@ -1,6 +1,6 @@
-//! Log-stream console routes (Wave 4, E3d; design Item 4, "Routes"). All under `/admin`
+//! Log-stream console routes. All under `/admin`
 //! (`admin_middleware`, the browser session). Reading needs the console Admin role; every write,
-//! `test` included, needs Owner and a step-up proof (`console_log_stream_change`, D18): a stream
+//! `test` included, needs Owner and a step-up proof (`console_log_stream_change`): a stream
 //! sends the audit log, which names people, to a third party.
 //!
 //! - `GET    /admin/log-streams`: every stream's state, never its secret.

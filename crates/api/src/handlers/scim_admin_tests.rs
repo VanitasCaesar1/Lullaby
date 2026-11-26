@@ -1,4 +1,4 @@
-//! The owner's side of directory sync (enterprise SSO phase E, E2b): who may create a directory
+//! The owner's side of directory sync: who may create a directory
 //! and its tokens, the anchored `scim_manage` proof spent on the change's transaction, the token
 //! shown once and stored only as a hash, the cap of two live tokens, the bound-session rule, and
 //! `409 scim_unavailable` while `SCIM_ENABLED` is off.

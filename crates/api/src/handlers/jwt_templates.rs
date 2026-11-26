@@ -1,4 +1,4 @@
-//! JWT template console routes (Wave 4, T3; design Item 2, "Routes"). All four are under
+//! JWT template console routes. All four are under
 //! `/admin` (`admin_middleware`, the browser session, console Admin role), so they are
 //! rate limited with the other console routes.
 //!

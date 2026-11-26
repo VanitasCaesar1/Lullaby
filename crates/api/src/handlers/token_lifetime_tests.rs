@@ -1,4 +1,4 @@
-//! Session lifetimes (plan decision D5) at the refresh grant on `/token`, the path every app
+//! Session lifetimes at the refresh grant on `/token`, the path every app
 //! uses: browser-class sessions last 1 h idle and 24 h in all, native-class sessions (created for
 //! a client set as native) 30 d idle and 90 d in all; a session with a recorded absolute
 //! deadline keeps it.

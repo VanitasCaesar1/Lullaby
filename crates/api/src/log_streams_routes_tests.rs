@@ -1,4 +1,4 @@
-//! The log-stream console routes (Wave 4, E3d; design Item 4, "Routes"): who may use them (Owner
+//! The log-stream console routes: who may use them (Owner
 //! and a step-up proof for every write, `test` included; Admin may read), what a stream may be
 //! pointed at, that the secret never comes back, and that a new stream starts at the head.
 //!

@@ -392,8 +392,8 @@ pub async fn confirm_email_change(
         return Err(invalid());
     }
 
-    // The old address leaves the account, so its SSO links on that address's domain go first
-    // (design §A.17): a failure here leaves the address unchanged, never the link behind it.
+    // The old address leaves the account, so its SSO links on that address's domain go first:
+    // a failure here leaves the address unchanged, never the link behind it.
     // Done before the update so the address cannot change while a link survives it.
     let unlinked = unlink_departing_address(&state, user.id, &change_data.old_email)
         .await

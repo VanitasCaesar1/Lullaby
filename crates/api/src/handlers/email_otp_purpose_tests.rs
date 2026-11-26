@@ -1,4 +1,4 @@
-//! Email codes have a purpose (enterprise SSO design §A.10, commit A12): a code only verifies for
+//! Email codes have a purpose: a code only verifies for
 //! what it was sent for, and each of the four handlers that send one says what that is.
 //!
 //! DB-backed, with a local Redis for the codes and a stand-in for the mail provider: every test

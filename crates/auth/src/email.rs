@@ -501,7 +501,7 @@ impl EmailService {
         self.send(new_email, None, template).await
     }
 
-    /// Send a security notice (enterprise SSO design §A.11) to one of an account's own
+    /// Send a security notice to one of an account's own
     /// addresses: `headline` and `detail` are fixed texts the server chose, never a value an IdP
     /// sent. Never call it with an address on the organization's verified domains: the
     /// organization's IdP administrators can read that mailbox.
@@ -555,7 +555,7 @@ impl EmailService {
     }
 
     /// Tell an owner of `org_name` that its IdP signing certificate runs out on `expires_on`
-    /// (`days_left`), or has (`None`) (enterprise SSO design B8). Like the approval request it
+    /// (`days_left`), or has (`None`). Like the approval request it
     /// also goes to an address on the organization's own domain.
     pub async fn send_sso_certificate_notice(
         &self,

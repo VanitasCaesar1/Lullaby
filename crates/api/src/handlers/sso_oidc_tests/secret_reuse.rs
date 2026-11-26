@@ -1,5 +1,5 @@
-//! A saved OIDC client secret is reused only for its owner's own settings change (enterprise SSO
-//! phase D, finding M1): never for a setup link, and never when the token endpoint changes, so
+//! A saved OIDC client secret is reused only for its owner's own settings change:
+//! never for a setup link, and never when the token endpoint changes, so
 //! it cannot be posted to an address someone else typed. Children of `sso_oidc_tests` for its
 //! fixture and stub IdP.
 //!

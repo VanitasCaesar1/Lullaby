@@ -1,4 +1,4 @@
-//! The users console API through the real router (Wave 2, "Users, end to end"): create and
+//! The users console API through the real router: create and
 //! invite, profile edits, metadata, verification, second factors, ban with a reason, the
 //! per-user feeds and the CSV export.
 //!

@@ -1,5 +1,5 @@
-//! Organization machine apps at `/token` (Wave 4, M3a; design Item 3, "Token" and "Keeping M2M
-//! tokens out of the user API"): the claims of the token, `invalid_client` for every bad
+//! Organization machine apps at `/token`, and keeping M2M tokens out of
+//! the user API: the claims of the token, `invalid_client` for every bad
 //! credential, the per-(client, address) failure counter, reserved client ids, introspection,
 //! and the walk of every registered route with an org M2M token.
 //!

@@ -1,4 +1,4 @@
-//! Factor provenance and the stores that write it (enterprise SSO design §A.9): how a passkey, the
+//! Factor provenance and the stores that write it: how a passkey, the
 //! authenticator app and a phone were enrolled, the session's `auth_factor_ref`, and
 //! `organizations.enterprise_started_at`.
 //!

@@ -1,4 +1,4 @@
-//! The account and operator alerts (Wave 6, row 6.11): what their metadata may carry, that one
+//! The account and operator alerts: what their metadata may carry, that one
 //! kind alerts once an hour, that a missing cache sends every time, and where an operator alert
 //! goes.
 //!
@@ -392,7 +392,7 @@ async fn operator_scope_emails_platform_address_and_skips_when_empty() {
     assert_eq!(event.metadata.as_ref().unwrap()["alert"], "signin_spike");
 }
 
-// ── Phase D, D3a: the alert actor and the owners-and-issuer audience ────────────
+// ── The alert actor and the owners-and-issuer audience ────────────
 
 use lullaby_common::audit::{AuditActor, AuditActorType};
 use lullaby_common::{

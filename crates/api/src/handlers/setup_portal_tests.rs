@@ -1,4 +1,4 @@
-//! The setup-link portal's front door (enterprise SSO phase D, D5): a code to the contact, a
+//! The setup-link portal's front door: a code to the contact, a
 //! cookie, a lock that never revokes, and the middleware that keeps the setup cookie and Lullaby's
 //! own credentials apart.
 //!
@@ -1252,7 +1252,7 @@ async fn the_send_budgets_stop_a_link_at_five_codes_an_hour() {
     fx.cleanup().await;
 }
 
-// ── The domain step (D6) ────────────────────────────────────────────────────────
+// ── The domain step ────────────────────────────────────────────────────────
 
 fn txt_name(domain: &str) -> String {
     format!("_lullaby-verification.{domain}")
@@ -1776,7 +1776,7 @@ async fn a_domain_listed_by_another_organization_gets_the_neutral_answer_for_a_l
     fx.cleanup().await;
 }
 
-// ── Finishing and expiry (D9) ───────────────────────────────────────────────────
+// ── Finishing and expiry ───────────────────────────────────────────────────
 
 impl Fx {
     /// Give the organization's owner an address outside it, so owner mail reaches them.

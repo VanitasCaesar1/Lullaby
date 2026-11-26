@@ -116,7 +116,7 @@ pub fn issuer_origin(issuer: &str) -> Result<String, String> {
 }
 
 /// Whether a request that is about to be authenticated by the browser cookie (or that creates or
-/// ends it) comes from the issuer origin. The table is in the design, §4:
+/// ends it) comes from the issuer origin:
 ///
 /// - `Origin` present: it must equal `issuer_origin`; a `null` or malformed one is refused.
 /// - `Sec-Fetch-Site` present: `same-origin` passes; `none` (typed address, bookmark) passes only
@@ -166,7 +166,7 @@ pub struct BrowserAuth {
     pub user: User,
     pub claims: Claims,
     /// The organization whose IdP signed the session in (`sessions.sso_org_id`); the session is
-    /// bound to it (enterprise SSO design §A.5). `None` for every other session.
+    /// bound to it. `None` for every other session.
     pub sso_org_id: Option<Uuid>,
 }
 

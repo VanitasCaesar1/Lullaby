@@ -28,7 +28,7 @@
 //!   covers every first-factor path that asks for a second factor. `/switch-org` keeps its own
 //!   check for members of an organization that is not the account's domain owner.
 //!
-//! - Passkeys and LDAP (design §A.12): a passkey sign-in is refused like any other under
+//! - Passkeys and LDAP: a passkey sign-in is refused like any other under
 //!   `enforce_sso`, except that `allow_password_login` keeps it too (a passkey is stronger than the
 //!   password the organization already accepts). LDAP is governed exactly like a password.
 //! - **Owner break-glass:** the organization's `owner_id`, or an Owner seat, signs in despite
@@ -92,7 +92,7 @@ pub struct OrgSignInRefusal {
     pub sso_url: Option<String>,
     /// `sso_enroll:<43 base64url>`, only on a refused phone-code sign-in of an account with no
     /// passkey and no authenticator app, whose phone is anchored for this organization
-    /// (`super::sso_enrol`, design §A.13): it enrols a first factor and nothing else.
+    /// (`super::sso_enrol`): it enrols a first factor and nothing else.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub enroll_token: Option<String>,
 }
@@ -176,7 +176,7 @@ pub(crate) async fn enforcement_active_now(
 }
 
 /// The organization that governs an address, and whether `enforce_sso` applies to the domain the
-/// address is on (B3c).
+/// address is on.
 #[derive(Debug, Clone)]
 pub(crate) struct Governing {
     pub org: Organization,
@@ -187,7 +187,7 @@ pub(crate) struct Governing {
 
 /// The policy decision for `org` and `method`, without any lookup.
 ///
-/// `domain_enforced` is whether `enforce_sso` applies to the domain the address is on (B3c). It
+/// `domain_enforced` is whether `enforce_sso` applies to the domain the address is on. It
 /// gates the first branch only: the password-off branch and the warning follow approval, not
 /// enforcement (QB2).
 pub(crate) fn decide(
@@ -287,7 +287,7 @@ async fn governing_for_domain(
         ApiError::unavailable("org_policy_unavailable", "Service unavailable")
     };
     let store = state.storage.organizations();
-    // A verified domain governs only once an owner approved it (B3b).
+    // A verified domain governs only once an owner approved it.
     let Some(owner) = store
         .approved_domain_owner(domain)
         .await
@@ -461,7 +461,7 @@ async fn raise_break_glass(
 
 /// [`require_org_sign_in`] for a phone-code sign-in with `phone` (the number the code went to).
 /// A refusal with `sso_required` carries an `enroll_token` when the account has no passkey and
-/// no authenticator app and the phone is anchored for the organization (design §A.13).
+/// no authenticator app and the phone is anchored for the organization.
 pub(crate) async fn require_org_sign_in_by_phone(
     state: &AppState,
     user: &User,

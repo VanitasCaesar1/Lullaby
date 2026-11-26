@@ -1,4 +1,4 @@
-//! The first-link proof of an SSO sign-in (enterprise SSO design §A.11, commit A13).
+//! The first-link proof of an SSO sign-in.
 //!
 //! An SSO sign-in whose subject has no link, for an address an existing account holds, ends at
 //! `/sign-in/sso-confirm#p=<secret>` with a pending link (`sso_link_pending`) and the browser's
@@ -146,7 +146,7 @@ async fn pending_org(state: &AppState, pending: &SsoLinkPending) -> Result<Organ
 }
 
 /// Whether the account may link by e-mail code: it is not privileged and has no passkey and no
-/// authenticator app (a verified phone does not bar it, §A.11).
+/// authenticator app (a verified phone does not bar it).
 async fn email_code_eligible(state: &AppState, user: &User) -> Result<bool, ApiError> {
     if user.totp_enabled && user.totp_secret.is_some() {
         return Ok(false);
@@ -464,7 +464,7 @@ async fn verify(
         // Somebody linked this subject to another account since: start over.
         return Err(pending_expired());
     }
-    // A directory user waiting on this address now holds the account (phase E).
+    // A directory user waiting on this address now holds the account.
     for (directory_id, scim_user_id) in state
         .storage
         .scim()
@@ -502,7 +502,7 @@ async fn verify(
         pending.flow_id.clone(),
     )
     .await?;
-    // The IdP identity of this first sign-in (phase C): recorded with the session so an IdP
+    // The IdP identity of this first sign-in: recorded with the session so an IdP
     // logout can end it. A row from before phase C has none, and commits as it always did.
     if let Some(hash) = pending
         .identity
@@ -909,7 +909,7 @@ pub async fn allow_sso_linking(
 
 /// `GET /account/sso-links`: the organizations whose sign-in is linked to the account, as
 /// `{"links": [{"organization_id", "organization_name", "linked_at", "linked_via"}]}`. A session
-/// bound to organization O sees only the link for O (design §A.5). Never the IdP key or subject.
+/// bound to organization O sees only the link for O. Never the IdP key or subject.
 #[utoipa::path(
     get,
     path = "/account/sso-links",

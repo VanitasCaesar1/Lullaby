@@ -1,4 +1,4 @@
-//! What a log stream sends to (Wave 4, E3a and E3c; design Item 4, "Log streams"): the [`Sink`]
+//! What a log stream sends to (E3a and E3c): the [`Sink`]
 //! trait the worker (`lullaby-api`'s `log_stream_worker`) calls with a batch of audit events, and
 //! [`HttpSink`], the three real sinks behind it (Datadog, Splunk HEC, HTTPS). Tests use a stub.
 //!

@@ -1,4 +1,4 @@
-//! The declared route-policy table (enterprise SSO design §A.5, part 2): what a session bound to
+//! The declared route-policy table: what a session bound to
 //! an organization's IdP may do, route by route. Deny by default.
 //!
 //! Every route behind `auth_middleware` is declared here once, with a [`BoundPolicy`].
@@ -110,7 +110,7 @@ pub static PROTECTED_ROUTES: &[RouteDecl] = &[
         BoundPolicy::AllowBoundView,
     ),
     route("POST", "/account/step-up", BoundPolicy::AllowBoundView),
-    // IdP re-authentication for the org-scoped purposes (§A.5 part 4).
+    // IdP re-authentication for the org-scoped purposes.
     route("POST", "/sso/reauth/start", BoundPolicy::Allow),
     route("POST", "/account/step-up/reauth/claim", BoundPolicy::Allow),
     // Lifts the 30-day stop on link proofs for the person's account: an unbound session only.
@@ -202,7 +202,7 @@ pub static PROTECTED_ROUTES: &[RouteDecl] = &[
         "/organizations/:org_id/sso/status",
         BoundPolicy::AllowInOrg,
     ),
-    // The IT setup link (phase D): an SSO-bound session never issues, reads or revokes it.
+    // The IT setup link: an SSO-bound session never issues, reads or revokes it.
     route(
         "POST",
         "/organizations/:org_id/setup-link",
@@ -218,7 +218,7 @@ pub static PROTECTED_ROUTES: &[RouteDecl] = &[
         "/organizations/:org_id/setup-link",
         BoundPolicy::Refuse,
     ),
-    // Directory sync (phase E): an SSO-bound session of this organization may read the summary and
+    // Directory sync: an SSO-bound session of this organization may read the summary and
     // never change anything.
     route(
         "POST",
@@ -465,7 +465,7 @@ pub static PROTECTED_ROUTES: &[RouteDecl] = &[
     ),
     route("GET", "/organization-scopes", BoundPolicy::Refuse),
     // API keys and machine apps are standing credentials: a session the IdP proved employment
-    // for never makes or lists them (Wave 4, T15).
+    // for never makes or lists them.
     route(
         "GET",
         "/organizations/:org_id/api-keys",
@@ -572,7 +572,7 @@ pub static PROTECTED_ROUTES: &[RouteDecl] = &[
 ];
 
 /// What guards a route. Only `Protected` routes carry a bound-session policy; the others are
-/// recorded so a test can walk every route the router serves (Wave 4, R1).
+/// recorded so a test can walk every route the router serves (R1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum RouteClass {
     /// Behind `auth_middleware`: declared in [`PROTECTED_ROUTES`].
@@ -590,7 +590,7 @@ pub enum RouteClass {
     /// The enterprise SSO setup-link portal (`/setup/*`): behind `setup_origin_layer`, and, past
     /// the two public sign-in routes, `setup_middleware` (the setup cookie only).
     Setup,
-    /// SCIM 2.0 directory sync (`/scim/v2/:directory_id/*`, phase E): behind `scim_middleware`
+    /// SCIM 2.0 directory sync (`/scim/v2/:directory_id/*`): behind `scim_middleware`
     /// (a directory token only), outside `auth_middleware`, so never in [`PROTECTED_ROUTES`].
     Scim,
 }

@@ -1,6 +1,6 @@
 //! E0 spike: the exact RFC 7644 strings from the design, parsed by `scim_v2`, and the tolerance
 //! layer over Entra's and Okta's PATCH forms. Fixtures come from Microsoft's and Okta's published
-//! documentation and the RFC, not from captured traffic (that is the live pass, Q10).
+//! documentation and the RFC, not from captured traffic (that is the live pass).
 
 use super::types::{PatchError, PatchKind, PatchRequest};
 use scim_v2::filter::{

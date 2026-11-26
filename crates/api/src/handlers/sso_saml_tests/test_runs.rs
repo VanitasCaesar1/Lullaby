@@ -1,4 +1,4 @@
-//! Test sign-ins of a SAML connection (enterprise SSO design, Phase B, commit B2): the ACS
+//! Test sign-ins of a SAML connection: the ACS
 //! finishes a test state without creating anything and stores a masked result. Children of
 //! `sso_saml_tests` for its fixture and IdP. The organization starts with no live connection
 //! (`client_without_redirect`: the fixture then skips its own configure); the replay guard needs

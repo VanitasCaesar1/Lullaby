@@ -1,4 +1,4 @@
-//! DB-backed tests for the JWT template store (Wave 4, T1) and the organization
+//! DB-backed tests for the JWT template store and the organization
 //! public-metadata reader it needs: create and update only against the version the caller saw,
 //! one writer wins a race, the template goes with its client, and the reader never selects the
 //! private object.

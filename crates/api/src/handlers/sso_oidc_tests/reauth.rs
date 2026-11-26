@@ -1,5 +1,5 @@
-//! IdP re-authentication for the org-scoped step-ups of an SSO-bound session (enterprise SSO
-//! design §A.5 part 4, commit A13a), through the real router and the in-process stub IdP.
+//! IdP re-authentication for the org-scoped step-ups of an SSO-bound session,
+//! through the real router and the in-process stub IdP.
 //!
 //! Children of `sso_oidc_tests` for its fixture. They need a database and a Redis (the start
 //! limit is a counter in the cache); each test returns at once without either.

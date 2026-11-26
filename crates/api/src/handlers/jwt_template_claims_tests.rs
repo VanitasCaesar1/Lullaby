@@ -1,4 +1,4 @@
-//! JWT templates in access tokens (Wave 4, T2): a template's claims ride in `lullaby.custom` of its
+//! JWT templates in access tokens: a template's claims ride in `lullaby.custom` of its
 //! own client's access tokens and nowhere else, read only the closed sources, and a bound
 //! (SSO) session reads only its bound organization.
 //!

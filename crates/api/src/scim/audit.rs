@@ -1,7 +1,7 @@
 //! The audit rows of directory changes the IdP makes. The actor is the directory (`system`,
 //! `scim:<directory id>`), the target the directory user, never a userName, an address or a
 //! token. Written after the change commits, except the deactivation and reactivation rows, which
-//! share their transaction (QE2; phase E6b).
+//! share their transaction (QE2).
 
 use lullaby_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
 use serde_json::{json, Value};

@@ -1,6 +1,6 @@
-//! Encrypted assertions through `SamlSp::parse_response` (enterprise SSO phase C, C5): the
+//! Encrypted assertions through `SamlSp::parse_response`: the
 //! policy scan, the order of the organization's keys, and what is refused by name. The fixtures
-//! (IdP, encrypted responses, AES and OAEP) are the C0 spike's.
+//! (IdP, encrypted responses, AES and OAEP) are those of `saml_spike_tests.rs`.
 
 use base64::Engine as _;
 use lullaby_common::{NameIdFormat, SamlAttributeMapping, SamlConfig};
@@ -233,7 +233,8 @@ fn an_encrypted_assertion_in_an_unsigned_response_is_refused() {
 fn rsa_1_5_and_xmlenc11_rsa_oaep_key_transport_are_refused_before_samael_decrypts() {
     let (idp, keys) = (party("idp"), test_keys());
     let sp = sp_with(&idp, Some(&keys));
-    // samael itself would decrypt the RSA-1_5 message: the C0 spike pins that it supports it.
+    // samael itself would decrypt the RSA-1_5 message: `saml_spike_tests.rs` pins that it supports
+    // it.
     let enc = Enc {
         key_algorithm: RSA_1_5,
         ..Enc::gcm()

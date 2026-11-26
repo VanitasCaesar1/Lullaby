@@ -1,4 +1,4 @@
-//! Test sign-ins of an organization's SSO connection (enterprise SSO design, Phase B, commit B2).
+//! Test sign-ins of an organization's SSO connection.
 //!
 //! An administrator proves a connection works before anyone depends on it, against the draft
 //! before it is approved and against the live connection after:
@@ -88,7 +88,7 @@ pub(super) struct TestState {
     pub version: i64,
     /// The user who started the test; `None` for a setup link (its id is not a user's).
     pub actor_id: Option<Uuid>,
-    /// The setup link that started the test (phase D).
+    /// The setup link that started the test.
     pub setup_link_id: Option<Uuid>,
     /// A path on this site: where the browser lands with `#test=<id>`.
     pub return_to: String,

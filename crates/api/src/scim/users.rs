@@ -125,7 +125,7 @@ pub async fn get_user(
     )
 }
 
-// ---- the write side (E3b) ----------------------------------------------------------------
+// ---- the write side ----------------------------------------------------------------
 
 use axum::body::Bytes;
 use axum::http::{header, HeaderValue};

@@ -1,4 +1,4 @@
-//! Signing keys in the database (Wave 4 item 1, commit K1).
+//! Signing keys in the database.
 //!
 //! The store holds and returns the sealed private half as the string it was given: it never
 //! opens it. `crates/storage` cannot depend on `lullaby-core`, where the key is parsed, and
@@ -10,7 +10,7 @@
 //! `pg_notify('signing_keys_changed', <epoch>)`, which Postgres delivers when the transaction
 //! commits. Two instances never interleave and never deadlock on row locks.
 //!
-//! State changes (K3): [`SigningKeyStore::rotate`] publishes a `pending` key,
+//! State changes: [`SigningKeyStore::rotate`] publishes a `pending` key,
 //! [`SigningKeyStore::promote_due`] makes a due one `active` and retires the old signer,
 //! [`SigningKeyStore::expire_due`] wipes a `retired` key past its `verify_until`, and
 //! [`SigningKeyStore::revoke`] wipes a key at once (optionally putting a replacement in its place).
@@ -24,7 +24,7 @@ use std::time::Duration;
 /// The channel every change notifies on.
 pub const NOTIFY_CHANNEL: &str = "signing_keys_changed";
 
-/// How long a new key is published before it signs (design D2: six verifier cache lifetimes).
+/// How long a new key is published before it signs (six verifier cache lifetimes).
 pub const PENDING_DELAY: Duration = Duration::from_secs(30 * 60);
 
 /// The longest reason a revoke records (the column's check).
@@ -356,7 +356,7 @@ impl SigningKeyStore {
         Ok(())
     }
 
-    /// Make a due `pending` key `active` and retire the old signer for `retire_for` (design D3).
+    /// Make a due `pending` key `active` and retire the old signer for `retire_for`.
     /// With no due key nothing changes: that guard is what stops a second instance from retiring a
     /// key the first has just activated, since once the first commits there is no due row left.
     /// Only a `pending` row that is a sealed blob is promoted: a planted plaintext row never

@@ -272,7 +272,7 @@ pub(crate) async fn widget_capable(state: &AppState, client_id: Option<&str>) ->
 /// by what S6 decided (`protection::precheck_identify`): `Allow` and `Delay` pass without a token
 /// (the delay already happened); `Challenge` is only ever decided for a widget-capable caller and
 /// then behaves as [`require_captcha_always`]. A `Challenge` for a caller that cannot show a widget
-/// is a delay (D9) and passes.
+/// is a delay and passes.
 pub(crate) async fn require_captcha_if_risky(
     state: &AppState,
     headers: &HeaderMap,
@@ -374,7 +374,7 @@ impl From<SignInExperience> for PublicSignInExperience {
 pub struct SetMfaRequiredRequest {
     pub required: bool,
     /// Turn the requirement on although nothing shows the organization's IdP asks for more than
-    /// one factor (B6, QB11): its SSO sign-ins will be refused until it does.
+    /// one factor (QB11): its SSO sign-ins will be refused until it does.
     #[serde(default)]
     pub confirm_lockout: bool,
 }
@@ -458,7 +458,7 @@ pub async fn admin_set_org_mfa_required(
     Json(req): Json<SetMfaRequiredRequest>,
 ) -> Result<Json<SetMfaRequiredResponse>, ApiError> {
     // Turning the requirement on over a live SSO connection that is not known to ask for more
-    // than one factor would refuse every SSO sign-in (B6, QB11): it needs `confirm_lockout`.
+    // than one factor would refuse every SSO sign-in (QB11): it needs `confirm_lockout`.
     if req.required && !req.confirm_lockout {
         let org = state
             .storage

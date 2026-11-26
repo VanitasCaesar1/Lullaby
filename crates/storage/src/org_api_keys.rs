@@ -1,4 +1,4 @@
-//! Organization API keys (Wave 4 item 3, commit M1).
+//! Organization API keys.
 //!
 //! A key belongs to one organization and is never personal. The table keeps the SHA-256 digest of
 //! the secret (32 raw bytes), a four-character hint and the lookup id; the secret is not here and

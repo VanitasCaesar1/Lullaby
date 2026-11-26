@@ -1,5 +1,5 @@
 /**
- * The JWT template editor of one application (Wave 4, T3): the claims that application's access tokens carry under
+ * The JWT template editor of one application: the claims that application's access tokens carry under
  * `lullaby.custom`. Opens from the Applications page. Every claim is a row (a name, then a source or a fixed value);
  * the checks and the document live in `lib/jwtTemplate.ts`. Saving and deleting need a `console_client_change`
  * proof; the preview needs none, reads one person's public metadata and is audited by the server.

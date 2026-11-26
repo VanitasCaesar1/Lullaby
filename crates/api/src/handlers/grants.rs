@@ -1,5 +1,5 @@
 //! Ending what an account already holds: its sessions and its stored OAuth tokens. One core
-//! serves an administrator's suspension (`admin.rs`) and a directory deactivation (phase E6b), so
+//! serves an administrator's suspension (`admin.rs`) and a directory deactivation, so
 //! the two cannot drift apart on what "revoke everything" means.
 
 use lullaby_common::Result;

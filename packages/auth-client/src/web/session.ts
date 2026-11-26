@@ -5,7 +5,7 @@
  *
  * The rules:
  *
- * - Two caps (programme D5, `web` class): one hour without a request (idle), 24 hours from sign-in however busy
+ * - Two caps (the `web` class): one hour without a request (idle), 24 hours from sign-in however busy
  *   (absolute). Lullaby applies the same two to the refresh token behind it; the cookie must not outlast either, or a
  *   stolen cookie would keep a desk open that Lullaby already closed. Activity is written to the cookie at most every
  *   five minutes (each write seals it again).

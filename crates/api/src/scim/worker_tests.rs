@@ -960,7 +960,7 @@ async fn deactivated_rows(f: &Fx) -> usize {
 }
 
 /// New-5: a person the directory deactivated while exempt is deactivated by the WORKER once they
-/// stop being exempt. It must do what the request path does (E6b): end the organization's
+/// stop being exempt. It must do what the request path does: end the organization's
 /// sessions, suspend the account under Q1, record the directory's row, and tell the operator's backend once.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_worker_deactivates_a_former_owner_as_the_request_path_does() {

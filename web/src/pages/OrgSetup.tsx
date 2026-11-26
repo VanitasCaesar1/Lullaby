@@ -18,7 +18,7 @@ import {
 
 /**
  * `/org-setup#t=<token>` (and `/org-setup/test` on the way back from the identity provider): the portal an
- * organization's IT contact reaches from an emailed link, with no account here (enterprise SSO phase D, D11). The
+ * organization's IT contact reaches from an emailed link, with no account here. The
  * token is read from the fragment, dropped from the address bar at once and kept in memory only until the emailed
  * code is verified; after that the `__Host-lullaby_setup` cookie is the session and the page keeps nothing secret.
  *

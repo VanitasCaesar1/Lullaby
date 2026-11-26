@@ -1,4 +1,4 @@
-//! The audit log is append-only apart from retention (TRE-98 D6).
+//! The audit log is append-only apart from retention.
 //!
 //! Runs only when `LULLABY_TEST_DATABASE_URL` points at a `lullaby_test_*` database; otherwise each
 //! test is a no-op (and fails when `LULLABY_REQUIRE_DB=1`). `raw` is an ordinary pool, so the

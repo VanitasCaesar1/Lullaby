@@ -1,5 +1,5 @@
 /**
- * The owner's side of the IT setup link (enterprise SSO phase D, D10): the words for a link's state, the intents the
+ * The owner's side of the IT setup link: the words for a link's state, the intents the
  * server offers, the lifetimes. Server side: `crates/api/src/handlers/setup_link.rs`.
  */
 import type { StepUpPurpose } from '@/lib/api/console'

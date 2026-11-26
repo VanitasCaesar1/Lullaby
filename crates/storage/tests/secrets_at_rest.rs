@@ -620,7 +620,7 @@ async fn a_draft_secret_opens_only_with_the_draft_associated_data() {
     cleanup(&pool, &[], &[], &[org.id]).await;
 }
 
-// ---- signing keys (Wave 4, K5) ----
+// ---- signing keys ----
 
 /// The ring never trusts a row that is not sealed; these tests plant and count such rows.
 async fn wipe_signing_keys(pool: &PgPool) {
@@ -909,7 +909,7 @@ async fn rotate_all_never_seals_plaintext_signing_key() {
     wipe_signing_keys(&pool).await;
 }
 
-// ---- log streams (Wave 4, E3a): `log_streams.secret`, sealed under `log_stream_secret:<id>` ----
+// ---- log streams: `log_streams.secret`, sealed under `log_stream_secret:<id>` ----
 
 async fn wipe_log_streams(pool: &PgPool) {
     sqlx::query("DELETE FROM log_streams")

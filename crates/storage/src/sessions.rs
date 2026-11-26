@@ -553,7 +553,7 @@ impl SessionStore {
         Ok(result.rows_affected() > 0)
     }
 
-    /// Widen an SSO-bound session (enterprise SSO design §A.5, part 4): clear `sso_org_id` and
+    /// Widen an SSO-bound session: clear `sso_org_id` and
     /// append `method` (`passkey` or `totp`) to the session's `auth_amr` unless it is already
     /// there, on the caller's transaction so the proof's spend and the widening commit together.
     /// `true` when the session was live and bound; `false` changes nothing.
@@ -579,7 +579,7 @@ impl SessionStore {
 
     /// Record the active organization on a session (what `/refresh` and `GET /profile` read).
     /// The new organization's session limits are stamped, but a limit already on the session is
-    /// never relaxed: the stricter of the two stays (B7).
+    /// never relaxed: the stricter of the two stays.
     pub async fn set_org(&self, id: Uuid, org_id: Uuid, org_type: &str) -> Result<()> {
         let ctx =
             |e: sqlx::Error| Error::Storage(format!("Failed to set session organization: {}", e));
@@ -603,8 +603,8 @@ impl SessionStore {
         Ok(())
     }
 
-    /// Stamp every live session acting in `org_id` with its new limits after a policy change
-    /// (B7): relaxing is allowed here (an owner chose it), and `expires_at` drops to the cap or the
+    /// Stamp every live session acting in `org_id` with its new limits after a policy change:
+    /// relaxing is allowed here (an owner chose it), and `expires_at` drops to the cap or the
     /// idle limit at once, so a bearer request of a session over the new cap is refused. On the
     /// caller's transaction. The number of sessions stamped.
     pub async fn restamp_org_in(
@@ -1049,7 +1049,7 @@ impl From<SessionRow> for Session {
     }
 }
 
-/// The session limits of organization `org_id` (enterprise SSO design B7): its cap and idle limit,
+/// The session limits of organization `org_id`: its cap and idle limit,
 /// `(None, None)` when it sets neither or does not exist.
 async fn org_session_limits(
     conn: &mut PgConnection,

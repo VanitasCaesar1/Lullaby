@@ -1,5 +1,5 @@
 /**
- * An organization's API keys and machine apps in the console (Wave 4, M4). The pages
+ * An organization's API keys and machine apps in the console. The pages
  * (`pages/account/OrgDevelopersTab.tsx`, `pages/dashboard/DeveloperScopes.tsx`) are thin: who sees what, what a request
  * may carry, how the one-time secret is held, and what is live versus history all live here, so they are tested without
  * a DOM. Server side: `crates/api/src/handlers/org_credentials.rs` and `developer_scopes.rs`.

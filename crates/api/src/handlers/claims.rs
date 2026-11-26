@@ -83,7 +83,7 @@ enum TemplateSource<'a> {
 }
 
 /// Build the `lullaby` claims for the session a token is minted for: the only public claim
-/// builder (enterprise SSO design §A.5), so a minter cannot forget the binding.
+/// builder, so a minter cannot forget the binding.
 ///
 /// Not bound: global roles, every active membership as `tenants`, and, when `active_org` is set
 /// and the user is an active member of it, the active organization with its permissions (legacy

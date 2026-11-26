@@ -787,7 +787,7 @@ async fn jit_domains_match_only_when_verified() {
         .set_jit_domains(org.id, &[verified.clone(), unverified.clone()])
         .await
         .unwrap();
-    // Verified is not enough: a domain governs auto-join once it is approved (B3b).
+    // Verified is not enough: a domain governs auto-join once it is approved.
     assert_eq!(
         store.jit_org_for_email_domain(&verified).await.unwrap(),
         None

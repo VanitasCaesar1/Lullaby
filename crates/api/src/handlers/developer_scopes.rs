@@ -1,4 +1,4 @@
-//! The developer scope registry, for platform administrators (Wave 4, M2; design Item 3).
+//! The developer scope registry, for platform administrators.
 //! Behind `admin_middleware` (the browser session, console Admin role).
 //!
 //! - `GET    /admin/developer-scopes`: every scope, retired ones included.

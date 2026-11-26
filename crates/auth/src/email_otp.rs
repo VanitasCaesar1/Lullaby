@@ -3,7 +3,7 @@
 //! Generates 6-digit OTP codes, stores them in Dragonfly/Redis (via `CacheStore`)
 //! for multi-replica safety, and sends through `EmailService` (the configured email provider).
 //!
-//! Every code has a [`EmailOtpPurpose`] (enterprise SSO design §A.10). A code only verifies for
+//! Every code has a [`EmailOtpPurpose`]. A code only verifies for
 //! the purpose it was sent for, so a code mailed to confirm an SSO link cannot sign anyone in at
 //! `/email/otp/verify`, and a sign-in code cannot recover an account. A code of another purpose
 //! answers as if it did not exist and is not counted, as the SMS service does.
@@ -41,11 +41,11 @@ pub enum EmailOtpPurpose {
     Reauth,
     /// One rung of account recovery (`recovery_ladder`).
     Recovery,
-    /// The first-link proof of an SSO sign-in (design §A.11).
+    /// The first-link proof of an SSO sign-in.
     SsoLink,
     /// The donor-ownership code of an account merge (`merge`), bound to one merge.
     Merge,
-    /// Opening, or confirming a fresh state in, an organization's IT setup link (phase D). The
+    /// Opening, or confirming a fresh state in, an organization's IT setup link. The
     /// address is the link's contact, who has no account.
     SetupLink,
 }

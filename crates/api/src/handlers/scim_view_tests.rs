@@ -1,4 +1,4 @@
-//! The owner's read of a directory (enterprise SSO phase E, E10a): users with the address and
+//! The owner's read of a directory: users with the address and
 //! phone masked, groups with member counts and mappings, who may read, and paging.
 //!
 //! DB-backed with a real Redis; each test returns at once without them (see `scim_admin_tests`).

@@ -16,7 +16,7 @@
 //!   continuing would end the browser's own session of someone else (`replaces_other_account`:
 //!   the request carries a live `__Host-lullaby_session` cookie of a different user). An
 //!   IdP-initiated sign-in is spent only after the person clicks.
-//! - `use = "auto"` (design Phase B, B0a): the page cannot know `initiated` before the handoff is
+//! - `use = "auto"`: the page cannot know `initiated` before the handoff is
 //!   spent, so the server chooses on the row it just took, before any rotation, with the optional
 //!   `flow_id` of the OAuth request the tab parked. `idp` gives `web_session`; `sp` gives
 //!   `authorize` only when the row carries a `flow_id` equal to the request's, `web_session` when
@@ -241,8 +241,8 @@ async fn consume(
         return Err(invalid());
     };
 
-    // The token acts in the organization whose IdP signed the person in, and in no other
-    // (design §A.5): claims come from the session's binding.
+    // The token acts in the organization whose IdP signed the person in, and in no other:
+    // claims come from the session's binding.
     let claims = super::claims::build_lullaby_claims_for_session(
         state,
         &crate::handlers::claims::ClaimsRequest::new(

@@ -1,5 +1,5 @@
-//! The setup-link portal (enterprise SSO phase D): what an organization's IT contact reaches with an
-//! emailed link and no Lullaby account. This file is the front door (D5): `POST /setup/open` sends
+//! The setup-link portal: what an organization's IT contact reaches with an
+//! emailed link and no Lullaby account. This file is the front door: `POST /setup/open` sends
 //! a code to the link's contact, `POST /setup/verify` turns the code into a portal session (the
 //! `__Host-lullaby_setup` cookie), and the session routes read `SetupContext`, which
 //! [`setup_middleware`](crate::middleware::setup_middleware) puts there on every request.
@@ -616,7 +616,7 @@ pub async fn setup_fresh_verify(
 }
 
 // ============================================================================
-// The domain step (D6, intent `domain`)
+// The domain step (intent `domain`)
 // ============================================================================
 
 /// The organization's domain rows as the portal shows them: name, whether verified and whether an
@@ -733,7 +733,7 @@ pub async fn setup_delete_domain(
 }
 
 // ============================================================================
-// The connection step (D7, intent `sso`)
+// The connection step (intent `sso`)
 // ============================================================================
 
 /// Where the browser lands after a test sign-in: a page of the portal, with `#test=<id>`.
@@ -1035,7 +1035,7 @@ pub async fn setup_discard_draft(
 }
 
 // ============================================================================
-// Finishing (D9)
+// Finishing
 // ============================================================================
 
 /// `POST /setup/complete`: the contact is done. Revokes the link (`completed`), ends every

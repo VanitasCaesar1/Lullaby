@@ -255,7 +255,7 @@ pub async fn complete_reset(
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
-    // The secret changed: the lockout book starts over (D5)
+    // The secret changed: the lockout book starts over
     super::login::reset_lockout(&state, user.id).await;
     let _ = state.storage.sessions().delete_all_for_user(user.id).await;
 

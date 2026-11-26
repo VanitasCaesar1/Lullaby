@@ -1,7 +1,7 @@
 //! One lenient standard-alphabet base64 decoder, for input people and platforms hand-edit: an HTTP
 //! Basic credential, an `RSA_PRIVATE_KEY` environment variable. It accepts padded and unpadded
-//! input and ignores non-zero trailing bits, as the hand-written decoders it replaced did
-//! (Wave 4, K1). The error says nothing about the input: it may be a secret.
+//! input and ignores non-zero trailing bits, as the hand-written decoders it replaced did.
+//! The error says nothing about the input: it may be a secret.
 
 use base64::{
     alphabet,

@@ -431,7 +431,7 @@ fn location(res: &TestResponse) -> String {
 }
 
 /// The sign-in succeeded: a 303 to the hosted page with the handoff secret in the fragment and
-/// the browser token in its cookie (design §A.1), and nothing else.
+/// the browser token in its cookie, and nothing else.
 fn assert_signed_in(res: &TestResponse) -> FinishedSignIn {
     assert_eq!(res.status, StatusCode::SEE_OTHER, "{}", res.text());
     let loc = location(res);
@@ -459,7 +459,7 @@ fn assert_signed_in(res: &TestResponse) -> FinishedSignIn {
     }
 }
 
-/// The sign-in needs the person to prove the account (design §A.11): a 303 to the confirm page
+/// The sign-in needs the person to prove the account: a 303 to the confirm page
 /// with the pending link's secret in the fragment and the browser token in a cookie that lives
 /// as long as the link (ten minutes). Nothing is signed in and nothing is linked.
 fn assert_needs_proof(res: &TestResponse) -> FinishedSignIn {
@@ -2173,7 +2173,7 @@ async fn an_unverified_address_does_not_admit_a_new_user() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_existing_account_is_not_signed_in_by_address_alone() {
     // The first sign-in of an account that already exists needs the person to prove they hold
-    // it (design §A.11): the callback sends the browser to the confirm page with a pending
+    // it: the callback sends the browser to the confirm page with a pending
     // link, and nothing is linked or signed in until the proof.
     let Some(env) = env().await else { return };
     let mut fx = fixture(
@@ -2375,7 +2375,7 @@ async fn the_claim_mapping_picks_the_email_name_and_groups_claims() {
     fx.cleanup(&env).await;
 }
 
-// ── Tests: the handoff (design §A.1) ────────────────────────────────────────────
+// ── Tests: the handoff ────────────────────────────────────────────
 
 fn verified() -> OrgOpts {
     OrgOpts {
@@ -2802,7 +2802,7 @@ async fn a_revoked_session_or_an_inactive_account_gets_no_token_from_its_handoff
     fx.cleanup(&env).await;
 }
 
-// ── Tests: the organization's MFA rule (design §A.3 rule 7, §A.6) ──────────────
+// ── Tests: the organization's MFA rule ──────────────
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_organization_that_requires_mfa_signs_in_only_what_the_idp_vouched_for() {
@@ -3204,7 +3204,7 @@ async fn with_the_launch_gate_off_sso_answers_sso_unavailable_everywhere_it_sign
     fx.cleanup(&off).await;
 }
 
-/// The key a connection is approved under (`sso_key::connection_idp_key`, B4) is the key its own
+/// The key a connection is approved under (`sso_key::connection_idp_key`) is the key its own
 /// sign-ins store, also for an issuer typed with a trailing `/` (before B4 the callback keyed on
 /// the ID token's issuer, the configuration kept the slash, and the two never met).
 #[tokio::test(flavor = "multi_thread")]

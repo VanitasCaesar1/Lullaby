@@ -556,7 +556,7 @@ async fn platform_admins_manage_any_organizations_members_domains_and_sso() {
         )
         .await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
-    // Removing the connection takes the approval proof, which a platform admin needs too (B3a).
+    // Removing the connection takes the approval proof, which a platform admin needs too.
     let (admin_token, admin_session) =
         crate::middleware::suspension_tests::session_token(&env.state, &env.admin).await;
     let proof = crate::test_support::mint_step_up_proof(

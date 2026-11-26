@@ -1,4 +1,4 @@
-//! `developer_middleware` (Wave 4, E2a; design Item 3, "`developer_middleware`"): a bearer that
+//! `developer_middleware`: a bearer that
 //! starts `lsk_` is an API key and goes only to the key check, anything else goes only to the org
 //! M2M verifier, and neither falls back to the other; the scope, the app, the organization and the
 //! token record are all checked at use; the developer buckets are apart from the other buckets.

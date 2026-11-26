@@ -219,7 +219,7 @@ pub async fn get_profile(
     }))
 }
 
-/// What a session bound to an organization's IdP sees of the person (design §A.5): the name, the
+/// What a session bound to an organization's IdP sees of the person: the name, the
 /// email that signed in, and its own organization (the tenants were already narrowed to it by
 /// the claims wrapper). Nothing that belongs to the person outside that organization: no
 /// phone, recovery email, linked social account, factor, alert setting, console role or other

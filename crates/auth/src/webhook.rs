@@ -152,7 +152,7 @@ pub fn mask_webhook_url(raw: &str) -> String {
 /// host, a private, link-local, multicast or unspecified IP literal, or plain `http` to
 /// anything but loopback. Loopback is allowed (local development and tests). This checks the URL
 /// as typed; a hostname that resolves to a private address is stopped at send time by the guarded
-/// resolver of the webhook client (`net_guard`, Wave 4 E3b).
+/// resolver of the webhook client (`net_guard`).
 pub fn validate_webhook_url(raw: &str) -> std::result::Result<(), &'static str> {
     validate_webhook_url_in(raw, true)
 }
@@ -726,7 +726,7 @@ mod tests {
         assert_eq!(webhook_host("garbage"), "invalid-url");
     }
 
-    // ---- the client is the guarded one (Wave 4, E3b) ----
+    // ---- the client is the guarded one ----
 
     /// A loopback receiver that answers 200 to every request and counts them.
     /// An organization's hook is sent over https only and never to a loopback, private,

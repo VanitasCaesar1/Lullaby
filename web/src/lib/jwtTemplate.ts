@@ -1,5 +1,5 @@
 /**
- * JWT templates in the console (Wave 4, T3): the claims an application asks for in its own access tokens. The editor
+ * JWT templates in the console: the claims an application asks for in its own access tokens. The editor
  * (`components/dashboard/JwtTemplateDialog.tsx`) is thin: rows to a document, the checks the server makes (so a proof
  * is not spent on a form the server would refuse), and the server's answers as text all live here, tested without a
  * DOM. Server side: `crates/api/src/handlers/jwt_templates.rs`, model `crates/common/src/jwt_template.rs`.

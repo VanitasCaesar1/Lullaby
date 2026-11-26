@@ -1,8 +1,8 @@
-//! The OpenAPI document (Wave 4, Item 5, O1).
+//! The OpenAPI document (O1).
 //!
 //! `ApiDoc` lists the operations and schemas of the public document. It is built from the
 //! `#[utoipa::path]` annotations on the handlers and the `ToSchema` derives on their types, not
-//! from the router (`utoipa-axum` and `aide` would own route registration; design D13), so a
+//! from the router (`utoipa-axum` and `aide` would own route registration), so a
 //! test checks the two against each other (O2). `GET /openapi.json` serves it, and the same
 //! document is committed at `packages/auth-client/openapi.json`, which the TypeScript client is
 //! generated from: `openapi_document_matches_committed_file` fails on any difference and

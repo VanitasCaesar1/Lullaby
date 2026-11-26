@@ -1,4 +1,4 @@
-//! The key ring (Wave 4 item 1, commit K2): the signing keys one process holds, swapped as a whole.
+//! The key ring: the signing keys one process holds, swapped as a whole.
 //!
 //! A [`Snapshot`] is immutable: the active signer, a `kid -> DecodingKey` map for every `pending`,
 //! `active` and `retired` key the process could unseal, and the JWKS those keys publish. The ring

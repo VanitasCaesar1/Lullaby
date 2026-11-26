@@ -1,10 +1,9 @@
-//! Wave 6 protection: the thresholds and the one pure decision (`docs/src/advanced/protection.md`,
-//! Item 3, D9, D13).
+//! Abuse protection: the thresholds and the one pure decision (`docs/src/advanced/protection.md`).
 //!
 //! No crypto, no I/O, no clock: counters come in as numbers and a [`Decision`] comes out, so the
 //! rules a security reviewer cares about (a correct credential is never refused; a code verify
 //! never reads a level; a caller that cannot show a widget is never challenged) are unit tests.
-//! The thresholds are first guesses with no traffic behind them (D13); change them here, in one
+//! The thresholds are first guesses with no traffic behind them; change them here, in one
 //! place, and every trip is written to the audit log so the false-positive rate can be measured.
 
 /// Fixed window of the per-IP, per-account, per-device and identify signals (S1, S2, S3, S4, S6).
@@ -44,7 +43,7 @@ pub const SMS_HARD_CEILING: u64 = 2000;
 
 /// How long a tripped request waits before the credential is checked.
 pub const DELAY_MS: u64 = 1500;
-/// Requests that may wait at once; past it the delay is skipped, never the request refused (T15).
+/// Requests that may wait at once; past it the delay is skipped, never the request refused.
 pub const MAX_DELAYED: usize = 256;
 
 /// How strongly a signal says "this is an attack".
@@ -157,7 +156,7 @@ impl Decision {
     }
 
     /// Whether the request is refused with 429. Only a *failing* credential at the hard level
-    /// is; a correct one never is (D9).
+    /// is; a correct one never is.
     pub fn refuses(self, credential_correct: bool) -> bool {
         self == Decision::RefuseIfFailing && !credential_correct
     }
@@ -265,7 +264,7 @@ fn challenge_or_delay(level: Level, caller: Caller) -> Decision {
     }
 }
 
-/// Decide what a request gets from the levels read for it (Item 3, "What a level does").
+/// Decide what a request gets from the levels read for it ("What a level does").
 pub fn decide(surface: Surface, levels: Levels, caller: Caller) -> Decision {
     match surface {
         Surface::Password => match levels.ip.max(levels.device) {

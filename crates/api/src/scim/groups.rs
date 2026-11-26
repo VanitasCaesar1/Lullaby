@@ -5,7 +5,7 @@
 //! of another directory, a deleted user or an id that is not one is `400 invalidValue` and changes
 //! nothing. Every membership change queues one coalesced recompute row for each user it touched
 //! (adding, removing, or the whole group going), in any directory state: rows wait unclaimed until
-//! the directory is authoritative (E7b).
+//! the directory is authoritative.
 //!
 //! `PUT` replaces the members only when the body has a `members` attribute; one without it keeps
 //! them (Okta's group rename carries none). `PATCH` takes the forms Entra and Okta send:

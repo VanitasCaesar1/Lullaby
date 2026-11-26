@@ -1,14 +1,14 @@
-//! A directory deactivates or reactivates a person (enterprise SSO phase E, E6): what happens to
+//! A directory deactivates or reactivates a person: what happens to
 //! their seat, their sessions and their account, in the one transaction of the request.
 //!
-//! **The account rule (Q1, [`AccountReach`])**: a person the directory deactivates always loses
+//! **The account rule ([`AccountReach`])**: a person the directory deactivates always loses
 //! their seat in this organization and their sessions that came through or are bound to it. Their
 //! *account* is suspended (and every session and token ends) only when it is managed by this
 //! organization, has no active seat anywhere else and has no phone credential: nothing else can
 //! reach the person through another door. Any miss leaves the account active and only the seat
 //! suspended.
 //!
-//! **Authority**: an administrator's suspension is never relabelled and never lifted (B2): the
+//! **Authority**: an administrator's suspension is never relabelled and never lifted: the
 //! directory's account suspension is `INSERT ... ON CONFLICT DO NOTHING` and only when the account
 //! is active, and the lift deletes only a `directory` row of this organization. A suspended
 //! account with no row counts as administrator-suspended. An exempt person (an owner)
@@ -206,7 +206,7 @@ pub async fn reactivate_in(
 ) -> Result<(Reactivated, Vec<PendingHook>), ApiError> {
     let scim = state.storage.scim();
     // Lift the directory's suspension only when its seat rule gives this person a seat, decided
-    // here on the request's transaction (M1, 3 Nov 2026). Under `mapped_groups` somebody in no
+    // here on the request's transaction (3 Nov 2026). Under `mapped_groups` somebody in no
     // mapped group stays suspended and the worker, to whom the request queued the person, decides:
     // lifting here would restore the seat's access (an app acts on the hook) until it re-suspends.
     let wanted = match scim.seat_rule_in(conn, directory_id).await? {

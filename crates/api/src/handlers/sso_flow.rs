@@ -1,12 +1,12 @@
-//! The SSO sign-in in three steps (design §A.3): `resolve` reads what the decision needs,
+//! The SSO sign-in in three steps: `resolve` reads what the decision needs,
 //! `decide` is a pure function of it, `commit` writes. SAML and OIDC both end in [`sign_in`].
 //!
-//! The sign-in finds the account by its SSO link (§A.4, table `sso_links`), or by address when
-//! there is none. An existing account with no link needs a proof of the account (§A.11): the
+//! The sign-in finds the account by its SSO link (table `sso_links`), or by address when
+//! there is none. An existing account with no link needs a proof of the account: the
 //! sign-in leaves a pending link and sends the browser to the confirm page
 //! (`sso_link::pending_redirect`), and the proof (`sso_link`) finishes it. A sign-in ends in a
-//! session bound to the organization (§A.5) and a one-time handoff for the browser to pick it up
-//! (§A.1), never in an authorization code.
+//! session bound to the organization and a one-time handoff for the browser to pick it up,
+//! never in an authorization code.
 
 use chrono::{Duration, Utc};
 use sha2::{Digest, Sha256};
@@ -25,7 +25,7 @@ use super::sso::{generate_token, SignedIn};
 use crate::error::ApiError;
 use crate::AppState;
 
-/// Which IdP and which person at it a sign-in is (design §A.4): the link's lookup key.
+/// Which IdP and which person at it a sign-in is: the link's lookup key.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct LinkKey {
     /// `saml|<idp entity id>|attr:<attribute>`, `saml|<idp entity id>|nameid` or
@@ -47,7 +47,7 @@ impl LinkKey {
 }
 
 /// NameID formats an IdP may reassign to another person, so a link made under one is trusted
-/// only while the asserted address is still the linked account's (§A.4).
+/// only while the asserted address is still the linked account's.
 const REASSIGNABLE_NAME_ID_FORMATS: [&str; 2] = ["emailAddress", "unspecified"];
 
 /// What `decide` looks at.
@@ -56,7 +56,7 @@ pub(super) struct Resolution {
     pub key: LinkKey,
     /// What the IdP said about the address (SAML: always `true`).
     pub email_verified: bool,
-    /// The IdP says the person used more than one factor (design §A.6).
+    /// The IdP says the person used more than one factor.
     pub idp_mfa: bool,
     /// The e-mail address's domain, as `normalize_domain` gives it; `None` when it is not one an
     /// organization can own.
@@ -73,7 +73,7 @@ pub(super) struct Resolution {
     pub directory: Option<DirectoryFacts>,
 }
 
-/// What the directory says about the person signing in (phase E).
+/// What the directory says about the person signing in.
 pub(super) struct DirectoryFacts {
     /// The directory is the source of truth (`authoritative`); `observing` and `paused` change no
     /// decision.
@@ -160,7 +160,7 @@ pub(super) enum Decision {
         user_id: Uuid,
     },
     /// An account the sign-in may be for exists and is not linked: the person must prove they
-    /// hold it (§A.11). The sign-in becomes a pending link for `user_id`; rules 5 to 7 run after
+    /// hold it. The sign-in becomes a pending link for `user_id`; rules 5 to 7 run after
     /// the proof ([`decide_after_proof`]).
     NeedsProof {
         user_id: Uuid,
@@ -254,9 +254,9 @@ pub(super) struct Attempt {
     pub key: LinkKey,
     /// What the IdP said about the address (SAML: always `true`).
     pub email_verified: bool,
-    /// The IdP says the person used more than one factor (§A.6).
+    /// The IdP says the person used more than one factor.
     pub idp_mfa: bool,
-    /// Who began the sign-in, and for `sp` the hosted page's id of it (§A.1).
+    /// Who began the sign-in, and for `sp` the hosted page's id of it.
     pub initiated: Initiated,
     pub flow_id: Option<String>,
     /// The keyed hash of the IdP's NameID (`ProtectionKey::idp_session_key`), for a SAML sign-in:
@@ -270,7 +270,7 @@ pub(super) enum Outcome {
     NeedsProof(PendingLink),
 }
 
-/// The two secrets of a pending link (§A.11): the first goes in the confirm page's URL fragment,
+/// The two secrets of a pending link: the first goes in the confirm page's URL fragment,
 /// the second in the `lullaby_sso_handoff` cookie. Only their hashes are stored.
 pub(super) struct PendingLink {
     pub secret: String,
@@ -310,7 +310,7 @@ pub(super) async fn sign_in(
     }
 }
 
-/// What a sign-in would have done, for a test of the connection (design Phase B, B2).
+/// What a sign-in would have done, for a test of the connection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Verdict {
     WouldSignIn,
@@ -364,7 +364,7 @@ pub(super) fn sso_methods(idp_mfa: bool) -> Vec<String> {
     methods
 }
 
-/// Leave a pending link for `user_id`, the account the person must prove they hold (§A.11). It
+/// Leave a pending link for `user_id`, the account the person must prove they hold. It
 /// keeps what the sign-in needs once the proof is in (the IdP key and subject, what the IdP
 /// proved, who began it, the name and groups) and never the address or the raw attributes.
 async fn create_pending(
@@ -436,7 +436,7 @@ pub(super) async fn resolve(
         // An account this organization's SSO created has an address nobody verified (the IdP's
         // claim does not verify it, §A.3), so for the NameID rule alone its addresses count as
         // verified: without that, every provisioned account would fail its second sign-in
-        // under the default `emailAddress` NameID (§A.4).
+        // under the default `emailAddress` NameID.
         let managed_here = users.managed_by_org(link.user_id).await? == Some(org.id);
         linked = Some(LinkedAccount {
             user: users.get(link.user_id).await?,
@@ -461,7 +461,7 @@ pub(super) async fn resolve(
             .rsplit('@')
             .next()
             .and_then(|domain| normalize_domain(domain).ok());
-        // Only approved domains admit anyone (B3b).
+        // Only approved domains admit anyone.
         let verified = orgs.approved_domains(org.id).await?;
         (domain, verified)
     };
@@ -559,14 +559,14 @@ pub(super) async fn directory_facts_after_proof(
     Ok(Some(facts))
 }
 
-/// The decision, in the order the design gives (§A.3), keeping each refusal the sign-in always
+/// The decision, in the order the design gives, keeping each refusal the sign-in always
 /// had. Rule 1 (the organization is active and has a connection) is checked by the callers
 /// before the IdP is called.
 pub(super) fn decide(org: &Organization, r: &Resolution) -> Decision {
     match decide_account(org, r) {
-        // Rule 7 (Q3): an organization that requires MFA admits a sign-in only when the IdP
+        // Rule 7: an organization that requires MFA admits a sign-in only when the IdP
         // says the person used more than one factor, or the connection signed in through (the
-        // draft under test in a dry run) carries the owner-approved attestation (B6).
+        // draft under test in a dry run) carries the owner-approved attestation.
         Decision::SignIn { .. } | Decision::Provision
             if org.is_mfa_required && !r.idp_mfa && !attested(org) =>
         {
@@ -627,7 +627,7 @@ fn member_decision(
     }
 }
 
-/// Rules 5 to 7 for a person who has just proved the account (§A.11, §A.3): the status, the
+/// Rules 5 to 7 for a person who has just proved the account: the status, the
 /// seat (created with the default role when auto-provisioning is on), and the organization's MFA
 /// rule. `idp_mfa` is what the IdP said at the sign-in the pending link came from.
 pub(super) fn decide_after_proof(
@@ -648,7 +648,7 @@ pub(super) fn decide_after_proof(
     }
 }
 
-/// The organization's connection attests that its IdP requires more than one factor (B6).
+/// The organization's connection attests that its IdP requires more than one factor.
 fn attested(org: &Organization) -> bool {
     super::sso_mfa::attests(org.sso_config.as_ref())
 }
@@ -879,7 +879,7 @@ fn idp_session_lifetime() -> Duration {
 }
 
 /// Record, on the sign-in's transaction, that `user_id` signed in to `org_id` as the IdP identity
-/// `name_id_hash` (single logout, phase C). A repeated sign-in keeps one row and the later expiry.
+/// `name_id_hash` (single logout). A repeated sign-in keeps one row and the later expiry.
 pub(super) async fn record_idp_session_in(
     conn: &mut lullaby_storage::PgConnection,
     state: &AppState,
@@ -928,8 +928,8 @@ pub(super) async fn write_seat_in(
     Ok(())
 }
 
-/// The session acts only in this organization and only with what the IdP proved (§A.5, §A.7);
-/// the browser gets to it through the handoff (§A.1). Both secrets are made here and only their
+/// The session acts only in this organization and only with what the IdP proved;
+/// the browser gets to it through the handoff. Both secrets are made here and only their
 /// hashes are stored, on the caller's transaction. Returns `(handoff secret, browser token)`.
 pub(super) async fn start_session_in(
     conn: &mut lullaby_storage::PgConnection,
@@ -961,7 +961,7 @@ pub(super) async fn start_session_in(
     Ok((secret, browser_token))
 }
 
-/// How long a handoff can be taken (§A.1).
+/// How long a handoff can be taken.
 pub(super) const HANDOFF_TTL_SECS: i64 = 60;
 
 /// SHA-256 of a handoff secret or browser token, hex: what `sso_handoffs` stores.
@@ -999,10 +999,10 @@ fn new_email_credential(user: &User) -> Credential {
     super::managed_account::new_email_credential(user)
 }
 
-/// The session of a user who has just proved their identity through the IdP (§A.7): web
+/// The session of a user who has just proved their identity through the IdP: web
 /// lifetime, no client (the hosted session), bound to the organization, `amr` `["sso"]` or
 /// `["sso","idp_mfa"]`, no `acr`. Neither method is a factor class, so the session is never
-/// multi-factor on the IdP's say-so (§A.6). The refresh token is random and nobody has it: the
+/// multi-factor on the IdP's say-so. The refresh token is random and nobody has it: the
 /// handoff gives the browser a new one (`use = "web_session"`) or none (`"authorize"`). The
 /// sign-in itself is recorded by `sso::record_sso_sign_in`.
 fn new_session(state: &AppState, org: &Organization, user: &User, idp_mfa: bool) -> Session {

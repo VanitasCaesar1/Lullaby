@@ -1,4 +1,4 @@
-//! Test sign-ins of an OIDC connection (enterprise SSO design, Phase B, commit B2), through the
+//! Test sign-ins of an OIDC connection, through the
 //! real router and the in-process stub IdP.
 //!
 //! Children of `sso_oidc_tests` for its fixture. A test starts at `POST .../sso/tests`, goes to

@@ -1,5 +1,5 @@
-//! SAML re-authentication for the org-scoped step-ups of an SSO-bound session (enterprise SSO
-//! design §A.5 part 4, commit A13a): `ForceAuthn="true"` in the AuthnRequest, and an assertion
+//! SAML re-authentication for the org-scoped step-ups of an SSO-bound session:
+//! `ForceAuthn="true"` in the AuthnRequest, and an assertion
 //! whose `AuthnInstant` must be fresh. Children of `sso_saml_tests` for its fixture and IdP.
 
 use super::*;

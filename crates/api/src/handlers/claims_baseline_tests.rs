@@ -1,4 +1,4 @@
-//! Characterization of the access token an app gets when it has no JWT template (Wave 4, T2): the
+//! Characterization of the access token an app gets when it has no JWT template: the
 //! claims are exactly what they were before templates existed, `iat`, `exp`, `jti` and the random
 //! session id aside. Written against HTTP so it runs unchanged on the commit before T2.
 //!

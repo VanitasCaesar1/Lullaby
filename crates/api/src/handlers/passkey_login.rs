@@ -323,7 +323,7 @@ struct Matched {
     /// The passkey's row id.
     id: String,
     user_verified: bool,
-    /// What the new session records as its `auth_factor_ref` (design §A.9).
+    /// What the new session records as its `auth_factor_ref`.
     factor: lullaby_common::factor::FactorRef,
 }
 
@@ -475,7 +475,7 @@ async fn verify_discoverable(
     Ok((user, matched))
 }
 
-/// A discoverable assertion that verified (design §A.11): whose passkey it was, which one, and
+/// A discoverable assertion that verified: whose passkey it was, which one, and
 /// whether the authenticator checked the person (user verification).
 pub(crate) struct VerifiedAssertion {
     pub user_id: Uuid,
@@ -644,7 +644,7 @@ async fn complete_login(
         tracing::warn!(user_id = %user.id, status = ?user.status, "Passkey login for inactive user");
         return Err(discoverable_rejected("inactive user").into());
     }
-    // The organization that owns the account's email domain may require SSO (design §A.12): a
+    // The organization that owns the account's email domain may require SSO: a
     // passkey is refused like any other method, unless it keeps the password fallback or this is
     // an owner's break-glass with a passkey anchored for the organization.
     let passkey_id = Uuid::parse_str(&matched_id).map_err(|_| internal_error())?;
@@ -654,7 +654,7 @@ async fn complete_login(
     let user_agent = extract_ua(headers);
 
     // The adaptive rules, as for every first factor. The challenge is not password-first, so it
-    // sits outside the lockout gate (D4); with no app to ask for there is nothing to challenge.
+    // sits outside the lockout gate; with no app to ask for there is nothing to challenge.
     let adaptive = super::adaptive_mfa::adaptive_reason(
         state,
         &user,
@@ -954,7 +954,7 @@ mod tests {
         }
     }
 
-    /// A completed passkey sign-in clears the lockout book (D5); today it cleared only the
+    /// A completed passkey sign-in clears the lockout book; today it cleared only the
     /// legacy columns. Needs the test database.
     #[tokio::test(flavor = "multi_thread")]
     async fn passkey_sign_in_clears_the_lockout_book() {

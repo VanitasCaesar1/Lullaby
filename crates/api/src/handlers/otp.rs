@@ -391,7 +391,7 @@ pub(super) async fn sign_in_proven(
                 geo.as_ref().and_then(|g| g.country_code.clone()),
                 geo.as_ref().and_then(|g| g.city.clone()),
             )
-            // The phone that received the code is the factor that signed this session in (design §A.9).
+            // The phone that received the code is the factor that signed this session in.
             .with_auth_factor_ref(
                 super::factor_anchor::phone_factor_ref(state, phone, user.id).await,
             );

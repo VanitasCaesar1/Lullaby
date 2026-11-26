@@ -1,4 +1,4 @@
-//! IdP key changes and their carry-over (enterprise SSO design, Phase B, commit B4): an approval
+//! IdP key changes and their carry-over: an approval
 //! that changes the key leaves the old links dormant and records the change; `status` counts the
 //! links by class; an owner carries chosen classes over, once; a later change supersedes an open
 //! one and removing the connection closes it.

@@ -1,4 +1,4 @@
-//! DB-backed tests for the recompute queue (enterprise SSO phase E, E7b): a claim takes 100 due rows
+//! DB-backed tests for the recompute queue: a claim takes 100 due rows
 //! of authoritative directories once, a lease that ran out is taken again, a retry never trips the
 //! one-pending-row index, and the daily pass puts a failed person back once.
 //!

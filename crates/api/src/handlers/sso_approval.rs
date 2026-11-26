@@ -1,10 +1,9 @@
-//! Approval of changes to an organization's SSO connection (enterprise SSO design, Phase B,
-//! commit B3a).
+//! Approval of changes to an organization's SSO connection.
 //!
 //! An admin (or an owner, or a platform admin) saves a draft and submits it ([`super::sso_draft`]);
 //! an **owner** or a platform admin approves it here. Approval always needs a fresh proof of
 //! `sso_config_approve`, minted by a passkey or the authenticator app that is anchored for the
-//! organization (design §A.9, §A.11): never a code to a phone or inbox, never IdP
+//! organization: never a code to a phone or inbox, never IdP
 //! re-authentication, whether or not `console_step_up_required` is on. The proof is spent in the
 //! transaction that makes the draft live, so a refusal spends nothing. An owner may approve what
 //! they submitted themselves (QB12); a single-owner organization is common.
@@ -202,7 +201,7 @@ pub async fn approve_draft(
         return Err(super::sso_draft::draft_changed());
     }
     if let Some((old_key, new_key)) = &key_change {
-        // The old links stay, dormant under the old key, until an owner carries them over (B4).
+        // The old links stay, dormant under the old key, until an owner carries them over.
         state
             .storage
             .sso_key_changes()
@@ -278,7 +277,7 @@ async fn has_anchored_factor(
 ///   "key_change": {"version", "approved_at", "open", "counts", "carried_at", "closed"} | null }
 /// ```
 ///
-/// `key_change` is the latest change of the IdP key (B4): while it is `open`, `counts` are the
+/// `key_change` is the latest change of the IdP key: while it is `open`, `counts` are the
 /// links left dormant under the old key by class (`owner`, `admin`, `privileged`, `migrated`,
 /// `other`), which an owner may carry over.
 ///

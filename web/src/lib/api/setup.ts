@@ -1,5 +1,5 @@
 /**
- * The setup-link portal's calls (enterprise SSO phase D, D11). The page has no account: it holds a token for
+ * The setup-link portal's calls. The page has no account: it holds a token for
  * a moment (from the fragment), trades it and an emailed code for the `__Host-lullaby_setup` cookie, and every later
  * call rides on that cookie. These calls never use `authedFetch`: a `401` here is "open the link again", not "sign in
  * again", and must not start the console's sign-in-again flow.

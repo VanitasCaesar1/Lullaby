@@ -1,4 +1,4 @@
-//! The SAML configure and refresh cores (phase D, D1): they take an actor, write a draft with
+//! The SAML configure and refresh cores: they take an actor, write a draft with
 //! that actor's id, and audit it as that actor. Children of `sso_saml_tests` for its fixture.
 
 use super::*;

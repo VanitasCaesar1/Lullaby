@@ -1,6 +1,6 @@
-//! SSO-bound sessions: the claims wrapper and the minters (enterprise SSO design §A.5 parts 1
-//! and 3, commit A7). These tests bind sessions by hand (`test_support::bound_sessions`); the
-//! tests of the SSO sign-in that binds them are in `sso_oidc_tests.rs` and `sso_saml_tests.rs`.
+//! SSO-bound sessions: the claims wrapper and the minters. These tests bind sessions by hand
+//! (`test_support::bound_sessions`); the tests of the SSO sign-in that binds them are in
+//! `sso_oidc_tests.rs` and `sso_saml_tests.rs`.
 //!
 //! DB-backed: every test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
@@ -426,7 +426,7 @@ async fn token_exchange_refuses_a_bound_subject_and_one_with_no_session() {
 }
 
 /// An organization that requires MFA is entered by a bound session only when its own IdP said
-/// the person used more than one factor (`idp_mfa`, design §A.6); `sso` alone is not enough.
+/// the person used more than one factor (`idp_mfa`); `sso` alone is not enough.
 #[tokio::test(flavor = "multi_thread")]
 async fn idp_mfa_opens_an_mfa_organization_to_a_session_bound_to_it_and_sso_alone_does_not() {
     if test_database_url().is_none() {

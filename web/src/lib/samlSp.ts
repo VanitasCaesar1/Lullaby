@@ -1,5 +1,5 @@
 /**
- * What the console and the setup wizard say about a SAML connection's service-provider key (enterprise SSO phase C).
+ * What the console and the setup wizard say about a SAML connection's service-provider key.
  * The server sends public data only: the certificate's fingerprint and expiry, never a key. Everything here is pure
  * text and state, so it is tested without a DOM (`samlSp.test.ts`).
  */

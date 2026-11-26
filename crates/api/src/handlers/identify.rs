@@ -8,7 +8,7 @@
 //! - Does NOT reveal account existence for unknown identifiers
 //!   (returns `new_user` with `["otp"]` methods)
 //!
-//! Home-realm discovery (enterprise SSO design §A.14): a caller that sends `"supports": ["sso"]`
+//! Home-realm discovery: a caller that sends `"supports": ["sso"]`
 //! and an email on a verified domain of an organization with a live SSO connection gets
 //! `status: "sso"`, and the same body whether or not the address has an account. Callers that
 //! do not send it (the native apps) see nothing change.
@@ -137,7 +137,7 @@ fn sso_answer(
     governing: &super::org_sign_in::Governing,
 ) -> IdentifyResponse {
     let org = &governing.org;
-    // `enforce_sso` applies to the domains marked enforced only (B3c).
+    // `enforce_sso` applies to the domains marked enforced only.
     let enforced = org.settings.enforce_sso && governing.enforced;
     let mut methods = vec!["sso".to_string()];
     let (email_methods, _) = offered_methods(exp, true, true, true);
@@ -484,7 +484,7 @@ mod tests {
         state.storage.users().delete(user.id).await.unwrap();
     }
 
-    // ── Home-realm discovery (design §A.14, commit A17) ──────────────────────────────────────
+    // ── Home-realm discovery ──────────────────────────────────────
     //
     // DB-backed, like the test above: each returns at once without `LULLABY_TEST_DATABASE_URL`.
 

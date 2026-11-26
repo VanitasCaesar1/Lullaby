@@ -44,7 +44,7 @@ export function ssoErrorFromHash(hash: string): string | null {
 /** The public codes this page knows, for tests. */
 export const SSO_ERROR_CODES: readonly string[] = Object.keys(SSO_ERROR_TEXT)
 
-/** What the fragment of `/sign-in/sso` and `/sign-in/sso-confirm` carries (design §A.1 step 3, §A.11). */
+/** What the fragment of `/sign-in/sso` and `/sign-in/sso-confirm` carries (design §A.1 step 3). */
 export type SsoHash =
   | { kind: 'handoff'; secret: string }
   | { kind: 'proof'; secret: string }

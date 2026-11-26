@@ -1,4 +1,4 @@
-//! Wave 2 organization routes through the real router: add by email or phone, invitations with
+//! Organization routes through the real router: add by email or phone, invitations with
 //! expiry, resend and bulk, leave, ownership transfer, edit and delete, metadata, the platform
 //! list filters and the full contact in the member list for platform admins.
 //!

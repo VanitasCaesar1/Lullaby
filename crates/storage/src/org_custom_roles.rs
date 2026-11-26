@@ -35,7 +35,7 @@ pub const ADMIN_SCOPE_NAMES: [&str; 4] = [
     "org:members:write",
     "org:settings:write",
     "org:billing:write",
-    // Standing credentials (Wave 4): API keys and machine apps.
+    // Standing credentials: API keys and machine apps.
     "org:credentials:write",
 ];
 

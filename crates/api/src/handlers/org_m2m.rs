@@ -1,5 +1,5 @@
-//! The client-credentials grant for an organization's machine app (Wave 4, M3a; design Item 3,
-//! "Token"). `handle_client_credentials` hands every client id that starts with `m2m_` here
+//! The client-credentials grant for an organization's machine app.
+//! `handle_client_credentials` hands every client id that starts with `m2m_` here
 //! before it looks at `oauth_clients`: that prefix is reserved, so an app is never a client row.
 //!
 //! The secret is `lsm_<live|dev>_<credential id>.<secret>`. The credential is found by its id

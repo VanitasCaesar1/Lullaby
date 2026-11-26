@@ -129,7 +129,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             handlers::oauth_authorization_server,
         )
         .get("/.well-known/jwks.json", handlers::jwks)
-        // The OpenAPI document (Wave 4, O1)
+        // The OpenAPI document (O1)
         .get("/openapi.json", crate::openapi::openapi_json)
         // Email verification (public - token-based)
         .post("/email/verify/:token", handlers::verify_email)
@@ -165,14 +165,14 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
         .get("/sso/:org_slug/login", handlers::sso_login)
         .post("/sso/:org_slug/start", handlers::sso_start)
         .post("/sso/handoff", handlers::sso_handoff)
-        // First-link proof of an SSO sign-in (design §A.11): public, bound to the browser by
+        // First-link proof of an SSO sign-in: public, bound to the browser by
         // the pending link's cookie and secret.
         .post("/sso/link/passkey-options", handlers::link_passkey_options)
         .post("/sso/link/email-code", handlers::link_email_code)
         .post("/sso/link/verify", handlers::link_verify)
         .post("/sso/saml/:org_slug/acs", handlers::saml_acs)
         .get("/sso/saml/:org_slug/metadata", handlers::saml_metadata)
-        // IdP-initiated single logout (phase C): both bindings, verified before anything ends.
+        // IdP-initiated single logout: both bindings, verified before anything ends.
         .get("/sso/saml/:org_slug/slo", handlers::saml_slo_redirect)
         .post("/sso/saml/:org_slug/slo", handlers::saml_slo_post)
         .get("/sso/oidc/:org_slug/callback", handlers::oidc_callback)
@@ -232,7 +232,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             crate::ratelimit::public_rate_limit_middleware,
         ));
 
-    // The enterprise SSO setup-link portal (`/setup/*`, phase D). Two groups of class `Setup`: the
+    // The enterprise SSO setup-link portal (`/setup/*`). Two groups of class `Setup`: the
     // sign-in routes, open to anyone with a token (their budgets and the lock live in the
     // handlers), and the session routes behind `setup_middleware`. The same-origin check wraps
     // the whole router, `GET` and the sign-in routes included.
@@ -320,7 +320,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             crate::middleware::setup_origin_layer,
         ));
 
-    // SCIM 2.0 directory sync (`/scim/v2/:directory_id/*`, phase E2a). Class `Scim`: a directory
+    // SCIM 2.0 directory sync (`/scim/v2/:directory_id/*`). Class `Scim`: a directory
     // token (`scim_middleware`) is the only credential, so no Lullaby session or JWT works here
     // and no path is in `PROTECTED_ROUTES`. Outside `public_rate_limit_middleware`, which would put
     // it in the `general` tier: its limits are the failed-attempt limiter and the token and
@@ -484,12 +484,12 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             handlers::step_up::start_step_up_passkey,
         )
         .post("/account/step-up", handlers::step_up::complete_step_up)
-        // IdP re-authentication for the org-scoped step-ups of an SSO-bound session (§A.5).
+        // IdP re-authentication for the org-scoped step-ups of an SSO-bound session.
         .post("/sso/reauth/start", handlers::reauth_start)
         .post("/account/step-up/reauth/claim", handlers::reauth_claim)
-        // The holder lets SSO link proofs run again after the 30-day stop (design §A.11).
+        // The holder lets SSO link proofs run again after the 30-day stop.
         .post("/account/sso-links/allow", handlers::allow_sso_linking)
-        // The organizations whose sign-in is linked to the account, and the holder ending one (§A.17).
+        // The organizations whose sign-in is linked to the account, and the holder ending one.
         .get("/account/sso-links", handlers::list_sso_links)
         .delete("/account/sso-links/:org_id", handlers::remove_sso_link)
         .post("/account/email/change/otp", handlers::send_email_change_otp)
@@ -777,7 +777,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             handlers::export_organization_audit,
         )
         .get("/organization-scopes", handlers::list_organization_scopes)
-        // API keys and machine apps of an organization (Wave 4, M2): a seat with
+        // API keys and machine apps of an organization: a seat with
         // `org:credentials:write`, or a platform admin who may only list, revoke and disable.
         .get(
             "/organizations/:org_id/api-keys",
@@ -887,7 +887,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             step_up(&state, ConsolePurpose::RoleChange),
         )
         .post("/admin/users/:id/unlock", handlers::unlock_user)
-        // Users, end to end (Wave 2): create, invite, edit, metadata, verification, factors,
+        // Users, end to end: create, invite, edit, metadata, verification, factors,
         // per-user feeds and the CSV export.
         .post("/admin/users", handlers::admin_users::create_user)
         .get_with(
@@ -1016,9 +1016,9 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             handlers::replay_webhook_delivery,
         )
         .post("/admin/webhooks/:id/test", handlers::test_webhook)
-        // Which deployment this is, for the console header (Wave 4, V1)
+        // Which deployment this is, for the console header (V1)
         .get("/admin/environment", handlers::environment::environment)
-        // Signing keys: list, rotate, revoke (Wave 4, K4). Writes are Owner-only
+        // Signing keys: list, rotate, revoke. Writes are Owner-only
         // (`required_console_role`) and spend a step-up proof.
         .get(
             "/admin/signing-keys",
@@ -1034,7 +1034,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             handlers::signing_keys::revoke_signing_key,
             step_up(&state, ConsolePurpose::SigningKeyRevoke),
         )
-        // Log streams (Wave 4, E3d): reading needs Admin; every write, `test` included, needs the
+        // Log streams: reading needs Admin; every write, `test` included, needs the
         // Owner role (`required_console_role`) and a step-up proof, because it sends audit data
         // to a third party.
         .get(
@@ -1150,7 +1150,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             handlers::rotate_client_secret,
             step_up(&state, ConsolePurpose::SecretRotate),
         )
-        // JWT templates: an application's own claims in its access tokens (Wave 4, T3). The
+        // JWT templates: an application's own claims in its access tokens. The
         // writes carry the same step-up proof as changing the client.
         .get(
             "/admin/clients/:client_id/jwt-template",
@@ -1170,7 +1170,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             "/admin/clients/:client_id/jwt-template/preview",
             handlers::jwt_templates::preview,
         )
-        // The developer scope registry: what a key or a machine app may hold (Wave 4, M2).
+        // The developer scope registry: what a key or a machine app may hold.
         .get("/admin/developer-scopes", handlers::developer_scopes::list)
         .post_with(
             "/admin/developer-scopes",
@@ -1291,7 +1291,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             handlers::delete_upstream_provider,
             step_up(&state, ConsolePurpose::UpstreamChange),
         )
-        // Client management (C3: moved from public to admin)
+        // Client management (admin only, not public)
         .post("/clients", handlers::create_client)
         .get("/clients", handlers::list_clients)
         .get("/clients/:client_id", handlers::get_client)
@@ -1305,7 +1305,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             handlers::delete_client,
             step_up(&state, ConsolePurpose::ClientDelete),
         )
-        // Dynamic Client Registration (C4: moved from public to admin)
+        // Dynamic Client Registration (admin only, not public)
         .post("/clients/register", handlers::dynamic_register_client)
         // Prometheus metrics (H9: moved behind admin auth)
         .get("/metrics", handlers::prometheus_metrics)
@@ -1559,7 +1559,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             crate::ratelimit::events_rate_limit_middleware,
         ));
 
-    // Developer routes (Wave 4, E2a, E2b): organization credentials (an API key or a machine
+    // Developer routes: organization credentials (an API key or a machine
     // app's token) under `/developer/v1/*`, each route registered explicitly (no `nest`), outside
     // `auth_middleware` and so outside `route_policy.rs`. The address limit runs first, then the
     // credential check, then the credential limit.

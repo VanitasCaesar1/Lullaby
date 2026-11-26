@@ -1,4 +1,4 @@
-//! DB-backed tests for the IdP-session store (enterprise SSO phase C, C7).
+//! DB-backed tests for the IdP-session store.
 //!
 //! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` names a `lullaby_test_*`
 //! database; with `LULLABY_REQUIRE_DB=1` a missing database fails.

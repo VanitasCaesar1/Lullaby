@@ -285,7 +285,7 @@ async fn session_user_from_bearer(state: &AppState, headers: &HeaderMap) -> Resu
         .verify_bearer(token)
         .await
         .map_err(|_| ApiError::unauthorized("invalid_access_token", "Invalid access token"))?;
-    // A session signed in through an organization's IdP cannot link a provider (§A.5).
+    // A session signed in through an organization's IdP cannot link a provider.
     let (user, binding) = super::require_user_subject(state, &claims).await?;
     crate::sso_binding::refuse_if_bound(&binding)?;
     Ok(user.id)

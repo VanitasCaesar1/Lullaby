@@ -1,4 +1,4 @@
-//! Captcha on password reset, recovery and `/identify` (Wave 6, item 1), against a local stub of
+//! Captcha on password reset, recovery and `/identify`, against a local stub of
 //! Turnstile's siteverify.
 //!
 //! DB-backed (the gate reads the one global sign-in-experience row, so each test holds `ROW_LOCK`

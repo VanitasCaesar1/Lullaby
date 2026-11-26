@@ -1,4 +1,4 @@
-//! Single logout, the pure part (enterprise SSO phase C, C6): verify an IdP-initiated
+//! Single logout, the pure part: verify an IdP-initiated
 //! `LogoutRequest` and build the signed `LogoutResponse`. No database, no cache, no session.
 //!
 //! **Verification comes first.** Nothing a request names is acted on until its signature has been
@@ -85,7 +85,7 @@ impl Refusal {
 }
 
 /// A `LogoutRequest` that passed every check here. `session_indexes` are read and never used to
-/// narrow what ends (design Q3).
+/// narrow what ends.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LogoutRequest {
     pub id: String,

@@ -1,4 +1,4 @@
-//! The event feed (Wave 4, E2b; design Item 4, "Feed routes"): `GET /internal/events` for a
+//! The event feed: `GET /internal/events` for a
 //! machine client (platform-wide) and `GET /developer/v1/events` for an organization's
 //! credential, both on `AuditStore::events_after`.
 //!

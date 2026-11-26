@@ -1,4 +1,4 @@
-//! DB-backed tests for the setup-link store (enterprise SSO phase D, D3): one
+//! DB-backed tests for the setup-link store: one
 //! active link per organization, the progressive lock with its single-statement counter, the
 //! portal sessions, and the table's checks.
 //!
@@ -661,7 +661,7 @@ async fn intents_outside_the_known_four_are_refused_and_each_known_one_is_accept
     drop_org(&env, &org).await;
 }
 
-// ── Domain rows added through a link (D6) ────────────────────────
+// ── Domain rows added through a link ────────────────────────
 
 fn domain_row(
     org: &Organization,
@@ -742,7 +742,7 @@ async fn a_domain_row_remembers_its_link_and_only_that_link_deletes_it_while_unv
     drop_org(&env, &org).await;
 }
 
-// ── Completion, expiry and the contact's retention (D9, D9a) ────────────────────
+// ── Completion, expiry and the contact's retention ────────────────────
 
 #[tokio::test(flavor = "multi_thread")]
 async fn completing_revokes_as_completed_ends_the_sessions_and_only_once() {

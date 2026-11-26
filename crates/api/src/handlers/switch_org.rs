@@ -66,7 +66,7 @@ fn plain(e: crate::error::ApiError) -> (StatusCode, Json<ErrorResponse>) {
 }
 
 /// Spend the `sso_session_widen` proof in `headers` and widen the session in the same
-/// transaction (design §A.5, part 4): `sso_org_id` is cleared and the proof's method (`passkey`
+/// transaction: `sso_org_id` is cleared and the proof's method (`passkey`
 /// or `totp`) joins the session's `auth_amr`. Returns the method. A session that is not bound
 /// (or no longer live) is `403 sso_session_org_bound`: there is nothing to widen. Then the
 /// alert: audit event `Organization.Sso.SessionWidened`, the `Security.Alert` push and an e-mail.
@@ -142,7 +142,7 @@ async fn widen_session(
 /// Requires a valid Bearer token. The user must be a member of the target org.
 /// Returns a new access token with the org's role and permissions embedded.
 ///
-/// A session bound to an organization's IdP (design §A.5) stays in that organization. It enters
+/// A session bound to an organization's IdP stays in that organization. It enters
 /// another one only with `X-Lullaby-Step-Up` carrying a proof for `sso_session_widen`, which a
 /// passkey or the authenticator app anchored for the bound organization mints (never an IdP
 /// re-authentication: the IdP cannot vouch for the person outside its organization). Spending it

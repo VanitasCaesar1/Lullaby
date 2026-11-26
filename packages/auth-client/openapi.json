@@ -1908,7 +1908,7 @@
         "tags": [
           "Account"
         ],
-        "summary": "`GET /account/sso-links`: the organizations whose sign-in is linked to the account, as\n`{\"links\": [{\"organization_id\", \"organization_name\", \"linked_at\", \"linked_via\"}]}`. A session\nbound to organization O sees only the link for O (design §A.5). Never the IdP key or subject.",
+        "summary": "`GET /account/sso-links`: the organizations whose sign-in is linked to the account, as\n`{\"links\": [{\"organization_id\", \"organization_name\", \"linked_at\", \"linked_via\"}]}`. A session\nbound to organization O sees only the link for O. Never the IdP key or subject.",
         "operationId": "list_sso_links",
         "responses": {
           "200": {
@@ -2107,7 +2107,7 @@
           "Step-up"
         ],
         "summary": "POST /account/step-up/passkey/start — a WebAuthn assertion challenge for the caller's\npasskeys.",
-        "description": "A session bound to an organization's IdP (design §A.5) is offered only the passkeys that are\nanchored for that organization: a passkey its IdP could have enrolled proves nothing.",
+        "description": "A session bound to an organization's IdP is offered only the passkeys that are\nanchored for that organization: a passkey its IdP could have enrolled proves nothing.",
         "operationId": "start_step_up_passkey",
         "responses": {
           "200": {
@@ -7908,7 +7908,7 @@
               "string",
               "null"
             ],
-            "description": "`sso_enroll:<43 base64url>`, only on a refused phone-code sign-in of an account with no\npasskey and no authenticator app, whose phone is anchored for this organization\n(`super::sso_enrol`, design §A.13): it enrols a first factor and nothing else."
+            "description": "`sso_enroll:<43 base64url>`, only on a refused phone-code sign-in of an account with no\npasskey and no authenticator app, whose phone is anchored for this organization\n(`super::sso_enrol`): it enrols a first factor and nothing else."
           },
           "error": {
             "type": "string",
@@ -9989,7 +9989,7 @@
               "null"
             ],
             "format": "uuid",
-            "description": "The organization whose IdP could have influenced the factor, for the anchored purposes\n(`sso_session_widen`, `sso_link_allow`, `sso_link_remove`, `sso_config_approve`): the factor must be anchored\nfor it (design §A.9). A bound session names its own organization, or none."
+            "description": "The organization whose IdP could have influenced the factor, for the anchored purposes\n(`sso_session_widen`, `sso_link_allow`, `sso_link_remove`, `sso_config_approve`): the factor must be anchored\nfor it. A bound session names its own organization, or none."
           },
           "otp": {
             "type": [

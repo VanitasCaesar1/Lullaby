@@ -32,30 +32,30 @@ pub struct PublicRateLimiter {
     /// token endpoints: /token, /refresh, /token/introspect, /token/revoke
     token: AdminRateLimiter,
     /// SSO starts (`GET /sso/:slug/login`, `POST /sso/:slug/start`), the SAML ACS, the OIDC
-    /// callback and `/sso/handoff` (design §A.16): a shift change at a large organization signs many people
+    /// callback and `/sso/handoff`: a shift change at a large organization signs many people
     /// in from one NAT address, so it is wider than `auth`.
     sso: AdminRateLimiter,
     /// anonymous SSO starts of one organization, across every address
     sso_org: AdminRateLimiter,
-    /// IdP-initiated SAML logout requests of one organization, across every address (phase C):
+    /// IdP-initiated SAML logout requests of one organization, across every address:
     /// 300 a minute keyed by organization id, charged by the SLO route only, so a forged flood
     /// never spends `sso_org`, the budget real sign-ins use
     sso_slo_org: AdminRateLimiter,
     /// test sign-ins of an organization's SSO connection started by an administrator who is not
-    /// an owner (design Phase B, QB5): 10 an hour, keyed by organization id
+    /// an owner (QB5): 10 an hour, keyed by organization id
     sso_test: AdminRateLimiter,
     /// SP key generations (rotate and revoke) of one organization, by a caller whose proof was
     /// good: 5 an hour, keyed by organization id. An RSA-3072 key costs a blocking thread and one
     /// of the two generation slots a first save and `prepare` share
     sp_key_generation: AdminRateLimiter,
-    /// test sign-ins started through a setup link (phase D): 10 an hour, keyed by link id, and
+    /// test sign-ins started through a setup link: 10 an hour, keyed by link id, and
     /// never shared with `sso_test`, which an outside contact would otherwise exhaust for the
     /// organization's own owners and admins
     setup_link_test: AdminRateLimiter,
     /// every test start, whoever starts it, per client address (`POST .../sso/tests` is a
     /// protected route, so the `sso` tier does not cover it)
     sso_test_ip: AdminRateLimiter,
-    /// SCIM requests of one directory token (phase E2a): 600 a minute, keyed by token id. The
+    /// SCIM requests of one directory token: 600 a minute, keyed by token id. The
     /// SCIM routes sit outside `public_rate_limit_middleware`; `scim::middleware` asks this tier.
     scim_token: AdminRateLimiter,
     /// SCIM requests of one directory, across its tokens: 1,200 a minute, keyed by directory id
@@ -63,7 +63,7 @@ pub struct PublicRateLimiter {
     /// general public: everything else in public routes
     general: AdminRateLimiter,
     /// bad credentials of an organization's machine app at `/token`, keyed by client id and
-    /// address (design Item 3, "Brute force"): 10 in 15 minutes
+    /// address: 10 in 15 minutes
     m2m_fail: FailureCounter,
 }
 

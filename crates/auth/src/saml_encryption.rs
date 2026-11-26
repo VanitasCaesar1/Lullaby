@@ -1,9 +1,9 @@
-//! The policy for encrypted SAML assertions (enterprise SSO phase C, C5): what Lullaby decrypts,
+//! The policy for encrypted SAML assertions: what Lullaby decrypts,
 //! decided from a scan of the Response XML **before** samael sees any ciphertext.
 //!
 //! samael 0.0.22 decrypts `EncryptedAssertion` with RSA-OAEP (SHA-1 only, whatever the
 //! `DigestMethod` says) or RSA-1_5 for the key and AES-128-CBC or AES-128-GCM for the data, and
-//! it **panics** on a GCM `CipherValue` shorter than IV plus tag (pinned by the C0 spike tests).
+//! it **panics** on a GCM `CipherValue` shorter than IV plus tag (pinned by `saml_spike_tests.rs`).
 //! RSA-1_5 key transport is the Bleichenbacher oracle of XML Encryption, so it is refused even
 //! though samael could do it. The scan is a `quick-xml` event pass: no tree, no entity
 //! expansion, and a `DOCTYPE` is refused.

@@ -224,7 +224,7 @@ async fn a_scope_outside_the_orgs_template_vocabulary_is_refused() {
     let team = org(&c, OrganizationKind::Team).await;
     let roles = c.storage.custom_roles();
 
-    // The template carries the five management scopes, the Wave 4 credentials scope included,
+    // The template carries the five management scopes, the credentials scope included,
     // whatever the organization's kind (other tests add `test:` scopes of their own beside them).
     for id in [o.id, team.id] {
         let vocab: Vec<String> = roles

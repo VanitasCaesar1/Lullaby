@@ -309,11 +309,11 @@ impl Storage {
     pub fn users(&self) -> UserStore {
         UserStore::new(self.pool.clone(), Arc::clone(&self.secrets))
     }
-    /// Metadata, suspension reasons, invitations and the user export (Wave 2).
+    /// Metadata, suspension reasons, invitations and the user export.
     pub fn user_admin(&self) -> UserAdminStore {
         UserAdminStore::new(self.pool.clone())
     }
-    /// Console analytics time series (Wave 2).
+    /// Console analytics time series.
     pub fn analytics(&self) -> AnalyticsStore {
         AnalyticsStore::new(self.pool.clone())
     }

@@ -1,4 +1,4 @@
-//! Group-to-role mappings (enterprise SSO phase E, E8): which role an IdP group gives.
+//! Group-to-role mappings: which role an IdP group gives.
 //!
 //! - `GET /organizations/:org_id/directory/mappings` (owners, admins and platform admins).
 //! - `PUT .../directory/mappings {group_id, role_id, grants_admin}` and

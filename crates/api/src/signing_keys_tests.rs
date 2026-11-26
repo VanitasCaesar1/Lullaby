@@ -1,5 +1,4 @@
-//! Signing keys in the database, Wave 4 commit K1 (`docs/src/guides/developer-guide.md`,
-//! Item 1).
+//! Signing keys in the database (`docs/src/guides/developer-guide.md`).
 //!
 //! The ‡ tests are characterization tests: they pin what the service does today with the key it
 //! boots with, so replacing the hand-written decoders and moving the key into a table cannot

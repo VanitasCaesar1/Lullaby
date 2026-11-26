@@ -1,5 +1,5 @@
 /**
- * Log streams in the console (Wave 4, E4). The page (`pages/dashboard/LogStreams.tsx`) is thin: what a row says, what
+ * Log streams in the console. The page (`pages/dashboard/LogStreams.tsx`) is thin: what a row says, what
  * the form accepts, what it sends and what it keeps all live here, so they are tested without a DOM. Server side:
  * `crates/api/src/handlers/log_streams.rs`.
  *

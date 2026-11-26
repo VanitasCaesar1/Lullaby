@@ -1,4 +1,4 @@
-//! Prometheus text for directory sync (E9). Request counters are process-local (the pattern of
+//! Prometheus text for directory sync. Request counters are process-local (the pattern of
 //! `render_sso_start_capped`); the queue depth and the ages are read from the database at scrape.
 //!
 //! | Metric | Kind | Meaning |

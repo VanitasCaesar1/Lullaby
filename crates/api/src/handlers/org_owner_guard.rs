@@ -1,7 +1,7 @@
 //! Who may change an organization's sign-in policy, and when enforcing SSO would lock owners out
-//! (enterprise SSO design §A.15, commit A15; §A.12 break-glass uses the same credential rule).
+//! (§A.12 break-glass uses the same credential rule).
 //!
-//! The legacy `PUT /organizations/:id` (design Phase B, B5b, QB13) takes `settings` as a
+//! The legacy `PUT /organizations/:id` (QB13) takes `settings` as a
 //! [`SettingsPatch`]: a field the body leaves out keeps its stored value. Its changes go through
 //! the policy route's core, [`super::sso_policy::check_policy_change`], so every refusal of the
 //! policy route holds here too:
@@ -31,7 +31,7 @@ use super::factor_anchor::{
 use crate::error::ApiError;
 use crate::AppState;
 
-/// Whether the account holds a credential that signs it in despite enforced SSO (§A.12): an
+/// Whether the account holds a credential that signs it in despite enforced SSO: an
 /// anchored passkey, or a password with an anchored authenticator app.
 pub(crate) fn can_break_glass(user: &User, factors: &UserFactors, ctx: &AnchorContext) -> bool {
     factors
@@ -64,7 +64,7 @@ pub(crate) async fn stranded_owners(
 }
 
 /// `settings` of the legacy `PUT /organizations/:id`: a field left out keeps its stored value
-/// (B5b; `OrganizationSettings` itself fills absent fields with defaults).
+/// (`OrganizationSettings` itself fills absent fields with defaults).
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct SettingsPatch {
     pub enforce_sso: Option<bool>,

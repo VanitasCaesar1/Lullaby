@@ -1,4 +1,4 @@
-//! DB-backed tests for the retention and erasure of directory data (enterprise SSO phase E, E9):
+//! DB-backed tests for the retention and erasure of directory data:
 //! both classes are seeded at 30 days with a legal basis, each purge removes only
 //! what is old enough, and erasing an account scrubs every identifying column of its directory
 //! rows and lists the table in the proof.

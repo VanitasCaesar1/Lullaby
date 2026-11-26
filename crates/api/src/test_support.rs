@@ -827,7 +827,7 @@ pub async fn browser_session_signed_in_with(
 }
 
 /// Set `sessions.sso_org_id` of an existing session directly, to bind a session without an SSO
-/// sign-in (enterprise SSO design §A.5). An SSO sign-in sets it itself (commit A8).
+/// sign-in. An SSO sign-in sets it itself.
 pub async fn bind_session(session_id: uuid::Uuid, org_id: uuid::Uuid) {
     let pool = sqlx::PgPool::connect(&test_database_url().expect("a test database"))
         .await
@@ -1032,7 +1032,7 @@ pub fn set_cookie_pair(res: &TestResponse) -> Option<String> {
 }
 
 /// `POST /sso/handoff {handoff, use}` with the browser's `lullaby_sso_handoff=<token>` cookie pair
-/// when it has one (enterprise SSO design §A.1).
+/// when it has one.
 pub fn handoff_request(secret: &str, use_: &str, cookie: Option<&str>) -> Request<Body> {
     let mut builder = Request::builder()
         .method(Method::POST)
@@ -1048,7 +1048,7 @@ pub fn handoff_request(secret: &str, use_: &str, cookie: Option<&str>) -> Reques
         .expect("valid request")
 }
 
-/// `POST /sso/handoff {handoff, use: "auto", flow_id?}` (design Phase B, B0a).
+/// `POST /sso/handoff {handoff, use: "auto", flow_id?}`.
 pub async fn post_handoff_auto(
     app: &Router,
     secret: &str,
@@ -1074,7 +1074,7 @@ pub async fn post_handoff_auto(
 
 /// A step-up proof of `purpose` for `session`, stored as `complete_step_up` stores it: `method`
 /// is how it was proved (`passkey`, `totp`, `otp`) and `anchor` the organization its factor was
-/// anchored for. Tests of the approval routes (design Phase B) spend these.
+/// anchored for. Tests of the approval routes spend these.
 pub async fn mint_step_up_proof(
     state: &AppState,
     user_id: uuid::Uuid,
@@ -1102,8 +1102,8 @@ pub async fn mint_step_up_proof(
     proof
 }
 
-/// Make a verified domain govern and enforce, as an owner's approval (B3b) and the policy route
-/// (B5a) would: tests written before domain approval seed their domains through this.
+/// Make a verified domain govern and enforce, as an owner's approval and the policy route
+/// would: tests written before domain approval seed their domains through this.
 pub async fn govern_domain(
     state: &AppState,
     org_id: uuid::Uuid,
@@ -1124,7 +1124,7 @@ pub async fn govern_domain(
 }
 
 /// Make the organization's pending SSO draft its live connection, as the interim approval route
-/// does (design Phase B, B1). Tests that configure a connection and then sign in call this.
+/// does. Tests that configure a connection and then sign in call this.
 pub async fn publish_draft(state: &AppState, org_id: uuid::Uuid, actor: uuid::Uuid) {
     let draft = state
         .storage

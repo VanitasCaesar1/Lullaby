@@ -1,4 +1,4 @@
-//! Audit request context on the console and organization writes (Wave 2 repair item 8),
+//! Audit request context on the console and organization writes,
 //! spot-checked through the real router: a user edit, an organization edit by platform power
 //! and by the owner, a webhook test, and the user view (no email in the text).
 //!

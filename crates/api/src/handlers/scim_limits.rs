@@ -1,4 +1,4 @@
-//! The failed-authentication limiter of the SCIM routes (phase E2a, review fix S3).
+//! The failed-authentication limiter of the SCIM routes (review fix S3).
 //!
 //! It follows `sso_link_limits.rs`: a read-only gate that runs before any database read, failures
 //! counted apart, a lock set with `set_if_absent`, and a cache outage that **refuses** (never

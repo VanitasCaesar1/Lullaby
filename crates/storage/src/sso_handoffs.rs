@@ -1,6 +1,5 @@
-//! The one-time handoff a finished SSO sign-in leaves for the browser (enterprise SSO design
-//! §A.1, commit A8). Only hashes are stored: the secret travels in the page's URL
-//! fragment, the browser token in an `HttpOnly` cookie.
+//! The one-time handoff a finished SSO sign-in leaves for the browser. Only hashes are stored: the
+//! secret travels in the page's URL fragment, the browser token in an `HttpOnly` cookie.
 
 use chrono::{DateTime, Utc};
 use lullaby_common::{Error, Result};

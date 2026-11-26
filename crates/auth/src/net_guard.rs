@@ -1,4 +1,4 @@
-//! Outbound URL safety for log streams and webhooks (Wave 4, E3b; design Item 4, "URL safety").
+//! Outbound URL safety for log streams and webhooks.
 //!
 //! A URL an administrator types makes this service call out with a signed or keyed request, so
 //! it must never reach an address inside the network: the metadata service, a database, a

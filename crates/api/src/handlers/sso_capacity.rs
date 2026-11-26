@@ -1,4 +1,4 @@
-//! How many anonymous SSO starts one organization may have in flight (design §A.16).
+//! How many anonymous SSO starts one organization may have in flight.
 //!
 //! Two limits sit on `begin`, after the per-address `sso` tier (`ratelimit.rs`) and before the
 //! protocol writes a login state:

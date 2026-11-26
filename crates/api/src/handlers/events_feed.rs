@@ -1,4 +1,4 @@
-//! The event feed (Wave 4, E2b; design Item 4, "Feed routes"): the audit events after a position,
+//! The event feed: the audit events after a position,
 //! oldest first, as the bodies a webhook gets, on `AuditStore::events_after`.
 //!
 //! One shared reader, two mounts: `GET /internal/events` (a machine client, scope `events:read`, every

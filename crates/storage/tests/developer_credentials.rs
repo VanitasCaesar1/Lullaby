@@ -1,5 +1,5 @@
 //! DB-backed tests for the developer scope registry, organization API keys, machine apps and
-//! machine-app credentials (Wave 4, M1): the registry is seeded with
+//! machine-app credentials: the registry is seeded with
 //! Lullaby's own scopes, the credential-admin scope reaches every owner and admin role, keys
 //! and credentials hold only a 32-byte digest, the limits (25 live keys, 10 apps, 2 live
 //! credentials) hold under concurrent writers, retired scopes are refused for new credentials,

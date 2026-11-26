@@ -1,4 +1,4 @@
-//! Email-first signup — resumable, no orphan accounts (design doc §8).
+//! Email-first signup — resumable, no orphan accounts.
 //!
 //! A `PendingRegistration` (Redis, 24h TTL) accumulates state across steps; the
 //! real `User` is not created until `/complete`. The client keeps the

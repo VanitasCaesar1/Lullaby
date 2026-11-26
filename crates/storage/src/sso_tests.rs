@@ -1,5 +1,4 @@
-//! Results of test sign-ins of an organization's SSO connection (enterprise SSO design, Phase B,
-//! commit B2).
+//! Results of test sign-ins of an organization's SSO connection.
 //!
 //! A test is an IdP round trip that signs nobody in. Its result names what was tested (`draft` or
 //! `live`) and at which version, so "tested in 30 days" means a `verified` result of the live

@@ -36,7 +36,7 @@
 //! - `one_time_tokens`: the magic-link tokens issued to the person's email are deleted.
 //! - `rights_requests`: `details` (free text the person wrote) becomes `{}`; the request row
 //!   stays as evidence of the SLA.
-//! - `scim_users` (enterprise SSO phase E): the person's directory rows, and rows that carry
+//! - `scim_users`: the person's directory rows, and rows that carry
 //!   their address without holding the account, are soft-deleted and emptied (`user_name`
 //!   becomes `erased-<id>`; the address, names, external id, document and account reference go);
 //!   they leave their groups.
@@ -925,7 +925,7 @@ impl ErasureStore {
         .map_err(storage("clear consent evidence"))?;
         tables.insert("consents".to_string(), consents.rows_affected() as i64);
 
-        // Directory users (enterprise SSO phase E): the person's own rows, and the rows that carry
+        // Directory users: the person's own rows, and the rows that carry
         // their address without holding their account (a pending link), are soft-deleted with
         // every identifying column emptied; they leave their groups. The retention class
         // `scim_deleted_resources` removes the shells later.

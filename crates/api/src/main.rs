@@ -72,7 +72,7 @@ pub struct AppState {
     /// verifies, and the JWKS served at `/.well-known/jwks.json` comes from it. Swapped as a whole
     /// when the `signing_keys` table changes (`lullaby_core::key_ring`).
     pub key_ring: Arc<lullaby_core::KeyRing>,
-    /// Every organization's SAML service-provider key (phase C): opened keys cached per
+    /// Every organization's SAML service-provider key: opened keys cached per
     /// organization, emptied by a notification when `saml_sp_keys` changes.
     pub saml_keys: Arc<lullaby_core::SamlKeys>,
     pub webauthn: Arc<WebAuthnService>,
@@ -87,9 +87,9 @@ pub struct AppState {
     pub conditional_access: Arc<ConditionalAccessPolicy>,
     pub admin_rate_limiter: Arc<ratelimit::AdminRateLimiter>,
     /// `POST /internal/api-keys/verify`: 600 a minute per address, counted apart from the strict
-    /// 30 a minute the step-up and erasure routes share (`apikeys:<address>`, Wave 4 item 3).
+    /// 30 a minute the step-up and erasure routes share (`apikeys:<address>`).
     pub api_key_rate_limiter: Arc<ratelimit::AdminRateLimiter>,
-    /// `GET /internal/events`: 120 a minute per address (`events:<address>`, Wave 4 item 4),
+    /// `GET /internal/events`: 120 a minute per address (`events:<address>`),
     /// counted apart from the strict 30 a minute the step-up and erasure routes share.
     pub events_rate_limiter: Arc<ratelimit::AdminRateLimiter>,
     /// Items of the bulk directory routes: 5,000 a minute per machine client
@@ -97,7 +97,7 @@ pub struct AppState {
     /// `admin_rate_limiter`'s `directory:<address>` bucket.
     pub directory_items_limiter: Arc<ratelimit::AdminRateLimiter>,
     /// `/developer/v1/*`, before authentication: 600 a minute per address (`developer:<address>`,
-    /// Wave 4 item 3, `developer_middleware`).
+    /// `developer_middleware`).
     pub developer_rate_limiter: Arc<ratelimit::AdminRateLimiter>,
     /// `/developer/v1/*`, after authentication: 120 a minute per credential
     /// (`developer_cred:<kind>:<id>`).
@@ -380,7 +380,7 @@ async fn main() -> anyhow::Result<()> {
         )
     };
 
-    // Initialize the signing key (Wave 4, K1). With SECRETS_MASTER_KEYS the signing_keys table is
+    // Initialize the signing key. With SECRETS_MASTER_KEYS the signing_keys table is
     // the source of truth: an empty one imports today's key (RSA_PRIVATE_KEY, else the key file)
     // under its existing kid, and once it has rows an old env key is ignored. Without master keys
     // the process keeps the single key and stores nothing. See `lullaby_core::keys`.
@@ -565,7 +565,7 @@ async fn main() -> anyhow::Result<()> {
         );
     }
 
-    // The log-stream sink (Wave 4, E3c). A client that cannot be built (no readable DNS
+    // The log-stream sink. A client that cannot be built (no readable DNS
     // configuration) is a boot failure: the address filter must never be silently dropped.
     let log_stream_sink = lullaby_core::log_stream::HttpSink::production(
         config.deployment.effective_name().as_str(),
@@ -649,7 +649,7 @@ async fn main() -> anyhow::Result<()> {
         );
     }
 
-    // The directory recompute worker (phase E7b) runs whether or not the OpenFGA mirror is on. It
+    // The directory recompute worker runs whether or not the OpenFGA mirror is on. It
     // does nothing while `SCIM_ENABLED` is off.
     scim_worker::spawn_worker(state.clone());
 
@@ -657,7 +657,7 @@ async fn main() -> anyhow::Result<()> {
     // phone and an email code once the 72-hour wait is over, unless it was cancelled.
     handlers::recovery_hold::spawn_worker(state.clone());
 
-    // Every route behind `auth_middleware` must have a bound-session policy (design §A.5): a
+    // Every route behind `auth_middleware` must have a bound-session policy: a
     // route added without one stops the server from starting.
     routes::verify_protected_routes(&state).map_err(|e| anyhow::anyhow!(e))?;
 
@@ -717,7 +717,7 @@ async fn main() -> anyhow::Result<()> {
             let mut interval = tokio::time::interval_at(first, day);
             loop {
                 interval.tick().await;
-                // Retired SP keys past their week (phase C): its own step, so a failure of the
+                // Retired SP keys past their week: its own step, so a failure of the
                 // notices never keeps a key alive and the reverse.
                 match handlers::sso_cert_notice::wipe_sp_keys(&state, chrono::Utc::now()).await {
                     Ok(wiped) => tracing::info!(wiped, "Retired SP keys wiped"),
@@ -735,7 +735,7 @@ async fn main() -> anyhow::Result<()> {
         });
     }
 
-    // Revoke setup links that ran out (enterprise SSO phase D, D9): once a day, so the
+    // Revoke setup links that ran out: once a day, so the
     // one-active-link rule frees the organization and the portal sessions end. Every request
     // already reads `expires_at`, so the task is housekeeping and the audit story, not the gate.
     {
@@ -780,7 +780,7 @@ async fn main() -> anyhow::Result<()> {
     let webhook_worker = Arc::clone(&state.webhook_service)
         .spawn_worker(Arc::clone(&state.storage), webhook_shutdown_rx.clone());
 
-    // Key ring refresh (Wave 4, K2): a LISTEN task and a 10-second epoch poll reload the signing
+    // Key ring refresh: a LISTEN task and a 10-second epoch poll reload the signing
     // keys when `signing_keys` changes. Nothing starts in single-key mode. Stops with the webhook
     // worker's shutdown signal.
     let key_ring_tasks = state.key_ring.spawn_refresh(
@@ -788,7 +788,7 @@ async fn main() -> anyhow::Result<()> {
         lullaby_core::key_ring::RefreshConfig::default(),
         webhook_shutdown_rx.clone(),
     );
-    // SAML SP keys (phase C, C2): the same pair of tasks empties the opened-key cache when
+    // SAML SP keys: the same pair of tasks empties the opened-key cache when
     // `saml_sp_keys` changes, so a revoke takes effect on every instance within a notification.
     let saml_key_tasks = state.saml_keys.spawn_refresh(
         database_url.clone(),
@@ -796,7 +796,7 @@ async fn main() -> anyhow::Result<()> {
         webhook_shutdown_rx,
     );
 
-    // Signing-key promotion (Wave 4, K3): every minute, activate a rotation whose 30-minute wait
+    // Signing-key promotion: every minute, activate a rotation whose 30-minute wait
     // is over, retire the old signer for the longest token life plus 15 minutes, and expire what
     // has run out. Nothing to do in single-key mode, where the table is not used.
     let key_promotion = if state.storage.secret_box().is_enabled() {
@@ -813,7 +813,7 @@ async fn main() -> anyhow::Result<()> {
         None
     };
 
-    // Log streams (Wave 4, E3a, E3c): every two seconds, send what is waiting to each due
+    // Log streams: every two seconds, send what is waiting to each due
     // stream. No stream exists until an owner creates one.
     let log_streams = log_stream_worker::spawn(
         Arc::clone(&state.storage),

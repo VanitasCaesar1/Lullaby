@@ -1,4 +1,4 @@
-//! SSO-bound sessions (enterprise SSO design §A.5).
+//! SSO-bound sessions.
 //!
 //! One rule: a session with `sessions.sso_org_id = O` acts only in org O, and only with what the
 //! IdP proved. [`SessionBinding`] is how a request, a minter or a claim builder knows which
@@ -33,7 +33,7 @@ impl SessionBinding {
 
     /// A session that does not exist yet, created by a sign-in that is not an SSO sign-in
     /// (password, code, passkey, social, device grant): never bound. Only the SSO handoff
-    /// (phase A8) and a `/token` code that carries `sso_org_id` make a bound session.
+    /// and a `/token` code that carries `sso_org_id` make a bound session.
     pub fn fresh_sign_in() -> Self {
         Self::none()
     }
@@ -113,7 +113,7 @@ pub fn org_bound() -> ApiError {
 }
 
 /// The deny-by-default check `finish_authenticated` applies to every request behind
-/// `auth_middleware` (design §A.5, part 2). Not bound: always `Ok`. Bound, using the route
+/// `auth_middleware`. Not bound: always `Ok`. Bound, using the route
 /// template Axum matched (`matched`, never the raw URI) and the method:
 ///
 /// 1. the template has an `:org_id` segment whose value in `raw_path` is not the bound org:
@@ -193,7 +193,7 @@ fn is_seat_role(name: &str) -> bool {
     name == "owner" || name == "admin"
 }
 
-/// The people limits of a bound session in its org (design §A.5): it may manage ordinary staff
+/// The people limits of a bound session in its org: it may manage ordinary staff
 /// and never hand out, take away or touch the seats that manage the organization, because the
 /// IdP proved a person, not the right to promote people. One named refusal,
 /// `403 sso_session_org_bound`.

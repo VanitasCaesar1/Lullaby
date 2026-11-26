@@ -368,7 +368,7 @@ fn idp_mfa_for(amr: &[String], sso_org_id: Option<Uuid>, org_id: Uuid) -> bool {
 
 /// Whether a session with `amr`, bound to `sso_org_id`, meets `org`'s MFA requirement: no
 /// requirement, a second factor, or (bound to `org` only) the IdP's `idp_mfa` or the connection's
-/// attestation (B6).
+/// attestation.
 fn org_mfa_satisfied(
     org: &lullaby_common::Organization,
     amr: &[String],
@@ -451,8 +451,8 @@ pub(crate) async fn take_first_factor(state: &AppState, mfa_id: &str) -> Option<
 /// Refuse a token for an organization that requires MFA unless the session's `amr` shows a
 /// second factor. `Ok(())` for organizations without the flag.
 ///
-/// `idp_mfa` (the organization's IdP says the person used more than one factor, design §A.6)
-/// and the organization's connection attestation `idp_enforces_mfa` (B6) count only for a
+/// `idp_mfa` (the organization's IdP says the person used more than one factor)
+/// and the organization's connection attestation `idp_enforces_mfa` count only for a
 /// session bound to this organization (`sso_org_id == org_id`): another organization's IdP
 /// vouches for nothing here.
 pub(crate) async fn require_org_mfa(

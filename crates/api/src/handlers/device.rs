@@ -678,7 +678,7 @@ async fn extract_user_from_headers(
                     .await
                     {
                         // A session signed in through an organization's IdP cannot approve a
-                        // device (design §A.5).
+                        // device.
                         Ok(auth) if auth.sso_org_id.is_some() => Err(bound_refusal()),
                         Ok(auth) => Ok(auth.user.id),
                         Err(crate::web_session::BrowserAuthError::Suspended) => Err(device_error(

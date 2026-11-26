@@ -541,7 +541,7 @@ export function ssoRequiredSlug(err: unknown): string | null {
  * Where an organization that enforces single sign-on wants this sign-in to go, or null when the error is not that
  * refusal. The path is rebuilt from the slug. It carries only the `flow_id` of the parked sign-in
  * ([`beginSsoFlow`]): the server ignores a client or redirect URI on this URL, and the app's request comes back
- * through the handoff instead (design §A.1).
+ * through the handoff instead.
  */
 export function ssoLoginUrl(err: unknown, flowId?: string): string | null {
   const slug = ssoRequiredSlug(err)
@@ -615,7 +615,7 @@ export function consumeSsoHandoff(
   return apiPost<SsoHandoff>('/sso/handoff', flowId ? { handoff, use, flow_id: flowId } : { handoff, use })
 }
 
-/** First-link proof (design §A.11): a discoverable passkey challenge for the pending link. */
+/** First-link proof: a discoverable passkey challenge for the pending link. */
 export function linkPasskeyOptions(pending: string): Promise<unknown> {
   return apiPost<unknown>('/sso/link/passkey-options', { pending })
 }
@@ -1165,7 +1165,7 @@ export const getSecretsStatus = () => adminJson<SecretsStatusRow>('GET', '/admin
 export const rotateSecrets = (proof?: string) =>
   adminJson<SecretsRotationRow>('POST', '/admin/secrets/rotate', undefined, proof ? { 'X-Lullaby-Step-Up': proof } : undefined)
 
-// ── Admin: signing keys (Wave 4, K4) ────────────────────────────────
+// ── Admin: signing keys ────────────────────────────────
 
 export const getSigningKeys = () => adminJson<SigningKeysResponse>('GET', '/admin/signing-keys')
 /** Needs a `console_signing_key_rotate` step-up proof and the Owner role. */
@@ -1190,7 +1190,7 @@ export const retryAuthzOutboxRow = (id: number, proof?: string) =>
 export const startAuthzReconcile = (dryRun: boolean, proof?: string) =>
   adminJson<{ mode: string }>('POST', '/admin/authz/reconcile', { dry_run: dryRun }, stepUpHeaders(proof))
 
-// ── Admin: developer scope registry (Wave 4, M2) ────────────────────
+// ── Admin: developer scope registry ────────────────────
 
 /** Every scope, retired ones included. Platform administrators only. */
 export const listDeveloperScopes = () => adminJson<{ scopes: DeveloperScope[] }>('GET', '/admin/developer-scopes')
@@ -1231,7 +1231,7 @@ export const updateTemplateRole = (
 export const deleteTemplateRole = (name: string, proof?: string) =>
   adminJson<void>('DELETE', `/admin/organization-roles/${encodeURIComponent(name)}`, undefined, stepUpHeaders(proof))
 
-// ── Admin: log streams (Wave 4, E3d) ────────────────────────────────
+// ── Admin: log streams ────────────────────────────────
 
 export const getLogStreams = () => adminJson<LogStreamList>('GET', '/admin/log-streams')
 /** Every write below needs a `console_log_stream_change` step-up proof and the Owner role. */
@@ -1382,7 +1382,7 @@ async function orgJson<T>(method: string, path: string, body?: unknown, extra?: 
 const orgPath = (id: string, rest = '') => `/organizations/${encodeURIComponent(id)}${rest}`
 
 /**
- * An organization's API keys and machine apps (Wave 4, M4). Creates need an `org_credential_create` step-up proof (pass
+ * An organization's API keys and machine apps. Creates need an `org_credential_create` step-up proof (pass
  * it as `proof`); revoking and disabling need none. Server: `handlers/org_credentials.rs`.
  */
 export const orgDevelopers = {

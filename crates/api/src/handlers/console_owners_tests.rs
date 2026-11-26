@@ -434,7 +434,7 @@ async fn the_role_change_audit_is_a_new_key_names_roles_not_emails_and_fires_no_
 
 #[tokio::test(flavor = "multi_thread")]
 async fn two_role_changes_within_an_hour_each_alert_the_holder() {
-    // The account alerts of Wave 6 are kept quiet for an hour per kind and account; a role change
+    // The account alerts are kept quiet for an hour per kind and account; a role change
     // is not one of them. A real cache is needed for the de-duplication to exist at all.
     let Some(redis) = test_redis().await else {
         return;

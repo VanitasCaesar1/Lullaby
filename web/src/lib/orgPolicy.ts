@@ -1,6 +1,6 @@
 /**
  * How members of an organization sign in: the settings only an owner (or a platform admin) changes, and the words for
- * what the server refuses (`PUT /organizations/:id/policy`, enterprise SSO phase B, B5a).
+ * what the server refuses (`PUT /organizations/:id/policy`).
  */
 import { ApiError } from '@/lib/api'
 import type { OrgPolicyChange, OrgPolicyDryRun } from '@/lib/api/orgs'

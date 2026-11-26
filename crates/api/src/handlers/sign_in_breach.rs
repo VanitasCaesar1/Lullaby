@@ -1,4 +1,4 @@
-//! A correct password that is in a known breach, noticed at sign-in (Wave 6, item 3).
+//! A correct password that is in a known breach, noticed at sign-in.
 //!
 //! Until now the breach check ran only when a password was *set*, so a password that was fine when
 //! chosen and has since appeared in a breach was never noticed. After a password is proven right at

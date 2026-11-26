@@ -1,4 +1,4 @@
-//! The route recorder (Wave 4, R1): every route the router registers is recorded with its
+//! The route recorder (R1): every route the router registers is recorded with its
 //! class, not only the ones behind `auth_middleware`. No database is needed: the router is built
 //! from the default test state and never called.
 

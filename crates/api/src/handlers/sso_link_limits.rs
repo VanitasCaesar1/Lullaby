@@ -1,4 +1,4 @@
-//! The limits on first-link proofs (enterprise SSO design §A.11). They have counters of their
+//! The limits on first-link proofs. They have counters of their
 //! own in Dragonfly, apart from the sign-in lockout and from `reauth`'s budget: a hostile IdP
 //! that spends them locks nobody out of `/login`.
 //!

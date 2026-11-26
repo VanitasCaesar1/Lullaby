@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { SSO_ERROR_CODES, ssoErrorFromHash, ssoErrorText } from './ssoErrors'
 
-// The public codes of the server's `sso::public_sso_code` (design §A.0): the mapped ones and the new ones.
+// The public codes of the server's `sso::public_sso_code`: the mapped ones and the new ones.
 const SERVER_CODES = [
   'sso_invalid_state', 'sso_provider_error', 'sso_unavailable', 'sso_not_configured', 'sso_email_missing',
   'sso_domain_not_allowed', 'sso_email_unverified', 'sso_membership_suspended', 'sso_account_inactive',

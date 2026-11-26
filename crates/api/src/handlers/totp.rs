@@ -168,7 +168,7 @@ fn internal_error(e: lullaby_common::Error) -> (StatusCode, Json<ErrorResponse>)
 }
 
 /// Record when the app was enrolled and how: the enrolling session's `amr`, organization binding
-/// and signing-in factor (design §A.9). A failed write is logged; the
+/// and signing-in factor. A failed write is logged; the
 /// factor stands, and a missing record only keeps it from anchoring.
 async fn record_enrolment(
     state: &AppState,
@@ -219,7 +219,7 @@ pub async fn totp_setup(
     Extension(user_id): Extension<Uuid>,
     headers: axum::http::HeaderMap,
     claims: Option<Extension<lullaby_core::Claims>>,
-    // An enrolment-only token (design §A.13) only reads here; `totp_enable` spends it.
+    // An enrolment-only token only reads here; `totp_enable` spends it.
     _scope: Option<Extension<super::sso_enrol::EnrolmentScope>>,
     body: Option<Json<TotpSetupRequest>>,
 ) -> Result<Json<TotpSetupResponse>, ApiError> {

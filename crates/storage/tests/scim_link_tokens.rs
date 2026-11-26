@@ -1,4 +1,4 @@
-//! DB-backed tests for the SCIM tokens a setup link makes (enterprise SSO phase D, D8):
+//! DB-backed tests for the SCIM tokens a setup link makes:
 //! the token names the link that made it, a link revokes only its own tokens, and one link
 //! can make only a few tokens in all.
 //!

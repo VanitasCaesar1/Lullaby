@@ -1,4 +1,4 @@
-//! Who the directory governs (enterprise SSO phase E, E5): whether an organization's directory is
+//! Who the directory governs: whether an organization's directory is
 //! the source of truth, and, with E5a, the switch itself, its dry run and the exemptions.
 //!
 //! "Authoritative" only counts while `SCIM_ENABLED` is on: with the flag off nothing SCIM reaches a
@@ -38,7 +38,7 @@ pub(crate) fn directory_authoritative_error() -> ApiError {
     )
 }
 
-// ---- the switch (E5a) ----------------------------------------------------------------------
+// ---- the switch ----------------------------------------------------------------------
 //
 // Who may do what to a directory's state (QE5):
 // - **pause** (observing or authoritative to paused): an owner, no step-up (it only stops changes;

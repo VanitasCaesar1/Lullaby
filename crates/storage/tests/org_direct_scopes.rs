@@ -1,4 +1,4 @@
-//! DB-backed tests for `OrganizationStore::direct_scopes` (Wave 4, M2): the scopes a user holds in
+//! DB-backed tests for `OrganizationStore::direct_scopes`: the scopes a user holds in
 //! one organization through their own active seat, with nothing inherited from a parent. Managing
 //! API keys and machine apps is checked with it, so a parent organization's admin cannot create or
 //! see a child's credentials.

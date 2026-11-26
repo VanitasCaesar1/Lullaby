@@ -17,7 +17,7 @@
 //!   the PKCE verifier, the ID token is verified by the crate (signature against the cached
 //!   JWKS with one refresh on an unknown key, `iss`, `aud` = our client id, `exp`, `nonce`), the
 //!   identity is mapped and the user signs in through the same `sign_in` as SAML, which ends in
-//!   `303 /sign-in/sso#h=<handoff secret>` (design §A.1), never in an authorization code.
+//!   `303 /sign-in/sso#h=<handoff secret>`, never in an authorization code.
 //!
 //! The identity key is `(issuer, sub)`, stored as the external id `"<iss> <sub>"` (an issuer is
 //! a URL and has no space in it); the e-mail address is never a key. A user who is already
@@ -112,7 +112,7 @@ pub struct ConfigureOidcRequest {
     pub token_endpoint: Option<String>,
     pub userinfo_endpoint: Option<String>,
     pub jwks_uri: Option<String>,
-    /// The IdP requires more than one factor for every sign-in (B6). Absent keeps the previous.
+    /// The IdP requires more than one factor for every sign-in. Absent keeps the previous.
     #[serde(default)]
     pub idp_enforces_mfa: Option<bool>,
 }
@@ -630,7 +630,7 @@ pub(super) async fn login(
             &callback_url(state, org),
             start.login_hint.as_deref(),
             // A re-authentication: `prompt=login` and `max_age`, so the IdP asks again and
-            // reports when (design §A.5 part 4).
+            // reports when.
             start.reauth.as_ref().map(|_| {
                 std::time::Duration::from_secs(super::sso_reauth::MAX_AUTH_AGE_SECS as u64)
             }),
@@ -1031,8 +1031,8 @@ async fn callback(
         .await;
     };
 
-    // `(issuer, client id)` names the IdP, `sub` the person (design §A.4). The key is the
-    // connection's, derived as an approval derives it (B4): the configured issuer, spelled one way
+    // `(issuer, client id)` names the IdP, `sub` the person. The key is the
+    // connection's, derived as an approval derives it: the configured issuer, spelled one way
     // (no trailing `/`). The ID token's issuer was checked against it above.
     let Some(idp_key) = super::sso_key::oidc_idp_key(&config.issuer, &config.client_id) else {
         return refuse_or_fail(
@@ -1109,7 +1109,7 @@ async fn callback(
     }
     let signed_in = match sign_in(state, &org, attempt).await {
         Ok(Outcome::SignedIn(signed_in)) => *signed_in,
-        // An existing account the person has to prove they hold (design §A.11).
+        // An existing account the person has to prove they hold.
         Ok(Outcome::NeedsProof(pending)) => return pending_redirect(state, &pending),
         Err((reason, e)) => return Err(refuse(state, headers, &org, reason, e).await),
     };
@@ -1127,7 +1127,7 @@ fn claim_names(claims: &VerifiedClaims) -> Vec<String> {
     }
 }
 
-/// The ID token's `amr` names `mfa` (design §A.6). Entra's v2 ID tokens leave `amr` out unless
+/// The ID token's `amr` names `mfa`. Entra's v2 ID tokens leave `amr` out unless
 /// the IdP's administrator adds it as an optional claim.
 fn idp_mfa(claims: &VerifiedClaims) -> bool {
     amr_names_mfa(claim_value(claims, "amr"))

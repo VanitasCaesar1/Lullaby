@@ -16,7 +16,7 @@
 //! | `inactivity`      | the last successful login is older than `inactivity_days`               |
 //! | `geo_velocity`    | the last successful login, under 60 minutes ago, was from another country |
 //!
-//! The first two are the security reasons (Wave 6, D12): they ignore the `mfa.adaptive` switches
+//! The first two are the security reasons: they ignore the `mfa.adaptive` switches
 //! and the `no_prompt` policy, because they only ever force a step for a person who already has a
 //! second factor. The four below them are evaluated only when their switch is on, and not at all
 //! under `no_prompt`. A missing GeoIP database, an address with
@@ -173,7 +173,7 @@ impl<'a> SignInContext<'a> {
 
 /// The first adaptive rule that fires for a user who just passed a first factor, or `None`.
 ///
-/// The two security reasons come first and are always evaluated (Wave 6, D12): a breached
+/// The two security reasons come first and are always evaluated: a breached
 /// password, then failures from several addresses against the account. The four configurable
 /// rules follow, only when their switch is on and the policy is not `no_prompt`.
 ///
@@ -944,7 +944,7 @@ mod handler_tests {
         restore(&state, &original, &[&user]).await;
     }
 
-    // ── Every first factor (Wave 6, row 6.12) ───────────────────────
+    // ── Every first factor ───────────────────────
 
     /// The sign-in experience row with email magic links on, the policy and the adaptive switches.
     async fn set_row_with_links(state: &AppState, policy: MfaPolicy, adaptive: AdaptiveMfa) {
@@ -988,7 +988,7 @@ mod handler_tests {
         .await
     }
 
-    /// The raw body of a TOTP challenge as it was before Wave 6 touched the OTP family: no
+    /// The raw body of a TOTP challenge as it was before adaptive MFA touched the OTP family: no
     /// `reason`, fields in the order of `LoginResponse`.
     fn legacy_challenge_body(token: &str) -> String {
         format!(r#"{{"requires_mfa":true,"mfa_token":"{token}","mfa_methods":["totp"]}}"#)
@@ -1187,7 +1187,7 @@ mod handler_tests {
     #[tokio::test(flavor = "multi_thread")]
     async fn recent_failures_applies_under_no_prompt() {
         // DB-backed and Redis. `no_prompt` is about enrolment prompts: it switches the four
-        // configurable rules off, not the two security reasons (D12).
+        // configurable rules off, not the two security reasons.
         if test_database_url().is_none() {
             return;
         }
@@ -1261,7 +1261,7 @@ mod handler_tests {
         restore(&state, &original, &[&user]).await;
     }
 
-    // ── The alert for a flag with no challenge (Wave 6, row 6.14) ───
+    // ── The alert for a flag with no challenge ───
 
     /// A state with GeoIP and a mail provider stub, for the tests that count e-mails.
     async fn state_with_geo_and_mail() -> (AppState, crate::handlers::security_alert_tests::Mail) {

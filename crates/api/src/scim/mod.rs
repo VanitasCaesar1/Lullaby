@@ -1,6 +1,6 @@
-//! SCIM 2.0 directory sync (enterprise SSO phase E, `docs/src/advanced/scim.md`).
+//! SCIM 2.0 directory sync (`docs/src/advanced/scim.md`).
 //!
-//! `scim_v2` gives the models and the RFC 7644 filter and PATCH-path grammar (E0); `types` holds
+//! `scim_v2` gives the models and the RFC 7644 filter and PATCH-path grammar; `types` holds
 //! the tolerance layer for what Entra and Okta really send; `errors` is SCIM's own error body;
 //! `middleware` authenticates a directory token and limits failed attempts; `discovery` answers
 //! `ServiceProviderConfig`, `ResourceTypes` and `Schemas`. The routes live under

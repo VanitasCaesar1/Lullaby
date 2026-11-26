@@ -1,4 +1,4 @@
-//! Where a second factor or a phone came from (enterprise SSO design §A.9).
+//! Where a second factor or a phone came from.
 //!
 //! An organization's IdP, or the organization's mailbox, must not be able to create a factor that
 //! later passes for the person's own. The records here say how each factor got onto the account;

@@ -129,7 +129,7 @@ pub struct VerifiedSamlIdentity {
     /// not say.
     pub authn_instant: Option<DateTime<Utc>>,
     /// The `AuthnContextClassRef` of each `AuthnStatement` that names one, trimmed, in document
-    /// order (enterprise SSO design, Phase B, B6). A connection's `mfa_context_classes` decides
+    /// order. A connection's `mfa_context_classes` decides
     /// which of them say the IdP used more than one factor.
     pub authn_context_class_refs: Vec<String>,
     /// The cipher the assertion was encrypted with (`aes128-cbc` or `aes128-gcm`), `None` for a
@@ -1568,7 +1568,7 @@ mod tests {
         );
     }
 
-    // ── C3: SP metadata and IdP logout handling ──────────────────────────────────────
+    // ── SP metadata and IdP logout handling ──────────────────────────────────────
 
     fn published(cn: &str) -> PublishedCert {
         let pem = self_signed_pem(cn, 30);
@@ -1787,7 +1787,7 @@ mod tests {
         }
     }
 
-    // ── C4: signed AuthnRequests ─────────────────────────────────────────────────────
+    // ── Signed AuthnRequests ─────────────────────────────────────────────────────
 
     fn signing_sp(idp_sso_url: &str) -> (SamlSp, SpKeys) {
         let pem = self_signed_pem("a", 30);
@@ -1965,7 +1965,7 @@ mod tests {
 
     #[test]
     fn redirect_binding_url_signs_a_logout_response_parameter_too() {
-        // C6 reuses the helper for SAMLResponse; the parameter name is part of the octets.
+        // The SAMLResponse path reuses the helper; the parameter name is part of the octets.
         let keys = crate::saml_keys::test_keys();
         let url = redirect_binding_url(
             "https://idp.example.test/slo",

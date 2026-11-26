@@ -1,5 +1,4 @@
-//! DB-backed: `LockoutStore::record_failure` is one atomic statement and failures decay
-//! (Wave 6, item 2; decisions D2 and D3).
+//! DB-backed: `LockoutStore::record_failure` is one atomic statement and failures decay.
 //!
 //! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
 //! `lullaby_test_`; otherwise each test is a no-op (and fails under `LULLABY_REQUIRE_DB=1`).

@@ -781,7 +781,7 @@ async fn configuration_events_are_stamped_and_filterable() {
     assert_chain_ok(&storage, from).await;
 }
 
-// ── Events feed (Wave 4, E1): events_after ────────────────────────────
+// ── Events feed: events_after ────────────────────────────
 
 /// A key no other test (or run) writes, so a feed filtered on it sees only this test's rows.
 fn feed_key(tag: &str) -> String {

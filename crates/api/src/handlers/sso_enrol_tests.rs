@@ -1,5 +1,5 @@
-//! The enrolment-only token of a refused SSO phone-code sign-in (enterprise SSO design §A.13,
-//! commit A14): who gets one, what it opens, and that it is spent once.
+//! The enrolment-only token of a refused SSO phone-code sign-in: who gets one, what it opens, and
+//! that it is spent once.
 //!
 //! DB-backed: every test returns at once without `LULLABY_TEST_DATABASE_URL`. The code check of a
 //! phone-code sign-in calls the SMS provider, so these tests drive what both phone routes call

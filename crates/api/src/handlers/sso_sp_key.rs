@@ -1,4 +1,4 @@
-//! A SAML connection's SP key life cycle (enterprise SSO phase C, C9): rotate, promote, cancel and
+//! A SAML connection's SP key life cycle: rotate, promote, cancel and
 //! revoke. `POST /organizations/:org_id/sso/saml/sp-key/{rotate,promote,revoke}` and
 //! `DELETE .../sp-key/next`.
 //!

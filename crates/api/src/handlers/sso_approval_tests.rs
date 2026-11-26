@@ -1,4 +1,4 @@
-//! Approval of SSO connection changes (enterprise SSO design, Phase B, commit B3a): `submit`, the
+//! Approval of SSO connection changes: `submit`, the
 //! owner-only `approve` with the anchored step-up, removal under the same rule, `409 sso_enforced`,
 //! `409 draft_not_tested`, the status route and the owners' mail.
 //!
@@ -219,7 +219,7 @@ impl Fx {
             .update_profile_and_settings(self.org.id, &org.name, &org.slug, &settings, Utc::now())
             .await
             .unwrap();
-        // Enforcement is active only over an approved, enforced domain (B3c): the organization
+        // Enforcement is active only over an approved, enforced domain: the organization
         // gets one the first time.
         let store = self.state.storage.organizations();
         if on

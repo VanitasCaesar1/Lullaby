@@ -1,4 +1,4 @@
-//! The owner's side of SCIM directory sync (enterprise SSO phase E, E2b): create the
+//! The owner's side of SCIM directory sync: create the
 //! organization's directory, make and revoke its tokens, read its summary.
 //!
 //! - `POST /organizations/:org_id/directory`, `POST .../directory/tokens`,
@@ -10,7 +10,7 @@
 //!
 //! **The management operations are cores that take an [`Actor`]** ([`create_directory`],
 //! [`create_token`], [`revoke_token`], [`summary`]): the handlers check the owner and spend the
-//! proof, and phase D's setup portal (D8) calls the same cores with `Actor::SetupLink` behind a
+//! proof, and phase D's setup portal calls the same cores with `Actor::SetupLink` behind a
 //! fresh emailed code. A core writes nothing into a user column but `actor.user_id()`, which is
 //! `None` for a link. After the commit the caller calls [`announce`], which records the audit
 //! event and raises the owners' alert for either kind of actor.
@@ -529,7 +529,7 @@ pub async fn revoke_token_route(
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
-// ---- the owner's directory view (E10a) -----------------------------------------------------
+// ---- the owner's directory view -----------------------------------------------------
 
 use axum::extract::Query;
 use lullaby_storage::scim::{UserCond, UserQuery};

@@ -1,4 +1,4 @@
-//! Enforcement per domain (enterprise SSO design, Phase B, commit B3c): `enforce_sso` applies
+//! Enforcement per domain: `enforce_sso` applies
 //! to the addresses of an **enforced** approved domain only, and only through the first branch of
 //! the sign-in policy; password-off still applies to every governed domain.
 //!

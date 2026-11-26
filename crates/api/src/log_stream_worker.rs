@@ -1,8 +1,8 @@
-//! The log-stream worker (Wave 4, E3a; design Item 4, "Worker", "Failure model", "Retention
-//! floor"). A task ticks every two seconds, leases a due stream, reads the audit events after its
-//! checkpoint in `(timestamp, id)` order (`AuditStore::events_after`, filtered by the stream's key
-//! prefixes), hands them to the [`Sink`] in batches of at most 100 and moves the checkpoint, by
-//! compare-and-swap, only after the sink answered 2xx. Delivery is at least once and in order.
+//! The log-stream worker. A task ticks every two seconds, leases a due stream, reads the audit
+//! events after its checkpoint in `(timestamp, id)` order (`AuditStore::events_after`, filtered by
+//! the stream's key prefixes), hands them to the [`Sink`] in batches of at most 100 and moves the
+//! checkpoint, by compare-and-swap, only after the sink answered 2xx. Delivery is at least once and
+//! in order.
 //!
 //! A failed send records the failure and the next attempt (`stream_retry_delay`, 10 s doubling to
 //! a 5-minute cap, never giving up); the fifth in a row makes the stream `failing`, with one

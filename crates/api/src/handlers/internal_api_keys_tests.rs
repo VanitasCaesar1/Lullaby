@@ -1,8 +1,8 @@
-//! `POST /internal/api-keys/verify` (Wave 4, M3b; design Item 3, "Verification"): what a
-//! machine client learns about a key, that an unknown key and a wrong secret are indistinguishable (T11),
+//! `POST /internal/api-keys/verify`: what a
+//! machine client learns about a key, that an unknown key and a wrong secret are indistinguishable,
 //! that a storage failure is a 503 and never `valid: false`, that the route has its own rate-limit
-//! bucket (T25), that registry retirement narrows the answer, and that no log line holds a secret
-//! or its digest (T10).
+//! bucket, that registry retirement narrows the answer, and that no log line holds a secret
+//! or its digest.
 //!
 //! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 

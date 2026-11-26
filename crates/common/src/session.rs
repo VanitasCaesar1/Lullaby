@@ -75,14 +75,14 @@ pub struct Session {
     /// one record every token minted from the session copies.
     #[serde(default)]
     pub assurance: SessionAssurance,
-    /// The organization whose IdP signed this session in: an SSO-bound session acts only in it
-    /// (enterprise SSO design §A.5). `None` for every other session.
+    /// The organization whose IdP signed this session in: an SSO-bound session acts only in it.
+    /// `None` for every other session.
     #[serde(default)]
     pub sso_org_id: Option<Uuid>,
     /// The factor that signed this session in (`sessions.auth_factor_ref`), as
     /// [`crate::factor::FactorRef`] writes it: `passkey:<credential id hex>`, `totp` or
     /// `phone:<credential id>`. `None` for every other sign-in. A factor enrolled in this session
-    /// is anchored only if this factor is (design §A.9 rule 4).
+    /// is anchored only if this factor is.
     #[serde(default)]
     pub auth_factor_ref: Option<String>,
     /// The latest moment the organization's session cap allows (`sessions.org_cap_at`;
@@ -90,7 +90,7 @@ pub struct Session {
     /// acts in; `None` when it has no cap.
     #[serde(default)]
     pub org_cap_at: Option<DateTime<Utc>>,
-    /// The organization's idle limit in seconds (`sessions.org_idle_secs`, B7); `None` for none.
+    /// The organization's idle limit in seconds (`sessions.org_idle_secs`); `None` for none.
     #[serde(default)]
     pub org_idle_secs: Option<i32>,
     /// Native-class session (`sessions.native`): created for a client whose
@@ -140,7 +140,7 @@ impl SessionAssurance {
 }
 
 /// How long a session lasts for its kind of client: `idle` after its last refresh and
-/// `absolute` after sign-in, whichever ends first (plan decision D5).
+/// `absolute` after sign-in, whichever ends first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SessionLifetime {
     pub idle: Duration,
@@ -306,7 +306,7 @@ impl Session {
     }
 
     /// The latest moment this session may last until: its own absolute lifetime, or the
-    /// organization's cap when that is sooner (B7).
+    /// organization's cap when that is sooner.
     pub fn absolute_deadline(&self, lifetime: SessionLifetime) -> DateTime<Utc> {
         let own = self
             .absolute_expires_at
@@ -317,7 +317,7 @@ impl Session {
         }
     }
 
-    /// The idle lifetime: the client class's, or the organization's limit when shorter (B7).
+    /// The idle lifetime: the client class's, or the organization's limit when shorter.
     fn idle(&self, lifetime: SessionLifetime) -> chrono::Duration {
         match self.org_idle_secs.filter(|s| *s > 0) {
             Some(secs) => lifetime.idle.min(chrono::Duration::seconds(secs.into())),

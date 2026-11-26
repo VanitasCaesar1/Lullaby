@@ -1,12 +1,12 @@
-//! Security alerts: an audit event under one of the `Organization.Sso.*` keys (enterprise SSO,
-//! design §A.11) or the Wave 6 `Security.*` keys, which fires the `Security.Alert` hook the operator's backend
-//! turns into a push, and an e-mail.
+//! Security alerts: an audit event under one of the `Organization.Sso.*` keys or the account and
+//! operator `Security.*` keys, which fires the `Security.Alert` hook the operator's backend turns
+//! into a push, and an e-mail.
 //!
 //! The hook payload is the audit event's: `{event: "Security.Alert", created_at, organization_id,
 //! targets: [user], metadata: {alert, user_id, method?, ip_country?, ...}}`. It never holds an
 //! address, a name or an IdP value.
 //!
-//! **Scope** (`protection-wave6.md`, Item 4). An alert is about an organization ([`Scope::Org`],
+//! **Scope** (`protection-wave6.md`). An alert is about an organization ([`Scope::Org`],
 //! the SSO kinds), about one account with no organization ([`Scope::Account`]: a lockout, an
 //! attack on the account, a breached password, a flagged sign-in) or about the platform
 //! ([`Scope::Operators`]: a spike; no account, the e-mail goes to `security.platform_alert_email`).
@@ -19,7 +19,7 @@
 //! sent every time: a duplicate is better than silence.
 //!
 //! E-mail goes to the account's own addresses that are not on a verified domain of the
-//! organization (T12): the organization's IdP administrators can read that mailbox, so an alert
+//! organization: the organization's IdP administrators can read that mailbox, so an alert
 //! sent there warns the attacker. Owners' notices (a pause, a break-glass sign-in) follow the
 //! same rule. An account whose only address is the organization's gets the push and no e-mail.
 
@@ -41,28 +41,28 @@ pub(crate) enum AlertKind {
     LinkProofsPaused,
     SessionWidened,
     ReauthStepUp,
-    /// An owner signed in despite enforced SSO (A16).
+    /// An owner signed in despite enforced SSO.
     OwnerBreakGlass,
-    /// The holder removed the link between the account and the organization's sign-in (A19).
+    /// The holder removed the link between the account and the organization's sign-in.
     LinkRemoved,
-    /// An e-mail address left the account, and the links on its domain went with it (A19).
+    /// An e-mail address left the account, and the links on its domain went with it.
     LinksDeleted,
-    /// An owner approved a draft of the SSO connection and it went live (B3a).
+    /// An owner approved a draft of the SSO connection and it went live.
     ChangeApproved,
-    /// An owner removed the SSO connection (B3a).
+    /// An owner removed the SSO connection.
     Removed,
-    /// An owner approved a verified domain, so it now governs sign-ins (B3b).
+    /// An owner approved a verified domain, so it now governs sign-ins.
     DomainApproved,
-    /// An approval changed the connection's IdP key; existing links wait for a carry-over (B4).
+    /// An approval changed the connection's IdP key; existing links wait for a carry-over.
     KeyChanged,
-    /// An owner carried links over to the new IdP key (B4).
+    /// An owner carried links over to the new IdP key.
     LinksCarried,
-    /// A SAML connection's SP key was published as next, or promoted (phase C). Owners.
+    /// A SAML connection's SP key was published as next, or promoted. Owners.
     SpKeyRotated,
-    /// A SAML connection's SP keys were revoked and a new one made (phase C). Owners.
+    /// A SAML connection's SP keys were revoked and a new one made. Owners.
     SpKeyRevoked,
     /// An owner changed how members sign in: enforcement, password fallback, auto-provisioning,
-    /// MFA or the enforced domains (B5a).
+    /// MFA or the enforced domains.
     PolicyUpdated,
     /// A failed credential check began a lockout (account scope).
     AccountLocked,
@@ -78,13 +78,13 @@ pub(crate) enum AlertKind {
     SigninSpike,
     /// SMS sends reached the budget's alert level or ceiling (operators).
     SmsBudget,
-    /// A setup link was locked after ten wrong codes (phase D). Owners and the issuer.
+    /// A setup link was locked after ten wrong codes. Owners and the issuer.
     SetupLinkLocked,
-    /// An owner issued a setup link (phase D). Owners.
+    /// An owner issued a setup link. Owners.
     SetupLinkIssued,
-    /// A person revoked a setup link (phase D). Owners.
+    /// A person revoked a setup link. Owners.
     SetupLinkRevoked,
-    /// The contact finished the setup through a link (phase D). Owners.
+    /// The contact finished the setup through a link. Owners.
     SetupLinkCompleted,
     /// An owner changed the person's role in the admin console (account scope). Never
     /// de-duplicated: a role is not changed silently, however often it changes.
@@ -97,23 +97,23 @@ pub(crate) enum AlertKind {
     RecoveryFactorHold,
     /// A recovery and its hold were cancelled (account scope, never de-duplicated).
     RecoveryCancelled,
-    /// An owner created the organization's SCIM directory (phase E). Owners.
+    /// An owner created the organization's SCIM directory. Owners.
     DirectoryCreated,
-    /// A directory token was made (phase E). Owners.
+    /// A directory token was made. Owners.
     DirectoryTokenCreated,
-    /// A directory token was revoked (phase E). Owners.
+    /// A directory token was revoked. Owners.
     DirectoryTokenRevoked,
-    /// A directory was switched, paused, resumed, or its seat rule changed (phase E). Owners.
-    #[allow(dead_code)] // raised by the authority commits of phase E (E5a, E6b, E7b, E8)
+    /// A directory was switched, paused, resumed, or its seat rule changed. Owners.
+    #[allow(dead_code)] // raised from the SCIM directory paths
     DirectoryStateChanged,
-    /// A group-to-role mapping was made or deleted (phase E). Owners.
-    #[allow(dead_code)] // raised by the authority commits of phase E (E5a, E6b, E7b, E8)
+    /// A group-to-role mapping was made or deleted. Owners.
+    #[allow(dead_code)] // raised from the SCIM directory paths
     DirectoryMappingChanged,
-    /// The directory deactivated a person it may not touch (phase E). Owners.
-    #[allow(dead_code)] // raised by the authority commits of phase E (E5a, E6b, E7b, E8)
+    /// The directory deactivated a person it may not touch. Owners.
+    #[allow(dead_code)] // raised from the SCIM directory paths
     DirectoryExemptPerson,
-    /// A person's seat could not be recomputed after every retry (phase E). Owners.
-    #[allow(dead_code)] // raised by the authority commits of phase E (E5a, E6b, E7b, E8)
+    /// A person's seat could not be recomputed after every retry. Owners.
+    #[allow(dead_code)] // raised from the SCIM directory paths
     DirectorySyncFailed,
     /// An administrative scope was put into, taken out of, given with or deleted with an
     /// organization's custom role. Owners. Never de-duplicated: a standing grant of power is not
@@ -129,7 +129,7 @@ pub(crate) enum AlertKind {
 #[derive(Clone, Copy)]
 pub(crate) enum Scope<'a> {
     /// An organization (the SSO kinds): the event carries its id; the e-mail skips the
-    /// organization's own domains (T12).
+    /// organization's own domains.
     Org(&'a Organization),
     /// One account, no organization: the event has the account as its only target and the
     /// e-mail goes to the account's own addresses.
@@ -157,7 +157,7 @@ enum Audience {
     Owners,
     /// Every owner and the person the alert's `user_id` names (the issuer of a setup link). The
     /// same address rule applies to both: nothing goes to an address on the organization's own
-    /// verified domains (T12).
+    /// verified domains.
     OwnersAndIssuer,
     /// The platform team (`security.platform_alert_email`).
     Operators,
@@ -595,7 +595,7 @@ pub(crate) async fn raise(state: &AppState, headers: &HeaderMap, alert: Alert<'_
     }
 }
 
-/// Raise an account alert (`kind` is one of the Wave 6 account kinds) for `user_id` from code
+/// Raise an account alert (`kind` is one of the account kinds) for `user_id` from code
 /// that has no request headers to hand, with the request id when it has one. `email` sends the
 /// fixed-text notice to the account's own addresses too (the audit event, and so the push, always
 /// go, once an hour per kind).
@@ -875,7 +875,7 @@ async fn send_operator_notice(state: &AppState, kind: AlertKind) {
 }
 
 /// The links of `user_id` in `organizations` were deleted because an e-mail address left the
-/// account (design §A.17): one `Organization.Sso.LinksDeleted` event per organization, with the
+/// account: one `Organization.Sso.LinksDeleted` event per organization, with the
 /// `reason` (`email_change`, `email_detach`, `merge`, `console_contact_change`). `email` sends the
 /// notice too. Nothing happens for an empty list.
 pub(crate) async fn raise_links_deleted(
@@ -1006,7 +1006,7 @@ pub(crate) async fn org_domains(
         .collect())
 }
 
-/// The organization's verified **and approved** domains, lower case: the ones that govern (B3b).
+/// The organization's verified **and approved** domains, lower case: the ones that govern.
 /// [`org_domains`] keeps the broader verified rule for the alert exclusion above, which must
 /// protect an address on any domain the organization has proved, approved or not.
 pub(crate) async fn approved_org_domains(

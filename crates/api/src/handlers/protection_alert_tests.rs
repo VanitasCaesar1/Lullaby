@@ -1,5 +1,5 @@
-//! The Wave 6 account alerts, raised where the protection signals and the lockout book trip
-//! (row 6.14): a lockout, failures from several addresses, a sign-in that follows them.
+//! The account alerts, raised where the protection signals and the lockout book trip:
+//! a lockout, failures from several addresses, a sign-in that follows them.
 //!
 //! DB-backed, and Redis where the signal is a counter: each returns at once without
 //! `LULLABY_TEST_DATABASE_URL` (or a Redis), and fails under `LULLABY_REQUIRE_DB=1` /

@@ -113,7 +113,7 @@ pub fn admin_mfa_refusal(state: &AppState, user: &User, amr: &[String]) -> Optio
 /// was signed in with it. Otherwise the caller is an ordinary user there. Never for a session
 /// bound to an organization's IdP. Fails closed: outside `auth_middleware` it is `false`.
 pub fn console_power(state: &AppState, user: &User) -> bool {
-    // An SSO-bound session never has it, whatever `ADMIN_MFA_REQUIRED` says (design §A.5).
+    // An SSO-bound session never has it, whatever `ADMIN_MFA_REQUIRED` says.
     if crate::sso_binding::current_is_bound() {
         return false;
     }
@@ -451,10 +451,10 @@ pub enum ConsolePurpose {
     /// administrative scope (`org:members:write`, `org:settings:write`, `org:billing:write`,
     /// `org:credentials:write`), by an owner, a co-owner or a platform admin.
     OrgRoleChange,
-    /// Creating, changing, testing or deleting a log stream (Wave 4, E3d).
+    /// Creating, changing, testing or deleting a log stream.
     LogStreamChange,
     /// Rotating, promoting, cancelling or revoking a SAML connection's SP key by platform-admin
-    /// power (phase C).
+    /// power.
     OrgSpKeyChange,
     /// Re-queueing a failed seat-pipeline row or starting a reconcile
     /// (`POST /admin/authz/outbox/:id/retry`, `POST /admin/authz/reconcile`): both can rewrite who

@@ -74,7 +74,7 @@ pub struct SocialAccount {
     pub updated_at: DateTime<Utc>,
 }
 
-/// Short-lived CSRF/state record for the web redirect flow (Phase C).
+/// Short-lived CSRF/state record for the web redirect flow.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SocialLoginState {
     pub id: String,

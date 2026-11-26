@@ -1,4 +1,4 @@
-//! The SAML SP key holder against a real database (enterprise SSO phase C, C2).
+//! The SAML SP key holder against a real database.
 //!
 //! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`. Every test makes its
 //! own organization, so they do not share rows. The pure trust-rule tests live beside the code

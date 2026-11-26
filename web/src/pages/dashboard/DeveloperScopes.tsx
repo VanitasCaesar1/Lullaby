@@ -10,7 +10,7 @@ import {
 import { scopeNameProblem, type DeveloperScope } from '@/lib/developerCredentials'
 
 /**
- * The developer scope registry (Wave 4, M4): what an organization's API keys and machine apps may hold. Lullaby does not
+ * The developer scope registry: what an organization's API keys and machine apps may hold. Lullaby does not
  * know the scopes of the services that verify keys (your own services); a platform administrator registers them here. Retiring a
  * scope stops new credentials from holding it, and every use leaves it out; credentials that already hold it keep the name.
  * A scope is never removed.

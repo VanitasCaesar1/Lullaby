@@ -1,5 +1,5 @@
-//! Signing-key lifecycle, Wave 4 commit K3 (`docs/src/guides/developer-guide.md`, Item 1:
-//! "Promotion", "State changes", audit keys): the boot import is audited once, the promotion run
+//! Signing-key lifecycle (`docs/src/guides/developer-guide.md`: promotion, state changes,
+//! audit keys): the boot import is audited once, the promotion run
 //! activates a due key, retires the old signer, expires what has run out, audits each step and
 //! reloads the instance's own ring. The storage rules (locks, typed errors) are in
 //! `crates/storage/tests/signing_keys.rs`.

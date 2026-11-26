@@ -1,5 +1,5 @@
 /**
- * The owner's calls for directory sync (SCIM, enterprise SSO phase E, E10b). Creating the directory and making or
+ * The owner's calls for directory sync (SCIM). Creating the directory and making or
  * revoking a token are guarded by an anchored `scim_manage` proof, sent as `X-Lullaby-Step-Up` (`stepUpHeaders`).
  * The token is in the answer that makes it and nowhere else.
  */

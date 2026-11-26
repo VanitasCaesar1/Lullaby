@@ -1,5 +1,4 @@
-//! IdP re-authentication for the org-scoped step-ups of an SSO-bound session (enterprise SSO
-//! design §A.5 part 4, commit A13a).
+//! IdP re-authentication for the org-scoped step-ups of an SSO-bound session.
 //!
 //! A session bound to organization O may do what O's own IdP vouches for in O: the org-scoped
 //! step-ups a relying party spends (`emergency_access`, `billing_cancel`, `billing_refund`). It

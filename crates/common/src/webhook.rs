@@ -73,7 +73,7 @@ pub enum HookEvent {
     #[serde(rename = "Message.RateLimited")]
     MessageRateLimited,
     /// A security event the person or the organization's owners should hear about: an SSO link
-    /// was added, a proof failed, a bound session was widened (enterprise SSO design §A.11).
+    /// was added, a proof failed, a bound session was widened.
     /// `metadata.alert` names the kind. A receiving backend can turn it into a push.
     #[serde(rename = "Security.Alert")]
     SecurityAlert,
@@ -973,9 +973,10 @@ mod tests {
         assert_eq!(HookEvent::for_audit_key("Token.Issued"), None);
     }
 
-    /// The Wave 6 alerts reach the operator's backend with no `include_pii` (design D16): the account's UUID in
-    /// `targets[0].id` must survive the scrub, because it is how the operator's backend finds whom to push, and
-    /// nothing that could name a person, a place or a count may ride along.
+    /// The account and operator alerts reach the operator's backend with no `include_pii`: the
+    /// account's UUID in `targets[0].id` must survive the scrub, because it is how the operator's
+    /// backend finds whom to push, and nothing that could name a person, a place or a count may
+    /// ride along.
     #[test]
     fn uuid_target_survives_scrub_with_include_pii_off() {
         let user = Uuid::new_v4();

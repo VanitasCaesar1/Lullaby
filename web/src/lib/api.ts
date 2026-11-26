@@ -589,7 +589,7 @@ export const clientApi = {
     post<RotateSecretResponse>(`/admin/clients/${enc(id)}/rotate-secret`, undefined, proof ? { 'X-Lullaby-Step-Up': proof } : undefined),
 }
 
-/** JWT templates (Wave 4, T3): an application's own claims in its access tokens. Writes need a `console_client_change` proof. */
+/** JWT templates: an application's own claims in its access tokens. Writes need a `console_client_change` proof. */
 export const jwtTemplateApi = {
   get: (clientId: string) => get<TemplateResponse>(`/admin/clients/${enc(clientId)}/jwt-template`),
   /** `expectedVersion` is the `version` that was read (0 for none). A 409 `template_version_mismatch` says it changed. */

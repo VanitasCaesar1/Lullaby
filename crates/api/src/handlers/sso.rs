@@ -85,7 +85,7 @@ pub struct UpdateOrganizationRequest {
     /// New slug. Refused while the organization has SSO configured: the IdP holds URLs built
     /// from the slug.
     pub slug: Option<String>,
-    /// A field left out keeps its stored value (B5b).
+    /// A field left out keeps its stored value.
     pub settings: Option<super::org_owner_guard::SettingsPatch>,
 }
 
@@ -105,11 +105,11 @@ pub struct DomainVerificationResponse {
     /// When the domain was verified (additive).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub verified_at: Option<String>,
-    /// Whether the domain governs sign-ins: verified and approved by an owner (additive, B3b).
+    /// Whether the domain governs sign-ins: verified and approved by an owner (additive).
     pub approved: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approved_at: Option<String>,
-    /// Whether `enforce_sso` applies to the domain (additive, B3b).
+    /// Whether `enforce_sso` applies to the domain (additive).
     pub enforced: bool,
     pub instructions: String,
     /// The CNAME target to publish (`{token}.{cname_zone}`), for a `dns_cname` row on a server
@@ -237,7 +237,7 @@ impl From<OrganizationMember> for MemberResponse {
     }
 }
 
-/// `GET /sso/:org_slug/login`. The hosted page's `flow_id` (§A.1) is the only parameter; an old
+/// `GET /sso/:org_slug/login`. The hosted page's `flow_id` is the only parameter; an old
 /// caller that still sends `client_id` or `redirect_uri` has them ignored: the sign-in ends in
 /// the hosted page's handoff, never in a redirect to a client.
 #[derive(Debug, Deserialize)]
@@ -360,7 +360,7 @@ async fn has_draft(state: &AppState, org_id: Uuid) -> Result<bool, ApiError> {
 /// `PUT /organizations/:org_id` (owner or admin; a platform admin): rename, change the slug, or
 /// change settings. A settings field left out keeps its stored value. A change to how members sign
 /// in goes through the policy route's checks and needs an owner and the anchored
-/// `sso_policy_change` proof, spent in the transaction that writes it (B5b, QB13).
+/// `sso_policy_change` proof, spent in the transaction that writes it (QB13).
 pub async fn update_organization(
     State(state): State<AppState>,
     axum::Extension(user_id): axum::Extension<Uuid>,
@@ -649,8 +649,8 @@ pub async fn list_user_organizations(
 
 /// `DELETE /organizations/:org_id/sso` (owner or platform admin, `X-Lullaby-Step-Up`
 /// `sso_config_approve`): remove the live connection and any draft. `409 sso_enforced` while
-/// enforcement is active: an admin must not be able to lift enforcement by removing the connection
-/// (design Phase B, B3a). The proof is spent in the transaction that removes it, so a refusal
+/// enforcement is active: an admin must not be able to lift enforcement by removing the connection.
+/// The proof is spent in the transaction that removes it, so a refusal
 /// spends nothing. Links stay dormant under their IdP key. `204`.
 pub async fn remove_sso(
     State(state): State<AppState>,
@@ -1896,7 +1896,7 @@ pub(super) struct Started {
     cross_site: bool,
 }
 
-/// The launch gate (design §A, T5): organization SSO signs people in only when
+/// The launch gate (design §A): organization SSO signs people in only when
 /// `ENTERPRISE_SSO_ENABLED` is on. Checked at the start and again where the IdP's answer
 /// arrives, so an answer to a sign-in begun before the gate closed (or an IdP-initiated one)
 /// signs nobody in either.
@@ -2061,7 +2061,7 @@ const NEW_PUBLIC_CODES: &[&str] = &[
     "idp_reauth_not_fresh",
 ];
 
-/// The public code a browser is shown for an internal SSO error code (design §A.0). The
+/// The public code a browser is shown for an internal SSO error code. The
 /// internal code, and the audit reason [`reject`] records, never leave the server.
 pub(super) fn public_sso_code(internal: &str) -> &'static str {
     match internal {
@@ -2183,7 +2183,7 @@ pub(super) async fn record_sso_sign_in(
 }
 
 // ============================================================================
-// The handoff: how a finished sign-in reaches the browser (design §A.1)
+// The handoff: how a finished sign-in reaches the browser
 // ============================================================================
 
 /// The cookie that ties the handoff to the browser the callback answered.
@@ -2228,7 +2228,7 @@ pub(super) fn handoff_redirect(
 /// rides in the fragment.
 const CONFIRM_PAGE: &str = "/sign-in/sso-confirm";
 
-/// The answer of a sign-in that needs the person to prove the account (design §A.11):
+/// The answer of a sign-in that needs the person to prove the account:
 /// `303 /sign-in/sso-confirm#p=<secret>` and the browser token in its cookie, which lives as long
 /// as the pending link (ten minutes). The secret is in the fragment for the same reason as the
 /// handoff's.
@@ -2243,10 +2243,10 @@ pub(super) fn pending_redirect(
     )
 }
 
-/// The pending link's life, which is also the browser cookie's (design §A.11).
+/// The pending link's life, which is also the browser cookie's.
 pub(super) const PENDING_COOKIE_SECS: i64 = lullaby_storage::PENDING_TTL_SECS;
 
-/// A `flow_id` as the hosted page makes it: 16 to 64 of `A-Za-z0-9_-` (design §A.1). Anything
+/// A `flow_id` as the hosted page makes it: 16 to 64 of `A-Za-z0-9_-`. Anything
 /// else is ignored, never an error.
 pub(super) fn valid_flow_id(raw: Option<&str>) -> Option<String> {
     raw.filter(|id| {

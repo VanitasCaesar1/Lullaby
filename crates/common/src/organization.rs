@@ -109,10 +109,10 @@ pub struct OrganizationSettings {
     pub allow_password_login: bool, // Allow password as fallback
     pub auto_provision_users: bool, // Create users on first SSO login
     pub default_role: MemberRole,
-    /// The longest a session in this organization lasts from sign-in, in hours (enterprise SSO
-    /// design, Phase B, B7, QB6): 1 to 720, 0 for none. It only shortens a session.
+    /// The longest a session in this organization lasts from sign-in, in hours: 1 to 720, 0 for
+    /// none. It only shortens a session.
     pub session_cap_hours: u32,
-    /// The longest a session in this organization may sit unused, in minutes (B7): 5 to 1440, 0
+    /// The longest a session in this organization may sit unused, in minutes: 5 to 1440, 0
     /// for none. It only shortens a session.
     pub session_idle_minutes: u32,
 }
@@ -189,7 +189,7 @@ pub struct SamlConfig {
     #[serde(default)]
     pub metadata_fetched_at: Option<DateTime<Utc>>,
     /// The owner attests that the IdP requires more than one factor for every sign-in through
-    /// this connection (enterprise SSO design, Phase B, B6; approval-class). It satisfies the
+    /// this connection (approval-class). It satisfies the
     /// organization's MFA requirement for sessions bound to it; it is never written into a
     /// session's `amr`.
     #[serde(default)]
@@ -270,7 +270,7 @@ pub struct OidcConfig {
     pub scopes: Vec<String>, // Scopes to request
     pub claim_mapping: OidcClaimMapping,
     /// The owner attests that the IdP requires more than one factor for every sign-in through
-    /// this connection (B6; approval-class); see [`SamlConfig::idp_enforces_mfa`].
+    /// this connection (approval-class); see [`SamlConfig::idp_enforces_mfa`].
     #[serde(default)]
     pub idp_enforces_mfa: bool,
 }

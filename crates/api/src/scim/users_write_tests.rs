@@ -309,7 +309,7 @@ async fn no_match_creates_a_managed_account_when_authoritative_and_only_records_
     );
     assert!(cred[0].via_credential, "found through an email credential");
     assert_eq!(f.queue_rows().await, 1);
-    // No seat yet: the worker makes seats (E7b).
+    // No seat yet: the worker makes seats.
     assert!(f
         .state
         .storage

@@ -1,4 +1,4 @@
-//! The SAML service-provider key holder (enterprise SSO phase C, C2).
+//! The SAML service-provider key holder.
 //!
 //! One RSA-3072 key and one self-signed certificate per organization let a SAML connection sign
 //! its AuthnRequests and LogoutResponses and decrypt assertions. This module creates them
@@ -38,7 +38,7 @@ use uuid::Uuid;
 
 use crate::key_ring::RefreshConfig;
 
-/// Key size. RSA-3072 is generated once per organization and lives for years; C2's test measures
+/// Key size. RSA-3072 is generated once per organization and lives for years; a test measures
 /// the time (a few hundred milliseconds to about two seconds).
 const KEY_BITS: Rsa = Rsa::Rsa3072;
 /// Certificate life (design C.1: five years).
@@ -91,7 +91,7 @@ pub struct PublishedCert {
 #[derive(Clone)]
 pub struct SpKey {
     pub id: Uuid,
-    #[allow(dead_code)] // read through `private_key` from C3 on
+    #[allow(dead_code)] // read through `private_key`
     key: PKey<Private>,
     pub certificate_pem: String,
     pub certificate_der: Vec<u8>,
@@ -113,7 +113,7 @@ impl std::fmt::Debug for SpKey {
 }
 
 impl SpKey {
-    /// The private key, for the signer and the decrypter in `saml` only (used from C3 on).
+    /// The private key, for the signer and the decrypter in `saml` only.
     #[allow(dead_code)]
     pub(crate) fn private_key(&self) -> &PKey<Private> {
         &self.key

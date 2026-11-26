@@ -1,5 +1,5 @@
-//! The account an organization's identity provider creates for a person (enterprise SSO phase A,
-//! shared with SCIM provisioning in phase E): no password, an address nobody verified (the IdP's
+//! The account an organization's identity provider creates for a person (SSO sign-in,
+//! shared with SCIM provisioning): no password, an address nobody verified (the IdP's
 //! claim does not verify it, design §A.3, NC3), managed by the organization.
 //!
 //! Extracted from `sso_flow.rs` so an SSO sign-in and a directory create one kind of account.

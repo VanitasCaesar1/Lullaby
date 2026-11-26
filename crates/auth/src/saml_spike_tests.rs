@@ -1,4 +1,4 @@
-//! Phase C, C0: what `samael 0.0.22` really does, pinned with fixtures.
+//! What `samael 0.0.22` really does, pinned with fixtures.
 //!
 //! Nothing here is production code. Each test asserts one assumption the phase C design makes
 //! about the library; a test that fails is the finding, and the commit that adds it says what
@@ -706,7 +706,7 @@ fn samael_logout_request_reads_session_index_as_an_attribute_only() {
     if let Ok(parsed) = unsigned.parse::<samael::schema::LogoutRequest>() {
         assert_eq!(parsed.session_index, None);
     }
-    // Our own `SessionIndex` elements are therefore parsed by C6's reader, not by samael.
+    // Our own `SessionIndex` elements are therefore parsed by our own reader, not by samael.
     assert_eq!(unsigned.matches("<samlp:SessionIndex>").count(), 2);
 }
 

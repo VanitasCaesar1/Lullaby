@@ -25,13 +25,13 @@ pub const STORE_BACKUP: &str = "users.backup_codes";
 pub const STORE_WEBHOOK: &str = "webhooks.secret";
 pub const STORE_SSO: &str = "organizations.sso_config";
 pub const STORE_SSO_DRAFT: &str = "sso_config_drafts.config";
-/// The sealed private half of the signing keys (Wave 4, K5). Counted and re-sealed like the other
+/// The sealed private half of the signing keys. Counted and re-sealed like the other
 /// columns, with one difference: only values that already are `v1.` blobs are ever touched.
 pub const STORE_SIGNING_KEY: &str = "signing_keys.private_sealed";
-/// The sealed private half of an organization's SAML service-provider key (phase C, C1). Walked
+/// The sealed private half of an organization's SAML service-provider key. Walked
 /// like `signing_keys.private_sealed`: only values that already are `v1.` blobs are touched.
 pub const STORE_SAML_SP_KEY: &str = "saml_sp_keys.private_sealed";
-/// The sealed API key, HEC token or HMAC key of a log stream (Wave 4, E3a). Walked like
+/// The sealed API key, HEC token or HMAC key of a log stream. Walked like
 /// `webhooks.secret`, paged by id.
 pub const STORE_LOG_STREAM: &str = "log_streams.secret";
 
@@ -698,7 +698,7 @@ impl SecretsStore {
     /// `signing_keys.private_sealed`, paged by `kid`. Unlike the other columns this walk re-seals
     /// only a value that is already a `v1.` blob (`starts_with 'v1.'`, and the full blob shape), so
     /// a plaintext PEM planted in the column is never sealed by a master-key rotation and so never
-    /// becomes a trusted key (design T5). A blob that does not open under its own `kid` (sealed
+    /// becomes a trusted key. A blob that does not open under its own `kid` (sealed
     /// for another row, or under a key id no longer listed) is `failed` and left as it was.
     /// Wiped rows (NULL) are not touched.
     pub async fn rotate_signing_keys(&self) -> Result<RotateCounts> {

@@ -272,7 +272,7 @@ pub async fn passkey_register_start(
     Extension(user_uuid): Extension<Uuid>,
     headers: axum::http::HeaderMap,
     claims: Option<Extension<lullaby_core::Claims>>,
-    // An enrolment-only token (design §A.13) only reads here; the finish spends it.
+    // An enrolment-only token only reads here; the finish spends it.
     _scope: Option<Extension<super::sso_enrol::EnrolmentScope>>,
 ) -> Result<Json<PasskeyStartResponse>, ApiError> {
     let user_id = user_uuid.to_string();

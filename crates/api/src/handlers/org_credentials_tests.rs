@@ -1,5 +1,5 @@
-//! Organization API keys, machine apps and the developer scope registry through the real router
-//! (Wave 4, M2; design Item 3): who may manage them, the step-up proof, the one-time secret,
+//! Organization API keys, machine apps and the developer scope registry through the real router:
+//! who may manage them, the step-up proof, the one-time secret,
 //! archive and suspension, the limits, and the audit trail.
 //!
 //! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`. The step-up guard is
@@ -1485,7 +1485,7 @@ async fn machine_app_can_be_renamed_narrowed_disabled_and_deleted() {
 async fn the_scope_registry_is_managed_by_platform_admins_only() {
     let Some(f) = fx().await else { return };
     let name = format!("test:reg_{}", &Uuid::new_v4().simple().to_string()[..8]);
-    // Every write to the registry needs a `console_developer_scope_change` step-up proof (W9.1),
+    // Every write to the registry needs a `console_developer_scope_change` step-up proof,
     // spent once, so each write mints its own.
     let proof = || {
         mint_step_up_proof(

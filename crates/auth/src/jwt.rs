@@ -79,7 +79,7 @@ pub struct LullabyClaims {
     /// True when the user has public metadata that was left out to keep the token small.
     #[serde(default, skip_serializing_if = "is_false")]
     pub public_metadata_truncated: bool,
-    /// The claims of the app's JWT template (`lullaby.custom`, Wave 4): only on an access token
+    /// The claims of the app's JWT template (`lullaby.custom`): only on an access token
     /// minted for a client that has a template, always nested here so a template cannot
     /// shadow a registered or Lullaby claim. Absent without a template, when the template renders
     /// nothing, and when the block was dropped (then `custom_truncated` is set).
@@ -158,7 +158,7 @@ pub struct Claims {
     pub auth_time: Option<i64>,
 }
 
-/// The audience of an organization M2M token (design D10).
+/// The audience of an organization M2M token.
 pub const M2M_AUDIENCE: &str = lullaby_common::oauth::ORG_M2M_AUDIENCE;
 
 /// The issuer of an organization M2M token: the issuer with `/m2m` added. It is not an OIDC issuer
@@ -168,7 +168,7 @@ pub fn m2m_issuer(issuer: &str) -> String {
     format!("{}/m2m", issuer.trim_end_matches('/'))
 }
 
-/// Claims of an organization M2M token (design D10). Not [`Claims`]: there is no person, no
+/// Claims of an organization M2M token. Not [`Claims`]: there is no person, no
 /// `lullaby` block, no `sid` and no `act`, and `azp` (the app's client id) is a claim here.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OrgM2mClaims {
@@ -1206,7 +1206,7 @@ mod tests {
         svc
     }
 
-    /// ‡ T6, a characterization test (Wave 4 K2): it passes on the parent commit. `alg: none` and an
+    /// ‡ A characterization test: it passes on the parent commit. `alg: none` and an
     /// HS256 header signed with the wrong secret are refused, with and without an RSA key; an
     /// HS256 token signed with the legacy secret is still accepted (the legacy branch stays, see
     /// Non-Goals), and an RS256 key's public modulus used as an HMAC secret (the classic `alg`
@@ -1531,7 +1531,7 @@ mod tests {
     /// ‡ M3a, a characterization test: it passes on the parent commit. The issuer is pinned, so a
     /// token whose `iss` is `<issuer>/m2m` is refused by `verify_access_token` even when it is
     /// signed by the service's own key and carries an audience the service accepts. This is what
-    /// keeps an organization's M2M token out of every existing verifier (design D10).
+    /// keeps an organization's M2M token out of every existing verifier.
     #[test]
     fn verify_access_token_refuses_m2m_issuer() {
         let mut claims = claims_with_aud(Some(vec![TEST_ISSUER.to_string()]));
@@ -1562,7 +1562,7 @@ mod tests {
         .unwrap()
     }
 
-    /// M3a (design D10): an organization M2M token has its own issuer and audience and the claims
+    /// M3a: an organization M2M token has its own issuer and audience and the claims
     /// of `OrgM2mClaims`, nothing of a person's token, and only `verify_org_m2m_token` accepts it.
     #[test]
     fn org_m2m_token_has_the_documented_claims_and_verifies_only_as_m2m() {

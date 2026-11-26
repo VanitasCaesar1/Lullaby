@@ -11,9 +11,9 @@
 //! **Counters** live in the cache in fixed one-hour windows (`prot:<kind>:<key>:<window>`), keyed
 //! by the keyed hashes above. **The pre-check** reads them before a credential is checked, waits
 //! when a level says so, and hands back a [`Pre`]; a route that then finds the credential wrong
-//! asks `pre.refusal(false)` whether to answer 429, and one that finds it right never does (D9).
+//! asks `pre.refusal(false)` whether to answer 429, and one that finds it right never does.
 //! **The recorders** ([`password_failed`], [`second_factor_failed`], [`code_failed`],
-//! [`password_correct`]) write the counters after the check. Every cache error fails open (D7):
+//! [`password_correct`]) write the counters after the check. Every cache error fails open:
 //! the lockout book in Postgres is the first line, these are the second.
 
 use std::net::IpAddr;
@@ -125,7 +125,7 @@ impl ProtectionKey {
 
     /// The account key of an identifier (an email, a phone number or a username), normalised so
     /// the spellings of one identifier agree. Used for unknown identifiers, so they count like
-    /// known ones (D8).
+    /// known ones.
     pub fn account_key(&self, identifier: &str) -> String {
         self.mac("account", &normalise_identifier(identifier))
     }
@@ -241,7 +241,7 @@ impl Ctx {
 }
 
 /// The account a check was about: its id when the route had resolved one, otherwise the
-/// identifier the caller typed (an unknown one counts like a known one, D8).
+/// identifier the caller typed (an unknown one counts like a known one).
 #[derive(Debug, Clone, Copy)]
 pub enum Who<'a> {
     Account(Uuid),
@@ -273,7 +273,7 @@ impl Pre {
     }
 
     /// `Some(seconds to wait)` when the request must be answered 429: only a failing credential
-    /// at the hard level. A correct one never is (D9).
+    /// at the hard level. A correct one never is.
     pub fn refusal(&self, credential_correct: bool) -> Option<u64> {
         self.decision
             .refuses(credential_correct)
@@ -426,8 +426,8 @@ async fn audit_trip(state: &AppState, surface: Surface, signal: Signal, level: L
     }
 }
 
-/// Requests waiting at once. Past [`MAX_DELAYED`] the wait is skipped, never the request refused
-/// (T15): a queue is not worth refusing a correct sign-in.
+/// Requests waiting at once. Past [`MAX_DELAYED`] the wait is skipped, never the request refused:
+/// a queue is not worth refusing a correct sign-in.
 static DELAY_SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(MAX_DELAYED);
 
 async fn wait() {
@@ -467,7 +467,7 @@ pub(crate) fn glob_key(kind: &str, bucket: u64) -> String {
     format!("prot:{kind}:{bucket}")
 }
 
-/// What a message send is, for S5 and the SMS budget (design Item 3, S7 and D18).
+/// What a message send is, for S5 and the SMS budget (S7 and D18).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Send {
     /// An e-mail code, a magic link or an e-mail reset or recovery code: counted by S5 only.

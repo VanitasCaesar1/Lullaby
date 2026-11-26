@@ -591,7 +591,7 @@ fn location(res: &TestResponse) -> String {
 }
 
 /// The sign-in succeeded: a 303 to the hosted page with the handoff secret in the fragment and
-/// the browser token in its cookie (design §A.1), and nothing else.
+/// the browser token in its cookie, and nothing else.
 fn assert_signed_in(res: &TestResponse) -> FinishedSignIn {
     assert_eq!(res.status, StatusCode::SEE_OTHER, "{}", res.text());
     let loc = location(res);
@@ -619,7 +619,7 @@ fn assert_signed_in(res: &TestResponse) -> FinishedSignIn {
     }
 }
 
-/// The sign-in needs the person to prove the account (design §A.11): a 303 to the confirm page
+/// The sign-in needs the person to prove the account: a 303 to the confirm page
 /// with the pending link's secret in the fragment and the browser token in a cookie that lives
 /// as long as the link (ten minutes). Nothing is signed in and nothing is linked.
 fn assert_needs_proof(res: &TestResponse) -> FinishedSignIn {
@@ -861,7 +861,7 @@ async fn a_mapped_id_attribute_is_the_external_id_not_the_name_id() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_response_without_the_mapped_id_attribute_is_refused() {
-    // No falling back to the NameID, which an IdP may reassign (design §A.4).
+    // No falling back to the NameID, which an IdP may reassign.
     let Some(env) = env(true).await else { return };
     let fx = fixture(
         &env,
@@ -947,7 +947,7 @@ async fn a_name_id_an_idp_may_reassign_is_trusted_only_with_the_address_it_was_l
         .expect("link made");
 
     // The IdP reassigns the NameID to a colleague with another address on the domain: the link
-    // does not match, the sign-in needs a proof of the linked account (§A.11), and no account
+    // does not match, the sign-in needs a proof of the linked account, and no account
     // is made.
     let res = sp_initiated(&env, &fx, with("nid-reassigned", "ceo")).await;
     assert_needs_proof(&res);
@@ -1799,7 +1799,7 @@ async fn a_domain_verified_through_the_api_admits_the_first_saml_user() {
     let res = verify().await;
     assert_eq!(res.json()["verified"], true, "{}", res.text());
     // The organization started enterprise SSO when it configured SAML, so verifying does not
-    // approve the domain (B3b, QB1): it does not govern yet.
+    // approve the domain (QB1): it does not govern yet.
     let res = sp_initiated(&env, &fx, |_| {}).await;
     assert_refused(&res, "sso_domain_not_allowed");
     // An owner approves it (the route and its proof are covered in sso_domain_approval_tests).
@@ -2054,7 +2054,7 @@ async fn sp_metadata_is_public_and_lists_the_acs_and_the_logout_endpoints_of_a_k
         "{xml}"
     );
     assert!(xml.contains(&fx.acs()));
-    // The fixture's connection has an SP key: its logout endpoints are advertised (C7).
+    // The fixture's connection has an SP key: its logout endpoints are advertised.
     assert!(xml.contains("SingleLogoutService"));
     assert!(xml.contains(&format!("{ISSUER}/sso/saml/{}/slo", fx.slug)));
     assert!(!xml.contains("localhost:8080"));

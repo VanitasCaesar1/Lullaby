@@ -1,4 +1,4 @@
-//! Approving and removing an organization's domains (enterprise SSO design, Phase B, commit B3b).
+//! Approving and removing an organization's domains.
 //!
 //! A verified domain governs (home-realm discovery, the SSO domain gate, the sign-in policy,
 //! auto-join) only once it is **approved**. An

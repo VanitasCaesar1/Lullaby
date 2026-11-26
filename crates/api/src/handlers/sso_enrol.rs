@@ -1,9 +1,8 @@
-//! The enrolment-only token for a stranded phone-code user (enterprise SSO design §A.13,
-//! commit A14).
+//! The enrolment-only token for a stranded phone-code user.
 //!
 //! When a phone-code sign-in is refused with `sso_required`, the account has no passkey and no
 //! authenticator app, and the phone that received the code *anchors* for the governing
-//! organization (§A.9 rule 4), the refusal adds `"enroll_token": "sso_enroll:<43 base64url>"`.
+//! organization, the refusal adds `"enroll_token": "sso_enroll:<43 base64url>"`.
 //! With it the person can enrol a first passkey or authenticator app, and nothing else:
 //!
 //! - It lives in `temp_data` for 10 minutes, under the hash of the token (a database reader
@@ -16,7 +15,7 @@
 //!   after their own checks and before the factor is written, so of two concurrent finishes one
 //!   wins, and a typo in a code does not burn the token.
 //! - The factor it enrols records `enrolled_via_enrol_token = true` and the phone as
-//!   `enrolled_via_factor`, which is what makes it anchored (§A.9 rule 3).
+//!   `enrolled_via_factor`, which is what makes it anchored.
 //! - It never yields an access token, and no SMS is sent to issue it.
 //!
 //! **Choice where the design is silent:** the token is issued only when the account has *no*

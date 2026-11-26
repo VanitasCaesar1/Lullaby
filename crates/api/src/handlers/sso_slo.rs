@@ -1,4 +1,4 @@
-//! IdP-initiated SAML single logout (enterprise SSO phase C, C7):
+//! IdP-initiated SAML single logout:
 //! `GET` and `POST /sso/saml/:org_slug/slo`.
 //!
 //! The request is verified (`lullaby_core::saml_slo`: the IdP's signature over the exact
@@ -6,7 +6,7 @@
 //! looked at, and its id is claimed in the cache only after that, for ten minutes. Then every
 //! live session of the named person that is bound to this organization ends, in one transaction
 //! with the deletion of the IdP-session rows that named them; sessions bound to another
-//! organization and unbound ones are untouched. `SessionIndex` is read and ignored (design Q3).
+//! organization and unbound ones are untouched. `SessionIndex` is read and ignored.
 //!
 //! **Every refusal and every no-effect answer is the same neutral page** (`200`, "You can close
 //! this window"): an unknown organization, a connection with no SP key, a request that fails any

@@ -1,4 +1,4 @@
-//! Changes of an organization's IdP key (enterprise SSO design, Phase B, commit B4).
+//! Changes of an organization's IdP key.
 //!
 //! An approval that changes the connection's IdP key writes one row: the old key, the new one and
 //! the version that made it live. Links under the old key stay where they are, dormant. The row is

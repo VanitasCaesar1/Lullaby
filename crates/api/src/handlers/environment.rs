@@ -1,4 +1,4 @@
-//! Which deployment this is (Wave 4, item 6). `GET /admin/environment` tells the console whether
+//! Which deployment this is. `GET /admin/environment` tells the console whether
 //! it is DEV or production and where the other one is, so the header can say so and link across.
 //!
 //! The two deployments are separate processes with separate databases; nothing here switches

@@ -1,4 +1,4 @@
-//! DB-backed tests for the end of SSO links (enterprise SSO design §A.17, commit A19): every way an
+//! DB-backed tests for the end of SSO links: every way an
 //! e-mail address on a verified domain of organization O can leave an account (detach, merge,
 //! console contact change) deletes the account's links in O and ends its sessions bound to O,
 //! except for an account O manages; the account's own list of links.

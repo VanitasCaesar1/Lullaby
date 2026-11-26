@@ -1,4 +1,4 @@
-//! SSO links: subject S at IdP key K is account A in organization O (enterprise SSO design §A.4).
+//! SSO links: subject S at IdP key K is account A in organization O.
 //! Sign-in finds the account by link, not by address. A link implies no seat.
 
 use chrono::{DateTime, Utc};
@@ -47,7 +47,7 @@ impl LinkedVia {
     }
 }
 
-/// Who a link belongs to, for carrying links over to a new IdP key (design Phase B, B4). The
+/// Who a link belongs to, for carrying links over to a new IdP key. The
 /// first that applies, in this order: `Owner` (the organization's `owner_id` or an Owner seat in
 /// it), `Admin` (an Admin seat in it), `Privileged` (a privileged account through anything else:
 /// another organization, a global role, a console role), `Migrated` (copied from a membership),
@@ -468,7 +468,7 @@ impl SsoLinkStore {
         Ok(LinkClassCounts::from_rows(rows))
     }
 
-    /// A domain of `organization_id` was removed (design Phase B, B3b): delete the links of the
+    /// A domain of `organization_id` was removed: delete the links of the
     /// accounts that have an e-mail address on it, except those the organization manages, and end
     /// those accounts' sessions bound to the organization. On the caller's transaction. The
     /// accounts whose links were deleted, for the alert.
@@ -506,8 +506,8 @@ impl SsoLinkStore {
     }
 
     /// An e-mail address left the account (changed, detached, merged away, set by the console):
-    /// delete the account's links in every organization that has verified the address's domain
-    /// (design §A.17), except an organization that manages the account, and end the account's
+    /// delete the account's links in every organization that has verified the address's domain,
+    /// except an organization that manages the account, and end the account's
     /// sessions bound to those organizations. On the caller's transaction, so the departure and
     /// the deletion commit together. The organizations whose links were deleted, for the alert.
     ///

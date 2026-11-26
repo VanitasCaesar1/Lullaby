@@ -3,7 +3,7 @@
 //!
 //! The Entra and Okta flows are written from Microsoft's and Okta's published SCIM documentation
 //! (the request order, bodies and quirks the two documents show), not from captured traffic: the
-//! live pass (Q10) replaces them with captures. Each replays against the real router, database and
+//! live pass replaces them with captures. Each replays against the real router, database and
 //! Redis (see `middleware_tests`).
 
 use axum::http::{Method, StatusCode};

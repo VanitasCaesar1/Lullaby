@@ -283,7 +283,7 @@ pub async fn auth_middleware(
             ) else {
                 return Err(StatusCode::UNAUTHORIZED);
             };
-            // The enrolment-only token of a refused SSO phone-code sign-in (design §A.13) has its
+            // The enrolment-only token of a refused SSO phone-code sign-in has its
             // own shape and its own store; it adds a scope the finishing handler spends.
             let sso_scope = if crate::handlers::sso_enrol::is_token(token) {
                 Some(
@@ -329,7 +329,7 @@ pub async fn auth_middleware(
     };
 
     // An organization machine app's token has `sub = m2m:<client id>` and its own issuer, so
-    // `verify_access_token` refused it above; this is the second line (design D10).
+    // `verify_access_token` refused it above; this is the second line.
     if is_m2m_subject(&claims.sub) {
         return Err(StatusCode::UNAUTHORIZED);
     }
@@ -365,7 +365,7 @@ async fn finish_authenticated(
 ) -> Result<Response, StatusCode> {
     let user_id = user.id;
 
-    // A session bound to an organization's IdP: deny by default (design §A.5). The declared
+    // A session bound to an organization's IdP: deny by default. The declared
     // route-policy table decides, by the matched route template and the method; a route with no
     // declaration, or with no matched path, is refused. First, before anything is read or
     // changed for this request.
@@ -476,14 +476,15 @@ async fn finish_authenticated(
 
 /// Console middleware: the browser session of an account that holds a console role.
 ///
-/// The order, each step answering and stopping at the first failure (docs/src/advanced/admin-console.md
-/// §2): any `Authorization` header (`401 console_session_required`, the cookie is not consulted);
-/// the cookie, the same-origin check, the live session and the account (`401`,
-/// `403 origin_refused`, `403 account_suspended`); the console role the matched route needs
-/// (`403 console_role_required`); the admin MFA rule (`403 admin_mfa_required` without a factor,
-/// `403 admin_mfa_sign_in_required` when the session's sign-in did not use one). A route layer
-/// then asks for the step-up proof (`403 step_up_required`), so a refused caller never spends one.
-/// An impersonation token is a bearer, so it never gets here.
+/// The order, each step answering and stopping at the first failure
+/// (docs/src/advanced/admin-console.md): any `Authorization` header (`401
+/// console_session_required`, the cookie is not consulted); the cookie, the same-origin check, the
+/// live session and the account (`401`, `403 origin_refused`, `403 account_suspended`); the console
+/// role the matched route needs (`403 console_role_required`); the admin MFA rule (`403
+/// admin_mfa_required` without a factor, `403 admin_mfa_sign_in_required` when the session's
+/// sign-in did not use one). A route layer then asks for the step-up proof (`403
+/// step_up_required`), so a refused caller never spends one. An impersonation token is a bearer, so
+/// it never gets here.
 pub async fn admin_middleware(
     State(state): State<AppState>,
     mut request: Request,
@@ -512,7 +513,7 @@ pub async fn admin_middleware(
     let user_id = auth.user.id;
 
     // A session signed in through an organization's IdP never has console power, whatever the
-    // account holds and whatever `ADMIN_MFA_REQUIRED` says (enterprise SSO design §A.5).
+    // account holds and whatever `ADMIN_MFA_REQUIRED` says.
     let binding = SessionBinding::of_browser(&auth);
     if binding.is_bound() {
         use axum::response::IntoResponse;
@@ -916,7 +917,7 @@ pub async fn service_middleware(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Developer authentication: `/developer/v1/*` (Wave 4, E2a)
+// Developer authentication: `/developer/v1/*`
 // ---------------------------------------------------------------------------------------------
 
 /// The developer middleware and its types (`/developer/v1/*`).

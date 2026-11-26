@@ -1,4 +1,4 @@
-//! JWT templates (Wave 4 item 2, commit T1): the claims an application asks for in its own
+//! JWT templates: the claims an application asks for in its own
 //! access tokens, as data. The model is closed: a claim is a literal or one of a fixed list of
 //! sources ([`ClaimSource`]), so there is no expression language to parse, nothing to inject
 //! into and nothing to fuzz. Private metadata, email, phone and name have no variant, so no
@@ -6,7 +6,7 @@
 //! console shows (`template_invalid`), and an over-size document is [`TemplateError::TooLarge`]
 //! (`template_too_large`).
 //!
-//! Wire shape (`PUT /admin/clients/:client_id/jwt-template`, T3):
+//! Wire shape (`PUT /admin/clients/:client_id/jwt-template`):
 //!
 //! ```json
 //! { "claims": {
@@ -38,9 +38,9 @@ pub const MAX_PATH_SEGMENTS: usize = 4;
 pub const MAX_PATH_SEGMENT_CHARS: usize = 32;
 /// A claim name: `^[a-z][a-z0-9_]{0,31}$`.
 pub const MAX_NAME_CHARS: usize = 32;
-/// A resolved value, compact JSON; a larger one leaves its claim out (T2).
+/// A resolved value, compact JSON; a larger one leaves its claim out.
 pub const MAX_RESOLVED_BYTES: usize = 256;
-/// The rendered `lullaby.custom`, compact JSON; the same cap as `public_metadata` (T2).
+/// The rendered `lullaby.custom`, compact JSON; the same cap as `public_metadata`.
 pub const MAX_CUSTOM_BYTES: usize = 1024;
 
 const USER_PUBLIC_METADATA: &str = "user.public_metadata";

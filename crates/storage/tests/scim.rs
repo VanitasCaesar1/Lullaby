@@ -1,4 +1,4 @@
-//! DB-backed tests for the SCIM store (enterprise SSO phase E, E1a): the token
+//! DB-backed tests for the SCIM store: the token
 //! cap, the lookup by hash, the cascade, the partial unique indexes and the composite keys that
 //! keep a directory inside itself.
 //!

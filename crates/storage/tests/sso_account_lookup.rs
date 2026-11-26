@@ -1,5 +1,5 @@
 //! DB-backed tests for the account lookup and the `_in` store variants the SSO sign-in commit
-//! uses (enterprise SSO design §A.3, §A.4; commit A3).
+//! uses.
 //!
 //! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
 //! whose name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.

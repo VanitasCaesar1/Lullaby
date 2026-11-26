@@ -1,4 +1,4 @@
-//! The SP key in the SAML handlers (enterprise SSO phase C, C3): `prepare`, the public metadata,
+//! The SP key in the SAML handlers: `prepare`, the public metadata,
 //! and a connection saved on a server that cannot hold a key. Children of `sso_saml_tests` for
 //! its fixture and IdP.
 

@@ -373,13 +373,13 @@ pub enum EmailTemplate {
         otp_code: String,
         expires_in_minutes: u32,
     },
-    /// The code that opens an organization's IT setup link (enterprise SSO phase D): sent to the
+    /// The code that opens an organization's IT setup link: sent to the
     /// contact the link names, who has no account, so there is no name to greet.
     SetupLinkCode {
         otp_code: String,
         expires_in_minutes: u32,
     },
-    /// The invitation to an organization's IT contact (enterprise SSO phase D): the link, when it
+    /// The invitation to an organization's IT contact: the link, when it
     /// ends and what it allows. The issuer is "an owner of <org name>", never a name or an address.
     SetupLinkInvite {
         org_name: String,
@@ -388,7 +388,7 @@ pub enum EmailTemplate {
         /// What the link allows, as sentences ("Add and verify the organization's domains").
         allows: Vec<String>,
     },
-    /// A security event on an account or an organization (enterprise SSO design §A.11): what
+    /// A security event on an account or an organization: what
     /// happened and what to do, in fixed text chosen by the server (`headline`, `detail`); never
     /// an address, a code or a value the IdP sent.
     SecurityNotice {
@@ -396,24 +396,24 @@ pub enum EmailTemplate {
         headline: String,
         detail: String,
     },
-    /// An owner is asked to approve a change to the organization's single sign-on (enterprise SSO
-    /// design, Phase B, B3a). `changes` are fixed-format lines, one per field that differs:
+    /// An owner is asked to approve a change to the organization's single sign-on.
+    /// `changes` are fixed-format lines, one per field that differs:
     /// non-secret values as they are, a secret only as "changed". Never a secret value.
     SsoChangeRequested {
         user_name: Option<String>,
         org_name: String,
         changes: Vec<String>,
     },
-    /// The identity provider's signing certificate of an organization runs out soon, or has
-    /// (enterprise SSO design, Phase B, B8). `days_left` is `None` once it has expired.
+    /// The identity provider's signing certificate of an organization runs out soon, or has.
+    /// `days_left` is `None` once it has expired.
     SsoCertificateExpiring {
         user_name: Option<String>,
         org_name: String,
         /// The expiry date as people read it (`30 Nov 2026`).
         expires_on: String,
         days_left: Option<i64>,
-        /// Whose certificate: the identity provider's (phase B) or the service's own for the
-        /// connection (the SP key's, phase C).
+        /// Whose certificate: the identity provider's or the service's own for the
+        /// connection (the SP key's).
         kind: CertificateKind,
     },
     /// Sign-in link for an existing account. `link` carries the single-use token.
@@ -453,7 +453,7 @@ pub fn generate_one_time_token() -> String {
 }
 
 /// Escape text for HTML element content and double-quoted attributes.
-/// What the IdP certificate notice says next to the advice (B8).
+/// What the IdP certificate notice says next to the advice.
 const SSO_CERTIFICATE_ADVICE: &str = "When it runs out, nobody can sign in through your organization's single sign-on. Ask whoever runs your identity provider for the new certificate, then add it to the connection in {product} and have an owner approve the change.";
 
 /// Whose certificate a notice is about.

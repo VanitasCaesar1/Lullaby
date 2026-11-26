@@ -127,7 +127,7 @@ pub async fn introspect(
     }
 
     // An organization machine app's token (`m2m_` client id): the subject, audience and issuer
-    // it carries (design D10), not the nil UUID and the plain issuer a machine client has.
+    // it carries, not the nil UUID and the plain issuer a machine client has.
     if token_info
         .client_id
         .starts_with(lullaby_common::oauth::MACHINE_APP_CLIENT_PREFIX)

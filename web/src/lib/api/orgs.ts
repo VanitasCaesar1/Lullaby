@@ -1,5 +1,5 @@
 /**
- * Organization calls added in Wave 2 (organizations end to end): the platform admin view of an
+ * Organization calls: the platform admin view of an
  * organization and its metadata, adding a member by email or phone, invitations with a custom
  * expiry, resend and bulk, leaving, transferring ownership and editing the name and slug.
  * The older calls stay in `lib/api.ts` (`orgApi`) and `lib/api-helpers.ts` (`accountOrgs`).
@@ -127,7 +127,7 @@ export const orgAdminApi = {
     json<MetadataPair>('PUT', `/admin/organizations/${enc(id)}/metadata`, body, stepUpHeaders(proof)),
 }
 
-/** `GET /organizations/:id/policy`: how members sign in (enterprise SSO phase B, B5a). */
+/** `GET /organizations/:id/policy`: how members sign in. */
 export interface OrgPolicy {
   enforce_sso: boolean
   allow_password_login: boolean

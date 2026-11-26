@@ -1,4 +1,4 @@
-//! An organization's sign-in policy (enterprise SSO design, Phase B, commit B5a): `GET` and `PUT
+//! An organization's sign-in policy: `GET` and `PUT
 //! /organizations/:org_id/policy`.
 //!
 //! The security fields are `enforce_sso`, `allow_password_login`, `auto_provision_users`,
@@ -7,9 +7,9 @@
 //! `owner_id` or an Owner seat) or a platform admin and a fresh `sso_policy_change` proof from an
 //! anchored passkey or authenticator app, spent in the transaction that writes the policy. A request
 //! that leaves every one at its stored value needs no proof. `default_role` is not a security field
-//! (A15's `invalid_default_role` still holds).
+//! (`invalid_default_role` still holds).
 //!
-//! [`check_policy_change`] is the one core, shared with the legacy `PUT /organizations/:id` (B5b).
+//! [`check_policy_change`] is the one core, shared with the legacy `PUT /organizations/:id`.
 //! Its checks run by trigger, not on every write:
 //!
 //! * `enforce_sso` off to on, a domain added to `enforced_domains` while `enforce_sso` is on, or
@@ -100,7 +100,7 @@ impl Policy {
         }
     }
 
-    /// The session cap changes (B7): live sessions are restamped.
+    /// The session cap changes: live sessions are restamped.
     fn cap_changes(&self, new: &Policy) -> bool {
         self.session_cap_hours != new.session_cap_hours
             || self.session_idle_minutes != new.session_idle_minutes
@@ -238,7 +238,7 @@ pub(crate) struct Report {
 }
 
 /// The one core of a policy change of `org` from `old` to `new` by `caller` (`platform_admin`:
-/// acting by console power), shared by the policy route and the legacy `PUT` (B5b).
+/// acting by console power), shared by the policy route and the legacy `PUT`.
 pub(crate) async fn check_policy_change(
     state: &AppState,
     org: &Organization,

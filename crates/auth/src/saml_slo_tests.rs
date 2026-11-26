@@ -1,6 +1,6 @@
-//! Single logout verification and the logout response (enterprise SSO phase C, C6). IdP, keys and
-//! signing are the C0 spike's fixtures; the redirect queries are built by hand so a test can break
-//! one rule at a time.
+//! Single logout verification and the logout response. IdP, keys and signing are the fixtures of
+//! `saml_spike_tests.rs`; the redirect queries are built by hand so a test can break one rule at a
+//! time.
 
 use base64::Engine as _;
 use chrono::{DateTime, Duration, Utc};

@@ -508,7 +508,7 @@ pub async fn confirm_merge(
     verify_donor_code(&state, &merge, session_of(&claims), otp).await?;
 
     // Execute the merge: move credentials from donor → survivor. The donor's e-mail addresses
-    // leave it, so its SSO links on their domains go with them (design §A.17).
+    // leave it, so its SSO links on their domains go with them.
     let moved_credentials = state
         .storage
         .credentials()

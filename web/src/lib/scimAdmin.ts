@@ -1,5 +1,5 @@
 /**
- * The owner's side of directory sync (SCIM, enterprise SSO phase E, E10b): the words for a directory's state and for
+ * The owner's side of directory sync (SCIM): the words for a directory's state and for
  * each person's link state, and the shapes of what the server answers. Server side:
  * `crates/api/src/handlers/scim_admin.rs`.
  */

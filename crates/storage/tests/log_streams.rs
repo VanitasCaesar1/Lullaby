@@ -1,4 +1,4 @@
-//! DB-backed tests for the log-stream store (Wave 4, E3a): a new stream starts at
+//! DB-backed tests for the log-stream store: a new stream starts at
 //! the audit chain head, the checkpoint moves only by compare-and-swap, the lease is exclusive,
 //! failures set the retry time and the `failing` status exactly once, and the secret is sealed.
 //!

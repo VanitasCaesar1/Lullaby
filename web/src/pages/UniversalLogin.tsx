@@ -150,7 +150,7 @@ export function UniversalLogin() {
   // ── SSO state ──
   const [ssoSlug, setSsoSlug] = useState('')
   // Set while the person adds a first passkey or authenticator app because their organization requires SSO and
-  // they have none (design §A.13): the enrolment ends at the organization's sign-in, not at a token.
+  // they have none: the enrolment ends at the organization's sign-in, not at a token.
   const [ssoEnrol, setSsoEnrol] = useState<{ slug: string } | null>(null)
 
   // ── LDAP state ──
@@ -1010,7 +1010,7 @@ export function UniversalLogin() {
 
   /**
    * Leave for the organization's identity provider. The OAuth request is parked in this tab first, under the
-   * `flow_id` the server hands back with the finished sign-in, so `/sign-in/sso` can complete it (design §A.1).
+   * `flow_id` the server hands back with the finished sign-in, so `/sign-in/sso` can complete it.
    * `hint` is the address the person typed; it travels in the body and reaches the IdP as a login hint.
    */
   async function beginSso(slug: string, hint?: string) {

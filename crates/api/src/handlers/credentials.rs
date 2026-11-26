@@ -204,7 +204,7 @@ pub async fn add_credential(
 
     // A phone added here proves nothing, so it is recorded as such (`none`, with the session's
     // `amr` and binding): it can never anchor, and verifying it later by a code sign-in does not
-    // change that (design §A.9). An email has no provenance columns.
+    // change that. An email has no provenance columns.
     let created = match cred_type {
         CredentialType::Phone => {
             let attachment = super::factor_anchor::phone_attachment(
@@ -357,7 +357,7 @@ pub async fn detach_credential(
         created_at: Utc::now(),
     };
     let _ = state.storage.credentials().log_change(&change).await;
-    // An e-mail address left the account: the SSO links on its domain went with it (design §A.17).
+    // An e-mail address left the account: the SSO links on its domain went with it.
     super::security_alert::raise_links_deleted(
         &state,
         &headers,

@@ -136,7 +136,7 @@ pub(crate) const MFA_CHALLENGE_PREFIX: &str = "mfa_challenge:";
 pub(crate) const MFA_CHALLENGE_TTL: u64 = 300;
 
 /// Marks an MFA challenge that only the authenticator app may finish: the second step of an
-/// owner's break-glass sign-in (design §A.12). The value is the organization's id.
+/// owner's break-glass sign-in. The value is the organization's id.
 const BREAK_GLASS_PREFIX: &str = "mfa_break_glass:";
 
 async fn mark_break_glass(
@@ -321,7 +321,7 @@ impl From<GateRefusal> for SignInError {
 
 /// The decision of the lockout gate from what the book said. Pure, so it is tested without a
 /// database: a read error fails closed, a locked row refuses with `Retry-After`, and with
-/// `progressive_lockout` off nothing is refused (the book still records failures, D14).
+/// `progressive_lockout` off nothing is refused (the book still records failures).
 pub(super) fn gate_from(
     read: lullaby_common::Result<Option<lullaby_common::AccountLockout>>,
     progressive_lockout: bool,
@@ -391,7 +391,7 @@ pub(super) async fn lockout_gate(
 }
 
 /// Whether the challenge `mfa_token` began with a password (`/login`, `/login/phone`,
-/// `/login/ldap`). Only then do its second-factor failures count toward the lockout (D4): a
+/// `/login/ldap`). Only then do its second-factor failures count toward the lockout: a
 /// stranger can start one with a guessed password, but a challenge a phone code, a link or a
 /// social sign-in started needs the phone, the mailbox or the account first.
 async fn begins_with_a_password(state: &AppState, mfa_token: &str) -> bool {
@@ -439,7 +439,7 @@ pub(super) async fn unknown_identifier(password: &str) -> SignInError {
 
 /// Records one failed password (or second-factor) check in the lockout book and, when that
 /// failure began a new lockout level, writes the `Identifier.Lockout` audit event (which fires
-/// its hook). The book is written whether or not `progressive_lockout` is on (D14): off only
+/// its hook). The book is written whether or not `progressive_lockout` is on: off only
 /// stops the gate refusing. A failed write is logged and the sign-in is still refused.
 pub(super) async fn record_credential_failure(
     state: &AppState,
@@ -464,7 +464,7 @@ pub(super) async fn record_credential_failure(
             .context_from(Some(ip), Some(ua), None);
             let _ = state.storage.audit().record_event(&event).await;
             // The holder hears of it: an e-mail where there is an address, and a push through
-            // the `Security.Alert` hook (Wave 6, Item 4).
+            // the `Security.Alert` hook.
             super::security_alert::raise_account(
                 state,
                 None,
@@ -479,7 +479,7 @@ pub(super) async fn record_credential_failure(
     }
 }
 
-/// Clears the lockout book: a sign-in completed, or the secret changed (D5). A failed delete is
+/// Clears the lockout book: a sign-in completed, or the secret changed. A failed delete is
 /// logged and never blocks the sign-in, whose credentials were already proven.
 pub(crate) async fn reset_lockout(state: &AppState, user_id: Uuid) {
     if let Err(e) = state.storage.lockout().reset(user_id).await {
@@ -500,7 +500,7 @@ pub(super) fn throttled(wait: u64) -> SignInError {
 }
 
 /// The refusal for an identifier no live account answers to (see [`unknown_identifier`]), after
-/// counting the failure like a known account's (D8). At the hard level it is the 429 a failing
+/// counting the failure like a known account's. At the hard level it is the 429 a failing
 /// known account gets, so the two cannot be told apart.
 pub(super) async fn unknown_identifier_counted(
     state: &AppState,
@@ -1083,7 +1083,7 @@ pub async fn login_mfa(
     let ctx = Ctx::new(&state, &headers, None);
     protection::precheck(&state, &ctx, Surface::SecondFactor).await;
 
-    // C2: MFA brute-force attempt limiting: at most 5 attempts per challenge, counted
+    // MFA brute-force attempt limiting: at most 5 attempts per challenge, counted
     // atomically in the cache. Without a cache the count cannot be kept, so it fails closed.
     // The counter is left to expire when the challenge is burned: a request that already read
     // the challenge must still find the count above the cap.
@@ -1325,7 +1325,7 @@ pub async fn login_mfa(
                 .chain([req.method.clone()])
                 .collect(),
         ),
-        // A backup code is never a factor for anchoring (design §A.9).
+        // A backup code is never a factor for anchoring.
         (req.method == "totp").then_some(lullaby_common::factor::FactorRef::Totp),
     )
     .await?;
@@ -1459,7 +1459,7 @@ pub async fn native_client(state: &AppState, client_id: Option<&str>) -> bool {
 }
 
 /// A new session for a sign-in through `client_id`, of the client's class ([`native_client`]):
-/// it expires one idle lifetime from now (D5), and each refresh moves that up to the absolute
+/// it expires one idle lifetime from now, and each refresh moves that up to the absolute
 /// lifetime.
 pub async fn new_session(
     state: &AppState,
@@ -2290,7 +2290,7 @@ pub(crate) async fn fire_login_events_with(
         adaptive_reason,
         unchallenged,
     } = event;
-    // Every completed sign-in clears the lockout book (D5): password, code, link, social,
+    // Every completed sign-in clears the lockout book: password, code, link, social,
     // upstream and passkey sign-ins that owe no second factor, and the `/login/mfa` completions.
     // A sign-in that still owes a factor has not reached here.
     reset_lockout(state, user.id).await;

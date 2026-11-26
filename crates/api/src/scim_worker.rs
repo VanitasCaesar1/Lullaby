@@ -1,4 +1,4 @@
-//! The directory recompute worker (enterprise SSO phase E, E7b), after `authz_sync`.
+//! The directory recompute worker, after `authz_sync`.
 //!
 //! Every change to a directory person or group queues one coalesced row in `scim_recompute_queue`
 //! (at most one pending row per person). The worker claims due rows of **authoritative**

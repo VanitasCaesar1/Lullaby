@@ -1,9 +1,9 @@
-//! The key ring, Wave 4 commit K2 (`docs/src/guides/developer-guide.md`, Item 1: "Key ring",
-//! "Cross-instance refresh", "Verify", "Unknown-`kid` retry", "No usable signer").
+//! The key ring (`docs/src/guides/developer-guide.md`): cross-instance refresh, verify, the
+//! unknown-`kid` retry, no usable signer.
 //!
 //! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`. The `signing_keys`
 //! table is global, so these tests hold one lock (shared with `signing_keys_tests`) and empty the
-//! table first. Rows are seeded with raw SQL, as a rotation (K3) will one day do through the store:
+//! table first. Rows are seeded with raw SQL, as a rotation will one day do through the store:
 //! insert a sealed row with a given status, bump the epoch, `pg_notify`.
 
 use chrono::{DateTime, Duration, Utc};

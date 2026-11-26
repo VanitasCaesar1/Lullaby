@@ -1,6 +1,6 @@
-//! A verified domain governs only once an owner approves it (enterprise SSO design, Phase B,
-//! commit B3b): home-realm discovery, the SSO domain gate, auto-join and the sign-in policy all
-//! read approved domains; removing a domain takes its links with it.
+//! A verified domain governs only once an owner approves it: home-realm discovery, the SSO domain
+//! gate, auto-join and the sign-in policy all read approved domains; removing a domain takes its
+//! links with it.
 //!
 //! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 

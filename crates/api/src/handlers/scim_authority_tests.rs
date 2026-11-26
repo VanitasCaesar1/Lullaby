@@ -1,4 +1,4 @@
-//! E5a: the dry run and the switch (enterprise SSO phase E): who may do what, what must be true
+//! E5a: the dry run and the switch: who may do what, what must be true
 //! before a switch, what a switch queues, and that a setup-link actor cannot reach any of it.
 //!
 //! DB-backed with a real Redis; each test returns at once without them.
@@ -466,8 +466,8 @@ impl A {
         link.id
     }
 
-    /// A token a setup link made (`link`), the way D8's portal makes one: the directory must be
-    /// observing, so this is for the start of a test.
+    /// A token a setup link made (`link`), the way the setup-link portal makes one: the directory
+    /// must be observing, so this is for the start of a test.
     async fn link_token(&self, label: &str, link: Uuid) -> Uuid {
         let mut tx = self.fx.state.storage.begin().await.unwrap();
         let token = self

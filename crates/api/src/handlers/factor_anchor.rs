@@ -1,21 +1,21 @@
 //! Which second factors and phones an organization's IdP, or the organization's mailbox, could not
-//! have created (enterprise SSO design §A.9, commit A11).
+//! have created.
 //!
 //! A factor is *anchored* for an organization when it was on the account in a way the
-//! organization's identity provider could not have influenced. Link proofs (A13), widening a
-//! bound session (A13) and the enrolment-only token (A14) accept only anchored factors. This
+//! organization's identity provider could not have influenced. Link proofs, widening a
+//! bound session and the enrolment-only token accept only anchored factors. This
 //! module is the rules, the loader and the helpers every enrolment site uses to record where a
 //! factor came from.
 //!
 //! The rules, in order, for a passkey or the authenticator app (`enrolment_anchored`):
 //!
 //! 1. Not anchored when the enrolling session was bound (`sso_org_id`) or its `amr` holds `sso`,
-//!    `email_otp`, `magic_link` or `fed` (and `email`, the value an older email-code sign-in wrote
-//!    before A11).
+//!    `email_otp`, `magic_link` or `fed` (and `email`, the value older email-code sign-ins
+//!    wrote).
 //! 2. Anchored when enrolled strictly before the organization's enterprise start (no start: every
 //!    factor is earlier). A factor with no recorded date counts as enrolled when the schema was
 //!    installed, which is before any start.
-//! 3. Anchored when enrolled with the enrolment-only token (A14 sets the flag).
+//! 3. Anchored when enrolled with the enrolment-only token (it sets the flag).
 //! 4. Anchored when the enrolling session's `auth_factor_ref` names an anchored factor, to depth 8
 //!    (a missing or cyclic reference is not anchored).
 //! 5. Otherwise not.

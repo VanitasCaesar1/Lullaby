@@ -1,4 +1,4 @@
-//! Step-up proofs for every app (plan W1.7).
+//! Step-up proofs for every app.
 //!
 //! A sensitive action (break-the-glass, removing a factor, deleting the account) needs more than
 //! a bearer token: the person proves presence again, by a one-time code to the account's
@@ -108,7 +108,7 @@ pub struct PasskeyStartResponse {
 /// POST /account/step-up/passkey/start — a WebAuthn assertion challenge for the caller's
 /// passkeys.
 ///
-/// A session bound to an organization's IdP (design §A.5) is offered only the passkeys that are
+/// A session bound to an organization's IdP is offered only the passkeys that are
 /// anchored for that organization: a passkey its IdP could have enrolled proves nothing.
 #[utoipa::path(
     post,
@@ -194,7 +194,7 @@ pub struct StepUpRequest {
     pub code: Option<String>,
     /// The organization whose IdP could have influenced the factor, for the anchored purposes
     /// (`sso_session_widen`, `sso_link_allow`, `sso_link_remove`, `sso_config_approve`): the factor must be anchored
-    /// for it (design §A.9). A bound session names its own organization, or none.
+    /// for it. A bound session names its own organization, or none.
     #[serde(default)]
     pub organization_id: Option<Uuid>,
 }
@@ -336,7 +336,7 @@ pub async fn complete_step_up(
     }
     let session_id = session_of(&claims)?;
     // A session bound to an organization's IdP steps up only for what the IdP can vouch for in
-    // that organization (§A.5 part 4): the org-scoped purposes and widening, never a person-
+    // that organization: the org-scoped purposes and widening, never a person-
     // scoped one, and never by a code (the code route is refused for it).
     let binding = crate::sso_binding::current_or_none();
     if binding.is_bound()
@@ -346,7 +346,7 @@ pub async fn complete_step_up(
         return Err(crate::sso_binding::org_bound());
     }
     let user = active_user(&state, user_id).await?;
-    // The anchored purposes (§A.11), and every step-up of a bound session: a passkey or the
+    // The anchored purposes, and every step-up of a bound session: a passkey or the
     // authenticator app only, that is anchored for the organization named (or, for a bound
     // session, its own).
     let anchor_org =
@@ -473,7 +473,7 @@ async fn anchor_org(state: &AppState, requested: Option<Uuid>) -> Result<Uuid, A
 
 /// The proof of the request in `headers` (`X-Lullaby-Step-Up`), spent for `purpose` on the
 /// caller's transaction (`conn`), bound to `user_id` and `session_id`. Unlike the console's
-/// `spend_proof` it never switches itself off (design §A.11). A proof of an anchored or
+/// `spend_proof` it never switches itself off. A proof of an anchored or
 /// factor-only purpose (`FACTOR_ONLY_STEP_UP_PURPOSES`) counts only when it records a passkey or
 /// authenticator app (`complete_step_up` mints no other, and a proof written some other way is
 /// refused). `403 step_up_required` otherwise.
@@ -681,7 +681,7 @@ pub async fn consume_step_up(
         .map_err(ApiError::internal_from)?;
     match spent {
         // A bound session's proof says which organization it is for, and a caller refuses it
-        // for any other (design §A.5 part 4, Q7).
+        // for any other.
         Some(proof) if proof.sso_org_id.is_some() => Ok((
             StatusCode::OK,
             Json(serde_json::json!({ "sso_org_id": proof.sso_org_id })),

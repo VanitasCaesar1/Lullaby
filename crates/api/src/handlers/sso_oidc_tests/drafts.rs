@@ -1,6 +1,6 @@
-//! SSO connection drafts through OIDC configure and refresh (enterprise SSO design, Phase B,
-//! commit B1). Children of `sso_oidc_tests` for its fixture and stub IdP. The parent's
-//! `configure` is the test wrapper that publishes what it saves; these tests use the real one.
+//! SSO connection drafts through OIDC configure and refresh. Children of `sso_oidc_tests` for its
+//! fixture and stub IdP. The parent's `configure` is the test wrapper that publishes what it saves;
+//! these tests use the real one.
 
 use super::*;
 
@@ -217,7 +217,7 @@ async fn refresh_stores_nothing_and_works_against_a_draft_with_no_live_config() 
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_oidc_refresh_handler_still_claims_its_org_cooldown() {
-    // Phase D, D1: the refresh is a core that takes a `FetchBudget`; the handler passes `Org`
+    // The refresh is a core that takes a `FetchBudget`; the handler passes `Org`
     // (the 30 second key of the organization), the portal will pass its own.
     use crate::handlers::sso::FetchBudget;
     use crate::handlers::sso_draft::Actor;

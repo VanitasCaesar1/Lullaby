@@ -15,7 +15,7 @@ import { parseSsoHash, ssoErrorText } from '@/lib/ssoErrors'
 import { parsePublicKeyOptions, serializeAssertionForServer } from '@/lib/webauthn'
 
 /**
- * `/sign-in/sso-confirm#p=<secret>`: the first-link proof (enterprise SSO design §A.11). The organization's sign-in
+ * `/sign-in/sso-confirm#p=<secret>`: the first-link proof. The organization's sign-in
  * matched an existing account by address, and the person proves the account is theirs, once, before the two
  * are linked. The menu is the same for everyone (a passkey, the authenticator app, an emailed code): the server
  * answers the same whatever the account has, so this page never says what it has. A password, a backup code and

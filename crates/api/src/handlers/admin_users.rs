@@ -815,7 +815,7 @@ pub async fn update_profile(
     if email_changed {
         let e = new_email.clone().unwrap_or_default();
         // The old address leaves the account: its SSO links on that domain go in the same
-        // transaction (design §A.17).
+        // transaction.
         unlinked = store
             .change_contact_unlinking(user.id, Contact::Email, Some(&e))
             .await

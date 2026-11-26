@@ -1,4 +1,4 @@
-//! The scope `org:credentials:write` (Wave 4, M1) is one more string in the tenant
+//! The scope `org:credentials:write` is one more string in the tenant
 //! scope list of every owner's and admin's token, and those lists count against the 3,500-byte
 //! claims budget. These tests build real claims for owners and admins and measure.
 //!

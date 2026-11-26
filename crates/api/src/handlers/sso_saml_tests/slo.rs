@@ -1,4 +1,4 @@
-//! IdP-initiated single logout through the real router (enterprise SSO phase C, C7): what a
+//! IdP-initiated single logout through the real router: what a
 //! verified request ends, what it must not end, and that every refusal looks the same. Children
 //! of `sso_saml_tests` for its fixture and IdP. Most tests need the cache (the replay guard and
 //! the limiters), so they use `env(true)`.
@@ -874,7 +874,7 @@ async fn an_unknown_org_a_visit_and_an_empty_post_all_get_the_neutral_page() {
     assert!(is_neutral_page(&res));
 }
 
-// ── C8: a first-link sign-in records its IdP identity after the proof ────────────────────────
+// ── A first-link sign-in records its IdP identity after the proof ────────────────────────
 
 const CODE: &str = "482913";
 

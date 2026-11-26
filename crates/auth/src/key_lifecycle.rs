@@ -1,12 +1,12 @@
-//! Signing-key lifecycle (Wave 4 item 1, commit K3): the promotion run and the audit trail of
+//! Signing-key lifecycle: the promotion run and the audit trail of
 //! every state change.
 //!
 //! One run ([`run_once`]) takes the storage's advisory lock twice, in two transactions: the first
-//! makes a due `pending` key `active` and retires the old signer (design D3 sets how long it keeps
-//! verifying, [`retire_window`]), the second expires the `retired` keys whose window has closed
-//! and wipes their private half. Each change is audited (`SigningKey.Activated`, `.Retired`) and
-//! the instance's own ring reloads at once; the other instances follow through the notification
-//! the storage sent, or the epoch poll. [`spawn`] runs it every minute beside the webhook worker.
+//! makes a due `pending` key `active` and retires the old signer ([`retire_window`] sets how long
+//! it keeps verifying), the second expires the `retired` keys whose window has closed and wipes
+//! their private half. Each change is audited (`SigningKey.Activated`, `.Retired`) and the
+//! instance's own ring reloads at once; the other instances follow through the notification the
+//! storage sent, or the epoch poll. [`spawn`] runs it every minute beside the webhook worker.
 //!
 //! Audit events carry the `kid` as the target and never a key.
 
@@ -26,7 +26,7 @@ pub const PROMOTION_EVERY: Duration = Duration::from_secs(60);
 /// Added to the longest token life: clock skew and the slowest verifier's cache.
 const RETIRE_MARGIN: Duration = Duration::from_secs(15 * 60);
 
-/// How long a retired key stays in the JWKS (design D3): the longest access-token life
+/// How long a retired key stays in the JWKS: the longest access-token life
 /// (`access_ttl_secs` or `impersonation_ttl_secs`) plus 15 minutes, so a token signed just before
 /// the switch verifies until its `exp`.
 pub fn retire_window(access_ttl_secs: u64, impersonation_ttl_secs: u64) -> Duration {

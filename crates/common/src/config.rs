@@ -223,8 +223,8 @@ pub struct DeploymentConfig {
     /// `PEER_CONSOLE_URL`: the other deployment's console, an HTTPS URL (optional: an
     /// operator may run one deployment). `None` when unset or not a valid one.
     pub peer_console_url: Option<String>,
-    /// `SIGNING_KEY_REVOKE_ENABLED=1` (or `true`): lets a signing-key revoke run on production
-    /// (design D19). A verifier that never drops a key (one that caches the JWKS forever) would keep
+    /// `SIGNING_KEY_REVOKE_ENABLED=1` (or `true`): lets a signing-key revoke run on production.
+    /// A verifier that never drops a key (one that caches the JWKS forever) would keep
     /// trusting a revoked one, so production refuses a revoke until the operator sets this. Read
     /// only by the revoke route: it changes nothing at boot, and a development process needs no
     /// flag.
@@ -616,7 +616,7 @@ pub struct SecurityConfig {
     /// `CONSOLE_STEP_UP_REQUIRED=false` turns it off.
     #[serde(default = "default_true")]
     pub console_step_up_required: bool,
-    /// The launch gate of enterprise SSO (design §A, T5): organization SSO signs people in only
+    /// The launch gate of enterprise SSO (design §A): organization SSO signs people in only
     /// when this is true. Off, `/sso/:slug/login`, `POST /sso/:slug/start`, the SAML ACS and the
     /// OIDC callback answer `sso_unavailable`. Env `ENTERPRISE_SSO_ENABLED`; the default is
     /// **false**, so development sets it to `true`. Turn it on in production once the apps that
@@ -625,7 +625,7 @@ pub struct SecurityConfig {
     /// whose `sso_org_id` is another org.
     #[serde(default)]
     pub enterprise_sso_enabled: bool,
-    /// The launch gate of SCIM directory sync (phase E, QE1). Off, every `/scim/v2/*` path
+    /// The launch gate of SCIM directory sync (QE1). Off, every `/scim/v2/*` path
     /// answers a SCIM-shaped `404` and the directory management routes answer `409
     /// scim_unavailable`: nothing SCIM is reachable. Env `SCIM_ENABLED`; the default is
     /// **false**, and it stays unset in production until one live Entra or Okta pass has been
@@ -701,7 +701,7 @@ fn turnstile_secret(env: &dyn Fn(&str) -> Option<String>) -> Option<String> {
 }
 
 /// Env var holding the key that keys the protection counters (HMAC-SHA-256 of an address, a
-/// device or an identifier; `docs/src/advanced/protection.md`, D15).
+/// device or an identifier; `docs/src/advanced/protection.md`).
 pub const PROTECTION_KEY_ENV: &str = "PROTECTION_KEY";
 
 /// The shortest `PROTECTION_KEY` accepted, in bytes. `openssl rand -hex 32` gives 64.
@@ -932,7 +932,7 @@ impl Config {
                 }
             }
         }
-        // Deployment identity (Wave 4, V1). Every production-only rule keys on
+        // Deployment identity (V1). Every production-only rule keys on
         // `DEPLOYMENT_NAME == production`, so a public bind must say which deployment it is, and
         // the console links to the other one.
         if env("DEPLOYMENT_NAME")

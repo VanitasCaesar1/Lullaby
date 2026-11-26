@@ -1,5 +1,4 @@
-//! The IdP key of an SSO connection, and what an approval that changes it leaves behind
-//! (enterprise SSO design, Phase B, commit B4; design §A.4).
+//! The IdP key of an SSO connection, and what an approval that changes it leaves behind.
 //!
 //! A link matches only under the connection's current key: `saml|<IdP entity id>|attr:<attribute>`
 //! or `saml|<entity id>|nameid`, and `oidc|<issuer>|<client id>`. [`connection_idp_key`] is the one

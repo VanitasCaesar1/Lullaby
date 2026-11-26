@@ -1,4 +1,4 @@
-//! Which Lullaby account a directory user may belong to (design §E.5). The rules, in order:
+//! Which Lullaby account a directory user may belong to. The rules, in order:
 //!
 //! 1. No work address, or one outside the organization's **approved** domains: `unlinked`. It gets
 //!    no seat and no account, for good (until the address changes).

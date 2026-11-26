@@ -1,7 +1,6 @@
-//! SSO-bound sessions: bound views, people limits and the organization guards (enterprise SSO
-//! design §A.5, commit A7). Each handler named in the tables runs with a bound bearer session
-//! and a bound cookie session; SSO sign-in does not set `sessions.sso_org_id` until phase A8,
-//! so the sessions are bound by hand.
+//! SSO-bound sessions: bound views, people limits and the organization guards. Each handler named
+//! in the tables runs with a bound bearer session and a bound cookie session; SSO sign-in does not
+//! set `sessions.sso_org_id` here, so the sessions are bound by hand.
 //!
 //! DB-backed: every test returns at once without `LULLABY_TEST_DATABASE_URL`.
 

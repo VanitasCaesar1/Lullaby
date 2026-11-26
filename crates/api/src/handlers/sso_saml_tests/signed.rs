@@ -1,4 +1,4 @@
-//! Signed AuthnRequests through the handlers (enterprise SSO phase C, C4): the request an IdP
+//! Signed AuthnRequests through the handlers: the request an IdP
 //! receives verifies against the SP certificate in the public metadata, the IdP's
 //! `WantAuthnRequestsSigned` turns signing on in the draft with a reason, an explicit `false`
 //! wins, and the response must still answer the request id. Children of `sso_saml_tests` for

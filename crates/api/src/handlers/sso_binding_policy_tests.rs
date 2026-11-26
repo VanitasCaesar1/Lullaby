@@ -1,8 +1,8 @@
-//! The deny-by-default check for SSO-bound sessions (enterprise SSO design §A.5, part 2, commit
-//! A7): the route-policy table equals the registered routes, a `Refuse` route is refused, every
-//! handler the design names as refused is refused (in the bound org and out of it), and a route
-//! with no declaration is refused. Bound sessions are bound by hand (SSO sign-in does not set
-//! `sessions.sso_org_id` until A8); each runs with a bearer and a cookie session.
+//! The deny-by-default check for SSO-bound sessions: the route-policy table equals the registered
+//! routes, a `Refuse` route is refused, every handler the design names as refused is refused (in
+//! the bound org and out of it), and a route with no declaration is refused. Bound sessions are
+//! bound by hand (SSO sign-in does not set `sessions.sso_org_id` here); each runs with a bearer and
+//! a cookie session.
 //!
 //! DB-backed except the pure checks: DB tests return at once without `LULLABY_TEST_DATABASE_URL`.
 
@@ -500,7 +500,7 @@ async fn every_refused_by_name_route_is_refused() {
         ),
         ("create_group", Method::POST, "/groups".into(), empty()),
         ("update_profile", Method::PUT, "/profile".into(), empty()),
-        // The code route stays refused; the step-up route (A13a) serves a bound session only the
+        // The code route stays refused; the step-up route serves a bound session only the
         // org-scoped purposes and widening, so a person-scoped purpose is refused by name.
         (
             "send_step_up_code",

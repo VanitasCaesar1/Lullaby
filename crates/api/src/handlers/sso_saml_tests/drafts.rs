@@ -1,4 +1,4 @@
-//! SSO connection drafts through the SAML routes (enterprise SSO design, Phase B, commit B1):
+//! SSO connection drafts through the SAML routes:
 //! configure and refresh write a draft, the live connection changes only on approval, `If-Match`
 //! guards every later write, and the slug is locked while a draft exists. Children of
 //! `sso_saml_tests` for its fixture and IdP. The organization starts unconfigured
@@ -57,7 +57,7 @@ async fn approval_proof(env: &Env, fx: &Fixture, session: Uuid) -> String {
     .await
 }
 
-/// Submit the draft at `version` and approve it as the organization's owner (B3a): the owner's
+/// Submit the draft at `version` and approve it as the organization's owner: the owner's
 /// session gets an anchored proof, as `complete_step_up` would mint it.
 async fn approve(env: &Env, fx: &Fixture, version: i64) -> TestResponse {
     let submitted = call(

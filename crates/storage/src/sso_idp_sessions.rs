@@ -1,4 +1,4 @@
-//! Which Lullaby sessions an IdP identity has (enterprise SSO phase C, C7).
+//! Which Lullaby sessions an IdP identity has.
 //!
 //! One row per `(organization, user, name_id_hash)`: written when an SSO sign-in's session is
 //! created, deleted by the logout it enables. The hash is a keyed hash of the NameID computed by

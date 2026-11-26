@@ -1,6 +1,6 @@
-//! Signing-key console routes (Wave 4, K4; design Item 1, "Routes"). All three are under
+//! Signing-key console routes. All three are under
 //! `/admin` (`admin_middleware`, the browser session). Reading needs the console Admin role;
-//! rotating and revoking need Owner and a step-up proof (D18: they decide who can mint tokens).
+//! rotating and revoking need Owner and a step-up proof (they decide who can mint tokens).
 //!
 //! - `GET  /admin/signing-keys`: every key's state and age, never key material.
 //! - `POST /admin/signing-keys/rotate`: generates a key (on the blocking pool), seals it and
@@ -12,7 +12,7 @@
 //!   key is generated and activated at once (the emergency path: a verifier that fetched its JWKS
 //!   in the last 30 seconds refuses the new `kid` until its window ends). Without `replace` it is
 //!   `409 no_signing_key_left`. On production it is `409 revocation_not_enabled` until
-//!   `SIGNING_KEY_REVOKE_ENABLED=1` (D19).
+//!   `SIGNING_KEY_REVOKE_ENABLED=1`.
 //!
 //! Without `SECRETS_MASTER_KEYS` the table is not used and both writes answer
 //! `409 secrets_master_key_required`. Every write is audited (`SigningKey.*`) with the admin as
@@ -89,7 +89,7 @@ pub struct ListResponse {
     pub keys: Vec<KeyView>,
     /// `false` without `SECRETS_MASTER_KEYS`: rotate and revoke answer 409.
     pub rotation_available: bool,
-    /// `false` on production until `SIGNING_KEY_REVOKE_ENABLED=1` (D19).
+    /// `false` on production until `SIGNING_KEY_REVOKE_ENABLED=1`.
     pub revoke_enabled: bool,
     /// The console warns about an active key older than this many days.
     pub age_warning_days: i64,
@@ -234,7 +234,7 @@ pub async fn revoke_signing_key(
     headers: HeaderMap,
     Json(body): Json<RevokeBody>,
 ) -> Result<Json<RevokeResponse>, ApiError> {
-    // D19: until verifiers drop a key that leaves the JWKS, a production revoke would look done
+    // Until verifiers drop a key that leaves the JWKS, a production revoke would look done
     // and not be.
     if !state.config.deployment.revoke_allowed() {
         return Err(coded(

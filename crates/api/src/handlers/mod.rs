@@ -1248,7 +1248,7 @@ pub(crate) mod subject_tests {
         assert!(res.status.is_redirection(), "{} {}", res.status, res.text());
 
         // A token with no session has no binding to read, and a session bound to an
-        // organization's IdP cannot link a provider (design §A.5).
+        // organization's IdP cannot link a provider.
         let no_session = state
             .jwt_service
             .create_access_token(user.id, &user.email, None)

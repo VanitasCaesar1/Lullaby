@@ -1,4 +1,4 @@
-//! Issuing, reading and revoking an organization's IT setup link (enterprise SSO phase D, D4):
+//! Issuing, reading and revoking an organization's IT setup link:
 //! the owner's side of the portal in `setup_portal.rs`.
 //!
 //! - `POST /organizations/:org_id/setup-link {contact_email, intents, days}` an owner (or a
@@ -39,7 +39,7 @@ use crate::AppState;
 /// The proof purpose of issuing or revoking a setup link.
 pub(super) const MANAGE_PURPOSE: &str = "setup_link_manage";
 
-/// The intents this build serves. `scim` is served through phase E's directory cores (D8) while
+/// The intents this build serves. `scim` is served through phase E's directory cores while
 /// `SCIM_ENABLED` is on, see [`served_intents`]; `audit_stream` waits for per-organization log
 /// streams and is always refused.
 pub const AVAILABLE_INTENTS: [&str; 3] = ["domain", "sso", "scim"];

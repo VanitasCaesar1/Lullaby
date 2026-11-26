@@ -1,4 +1,4 @@
-//! The step-up sweep (W9.1): every console write (`POST`, `PUT`, `PATCH`, `DELETE` on an
+//! The step-up sweep: every console write (`POST`, `PUT`, `PATCH`, `DELETE` on an
 //! admin-class route) is listed below with how it is gated, or why it is exempt. A route added to
 //! the console without a row fails `every_console_write_has_a_step_up_row`; a route listed as
 //! always gated that answers without a proof fails `every_always_gated_write_refuses_without_a_proof`.

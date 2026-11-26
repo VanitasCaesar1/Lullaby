@@ -13,7 +13,7 @@ use crate::error::ApiError;
 /// overwrite it.
 pub const SESSION_COOKIE: &str = "__Host-lullaby_session";
 
-/// The cookie of an enterprise SSO setup-link portal session (phase D). `__Host-` for the same
+/// The cookie of an enterprise SSO setup-link portal session. `__Host-` for the same
 /// reason as [`SESSION_COOKIE`]; it is a different name so neither can authenticate the other's
 /// routes, and no middleware but the portal's reads it.
 pub const SETUP_COOKIE: &str = "__Host-lullaby_setup";

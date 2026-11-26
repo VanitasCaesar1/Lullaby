@@ -1,4 +1,4 @@
-//! `POST /internal/api-keys/verify` (Wave 4, M3b; design Item 3, "Verification"): a machine
+//! `POST /internal/api-keys/verify`: a machine
 //! client (the service an organization's key calls) asks whether the key is good. Behind
 //! `service_middleware` with the scope `api_keys:verify` and its own rate-limit bucket,
 //! `apikeys:<address>` (600 a minute), apart from the strict 30 a minute the step-up and erasure

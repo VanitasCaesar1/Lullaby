@@ -406,7 +406,7 @@ pub mod key {
     pub const ORGANIZATION_DOMAIN_REMOVED: &str = "Organization.Domain.Removed";
     /// An organization proved control of a domain (`metadata.domain`, `.method`).
     pub const ORGANIZATION_DOMAIN_VERIFIED: &str = "Organization.Domain.Verified";
-    // Enterprise SSO security events (design §A.11, "Audit keys added in phase A"). Each is
+    // Enterprise SSO security events ("Audit keys added in phase A"). Each is
     // recorded as an `AuditEvent` with `metadata.alert` (the alert kind: `sso_link_added`,
     // `sso_proof_failed`, `sso_link_proofs_paused`, `owner_break_glass`, `sso_link_removed`,
     // `sso_links_deleted`, `sso_session_widened`, `sso_reauth_step_up`), and each fires the
@@ -418,102 +418,111 @@ pub mod key {
     pub const ORGANIZATION_SSO_PROOF_FAILED: &str = "Organization.Sso.ProofFailed";
     /// An organization's link proofs paused after too many failures (`metadata.until`).
     pub const ORGANIZATION_SSO_LINK_PROOFS_PAUSED: &str = "Organization.Sso.LinkProofsPaused";
-    /// An owner signed in with a break-glass credential despite enforce SSO (phase A16).
+    /// An owner signed in with a break-glass credential despite enforce SSO.
     pub const ORGANIZATION_SSO_OWNER_BREAK_GLASS: &str = "Organization.Sso.OwnerBreakGlass";
-    /// A holder removed an SSO link (phase A19).
+    /// A holder removed an SSO link.
     pub const ORGANIZATION_SSO_LINK_REMOVED: &str = "Organization.Sso.LinkRemoved";
-    /// An account's links in an organization were deleted with the address that earned them
-    /// (phase A19).
+    /// An account's links in an organization were deleted with the address that earned them.
     pub const ORGANIZATION_SSO_LINKS_DELETED: &str = "Organization.Sso.LinksDeleted";
     /// A bound session was widened to the person's other organizations with an anchored factor
     /// (`metadata.method`).
     pub const ORGANIZATION_SSO_SESSION_WIDENED: &str = "Organization.Sso.SessionWidened";
-    /// A bound session got an org-scoped step-up proof by IdP re-authentication (phase A13a).
+    /// A bound session got an org-scoped step-up proof by IdP re-authentication.
     pub const ORGANIZATION_SSO_REAUTH_STEP_UP: &str = "Organization.Sso.ReauthStepUp";
-    /// An owner approved a draft of the SSO connection and it went live (phase B3a;
-    /// `metadata.version`, `.fields`: names only).
+    /// An owner approved a draft of the SSO connection and it went live
+    /// (`metadata.version`, `.fields`: names only).
     pub const ORGANIZATION_SSO_CHANGE_APPROVED: &str = "Organization.Sso.ChangeApproved";
-    /// An owner removed the organization's SSO connection (phase B3a).
+    /// An owner removed the organization's SSO connection.
     pub const ORGANIZATION_SSO_REMOVED: &str = "Organization.Sso.Removed";
-    /// An owner approved a verified domain, so it now governs sign-ins (phase B3b;
-    /// `metadata.domain`).
+    /// An owner approved a verified domain, so it now governs sign-ins
+    /// (`metadata.domain`).
     pub const ORGANIZATION_DOMAIN_APPROVED: &str = "Organization.Domain.Approved";
-    /// An approval changed the connection's IdP key; the old links stay dormant (phase B4;
-    /// `metadata.version`). Never a key: an entity id or issuer can name the customer's tenant.
+    /// An approval changed the connection's IdP key; the old links stay dormant
+    /// (`metadata.version`). Never a key: an entity id or issuer can name the customer's tenant.
     pub const ORGANIZATION_SSO_KEY_CHANGED: &str = "Organization.Sso.KeyChanged";
     /// A SAML connection got its service-provider key and certificate, by an owner's or admin's
-    /// save or `prepare`, or a setup link's (phase C; no metadata: never a key or a certificate).
+    /// save or `prepare`, or a setup link's (no metadata: never a key or a certificate).
     pub const ORGANIZATION_SSO_SP_KEY_CREATED: &str = "Organization.Sso.SpKeyCreated";
     /// An owner (or platform admin) published, promoted or cancelled a SAML connection's next SP
-    /// key (phase C; `metadata.step`: `published`, `promoted` or `cancelled`; never a key, a
+    /// key (`metadata.step`: `published`, `promoted` or `cancelled`; never a key, a
     /// certificate or a fingerprint). Fires `Security.Alert` for the first two.
     pub const ORGANIZATION_SSO_SP_KEY_ROTATED: &str = "Organization.Sso.SpKeyRotated";
     /// An owner (or platform admin) revoked a SAML connection's SP keys and made a new one
-    /// (phase C; `metadata.wiped`: how many). Fires `Security.Alert`.
+    /// (`metadata.wiped`: how many). Fires `Security.Alert`.
     pub const ORGANIZATION_SSO_SP_KEY_REVOKED: &str = "Organization.Sso.SpKeyRevoked";
-    /// A verified IdP logout request ended sessions (phase C; `metadata.count`: how many sessions,
+    /// A verified IdP logout request ended sessions (`metadata.count`: how many sessions,
     /// never a name id or an address).
     pub const ORGANIZATION_SSO_SESSIONS_ENDED: &str = "Organization.Sso.SessionsEnded";
-    /// A logout request was refused (phase C; `metadata.reason`: `bad_signature`, `stale`,
+    /// A logout request was refused (`metadata.reason`: `bad_signature`, `stale`,
     /// `replayed`, `wrong_issuer`, `wrong_destination`, `malformed` or `no_connection`). One a
     /// minute per organization and reason.
     pub const ORGANIZATION_SSO_LOGOUT_REFUSED: &str = "Organization.Sso.LogoutRefused";
-    /// An owner carried links over to the new IdP key (phase B4; `metadata.classes`, `.copied`:
+    /// An owner carried links over to the new IdP key (`metadata.classes`, `.copied`:
     /// a count).
     pub const ORGANIZATION_SSO_LINKS_CARRIED: &str = "Organization.Sso.LinksCarried";
-    /// An owner changed a security field of the organization's sign-in policy (phase B5a;
-    /// `metadata.fields`: names only).
+    /// An owner changed a security field of the organization's sign-in policy
+    /// (`metadata.fields`: names only).
     pub const ORGANIZATION_POLICY_UPDATED: &str = "Organization.Policy.Updated";
-    /// An owner (or platform admin) issued a setup link (phase D; `metadata.alert`,
+    /// An owner (or platform admin) issued a setup link (`metadata.alert`,
     /// `metadata.intents`; never the contact's address or the token). Fires `Security.Alert`.
     pub const ORGANIZATION_SETUP_LINK_ISSUED: &str = "Organization.SetupLink.Issued";
-    /// A person revoked a setup link (phase D). Fires `Security.Alert`.
+    /// A person revoked a setup link. Fires `Security.Alert`.
     pub const ORGANIZATION_SETUP_LINK_REVOKED: &str = "Organization.SetupLink.Revoked";
-    /// A setup link expired and the daily task revoked it (phase D; actor `system`, event only:
+    /// A setup link expired and the daily task revoked it (actor `system`, event only:
     /// nobody is alerted, and it fires no hook).
     pub const ORGANIZATION_SETUP_LINK_EXPIRED: &str = "Organization.SetupLink.Expired";
-    /// The contact finished the setup (phase D; the only event of a completion). Fires
+    /// The contact finished the setup (the only event of a completion). Fires
     /// `Security.Alert` to the owners.
     pub const ORGANIZATION_SETUP_LINK_COMPLETED: &str = "Organization.SetupLink.Completed";
     /// A platform admin scrubbed a contact address from every setup link row that held it
-    /// (phase D; `metadata.rows`: a count, never the address). Event only.
+    /// (`metadata.rows`: a count, never the address). Event only.
     pub const SETUP_LINK_CONTACT_SCRUBBED: &str = "SetupLink.ContactScrubbed";
-    /// A code was sent to a setup link's contact (phase D; event only, never the address).
+    /// A code was sent to a setup link's contact (event only, never the address).
     pub const ORGANIZATION_SETUP_LINK_OPENED: &str = "Organization.SetupLink.Opened";
     /// A setup link's contact proved the code and a portal session began (event only).
     pub const ORGANIZATION_SETUP_LINK_VERIFIED: &str = "Organization.SetupLink.Verified";
     /// A wrong code at a setup link, at most one event a minute per link (event only).
     pub const ORGANIZATION_SETUP_LINK_CODE_FAILED: &str = "Organization.SetupLink.CodeFailed";
-    /// A setup link locked after ten wrong codes (phase D; `metadata.alert`). Never an address,
+    /// A setup link locked after ten wrong codes (`metadata.alert`). Never an address,
     /// a token or a code. Fires `Security.Alert` to the owners and the issuer.
     pub const ORGANIZATION_SETUP_LINK_LOCKED: &str = "Organization.SetupLink.Locked";
-    /// An owner created the organization's SCIM directory (phase E). Fires `Security.Alert` to the owners.
+    /// An owner created the organization's SCIM directory. Fires `Security.Alert` to the owners.
     pub const DIRECTORY_CREATED: &str = "Directory.Created";
-    /// A directory token was made (phase E; never the token). Fires `Security.Alert` to the owners.
+    /// A directory token was made (never the token). Fires `Security.Alert` to the owners.
     pub const DIRECTORY_TOKEN_CREATED: &str = "Directory.Token.Created";
-    /// A directory token was revoked (phase E). Fires `Security.Alert` to the owners.
+    /// A directory token was revoked. Fires `Security.Alert` to the owners.
     pub const DIRECTORY_TOKEN_REVOKED: &str = "Directory.Token.Revoked";
-    /// A directory was switched, paused or resumed, or its seat rule changed (phase E; `metadata.from`, `.to`). Fires `Security.Alert` to the owners.
+    /// A directory was switched, paused or resumed, or its seat rule changed (`metadata.from`,
+    /// `.to`). Fires `Security.Alert` to the owners.
     pub const DIRECTORY_STATE_CHANGED: &str = "Directory.State.Changed";
-    /// A group-to-role mapping was made or deleted (phase E; `metadata.change`, `.grants_admin`). Fires `Security.Alert` to the owners.
+    /// A group-to-role mapping was made or deleted (`metadata.change`, `.grants_admin`). Fires
+    /// `Security.Alert` to the owners.
     pub const DIRECTORY_MAPPING_CHANGED: &str = "Directory.Mapping.Changed";
-    /// The directory deactivated a person it may not touch, an owner (phase E; no change was made). Fires `Security.Alert` to the owners.
+    /// The directory deactivated a person it may not touch, an owner (no change was made). Fires
+    /// `Security.Alert` to the owners.
     pub const DIRECTORY_EXEMPT_PERSON: &str = "Directory.Exempt.Deactivated";
-    /// A person's seat could not be recomputed after every retry (phase E; `metadata.count`). Fires `Security.Alert` to the owners.
+    /// A person's seat could not be recomputed after every retry (`metadata.count`). Fires
+    /// `Security.Alert` to the owners.
     pub const DIRECTORY_SYNC_FAILED: &str = "Directory.Sync.Failed";
-    /// An owner ran the dry run of the switch to authoritative (phase E; counts only). Event only.
+    /// An owner ran the dry run of the switch to authoritative (counts only). Event only.
     pub const DIRECTORY_DRY_RUN: &str = "Directory.DryRun";
-    /// The IdP created a directory user (phase E; `metadata.link_state`; never the userName or address). Event only.
+    /// The IdP created a directory user (`metadata.link_state`; never the userName or address).
+    /// Event only.
     pub const DIRECTORY_USER_CREATED: &str = "Directory.User.Created";
-    /// The IdP changed a directory user's match key or its link state changed (phase E; `metadata.link_state`). Event only.
+    /// The IdP changed a directory user's match key or its link state changed
+    /// (`metadata.link_state`). Event only.
     pub const DIRECTORY_USER_UPDATED: &str = "Directory.User.Updated";
-    /// The IdP deleted a directory user (phase E). Event only.
+    /// The IdP deleted a directory user. Event only.
     pub const DIRECTORY_USER_DELETED: &str = "Directory.User.Deleted";
-    /// The directory deactivated a person: seat suspended, sessions ended, the account per the Q1 rule (phase E; `metadata.account_suspended`). Written in the deactivation's own transaction. Event only.
+    /// The directory deactivated a person: seat suspended, sessions ended, the account per the Q1
+    /// rule (`metadata.account_suspended`). Written in the deactivation's own transaction. Event
+    /// only.
     pub const DIRECTORY_USER_DEACTIVATED: &str = "Directory.User.Deactivated";
-    /// The directory reactivated a person (phase E). Written in the reactivation's own transaction. Event only.
+    /// The directory reactivated a person. Written in the reactivation's own transaction. Event
+    /// only.
     pub const DIRECTORY_USER_REACTIVATED: &str = "Directory.User.Reactivated";
-    /// The IdP created, changed or deleted a group (phase E; `metadata.change`, `.members`: a count). Event only.
+    /// The IdP created, changed or deleted a group (`metadata.change`, `.members`: a count). Event
+    /// only.
     pub const DIRECTORY_GROUP_CHANGED: &str = "Directory.Group.Changed";
     /// A failed credential check began a new lockout level in the `account_lockouts` book
     /// (`/login`, `/login/phone`, `/login/ldap`; the actor is `system:<route>`). Fires the
@@ -575,7 +584,7 @@ pub mod key {
     /// and `metadata.previous_kid`; never a key. Written at most once an hour per instance.
     /// Fires no hook.
     pub const SIGNING_KEY_NO_ACTIVE_SIGNER: &str = "SigningKey.NoActiveSigner";
-    // Signing-key lifecycle (Wave 4 K3). Target `signing_key:<kid>`; `metadata` never holds a key.
+    // Signing-key lifecycle. Target `signing_key:<kid>`; `metadata` never holds a key.
     // Audit only: none fires a hook.
     /// A key was added: a rotation (`metadata.status = "pending"`, `activate_at`), the boot import
     /// (`metadata.source = "boot"`, status `active`) or the replacement of an emergency revoke.
@@ -587,7 +596,7 @@ pub mod key {
     pub const SIGNING_KEY_RETIRED: &str = "SigningKey.Retired";
     /// A key was revoked and its private half wiped (`metadata.reason`, `metadata.replaced`).
     pub const SIGNING_KEY_REVOKED: &str = "SigningKey.Revoked";
-    // JWT templates (Wave 4 T3). Target `client:<client_id>`; `metadata` never holds a claim value.
+    // JWT templates. Target `client:<client_id>`; `metadata` never holds a claim value.
     // Audit only: none fires a hook.
     /// A client's JWT template was created or replaced (`metadata.version`, `claim_count`).
     pub const JWT_TEMPLATE_UPDATED: &str = "JwtTemplate.Updated";
@@ -596,7 +605,7 @@ pub mod key {
     /// An administrator rendered a template for a person (reads their public metadata): targets
     /// the client and the person, `metadata.draft` and the organization's id. Ids only.
     pub const JWT_TEMPLATE_PREVIEWED: &str = "JwtTemplate.Previewed";
-    // Log streams (Wave 4 E3a, E3d). Target `log_stream:<id>`; `metadata` never holds the URL's
+    // Log streams. Target `log_stream:<id>`; `metadata` never holds the URL's
     // query, a header or the secret. Audit only: none fires a hook.
     /// A log stream was created (`metadata.kind`, `name`).
     pub const LOG_STREAM_CREATED: &str = "LogStream.Created";
@@ -611,7 +620,7 @@ pub mod key {
     /// The stream's position was older than the audit log is kept: it skipped forward
     /// (`metadata.from`, `metadata.to`, both timestamps).
     pub const LOG_STREAM_EVENTS_LOST: &str = "LogStream.EventsLost";
-    // Machine apps and the developer scope registry (Wave 4 M2). Targets `machine_app:<client_id>`
+    // Machine apps and the developer scope registry. Targets `machine_app:<client_id>`
     // and `developer_scope:<name>`, organization set for apps; `metadata` never holds a secret or
     // its digest. Audit only: none fires a hook. Organization API keys use the existing
     // `ApiKey.Created` and `ApiKey.Revoked` (target `api_key:<id>`).
@@ -655,7 +664,7 @@ pub mod key {
     /// only: `metadata` carries `signal`, `level` and `surface`; the target is the account when
     /// there is one. Never an address, an identifier or a count. Fires no hook.
     pub const SECURITY_SIGNAL_TRIPPED: &str = "Security.Signal.Tripped";
-    // Wave 6 account and operator alerts (`handlers/security_alert.rs`, design Item 4). Each is
+    // Account and operator alerts (`handlers/security_alert.rs`). Each is
     // recorded as an `AuditEvent` with `metadata.alert` (the alert kind), the account as the only
     // target (operator alerts have none) and `metadata.signal` for operator kinds, and each fires
     // the `Security.Alert` hook (`webhook::HookEvent::SecurityAlert`). Never an address, a name,
@@ -678,7 +687,7 @@ pub mod key {
     /// (`metadata.alert: signin_spike` or `sms_budget`, `metadata.signal: failures`, `sends` or
     /// `sms`). No account.
     pub const SECURITY_SPIKE: &str = "Security.Spike";
-    // Organizations, end to end (Wave 2): recorded as `AuditEvent`s only and firing no hook,
+    // Organizations, end to end: recorded as `AuditEvent`s only and firing no hook,
     // like the retention keys. Membership changes reuse `ORGANIZATION_MEMBERSHIP_UPDATED`
     // with `metadata.change`.
     pub const ORGANIZATION_DELETED: &str = "Organization.Deleted";

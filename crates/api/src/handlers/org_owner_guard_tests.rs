@@ -1,8 +1,7 @@
-//! The legacy `PUT /organizations/:id` guard (enterprise SSO design §A.15, commit A15; Phase B,
-//! B5b): only an owner or a platform admin changes how members sign in, with the anchored
-//! `sso_policy_change` proof and every check of the policy route; enforcing SSO needs every owner
-//! to have a way back in; a default role never becomes owner or admin; a settings field the body
-//! leaves out keeps its stored value.
+//! The legacy `PUT /organizations/:id` guard: only an owner or a platform admin changes how members
+//! sign in, with the anchored `sso_policy_change` proof and every check of the policy route;
+//! enforcing SSO needs every owner to have a way back in; a default role never becomes owner or
+//! admin; a settings field the body leaves out keeps its stored value.
 //!
 //! DB-backed: every test returns at once without `LULLABY_TEST_DATABASE_URL`.
 

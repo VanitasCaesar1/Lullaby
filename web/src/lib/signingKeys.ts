@@ -1,5 +1,5 @@
 /**
- * Signing keys in the console (Wave 4, K6). The page (`pages/dashboard/SigningKeys.tsx`) is thin: what a key
+ * Signing keys in the console. The page (`pages/dashboard/SigningKeys.tsx`) is thin: what a key
  * row says, when the age warning shows, what blocks a rotate or a revoke, and what a revoke sends all live here, so
  * they are tested without a DOM. Server side: `crates/api/src/handlers/signing_keys.rs`.
  *
@@ -40,7 +40,7 @@ export interface SigningKeysResponse {
   keys: SigningKeyRow[]
   /** False without SECRETS_MASTER_KEYS: rotate and revoke answer 409. */
   rotation_available: boolean
-  /** False on production until SIGNING_KEY_REVOKE_ENABLED=1 (D19). */
+  /** False on production until SIGNING_KEY_REVOKE_ENABLED=1. */
   revoke_enabled: boolean
   age_warning_days: number
   activation_delay_secs: number

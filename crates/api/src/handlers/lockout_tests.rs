@@ -1,4 +1,4 @@
-//! The progressive lockout, end to end in process (Wave 6, item 2).
+//! The progressive lockout, end to end in process.
 //!
 //! The pure gate tests need nothing. The rest are DB-backed: each returns at once when
 //! `LULLABY_TEST_DATABASE_URL` is unset, and fails under `LULLABY_REQUIRE_DB=1`. They replace the
@@ -257,7 +257,7 @@ async fn ldap_sign_in_of_a_locked_account_is_refused_with_retry_after() {
     state.storage.users().delete(user.id).await.unwrap();
 }
 
-// ── One lockout book (D1, D5) ───────────────────────────────────────
+// ── One lockout book ───────────────────────────────────────
 
 async fn wrong_password(app: &axum::Router, route: &str, id_field: &str, id: &str) -> StatusCode {
     request_json(
@@ -468,7 +468,7 @@ async fn email_reset_clears_the_lockout_book() {
     state.storage.users().delete(user.id).await.unwrap();
 }
 
-// ── Second-factor failures count, reset at completion (D4, D5, D7) ──
+// ── Second-factor failures count, reset at completion ──
 
 /// A user whose second factor is an authenticator app.
 async fn make_totp_user(state: &AppState) -> User {
@@ -760,7 +760,7 @@ async fn mfa_attempts_without_a_cache_is_503() {
     state.storage.users().delete(user.id).await.unwrap();
 }
 
-// ── The ignored brute-force tests, replaced (Item 2, tests 1, 2, 5, 9, 10) ──
+// ── The ignored brute-force tests, replaced ──
 
 /// Rewrites the lockout row as it would stand at `level` locks, the last one `ago` seconds ago.
 async fn set_lockout(user: &User, level: i32, ago_secs: i64) {

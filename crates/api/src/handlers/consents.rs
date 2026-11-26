@@ -207,7 +207,7 @@ pub async fn grant_consent(
 ) -> Result<(StatusCode, Json<GrantConsentResponse>), ApiError> {
     check_purpose(&req.purpose)?;
     // A bound session accepts the terms and nothing else: marketing, research and the other
-    // purposes are the person's own choice, outside this organization (design §A.5).
+    // purposes are the person's own choice, outside this organization.
     if req.purpose != TERMS_PURPOSE {
         crate::sso_binding::refuse_current_if_bound()?;
     }

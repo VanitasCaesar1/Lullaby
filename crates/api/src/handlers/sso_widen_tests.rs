@@ -1,5 +1,4 @@
-//! Anchoring in `complete_step_up` and widening an SSO-bound session at `/switch-org` (enterprise
-//! SSO design §A.5 part 4 and §A.11, commit A13).
+//! Anchoring in `complete_step_up` and widening an SSO-bound session at `/switch-org`.
 //!
 //! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 

@@ -95,8 +95,8 @@ async fn attach_context(state: &AppState, user: &User) -> Result<AttachContext, 
 }
 
 /// Proof that the caller owns the account, unless it has nothing to prove with (no password, no
-/// verified phone, no verified email). Returns how it was proved, for the phone's provenance
-/// (design §A.9): a password, a code to a phone, a code to the mailbox, or nothing.
+/// verified phone, no verified email). Returns how it was proved, for the phone's provenance:
+/// a password, a code to a phone, a code to the mailbox, or nothing.
 async fn authorize_attach(
     state: &AppState,
     ctx: &AttachContext,

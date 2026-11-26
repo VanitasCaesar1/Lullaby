@@ -1,4 +1,4 @@
-//! Notices of an IdP signing certificate running out (enterprise SSO design, Phase B, commit B8).
+//! Notices of an IdP signing certificate running out.
 //!
 //! Once a day, for each active organization whose live connection is SAML, the newest of the
 //! IdP's signing certificates decides (an older one beside it is a normal roll-over). At 30, 14,
@@ -36,7 +36,7 @@ fn threshold(left: Duration) -> Option<i32> {
         .find(|t| i64::from(*t) >= days)
 }
 
-/// Wipe the private half of every SP key that was retired seven days ago or more (phase C, C9),
+/// Wipe the private half of every SP key that was retired seven days ago or more,
 /// in every organization, whatever its connection looks like now: a retired key must not outlive
 /// its week because the connection was removed. Not part of the per-organization loop below. The
 /// number of organizations that had one.
@@ -130,7 +130,7 @@ async fn notify_idp(
     notify_certificate(state, org, &sha, not_after, CertificateKind::Idp, now).await
 }
 
-/// The SP side (phase C): the organization's `active` and its published `next` key each have a
+/// The SP side: the organization's `active` and its published `next` key each have a
 /// certificate that runs out. A revoked or retired key is not told (nobody is asked to renew it),
 /// and a connection that is only a draft is not walked at all (the runner reads live SAML
 /// connections only). The claim rows are keyed by the certificate's hash, so an SP notice and an

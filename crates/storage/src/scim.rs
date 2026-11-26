@@ -1,5 +1,5 @@
 //! SCIM directories, tokens, directory users, groups, members, the recompute queue and request
-//! errors (enterprise SSO phase E, E1a).
+//! errors.
 //!
 //! The name `DirectoryStore` already belongs to the provisioning API (`directory.rs`); this store
 //! is the SCIM one. "The directory" in comments here means the SCIM directory.
@@ -256,7 +256,7 @@ pub struct GroupSummary {
     pub mappings: Vec<GroupMapping>,
 }
 
-/// One group-to-role mapping (E8), with the role's name.
+/// One group-to-role mapping, with the role's name.
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
 pub struct GroupMapping {
     pub id: Uuid,
@@ -655,7 +655,7 @@ impl ScimStore {
         let Some(state) = locked else {
             return Err(CreateTokenError::DirectoryNotFound);
         };
-        // A setup link's token only watches (T-D2): it is made only while the directory is
+        // A setup link's token only watches: it is made only while the directory is
         // `observing`, read under the lock the owner's switch also takes, so a link cannot mint
         // for a directory that decides seats (or is paused to go back to deciding them).
         if let Some(link) = via_setup_link {

@@ -1,4 +1,4 @@
-//! Machine apps and their credentials (Wave 4 item 3, commit M1).
+//! Machine apps and their credentials.
 //!
 //! An app belongs to one organization and trades a credential for a short-lived JWT. Credentials
 //! hold only the SHA-256 digest of the secret and a four-character hint. At most two live

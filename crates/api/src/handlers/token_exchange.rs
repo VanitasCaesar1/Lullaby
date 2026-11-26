@@ -205,7 +205,7 @@ pub async fn handle_token_exchange(
         })?;
 
     // The subject token must belong to a live session that is not SSO-bound: an exchanged token
-    // has no session of its own, so a bound one would shed its binding (design §A.5).
+    // has no session of its own, so a bound one would shed its binding.
     let subject_session = subject_session_id(state, subject_claims.as_ref(), user.id).await?;
 
     // Determine requested scopes

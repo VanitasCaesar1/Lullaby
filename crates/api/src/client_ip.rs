@@ -29,7 +29,7 @@
 //! Beside it goes `x-lullaby-client-ip-source`, how much the address says about a person
 //! ([`IpSource`]). An address that names a server (a BFF on the internal network, a BFF with its
 //! key and no end-user address, a chain of our own proxies) must not become a protection counter
-//! key: every user of that server would share it (`docs/src/advanced/protection.md`, D17).
+//! key: every user of that server would share it (`docs/src/advanced/protection.md`).
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;

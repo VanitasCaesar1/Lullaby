@@ -1,4 +1,4 @@
-//! Which certificate-expiry notices went out (enterprise SSO design, Phase B, commit B8):
+//! Which certificate-expiry notices went out:
 //! one row per (organization, certificate, threshold).
 
 use lullaby_common::{Error, Result};

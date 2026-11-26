@@ -1,4 +1,4 @@
-//! Encrypted assertions through the ACS (enterprise SSO phase C, C5): a response encrypted to the
+//! Encrypted assertions through the ACS: a response encrypted to the
 //! organization's published SP certificate signs the person in, what is refused is refused by
 //! name in the audit and the admin's test result and in no body, a replay of the decrypted
 //! assertion is a replay, and a panic in the verification task is a refusal. Children of

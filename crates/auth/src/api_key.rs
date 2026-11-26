@@ -1,4 +1,4 @@
-//! Secrets for organization API keys and machine apps (Wave 4, item 3; commit M1).
+//! Secrets for organization API keys and machine apps.
 //!
 //! Two formats, one generator:
 //!
@@ -8,7 +8,7 @@
 //! `id` is 16 random bytes and `secret` 32 random bytes, both base64url without padding, both
 //! from the operating system's CSPRNG. The id is the lookup key and is not secret. Only the
 //! SHA-256 digest of the secret text is stored (32 raw bytes; a secret with 256 random bits needs
-//! no slow hash, design D7) and it is compared in constant time. The full value exists once, in
+//! no slow hash) and it is compared in constant time. The full value exists once, in
 //! the return of [`generate`], so the caller can show it once; nothing here logs it, and
 //! [`NewSecret`]'s `Debug` hides it.
 //!

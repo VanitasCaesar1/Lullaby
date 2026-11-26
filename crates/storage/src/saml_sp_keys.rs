@@ -1,4 +1,4 @@
-//! SAML service-provider keys in the database (enterprise SSO phase C, C1).
+//! SAML service-provider keys in the database.
 //!
 //! The store holds and returns the sealed private half as the string it was given: it never
 //! opens it. `crates/storage` cannot depend on `lullaby-core`, where the key is parsed, so
@@ -311,7 +311,7 @@ impl SamlSpKeyStore {
     }
 
     /// Insert `key` with any non-revoked status. A status the organization already has a row in
-    /// is refused by the partial unique index (`StatusTaken`). The rotation commit (C9) builds
+    /// is refused by the partial unique index (`StatusTaken`). The rotation commit builds
     /// its own transitions; this is the general insert the tests of encryption and rotation use
     /// to put a `next` or a `retired` row in place.
     pub async fn insert(

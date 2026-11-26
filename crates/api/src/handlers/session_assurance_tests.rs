@@ -1,4 +1,4 @@
-//! Session assurance (enterprise SSO design §A.2, commit A4): how a session was signed in is
+//! Session assurance: how a session was signed in is
 //! recorded on the session, copied into the codes it mints and into the session `/token`
 //! creates, so a password plus authenticator sign-in keeps `["password","totp","mfa"]`,
 //! `urn:lullaby:mfa` and its `auth_time` through the code exchange, the ID token, the `/token`

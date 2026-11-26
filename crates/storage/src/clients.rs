@@ -24,7 +24,7 @@ impl ClientStore {
     /// Create or update an OAuth client
     pub async fn upsert(&self, client: &OAuthClient) -> Result<()> {
         // `m2m_` ids belong to organizations' machine apps and `lullaby-api` is the audience of
-        // their tokens (Wave 4 item 3): no client of this table may take either.
+        // their tokens: no client of this table may take either.
         if lullaby_common::oauth::is_reserved_client_id(&client.id) {
             return Err(Error::Validation("That client id is reserved".to_string()));
         }

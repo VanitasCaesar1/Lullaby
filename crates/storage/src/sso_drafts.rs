@@ -1,4 +1,4 @@
-//! Drafts of an organization's SSO connection (enterprise SSO design, Phase B, commit B1).
+//! Drafts of an organization's SSO connection.
 //!
 //! `organizations.sso_config` is the live connection. Configure and metadata refresh write a
 //! draft here instead, and only an approval (`OrganizationStore::publish_draft_in`) copies it

@@ -1,6 +1,6 @@
-//! DB-backed tests for the first-link proof's storage (enterprise SSO design §A.11,
-//! commit A13): the pending link, the link a proof stores, the proof's method on a step-up
-//! proof, widening a bound session and the privileged-account check.
+//! DB-backed tests for the first-link proof's storage: the pending link, the link a proof stores,
+//! the proof's method on a step-up proof, widening a bound session and the privileged-account
+//! check.
 //!
 //! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
 //! whose name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.

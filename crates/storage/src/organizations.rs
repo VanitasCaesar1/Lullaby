@@ -49,8 +49,7 @@ const INVITATION_COLUMNS: &str = "id, organization_id, inviter_id, invitee_ident
      CASE WHEN status = 'pending' AND expires_at <= NOW() THEN 'expired' ELSE status END AS status, \
      created_at, updated_at, expires_at, accepted_user_id, invitee_user_id";
 
-/// The `roles.org_type` of the role template every organization uses, whatever its kind
-///.
+/// The `roles.org_type` of the role template every organization uses, whatever its kind.
 pub const ORG_TEMPLATE: &str = "organization";
 /// [`ORG_TEMPLATE`] as an SQL literal, for queries that compare `roles.org_type` with it.
 pub(crate) const ORG_TEMPLATE_SQL: &str = "'organization'";
@@ -365,7 +364,7 @@ pub(crate) fn member_role_scopes_sql() -> &'static str {
 
 /// The SQL condition behind [`OrganizationStore::is_privileged_account`], for the account in
 /// `user` (a bind parameter or a column). One definition, so the link classes of a key change
-/// (B4) and the e-mail-code refusal agree on who is privileged. A custom role that holds an
+/// and the e-mail-code refusal agree on who is privileged. A custom role that holds an
 /// administrative scope ([`crate::org_custom_roles::ADMIN_SCOPE_NAMES`]) counts like the `admin`
 /// seat: its holder has no `admin` role name, and would otherwise escape every restriction that
 /// is decided by role names.
@@ -488,7 +487,7 @@ impl OrganizationStore {
     }
 
     /// When the baseline schema was created (`_sqlx_migrations.installed_on` of version 1): the
-    /// moment a factor without an enrolment time counts as enrolled (design §A.9 rule 2). `None`
+    /// moment a factor without an enrolment time counts as enrolled. `None`
     /// when the table has no such row (a database not built by the migrator).
     pub async fn schema_installed_on(&self) -> Result<Option<chrono::DateTime<chrono::Utc>>> {
         sqlx::query_scalar("SELECT installed_on FROM _sqlx_migrations WHERE version = 1")
@@ -497,7 +496,7 @@ impl OrganizationStore {
             .map_err(|e| Error::Storage(format!("Failed to read the schema install time: {}", e)))
     }
 
-    /// Whether `user_id` is a privileged account (enterprise SSO design, Terms): the `owner_id`
+    /// Whether `user_id` is a privileged account (Terms): the `owner_id`
     /// of any organization, the holder of an Owner or Admin seat in any organization (any seat
     /// status, legacy role or template role), the holder of any global role, or an account with a
     /// console role (`users.role` other than `user`). Such an account never links by e-mail code.
@@ -527,7 +526,7 @@ impl OrganizationStore {
         let sso_config = seal_sso_config(&self.secrets, org)?;
         sqlx::query(
             // `enterprise_started_at` is set, once, by the statement that first saves an SSO
-            // configuration (design §A.9): the anchoring rules measure against it.
+            // configuration: the anchoring rules measure against it.
             "UPDATE organizations SET name=$2, slug=$3, domains=$4, sso_config=$5, \
                  settings=$6, updated_at=$7, owner_id=$8, \
                  enterprise_started_at = COALESCE(enterprise_started_at, \
@@ -573,7 +572,7 @@ impl OrganizationStore {
         Ok(())
     }
 
-    /// Write the name, slug and settings of an organization and nothing else (design Phase B, B1):
+    /// Write the name, slug and settings of an organization and nothing else:
     /// `update_organization` writes the whole row, `sso_config` included, so a stale
     /// read-modify-write through it would undo an approval made in between. A new slug is
     /// refused (`SlugLocked`) in the same statement while the organization has a live SSO
@@ -596,7 +595,7 @@ impl OrganizationStore {
     }
 
     /// [`Self::update_profile_and_settings`] on the caller's connection or transaction: the
-    /// legacy `PUT` spends a policy proof in the same transaction (B5b).
+    /// legacy `PUT` spends a policy proof in the same transaction.
     pub async fn update_profile_and_settings_in(
         &self,
         conn: &mut PgConnection,
@@ -716,7 +715,7 @@ impl OrganizationStore {
             .execute(&mut *conn)
             .await
             .map_err(ctx)?;
-        // An open key change can no longer be carried over (B4).
+        // An open key change can no longer be carried over.
         crate::sso_key_changes::close_open_in(conn, org_id, "removed").await?;
         Ok(())
     }
@@ -1513,7 +1512,7 @@ impl OrganizationStore {
     }
 
     /// The organization whose SSO an address on `domain` signs in with: the one that has verified
-    /// the domain **and** had it approved (B3b), and whether SSO is enforced on it. The claim
+    /// the domain **and** had it approved, and whether SSO is enforced on it. The claim
     /// check at `add_domain` keeps the broader [`Self::verified_domain_owner`].
     pub async fn approved_domain_owner(&self, domain: &str) -> Result<Option<ApprovedDomainOwner>> {
         let row: Option<(Uuid, bool)> = sqlx::query_as(
@@ -1613,7 +1612,7 @@ impl OrganizationStore {
     }
 
     /// Lock the organization's row on the caller's transaction and read what the policy route
-    /// changes (B5a): its settings and MFA requirement. `None` when there is no such row.
+    /// changes: its settings and MFA requirement. `None` when there is no such row.
     pub async fn lock_policy_in(
         &self,
         conn: &mut PgConnection,
@@ -1629,7 +1628,7 @@ impl OrganizationStore {
         Ok(row.map(|(settings, mfa)| (serde_json::from_value(settings).unwrap_or_default(), mfa)))
     }
 
-    /// Write the organization's sign-in policy on the caller's transaction (B5a): its settings,
+    /// Write the organization's sign-in policy on the caller's transaction: its settings,
     /// its MFA requirement, and which of its approved domains `enforce_sso` applies to
     /// (`enforced_domains`, lower case; every other approved domain is unenforced).
     pub async fn write_policy_in(
@@ -1666,7 +1665,7 @@ impl OrganizationStore {
     /// Active accounts with an address (the account's e-mail or a live e-mail credential) on any
     /// of `domains` (lower case): `(id, privileged, staff)`, where `privileged` is
     /// [`Self::is_privileged_account`] and `staff` is a platform role (a global role or a console
-    /// role). What the enforcement dialog counts (B5a).
+    /// role). What the enforcement dialog counts.
     pub async fn accounts_on_domains(&self, domains: &[String]) -> Result<Vec<(Uuid, bool, bool)>> {
         if domains.is_empty() {
             return Ok(Vec::new());
@@ -1690,8 +1689,8 @@ impl OrganizationStore {
         .map_err(|e| Error::Storage(format!("Failed to list accounts on the domains: {}", e)))
     }
 
-    /// Set whether `settings.enforce_sso` applies to an approved domain (B3c). Nothing in the API
-    /// calls it until the policy route (B5a); seeds and tests do. `false` when no approved row has
+    /// Set whether `settings.enforce_sso` applies to an approved domain. Nothing in the API
+    /// calls it until the policy route; seeds and tests do. `false` when no approved row has
     /// this id.
     pub async fn set_domain_enforced(&self, domain_id: Uuid, enforced: bool) -> Result<bool> {
         let done = sqlx::query(

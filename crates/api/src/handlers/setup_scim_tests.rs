@@ -1,4 +1,4 @@
-//! The setup portal's directory-sync step (enterprise SSO phase D, D8): `/setup/scim/*`.
+//! The setup portal's directory-sync step: `/setup/scim/*`.
 //!
 //! A link with the `scim` intent, after a fresh emailed code, makes the organization's directory
 //! (always `observing`) and tokens, reads counts and the last twenty request errors, and revokes
@@ -458,7 +458,7 @@ impl Fx {
     }
 }
 
-/// A link may mint a token only while the directory is `observing` (T-D2: a link's token only
+/// A link may mint a token only while the directory is `observing` (a link's token only
 /// watches). An owner who switched to authoritative, or paused an authoritative directory, must
 /// not find an outsider's token able to create accounts and deactivate members.
 #[tokio::test(flavor = "multi_thread")]

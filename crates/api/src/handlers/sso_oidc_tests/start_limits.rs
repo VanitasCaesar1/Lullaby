@@ -1,5 +1,5 @@
-//! The SSO rate tier and the per-organization pending cap (enterprise SSO design §A.16, commit
-//! A18), through the real router and the in-process stub IdP.
+//! The SSO rate tier and the per-organization pending cap, through the real router and the
+//! in-process stub IdP.
 //!
 //! Children of `sso_oidc_tests` for its fixture. The rate test needs a database; the cap tests
 //! also need a Redis (the pending counter is a key in the cache) and return at once without

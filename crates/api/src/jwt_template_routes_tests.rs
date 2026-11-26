@@ -1,5 +1,5 @@
-//! The JWT template console routes, Wave 4 commit T3 (`docs/src/guides/developer-guide.md`,
-//! Item 2, "Routes"): `GET|PUT|DELETE /admin/clients/:client_id/jwt-template` and
+//! The JWT template console routes (`docs/src/guides/developer-guide.md`):
+//! `GET|PUT|DELETE /admin/clients/:client_id/jwt-template` and
 //! `POST .../jwt-template/preview`.
 //!
 //! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`. The step-up guard is

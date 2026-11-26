@@ -230,7 +230,7 @@ pub async fn complete_password_change(
         .users()
         .update_and_set_password(&user, &new_hash, Some(&user.password_history), Some(now))
         .await?;
-    // The secret changed: the lockout book starts over (D5)
+    // The secret changed: the lockout book starts over
     super::login::reset_lockout(&state, user.id).await;
 
     if let Err(e) = state.storage.sessions().delete_all_for_user(user.id).await {

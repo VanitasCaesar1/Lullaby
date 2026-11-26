@@ -18,13 +18,13 @@ import { postSignInPath, safeReturnTo, signInPath, ssoRestartPath } from '@/lib/
 import { parseSsoHash, ssoErrorText } from '@/lib/ssoErrors'
 
 /**
- * `/sign-in/sso`: where an organization sign-in comes back to (enterprise SSO design §A.1). The fragment says what
+ * `/sign-in/sso`: where an organization sign-in comes back to. The fragment says what
  * happened: `#h=` a finished sign-in to pick up, `#e=` a refusal with a public code, and `#p=` (which belongs on the
  * confirm page) is passed on. The secret never leaves the fragment and the address bar: it is scrubbed as soon as
  * it is read, and it is spent on one call that the server answers once.
  *
  * Finishing: the page sends `use: "auto"` and the `flow_id` of the OAuth request this tab parked before it left for
- * the IdP (`readSsoFlow`), and the server chooses on the handoff it spends (design Phase B, B0a):
+ * the IdP (`readSsoFlow`), and the server chooses on the handoff it spends:
  * - an access token and no refresh token: this tab's own sign-in, and the app's request is completed with it;
  *   another tab's sign-in answers `409 handoff_other_tab` and never finishes this one;
  * - a refresh-token pair: a web session. A sign-in the person started here finishes at once; one that started at

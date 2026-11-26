@@ -829,7 +829,7 @@ async fn add_domain_refuses_a_domain_another_organization_verified() {
     a.cleanup(&env).await;
 }
 
-// ── The cores (phase D, D1) ─────────────────────────────────────────────────────
+// ── The cores ─────────────────────────────────────────────────────
 
 /// The `actor.type` of the one `Organization.Domain.<kind>` event of `org` that names `domain`.
 async fn domain_event_actor(env: &Env, org: &Org, kind: &str, domain: &str) -> String {

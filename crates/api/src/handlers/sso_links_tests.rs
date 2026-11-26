@@ -1,4 +1,4 @@
-//! The account's SSO links (enterprise SSO design §A.17, commit A19): the list and its bound view,
+//! The account's SSO links: the list and its bound view,
 //! the holder's removal with a proof that was anchored for that organization, and the e-mail
 //! changes that end links on the address they leave.
 //!
