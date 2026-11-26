@@ -708,20 +708,31 @@ async fn mfa_attempt_counter_is_atomic() {
         .map(|_| {
             let app = app.clone();
             let token = token.clone();
-            tokio::spawn(async move { wrong_code(&app, &token).await.status })
+            tokio::spawn(async move {
+                let res = wrong_code(&app, &token).await;
+                (res.status, res.json()["error"].as_str().map(str::to_string))
+            })
         })
         .collect();
+    // A request is either one of the five codes checked (`Invalid TOTP code`) or refused
+    // without its code being looked at: `429` when it counted past the cap while the challenge
+    // was still there, or `401 Invalid or expired MFA token` when it arrived after the sixth
+    // attempt had burned the challenge (it never reaches the counter). Both refusals are the
+    // cap at work, so they are counted together.
     let mut wrong = 0;
-    let mut burned = 0;
+    let mut refused = 0;
     for call in calls {
         match call.await.unwrap() {
-            StatusCode::UNAUTHORIZED => wrong += 1,
-            StatusCode::TOO_MANY_REQUESTS => burned += 1,
-            other => panic!("unexpected {other}"),
+            (StatusCode::UNAUTHORIZED, Some(e)) if e == "Invalid TOTP code" => wrong += 1,
+            (StatusCode::TOO_MANY_REQUESTS, _) => refused += 1,
+            (StatusCode::UNAUTHORIZED, Some(e)) if e == "Invalid or expired MFA token" => {
+                refused += 1
+            }
+            other => panic!("unexpected {other:?}"),
         }
     }
-    assert_eq!(wrong, 5, "exactly five attempts are allowed per challenge");
-    assert_eq!(burned, 7);
+    assert_eq!(wrong, 5, "exactly five codes are checked per challenge");
+    assert_eq!(refused, 7);
     state.storage.users().delete(user.id).await.unwrap();
 }
 
