@@ -375,6 +375,9 @@ async fn build_test_state(
 
     let storage = Arc::new(storage);
     let saml_keys = lullaby_core::SamlKeys::new(Arc::clone(&storage));
+    // The environment's providers only: a test that wants the saved ones calls
+    // `messaging_settings::apply` itself (the table is shared by every test).
+    let messaging = Arc::new(crate::messaging_settings::Runtime::from_config(&config));
     AppState {
         config: Arc::new(config),
         storage,
@@ -419,6 +422,7 @@ async fn build_test_state(
             crate::protection::ProtectionKey::from_bytes(TEST_PROTECTION_KEY.to_vec())
                 .expect("the test protection key is long enough"),
         ),
+        messaging,
     }
 }
 

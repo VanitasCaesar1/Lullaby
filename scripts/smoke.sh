@@ -6,10 +6,12 @@
 # secrets), then walks the paths an operator and an app depend on:
 #
 #   health and OIDC discovery + JWKS; email sign-up (codes read from the log provider); email-code
-#   sign-in; the first console Owner (`lullaby grant-owner`); the console's browser session and an
-#   admin API call (creating an OAuth client); authorization code + PKCE through /authorize the way
-#   the hosted sign-in page drives it; the code exchange, userinfo, refresh, introspection and
-#   revocation; and a client-credentials token for a machine client calling an /internal route.
+#   sign-in; the first console Owner (`lullaby grant-owner`, run from another directory); the
+#   console's browser session and an admin API call (creating an OAuth client); authorization code
+#   + PKCE through /authorize the way the hosted sign-in page drives it; the code exchange,
+#   userinfo, refresh, introspection and revocation; a client-credentials token for a machine
+#   client calling an /internal route; and, with python3, an email provider saved in the console
+#   (a signed webhook to a local receiver) that the next sign-in code goes through.
 #
 # Everything is torn down at the end (server, redis, the database), pass or fail.
 #
@@ -17,7 +19,8 @@
 #
 # The database name must start with lullaby_test_; it is dropped and created again. Needs cargo,
 # curl, jq, openssl, redis-server, and createdb/dropdb (PostgreSQL client tools). Optional:
-# SMOKE_PORT (default 3917), SMOKE_REDIS_PORT (default 6391), SMOKE_KEEP=1 to leave the work
+# python3 (the messaging section is skipped without it), SMOKE_PORT (default 3917),
+# SMOKE_REDIS_PORT (default 6391), SMOKE_HOOK_PORT (default 3919), SMOKE_KEEP=1 to leave the work
 # directory (config, keys, server log) in place, SMOKE_SKIP_BUILD=1 to use target/debug/lullaby.
 set -euo pipefail
 
@@ -30,6 +33,7 @@ esac
 admin_db="${db%/*}/postgres"
 port="${SMOKE_PORT:-3917}"
 redis_port="${SMOKE_REDIS_PORT:-6391}"
+hook_port="${SMOKE_HOOK_PORT:-3919}"
 # WebAuthn needs a domain for its relying party, so the public origin is localhost.
 base="http://localhost:${port}"
 
@@ -45,6 +49,7 @@ pass=0; fail=0
 cleanup() {
   [ -n "${server_pid:-}" ] && kill "$server_pid" 2>/dev/null && wait "$server_pid" 2>/dev/null || true
   [ -n "${redis_pid:-}" ] && kill "$redis_pid" 2>/dev/null && wait "$redis_pid" 2>/dev/null || true
+  [ -n "${hook_pid:-}" ] && kill "$hook_pid" 2>/dev/null && wait "$hook_pid" 2>/dev/null || true
   dropdb --if-exists --maintenance-db="$admin_db" "$name" 2>/dev/null || dropdb --if-exists "$db" 2>/dev/null || true
   if [ "${SMOKE_KEEP:-0}" = 1 ]; then echo "work directory kept: $work"; else rm -rf "$work"; fi
 }
@@ -164,8 +169,10 @@ run_env=(
   SMOKE_WEB_SECRET="$web_secret" SMOKE_MACHINE_SECRET="$machine_secret"
 )
 
-cd "$work"
-env "${run_env[@]}" "$bin" > "$log" 2>&1 &
+# The server runs from / and finds its configuration through LULLABY_CONFIG (and static/ beside it),
+# as in the image.
+cd /
+env "${run_env[@]}" LULLABY_CONFIG="$work/config.toml" "$bin" > "$log" 2>&1 &
 server_pid=$!
 for _ in $(seq 1 120); do
   curl -fsS "$base/health" > /dev/null 2>&1 && break
@@ -218,8 +225,12 @@ user_id="$(jq -r '.user_id // empty' <<< "$signin")"
 if [ -n "$access" ] && [ -n "$refresh" ]; then ok "POST /email/otp/verify signs in"; else bad "POST /email/otp/verify" "$signin"; fi
 
 echo "== first console Owner: lullaby grant-owner"
-grant="$(env "${run_env[@]}" "$bin" grant-owner "$email" 2>/dev/null | tail -1 || true)"
-case "$grant" in *"now an Owner"*) ok "grant-owner: $grant" ;; *) bad "grant-owner" "$grant" ;; esac
+# From / with no configuration named: the error says where it looked.
+lost="$(cd / && env "${run_env[@]}" "$bin" grant-owner "$email" 2>&1 | tail -1 || true)"
+case "$lost" in *"no configuration file found"*"LULLABY_CONFIG"*) ok "grant-owner without a config names the paths it tried" ;;
+  *) bad "grant-owner without a config" "$lost" ;; esac
+grant="$(cd / && env "${run_env[@]}" LULLABY_CONFIG="$work/config.toml" "$bin" grant-owner "$email" 2>/dev/null | tail -1 || true)"
+case "$grant" in *"now an Owner"*) ok "grant-owner from / with LULLABY_CONFIG: $grant" ;; *) bad "grant-owner" "$grant" ;; esac
 
 echo "== console session and an admin API call"
 bearer_admin="$(curl -sS -o /dev/null -w '%{http_code}' "$base/clients" -H "authorization: Bearer $access")"
@@ -341,6 +352,80 @@ check "a route needing another scope is refused (401/403)" test "$denied" = 401 
 wrong="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$base/token" --data-urlencode grant_type=client_credentials \
   --data-urlencode client_id=smoke-machine --data-urlencode client_secret=wrong)"
 check "a wrong client secret is refused (401)" test "$wrong" = 401
+
+echo "== email provider saved in the console (a signed webhook to a local receiver)"
+if command -v python3 > /dev/null; then
+  hooks="$work/hooks.jsonl"; : > "$hooks"
+  cat > "$work/receiver.py" <<'PY'
+import http.server, sys
+class Receiver(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers.get("content-length", 0)))
+        with open(sys.argv[2], "ab") as out:
+            out.write(body + b"\n")
+        self.send_response(204)
+        self.end_headers()
+    def log_message(self, *args):
+        pass
+http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), Receiver).serve_forever()
+PY
+  python3 -I "$work/receiver.py" "$hook_port" "$hooks" > "$work/receiver.log" 2>&1 &
+  hook_pid=$!
+  for _ in $(seq 1 40); do
+    [ "$(curl -sS -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:${hook_port}/ready" 2>/dev/null)" = 204 ] && break
+    sleep 0.25
+  done
+  # The first 6-digit code a mail of this `kind` carried after line <from> of the receiver's file.
+  hook_mark() { wc -l < "$hooks" | tr -d ' '; }
+  hook_code() { # hook_code <kind> <from>
+    local kind="$1" from="$2" i c
+    for i in $(seq 1 40); do
+      c="$(tail -n +"$((from + 1))" "$hooks" | jq -r --arg k "$kind" 'select(.kind == $k) | .text' 2>/dev/null \
+        | grep -oE '[0-9]{6}' | head -1 || true)"
+      if [ -n "$c" ]; then echo "$c"; return 0; fi
+      sleep 0.25
+    done
+    return 1
+  }
+  # A step-up proof for the console's messaging writes: a code to the Owner's inbox.
+  step_up_proof() { # step_up_proof <code source: log|hook>
+    local m h req code proof
+    m="$(mark)"; h="$(hook_mark)"
+    req="$(curl -sS -X POST "$base/account/step-up/otp" -H "authorization: Bearer $access" -H 'content-type: application/json' -d '{}')"
+    if [ "$1" = log ]; then code="$(code_since "$m" || true)"; else code="$(hook_code email_code "$h" || true)"; fi
+    proof="$(curl -sS -X POST "$base/account/step-up" -H "authorization: Bearer $access" -H 'content-type: application/json' \
+      -d "$(jq -n --arg r "$(jq -r '.request_id // empty' <<< "$req")" --arg c "$code" '{purpose: "console_messaging_change", method: "otp", request_id: $r, otp: $c}')")"
+    jq -r '.proof_token // empty' <<< "$proof"
+  }
+  console() { curl -sS -H "origin: $base" -H "cookie: $cookie" "$@"; }
+
+  before="$(console "$base/admin/messaging")"
+  check "GET /admin/messaging: email runs from the environment (log)" jqt '.email.source == "environment" and .email.provider == "log"' <<< "$before"
+  hook_secret="$(rand 32)"
+  proof="$(step_up_proof log)"
+  if [ -n "$proof" ]; then ok "step-up proof for console_messaging_change"; else bad "step-up proof"; fi
+  saved="$(console -X PUT "$base/admin/messaging/email" -H "x-lullaby-step-up: $proof" -H 'content-type: application/json' \
+    -d "$(jq -n --arg u "http://127.0.0.1:${hook_port}/mail" --arg s "$hook_secret" \
+      '{provider: "webhook", settings: {from_email: "no-reply@example.invalid", webhook_url: $u}, secrets: {webhook_secret: $s}}')")"
+  check "PUT /admin/messaging/email saves a webhook provider" jqt '.source == "database" and .provider == "webhook"' <<< "$saved"
+  check "the signing secret never comes back" test "$(grep -c "$hook_secret" <<< "$saved$(console "$base/admin/messaging")" || true)" = 0
+  h="$(hook_mark)"
+  curl -sS -o /dev/null -X POST "$base/email/otp/send" -H 'content-type: application/json' \
+    -d "$(jq -n --arg e "$email" '{email: $e}')"
+  hook_c="$(hook_code email_code "$h" || true)"
+  if [ -n "$hook_c" ]; then ok "the next sign-in code arrives at the webhook, without a restart"; else bad "sign-in code at the webhook"; fi
+  via_hook="$(curl -sS -X POST "$base/email/otp/verify" -H 'content-type: application/json' \
+    -d "$(jq -n --arg e "$email" --arg c "$hook_c" '{email: $e, code: $c}')")"
+  check "that code signs in" jqt '.access_token' <<< "$via_hook"
+  tested="$(console -X POST "$base/admin/messaging/email/test" -H 'content-type: application/json' -d '{"to":"admin@example.com"}')"
+  check "POST /admin/messaging/email/test goes through the webhook" jqt '.ok == true and .provider == "webhook"' <<< "$tested"
+  check "the receiver got the test mail" jqt -s 'map(select(.kind == "test")) | length == 1' "$hooks"
+  proof="$(step_up_proof hook)"
+  reset="$(console -X DELETE "$base/admin/messaging/email" -H "x-lullaby-step-up: $proof")"
+  check "DELETE /admin/messaging/email falls back to the environment" jqt '.source == "environment" and .provider == "log"' <<< "$reset"
+else
+  note "python3 not found: the messaging section is skipped"
+fi
 
 echo
 echo "smoke: $pass passed, $fail failed"

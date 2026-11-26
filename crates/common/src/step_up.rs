@@ -200,6 +200,7 @@ pub fn valid_step_up_purpose(value: &str) -> bool {
             | "console_erasure_cancel"
             | "console_metadata_change"
             | "console_user_minor_change"
+            | "console_messaging_change"
     )
 }
 

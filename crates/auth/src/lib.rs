@@ -1,6 +1,7 @@
 pub mod api_key;
 pub mod breach;
 pub mod captcha;
+pub mod delivery;
 pub mod domain_verification;
 pub mod email;
 pub mod email_otp;
@@ -33,6 +34,7 @@ pub mod webhook;
 
 pub use breach::{BreachChecker, BreachError, BreachResult};
 pub use captcha::{CaptchaError, TurnstileVerifier};
+pub use delivery::DeliveryObserver;
 pub use domain_verification::{DomainProbe, HickoryProbe, ProbeError};
 pub use email::EmailService;
 pub use email_otp::{

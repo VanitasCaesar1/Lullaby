@@ -34,6 +34,9 @@ pub const STORE_SAML_SP_KEY: &str = "saml_sp_keys.private_sealed";
 /// The sealed API key, HEC token or HMAC key of a log stream. Walked like
 /// `webhooks.secret`, paged by id.
 pub const STORE_LOG_STREAM: &str = "log_streams.secret";
+/// The sealed secrets of an email or SMS provider saved in the console. Walked like
+/// `log_streams.secret`.
+pub const STORE_MESSAGING: &str = "messaging_providers.secrets";
 
 /// Associated data of `users.totp_secret`.
 pub fn aad_totp_secret(user_id: Uuid) -> String {
@@ -226,6 +229,8 @@ impl SecretsStore {
             self.count_text(STORE_LOG_STREAM, "log_streams", "secret", &prefix)
                 .await?,
             self.count_saml_sp_keys(&prefix).await?,
+            self.count_text(STORE_MESSAGING, "messaging_providers", "secrets", &prefix)
+                .await?,
         ];
         let key_versions: Vec<KeyVersion> = sqlx::query_as(
             "SELECT kid, activated_at, retired_at FROM secret_key_versions \
@@ -435,6 +440,7 @@ impl SecretsStore {
             self.rotate_signing_keys().await?,
             self.rotate_log_streams().await?,
             self.rotate_saml_sp_keys().await?,
+            self.rotate_messaging().await?,
         ];
         tracing::info!(
             active_kid = %active,
@@ -693,6 +699,44 @@ impl SecretsStore {
                 return Ok(counts);
             }
         }
+    }
+
+    /// `messaging_providers.secrets`: a handful of rows, read at once.
+    async fn rotate_messaging(&self) -> Result<RotateCounts> {
+        let prefix = self.active_prefix();
+        let mut counts = RotateCounts {
+            store: STORE_MESSAGING,
+            ..Default::default()
+        };
+        let rows: Vec<(String, String, String)> = sqlx::query_as(
+            "SELECT channel, slot, secrets FROM messaging_providers \
+             WHERE secrets <> '' AND NOT starts_with(secrets, $1)",
+        )
+        .bind(&prefix)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(db_err("read messaging secrets"))?;
+        for (channel, slot, old) in &rows {
+            let aad = crate::messaging::aad_messaging_secrets(channel, slot);
+            match self.secrets.rotate(old, &aad) {
+                Ok(new) => {
+                    let done = sqlx::query(
+                        "UPDATE messaging_providers SET secrets = $4 \
+                         WHERE channel = $1 AND slot = $2 AND secrets = $3",
+                    )
+                    .bind(channel)
+                    .bind(slot)
+                    .bind(old)
+                    .bind(&new)
+                    .execute(&self.pool)
+                    .await
+                    .map_err(db_err("rotate messaging secrets"))?;
+                    counts.tally(done.rows_affected());
+                }
+                Err(_) => counts.failed += 1,
+            }
+        }
+        Ok(counts)
     }
 
     /// `signing_keys.private_sealed`, paged by `kid`. Unlike the other columns this walk re-seals

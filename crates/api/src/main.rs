@@ -20,6 +20,9 @@ mod log_stream_worker;
 mod log_stream_worker_tests;
 #[cfg(test)]
 mod log_streams_routes_tests;
+#[cfg(test)]
+mod messaging_routes_tests;
+mod messaging_settings;
 mod middleware;
 mod openapi;
 #[cfg(all(test, feature = "openfga"))]
@@ -114,6 +117,9 @@ pub struct AppState {
     /// Keys the HMAC of every address, device and identifier the protection counters hold
     /// (`PROTECTION_KEY`; random per process on a run without it).
     pub protection_key: Arc<protection::ProtectionKey>,
+    /// Which email and SMS provider each channel runs on, and where it comes from
+    /// (`messaging_settings`).
+    pub messaging: Arc<messaging_settings::Runtime>,
 }
 
 impl AppState {
@@ -178,6 +184,17 @@ impl AppState {
 
 // Backwards compatibility alias
 impl AppState {
+    /// What `messaging_settings::apply` works on.
+    pub fn messaging_targets(&self) -> messaging_settings::Targets<'_> {
+        messaging_settings::Targets {
+            config: &self.config,
+            storage: &self.storage,
+            email: &self.email_service,
+            sms: &self.sms_service,
+            runtime: &self.messaging,
+        }
+    }
+
     pub fn jwt(&self) -> &JwtService {
         &self.jwt_service
     }
@@ -466,10 +483,13 @@ async fn main() -> anyhow::Result<()> {
     );
 
     // Initialize Email service (the configured provider)
-    let email_service = Arc::new(EmailService::new(
-        config.email.clone(),
-        &config.branding.product_name,
-    ));
+    // Every delivery's outcome goes to the console's status line.
+    let delivery_observer: Arc<dyn lullaby_core::DeliveryObserver> =
+        Arc::new(messaging_settings::DbObserver::new(storage.messaging()));
+    let email_service = Arc::new(
+        EmailService::new(config.email.clone(), &config.branding.product_name)
+            .with_observer(Arc::clone(&delivery_observer)),
+    );
     if let Some(reason) = email_service.setup_error() {
         anyhow::bail!("email provider cannot be set up: {reason}");
     }
@@ -508,7 +528,8 @@ async fn main() -> anyhow::Result<()> {
 
     // Initialize SMS service (the configured provider) — OTP state stored in Redis
     let sms_service = SmsService::new(config.sms.clone(), &config.branding.product_name)
-        .with_cache(Arc::clone(&cache_arc));
+        .with_cache(Arc::clone(&cache_arc))
+        .with_observer(delivery_observer);
     if sms_service.is_enabled() {
         sms_service.warmup().await;
         tracing::info!(
@@ -605,6 +626,7 @@ async fn main() -> anyhow::Result<()> {
     )?;
     let storage = Arc::new(storage);
     let saml_keys = lullaby_core::SamlKeys::new(Arc::clone(&storage));
+    let messaging = Arc::new(messaging_settings::Runtime::from_config(&config));
     let state = AppState {
         config: Arc::new(config),
         storage,
@@ -642,7 +664,23 @@ async fn main() -> anyhow::Result<()> {
         openfga: openfga.clone(),
         domain_probe: Arc::new(lullaby_core::HickoryProbe::from_system()),
         protection_key: Arc::new(protection_key),
+        messaging,
     };
+    // Email and SMS providers saved in the console win over the environment's (each channel
+    // falls back to the environment while none is saved, or when the saved one cannot be used).
+    messaging_settings::apply(&state.messaging_targets()).await?;
+    for channel in [
+        lullaby_common::messaging::Channel::Email,
+        lullaby_common::messaging::Channel::Sms,
+    ] {
+        let now = state.messaging.channel(channel);
+        tracing::info!(
+            channel = channel.as_str(),
+            provider = now.provider.unwrap_or("none"),
+            source = ?now.source,
+            "Messaging provider"
+        );
+    }
     ratelimit::spawn_fallback_cleanup(
         Arc::clone(&state.public_rate_limiter),
         Arc::clone(&state.admin_rate_limiter),
@@ -826,8 +864,11 @@ async fn main() -> anyhow::Result<()> {
     let saml_key_tasks = state.saml_keys.spawn_refresh(
         database_url.clone(),
         lullaby_core::key_ring::RefreshConfig::default(),
-        webhook_shutdown_rx,
+        webhook_shutdown_rx.clone(),
     );
+    // Messaging providers: every 10 seconds, reload when one was saved or removed on any
+    // instance.
+    let messaging_refresh = messaging_settings::spawn_refresh(state.clone(), webhook_shutdown_rx);
 
     // Signing-key promotion: every minute, activate a rotation whose 30-minute wait
     // is over, retire the old signer for the longest token life plus 15 minutes, and expire what
@@ -881,6 +922,7 @@ async fn main() -> anyhow::Result<()> {
         .chain(saml_key_tasks)
         .chain(key_promotion)
         .chain(Some(log_streams))
+        .chain(Some(messaging_refresh))
     {
         let _ = tokio::time::timeout(std::time::Duration::from_secs(5), task).await;
     }

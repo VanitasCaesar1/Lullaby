@@ -14,6 +14,7 @@ pub mod factor;
 pub mod group;
 pub mod jwt_template;
 pub mod lockout;
+pub mod messaging;
 pub mod oauth;
 pub mod oidc;
 pub mod openfga;

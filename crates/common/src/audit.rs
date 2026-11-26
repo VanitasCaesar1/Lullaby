@@ -620,6 +620,18 @@ pub mod key {
     /// The stream's position was older than the audit log is kept: it skipped forward
     /// (`metadata.from`, `metadata.to`, both timestamps).
     pub const LOG_STREAM_EVENTS_LOST: &str = "LogStream.EventsLost";
+    // Email and SMS providers saved in the console. Target `messaging_provider:<channel>`;
+    // `metadata` names fields and secrets, never a value, an address or a number. Audit only:
+    // none fires a hook.
+    /// A channel's provider was saved (`metadata.channel`, `provider`, `changed` field names,
+    /// `secrets_changed` secret names).
+    pub const MESSAGING_PROVIDER_SAVED: &str = "Messaging.Provider.Saved";
+    /// A channel's saved provider was removed; the environment's is used (`metadata.channel`,
+    /// `provider`).
+    pub const MESSAGING_PROVIDER_REMOVED: &str = "Messaging.Provider.Removed";
+    /// An administrator sent a test message (`metadata.channel`, `provider`, `ok`,
+    /// `error_class`); never the address or number.
+    pub const MESSAGING_TEST_SENT: &str = "Messaging.Test.Sent";
     // Machine apps and the developer scope registry. Targets `machine_app:<client_id>`
     // and `developer_scope:<name>`, organization set for apps; `metadata` never holds a secret or
     // its digest. Audit only: none fires a hook. Organization API keys use the existing
@@ -852,6 +864,9 @@ pub mod key {
         LOG_STREAM_FAILING,
         LOG_STREAM_RECOVERED,
         LOG_STREAM_EVENTS_LOST,
+        MESSAGING_PROVIDER_SAVED,
+        MESSAGING_PROVIDER_REMOVED,
+        MESSAGING_TEST_SENT,
     ];
 
     /// Every key above, for docs, tests and filter validation.
@@ -979,6 +994,8 @@ pub mod key {
         LOG_STREAM_CREATED,
         LOG_STREAM_UPDATED,
         LOG_STREAM_DELETED,
+        MESSAGING_PROVIDER_SAVED,
+        MESSAGING_PROVIDER_REMOVED,
         CONSENT_NOTICE_PUBLISHED,
     ];
 

@@ -50,6 +50,11 @@ Nothing in the code or the seeded data is tied to one company, country or provid
 
 - **Languages.** The hosted pages and the messages are English only; add a translation layer and per-user locale.
 - **Phone invitations.** An invitation to a phone-only account sends nothing yet.
+- **Message templates and routing.** Every message goes through its channel's one provider (set in the console or the
+  environment) with the built-in wording. Next: per-kind subject and body overrides (keyed by `EmailTemplate::kind`)
+  as part of branding, per-kind routing to another provider (the `messaging_providers.slot` column), a way to turn a
+  channel off from the console, and the guarded resolver for a provider's webhook (today a private IP literal is
+  refused on production, but a host name that resolves to one is not).
 - **Operator onboarding.** A first-run page in the console (instead of `lullaby grant-owner`) would make the first Owner
   discoverable; keep the command for recovery.
 - **Admin API for automation.** The console API is a cookie-session API for the console. Operators who script their

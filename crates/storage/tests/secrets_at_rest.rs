@@ -18,7 +18,8 @@ use support::test_url;
 use lullaby_common::config::DatabaseConfig;
 use lullaby_common::{OidcClaimMapping, OidcConfig, Organization, SecretBox, SsoConfig, User};
 use lullaby_storage::secrets::{
-    aad_log_stream_secret, aad_signing_key, STORE_LOG_STREAM, STORE_SAML_SP_KEY, STORE_SIGNING_KEY,
+    aad_log_stream_secret, aad_signing_key, STORE_LOG_STREAM, STORE_MESSAGING, STORE_SAML_SP_KEY,
+    STORE_SIGNING_KEY,
 };
 use lullaby_storage::webhooks::NewWebhook;
 use lullaby_storage::SaveOutcome;
@@ -35,7 +36,13 @@ const T2: &str = "t2:ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=";
 /// Whether a status entry is one of the five columns the main status and rotation test plants
 /// rows in (the others have their own tests below).
 fn own_test_store(store: &str) -> bool {
-    ![STORE_SIGNING_KEY, STORE_LOG_STREAM, STORE_SAML_SP_KEY].contains(&store)
+    ![
+        STORE_SIGNING_KEY,
+        STORE_LOG_STREAM,
+        STORE_SAML_SP_KEY,
+        STORE_MESSAGING,
+    ]
+    .contains(&store)
 }
 
 static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -432,9 +439,9 @@ async fn rotation_moves_every_row_to_the_active_key_and_status_reports_no_stragg
     assert!(before.enabled);
     assert_eq!(before.active_kid.as_deref(), Some("t2"));
     assert_eq!(before.kids, ["t2", "t1"]);
-    assert_eq!(before.stores.len(), 8);
-    // The five columns above have rows on both counts; `signing_keys`, `log_streams` and
-    // `saml_sp_keys` are covered by their own tests.
+    assert_eq!(before.stores.len(), 9);
+    // The five columns above have rows on both counts; `signing_keys`, `log_streams`,
+    // `saml_sp_keys` and `messaging_providers` are covered by their own tests.
     for s in before.stores.iter().filter(|s| own_test_store(s.store)) {
         assert!(s.other_kid >= 1, "{s:?}");
         assert!(s.plaintext >= 1, "{s:?}");
@@ -1066,4 +1073,174 @@ async fn rotate_all_reseals_log_streams() {
     let back = storage(&url, &format!("{T1},{T2}")).await;
     back.secrets().rotate_all().await.unwrap();
     wipe_log_streams(&pool).await;
+}
+
+/// A provider saved in the console: its secrets are one blob sealed for its channel and slot,
+/// opened on read, counted by the status, moved onto the active key by a rotation, and the
+/// fingerprint moves on every write. Uses a slot of its own, never `default`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn messaging_secrets_are_sealed_counted_and_rotated() {
+    use lullaby_common::messaging::{Channel, DeliveryFailure, FailureClass, Secrets};
+    use lullaby_storage::messaging::{aad_messaging_secrets, SaveProvider};
+
+    let Some(url) = test_url() else {
+        return;
+    };
+    let _guard = LOCK.lock().await;
+    let pool = pool(&url).await;
+    let t1 = storage(&url, T1).await;
+    let owner = new_user("JBSWY3DPEHPK3PXP", &[]);
+    t1.users().create(&owner).await.unwrap();
+    let slot = format!("t-{}", &Uuid::new_v4().simple().to_string()[..8]);
+    let mut secrets = Secrets::new();
+    secrets.insert("api_key".into(), "re_test_0123456789abcd".into());
+
+    let (v0, n0) = t1.messaging().fingerprint().await.unwrap();
+    let saved = t1
+        .messaging()
+        .save(&SaveProvider {
+            channel: Channel::Email,
+            slot: &slot,
+            provider: "resend",
+            settings: serde_json::json!({"from_email": "id@example.com"}),
+            secrets: &secrets,
+            secret_hints: serde_json::json!({"api_key": {"last4": "abcd"}}),
+            updated_by: owner.id,
+        })
+        .await
+        .unwrap();
+    assert_eq!(saved.secrets, secrets);
+    assert!(
+        !format!("{saved:?}").contains("re_test"),
+        "Debug hides secrets"
+    );
+    let (v1, n1) = t1.messaging().fingerprint().await.unwrap();
+    assert!(v1 > v0 && n1 == n0 + 1);
+
+    // Sealed at rest under t1, bound to this row.
+    let raw = t1
+        .messaging()
+        .raw_secrets(Channel::Email, &slot)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(raw.starts_with("v1.t1."), "{raw}");
+    assert!(!raw.contains("re_test"));
+    let other_row = aad_messaging_secrets("sms", &slot);
+    assert!(SecretBox::parse(T1)
+        .unwrap()
+        .decrypt(&raw, &other_row)
+        .is_err());
+    let got = t1
+        .messaging()
+        .get(Channel::Email, &slot)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        got.secrets.get("api_key").map(String::as_str),
+        Some("re_test_0123456789abcd")
+    );
+    assert_eq!(got.provider, "resend");
+
+    // Counted, then moved onto t2 by a rotation, and still readable.
+    let both = storage(&url, &format!("{T2},{T1}")).await;
+    let counts = both
+        .secrets()
+        .status()
+        .await
+        .unwrap()
+        .stores
+        .into_iter()
+        .find(|s| s.store == STORE_MESSAGING)
+        .unwrap();
+    assert!(counts.total >= 1 && counts.other_kid >= 1, "{counts:?}");
+    let report = both.secrets().rotate_all().await.unwrap();
+    let rotated = report
+        .stores
+        .iter()
+        .find(|s| s.store == STORE_MESSAGING)
+        .unwrap();
+    assert!(rotated.rotated >= 1, "{rotated:?}");
+    let raw = both
+        .messaging()
+        .raw_secrets(Channel::Email, &slot)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(raw.starts_with("v1.t2."), "{raw}");
+    assert_eq!(
+        both.messaging()
+            .get(Channel::Email, &slot)
+            .await
+            .unwrap()
+            .unwrap()
+            .secrets,
+        secrets
+    );
+
+    // A replace takes a new version; a delete moves the fingerprint too.
+    let again = both
+        .messaging()
+        .save(&SaveProvider {
+            channel: Channel::Email,
+            slot: &slot,
+            provider: "log",
+            settings: serde_json::json!({}),
+            secrets: &Secrets::new(),
+            secret_hints: serde_json::json!({}),
+            updated_by: owner.id,
+        })
+        .await
+        .unwrap();
+    assert!(again.version > saved.version);
+    assert!(again.secrets.is_empty());
+    assert!(both
+        .messaging()
+        .delete(Channel::Email, &slot)
+        .await
+        .unwrap());
+    assert!(!both
+        .messaging()
+        .delete(Channel::Email, &slot)
+        .await
+        .unwrap());
+    assert_eq!(both.messaging().fingerprint().await.unwrap().1, n0);
+
+    // Back under t1, which every other test binary uses.
+    storage(&url, &format!("{T1},{T2}"))
+        .await
+        .secrets()
+        .rotate_all()
+        .await
+        .unwrap();
+
+    // The delivery status keeps the class and the reason of the last failure and the time of
+    // the last success.
+    let failure = DeliveryFailure::new(
+        FailureClass::Rejected,
+        "Resend returned 403 (validation_error)",
+    );
+    t1.messaging()
+        .record_delivery(Channel::Sms, "webhook", Err(&failure))
+        .await
+        .unwrap();
+    t1.messaging()
+        .record_delivery(Channel::Sms, "webhook", Ok(()))
+        .await
+        .unwrap();
+    let status = t1
+        .messaging()
+        .delivery_status(Channel::Sms)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(status.provider, "webhook");
+    assert_eq!(status.last_error_class.as_deref(), Some("rejected"));
+    assert_eq!(status.last_error.as_deref(), Some(failure.detail.as_str()));
+    assert!(status.last_success_at.is_some() && status.last_failure_at.is_some());
+    sqlx::query("DELETE FROM messaging_delivery_status WHERE channel = 'sms'")
+        .execute(&pool)
+        .await
+        .unwrap();
 }

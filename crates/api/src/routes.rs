@@ -1061,6 +1061,23 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             handlers::log_streams::test_log_stream,
             step_up(&state, ConsolePurpose::LogStreamChange),
         )
+        // Email and SMS providers: reading and test sends need Admin; saving or removing a
+        // provider needs a step-up proof (whoever sets it receives every sign-in code).
+        .get("/admin/messaging", handlers::messaging_admin::get_messaging)
+        .put_with(
+            "/admin/messaging/:channel",
+            handlers::messaging_admin::save_messaging,
+            step_up(&state, ConsolePurpose::MessagingChange),
+        )
+        .delete_with(
+            "/admin/messaging/:channel",
+            handlers::messaging_admin::reset_messaging,
+            step_up(&state, ConsolePurpose::MessagingChange),
+        )
+        .post(
+            "/admin/messaging/:channel/test",
+            handlers::messaging_admin::test_messaging,
+        )
         // Secrets at rest: key status and rotation
         .get(
             "/admin/secrets/status",

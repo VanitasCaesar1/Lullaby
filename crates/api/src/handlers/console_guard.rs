@@ -277,6 +277,10 @@ pub const CONSOLE_ROUTE_ROLES: &[(&str, &str, ConsoleRole)] = &[
     ("GET", "/admin/impersonation-logs", ConsoleRole::Admin),
     ("GET", "/admin/ldap/config", ConsoleRole::Admin),
     ("POST", "/admin/ldap/test", ConsoleRole::Admin),
+    ("GET", "/admin/messaging", ConsoleRole::Admin),
+    ("PUT", "/admin/messaging/:channel", ConsoleRole::Admin),
+    ("DELETE", "/admin/messaging/:channel", ConsoleRole::Admin),
+    ("POST", "/admin/messaging/:channel/test", ConsoleRole::Admin),
     ("GET", "/admin/ldap/status", ConsoleRole::Admin),
     (
         "POST",
@@ -478,11 +482,14 @@ pub enum ConsolePurpose {
     MetadataChange,
     /// Setting or clearing the minor flag (`PUT /admin/users/:id/minor`).
     UserMinorChange,
+    /// Saving or removing the email or SMS provider (`PUT`/`DELETE /admin/messaging/:channel`):
+    /// whoever sets it receives every sign-in code and link.
+    MessagingChange,
 }
 
 impl ConsolePurpose {
     #[cfg(test)]
-    pub const ALL: [ConsolePurpose; 36] = [
+    pub const ALL: [ConsolePurpose; 37] = [
         ConsolePurpose::UserDelete,
         ConsolePurpose::UserBan,
         ConsolePurpose::OrgDelete,
@@ -519,6 +526,7 @@ impl ConsolePurpose {
         ConsolePurpose::ErasureCancel,
         ConsolePurpose::MetadataChange,
         ConsolePurpose::UserMinorChange,
+        ConsolePurpose::MessagingChange,
     ];
 
     /// The purpose string the proof is minted and spent under.
@@ -560,6 +568,7 @@ impl ConsolePurpose {
             ConsolePurpose::ErasureCancel => "console_erasure_cancel",
             ConsolePurpose::MetadataChange => "console_metadata_change",
             ConsolePurpose::UserMinorChange => "console_user_minor_change",
+            ConsolePurpose::MessagingChange => "console_messaging_change",
         }
     }
 }

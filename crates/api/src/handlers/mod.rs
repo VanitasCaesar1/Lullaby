@@ -66,6 +66,7 @@ pub mod login;
 pub mod logout;
 pub mod magic_link;
 pub(crate) mod managed_account;
+pub mod messaging_admin;
 pub mod metrics;
 pub mod mfa_policy;
 #[cfg(test)]

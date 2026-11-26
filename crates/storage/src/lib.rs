@@ -22,6 +22,7 @@ pub mod lockout;
 pub mod log_streams;
 pub mod machine_apps;
 pub mod merges;
+pub mod messaging;
 pub mod one_time_tokens;
 pub mod org_api_keys;
 pub mod org_custom_roles;
@@ -426,6 +427,11 @@ impl Storage {
     }
     pub fn log_streams(&self) -> log_streams::LogStreamStore {
         log_streams::LogStreamStore::new(self.pool.clone(), Arc::clone(&self.secrets))
+    }
+
+    /// The email and SMS providers saved in the console, and the last delivery outcomes.
+    pub fn messaging(&self) -> messaging::MessagingStore {
+        messaging::MessagingStore::new(self.pool.clone(), Arc::clone(&self.secrets))
     }
     pub fn webhooks(&self) -> WebhookStore {
         WebhookStore::new(self.pool.clone(), Arc::clone(&self.secrets))

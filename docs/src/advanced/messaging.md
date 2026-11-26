@@ -1,9 +1,101 @@
 # SMS and Email Delivery
 
 Lullaby sends two kinds of messages: SMS codes (phone sign-in, phone verification, account
-recovery, account deletion) and email (codes, links, notices). Both go through a provider you
-choose in configuration. Nothing is sent until you choose one, and no provider, country or sender
-is built in.
+recovery, account deletion) and email (codes, links, notices). Each channel goes through one
+provider. Nothing is sent until you choose one, and no provider, country or sender is built in.
+
+There are two places to choose it:
+
+- **The console** (**Email and SMS**, `/dashboard/messaging`): pick the provider, fill in its
+  fields, paste its key, send a test. A provider saved there wins for its channel and takes effect
+  without a restart. This is the usual way.
+- **`config.toml` and the environment** (`[email]`, `[sms]`, the variables below): the bootstrap
+  default. A fresh deployment sends from them, and a channel with nothing saved in the console keeps
+  using them. Removing the console's provider (**Use the environment instead**) falls back to them.
+
+## Set the provider in the console
+
+**Email and SMS** shows, for each channel, the provider in use and where it comes from (*Set in the
+console*, *From the environment* or *Off*), its sender and destination, whether each key is set (a
+key's or token's last four characters, never a password), and how the last delivery went: when the
+last one succeeded, when the last one failed and why (`Resend returned 403 (validation_error)`,
+`SMTP send failed (550)`, `timed out`; never an address, a code or a message). Below it is the list
+of every message Lullaby sends.
+
+- **Who.** Reading and test sends need the console Admin role. Saving or removing a provider also
+  needs a step-up proof (`console_messaging_change`): whoever sets the provider receives every
+  sign-in code and link.
+- **Secrets** (API keys, passwords, auth tokens, webhook signing secrets) are typed once, sealed
+  with `SECRETS_MASTER_KEYS` (one blob per provider, bound to its channel) and never returned by the
+  API. To change one, type the new value. A secret left empty keeps the saved one only while the
+  provider and where it sends stay the same (the SMTP host, port and user; the webhook URL; the
+  Twilio account; the Message Central customer): a saved key is never sent to an address it was not
+  given for. `POST /admin/secrets/rotate` re-seals these with the rest (`messaging_providers.secrets`).
+- **Checks.** The same as at boot, plus: a webhook URL has no query or fragment (the signing secret
+  authenticates each request) and, on a production deployment, is `https://` and not `localhost` or a
+  private or reserved IP address; the `log` providers are
+  refused on a production deployment; Twilio SIDs, E.164 numbers and SMTP ports are checked.
+- **Test send.** **Send test** sends one fixed message, with no code or link, to an address or E.164
+  number you type, through the provider in use (Message Central sends one of its own codes, never
+  checked). Five an hour per administrator. The answer says whether the provider took it.
+- **Several instances.** The instance that saved applies the change at once; every other instance
+  checks every 10 seconds and reloads when a provider was saved or removed.
+- **When a saved provider cannot be used** (its secrets no longer open because a master key was
+  removed too early, or it no longer passes the checks), the channel runs from the environment and
+  the page says why. Save it again to fix it.
+- **Resend:** the sender address's domain must be verified in Resend, or Resend refuses the mail.
+- **Audit:** `Messaging.Provider.Saved` (channel, provider, the names of the changed fields and
+  secrets), `Messaging.Provider.Removed`, `Messaging.Test.Sent` (channel, provider, outcome). None
+  carries a value, an address or a number.
+
+The API behind the page (console session, Admin role):
+
+| Route | What it does |
+|---|---|
+| `GET /admin/messaging` | Both channels: source, provider, saved fields, secret hints, the environment's provider, last delivery, the providers allowed here, every message kind |
+| `PUT /admin/messaging/:channel` | `{provider, settings, secrets?}`; step-up `console_messaging_change` |
+| `DELETE /admin/messaging/:channel` | Forget the saved provider; the channel runs from the environment. Step-up |
+| `POST /admin/messaging/:channel/test` | `{to}`; `{ok, provider, error_class?, error?}` |
+
+`:channel` is `email` or `sms`. `settings` takes the provider's fields: `from_email`, `from_name`,
+`smtp_host`, `smtp_port`, `smtp_security`, `smtp_username`, `webhook_url` for email;
+`twilio_account_sid`, `twilio_from` or `twilio_messaging_service_sid`, `webhook_url`,
+`message_central_customer_id`, `message_central_country` for SMS. `secrets` takes `api_key`
+(Resend), `smtp_password`, `webhook_secret`, `twilio_auth_token`, `message_central_password`. A
+saved SMS provider turns phone codes on. The code length, lifetime and SMS text stay in `[sms]`.
+
+## Messages Lullaby sends
+
+Every message goes through its channel's provider. A mail webhook receives the message's `kind`.
+
+| Kind | Channel | When |
+|---|---|---|
+| `email_code` (Email code) | Email | A one-time code to sign in, sign up, confirm a sensitive change, recover an account or merge two accounts. |
+| `magic_link` (Sign-in link) | Email | A one-time link that signs in, or creates the account for a new address. |
+| `email_verification` (Email verification) | Email | A link that proves the person owns the address. |
+| `password_reset` (Password reset) | Email | A link to choose a new password, asked for by the person or sent by an administrator. |
+| `email_change` (Email change) | Email | A link to the new address that confirms an email change. |
+| `welcome` (Welcome) | Email | Sent once when an account is created with a password. |
+| `user_invitation` (Account invitation) | Email | An administrator created the account; the link sets its password. |
+| `organization_invitation` (Organization invitation) | Email | An invitation to join an organization. |
+| `new_sign_in` (New sign-in alert) | Email | A sign-in from a device or place the account has not used before. |
+| `password_changed` (Password changed) | Email | The account's password was changed or set. |
+| `two_factor_enabled` (Two-factor turned on) | Email | An authenticator app was added to the account. |
+| `two_factor_disabled` (Two-factor turned off) | Email | The account's authenticator app was removed. |
+| `security_notice` (Security alert) | Email | A security change on an account or an organization: a new passkey, a recovery, a break-glass sign-in, a paused SSO link. |
+| `account_deletion_code` (Account deletion code) | Email | The code that confirms deleting an account. |
+| `erasure_notice` (Inactive account notice) | Email | 48 hours before an account unused for a long time is erased. |
+| `account_link_code` (Account link code) | Email | The code that links an account to an organization's single sign-on. |
+| `setup_link_invite` (SSO setup invitation) | Email | A link for an organization's IT contact to set up single sign-on. |
+| `setup_link_code` (SSO setup code) | Email | The code that opens an SSO setup link. |
+| `sso_change_requested` (SSO change approval) | Email | An organization owner is asked to approve a change to single sign-on. |
+| `sso_certificate_expiring` (SSO certificate expiry) | Email | An organization's single sign-on certificate runs out soon, or has. |
+| `sms_code` (SMS code) | SMS | A one-time code to sign in, sign up, verify a phone number, reset a password, recover an account, confirm a sensitive change or delete an account. |
+
+With no email provider, mail is skipped (the routes that need it say so); with no SMS provider,
+phone codes are off.
+
+## Configure it in the environment (the bootstrap default)
 
 Secrets (auth tokens, passwords, signing secrets) are read from the environment only. They are
 never read from `config.toml` and never written out.
@@ -91,8 +183,9 @@ Each code is one `POST` with a JSON body:
 }
 ```
 
-`purpose` is one of `login`, `register`, `verify`, `password_reset`, `recovery`. Use `body` as it
-is, or build your own text from `code`.
+`purpose` is one of `login`, `register`, `verify`, `password_reset`, `recovery`, or `test` for the
+console's test message (whose `code` is empty). Use `body` as it is, or build your own text from
+`code`.
 
 The request is signed as [Standard Webhooks](https://www.standardwebhooks.com/) specifies, the same
 scheme as Lullaby's event webhooks:
@@ -166,6 +259,7 @@ Each mail is one signed `POST` (same headers as the SMS webhook) with:
 ```json
 {
   "type": "email",
+  "kind": "email_code",
   "to": "person@example.com",
   "from_email": "no-reply@example.com",
   "from_name": "Acme ID",
@@ -174,6 +268,9 @@ Each mail is one signed `POST` (same headers as the SMS webhook) with:
   "text": "Hi,\n\n..."
 }
 ```
+
+`kind` is the message's kind from the table above (`test` for the console's test message): a
+mailer can choose its own template by it.
 
 ### Log (development only)
 

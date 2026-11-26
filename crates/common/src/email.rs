@@ -138,7 +138,7 @@ impl SmtpConfig {
     }
 }
 
-fn is_loopback_name(host: &str) -> bool {
+pub(crate) fn is_loopback_name(host: &str) -> bool {
     let host = host.trim().trim_start_matches('[').trim_end_matches(']');
     host.eq_ignore_ascii_case("localhost")
         || host
@@ -148,7 +148,7 @@ fn is_loopback_name(host: &str) -> bool {
 
 /// A plausible mailbox: one `@`, a non-empty local part, a dotted or `localhost` domain, no
 /// spaces or angle brackets. The provider does the real check.
-fn is_plain_address(raw: &str) -> bool {
+pub fn is_plain_address(raw: &str) -> bool {
     let Some((local, domain)) = raw.split_once('@') else {
         return false;
     };
@@ -441,6 +441,9 @@ pub enum EmailTemplate {
         scheduled_for: String,
         cancel_hint: String,
     },
+    /// The test message an administrator sends from the console's Email and SMS page to check
+    /// that the provider delivers. No link, no code, no name.
+    TestMessage,
 }
 
 /// A new random one-time token: 256 bits from the OS CSPRNG, base64url without padding
@@ -579,6 +582,7 @@ impl EmailTemplate {
             Self::MagicLinkSignUp { .. } => "Finish creating your {product} account",
             Self::AccountDeletionCode { .. } => "Your code to delete your account",
             Self::ErasureNotice { .. } => "Your {product} account will be erased in 48 hours",
+            Self::TestMessage => "Test email from {product}",
         };
         subject.replace("{product}", brand.product_name)
     }
@@ -1062,6 +1066,12 @@ impl EmailTemplate {
                 "#
                 )
             }
+            Self::TestMessage => format!(
+                r#"
+                    <p>This is a test message from {product}, sent from the console to check that email is delivered.</p>
+                    <p>No action is needed.</p>
+                "#
+            ),
         };
 
         format!(
@@ -1323,6 +1333,39 @@ impl EmailTemplate {
                     .unwrap_or_else(|| "Hi,".to_string());
                 format!("{g}\n\nYou have not used your {product} account for a long time. We keep personal data only while it is needed, so we will erase this account and its data on {scheduled_for}.\n\nTo keep it, sign in or contact us before then; either cancels the erasure. {cancel_hint}\n\nOnce erased, the account cannot be recovered. If you no longer want it, you don't need to do anything.")
             }
+            Self::TestMessage => format!(
+                "This is a test message from {product}, sent from the console to check that email is delivered.\n\nNo action is needed."
+            ),
+        }
+    }
+
+    /// Which message this is: the stable id of [`crate::messaging::MESSAGE_KINDS`], sent to a mail
+    /// webhook as `kind` and the key a template layer overrides the subject and body by.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Verification { .. } => "email_verification",
+            Self::PasswordReset { .. } => "password_reset",
+            Self::LoginNotification { .. } => "new_sign_in",
+            Self::PasswordChanged { .. } => "password_changed",
+            Self::TwoFactorEnabled { .. } => "two_factor_enabled",
+            Self::TwoFactorDisabled { .. } => "two_factor_disabled",
+            Self::AccountDeletionScheduled { .. } => "account_deletion_scheduled",
+            Self::Welcome { .. } => "welcome",
+            Self::EmailChange { .. } => "email_change",
+            Self::AccountRecovery { .. } => "account_recovery",
+            Self::OrganizationInvitation { .. } => "organization_invitation",
+            Self::UserInvitation { .. } => "user_invitation",
+            Self::EmailOtp { .. } => "email_code",
+            Self::AccountLinkCode { .. } => "account_link_code",
+            Self::SetupLinkCode { .. } => "setup_link_code",
+            Self::SetupLinkInvite { .. } => "setup_link_invite",
+            Self::SecurityNotice { .. } => "security_notice",
+            Self::SsoChangeRequested { .. } => "sso_change_requested",
+            Self::SsoCertificateExpiring { .. } => "sso_certificate_expiring",
+            Self::MagicLink { .. } | Self::MagicLinkSignUp { .. } => "magic_link",
+            Self::AccountDeletionCode { .. } => "account_deletion_code",
+            Self::ErasureNotice { .. } => "erasure_notice",
+            Self::TestMessage => "test",
         }
     }
 }

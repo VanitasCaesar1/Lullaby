@@ -12,13 +12,17 @@
 //! public API (`send_otp`, `verify_otp`) is used by the phone handlers in
 //! `crates/api/src/handlers/`.
 
+use crate::delivery::DeliveryObserver;
 use crate::email_otp::stored_code;
 use crate::message_central::{McError, MessageCentralClient};
-use crate::sms_provider::{LogSender, SmsMessage, SmsSender, TwilioSender, WebhookSender};
+use crate::sms_provider::{
+    LogSender, SmsError, SmsMessage, SmsSender, TwilioSender, WebhookSender,
+};
+use lullaby_common::messaging::{Channel, DeliveryFailure, FailureClass};
 use lullaby_common::{OtpAction, PendingOtp, SmsConfig, SmsProviderKind};
 use lullaby_storage::CacheStore;
 use rand::Rng;
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 use subtle::ConstantTimeEq;
 use tracing::{error, info, warn};
 
@@ -148,18 +152,14 @@ fn render_message(template: &str, code: &str, product: &str, ttl_secs: u64) -> S
     out
 }
 
-/// SMS OTP service
-pub struct SmsService {
+/// One provider setup: the config it was built from and its backend.
+struct Active {
     config: SmsConfig,
     backend: Option<Backend>,
-    product_name: String,
-    cache: Option<Arc<CacheStore>>,
 }
 
-impl SmsService {
-    /// The service for `config` (checked first by `SmsConfig::problems`). Off, or with no
-    /// provider, it is disabled. `product_name` goes into the text of each code.
-    pub fn new(config: SmsConfig, product_name: &str) -> Self {
+impl Active {
+    fn new(config: SmsConfig) -> Self {
         let backend = match (config.enabled, config.provider) {
             (true, Some(SmsProviderKind::MessageCentral)) => Some(Backend::ProviderVerified(
                 MessageCentralClient::new(&config.message_central),
@@ -173,20 +173,101 @@ impl SmsService {
             (true, Some(SmsProviderKind::Log)) => Some(Backend::Delivery(Box::new(LogSender))),
             _ => None,
         };
+        Self { config, backend }
+    }
+
+    fn provider_name(&self) -> Option<&'static str> {
+        match self.backend.as_ref()? {
+            Backend::ProviderVerified(_) => Some("message_central"),
+            Backend::Delivery(sender) => Some(sender.name()),
+        }
+    }
+
+    fn is_enabled(&self) -> bool {
+        match &self.backend {
+            Some(Backend::ProviderVerified(mc)) => mc.is_configured(),
+            Some(Backend::Delivery(_)) => true,
+            None => false,
+        }
+    }
+}
+
+fn mc_failure(e: &McError) -> DeliveryFailure {
+    let class = match e {
+        McError::NotConfigured => FailureClass::Misconfigured,
+        McError::HttpError(_) => FailureClass::Unavailable,
+        McError::InvalidNumber
+        | McError::AuthFailed(_)
+        | McError::SendFailed(_)
+        | McError::ValidateFailed(_) => FailureClass::Rejected,
+    };
+    // Message Central's errors carry no number; keep the variant's text only.
+    DeliveryFailure::new(class, format!("Message Central: {e}"))
+}
+
+fn sender_failure(e: &SmsError) -> DeliveryFailure {
+    let class = match e {
+        SmsError::NotConfigured => FailureClass::Misconfigured,
+        SmsError::Rejected(_) => FailureClass::Rejected,
+        SmsError::Unavailable(_) => FailureClass::Unavailable,
+    };
+    DeliveryFailure::new(class, e.to_string())
+}
+
+/// SMS OTP service. The provider can be replaced while the service runs
+/// ([`SmsService::reconfigure`]): a send or a check takes the provider of the moment it starts.
+pub struct SmsService {
+    active: RwLock<Arc<Active>>,
+    product_name: String,
+    cache: Option<Arc<CacheStore>>,
+    observer: Option<Arc<dyn DeliveryObserver>>,
+}
+
+impl SmsService {
+    /// The service for `config` (checked first by `SmsConfig::problems`). Off, or with no
+    /// provider, it is disabled. `product_name` goes into the text of each code.
+    pub fn new(config: SmsConfig, product_name: &str) -> Self {
         Self {
-            config,
-            backend,
+            active: RwLock::new(Arc::new(Active::new(config))),
             product_name: product_name.to_string(),
             cache: None,
+            observer: None,
+        }
+    }
+
+    /// Tell `observer` the outcome of every delivery attempt.
+    pub fn with_observer(mut self, observer: Arc<dyn DeliveryObserver>) -> Self {
+        self.observer = Some(observer);
+        self
+    }
+
+    fn current(&self) -> Arc<Active> {
+        match self.active.read() {
+            Ok(guard) => Arc::clone(&guard),
+            Err(poisoned) => Arc::clone(&poisoned.into_inner()),
+        }
+    }
+
+    /// Send through `config` from now on (checked first by `SmsConfig::problems`). Codes already
+    /// sent stay checkable when the model does not change (the service keeps their hashes);
+    /// a code that Message Central made cannot be checked by another provider, and the reverse.
+    pub fn reconfigure(&self, config: SmsConfig) {
+        let next = Arc::new(Active::new(config));
+        match self.active.write() {
+            Ok(mut guard) => *guard = next,
+            Err(poisoned) => *poisoned.into_inner() = next,
+        }
+    }
+
+    fn observe(&self, provider: &'static str, outcome: Result<(), &DeliveryFailure>) {
+        if let Some(observer) = &self.observer {
+            observer.record(Channel::Sms, provider, outcome);
         }
     }
 
     /// The provider's config name, for the boot log (`None` when SMS is off).
     pub fn provider_name(&self) -> Option<&'static str> {
-        match self.backend.as_ref()? {
-            Backend::ProviderVerified(_) => Some("message_central"),
-            Backend::Delivery(sender) => Some(sender.name()),
-        }
+        self.current().provider_name()
     }
 
     /// Attach a cache store for Redis-backed OTP storage.
@@ -198,17 +279,63 @@ impl SmsService {
 
     /// Whether SMS auth is enabled (a provider is set up)
     pub fn is_enabled(&self) -> bool {
-        match &self.backend {
-            Some(Backend::ProviderVerified(mc)) => mc.is_configured(),
-            Some(Backend::Delivery(_)) => true,
-            None => false,
-        }
+        self.current().is_enabled()
     }
 
     /// Pre-warm the provider on startup (Message Central's auth token).
     pub async fn warmup(&self) {
-        if let Some(Backend::ProviderVerified(mc)) = &self.backend {
+        if let Some(Backend::ProviderVerified(mc)) = &self.current().backend {
             mc.warmup().await;
+        }
+    }
+
+    /// Send the console's test message to `to` (E.164) through the provider in use, and say which
+    /// one that was. A delivery provider gets a fixed text with no code (`purpose` `test`);
+    /// Message Central sends one of its own codes, which is never checked. Recorded like any
+    /// delivery.
+    pub async fn send_test(&self, to: &str) -> Result<&'static str, DeliveryFailure> {
+        let active = self.current();
+        let (Some(provider), Some(backend)) = (
+            active.provider_name().filter(|_| active.is_enabled()),
+            active.backend.as_ref(),
+        ) else {
+            return Err(DeliveryFailure::new(
+                FailureClass::Misconfigured,
+                "No SMS provider is configured",
+            ));
+        };
+        let outcome = match backend {
+            Backend::ProviderVerified(mc) => mc
+                .send_otp(to, active.config.otp_length, active.config.otp_expiry_secs)
+                .await
+                .map(|_| ())
+                .map_err(|e| mc_failure(&e)),
+            Backend::Delivery(sender) => {
+                let body = format!(
+                    "Test message from {}: SMS delivery works. No action is needed.",
+                    self.product_name
+                );
+                sender
+                    .send(&SmsMessage {
+                        to,
+                        body: &body,
+                        code: "",
+                        purpose: "test",
+                        expires_in_secs: 0,
+                    })
+                    .await
+                    .map_err(|e| sender_failure(&e))
+            }
+        };
+        match outcome {
+            Ok(()) => {
+                self.observe(provider, Ok(()));
+                Ok(provider)
+            }
+            Err(failure) => {
+                self.observe(provider, Err(&failure));
+                Err(failure)
+            }
         }
     }
 
@@ -222,9 +349,12 @@ impl SmsService {
         action: OtpAction,
         ttl_secs: u64,
     ) -> Result<PendingOtp, String> {
-        let Some(backend) = self.backend.as_ref().filter(|_| self.is_enabled()) else {
+        let active = self.current();
+        let Some(backend) = active.backend.as_ref().filter(|_| active.is_enabled()) else {
             return Err("SMS authentication is not enabled".to_string());
         };
+        let provider = active.provider_name().unwrap_or("none");
+        let config = &active.config;
         let cache = self
             .cache
             .as_ref()
@@ -232,13 +362,22 @@ impl SmsService {
 
         let pending = match backend {
             Backend::ProviderVerified(mc) => {
-                let verification_id = mc
-                    .send_otp(phone, self.config.otp_length, self.config.otp_expiry_secs)
+                let verification_id = match mc
+                    .send_otp(phone, config.otp_length, config.otp_expiry_secs)
                     .await
-                    .map_err(|e| match e {
-                        McError::NotConfigured => "SMS provider not configured".to_string(),
-                        other => format!("Failed to send OTP: {other}"),
-                    })?;
+                {
+                    Ok(id) => {
+                        self.observe(provider, Ok(()));
+                        id
+                    }
+                    Err(e) => {
+                        self.observe(provider, Err(&mc_failure(&e)));
+                        return Err(match e {
+                            McError::NotConfigured => "SMS provider not configured".to_string(),
+                            other => format!("Failed to send OTP: {other}"),
+                        });
+                    }
+                };
                 let pending = PendingOtp::new(phone.to_string(), action, verification_id, ttl_secs);
                 // The SMS is already out, so a failed write means the user can never
                 // verify — surface it instead of reporting success.
@@ -247,14 +386,13 @@ impl SmsService {
                 pending
             }
             Backend::Delivery(sender) => {
-                let code = new_code(self.config.otp_length);
+                let code = new_code(config.otp_length);
                 let mut pending =
                     PendingOtp::new(phone.to_string(), action, String::new(), ttl_secs);
                 pending.verification_id = stored_code(pending.request_id, &code);
                 // Stored before it is sent: a code that went out is always checkable.
                 store_record(cache, &pending, ttl_secs).await?;
-                let body =
-                    render_message(&self.config.message, &code, &self.product_name, ttl_secs);
+                let body = render_message(&config.message, &code, &self.product_name, ttl_secs);
                 let message = SmsMessage {
                     to: phone,
                     body: &body,
@@ -263,6 +401,7 @@ impl SmsService {
                     expires_in_secs: ttl_secs,
                 };
                 if let Err(e) = sender.send(&message).await {
+                    self.observe(provider, Err(&sender_failure(&e)));
                     // Not delivered: drop the request so it cannot be found by phone.
                     let _ = cache
                         .delete(&pending_key(&pending.request_id.to_string()))
@@ -270,6 +409,7 @@ impl SmsService {
                     let _ = cache.delete(&phone_key(phone)).await;
                     return Err(format!("Failed to send OTP: {e}"));
                 }
+                self.observe(provider, Ok(()));
                 pending
             }
         };
@@ -291,12 +431,14 @@ impl SmsService {
         otp: &str,
         purposes: &[OtpAction],
     ) -> Result<bool, String> {
-        let Some(backend) = self.backend.as_ref().filter(|_| self.is_enabled()) else {
+        let active = self.current();
+        let Some(backend) = active.backend.as_ref().filter(|_| active.is_enabled()) else {
             return Err("SMS authentication is not enabled".to_string());
         };
 
         // Only digits of the configured length ever reach the provider.
-        if otp.len() != self.config.otp_length as usize || !otp.bytes().all(|b| b.is_ascii_digit())
+        if otp.len() != active.config.otp_length as usize
+            || !otp.bytes().all(|b| b.is_ascii_digit())
         {
             return Err("Invalid OTP code".to_string());
         }
@@ -480,5 +622,40 @@ mod tests {
                 .unwrap_err(),
             OTP_STORAGE_UNAVAILABLE
         );
+    }
+
+    #[tokio::test]
+    async fn a_new_provider_takes_over_and_the_test_message_carries_no_code() {
+        let (base, inbox) =
+            crate::sms_provider::tests::stub(axum::http::StatusCode::NO_CONTENT).await;
+        let seen = Arc::new(crate::email::tests::Seen::default());
+        let svc = SmsService::new(SmsConfig::default(), "Acme").with_observer(seen.clone());
+        assert!(!svc.is_enabled());
+        assert!(svc.send_test("+14155552671").await.is_err());
+
+        svc.reconfigure(SmsConfig {
+            enabled: true,
+            provider: Some(SmsProviderKind::Webhook),
+            webhook: lullaby_common::sms::MessageWebhookConfig {
+                url: format!("{base}/sms"),
+                secret: "w".repeat(32),
+            },
+            ..SmsConfig::default()
+        });
+        assert!(svc.is_enabled());
+        assert_eq!(svc.provider_name(), Some("webhook"));
+        assert_eq!(svc.send_test("+14155552671").await, Ok("webhook"));
+        let got = inbox.lock().unwrap()[0].clone();
+        let json: serde_json::Value = serde_json::from_slice(&got.body).unwrap();
+        assert_eq!(json["purpose"], "test");
+        assert_eq!(json["code"], "");
+        assert!(json["body"].as_str().unwrap().contains("Acme"));
+        assert_eq!(
+            *seen.0.lock().unwrap(),
+            vec![("sms".to_string(), "webhook", None)]
+        );
+
+        svc.reconfigure(SmsConfig::default());
+        assert!(!svc.is_enabled());
     }
 }
