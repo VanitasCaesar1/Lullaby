@@ -4,19 +4,26 @@ inclusion: always
 
 # Lullaby
 
-Rust (Axum + PostgreSQL + Dragonfly) self-hostable identity service: phone OTP, email OTP, passwords, OAuth 2.0 + PKCE, passkeys (WebAuthn), social login, SSO. Apps connect to it over OAuth 2.0 and OpenID Connect; keep public endpoint shapes stable.
+A self-hostable identity and sign-in service in Rust (Axum, PostgreSQL, Redis or Dragonfly): OAuth 2.0 and OpenID
+Connect provider, hosted sign-in pages and admin console, SAML and OIDC single sign-on, SCIM, passkeys, TOTP, email
+and SMS codes. Apps connect over OAuth 2.0 and OpenID Connect; keep public endpoint shapes stable.
 
-Plan: `docs/PLAN.md`. Rules: `docs/RUST_RULES.md`. Skills: `.claude/skills/` (also listed for Cursor and opencode).
+Documentation is the mdBook in `docs/src` (`mdbook build docs`); it describes current behaviour and is the place to
+update when behaviour changes. Rules: `docs/src/contributing/rust-rules.md`. What is planned: `ROADMAP.md`. Skills for
+agents: `.claude/skills/` (also used by Cursor and opencode).
 
 ## Project structure
 
-- `crates/api/` — Axum handlers, routes, middleware, `test_support.rs` harness
-- `crates/auth/` — JWT, passwords, TOTP, WebAuthn, OTP services, SMS/email providers
-- `crates/common/` — config, types, errors
-- `crates/storage/` — PostgreSQL repositories (sqlx) and cache
-- `migrations/` — `001_baseline.sql` (the whole schema and its seed rows) plus numbered changes after it, applied at boot; see `docs/src/reference/database.md`
-- `web/` — SolidJS Universal Login, account and admin pages, built into `static/`
-- `docs/` — plan, rules, audits, compliance inputs
+- `crates/api/` (`lullaby-api`, binary `lullaby`): Axum handlers, routes, middleware, workers, the in-process test
+  harness (`test_support.rs`, `test_http.rs`)
+- `crates/auth/` (`lullaby-core`): JWT, passwords, TOTP, WebAuthn, SAML, OTP services, SMS and email providers
+- `crates/common/` (`lullaby-common`): configuration, types, errors, audit keys
+- `crates/storage/` (`lullaby-storage`): PostgreSQL repositories (sqlx) and the cache
+- `migrations/`: `001_baseline.sql` (the whole schema and its seed rows) plus numbered changes after it, embedded and
+  applied at boot; see `docs/src/reference/database.md`
+- `web/`: the React app (hosted sign-in, account pages, admin console), built into `static/`
+- `packages/auth-client/`: `@lullaby/auth-client`, generated from the OpenAPI document
+- `docs/`: the mdBook; `deploy/`: the example Docker Compose stack; `scripts/`: `smoke.sh`, `e2e.sh`
 
 ## Commands
 
@@ -24,30 +31,46 @@ Plan: `docs/PLAN.md`. Rules: `docs/RUST_RULES.md`. Skills: `.claude/skills/` (al
 cargo build --workspace --all-targets
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace                       # unit + in-process handler tests
-LULLABY_TEST_DATABASE_URL=postgres://postgres@127.0.0.1:55432/lullaby_test_s0 cargo test --workspace   # DB-backed tests
+cargo clippy -p lullaby-api --all-targets --features openfga -- -D warnings
+LULLABY_TEST_DATABASE_URL=postgres://localhost/lullaby_test_lullaby LULLABY_REQUIRE_DB=1 \
+  cargo test --workspace -- --test-threads=4          # DB-backed tests; the name must start with lullaby_test_
+UPDATE_OPENAPI=1 cargo test -p lullaby-api openapi    # after changing a documented route
+LULLABY_SMOKE_DATABASE_URL=postgres://localhost/lullaby_test_smoke scripts/smoke.sh   # end to end
 cargo audit
-cd web && npm ci && npm run build
+cd web && npm ci && npm run typecheck && npm test && npm run build
+cd packages/auth-client && npm ci && npm run build && npm test
+mdbook build docs
 ```
 
-Build prerequisites (SAML, `samael` with libxmlsec1): pkg-config, OpenSSL, libxml2, libxmlsec1 and libclang. macOS: `brew install pkg-config libxml2 libxmlsec1`. Debian: the `apt-get install` line in `Dockerfile`. A Mac test binary that links the system libxml2 next to Homebrew's crashes with SIGSEGV; `.cargo/config.toml` prevents that.
+Build prerequisites (SAML, `samael` with libxmlsec1): pkg-config, OpenSSL, libxml2, libxmlsec1 and libclang. macOS:
+`brew install pkg-config libxml2 libxmlsec1`. Debian: the `apt-get install` line in `Dockerfile`. A Mac binary that
+links the system libxml2 next to Homebrew's crashes with SIGSEGV; `.cargo/config.toml` prevents that.
 
 ## Repo rules
 
-1. Work on `main`. No branches, worktrees or PRs. Run `git branch --show-current` before committing.
-2. One task per commit. Stage only the paths the task touched (`git add <paths>`, never `-A`). Commit message: what was broken, what changed, how it was tested.
-3. Never push and never deploy unless the founder asks. Pushing `main` deploys dev; prod is a manual Dokploy deploy by the founder.
-4. Never run anything against prod. Never run tests against the dev database; tests only accept databases named `lullaby_test_*`.
-5. Secrets live in Dokploy env vars. Nothing in `.env*` is committed; do not print env files.
-6. Before any UI work in `web/`, read `.claude/skills/auth-ui/SKILL.md`.
-7. Definition of done: CI gates green locally, a test that failed before the fix, reviewed diff, docs updated when behaviour changes.
+1. Check `git branch --show-current` before committing; work where you were asked to.
+2. One task per commit. Stage only the paths the task touched (`git add <paths>`, never `-A`). Commit message: what was
+   broken, what changed, how it was tested.
+3. Never push or deploy unless asked. Never run anything against a production database or service.
+4. Tests only accept databases named `lullaby_test_*`; never point them at an app database or `.env`.
+5. Secrets live in the environment or the platform's secret store. Nothing in `.env*` is committed; do not print env
+   files. `config.toml` never holds a secret (`*_env` keys name variables instead).
+6. Nothing in this repository is specific to one company, product, country or provider. Names, sign-in methods,
+   message providers, clients, retention periods and compliance clocks are configuration; keep new features that way.
+7. Before any UI work in `web/`, read `.claude/skills/auth-ui/SKILL.md`.
+8. Definition of done: the gates above green locally, a test that failed before the fix, a reviewed diff, and the
+   mdBook updated when behaviour changes.
 
 ## Working with agents
 
-- Load the skill that matches the task before starting: `repo-workflow` for any change, `rust-rules` for Rust, `testing` for tests, `security-review` before committing anything in handlers, middleware, auth or storage, `auth-ui` for `web/`.
-- Haiku for mechanical work, Sonnet for handlers and storage, Opus only to review security-sensitive diffs. Workers get disjoint file ownership.
+- Load the skill that matches the task before starting: `repo-workflow` for any change, `rust-rules` for Rust,
+  `testing` for tests, `security-review` before committing anything in handlers, middleware, auth or storage, `auth-ui`
+  for `web/`.
+- Builds and the full test suite are heavy: run one at a time.
 
-## Conventions kept from before
+## Conventions
 
-- Clients: mobile apps hold tokens directly; web apps use the BFF pattern with httpOnly cookies.
-- Always revoke the refresh token (not the access token) on logout, with `token_type_hint: 'refresh_token'`.
+- Clients: native apps hold tokens directly (PKCE); web apps use a backend-for-frontend with httpOnly cookies.
+- Revoke the refresh token (not the access token) on sign-out, with `token_type_hint: 'refresh_token'`.
+- Wire names are `lullaby`-prefixed: the `lullaby` claim block, `urn:lullaby:*`, `X-Lullaby-*` headers, `LULLABY_*`
+  environment, `lsk_`/`lsm_`/`lscim_`/`lsl_` secret prefixes.

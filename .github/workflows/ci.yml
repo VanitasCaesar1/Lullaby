@@ -102,8 +102,8 @@ jobs:
         run: cargo test -p lullaby-api --features openfga -- authz
 
   e2e:
-    # Server-based tests (crates/api/tests, `#[ignore = "requires running server"]`)
-    # against a real lullaby server process, a throwaway database and Redis.
+    # The real lullaby server process against a throwaway database and Redis: the TypeScript
+    # client round trip (scripts/e2e.sh) and the curl smoke test (scripts/smoke.sh).
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -143,6 +143,16 @@ jobs:
       - name: Server log on failure
         if: failure()
         run: tail -200 /tmp/lullaby-e2e-server.log
+      # The real server driven with curl (scripts/smoke.sh): sign-up, sign-in, the first Owner, the
+      # console session, OAuth with PKCE, refresh, revocation and a machine client. It starts its own
+      # redis-server and creates (then drops) its own database.
+      - name: Smoke test tools
+        run: sudo apt-get install -y --no-install-recommends redis-server postgresql-client jq
+      - name: Smoke test
+        env:
+          LULLABY_SMOKE_DATABASE_URL: postgres://postgres:postgres@localhost:5432/lullaby_test_smoke
+          SMOKE_SKIP_BUILD: "1"
+        run: scripts/smoke.sh
 
   audit:
     runs-on: ubuntu-latest
@@ -192,3 +202,20 @@ jobs:
       # fetch, Request/Response and Zod in the jest-expo runtime the apps test with (uses ../dist).
       - run: npm ci && npm test
         working-directory: packages/auth-client/expo-check
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mdBook
+        run: |
+          v=0.5.4
+          curl -fsSL "https://github.com/rust-lang/mdBook/releases/download/v$v/mdbook-v$v-x86_64-unknown-linux-gnu.tar.gz" | sudo tar -xz -C /usr/local/bin mdbook
+      - run: mdbook build docs
+
+  # The container image builds (not pushed anywhere).
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t lullaby:ci .

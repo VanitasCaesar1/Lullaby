@@ -1,0 +1,330 @@
+#!/usr/bin/env bash
+# End-to-end smoke test of the real `lullaby` server, driven with curl.
+#
+# It builds the binary, creates a fresh database, starts a private redis-server and the server on
+# 127.0.0.1 with development settings (the `log` SMS and email providers, generated keys and
+# secrets), then walks the paths an operator and an app depend on:
+#
+#   health and OIDC discovery + JWKS; email sign-up (codes read from the log provider); email-code
+#   sign-in; the first console Owner (`lullaby grant-owner`); the console's browser session and an
+#   admin API call (creating an OAuth client); authorization code + PKCE through /authorize the way
+#   the hosted sign-in page drives it; the code exchange, userinfo, refresh, introspection and
+#   revocation; and a client-credentials token for a machine client calling an /internal route.
+#
+# Everything is torn down at the end (server, redis, the database), pass or fail.
+#
+#   LULLABY_SMOKE_DATABASE_URL=postgres://lullaby@127.0.0.1:55432/lullaby_test_smoke scripts/smoke.sh
+#
+# The database name must start with lullaby_test_; it is dropped and created again. Needs cargo,
+# curl, jq, openssl, redis-server, and createdb/dropdb (PostgreSQL client tools). Optional:
+# SMOKE_PORT (default 3917), SMOKE_REDIS_PORT (default 6391), SMOKE_KEEP=1 to leave the work
+# directory (config, keys, server log) in place, SMOKE_SKIP_BUILD=1 to use target/debug/lullaby.
+set -euo pipefail
+
+db="${LULLABY_SMOKE_DATABASE_URL:?set LULLABY_SMOKE_DATABASE_URL (a lullaby_test_* database)}"
+name="${db##*/}"; name="${name%%\?*}"
+case "$name" in
+  lullaby_test_*) ;;
+  *) echo "refusing: database name '$name' must start with lullaby_test_" >&2; exit 1 ;;
+esac
+admin_db="${db%/*}/postgres"
+port="${SMOKE_PORT:-3917}"
+redis_port="${SMOKE_REDIS_PORT:-6391}"
+# WebAuthn needs a domain for its relying party, so the public origin is localhost.
+base="http://localhost:${port}"
+
+for tool in cargo curl jq openssl redis-server createdb dropdb; do
+  command -v "$tool" > /dev/null || { echo "missing tool: $tool" >&2; exit 1; }
+done
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+work="$(mktemp -d "${TMPDIR:-/tmp}/lullaby-smoke.XXXXXX")"
+log="$work/server.log"
+pass=0; fail=0
+
+cleanup() {
+  [ -n "${server_pid:-}" ] && kill "$server_pid" 2>/dev/null && wait "$server_pid" 2>/dev/null || true
+  [ -n "${redis_pid:-}" ] && kill "$redis_pid" 2>/dev/null && wait "$redis_pid" 2>/dev/null || true
+  dropdb --if-exists --maintenance-db="$admin_db" "$name" 2>/dev/null || dropdb --if-exists "$db" 2>/dev/null || true
+  if [ "${SMOKE_KEEP:-0}" = 1 ]; then echo "work directory kept: $work"; else rm -rf "$work"; fi
+}
+trap cleanup EXIT
+
+ok()   { pass=$((pass + 1)); printf '  ok    %s\n' "$1"; }
+bad()  { fail=$((fail + 1)); printf '  FAIL  %s\n' "$1"; [ -n "${2:-}" ] && printf '        %s\n' "$2"; return 0; }
+note() { printf '  note  %s\n' "$1"; }
+check() { # check <description> <condition...>
+  local what="$1"; shift
+  if "$@"; then ok "$what"; else bad "$what"; fi
+}
+b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+rand() { openssl rand -hex "$1"; }
+
+# The log provider never writes the address (only a hash of it), so a code is found by position:
+# `mark` remembers how long the log is, and `code_since` reads the first 6-digit code the log
+# provider wrote after that.
+mark() { wc -l < "$log" | tr -d ' '; }
+code_since() {
+  local from="$1" i c
+  for i in $(seq 1 40); do
+    c="$(tail -n +"$((from + 1))" "$log" | grep -F "log provider" | head -1 \
+      | grep -oE 'code[^0-9]{0,40}[0-9]{6}' | grep -oE '[0-9]{6}' | head -1 || true)"
+    if [ -n "$c" ]; then echo "$c"; return 0; fi
+    sleep 0.25
+  done
+  return 1
+}
+# jq -e as a quiet condition for `check`.
+jqt() { jq -e "$@" > /dev/null 2>&1; }
+
+# ── Build ──────────────────────────────────────────────────────────────────────────────────────
+cd "$root"
+if [ "${SMOKE_SKIP_BUILD:-0}" != 1 ]; then
+  echo "building lullaby (debug)…"
+  cargo build -q -p lullaby-api --bin lullaby
+fi
+bin="$root/target/debug/lullaby"
+
+# ── Database, redis ───────────────────────────────────────────────────────────────────────────
+dropdb --if-exists --maintenance-db="$admin_db" "$name"
+createdb --maintenance-db="$admin_db" "$name"
+redis-server --port "$redis_port" --bind 127.0.0.1 --save '' --appendonly no \
+  --dir "$work" > "$work/redis.log" 2>&1 &
+redis_pid=$!
+
+# ── Config: two clients declared in [[clients]] ───────────────────────────────────────────────
+web_secret="$(rand 32)"
+machine_secret="$(rand 32)"
+mkdir -p "$work/keys"
+ln -s "$root/static" "$work/static"
+cat > "$work/config.toml" <<TOML
+[server]
+host = "127.0.0.1"
+port = ${port}
+
+[jwt]
+access_token_ttl_secs = 900
+refresh_token_ttl_secs = 2592000
+issuer = "${base}"
+
+[storage]
+database_url = ""
+
+[security]
+password_min_length = 8
+max_login_attempts = 5
+lockout_duration_secs = 900
+
+[cache]
+enabled = true
+
+[sms]
+enabled = true
+provider = "log"
+
+[email]
+provider = "log"
+from_email = "no-reply@example.invalid"
+base_url = "${base}"
+
+[webauthn]
+rp_id = "localhost"
+origins = ["${base}"]
+
+[[clients]]
+id = "smoke-web"
+name = "Smoke web app"
+type = "confidential"
+secret_env = "SMOKE_WEB_SECRET"
+redirect_uris = ["http://127.0.0.1:9/callback"]
+scopes = ["openid", "profile", "email", "offline_access"]
+first_party = true
+
+[[clients]]
+id = "smoke-machine"
+name = "Smoke machine client"
+type = "confidential"
+secret_env = "SMOKE_MACHINE_SECRET"
+redirect_uris = []
+scopes = ["users:read"]
+first_party = true
+TOML
+
+# Development run: loopback only, generated keys, log providers. ADMIN_MFA_REQUIRED=false lets the
+# new Owner use the console without enrolling a second factor first (production keeps it on).
+run_env=(
+  HOST=127.0.0.1 PORT="$port" LOG_FORMAT=json RUST_LOG="info"
+  DATABASE_URL="$db" REDIS_URL="redis://127.0.0.1:${redis_port}"
+  JWT_ISSUER="$base" BASE_URL="$base" KEYS_PATH="$work/keys"
+  CORS_ALLOWED_ORIGINS="$base"
+  SECRETS_MASTER_KEYS="smoke:$(openssl rand -base64 32)"
+  PROTECTION_KEY="$(rand 32)"
+  DEPLOYMENT_NAME=development
+  ADMIN_MFA_REQUIRED=false
+  SMOKE_WEB_SECRET="$web_secret" SMOKE_MACHINE_SECRET="$machine_secret"
+)
+
+cd "$work"
+env "${run_env[@]}" "$bin" > "$log" 2>&1 &
+server_pid=$!
+for _ in $(seq 1 120); do
+  curl -fsS "$base/health" > /dev/null 2>&1 && break
+  if ! kill -0 "$server_pid" 2>/dev/null; then
+    echo "server exited before becoming healthy; log follows" >&2; tail -40 "$log" >&2; exit 1
+  fi
+  sleep 0.5
+done
+
+echo "== health and discovery"
+check "GET /health is 200" curl -fsS -o /dev/null "$base/health"
+disco="$(curl -fsS "$base/.well-known/openid-configuration")"
+check "discovery names the issuer" test "$(jq -r .issuer <<< "$disco")" = "$base"
+check "discovery lists S256 PKCE" jqt '.code_challenge_methods_supported | index("S256")' <<< "$disco"
+jwks="$(curl -fsS "$base/.well-known/jwks.json")"
+check "JWKS has an RSA signing key" jqt '[.keys[] | select(.kty == "RSA")] | length > 0' <<< "$jwks"
+
+echo "== email sign-up (codes from the log provider)"
+email="smoke-$(rand 4)@example.com"
+password="Smoke-$(rand 8)-Pw1"
+m="$(mark)"
+start="$(curl -sS -X POST "$base/register/email/start" -H 'content-type: application/json' \
+  -d "$(jq -n --arg e "$email" '{email: $e}')")"
+signup_token="$(jq -r '.signup_token // empty' <<< "$start")"
+if [ -n "$signup_token" ]; then ok "POST /register/email/start"; else bad "POST /register/email/start" "$start"; fi
+code="$(code_since "$m" || true)"
+if [ -n "$code" ]; then ok "sign-up code found in the log provider's output"; else bad "sign-up code in the log"; fi
+v="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$base/register/email/verify" -H 'content-type: application/json' \
+  -d "$(jq -n --arg t "$signup_token" --arg c "$code" '{signup_token: $t, code: $c}')")"
+check "POST /register/email/verify is 200" test "$v" = 200
+v="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$base/register/email/password" -H 'content-type: application/json' \
+  -d "$(jq -n --arg t "$signup_token" --arg p "$password" '{signup_token: $t, password: $p}')")"
+check "POST /register/email/password is 200" test "$v" = 200
+done_body="$(curl -sS -X POST "$base/register/email/complete" -H 'content-type: application/json' \
+  -d "$(jq -n --arg t "$signup_token" '{signup_token: $t, name: "Smoke Test"}')")"
+if jq -e '.access_token' <<< "$done_body" > /dev/null 2>&1; then ok "POST /register/email/complete returns tokens"
+else bad "POST /register/email/complete" "$done_body"; fi
+
+echo "== email-code sign-in (hosted sign-in session, no client)"
+m="$(mark)"
+s="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$base/email/otp/send" -H 'content-type: application/json' \
+  -d "$(jq -n --arg e "$email" '{email: $e}')")"
+check "POST /email/otp/send is 200" test "$s" = 200
+code2="$(code_since "$m" || true)"
+signin="$(curl -sS -X POST "$base/email/otp/verify" -H 'content-type: application/json' \
+  -d "$(jq -n --arg e "$email" --arg c "$code2" '{email: $e, code: $c}')")"
+access="$(jq -r '.access_token // empty' <<< "$signin")"
+refresh="$(jq -r '.refresh_token // empty' <<< "$signin")"
+user_id="$(jq -r '.user_id // empty' <<< "$signin")"
+if [ -n "$access" ] && [ -n "$refresh" ]; then ok "POST /email/otp/verify signs in"; else bad "POST /email/otp/verify" "$signin"; fi
+
+echo "== first console Owner: lullaby grant-owner"
+grant="$(env "${run_env[@]}" "$bin" grant-owner "$email" 2>/dev/null | tail -1 || true)"
+case "$grant" in *"now an Owner"*) ok "grant-owner: $grant" ;; *) bad "grant-owner" "$grant" ;; esac
+
+echo "== console session and an admin API call"
+bearer_admin="$(curl -sS -o /dev/null -w '%{http_code}' "$base/clients" -H "authorization: Bearer $access")"
+check "a bearer token is refused on a console route (401)" test "$bearer_admin" = 401
+cookie_line="$(curl -sS -D - -o /dev/null -X POST "$base/web/session" -H "origin: $base" -H 'content-type: application/json' \
+  -d "$(jq -n --arg a "$access" --arg r "$refresh" '{access_token: $a, refresh_token: $r}')" \
+  | tr -d '\r' | grep -i '^set-cookie: __Host-' | head -1 || true)"
+cookie="$(sed -E 's/^[Ss]et-[Cc]ookie: ([^;]+);.*/\1/' <<< "$cookie_line")"
+if [ -n "$cookie" ]; then ok "POST /web/session sets the console cookie"; else bad "POST /web/session" "no __Host- cookie"; fi
+third_party="$(curl -sS -X POST "$base/clients" -H "origin: $base" -H "cookie: $cookie" -H 'content-type: application/json' \
+  -d '{"client_id":"smoke-third-party","name":"Smoke third-party app","redirect_uris":["http://127.0.0.1:9/tp"],"scopes":["openid","profile"],"client_type":"public"}')"
+if jq -e '.client_id == "smoke-third-party" or .client.client_id == "smoke-third-party" or .id == "smoke-third-party"' <<< "$third_party" > /dev/null 2>&1; then
+  ok "POST /clients (console session) creates a client"
+else bad "POST /clients (console session)" "$third_party"; fi
+listed="$(curl -sS "$base/clients" -H "origin: $base" -H "cookie: $cookie")"
+check "GET /clients lists the [[clients]] entries" jqt 'tostring | contains("smoke-web") and contains("smoke-machine")' <<< "$listed"
+
+echo "== authorization code + PKCE (driven as the hosted sign-in page does)"
+# The page signs the person in for the app (client_id rides on the sign-in), then POSTs /authorize
+# with the bearer it got and the app's OAuth parameters; the answer is where to send the browser.
+verifier="$(rand 32)"
+challenge="$(printf %s "$verifier" | openssl dgst -sha256 -binary | b64url)"
+state="$(rand 8)"; nonce="$(rand 8)"
+redirect="http://127.0.0.1:9/callback"
+loc="$(curl -sS -o /dev/null -w '%{redirect_url}' "$base/authorize?response_type=code&client_id=smoke-web&redirect_uri=$(jq -rn --arg u "$redirect" '$u|@uri')&scope=openid%20profile%20email%20offline_access&state=$state&nonce=$nonce&code_challenge=$challenge&code_challenge_method=S256")"
+case "$loc" in *"/universal-login?"*"client_id=smoke-web"*) ok "GET /authorize sends a signed-out browser to the hosted sign-in" ;;
+  *) bad "GET /authorize redirect" "$loc" ;; esac
+m="$(mark)"
+curl -sS -o /dev/null -X POST "$base/email/otp/send" -H 'content-type: application/json' \
+  -d "$(jq -n --arg e "$email" '{email: $e, client_id: "smoke-web"}')"
+code3="$(code_since "$m" || true)"
+app_signin="$(curl -sS -X POST "$base/email/otp/verify" -H 'content-type: application/json' \
+  -d "$(jq -n --arg e "$email" --arg c "$code3" '{email: $e, code: $c, client_id: "smoke-web"}')")"
+page_token="$(jq -r '.access_token // empty' <<< "$app_signin")"
+authz="$(curl -sS -X POST "$base/authorize" -H "authorization: Bearer $page_token" \
+  --data-urlencode client_id=smoke-web --data-urlencode "redirect_uri=$redirect" \
+  --data-urlencode 'scope=openid profile email offline_access' --data-urlencode "state=$state" \
+  --data-urlencode "nonce=$nonce" --data-urlencode "code_challenge=$challenge" \
+  --data-urlencode code_challenge_method=S256 --data-urlencode response_type=code)"
+back="$(jq -r '.redirect_uri // empty' <<< "$authz")"
+auth_code="$(sed -nE 's/.*[?&]code=([^&]+).*/\1/p' <<< "$back")"
+if [ -n "$auth_code" ] && grep -q "state=$state" <<< "$back"; then ok "POST /authorize issues a code and echoes state"
+else bad "POST /authorize" "$authz"; fi
+
+tokens="$(curl -sS -X POST "$base/token" -u "smoke-web:$web_secret" \
+  --data-urlencode grant_type=authorization_code --data-urlencode "code=$auth_code" \
+  --data-urlencode "redirect_uri=$redirect" --data-urlencode "code_verifier=$verifier")"
+app_access="$(jq -r '.access_token // empty' <<< "$tokens")"
+app_refresh="$(jq -r '.refresh_token // empty' <<< "$tokens")"
+id_token="$(jq -r '.id_token // empty' <<< "$tokens")"
+if [ -n "$app_access" ] && [ -n "$app_refresh" ] && [ -n "$id_token" ]; then ok "code exchange returns access, refresh and ID tokens"
+else bad "code exchange" "$tokens"; fi
+id_claims="$(cut -d. -f2 <<< "$id_token" | tr '_-' '/+' | { read -r p; pad=$(( (4 - ${#p} % 4) % 4 )); printf '%s%s' "$p" "$(printf '=%.0s' $(seq 1 $pad))"; } | openssl base64 -d -A 2>/dev/null || true)"
+check "the ID token carries the nonce and the app as audience" jqt --arg n "$nonce" '.nonce == $n and ((.aud | tostring) | contains("smoke-web"))' <<< "$id_claims"
+replay="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$base/token" -u "smoke-web:$web_secret" \
+  --data-urlencode grant_type=authorization_code --data-urlencode "code=$auth_code" \
+  --data-urlencode "redirect_uri=$redirect" --data-urlencode "code_verifier=$verifier")"
+check "a spent code is refused (400)" test "$replay" = 400
+
+ui="$(curl -sS "$base/userinfo" -H "authorization: Bearer $app_access")"
+check "GET /userinfo returns the person" jqt --arg e "$email" --arg u "$user_id" '.sub == $u and .email == $e' <<< "$ui"
+
+refreshed="$(curl -sS -X POST "$base/token" -u "smoke-web:$web_secret" \
+  --data-urlencode grant_type=refresh_token --data-urlencode "refresh_token=$app_refresh")"
+new_access="$(jq -r '.access_token // empty' <<< "$refreshed")"
+new_refresh="$(jq -r '.refresh_token // empty' <<< "$refreshed")"
+if [ -n "$new_access" ] && [ -n "$new_refresh" ] && [ "$new_refresh" != "$app_refresh" ]; then ok "refresh rotates the refresh token"
+else bad "refresh" "$refreshed"; fi
+old="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$base/token" -u "smoke-web:$web_secret" \
+  --data-urlencode grant_type=refresh_token --data-urlencode "refresh_token=$app_refresh")"
+check "the rotated-out refresh token is refused" test "$old" != 200
+
+intro="$(curl -sS -X POST "$base/token/introspect" -u "smoke-web:$web_secret" --data-urlencode "token=$new_access")"
+check "introspection says the new access token is active" jqt '.active == true' <<< "$intro"
+rv="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$base/token/revoke" -u "smoke-web:$web_secret" \
+  --data-urlencode "token=$new_refresh" --data-urlencode token_type_hint=refresh_token)"
+check "POST /token/revoke is 200" test "$rv" = 200
+after="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$base/token" -u "smoke-web:$web_secret" \
+  --data-urlencode grant_type=refresh_token --data-urlencode "refresh_token=$new_refresh")"
+check "the revoked refresh token is refused" test "$after" != 200
+gone="$(curl -sS -o /dev/null -w '%{http_code}' "$base/profile" -H "authorization: Bearer $new_access")"
+check "the revoked session's access token is refused on an account route (401)" test "$gone" = 401
+# /userinfo checks the token's signature and lifetime only, so an access token outlives the
+# revocation of its session there until it expires (access_token_ttl_secs, 15 minutes by default).
+ui_after="$(curl -sS -o /dev/null -w '%{http_code}' "$base/userinfo" -H "authorization: Bearer $new_access")"
+note "GET /userinfo with that access token answers $ui_after (stateless until the token expires)"
+
+echo "== machine client: client credentials and an /internal route"
+m2m="$(curl -sS -X POST "$base/token" --data-urlencode grant_type=client_credentials \
+  --data-urlencode client_id=smoke-machine --data-urlencode "client_secret=$machine_secret" \
+  --data-urlencode scope=users:read)"
+m2m_token="$(jq -r '.access_token // empty' <<< "$m2m")"
+if [ -n "$m2m_token" ]; then ok "client-credentials token issued"; else bad "client credentials" "$m2m"; fi
+internal="$(curl -sS "$base/internal/users/$user_id" -H "authorization: Bearer $m2m_token")"
+check "GET /internal/users/:id with users:read returns the profile" jqt --arg u "$user_id" '.id == $u' <<< "$internal"
+denied="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$base/internal/users/$user_id/erase" \
+  -H "authorization: Bearer $m2m_token" -H 'content-type: application/json' -H "idempotency-key: $(rand 8)" -d '{}')"
+check "a route needing another scope is refused (401/403)" test "$denied" = 401 -o "$denied" = 403
+wrong="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$base/token" --data-urlencode grant_type=client_credentials \
+  --data-urlencode client_id=smoke-machine --data-urlencode client_secret=wrong)"
+check "a wrong client secret is refused (401)" test "$wrong" = 401
+
+echo
+echo "smoke: $pass passed, $fail failed"
+if [ "$fail" -gt 0 ]; then
+  echo "last server log lines:" >&2; tail -20 "$log" >&2
+  exit 1
+fi

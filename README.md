@@ -1,163 +1,116 @@
 # Lullaby
 
-Lullaby is a self-hostable identity and sign-in service: one account for every app you connect to it, over OAuth 2.0 and OpenID Connect.
+Lullaby is a self-hostable identity and sign-in service: an OAuth 2.0 authorization server and OpenID Connect provider
+with hosted sign-in pages, account pages and an admin console. Your apps send people to Lullaby to sign in and get
+standard tokens back; Lullaby keeps the accounts, credentials, sessions, organizations and the audit trail. It is in
+the same class as Keycloak, Zitadel and Logto: one Rust binary backed by PostgreSQL and Redis.
 
-Plan: `docs/PLAN.md`. Rust rules: `docs/RUST_RULES.md`.
+Nothing in it is tied to one product, country or provider: the product name, sign-in methods, message providers, OAuth
+clients, retention periods and compliance clocks are configuration.
 
-## Stack
-
-- **Backend**: Rust (Axum) + PostgreSQL (sqlx) + Dragonfly (cache)
-- **Web UI**: SolidJS + Tailwind CSS v4 + Vite
-- **Auth**: OAuth 2.0 / OpenID Connect
-- **Tokens**: JWT (RS256) + opaque refresh tokens
-- **2FA**: TOTP, WebAuthn/Passkeys, Backup Codes
-- **SSO**: SAML 2.0 + OIDC (enterprise)
-
-## Quick Start
-
-```bash
-# Build
-cargo build --release
-
-# Run (default port 3005)
-cargo run --release
-
-# Web UI development
-cd web && npm run dev
-```
+**Status: pre-1.0.** The features below are built and tested (a large in-process suite plus an end-to-end smoke test
+of the real server), but Lullaby has not run in production under this name, wire formats may change before 1.0, and
+there are no published releases or images yet. See [ROADMAP.md](ROADMAP.md).
 
 ## Features
 
-### Authentication
-- Email + password registration/login
-- Phone OTP authentication (bring-your-own provider)
-- Passwordless passkey login (WebAuthn)
-- LDAP/corporate directory login
-- Enterprise SSO (SAML 2.0 + OIDC)
+- **Sign-in:** email and password, email codes, magic links, SMS codes, phone and password, passkeys (WebAuthn),
+  Google and Apple ID tokens, upstream OpenID Connect providers (e.g. Microsoft Entra ID), LDAP / Active Directory,
+  account recovery, trusted devices
+- **Second factors:** authenticator apps (TOTP), passkeys, backup codes; MFA policies, adaptive MFA (new country,
+  new device, inactivity, impossible travel), step-up proofs for sensitive actions
+- **OAuth 2.0 / OIDC:** authorization code with PKCE, refresh token rotation, client credentials, device authorization
+  (RFC 8628), pushed authorization requests (RFC 9126), dynamic client registration (RFC 7591), introspection
+  (RFC 7662), revocation (RFC 7009), discovery, JWKS, RS256 key rotation from the console
+- **Organizations:** departments and teams, invitations, roles and scopes, custom roles, verified domains, per-organization
+  SAML 2.0 and OIDC single sign-on, SCIM 2.0 directory sync, self-serve setup links for an organization's IT contact
+- **For your services:** machine clients (client credentials) with scoped `/internal/*` APIs, organization API keys
+  and machine apps, JWT templates (custom claims), user metadata, webhooks (Standard Webhooks signatures), an events
+  API, log streams to Datadog, Splunk or HTTPS, an optional OpenFGA mirror, the `@lullaby/auth-client` TypeScript client
+- **Operations:** an admin console with team roles (owner, admin, support, read-only), MFA for administrators and
+  step-up before destructive actions, a hash-chained audit log, rate limits, captcha (Cloudflare Turnstile),
+  credential-stuffing detection, breached-password checks, security alerts
+- **Privacy:** consent notices and records, data export, account deletion with an erasure proof, data-subject rights
+  requests, retention schedules, inactive-account erasure (off by default), an incident register with configurable
+  reporting clocks
+- **Messages:** SMS through Twilio, your own signed webhook or Message Central; email through SMTP, Resend or your own
+  signed webhook; a `log` provider for development
 
-### OAuth 2.0 Provider
-- Authorization code flow with PKCE
-- Client credentials grant
-- Device authorization grant (RFC 8628)
-- Dynamic client registration (RFC 7591)
-- Pushed authorization requests (RFC 9126)
-- Token introspection and revocation
+## Quick start
 
-### OpenID Connect
-- ID tokens (RS256 signed)
-- UserInfo endpoint
-- Discovery document
-- JWKS endpoint
+With Docker Compose (PostgreSQL, Redis and Lullaby):
 
-### Security
-- TOTP 2FA (Google Authenticator compatible)
-- WebAuthn / Passkeys
-- Backup codes (10 codes, one-time use)
-- Login history and account activity timeline
-- Trusted devices
-- Rate limiting (IP + email based)
-- Audit logging
-- Account lockout after failed attempts
+```bash
+cp .env.example .env            # set POSTGRES_PASSWORD
+docker compose -f deploy/docker-compose.yml --env-file .env up --build
+# sign up at http://localhost:3005 (codes appear in the server log), then:
+docker compose -f deploy/docker-compose.yml exec lullaby /app/lullaby grant-owner you@example.com
+```
 
-### Account Management
-- Profile management (name, avatar)
-- Password change
-- Email change flow
-- Active sessions (view + revoke)
-- Connected apps (view + revoke)
-- Trusted devices management
-- API keys (create, list, revoke)
-- Data export (GDPR)
-- Account deletion
+With Cargo, given PostgreSQL and Redis:
 
-### Admin Dashboard
-- User management (list, view, suspend, delete, unlock)
-- Role management (User, Admin, SuperAdmin)
-- System statistics
-- Audit log viewer + export
-- Webhook management (CRUD + test deliveries)
-- User impersonation
-- LDAP directory configuration
-- Client secret rotation
+```bash
+(cd web && npm ci && npm run build)
+createdb lullaby
+DATABASE_URL=postgres://localhost/lullaby REDIS_URL=redis://127.0.0.1:6379 \
+EMAIL_PROVIDER=log EMAIL_FROM=no-reply@example.com \
+  cargo run --release --bin lullaby
+```
 
-### Organizations & SSO
-- Organization CRUD
-- SAML 2.0 SSO configuration
-- OIDC SSO configuration
-- Domain verification
-- Member management
-
-## Web UI Pages
-
-| Page | Route | Auth |
-|------|-------|------|
-| Sign in | `/login` | Public |
-| Password reset | `/password/reset` | Public |
-| Email verification | `/email/verify/:token` | Public |
-| Dashboard | `/dashboard` | Admin |
-| Users | `/dashboard/users` | Admin |
-| Groups | `/dashboard/groups` | Admin |
-| Organizations | `/dashboard/organizations` | Admin |
-| Applications | `/dashboard/applications` | Admin |
-| Security | `/dashboard/security` | Admin |
-| Audit Logs | `/dashboard/audit` | Admin |
-| Webhooks | `/dashboard/webhooks` | Admin |
-| Settings | `/dashboard/settings` | Admin |
-| My Profile | `/account/profile` | Auth |
-| My Security | `/account/security` | Auth |
-| Active Sessions | `/account/sessions` | Auth |
-| Connected Apps | `/account/apps` | Auth |
-| Trusted Devices | `/account/devices` | Auth |
-| API Keys | `/account/api-keys` | Auth |
-| Account Activity | `/account/activity` | Auth |
-| Login History | `/account/login-history` | Auth |
-
-## OAuth clients
-
-Lullaby registers no clients at boot. Declare them in `config.toml` (`[[clients]]`, secrets
-through `secret_env`) or create them in the console.
+Then open `http://localhost:3005`. The full walk-through, including connecting an app, is in
+[docs/src/getting-started/quick-start.md](docs/src/getting-started/quick-start.md).
 
 ## Configuration
 
-```toml
-[server]
-host = "127.0.0.1"
-port = 3005
+`config.toml` is a commented example of every section; environment variables override it, and secrets are only ever
+read from the environment (`.env.example` lists them). On a public interface the server refuses to start with an
+unsafe configuration (open CORS, a localhost issuer, no master key, a development message provider, ...). Reference:
+[docs/src/getting-started/configuration.md](docs/src/getting-started/configuration.md).
 
-[jwt]
-issuer = "https://auth.example.com"
-access_token_ttl_secs = 900
-refresh_token_ttl_secs = 2592000
+## Documentation
 
-[storage]
-database_url = "postgres://user:pass@host/db"  # or DATABASE_URL env
+The book is in `docs/src` (build it with `mdbook build docs`): quick start, configuration, clients, sign-in methods,
+organizations, single sign-on and SCIM, machine clients, messaging, OpenFGA, the admin console, abuse protection,
+privacy, and the API reference. The OpenAPI 3.1 document is served at `/openapi.json` and committed at
+`packages/auth-client/openapi.json`.
 
-[security]
-max_login_attempts = 5
-lockout_duration_secs = 900
-otp_ttl_secs = 300
+## Project layout
+
+```text
+crates/
+  api/        lullaby-api: the `lullaby` binary (Axum handlers, routes, middleware, workers)
+  auth/       lullaby-core: JWT, passwords, TOTP, WebAuthn, SAML, OTP, SMS and email providers
+  common/     lullaby-common: configuration, shared types, errors
+  storage/    lullaby-storage: PostgreSQL (sqlx) repositories and the cache
+migrations/   001_baseline.sql and later numbered changes (embedded, applied at start-up)
+web/          React app: hosted sign-in, account pages, admin console (built into static/)
+packages/
+  auth-client/  @lullaby/auth-client, generated from the OpenAPI document
+docs/         the mdBook
+deploy/       example Docker Compose stack
+scripts/      smoke.sh (end-to-end smoke test), e2e.sh (TypeScript client against a server)
 ```
 
-## Project Structure
+## Development
 
-```
-lullaby/
-├── crates/
-│   ├── common/     # Shared types
-│   ├── auth/       # Auth logic (JWT, password, TOTP, WebAuthn)
-│   ├── storage/    # PostgreSQL via sqlx, plus Dragonfly cache
-│   └── api/        # Axum HTTP server + handlers
-├── web/            # SolidJS admin dashboard
-│   ├── src/
-│   │   ├── pages/          # Route pages
-│   │   ├── components/     # UI components
-│   │   └── lib/            # API client, auth, utils
-│   └── package.json
-└── static/         # Built web assets + docs
+```bash
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+createdb lullaby_test_lullaby
+LULLABY_TEST_DATABASE_URL=postgres://localhost/lullaby_test_lullaby LULLABY_REQUIRE_DB=1 \
+  cargo test --workspace -- --test-threads=4
+LULLABY_SMOKE_DATABASE_URL=postgres://localhost/lullaby_test_smoke scripts/smoke.sh
+cd web && npm ci && npm run typecheck && npm test && npm run build
+cd packages/auth-client && npm ci && npm run build && npm test
 ```
 
-Storage is PostgreSQL via sqlx. There is no `data/` RocksDB directory.
+Building needs Rust 1.95+, Node 22, and the SAML dependencies (pkg-config, OpenSSL, libxml2, libxmlsec1, libclang).
+Tests only accept databases whose name starts with `lullaby_test_`. Details:
+[docs/src/contributing/development.md](docs/src/contributing/development.md). Contributor and agent rules:
+[AGENTS.md](AGENTS.md).
 
-## License
+## Licence
 
-MIT OR Apache-2.0
+To be decided. The crates' manifests currently declare `MIT OR Apache-2.0`, but no licence file has been added and the
+choice is not final; until it is, no licence is granted. Third-party code vendored into the repository keeps its own
+licence: see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

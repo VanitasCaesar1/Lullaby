@@ -1,4 +1,9 @@
-# ── Stage 1: Build SolidJS admin dashboard ──────────────────────────────────
+# Lullaby: the server binary plus the hosted pages and console (web/, built into static/).
+#   docker build -t lullaby .
+#   docker build --build-arg CARGO_FEATURES=openfga -t lullaby .   # with the OpenFGA mirror
+# Example stack: deploy/docker-compose.yml. Configuration: docs/src/getting-started/configuration.md.
+
+# ── Stage 1: Build the web app (hosted sign-in, account pages, console) ─────
 FROM node:22-alpine AS web-builder
 
 WORKDIR /build
@@ -6,6 +11,7 @@ COPY web/ ./web/
 RUN mkdir -p static
 WORKDIR /build/web
 RUN npm ci --ignore-scripts
+# vite writes to ../static, i.e. /build/static.
 RUN npm run build
 
 # ── Stage 2: Build Rust binary ──────────────────────────────────────────────
@@ -47,17 +53,28 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-# Create non-root user for runtime security
-RUN groupadd -r lullaby && useradd -r -g lullaby -s /bin/false lullaby
+# Run as an unprivileged user.
+RUN groupadd -r lullaby && useradd -r -g lullaby -s /usr/sbin/nologin lullaby
 
 COPY --from=rust-builder /app/target/release/lullaby /app/lullaby
+# config.toml is the commented example; every deployment setting can be overridden by environment
+# variables (or mount your own file over /app/config.toml).
 COPY config.toml /app/config.toml
+# The tracked static files (index.html, docs, favicon), then the freshly built bundle over them.
 COPY static/ /app/static/
 COPY --from=web-builder /build/static/ /app/static/
-COPY migrations/ /app/migrations/
-RUN mkdir -p /app/keys /app/data && chown -R lullaby:lullaby /app/keys /app/data
+# Generated keys land here when no key is configured; mount a volume to keep them.
+RUN mkdir -p /app/keys && chown -R lullaby:lullaby /app/keys
 
 USER lullaby
+
+# Listen on every interface inside the container. On a public bind the server refuses to start
+# with an unsafe configuration (open CORS, localhost issuer, no master key, ...) unless
+# LULLABY_ALLOW_INSECURE=1, which is for local try-outs only.
+ENV HOST=0.0.0.0 \
+    PORT=3005 \
+    LOG_FORMAT=json \
+    KEYS_PATH=/app/keys
 
 EXPOSE 3005
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

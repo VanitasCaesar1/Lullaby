@@ -7,7 +7,7 @@ description: How to write and run tests in lullaby: the in-process handler harne
 
 ## Rules
 - Every bug fix ships with a test that fails on the old code. Prove it once by reverting the fix locally.
-- Never point a test at `.env`, the dev app database or production. `LULLABY_TEST_DATABASE_URL` must name a database starting with `lullaby_test_`; the harness panics otherwise.
+- Never point a test at `.env`, an app database or production. `LULLABY_TEST_DATABASE_URL` must name a database starting with `lullaby_test_`; the harness panics otherwise.
 - Tests that are skipped when the env var is unset must say so in their first line.
 
 ## Handler tests (no server)
@@ -23,12 +23,15 @@ let body: serde_json::Value = res.json();
 - Console routes (`/admin/*`, `/clients*`, `/metrics`) and organization routes take the browser-session cookie only. `app_for` puts a shim in front of the router that turns a token-bound request to those paths into the equivalent cookie request (so older tests keep their `Bearer` helpers). To test the cookie path itself use `test_support::browser_session` and `cookie_request`; to send a request unchanged (a bearer on a console route, a foreign `Origin`) add the header `x-test-raw`. Examples: `crates/api/src/web_session_tests.rs`.
 
 ## DB-backed tests
-- **No local Postgres (founder, 28 Oct 2026).** DB-backed tests use separate `lullaby_test_dev1`..`3` databases on the DEV Postgres server (port 5433). That is not the dev app database, and never port 5432 (production).
-  - The URLs are in `~/.lullaby-test-db.env` (mode 600, `LULLABY_TEST_DATABASE_URL_1..3`). `source` that file; never print it.
-  - One database per concurrent agent. Migrations run on connect.
-  - Use `--test-threads=2`. The dev server is shared with the dev app database, and one full run at 4+ threads flooded it (112 spurious failures, 28 Oct).
-  - If the full run is still too heavy, run it module by module. `sign_in_experience::admin_round_trip…` and `upstream::browser_and_native_flows…` share a settings row and need `--test-threads=1`.
-- Create your own rows with unique markers (`*@example.invalid`), clean up with a drop guard, assert deltas rather than absolute counts.
+- Use a throwaway PostgreSQL (14 or later) and a database named `lullaby_test_*`, for example
+  `createdb lullaby_test_lullaby`. Migrations run on connect. Never the app's own database, never production.
+- Tests spawn their own `redis-server` (or use `LULLABY_TEST_REDIS_URL`).
+- The suite shares one database: use `--test-threads=4` on a small machine. A few tests contend on shared rows when the
+  whole suite runs at once; if one fails, re-run it alone before deciding it is broken.
+- After editing `migrations/001_baseline.sql` (only before the first real deployment), drop and recreate the test
+  database.
+- Create your own rows with unique markers (`*@example.invalid`), clean up with a drop guard, assert deltas rather than
+  absolute counts.
 - Pattern: `crates/storage/tests/sessions_queries.rs`.
 
 ## OpenFGA
@@ -43,6 +46,11 @@ Use `webauthn-authenticator-rs` soft passkeys to drive full register and login c
 ## Run
 ```bash
 cargo test --workspace
-source ~/.lullaby-test-db.env && LULLABY_TEST_DATABASE_URL="$LULLABY_TEST_DATABASE_URL_1" cargo test -j2 --workspace -- --test-threads=2
+LULLABY_TEST_DATABASE_URL=postgres://localhost/lullaby_test_lullaby LULLABY_REQUIRE_DB=1 cargo test --workspace -- --test-threads=4
 cargo test -p lullaby-api handlers::email_otp     # one module
 ```
+
+## End to end
+`scripts/smoke.sh` runs the real binary against a fresh `lullaby_test_*` database and drives sign-up, sign-in, the
+first Owner, OAuth with PKCE, refresh, revocation and a machine client with curl
+(`docs/src/contributing/development.md`).

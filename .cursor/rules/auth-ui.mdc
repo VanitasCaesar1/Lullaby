@@ -6,4 +6,6 @@ alwaysApply: true
 
 # Auth UI
 
-Before any UI/layout/styling/screen work in `web/`, read `.cursor/skills/auth-ui/SKILL.md` after global `high-grade-ui`. Clash Display on lockup only. Finish gate at 768 and 1280.
+Before any UI, layout, styling or screen work in `web/`, read `.cursor/skills/auth-ui/SKILL.md` (the same text as
+`.claude/skills/auth-ui/SKILL.md`). Colours come only from `web/src/styles/tokens.css`. Check the screen at 768 and 1280,
+light and dark.

@@ -6,4 +6,6 @@ alwaysApply: true
 
 # Repo rules
 
-Read `AGENTS.md`, then the skill for the task in `.claude/skills/`: `repo-workflow` (any change), `rust-rules` (Rust), `testing` (tests), `security-review` (handlers, middleware, auth, storage, config), `auth-ui` (web/). Full Rust rules: `docs/RUST_RULES.md`. Plan: `docs/PLAN.md`.
+Read `AGENTS.md`, then the skill for the task in `.claude/skills/`: `repo-workflow` (any change), `rust-rules` (Rust),
+`testing` (tests), `security-review` (handlers, middleware, auth, storage, config), `auth-ui` (web/). Full Rust rules:
+`docs/src/contributing/rust-rules.md`. What is planned: `ROADMAP.md`.
