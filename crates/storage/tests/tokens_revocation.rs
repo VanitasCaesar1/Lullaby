@@ -1,4 +1,5 @@
-//! DB-backed tests for `TokenStore::revoke_all_for_user`.
+//! DB-backed tests for `TokenStore` revocation: `revoke_all_for_user`, `is_revoked` and
+//! `record_revoked`.
 //!
 //! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
 //! `lullaby_test_`; otherwise each test is a no-op.
@@ -165,6 +166,47 @@ async fn revoke_all_for_user_is_not_capped_at_100_rows() {
         "the five live tokens beyond the first 100 are revoked"
     );
     assert_eq!(live_count(&pool, user).await, 0);
+
+    cleanup(pool, &[user]).await;
+}
+
+/// `is_revoked` is false for a token with no record and for a live record, true once the record
+/// is revoked; `record_revoked` inserts a revoked record for a token that had none, revokes a
+/// live one, and changes nothing the second time.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn is_revoked_reads_the_record_and_record_revoked_writes_one() {
+    let Some(url) = support::test_url() else {
+        return;
+    };
+
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
+        .await
+        .unwrap();
+    let pool = PgPoolOptions::new()
+        .max_connections(2)
+        .connect(&url)
+        .await
+        .unwrap();
+    let tokens = storage.tokens();
+    let user = Uuid::new_v4();
+    insert_user(&pool, user).await;
+
+    // No record: not revoked. Recording it revoked inserts a revoked row.
+    let unrecorded = token(user, format!("tok-isrev-{}", Uuid::new_v4()));
+    assert!(!tokens.is_revoked(&unrecorded.token_hash).await.unwrap());
+    assert!(tokens.record_revoked(&unrecorded).await.unwrap());
+    assert!(tokens.is_revoked(&unrecorded.token_hash).await.unwrap());
+    let row = tokens.get(&unrecorded.token_hash).await.unwrap().unwrap();
+    assert!(row.revoked && row.token_type == TokenType::Access);
+    assert!(!tokens.record_revoked(&unrecorded).await.unwrap());
+
+    // A live record: not revoked until `record_revoked` (or `revoke`) marks it.
+    let recorded = token(user, format!("tok-isrev-{}", Uuid::new_v4()));
+    tokens.create(&recorded).await.unwrap();
+    assert!(!tokens.is_revoked(&recorded.token_hash).await.unwrap());
+    assert!(tokens.record_revoked(&recorded).await.unwrap());
+    assert!(tokens.is_revoked(&recorded.token_hash).await.unwrap());
+    assert!(!tokens.revoke(&recorded.token_hash).await.unwrap());
 
     cleanup(pool, &[user]).await;
 }

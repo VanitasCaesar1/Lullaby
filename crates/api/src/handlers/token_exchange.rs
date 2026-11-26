@@ -154,21 +154,26 @@ pub async fn handle_token_exchange(
                 Some("Subject token is expired or revoked"),
             ));
         }
-        // The store record names the user; the token's own claims name its session.
+        // The store record names the user (and was found active just above); the token's own
+        // claims name its session.
         (
             info.user_id,
-            state.verify_bearer(&req.subject_token).await.ok(),
+            state.verify_bearer_signature(&req.subject_token).await.ok(),
         )
     } else {
-        // Try decoding as a JWT access token
-        let claims = state.verify_bearer(&req.subject_token).await.map_err(|e| {
-            tracing::warn!(error = %e, "Token exchange: subject token rejected");
-            exchange_error(
-                StatusCode::BAD_REQUEST,
-                "invalid_grant",
-                Some("Invalid subject token"),
-            )
-        })?;
+        // Try decoding as a JWT access token. It has no record (read just above), so it was
+        // never revoked: the signature and claims are the whole check.
+        let claims = state
+            .verify_bearer_signature(&req.subject_token)
+            .await
+            .map_err(|e| {
+                tracing::warn!(error = %e, "Token exchange: subject token rejected");
+                exchange_error(
+                    StatusCode::BAD_REQUEST,
+                    "invalid_grant",
+                    Some("Invalid subject token"),
+                )
+            })?;
         // An impersonation token is read-only for the administrator holding it; exchanging it
         // would mint an ordinary token for the target user.
         if super::impersonate::is_impersonation(&claims) {

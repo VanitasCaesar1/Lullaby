@@ -117,12 +117,39 @@ pub struct AppState {
 }
 
 impl AppState {
-    /// Verify a bearer access token on the request path. A token naming a `kid` the key ring does not
-    /// hold may have been signed by a key another instance added a moment ago: the ring reloads
-    /// (at most one reload every 5 seconds per instance, however many such tokens arrive) and the
-    /// check is retried once. Every request-path caller uses this; `verify_access_token` stays the
-    /// synchronous check over the current snapshot.
+    /// Verify a bearer access token on the request path: its signature and claims
+    /// ([`verify_bearer_signature`](Self::verify_bearer_signature)), then that the token was not
+    /// revoked by itself. Revoking an access token (`POST /token/revoke`, `/oauth/revoke`, an app's
+    /// access withdrawn, an account's tokens revoked) marks its `tokens` record, and this refuses
+    /// it on every route at once, while its session may live on. The record is the source of truth
+    /// and the bearer routes already read the account and the session from PostgreSQL on every
+    /// request, so this is one more primary-key read, not a cache that could lose a revocation.
+    ///
+    /// - `Err(InvalidToken)`: the token's record is revoked.
+    /// - `Err(Storage)`: the record could not be read; callers refuse the request (fail closed).
+    /// - any other `Err`: as [`verify_bearer_signature`](Self::verify_bearer_signature).
     pub async fn verify_bearer(&self, token: &str) -> lullaby_common::Result<lullaby_core::Claims> {
+        let claims = self.verify_bearer_signature(token).await?;
+        let token_hash = JwtService::hash_refresh_token(token);
+        if self.storage.tokens().is_revoked(&token_hash).await? {
+            return Err(lullaby_common::Error::InvalidToken);
+        }
+        Ok(claims)
+    }
+
+    /// Verify a bearer access token's signature and claims only, with no revocation check. Only
+    /// for a caller that reads the token's `tokens` record itself and refuses a revoked one (token
+    /// introspection, `/userinfo`, the machine-client routes, token exchange); everything else uses
+    /// [`verify_bearer`](Self::verify_bearer).
+    ///
+    /// A token naming a `kid` the key ring does not hold may have been signed by a key another
+    /// instance added a moment ago: the ring reloads (at most one reload every 5 seconds per
+    /// instance, however many such tokens arrive) and the check is retried once.
+    /// `verify_access_token` stays the synchronous check over the current snapshot.
+    pub async fn verify_bearer_signature(
+        &self,
+        token: &str,
+    ) -> lullaby_common::Result<lullaby_core::Claims> {
         match self.jwt_service.verify_access_token(token) {
             Err(lullaby_common::Error::UnknownKid(_)) => {
                 self.key_ring.reload_rate_limited().await;
@@ -132,7 +159,7 @@ impl AppState {
         }
     }
 
-    /// [`verify_bearer`](Self::verify_bearer) for an organization M2M token
+    /// [`verify_bearer_signature`](Self::verify_bearer_signature) for an organization M2M token
     /// (`JwtService::verify_org_m2m_token`): the same one rate-limited ring reload and retry on an
     /// unknown `kid`.
     pub async fn verify_org_m2m_bearer(

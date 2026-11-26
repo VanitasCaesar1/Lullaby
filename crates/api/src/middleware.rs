@@ -274,6 +274,10 @@ pub async fn auth_middleware(
 
     let claims = match state.verify_bearer(token).await {
         Ok(claims) => claims,
+        Err(lullaby_common::Error::Storage(e)) => {
+            tracing::error!(error = %e, "Access token revocation lookup failed");
+            return Err(StatusCode::INTERNAL_SERVER_ERROR);
+        }
         Err(_) => {
             // Not an access token. On the four enrollment routes it may be the enrollment token
             // a `mandatory` MFA login handed out; on any other route it is just invalid.
@@ -692,9 +696,10 @@ pub async fn userinfo_middleware(
         _ => return Err(StatusCode::UNAUTHORIZED),
     };
 
-    // Verify the access token
+    // The signature and claims; the revocation check is the record read below, which also
+    // carries the token's scopes.
     let claims = state
-        .verify_bearer(token)
+        .verify_bearer_signature(token)
         .await
         .map_err(|_| StatusCode::UNAUTHORIZED)?;
 
@@ -709,8 +714,9 @@ pub async fn userinfo_middleware(
     }
 
     // The stored record of an OAuth access token carries its scopes, and says whether the token
-    // itself was revoked (`POST /token/revoke` with the access token). A token issued outside
-    // the OAuth flows has no record and gets the default scopes.
+    // itself was revoked (`POST /token/revoke` with the access token): the same check
+    // `AppState::verify_bearer` runs on every other route. A token issued outside the OAuth flows
+    // has no record (until it is revoked) and gets the default scopes.
     let token_hash = JwtService::hash_refresh_token(&token);
     let record = state
         .storage
@@ -855,8 +861,9 @@ pub async fn service_middleware(
         Some(h) if h.starts_with("Bearer ") => &h[7..],
         _ => return Err(StatusCode::UNAUTHORIZED),
     };
+    // The signature and claims; the token's record, read below, is the revocation check.
     let claims = state
-        .verify_bearer(token)
+        .verify_bearer_signature(token)
         .await
         .map_err(|_| StatusCode::UNAUTHORIZED)?;
 
@@ -1370,7 +1377,7 @@ pub(crate) mod suspension_tests {
     }
 
     /// `/userinfo` refuses an access token as soon as its session is revoked or gone, exactly
-    /// as the account routes do, and refuses an access token whose own record was revoked.
+    /// as the account routes do, and both refuse an access token whose own record was revoked.
     #[tokio::test(flavor = "multi_thread")]
     async fn userinfo_refuses_a_revoked_session_or_token_at_once() {
         if test_database_url().is_none() {
@@ -1430,8 +1437,15 @@ pub(crate) mod suspension_tests {
             .revoke(&stored.token_hash)
             .await
             .unwrap());
-        let res = call(&app, Method::GET, "/userinfo", &token, None).await;
-        assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
+        for uri in ["/profile", "/userinfo"] {
+            let res = call(&app, Method::GET, uri, &token, None).await;
+            assert_eq!(
+                res.status,
+                StatusCode::UNAUTHORIZED,
+                "{uri}: {}",
+                res.text()
+            );
+        }
     }
 
     #[tokio::test(flavor = "multi_thread")]

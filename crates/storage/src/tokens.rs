@@ -65,6 +65,45 @@ impl TokenStore {
         }
     }
 
+    /// Whether the token with this hash has a record that is revoked: the one revocation check
+    /// every consumer of an access token runs (`AppState::verify_bearer`). A token with no record
+    /// is not revoked. One primary-key read of one column.
+    pub async fn is_revoked(&self, token_hash: &str) -> Result<bool> {
+        let revoked: Option<bool> =
+            sqlx::query_scalar("SELECT revoked FROM tokens WHERE token_hash = $1")
+                .bind(token_hash)
+                .fetch_optional(&self.pool)
+                .await
+                .map_err(|e| Error::Storage(format!("Failed to read token revocation: {}", e)))?;
+        Ok(revoked.unwrap_or(false))
+    }
+
+    /// Record `token` as revoked: insert it with `revoked = TRUE`, or revoke the record already
+    /// there. For an access token that was issued without a record (a direct sign-in), so that
+    /// revoking it (`POST /token/revoke`) reaches the same check as a recorded one. `true` when a
+    /// row was written, `false` when the record was already revoked.
+    pub async fn record_revoked(&self, token: &TokenInfo) -> Result<bool> {
+        let result = sqlx::query(
+            "INSERT INTO tokens (token_hash, token_type, client_id, user_id, scopes, created_at, expires_at, revoked) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE) \
+             ON CONFLICT (token_hash) DO UPDATE SET revoked = TRUE WHERE tokens.revoked = FALSE",
+        )
+        .bind(&token.token_hash)
+        .bind(match token.token_type {
+            TokenType::Access => "access",
+            TokenType::Refresh => "refresh",
+        })
+        .bind(&token.client_id)
+        .bind(token.user_id)
+        .bind(serde_json::to_value(&token.scopes).unwrap_or_default())
+        .bind(token.created_at)
+        .bind(token.expires_at)
+        .execute(&self.pool)
+        .await
+        .map_err(|e| Error::Storage(format!("Failed to record a revoked token: {}", e)))?;
+        Ok(result.rows_affected() > 0)
+    }
+
     pub async fn revoke_by_user_and_client(&self, user_id: Uuid, client_id: &str) -> Result<u32> {
         let result = sqlx::query(
             "UPDATE tokens SET revoked = TRUE WHERE user_id = $1 AND client_id = $2 AND revoked = FALSE"
@@ -110,15 +149,14 @@ impl TokenStore {
         Ok(())
     }
 
-    /// Delete expired and revoked tokens older than the given timestamp
+    /// Delete tokens that expired before the given timestamp. A revoked token is kept until it
+    /// expires: its record is what refuses it ([`Self::is_revoked`]).
     pub async fn cleanup_expired(&self, before: chrono::DateTime<chrono::Utc>) -> Result<usize> {
-        let result = sqlx::query(
-            "DELETE FROM tokens WHERE (expires_at < $1) OR (revoked = TRUE AND created_at < $1)",
-        )
-        .bind(before)
-        .execute(&self.pool)
-        .await
-        .map_err(|e| Error::Storage(format!("Failed to cleanup tokens: {}", e)))?;
+        let result = sqlx::query("DELETE FROM tokens WHERE expires_at < $1")
+            .bind(before)
+            .execute(&self.pool)
+            .await
+            .map_err(|e| Error::Storage(format!("Failed to cleanup tokens: {}", e)))?;
         Ok(result.rows_affected() as usize)
     }
 }

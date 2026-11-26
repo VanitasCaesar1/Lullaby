@@ -155,4 +155,5 @@ Authorization: Bearer <access_token>
 }
 ```
 
-This revokes all tokens issued to the app for your account.
+This revokes all tokens issued to the app for your account; its access tokens are refused at once on every route
+(see [What a revocation ends](oauth.md#what-a-revocation-ends)).

@@ -230,7 +230,8 @@ async fn person_token_standing(
     use crate::middleware::{token_standing, TokenStanding};
     match token_info.token_type {
         lullaby_common::TokenType::Access => {
-            let Ok(claims) = state.verify_bearer(token).await else {
+            // The record was read and found active by the caller: the signature and claims only.
+            let Ok(claims) = state.verify_bearer_signature(token).await else {
                 return Ok(None);
             };
             if claims.sub != token_info.user_id.to_string() {

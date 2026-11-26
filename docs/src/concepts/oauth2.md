@@ -172,6 +172,10 @@ curl -X POST http://localhost:3005/token/revoke \
   -d "client_secret=secret456"
 ```
 
+Revoking a refresh token ends its session and every access token minted under it. Revoking an access token ends only
+that token, at once on every route; its session and refresh token keep working. See
+[What a revocation ends](../api/oauth.md#what-a-revocation-ends).
+
 ## Registered clients
 
 No client exists until you create one: in the console (**Applications**), with `[[clients]]` in `config.toml` (created

@@ -146,7 +146,29 @@ client_secret=secret123
 200 OK
 ```
 
-Always returns 200, even if token was already invalid (per RFC 7009).
+Always returns 200, even if token was already invalid (per RFC 7009). `POST /oauth/revoke` is the same revocation
+(the discovery document's `revocation_endpoint`) and answers `{}`.
+
+### What a revocation ends
+
+| Token revoked | Ends | Keeps working |
+|---|---|---|
+| Refresh token | Its session, so the refresh token and every access token minted under that session | Other sessions |
+| Access token | That access token, at once | Its session, its refresh token, and the session's other access tokens |
+
+A revoked access token is refused at once everywhere Lullaby takes one: the account routes (`401`), `/userinfo`
+(`401`), `POST /authorize`, device-code approval, the `mode=link` starts, the browser-session exchange, token exchange, and introspection
+(`{"active": false}`). It is not honoured until it expires just because its signature is valid. This covers an access
+token issued by a direct sign-in (no OAuth record): revoking it writes a revoked record that lives until the token
+expires.
+
+RFC 7009 lets a server also revoke the refresh token when an access token is revoked; Lullaby does not, so an app can
+drop one access token and refresh. To sign a person out, revoke the refresh token (`token_type_hint=refresh_token`).
+Withdrawing an app's access (`DELETE /apps/:client_id`) and an administrator revoking an account's tokens end the
+access tokens the same way.
+
+Every check reads the token's record in PostgreSQL by primary key (the source of truth, read on the same request as
+the account and session), not a cache that could lose a revocation. A record that cannot be read refuses the request.
 
 ---
 

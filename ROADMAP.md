@@ -30,9 +30,6 @@ Nothing in the code or the seeded data is tied to one company, country or provid
 
 - **Flaky tests.** The suite passes, but a few DB-backed tests are flaky only when the whole suite shares one database
   (for example `scim_queue::a_retry_of_a_superseded_row...`); make each independent of the others' rows.
-- **An access token revoked by itself.** `POST /token/revoke` with an access token marks its record revoked;
-  `/userinfo` and introspection then refuse it, but the account routes accept it until it expires while its session
-  lives (they check the session, not the token record). Decide whether they should read the record too.
 - **Live identity providers.** SAML and SCIM are verified against Keycloak and authentik only. Run Microsoft Entra ID,
   Okta, ADFS and Shibboleth, and Microsoft's and Okta's SCIM validators.
 - **SAML gaps.** SP-initiated single logout is not built; AES-256-GCM and SHA-256 OAEP encrypted assertions are refused

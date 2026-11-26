@@ -116,6 +116,8 @@ pub mod register;
 mod register_unverified_tests;
 pub mod retention_admin;
 pub mod revoke;
+#[cfg(test)]
+mod revoke_tests;
 pub mod rights_requests;
 pub(crate) mod scim_admin;
 #[cfg(test)]

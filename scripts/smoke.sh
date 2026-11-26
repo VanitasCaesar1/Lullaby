@@ -294,6 +294,26 @@ check "the rotated-out refresh token is refused" test "$old" != 200
 
 intro="$(curl -sS -X POST "$base/token/introspect" -u "smoke-web:$web_secret" --data-urlencode "token=$new_access")"
 check "introspection says the new access token is active" jqt '.active == true' <<< "$intro"
+
+# Revoking an access token by itself ends that token on every route; its session lives on.
+rva="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$base/token/revoke" -u "smoke-web:$web_secret" \
+  --data-urlencode "token=$new_access" --data-urlencode token_type_hint=access_token)"
+check "POST /token/revoke with an access token is 200" test "$rva" = 200
+acc="$(curl -sS -o /dev/null -w '%{http_code}' "$base/profile" -H "authorization: Bearer $new_access")"
+check "the revoked access token is refused on an account route (401)" test "$acc" = 401
+acc_ui="$(curl -sS -o /dev/null -w '%{http_code}' "$base/userinfo" -H "authorization: Bearer $new_access")"
+check "the revoked access token is refused at /userinfo (401)" test "$acc_ui" = 401
+acc_intro="$(curl -sS -X POST "$base/token/introspect" -u "smoke-web:$web_secret" --data-urlencode "token=$new_access")"
+check "introspection says the revoked access token is inactive" jqt '.active == false' <<< "$acc_intro"
+kept="$(curl -sS -X POST "$base/token" -u "smoke-web:$web_secret" \
+  --data-urlencode grant_type=refresh_token --data-urlencode "refresh_token=$new_refresh")"
+new_access="$(jq -r '.access_token // empty' <<< "$kept")"
+new_refresh="$(jq -r '.refresh_token // empty' <<< "$kept")"
+if [ -n "$new_access" ] && [ -n "$new_refresh" ]; then ok "its session still refreshes"
+else bad "refresh after revoking an access token" "$kept"; fi
+live="$(curl -sS -o /dev/null -w '%{http_code}' "$base/profile" -H "authorization: Bearer $new_access")"
+check "the session's new access token works on an account route (200)" test "$live" = 200
+
 rv="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$base/token/revoke" -u "smoke-web:$web_secret" \
   --data-urlencode "token=$new_refresh" --data-urlencode token_type_hint=refresh_token)"
 check "POST /token/revoke is 200" test "$rv" = 200
