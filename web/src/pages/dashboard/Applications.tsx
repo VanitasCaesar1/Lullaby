@@ -10,7 +10,8 @@ import { ConfirmDialog, CopyButton, CopyValue, ErrorNote, Field, FormDialog, Lis
 import { fmt } from '@/lib/utils'
 import { describeError } from '@/lib/errors'
 import { JwtTemplateDialog } from '@/components/dashboard/JwtTemplateDialog'
-import { Plus, Key, Trash2, RefreshCw, Pencil, Braces } from 'lucide-react'
+import { Plus, Key, Trash2, RefreshCw, Pencil, Braces, Palette } from 'lucide-react'
+import { useNavigate } from 'react-router'
 
 const DEFAULT_SCOPES = 'openid profile email'
 
@@ -63,6 +64,7 @@ const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-'
 type Secret = { client_id: string; client_secret: string; title: string }
 
 export default function Applications() {
+  const navigate = useNavigate()
   const [clients, setClients] = useState<OAuthClient[]>([])
   const [loading, setLoading] = useState(true)
   const [listError, setListError] = useState('')
@@ -212,6 +214,7 @@ export default function Applications() {
                     <div className="flex items-center justify-end gap-0.5">
                       <Button variant="ghost" size="icon-sm" onClick={() => openEdit(client)} aria-label={`Edit ${client.client_name}`} title="Edit"><Pencil /></Button>
                       <Button variant="ghost" size="icon-sm" onClick={() => setClaimsFor(client)} aria-label={`Token claims of ${client.client_name}`} title="Token claims"><Braces /></Button>
+                      <Button variant="ghost" size="icon-sm" onClick={() => navigate(`/dashboard/branding?app=${encodeURIComponent(client.client_id)}`)} aria-label={`Branding of ${client.client_name}`} title="Branding"><Palette /></Button>
                       {client.client_type === 'confidential' ? (
                         <Button variant="ghost" size="icon-sm" onClick={() => { setConfirmError(''); setToRotate(client) }} aria-label={`Rotate secret of ${client.client_name}`} title="Rotate secret"><RefreshCw /></Button>
                       ) : <span aria-hidden className="size-10 shrink-0" />}

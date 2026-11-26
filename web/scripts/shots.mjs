@@ -18,6 +18,8 @@
 //          --click <text>    after the page loads, click the first element with exactly this text (repeat to click in order,
 //                            e.g. --click Roles --click Edit); the screenshot is the result. Applies to every route given.
 //          --out <dir>       override the output folder
+// MOCK_BRAND=acme runs with a custom deployment brand ("Acme", navy, split layout); /universal-login?client_id=acme-web
+// adds that app's own branding over it (scripts/mocks/branding.mjs).
 // Output: <route>-<role>-<width>-<scheme>.png. The summary lists console errors and every unmocked API request:
 // add those to scripts/mocks/.
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -29,6 +31,7 @@ import { createServer } from 'vite'
 import { answer } from './mocks/index.mjs'
 import { ADMIN_TOKEN, MEMBER_TOKEN, READ_ONLY_TOKEN, SUPPORT_TOKEN } from './mocks/fixtures.mjs'
 import { createSession } from './mocks/session.mjs'
+import { brandAsset, brandHead } from './mocks/branding.mjs'
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -148,7 +151,13 @@ try {
           if (type === 'document') {
             // The dev proxy would send /account/*, /device and friends to a backend that is not there.
             const html = await (await fetch(`${origin}/index.html`)).text()
-            return route.fulfill({ status: 200, contentType: 'text/html', body: await server.transformIndexHtml(url.pathname, html) })
+            // The brand, injected as the server does (crates/api/src/brand_page.rs); MOCK_BRAND picks it.
+            const branded = html.replace('</head>', `${brandHead(url.pathname, url.searchParams.get('client_id'))}</head>`)
+            return route.fulfill({ status: 200, contentType: 'text/html', body: await server.transformIndexHtml(url.pathname, branded) })
+          }
+          if (url.pathname.startsWith('/branding/assets/')) {
+            const asset = brandAsset(url.pathname)
+            return asset ? route.fulfill({ status: 200, contentType: asset.contentType, body: asset.body }) : route.fulfill({ status: 404, body: '' })
           }
           if (type === 'fetch' || type === 'xhr') {
             if (req.headers().authorization) problems.push(`${req.method()} ${url.pathname} sent an Authorization header`)

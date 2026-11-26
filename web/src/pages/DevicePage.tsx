@@ -8,6 +8,7 @@ import { SoftField } from '@/components/soft/soft-kit'
 import { FormError, IconBadge, ScopeList, StepHeader, SubmitButton } from '@/pages/auth/signin-parts'
 import { authedFetch } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
+import { brandText, useBrand } from '@/lib/branding'
 import { currentPath, signInPath } from '@/lib/returnTo'
 
 interface DeviceStatus {
@@ -25,6 +26,7 @@ const scopeDescriptions: Record<string, string> = {
 }
 
 export function DevicePage() {
+  const brand = useBrand()
   // The 8 characters of the code, upper case, no dash. The field shows them as XXXX-XXXX.
   const [code, setCode] = useState('')
   const [step, setStep] = useState<'input' | 'consent' | 'success' | 'denied' | 'error'>('input')
@@ -109,7 +111,7 @@ export function DevicePage() {
       {/* Step 1: Code Input */}
       {step === 'input' && (
         <>
-          <StepHeader title="Sign in to your device">Enter the code shown on your device</StepHeader>
+          <StepHeader title={brandText(brand, 'device.title', 'Sign in to your device')}>{brandText(brand, 'device.subtitle', 'Enter the code shown on your device')}</StepHeader>
 
           <form
             onSubmit={(e) => { e.preventDefault(); if (isComplete && !loading) handleVerify() }}

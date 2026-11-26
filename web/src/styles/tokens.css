@@ -12,9 +12,13 @@
  *   --brand-canvas     the sign-in page background, light mode only
  *   --brand-accent     the tint behind the sign-in card, light mode only
  * An operator who wants more can point the app's custom CSS URL at a stylesheet that redefines any token here.
+ *
+ * `.light` forces the light values on one subtree, as `.dark` forces the dark ones (the console's branding preview
+ * shows either theme whatever the console's own is).
  */
 
-:root {
+:root,
+.light {
   --control-compact: 2.5rem;
   --control-default: 2.75rem;
   --control-large: 3rem;
@@ -150,6 +154,8 @@
     --text-tertiary: #9a9aa6;
   }
 }
+
+.light { color-scheme: light; }
 
 /* Tailwind's rounded-* scale (xl 16, 2xl 24, 3xl 32). */
 @theme {

@@ -4,7 +4,7 @@ import {
   LogOut, ChevronLeft, ChevronRight, Layers, BookOpen,
   Webhook, UserCircle, Network, Lock, Smartphone, AppWindow,
   Clock, History, KeyRound, Radio, UserCheck, Trash2, Globe, ShieldAlert, Mail,
-  ShieldCheck, GitMerge, Plug, Vault, BarChart3, Tag, RefreshCcwDot, UserCog, Send,
+  ShieldCheck, GitMerge, Plug, Vault, BarChart3, Tag, RefreshCcwDot, UserCog, Send, Palette,
   type LucideProps,
 } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
@@ -39,6 +39,7 @@ const navItems: NavItem[] = [
   { href: '/dashboard/permissions-sync', icon: RefreshCcwDot, label: 'Permissions sync', admin: true, cap: 'authz.read' },
   { href: '/dashboard/log-streams', icon: Radio, label: 'Log streams', admin: true },
   { href: '/dashboard/messaging', icon: Send, label: 'Email and SMS', admin: true, cap: 'messaging.read' },
+  { href: '/dashboard/branding', icon: Palette, label: 'Branding', admin: true, cap: 'branding.read' },
   { href: '/dashboard/roles', icon: UserCog, label: 'Roles and scopes', admin: true, cap: 'access_catalog.read' },
   { href: '/dashboard/developer-scopes', icon: Tag, label: 'Developer scopes', admin: true, cap: 'developer_scopes.read' },
   { href: '/dashboard/settings', icon: Settings, label: 'Settings', admin: true, cap: 'settings.read' },
@@ -137,7 +138,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
       )}
     >
       <div className={cn('flex h-16 shrink-0 items-center', collapsed ? 'justify-center' : 'px-5')}>
-        {collapsed ? <LogoMark /> : <Logo size="sm" />}
+        {collapsed ? <Logo showText={false} /> : <Logo size="sm" />}
       </div>
 
       <nav aria-label="Main" className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-3">

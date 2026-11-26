@@ -247,7 +247,7 @@ export const consoleRoutes = [
       'users.verification_email': 'support', 'users.invite': 'support', 'users.status': 'admin', 'users.contact': 'admin',
       'users.metadata': 'admin', 'users.mfa_remove': 'admin', 'users.export': 'admin', 'users.role': 'super_admin',
       'users.delete': 'super_admin', 'users.impersonate': 'super_admin', 'audit.export': 'admin',
-      'signing_keys.rotate': 'super_admin', 'log_streams.write': 'super_admin', 'messaging.read': 'admin', 'messaging.write': 'admin',
+      'signing_keys.rotate': 'super_admin', 'log_streams.write': 'super_admin', 'messaging.read': 'admin', 'messaging.write': 'admin', 'branding.read': 'admin', 'branding.write': 'admin',
     },
   })],
   ['GET', /^\/admin\/users$/, () => ok({ users: users.slice(0, 20), total: users.length, limit: 20, offset: 0 })],

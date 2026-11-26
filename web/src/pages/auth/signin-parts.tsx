@@ -98,7 +98,7 @@ export function LegalLink({ href, children }: { href: string; children: ReactNod
 export function LegalLine({ lead, className }: { lead: string; className?: string }) {
   const branding = useClientBranding(getOAuthParams().clientId)
   const terms = branding?.termsUrl
-  const privacy = branding?.privacyPolicyUrl
+  const privacy = branding?.privacyUrl
   if (!terms && !privacy) return null
   return (
     <p className={cn('m-0 text-center text-[13px] leading-5 text-pretty text-[var(--soft-muted)]', className)}>

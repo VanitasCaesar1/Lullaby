@@ -30,7 +30,8 @@ import { ApiError, startWebSession } from '@/lib/api'
 import { postSignInPath, readReturnTo, signedOutNotice } from '@/lib/returnTo'
 import { CaptchaWidget, CAPTCHA_PENDING } from '@/components/CaptchaWidget'
 import { DEFAULT_SIGN_IN_OPTIONS, identifierCopy, normalizePhone, signInOptions } from '@/lib/sign-in-options'
-import { useClientBranding } from '@/lib/branding'
+import { brandText, useBrand, useClientBranding } from '@/lib/branding'
+import { cleanIdentifier, suggestIdentifier } from '@/lib/identifier-hint'
 import { useProductName } from '@/lib/product'
 import { beginSsoFlow, endSsoFlow, getOAuthParams, isOAuthFlow, completeOAuthFlow, followOAuthResult, type OAuthParams } from '@/lib/oauth'
 import { SSO_ERROR_CODES, ssoErrorText } from '@/lib/ssoErrors'
@@ -92,11 +93,23 @@ export function UniversalLogin() {
   // The app's display name from GET /clients/:id/branding. Never the raw client id.
   const appName = useClientBranding(oauth.clientId)?.name ?? ''
   const productName = useProductName()
+  const brand = useBrand(oauth.clientId)
+  /** The operator's words for a key (console Branding), else the default. */
+  const t = (key: string, fallback: string) => brandText(brand, key, fallback)
 
   // ── Core state ──
   const [step, setStep] = useState<Step>('identify')
   const [direction, setDirection] = useState<'forward' | 'backward'>('forward')
   const [identifier, setIdentifier] = useState(oauth.loginHint)
+  /** "Did you mean ...?" under the identifier: offered, never applied on its own (lib/identifier-hint.ts). */
+  const [identifierHint, setIdentifierHint] = useState<string | null>(null)
+  // Offered once typing pauses, not on blur: a line appearing as the field loses focus would move the Continue button
+  // out from under a click that is already on its way.
+  useEffect(() => {
+    setIdentifierHint(null)
+    const timer = window.setTimeout(() => setIdentifierHint(suggestIdentifier(identifier)), 700)
+    return () => window.clearTimeout(timer)
+  }, [identifier])
   const [identifyResult, setIdentifyResult] = useState<IdentifyResponse | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(() => signedOutNotice())
@@ -307,8 +320,9 @@ export function UniversalLogin() {
 
   const handleIdentify = async (e: React.FormEvent) => {
     e.preventDefault()
-    let id = identifier.trim()
+    let id = cleanIdentifier(identifier)
     if (!id) { setError(identifierCopy(config.identifierType).empty); return }
+    if (id !== identifier) setIdentifier(id)
 
     // A phone number carries its country code; nothing is guessed from bare digits.
     const looksLikePhone = /^\+?[\d\s\-().]+$/.test(id)
@@ -320,10 +334,15 @@ export function UniversalLogin() {
       }
       id = phone
       setIdentifier(id)
-    } else if (!id.includes('@') || !id.includes('.')) {
-      setError(config.identifierType === 'email' ? 'Enter a valid email address' : 'Enter a valid email address or phone number')
+    } else if (!id.includes('@') || !id.includes('.') || /[\s,]/.test(id)) {
+      const hint = suggestIdentifier(id)
+      setIdentifierHint(hint)
+      setError(hint
+        ? 'Check the address'
+        : config.identifierType === 'email' ? 'Enter a valid email address' : 'Enter a valid email address or phone number')
       return
     }
+    setIdentifierHint(null)
 
     conditionalAbortRef.current?.abort()
 
@@ -1089,8 +1108,8 @@ export function UniversalLogin() {
           {/* ── STEP 1: IDENTIFY ── */}
           {step === 'identify' && (
             <div className={animClass}>
-              <StepHeader title="Sign in">
-                {isOAuthFlow(oauth) && appName && <>to continue to {appName}</>}
+              <StepHeader title={t('sign_in.title', 'Sign in')}>
+                {isOAuthFlow(oauth) && appName ? t('sign_in.subtitle_app', 'to continue to {app}') : t('sign_in.subtitle', '') || null}
               </StepHeader>
 
               <form onSubmit={handleIdentify} className="flex flex-col gap-5">
@@ -1105,9 +1124,29 @@ export function UniversalLogin() {
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
                       autoComplete="username webauthn"
+                      aria-describedby={identifierHint ? 'identifier-hint' : undefined}
                       autoFocus
                     />
                   </InputGroup>
+                  {identifierHint ? (
+                    <p id="identifier-hint" className="m-0 text-[14px] leading-5 text-[var(--soft-ink-2)]" aria-live="polite">
+                      Did you mean{' '}
+                      <button
+                        type="button"
+                        className="cursor-pointer rounded-full border-0 bg-transparent p-0 text-[14px] font-semibold text-[var(--primary-text)] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[var(--primary-fill)]"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          setIdentifier(identifierHint)
+                          setIdentifierHint(null)
+                          setError('')
+                          identifierInputRef.current?.focus()
+                        }}
+                      >
+                        {identifierHint}
+                      </button>
+                      ?
+                    </p>
+                  ) : null}
                 </SoftField>
 
                 {captcha && (
@@ -1116,7 +1155,7 @@ export function UniversalLogin() {
 
                 <FormError error={error} />
 
-                <SubmitButton pending={loading} busy="Continuing...">Continue</SubmitButton>
+                <SubmitButton pending={loading} busy="Continuing...">{t('sign_in.submit', 'Continue')}</SubmitButton>
               </form>
 
               {/* SSO / LDAP / Register */}
@@ -1141,7 +1180,7 @@ export function UniversalLogin() {
                         onClick={() => document.getElementById('identifier')?.focus()}
                         className="rounded-full border-0 bg-transparent p-0 text-[14px] font-semibold text-[var(--primary-text)] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[var(--primary-fill)]"
                       >
-                        Create account
+                        {t('sign_in.create_account', 'Create account')}
                       </button>
                     </p>
                   )}
@@ -1159,7 +1198,7 @@ export function UniversalLogin() {
               <StepHeader
                 title={identifyResult?.status === 'existing_user' && identifyResult?.first_name
                   ? `Welcome back, ${identifyResult.first_name}`
-                  : isEmail ? 'Verify your email' : 'Verify your phone'}
+                  : isEmail ? t('code.title_email', 'Verify your email') : t('code.title_phone', 'Verify your phone')}
               >
                 We sent a code{' '}
                 {isEmail ? 'to' : 'via SMS to'}{' '}
@@ -1237,7 +1276,7 @@ export function UniversalLogin() {
           {step === 'password' && (
             <div className={animClass}>
               <BackButton onClick={() => { goBack('identify'); setPassword('') }} />
-              <StepHeader title={`Welcome back${identifyResult?.first_name ? `, ${identifyResult.first_name}` : ''}`}>
+              <StepHeader title={`${t('password.title', 'Welcome back')}${identifyResult?.first_name ? `, ${identifyResult.first_name}` : ''}`}>
                 {identifier}
               </StepHeader>
 
@@ -1386,7 +1425,7 @@ export function UniversalLogin() {
           {step === 'register' && (
             <div className={animClass}>
               <BackButton onClick={() => { goBack('identify'); setRegPassword(''); setRegConfirm('') }} />
-              <StepHeader title="Create your account">
+              <StepHeader title={t('sign_up.title', 'Create your account')}>
                 Create your {productName} account with <span className="font-medium text-[var(--soft-ink)]">{identifier}</span>
               </StepHeader>
 
@@ -1435,7 +1474,7 @@ export function UniversalLogin() {
                     : error}
                 />
 
-                <SubmitButton pending={loading} busy="Creating..."><UserPlus aria-hidden /> Create account</SubmitButton>
+                <SubmitButton pending={loading} busy="Creating..."><UserPlus aria-hidden /> {t('sign_up.submit', 'Create account')}</SubmitButton>
               </form>
 
               <LegalLine lead="By creating an account, you agree to the" className="mt-4" />
@@ -1446,7 +1485,7 @@ export function UniversalLogin() {
           {step === 'mfa-totp' && (
             <div className={animClass}>
               <BackButton onClick={() => goBack('password')} />
-              <StepHeader title="2-Step Verification">Enter the 6-digit code from your authenticator app</StepHeader>
+              <StepHeader title={t('mfa.title', '2-Step Verification')}>{t('mfa.subtitle', 'Enter the 6-digit code from your authenticator app')}</StepHeader>
 
               <form onSubmit={handleMfaTotp} className="flex flex-col gap-5">
                 <OtpField

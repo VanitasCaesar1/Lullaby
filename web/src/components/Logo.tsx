@@ -1,13 +1,28 @@
 import { useId } from 'react'
-import { useProductName } from '@/lib/product'
+import { DEFAULT_PRODUCT_NAME, useDeploymentBrand } from '@/lib/branding'
 import { cn } from '@/lib/utils'
 
 /**
- * Lullaby's mark: a crescent moon on a rounded tile in the primary colour, so it follows an app's branding. The
- * name beside it is the server's product name (`[branding] product_name`, "Lullaby" by default).
+ * Lullaby's mark: a crescent moon on a rounded tile in the primary colour, so it follows the brand. A brand with its
+ * own icon shows that instead (`Logo`).
  */
-export function LogoMark({ className }: { className?: string }) {
+export function LogoMark({ className, name }: { className?: string; name?: string }) {
   const mask = useId()
+  // A deployment with its own name and no icon gets its initial, not Lullaby's crescent.
+  const initial = name && name !== DEFAULT_PRODUCT_NAME ? Array.from(name.trim())[0]?.toUpperCase() : null
+  if (initial) {
+    return (
+      <span
+        className={cn(
+          'inline-flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-[var(--primary-fill)] text-[15px] font-semibold text-[var(--on-primary)] [corner-shape:squircle]',
+          className,
+        )}
+        aria-hidden
+      >
+        {initial}
+      </span>
+    )
+  }
   return (
     <span
       className={cn(
@@ -35,13 +50,17 @@ interface LogoProps {
 }
 
 export function Logo({ size = 'md', showText = true, className }: LogoProps) {
-  const name = useProductName()
+  const brand = useDeploymentBrand()
   const mark = size === 'lg' ? 'size-10 rounded-xl' : size === 'sm' ? 'size-7 rounded-[9px]' : 'size-8'
   const text = size === 'lg' ? 'text-xl' : size === 'sm' ? 'text-[15px]' : 'text-base'
   return (
     <span className={cn('inline-flex items-center gap-2.5', className)}>
-      <LogoMark className={mark} />
-      {showText ? <span className={cn('font-semibold leading-tight tracking-tight text-[var(--soft-ink)]', text)}>{name}</span> : null}
+      {brand.iconUrl ? (
+        <img src={brand.iconUrl} alt="" className={cn('shrink-0 object-cover [corner-shape:squircle]', mark)} referrerPolicy="no-referrer" />
+      ) : (
+        <LogoMark className={mark} name={brand.productName} />
+      )}
+      {showText ? <span className={cn('font-semibold leading-tight tracking-tight text-[var(--soft-ink)]', text)}>{brand.productName}</span> : null}
     </span>
   )
 }

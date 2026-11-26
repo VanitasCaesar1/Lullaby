@@ -8,11 +8,13 @@ import { accountRoutes } from './account.mjs'
 import { w2cRoutes } from './w2c.mjs'
 import { setupRoutes } from './setup.mjs'
 import { directoryRoutes } from './directory.mjs'
+import { brandingRoutes } from './branding.mjs'
 
 const ok = (body) => ({ status: 200, body })
 
 /** [method, pattern, handler(match, ctx)]. First match wins. */
 const routes = [
+  ...brandingRoutes,
   ...accountRoutes,
   ...w2cRoutes,
   ...setupRoutes,

@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react'
-import { loadPublicSignInExperience, type PublicSignInExperience } from '@/lib/api-helpers'
+import type { PublicSignInExperience } from '@/lib/api-helpers'
+import { DEFAULT_PRODUCT_NAME, loadBrand, useDeploymentBrand } from '@/lib/branding'
 
-/** The name the pages use until the server says otherwise (the server's own default is the same). */
-export const DEFAULT_PRODUCT_NAME = 'Lullaby'
+export { DEFAULT_PRODUCT_NAME }
 
 /** The product name in a public sign-in experience answer, or the default when it is missing or blank. */
 export function productNameOf(exp: Pick<PublicSignInExperience, 'product_name'> | null | undefined): string {
@@ -10,25 +9,12 @@ export function productNameOf(exp: Pick<PublicSignInExperience, 'product_name'> 
   return name || DEFAULT_PRODUCT_NAME
 }
 
-let known: string | null = null
-
-/** The product name from GET /sign-in-experience (`[branding] product_name`), read once per page load. */
+/** The deployment's product name (the console's branding, else `[branding] product_name`). */
 export async function loadProductName(): Promise<string> {
-  if (known) return known
-  const name = productNameOf(await loadPublicSignInExperience())
-  known = name
-  return name
+  return (await loadBrand(''))?.productName ?? DEFAULT_PRODUCT_NAME
 }
 
-/** What the service calls itself. The default until the server answers, then the configured name. */
+/** What the service calls itself: from the page the server sent, else read once; the default until then. */
 export function useProductName(): string {
-  const [name, setName] = useState(() => known ?? DEFAULT_PRODUCT_NAME)
-  useEffect(() => {
-    let live = true
-    void loadProductName().then((n) => live && setName(n))
-    return () => {
-      live = false
-    }
-  }, [])
-  return name
+  return useDeploymentBrand().productName
 }

@@ -11,7 +11,8 @@ import { UniversalLogin } from '@/pages/UniversalLogin'
 import { SignInFrame } from '@/components/auth/SignInFrame'
 import { SoftPage, SoftPageHeader, SoftSkeleton } from '@/components/soft/soft-kit'
 import { signInPath } from '@/lib/returnTo'
-import { DEFAULT_PRODUCT_NAME, loadProductName } from '@/lib/product'
+import { useProductName } from '@/lib/product'
+import { usePageTitle } from '@/lib/document-title'
 
 function named<T extends Record<string, React.ComponentType<any>>, K extends keyof T>(
   load: () => Promise<T>,
@@ -64,6 +65,7 @@ const SigningKeys = React.lazy(() => import('@/pages/dashboard/SigningKeys'))
 const PermissionsSync = React.lazy(() => import('@/pages/dashboard/PermissionsSync'))
 const LogStreams = React.lazy(() => import('@/pages/dashboard/LogStreams'))
 const Messaging = React.lazy(() => import('@/pages/dashboard/Messaging'))
+const Branding = React.lazy(() => import('@/pages/dashboard/Branding'))
 const DeveloperScopes = React.lazy(() => import('@/pages/dashboard/DeveloperScopes'))
 const RolesAndScopes = React.lazy(() => import('@/pages/dashboard/RolesAndScopes'))
 const Analytics = React.lazy(() => import('@/pages/dashboard/Analytics'))
@@ -114,6 +116,7 @@ const pageTitles: Record<string, string> = {
   '/dashboard/permissions-sync': 'Permissions sync',
   '/dashboard/log-streams': 'Log streams',
   '/dashboard/messaging': 'Email and SMS',
+  '/dashboard/branding': 'Branding',
   '/dashboard/developer-scopes': 'Developer scopes',
   '/dashboard/roles': 'Roles and scopes',
   '/dashboard/analytics': 'Analytics',
@@ -262,6 +265,7 @@ function ShellFallback({ title, width }: { title: string; width: 'console' | 'ac
 /** An admin console page. The shell and the page each load on demand; once the shell is in, only the page waits. */
 function D({ path, children }: { path: string; children: React.ReactNode }) {
   const title = pageTitles[path] ?? 'Console'
+  usePageTitle(title, useProductName())
   return (
     <AdminGuard>
       <React.Suspense fallback={<ShellFallback title={title} width="console" />}>
@@ -276,6 +280,7 @@ function D({ path, children }: { path: string; children: React.ReactNode }) {
 /** An account page (any signed-in user). */
 function A({ path, children }: { path: string; children: React.ReactNode }) {
   const title = pageTitles[path] ?? 'Account'
+  usePageTitle(title, useProductName())
   return (
     <Guard>
       <React.Suspense fallback={<ShellFallback title={title} width="account" />}>
@@ -323,12 +328,8 @@ function UserDetailRoute() {
 
 
 export default function App() {
-  // The tab says the configured product name (`[branding] product_name`); the console adds its environment.
-  React.useEffect(() => {
-    void loadProductName().then((name) => {
-      if (document.title === DEFAULT_PRODUCT_NAME) document.title = name
-    })
-  }, [])
+  // The tab title is written by the server for the first page (`<page> · <brand>`) and kept by each page after it:
+  // the sign-in frame, and the console and account wrappers below (`lib/document-title.ts`).
   return (
     <AuthProvider>
       <React.Suspense fallback={null}><ToastHost /></React.Suspense>
@@ -384,6 +385,7 @@ export default function App() {
             <Route path="/dashboard/permissions-sync" element={<D path="/dashboard/permissions-sync"><PermissionsSync /></D>} />
             <Route path="/dashboard/log-streams" element={<D path="/dashboard/log-streams"><LogStreams /></D>} />
             <Route path="/dashboard/messaging" element={<D path="/dashboard/messaging"><Messaging /></D>} />
+            <Route path="/dashboard/branding" element={<D path="/dashboard/branding"><Branding /></D>} />
             <Route path="/dashboard/developer-scopes" element={<D path="/dashboard/developer-scopes"><DeveloperScopes /></D>} />
             <Route path="/dashboard/roles" element={<D path="/dashboard/roles"><RolesAndScopes /></D>} />
             <Route path="/dashboard/analytics" element={<D path="/dashboard/analytics"><Analytics /></D>} />

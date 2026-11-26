@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { getEnvironment } from '@/lib/api-helpers'
-import { useProductName } from '@/lib/product'
-import { documentTitle, environmentBadge, peerConsoleHref, peerLabel, type EnvironmentInfo } from '@/lib/environment'
+import { setTitlePrefix } from '@/lib/document-title'
+import { environmentBadge, peerConsoleHref, peerLabel, type EnvironmentInfo } from '@/lib/environment'
 import { TintTag } from '@/components/soft/soft-kit'
 
 /** One fetch per page load; the answer cannot change while the process runs. */
@@ -35,10 +35,9 @@ export function EnvironmentBadge() {
     }
   }, [isConsoleMember])
 
-  const product = useProductName()
   useEffect(() => {
-    document.title = documentTitle(env, product)
-  }, [env, product])
+    setTitlePrefix(env && env.name !== 'production' ? '[DEV] ' : '')
+  }, [env])
 
   if (!env) return null
   const badge = environmentBadge(env)

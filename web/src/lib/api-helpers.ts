@@ -5,6 +5,7 @@
 import { beginSsoFlow, type OAuthParams } from '@/lib/oauth'
 import { serverText, waitText } from '@/lib/errors'
 import { ApiError, authApi, authedFetch, errorFromResponse } from '@/lib/api'
+import type { AppBrandingView, BrandAsset, BrandSettings, DeploymentBrandingView, Texts } from '@/lib/brandEditor'
 import { consoleErrorText, stepUpHeaders } from '@/lib/api/console'
 import type { EnvironmentInfo } from '@/lib/environment'
 import type { CustomRole, MemberCustomRole } from '@/lib/customRoles'
@@ -1260,6 +1261,36 @@ export const resetMessaging = (channel: MessagingChannel, proof?: string) =>
 /** One fixed test message through the provider in use; five an hour per administrator. */
 export const testMessaging = (channel: MessagingChannel, to: string) =>
   adminJson<MessagingTestAnswer>('POST', `/admin/messaging/${channel}/test`, { to })
+
+// ── Admin: branding ─────────────────────────────────────────────────
+
+export const getBranding = () => adminJson<DeploymentBrandingView>('GET', '/admin/branding')
+/** Saving or resetting a brand needs a `console_branding_change` step-up proof. */
+export const saveBranding = (body: { settings: BrandSettings; texts?: Texts }, proof?: string) =>
+  adminJson<DeploymentBrandingView>('PUT', '/admin/branding', body, stepUpHeaders(proof))
+export const resetBranding = (proof?: string) =>
+  adminJson<DeploymentBrandingView>('DELETE', '/admin/branding', undefined, stepUpHeaders(proof))
+export const getAppBranding = (clientId: string) =>
+  adminJson<AppBrandingView>('GET', `/admin/clients/${encodeURIComponent(clientId)}/branding`)
+export const saveAppBranding = (clientId: string, settings: BrandSettings, proof?: string) =>
+  adminJson<AppBrandingView>('PUT', `/admin/clients/${encodeURIComponent(clientId)}/branding`, { settings }, stepUpHeaders(proof))
+export const resetAppBranding = (clientId: string, proof?: string) =>
+  adminJson<AppBrandingView>('DELETE', `/admin/clients/${encodeURIComponent(clientId)}/branding`, undefined, stepUpHeaders(proof))
+export const listBrandAssets = () => adminJson<{ assets: BrandAsset[] }>('GET', '/admin/branding/assets')
+/** Upload a logo, icon, image or font: the file's bytes as the body; the server reads its type from them. */
+export async function uploadBrandAsset(file: Blob): Promise<BrandAsset> {
+  const res = await authedFetch('/admin/branding/assets', {
+    method: 'POST',
+    headers: { 'Content-Type': file.type || 'application/octet-stream' },
+    body: file,
+  })
+  if (!res.ok) {
+    const e = await errorFromResponse(res)
+    throw new AdminApiError(e.status, e.message)
+  }
+  return (await res.json()) as BrandAsset
+}
+export const deleteBrandAsset = (id: string) => adminJson<void>('DELETE', `/admin/branding/assets/${id}`)
 
 // ── Account organizations (organizations v2) ────────────────────────
 // Used by /invite/:token and /account/organizations*. Calls carry the session cookie and

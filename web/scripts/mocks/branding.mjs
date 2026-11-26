@@ -1,0 +1,132 @@
+// Branding for the harness. The deployment's brand is chosen by MOCK_BRAND (default | acme); `/branding?client_id=`
+// answers the app's brand over it for the apps listed in APP_BRANDS. The harness also injects the brand into the page
+// the way the server does (`brandHead`), and serves the files under /branding/assets/ (`brandAsset`).
+const ok = (body) => ({ status: 200, body })
+
+const hex = (c) => c.repeat(64)
+export const ASSETS = {
+  [`/branding/assets/${hex('a')}.svg`]: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 48"><rect x="0" y="6" width="36" height="36" rx="10" fill="#0b1f4d"/><path d="M10 34 L18 14 L26 34 M13 27 H23" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="48" y="34" font-family="Avenir, Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#0b1f4d">Acme</text></svg>`,
+  [`/branding/assets/${hex('b')}.svg`]: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 48"><rect x="0" y="6" width="36" height="36" rx="10" fill="#dbe4ff"/><path d="M10 34 L18 14 L26 34 M13 27 H23" stroke="#0b1f4d" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="48" y="34" font-family="Avenir, Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#eef2ff">Acme</text></svg>`,
+  [`/branding/assets/${hex('c')}.svg`]: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#0b1f4d"/><path d="M20 46 L32 16 L44 46 M24.5 36 H39.5" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  [`/branding/assets/${hex('d')}.svg`]: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14306e"/><stop offset="1" stop-color="#0b1f4d"/></linearGradient></defs><rect width="800" height="1000" fill="url(#g)"/><g fill="none" stroke="#3b5bab" stroke-opacity="0.45" stroke-width="2"><circle cx="620" cy="220" r="160"/><circle cx="620" cy="220" r="240"/><circle cx="620" cy="220" r="320"/><circle cx="620" cy="220" r="400"/></g></svg>`,
+  [`/branding/assets/${hex('e')}.svg`]: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9e6dd"/><stop offset="1" stop-color="#e9f7f2"/></linearGradient></defs><rect width="1600" height="1000" fill="url(#s)"/><path d="M0 700 C300 620 500 760 800 690 C1100 620 1300 720 1600 660 V1000 H0Z" fill="#7cc8b6"/><path d="M0 800 C350 740 600 860 900 800 C1200 740 1400 820 1600 780 V1000 H0Z" fill="#3f9f8b"/></svg>`,
+}
+
+const COLORS_DEFAULT = { primary: '#5b5bd6', on_primary: '#ffffff', primary_dark: '#6e6ade', on_primary_dark: '#ffffff' }
+
+const DEFAULT = {
+  product_name: 'Lullaby', display_name: 'Lullaby', colors: COLORS_DEFAULT, layout: 'centered', corners: 'rounded',
+  font: 'default', font_stack: "'Manrope Variable', ui-sans-serif, system-ui, sans-serif", button_style: 'solid',
+  color_scheme: 'auto', show_powered_by: false,
+}
+
+const ACME = {
+  product_name: 'Acme', display_name: 'Acme',
+  logo_url: `/branding/assets/${hex('a')}.svg`, logo_dark_url: `/branding/assets/${hex('b')}.svg`, icon_url: `/branding/assets/${hex('c')}.svg`,
+  background_image_url: `/branding/assets/${hex('d')}.svg`,
+  colors: { primary: '#0b1f4d', on_primary: '#ffffff', primary_dark: '#7d8fbd', on_primary_dark: '#1a1a22', background: '#f4f6fb', background_dark: '#0d1222' },
+  layout: 'split', corners: 'subtle', font: 'geometric',
+  font_stack: "Avenir, Montserrat, Corbel, 'URW Gothic', source-sans-pro, sans-serif", button_style: 'solid', color_scheme: 'auto',
+  login_message: 'Everything your team ships, in one place.',
+  privacy_url: 'https://acme.example/privacy', terms_url: 'https://acme.example/terms', support_url: 'https://acme.example/help',
+  show_powered_by: false,
+  texts: { 'sign_in.title': 'Welcome to {product}', 'sign_in.subtitle': 'Sign in with your work email' },
+}
+
+/** Per-app brands over the deployment's. */
+const APP_BRANDS = {
+  'brand-demo': (d) => ({
+    ...d, client_id: 'brand-demo', app_name: 'Northwind', display_name: 'Northwind',
+    colors: { ...d.colors, primary: '#0f766e', on_primary: '#ffffff', primary_dark: '#2dd4bf', on_primary_dark: '#1a1a22' },
+    login_message: 'Sign in with your Northwind account.',
+  }),
+  'acme-web': (d) => ({
+    ...d, client_id: 'acme-web', app_name: 'Acme Field', display_name: 'Acme Field',
+    logo_url: undefined, logo_dark_url: undefined,
+    background_image_url: `/branding/assets/${hex('e')}.svg`,
+    colors: { primary: '#0f766e', on_primary: '#ffffff', primary_dark: '#2dd4bf', on_primary_dark: '#1a1a22', background: '#eef7f4', background_dark: '#0b1a17' },
+    layout: 'full_bleed', corners: 'pill', button_style: 'soft', font: 'rounded',
+    font_stack: "ui-rounded, 'Hiragino Maru Gothic ProN', Quicksand, Comfortaa, Manjari, 'Arial Rounded MT', 'Arial Rounded MT Bold', Calibri, source-sans-pro, sans-serif",
+    login_message: 'Field reports, from anywhere.', texts: { ...(d.texts ?? {}), 'sign_in.subtitle_app': 'to file your report in {app}' },
+  }),
+}
+
+export function deploymentBrand() {
+  return process.env.MOCK_BRAND === 'acme' ? ACME : DEFAULT
+}
+
+export function brandFor(clientId) {
+  const d = deploymentBrand()
+  const app = clientId && APP_BRANDS[clientId]
+  return app ? app(d) : d
+}
+
+const TEXT_KEYS = [
+  ['sign_in.title', 'Sign in', 'Heading', 'Sign in'], ['sign_in.subtitle', 'Sign in', 'Line under the heading (no app)', ''],
+  ['sign_in.subtitle_app', 'Sign in', 'Line under the heading (signing in to an app)', 'to continue to {app}'],
+  ['sign_in.submit', 'Sign in', 'Button', 'Continue'], ['sign_in.create_account', 'Sign in', 'Link to create an account', 'Create account'],
+  ['sign_up.title', 'Sign up', 'Heading', 'Create your account'], ['sign_up.submit', 'Sign up', 'Button', 'Create account'],
+  ['code.title_email', 'Code', 'Heading (email code)', 'Verify your email'], ['mfa.title', 'Two-step verification', 'Heading', '2-Step Verification'],
+  ['email.email_code.subject', 'Emails', 'Email code: subject', 'Your {product} login code'], ['email.email_code.intro', 'Emails', 'Email code: opening line', ''],
+  ['email.footer', 'Emails', 'Footer line of every email', 'This email was sent by {product}'],
+].map(([key, group, label, d]) => ({ key, group, label, default: d, placeholders: key.startsWith('email') || key.startsWith('device') ? ['{product}'] : ['{product}', '{app}'] }))
+
+const FONTS = [
+  ['default', 'Manrope (bundled)'], ['system', 'System UI'], ['humanist', 'Humanist sans'], ['geometric', 'Geometric sans'],
+  ['serif', 'Serif'], ['rounded', 'Rounded'], ['mono', 'Monospace'], ['custom', 'Uploaded font'],
+].map(([id, label]) => ({ id, label, stack: '' }))
+
+function adminView() {
+  const acme = process.env.MOCK_BRAND === 'acme'
+  return {
+    settings: acme ? {
+      product_name: 'Acme', logo_url: ACME.logo_url, logo_dark_url: ACME.logo_dark_url, icon_url: ACME.icon_url,
+      primary_color: '#0b1f4d', background_color: '#f4f6fb', background_color_dark: '#0d1222', layout: 'split',
+      background_image_url: ACME.background_image_url, corners: 'subtle', font: 'geometric', login_message: ACME.login_message,
+      privacy_url: ACME.privacy_url, terms_url: ACME.terms_url, support_url: ACME.support_url, show_powered_by: false,
+    } : {},
+    texts: acme ? { en: ACME.texts } : {},
+    defaults: { product_name: 'Lullaby' },
+    resolved: deploymentBrand(),
+    warnings: [],
+    text_keys: TEXT_KEYS,
+    fonts: FONTS,
+    updated_at: acme ? '2026-11-27T04:10:00Z' : null,
+    updated_by: null,
+  }
+}
+
+export const brandingRoutes = [
+  ['GET', /^\/branding$/, (_m, { search }) => ok(brandFor(new URLSearchParams(search).get('client_id')))],
+  ['GET', /^\/admin\/branding$/, () => ok(adminView())],
+  ['PUT', /^\/admin\/branding$/, () => ok(adminView())],
+  ['DELETE', /^\/admin\/branding$/, () => ok(adminView())],
+  ['GET', /^\/admin\/branding\/assets$/, () => ok({ assets: [], limits: { image_bytes: 524288, font_bytes: 1048576, files: 200 } })],
+  ['GET', /^\/admin\/clients\/([^/]+)\/branding$/, (m) => {
+    const id = decodeURIComponent(m[1])
+    const own = id === 'acme-web'
+    return ok({
+      client_id: id, app_name: own ? 'Acme Web' : 'Analytics',
+      settings: own ? { product_name: 'Acme Field', primary_color: '#0f766e', primary_color_dark: '#2dd4bf', layout: 'full_bleed', background_image_url: `/branding/assets/${hex('e')}.svg`, corners: 'pill', button_style: 'soft', font: 'rounded', login_message: 'Field reports, from anywhere.' } : {},
+      inherited: { ...deploymentBrand(), client_id: id, app_name: own ? 'Acme Web' : 'Analytics', display_name: own ? 'Acme Web' : 'Analytics' },
+      resolved: brandFor(id), warnings: [], updated_at: own ? '2026-11-27T04:20:00Z' : null,
+    })
+  }],
+]
+
+/** What the server writes into <head> for a page: the brand's colours on :root and the brand data. */
+export function brandHead(pathname, clientId) {
+  const d = deploymentBrand()
+  const hosted = !pathname.startsWith('/dashboard') && !pathname.startsWith('/account')
+  const app = hosted && clientId && APP_BRANDS[clientId] ? brandFor(clientId) : null
+  const c = d.colors
+  const css = `html:root{--primary-fill:${c.primary};--on-primary:${c.on_primary};--font-sans:${d.font_stack};}`
+    + `html:root[data-theme='dark']{--primary-fill:${c.primary_dark};--on-primary:${c.on_primary_dark};}`
+  const json = JSON.stringify({ deployment: d, app }).replace(/</g, '\\u003c')
+  return `<style id="lullaby-brand">${css}</style><script type="application/json" id="lullaby-brand-data">${json}</script>`
+}
+
+export function brandAsset(pathname) {
+  const svg = ASSETS[pathname]
+  return svg ? { contentType: 'image/svg+xml', body: svg } : null
+}

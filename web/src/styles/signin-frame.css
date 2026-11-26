@@ -1,9 +1,19 @@
 /*
- * The hosted sign-in frame (components/auth/SignInFrame.tsx): one raised card, centred on the canvas, with the app's
- * logo (or Lullaby's mark) above it and its legal links below. Light and dark follow the theme. Colours are the
- * tokens only (src/styles/tokens.css); an app's branding changes them through the variables it sets on <html>:
- * the primary everywhere, the background (`--brand-canvas`) and the tint behind the card (`--brand-accent`) in
- * light mode only, so a light brand background never lands under dark-mode text.
+ * The hosted sign-in frame (components/auth/SignInFrame.tsx): one raised card on the canvas, with the brand's logo (or
+ * the product mark) above it and its links below. Light and dark follow the theme. Colours are the tokens only
+ * (src/styles/tokens.css); the brand (lib/branding.ts) sets its variables on the frame itself:
+ *   --b-primary / --b-on-primary            the primary and its label, light theme
+ *   --b-primary-dark / --b-on-primary-dark  the same, dark theme
+ *   --brand-canvas / --brand-canvas-dark    the page behind the card
+ *   --brand-accent                          the glow behind the card, light theme
+ *   --b-image                               the split panel's or the full page's image
+ *   --font-sans                             the brand's typeface
+ * and `data-layout` (centered | split | full_bleed), `data-corners` (square | subtle | rounded | pill) and
+ * `data-buttons` (solid | soft | outline). The derived tokens are declared again here so they follow the frame's
+ * primary, not the page's.
+ *
+ * The frame is a size container: the split layout and the phone spacing follow the frame's own width, so the console's
+ * preview at 390 or 1280 pixels is what a visitor sees.
  *
  * The form parts inside the card are a little larger than the console's: a 52px field, pill buttons, soft tiles.
  */
@@ -16,10 +26,11 @@
   --sf-ease: cubic-bezier(0.23, 1, 0.32, 1);
   --sf-shade: #181828;
   --sf-tint: var(--brand-accent, var(--primary-fill));
+  --sf-card-radius: 24px;
+  container: sf / inline-size;
   position: relative;
   display: flex;
   min-height: 100dvh;
-  flex-direction: column;
   overflow: clip;
   background-color: var(--surface-canvas);
   background-image: radial-gradient(
@@ -30,21 +41,71 @@
   color: var(--sf-ink);
   font-family: var(--font-sans);
 }
-:root:not([data-theme='dark']) .sf { background-color: var(--brand-canvas, var(--surface-canvas)); }
-:root[data-theme='dark'] .sf {
+
+/* The brand's primary on the frame, light and dark, and the tokens derived from it. */
+.sf[data-branded] {
+  --primary-fill: var(--b-primary, #5b5bd6);
+  --on-primary: var(--b-on-primary, #ffffff);
+  --primary-fill-pressed: color-mix(in oklab, var(--primary-fill) 86%, #000000);
+  --primary-text: color-mix(in oklab, var(--primary-fill) 82%, #000000);
+  --shadow-action: 0 6px 16px color-mix(in srgb, var(--primary-fill) 24%, transparent), 0 1px 3px color-mix(in srgb, var(--primary-fill) 20%, transparent);
+  background-color: var(--brand-canvas, var(--surface-canvas));
+}
+:root[data-theme='dark'] .sf[data-branded],
+.dark .sf[data-branded],
+.sf[data-branded].dark {
+  --primary-fill: var(--b-primary-dark, #6e6ade);
+  --on-primary: var(--b-on-primary-dark, #ffffff);
+  --primary-text: color-mix(in oklab, var(--primary-fill) 58%, #ffffff);
+  --shadow-action: 0 6px 16px color-mix(in srgb, var(--primary-fill) 30%, transparent), 0 1px 3px rgba(0, 0, 0, 0.3);
   --sf-shade: #000000;
   --sf-tint: var(--primary-fill);
+  background-color: var(--brand-canvas-dark, var(--surface-canvas));
   background-image: radial-gradient(
     120% 60% at 50% 0%,
     color-mix(in srgb, var(--sf-tint) 12%, transparent),
     transparent 70%
   );
 }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .sf[data-branded] {
+    --primary-fill: var(--b-primary-dark, #6e6ade);
+    --on-primary: var(--b-on-primary-dark, #ffffff);
+    --primary-text: color-mix(in oklab, var(--primary-fill) 58%, #ffffff);
+    --sf-shade: #000000;
+    background-color: var(--brand-canvas-dark, var(--surface-canvas));
+  }
+}
+
+/* A preview forced to light inside a dark console. */
+:root .light .sf[data-branded] {
+  --primary-fill: var(--b-primary, #5b5bd6);
+  --on-primary: var(--b-on-primary, #ffffff);
+  --primary-text: color-mix(in oklab, var(--primary-fill) 82%, #000000);
+  --shadow-action: 0 6px 16px color-mix(in srgb, var(--primary-fill) 24%, transparent), 0 1px 3px color-mix(in srgb, var(--primary-fill) 20%, transparent);
+  --sf-shade: #181828;
+  --sf-tint: var(--brand-accent, var(--primary-fill));
+  background-color: var(--brand-canvas, var(--surface-canvas));
+  background-image: radial-gradient(
+    120% 60% at 50% 0%,
+    color-mix(in srgb, var(--sf-tint) 9%, transparent),
+    transparent 70%
+  );
+}
+
+/* The column that holds the card and the footer (the whole page unless the layout is split). */
+.sf__side {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
 
 /* ── The stage ───────────────────────────────────────────────────── */
 .sf__main {
   display: flex;
   flex: 1;
+  min-width: 0;
   align-items: center;
   justify-content: center;
   padding: 3rem 1rem 2rem;
@@ -74,6 +135,21 @@
   max-height: 2.5rem;
   object-fit: contain;
 }
+.sf__logo--dark { display: none; }
+:root[data-theme='dark'] .sf__logo--light,
+.dark .sf__logo--light { display: none; }
+:root[data-theme='dark'] .sf__logo--dark,
+.dark .sf__logo--dark { display: block; }
+:root .light .sf__logo--light { display: block; }
+:root .light .sf__logo--dark { display: none; }
+.sf__icon {
+  display: block;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 10px;
+  corner-shape: squircle;
+  object-fit: cover;
+}
 
 /* The app's own line (`login_message`), above the card. */
 .sf__message {
@@ -89,7 +165,7 @@
 .sf__card {
   position: relative;
   padding: 2.25rem 2rem 2rem;
-  border-radius: 24px;
+  border-radius: var(--sf-card-radius);
   corner-shape: squircle;
   background: var(--surface-raised);
   color: var(--sf-ink);
@@ -98,7 +174,7 @@
     0 24px 48px -28px color-mix(in srgb, var(--sf-shade) 30%, transparent),
     inset 0 0 0 1px var(--sf-line);
 }
-@media (max-width: 640px) {
+@container sf (max-width: 640px) {
   .sf__main { align-items: flex-start; padding: 2rem 1rem 1.5rem; }
   .sf__card { padding: 1.75rem 1.25rem 1.5rem; }
 }
@@ -107,6 +183,7 @@
 .sf__foot {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
   gap: 0.5rem 1.25rem;
   padding: 0 1.5rem 1.5rem;
@@ -116,6 +193,82 @@
 .sf__foot a { border-radius: 999px; outline: none; }
 .sf__foot a:hover { color: var(--sf-ink); }
 .sf__foot a:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-fill) 40%, transparent); }
+.sf__powered { color: var(--sf-muted); font-size: 0.75rem; letter-spacing: 0.01em; }
+
+/* ── Layouts ─────────────────────────────────────────────────────── */
+/* Split: a panel beside the card on a wide frame (the image, else the brand colour with the brand's line); on a
+   narrow one the panel steps aside and the card stands alone. */
+.sf__panel { display: none; }
+@container sf (min-width: 900px) {
+  .sf[data-layout='split'] .sf__panel {
+    position: relative;
+    display: flex;
+    width: 44%;
+    flex-shrink: 0;
+    align-items: flex-end;
+    padding: 3rem;
+    background-color: var(--primary-fill);
+    background-image: var(--b-image, linear-gradient(160deg, color-mix(in oklab, var(--primary-fill) 82%, #ffffff), var(--primary-fill) 60%));
+    background-position: center;
+    background-size: cover;
+    color: var(--on-primary);
+  }
+}
+.sf__panel-name {
+  margin: 0;
+  max-width: 22rem;
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+/* Full bleed: the image behind the whole page, under a soft scrim so the card and the footer read. */
+:root .sf[data-branded][data-layout='full_bleed'][data-image] {
+  background-image: linear-gradient(color-mix(in srgb, var(--surface-canvas) 28%, transparent), color-mix(in srgb, var(--surface-canvas) 28%, transparent)), var(--b-image);
+  background-position: center;
+  background-size: cover;
+}
+.sf[data-layout='full_bleed'][data-image] .sf__message,
+.sf[data-layout='full_bleed'][data-image] .sf__foot {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-raised) 82%, transparent);
+  padding: 0.25rem 0.875rem;
+  justify-self: center;
+}
+.sf[data-layout='full_bleed'][data-image] .sf__message { align-self: center; margin-top: -0.5rem; }
+.sf[data-layout='full_bleed'][data-image] .sf__foot { align-self: center; margin-bottom: 1.5rem; padding-block: 0.5rem; }
+
+/* ── Corners ─────────────────────────────────────────────────────── */
+.sf[data-corners='square'] { --sf-card-radius: 8px; --radius-control: 6px; }
+.sf[data-corners='subtle'] { --sf-card-radius: 14px; --radius-control: 10px; }
+.sf[data-corners='pill'] { --sf-card-radius: 28px; --radius-control: 999px; }
+.sf[data-corners='square'] .sf__card [data-slot='button'],
+.sf[data-corners='subtle'] .sf__card [data-slot='button'] { border-radius: var(--radius-control); }
+
+/* ── Buttons ─────────────────────────────────────────────────────── */
+/* Soft: a tint of the primary with the primary's own text. Outline: a ring of it. The one primary stays the one
+   action either way. */
+.sf[data-buttons='soft'] .sf__card [data-slot='button'][data-variant='default'] {
+  background: color-mix(in srgb, var(--primary-fill) 14%, var(--surface-raised));
+  box-shadow: none;
+  color: var(--primary-text);
+}
+.sf[data-buttons='soft'] .sf__card [data-slot='button'][data-variant='default']:hover {
+  background: color-mix(in srgb, var(--primary-fill) 22%, var(--surface-raised));
+}
+.sf[data-buttons='outline'] .sf__card [data-slot='button'][data-variant='default'] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--primary-fill);
+  color: var(--primary-text);
+}
+.sf[data-buttons='outline'] .sf__card [data-slot='button'][data-variant='default']:hover {
+  background: color-mix(in srgb, var(--primary-fill) 8%, transparent);
+}
+
+/* ── The console's preview ───────────────────────────────────────── */
+.sf--preview { min-height: 100%; height: 100%; }
+.sf--preview .sf__wrap { animation: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .sf__wrap { animation: none; }

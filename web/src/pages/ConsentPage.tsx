@@ -9,7 +9,8 @@ import { authedFetch } from '@/lib/api'
 import { dropConsentToken, heldConsentToken, leaveForApp } from '@/lib/oauth'
 import { useAuth } from '@/lib/auth'
 import { currentPath, signInPath } from '@/lib/returnTo'
-import { loadBranding } from '@/lib/branding'
+import { brandText, loadBrand, useBrand } from '@/lib/branding'
+import { getOAuthParams } from '@/lib/oauth'
 
 interface ConsentData {
   client_name: string
@@ -62,9 +63,9 @@ export function ConsentPage() {
       return
     }
 
-    loadBranding(clientId)
+    loadBrand(clientId)
       .then((branding) => {
-        if (!branding) throw new Error('Client not found')
+        if (!branding || branding.clientId !== clientId) throw new Error('Client not found')
         setConsent({
           client_name: branding.name || 'An app',
           scopes,
@@ -74,6 +75,8 @@ export function ConsentPage() {
       .catch(() => setError('Unable to load application details'))
       .finally(() => setLoading(false))
   }, [bearer, auth.loading, auth.authenticated])
+
+  const brand = useBrand(new URLSearchParams(window.location.search).get('client_id') ?? getOAuthParams().clientId)
 
   const handleConsent = async (allow: boolean) => {
     setSubmitting(true)
@@ -138,7 +141,7 @@ export function ConsentPage() {
             <IconBadge><Link2 /></IconBadge>
           </div>
           <StepHeader title={consent.client_name} className="mb-6">
-            wants to access your account
+            {brandText(brand, 'consent.subtitle', 'wants to access your account')}
           </StepHeader>
 
           <p className="m-0 mb-3 text-[14px] font-medium text-[var(--soft-ink-2)]">This will allow the app to:</p>
@@ -146,10 +149,10 @@ export function ConsentPage() {
 
           <div className="mt-6 grid grid-cols-2 gap-3">
             <Button type="button" variant="outline" className="w-full" onClick={() => handleConsent(false)} disabled={submitting}>
-              Deny
+              {brandText(brand, 'consent.deny', 'Deny')}
             </Button>
             <Button type="button" className="w-full" onClick={() => handleConsent(true)} disabled={submitting} aria-busy={submitting || undefined}>
-              {submitting && <Spinner aria-hidden />} Allow
+              {submitting && <Spinner aria-hidden />} {brandText(brand, 'consent.allow', 'Allow')}
             </Button>
           </div>
 

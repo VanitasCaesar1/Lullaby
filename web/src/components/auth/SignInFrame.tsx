@@ -1,69 +1,199 @@
-import type { ReactNode } from 'react'
-import { Logo } from '@/components/Logo'
-import { useApplyBranding, useClientBranding } from '@/lib/branding'
+import { useEffect, type ReactNode } from 'react'
+import { useLocation } from 'react-router'
+import { LogoMark } from '@/components/Logo'
+import { brandText, frameVars, useBrand, type Brand } from '@/lib/branding'
+import { pageLabelOf, usePageTitle } from '@/lib/document-title'
 import { getOAuthParams } from '@/lib/oauth'
 import { cn } from '@/lib/utils'
 import '@/styles/signin-frame.css'
 
 /**
- * The hosted sign-in frame: the one card around sign-in, consent, device, OTP, recovery, link and status pages.
+ * The hosted sign-in frame: the one card around sign-in, consent, device, OTP, recovery, link and status pages, in the
+ * brand's look (lib/branding.ts): the deployment's, or the signing-in app's over it.
  *
- * Above the card: the signing-in app's logo when its branding has one, else the product mark and name. The app's
- * `login_message` sits between them. Below: the app's privacy policy and terms, when it has them. The app's
- * colours, stylesheet and icon apply while the frame is shown (lib/branding.ts). Without an app (a person signing
- * in to their account) it is Lullaby's default look.
+ * Above the card: the brand's logo (a dark-theme logo on dark), else its icon or the product mark, with the name. The
+ * login message sits between them. Below: support, privacy and terms links, and "Powered by Lullaby" unless the brand
+ * turns it off. The layout is the brand's: one centred card, a split page with a panel (the background image or the
+ * brand colour), or the image behind the whole page. Corners, button style and font follow the brand too, through the
+ * variables and `data-*` attributes on the frame (styles/signin-frame.css), never on <html>, so nothing leaks to the
+ * account pages or the console. The brand's custom stylesheets apply while the frame is shown.
  *
- * The page inside owns its heading and its one primary action, and stays calm: plain copy, no wrap.
+ * Stable hooks for custom CSS: `.sf` with `data-layout`, `data-corners`, `data-buttons`, and `[data-brand-part]` on
+ * `page`, `panel`, `logo`, `message`, `card`, `footer` and `powered-by`.
  *
- * `size="wide"` is for the consent and device pages, which list what an app asks for.
+ * `brand` and `preview` are for the console's live preview: the frame then shows that brand and changes nothing
+ * outside itself (no title, icon, stylesheet or theme).
  */
 export function SignInFrame({
   children,
   size = 'default',
   footer = true,
   className,
+  brand: given,
+  preview = false,
 }: {
   children: ReactNode
   size?: 'default' | 'wide'
-  /** The app's Privacy / Terms row at the foot of the page. */
+  /** The support, privacy and terms row at the foot of the page. */
   footer?: boolean
   className?: string
+  brand?: Brand
+  preview?: boolean
 }) {
-  const branding = useClientBranding(getOAuthParams().clientId)
-  useApplyBranding(branding)
+  const loaded = useBrand(given ? '' : getOAuthParams().clientId)
+  const b = given ?? loaded
+  const live = !preview
+  const { pathname } = useLocation()
+  usePageTitle(live ? pageLabelOf(pathname) : null, live ? b.name : '')
+  useBrandOnDocument(live ? b : null)
+
   const links = [
-    ['Privacy', branding?.privacyPolicyUrl],
-    ['Terms', branding?.termsUrl],
+    [brandText(b, 'footer.support', 'Help'), b.supportUrl],
+    [brandText(b, 'footer.privacy', 'Privacy'), b.privacyUrl],
+    [brandText(b, 'footer.terms', 'Terms'), b.termsUrl],
   ].filter((l): l is [string, string] => !!l[1])
+  const panel = b.layout === 'split'
 
   return (
-    <div className="soft sf">
-      <main className="sf__main">
-        <div className={cn('sf__wrap', size === 'wide' && 'sf__wrap--wide')}>
-          <div className="sf__brand">
-            {branding?.logoUrl ? (
-              <img src={branding.logoUrl} alt={branding.name} className="sf__logo" referrerPolicy="no-referrer" />
-            ) : (
-              <Logo />
-            )}
-          </div>
-          {branding?.loginMessage ? <p className="sf__message">{branding.loginMessage}</p> : null}
-
-          <div className={cn('sf__card', className)}>{children}</div>
+    <div
+      className={cn('soft sf', preview && 'sf--preview')}
+      data-branded=""
+      data-brand-part="page"
+      data-layout={b.layout}
+      data-corners={b.corners}
+      data-buttons={b.buttonStyle}
+      data-image={b.backgroundImageUrl ? '' : undefined}
+      style={frameVars(b)}
+    >
+      {panel ? (
+        <div className="sf__panel" data-brand-part="panel" aria-hidden>
+          {b.backgroundImageUrl ? null : <p className="sf__panel-name">{b.loginMessage ?? b.name}</p>}
         </div>
-      </main>
-
-      {footer && links.length > 0 ? (
-        <footer className="sf__foot">
-          <nav aria-label="Legal" className="flex items-center gap-5">
-            {links.map(([label, href]) => (
-              <a key={label} href={href} target="_blank" rel="noopener">
-                {label}
-              </a>
-            ))}
-          </nav>
-        </footer>
       ) : null}
+      <div className="sf__side">
+        <main className="sf__main">
+          <div className={cn('sf__wrap', size === 'wide' && 'sf__wrap--wide')}>
+            <div className="sf__brand" data-brand-part="logo">
+              <BrandLogo brand={b} />
+            </div>
+            {b.loginMessage && !(panel && !b.backgroundImageUrl) ? (
+              <p className="sf__message" data-brand-part="message">{b.loginMessage}</p>
+            ) : null}
+
+            <div className={cn('sf__card', className)} data-brand-part="card">{children}</div>
+          </div>
+        </main>
+
+        {footer && (links.length > 0 || b.showPoweredBy) ? (
+          <footer className="sf__foot" data-brand-part="footer">
+            {links.length > 0 ? (
+              <nav aria-label="Legal" className="flex items-center gap-5">
+                {links.map(([label, href]) => (
+                  <a key={label} href={href} target="_blank" rel="noopener">
+                    {label}
+                  </a>
+                ))}
+              </nav>
+            ) : null}
+            {b.showPoweredBy ? <span className="sf__powered" data-brand-part="powered-by">Powered by Lullaby</span> : null}
+          </footer>
+        ) : null}
+      </div>
     </div>
   )
+}
+
+/** The brand's logo (and its dark-theme logo), else its icon or the product mark, with the name. */
+export function BrandLogo({ brand: b }: { brand: Brand }) {
+  if (b.logoUrl) {
+    return (
+      <>
+        <img src={b.logoUrl} alt={b.name} className={cn('sf__logo', b.logoDarkUrl && 'sf__logo--light')} referrerPolicy="no-referrer" />
+        {b.logoDarkUrl ? (
+          <img src={b.logoDarkUrl} alt={b.name} className="sf__logo sf__logo--dark" referrerPolicy="no-referrer" />
+        ) : null}
+      </>
+    )
+  }
+  return (
+    <span className="inline-flex items-center gap-2.5">
+      {b.iconUrl ? (
+        <img src={b.iconUrl} alt="" className="sf__icon" referrerPolicy="no-referrer" />
+      ) : (
+        <LogoMark className="size-8" name={b.name} />
+      )}
+      <span className="text-base font-semibold leading-tight tracking-tight text-[var(--soft-ink)]">{b.name}</span>
+    </span>
+  )
+}
+
+/**
+ * While a live frame is shown: the brand's icon in the tab, its stylesheets and font, and its light or dark choice.
+ * The server already did all of it for the first page; this keeps it right when the app moves to another app's page,
+ * and takes it off again when the frame goes (the account pages and the console keep their own look).
+ */
+function useBrandOnDocument(b: Brand | null) {
+  const icon = b?.iconUrl ?? null
+  const sheets = (b?.customCssUrls ?? []).join('\n')
+  const font = b?.font === 'custom' ? b.customFontUrl : null
+  const scheme = b?.colorScheme ?? 'auto'
+
+  useEffect(() => {
+    if (!icon) return
+    const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    if (!link) return
+    const before = { href: link.getAttribute('href'), type: link.getAttribute('type') }
+    if (before.href === icon) return
+    link.removeAttribute('type')
+    link.setAttribute('href', icon)
+    return () => {
+      if (before.href) link.setAttribute('href', before.href)
+      if (before.type) link.setAttribute('type', before.type)
+    }
+  }, [icon])
+
+  useEffect(() => {
+    if (!b) return
+    const wanted = sheets ? sheets.split('\n') : []
+    for (const el of document.querySelectorAll<HTMLLinkElement>('link[data-brand-css]')) {
+      if (!wanted.includes(el.getAttribute('href') ?? '')) el.remove()
+    }
+    for (const href of wanted) {
+      if (document.querySelector(`link[data-brand-css][href="${CSS.escape(href)}"]`)) continue
+      const el = document.createElement('link')
+      el.rel = 'stylesheet'
+      el.href = href
+      el.referrerPolicy = 'no-referrer'
+      el.setAttribute('data-brand-css', '')
+      document.head.appendChild(el)
+    }
+    return () => {
+      for (const el of document.querySelectorAll('link[data-brand-css]')) el.remove()
+    }
+  }, [b, sheets])
+
+  useEffect(() => {
+    if (font) ensureFontFace(font)
+  }, [font])
+
+  useEffect(() => {
+    if (scheme === 'auto') return
+    const root = document.documentElement
+    const before = root.getAttribute('data-theme')
+    root.setAttribute('data-theme', scheme)
+    return () => {
+      if (before) root.setAttribute('data-theme', before)
+      else root.removeAttribute('data-theme')
+    }
+  }, [scheme])
+}
+
+/** Declare the brand's uploaded font once (the server does it for the deployment's font). */
+export function ensureFontFace(url: string) {
+  const id = `brand-font-${url.slice(-20).replace(/[^a-z0-9]/gi, '')}`
+  if (document.getElementById(id)) return
+  const style = document.createElement('style')
+  style.id = id
+  style.textContent = `@font-face{font-family:'Brand Font';src:url(${url}) format('${url.endsWith('.woff2') ? 'woff2' : 'woff'}');font-display:swap}`
+  document.head.appendChild(style)
 }

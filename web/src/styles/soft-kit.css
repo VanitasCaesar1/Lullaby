@@ -20,6 +20,17 @@
   --soft-tray-fill: var(--soft-recessed);
 }
 
+/* A forced theme on a subtree (the branding preview) takes the aliases from its own tokens. */
+.dark,
+.light {
+  --soft-card: var(--surface-raised);
+  --soft-ink: var(--text-primary);
+  --soft-ink-2: var(--text-secondary);
+  --soft-muted: var(--text-tertiary);
+  --soft-line: var(--line-subtle);
+}
+.light { --soft-tray-fill: var(--soft-tray); }
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     --soft-tray-fill: var(--soft-recessed);

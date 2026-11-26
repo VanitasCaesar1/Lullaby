@@ -9,12 +9,17 @@
     <meta name="theme-color" content="#111115" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script>
-      // Light or dark before first paint: the saved choice, else the OS. Keep in step with src/lib/color-mode.ts.
+      // Light or dark before first paint: the brand's choice on a sign-in page (data-brand-scheme, written by the
+      // server), else the saved choice, else the OS. Keep in step with src/lib/color-mode.ts. The server allows this
+      // script by its hash (crates/api/src/brand_page.rs), so any edit here is picked up on the next build.
       (function () {
         try {
+          var root = document.documentElement
+          var forced = root.getAttribute('data-brand-scheme')
+          if (forced === 'light' || forced === 'dark') return root.setAttribute('data-theme', forced)
           var m = localStorage.getItem('lullaby.theme')
           var dark = m === 'dark' || (m !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
-          document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
+          root.setAttribute('data-theme', dark ? 'dark' : 'light')
         } catch (e) {}
       })()
     </script>
