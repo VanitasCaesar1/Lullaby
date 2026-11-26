@@ -964,6 +964,9 @@ async fn console_roles_is_open_to_every_console_role_and_closed_to_users() {
             assert_eq!(caps["users.export"], json!("admin"));
             assert_eq!(caps["users.role"], json!("super_admin"));
             assert_eq!(caps["log_streams.write"], json!("super_admin"));
+            // No `[openfga]` in the test state: the mirror's page is hidden.
+            assert!(caps.get("authz.read").is_none(), "{caps}");
+            assert!(caps.get("authz.repair").is_none(), "{caps}");
         } else {
             assert!(refused_by_role(&res), "{role:?}: {}", res.text());
         }

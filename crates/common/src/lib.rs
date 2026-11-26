@@ -15,6 +15,7 @@ pub mod jwt_template;
 pub mod lockout;
 pub mod oauth;
 pub mod oidc;
+pub mod openfga;
 pub mod organization;
 pub mod password_policy;
 pub mod protection;

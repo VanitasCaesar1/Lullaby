@@ -355,7 +355,7 @@ async fn direct_scopes_includes_custom_scopes_held_directly_not_inherited() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn seat_state_of_a_custom_only_member_has_no_template_roles_and_maps_to_staff() {
+async fn membership_state_of_a_custom_only_member_is_a_plain_member() {
     let Some(c) = ctx().await else { return };
     let o = org(&c, None).await;
     let role = custom(
@@ -368,18 +368,16 @@ async fn seat_state_of_a_custom_only_member_has_no_template_roles_and_maps_to_st
     let user = member(&c, o.id).await;
     give(&c, o.id, user, &role).await;
 
-    let seat = c
+    let state = c
         .storage
         .authz_outbox()
-        .seat_state(o.id, user)
+        .membership_state(o.id, user)
         .await
         .unwrap()
-        .expect("a seat");
-    // A custom role is not a seat: the query reads template roles only, so the member is a
-    // plain member with none (the pipeline gives that the least seat, `staff`; the mapping is
-    // pinned in the api crate by `seat_relations` tests).
-    assert!(seat.template_roles.is_empty(), "{:?}", seat.template_roles);
-    assert_eq!(seat.member_role, "member");
+        .expect("a membership");
+    // A custom role is not mirrored: the OpenFGA mirror sees the organization role only
+    // (`member`), whatever scopes the custom role holds.
+    assert_eq!(state.member_role, "member");
     cleanup(&c, &[o.id]).await;
 }
 

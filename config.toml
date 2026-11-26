@@ -289,3 +289,21 @@ ca_cert_path = ""
 # access_token_ttl_secs = 900        # optional per-client token lifetimes
 # refresh_inactivity_ttl_secs = 604800
 # refresh_absolute_ttl_secs = 2592000
+
+# Optional OpenFGA mirror (docs/src/advanced/openfga.md): organizations, memberships and global
+# roles written to an OpenFGA store. Absent: nothing is mirrored or queued. Needs a build with
+# `--features openfga`; a build without it refuses this section. The token is never written here:
+# `token_env` names the environment variable that holds it.
+#
+# [openfga]
+# api_url = "http://openfga:8080"
+# store_id = "01JC..."
+# model_id = "01JC..."
+# token_env = "OPENFGA_API_TOKEN"   # optional
+# write = false                     # true: fill the store and keep it in line
+# reconcile_apply = false           # true: the daily reconcile also corrects drift (deletes too)
+#
+# [openfga.types]                   # optional; the defaults
+# user = "user"
+# organization = "organization"
+# role = "role"

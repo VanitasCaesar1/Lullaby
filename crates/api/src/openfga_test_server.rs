@@ -1,20 +1,16 @@
 //! A real OpenFGA server for tests: no stand-in.
 //!
 //! Each test starts its own `openfga run` with the in-memory datastore and a preshared key,
-//! creates a store and writes the authorization model production runs, so every tuple the
-//! code writes is validated by the server against that model, and every check is evaluated
-//! by it.
+//! creates a store and writes the documented neutral model, so every tuple the mirror writes is
+//! validated by the server against that model, and every check is evaluated by it.
 //!
 //! The binary is `TREATO_TEST_OPENFGA_BIN`, else `openfga` on `PATH` (a release from
 //! github.com/openfga/openfga; tested with v1.22.0). Without one, `test_openfga` returns
 //! `None` and the test returns, skipped, as the database tests do without a database.
 //!
-//! `testdata/openfga_model_v1.json` is backendgo `authz/model.fga` (last changed in
-//! `15dd215e`, unchanged at `origin/main` `a7466016`, 2026-10-27) through
-//! `fga model transform`. When backendgo changes the model, regenerate it:
-//! `fga model transform --file ../backendgo/authz/model.fga > crates/api/src/testdata/openfga_model_v1.json`.
-
-#![cfg(test)]
+//! `testdata/openfga_model.json` is `docs/src/advanced/openfga-model.fga` through
+//! `fga model transform`. When the documented model changes, regenerate it:
+//! `fga model transform --file docs/src/advanced/openfga-model.fga | python3 -m json.tool --indent 2 > crates/api/src/testdata/openfga_model.json`.
 
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -22,10 +18,10 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-/// The deployed model (schema 1.1), as JSON.
-pub const MODEL_V1: &str = include_str!("testdata/openfga_model_v1.json");
+/// The documented model (schema 1.1), as JSON.
+pub const MODEL: &str = include_str!("testdata/openfga_model.json");
 
-const KEY: &str = "treato-test-openfga-key";
+const KEY: &str = "lullaby-test-openfga-key";
 
 /// A running server with one store and the model loaded. Stopped when dropped.
 pub struct TestFga {
@@ -70,7 +66,7 @@ fn free_port() -> Option<u16> {
     )
 }
 
-/// A server with `MODEL_V1`, or `None` when no OpenFGA binary is available.
+/// A server with `MODEL`, or `None` when no OpenFGA binary is available.
 pub async fn test_openfga() -> Option<TestFga> {
     let bin = std::env::var("TREATO_TEST_OPENFGA_BIN")
         .ok()
@@ -78,7 +74,7 @@ pub async fn test_openfga() -> Option<TestFga> {
         .unwrap_or_else(|| "openfga".to_string());
     let (http_port, grpc_port) = (free_port()?, free_port()?);
     // OpenFGA reads `config.yaml` from its working directory; give it an empty one.
-    let dir = std::env::temp_dir().join(format!("treato-openfga-{}", uuid::Uuid::new_v4()));
+    let dir = std::env::temp_dir().join(format!("lullaby-openfga-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&dir).ok()?;
     let child = Command::new(&bin)
         .current_dir(&dir)
@@ -120,9 +116,9 @@ pub async fn test_openfga() -> Option<TestFga> {
     }
     assert!(up, "test OpenFGA did not come up at {}", fga.base);
 
-    let store = fga.post("/stores", json!({"name": "treato-test"})).await;
+    let store = fga.post("/stores", json!({"name": "lullaby-test"})).await;
     fga.store_id = store["id"].as_str().expect("store id").to_string();
-    let model: Value = serde_json::from_str(MODEL_V1).expect("model JSON");
+    let model: Value = serde_json::from_str(MODEL).expect("model JSON");
     let written = fga
         .post(
             &format!("/stores/{}/authorization-models", fga.store_id),

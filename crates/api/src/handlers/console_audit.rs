@@ -380,8 +380,8 @@ mod tests {
 
     /// The writes the first sweep left out: each carries the request's client address, user
     /// agent and request id, and still names the same actor and target. The reconcile start
-    /// (`POST /admin/authz/reconcile`) is not here: it needs the seat writer (`AUTHZ_WRITER_ENABLED`
-    /// and a reachable OpenFGA) and answers 409 without it. Saving an upstream provider
+    /// (`POST /admin/authz/reconcile`) is not here: it needs the OpenFGA mirror (`[openfga]` and a
+    /// reachable store) and answers 409 without it. Saving an upstream provider
     /// (`PUT /admin/upstream-providers/:id`) needs a live OpenID issuer; its store-and-audit step is
     /// covered in `upstream::tests::admin_api_validates_stores_and_hides_the_secret`.
     #[tokio::test(flavor = "multi_thread")]
@@ -500,7 +500,9 @@ mod tests {
         // Authz outbox retry: a failed row for a user, put back in the queue.
         let outbox = state.storage.authz_outbox();
         outbox
-            .enqueue_keys(&[treato_storage::authz_outbox::DirtyKey::Platform { user_id: minor.id }])
+            .enqueue_keys(&[treato_storage::authz_outbox::DirtyKey::GlobalRoles {
+                user_id: minor.id,
+            }])
             .await
             .unwrap();
         let (row, _, _) = outbox.rows_for_user(minor.id).await.unwrap().remove(0);

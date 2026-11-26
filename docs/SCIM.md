@@ -179,8 +179,8 @@ same change; the hook is dispatched after the commit and never for a rolled-back
 
 backendgo acts on the hook (2 Nov 2026, `feat/directory-deprovision`, `authhooks`): `directory_seat_suspended` cuts the
 person's clinic access, `directory_seat_lifted` restores exactly what that cut took away. Role mapping into clinic
-membership is still not built (pending the founder); created and role changes are only logged there. The OpenFGA seat
-(`authz_outbox`, when the seat writer is configured) and the revoked sessions and grants still apply as before.
+membership is still not built (pending the founder); created and role changes are only logged there. The OpenFGA mirror
+(`authz_outbox`, when `[openfga]` is configured) and the revoked sessions and grants still apply as before.
 
 ## Limits
 

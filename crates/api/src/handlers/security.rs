@@ -119,7 +119,7 @@ pub struct SessionInfo {
 pub struct SessionsResponse {
     pub sessions: Vec<SessionInfo>,
     /// The user's `authz_version` now (migration 047): a token carrying a lower value was
-    /// minted before a seat or platform-role change.
+    /// minted before a membership or global-role change.
     pub authz_version: i64,
 }
 

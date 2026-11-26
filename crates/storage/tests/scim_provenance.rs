@@ -132,7 +132,7 @@ async fn version(env: &Env, user: &User) -> i64 {
 
 async fn pending_seat_rows(env: &Env, org: &Organization, user: &User) -> i64 {
     sqlx::query_scalar(
-        "SELECT COUNT(*) FROM authz_outbox WHERE kind = 'seat' AND organization_id = $1 \
+        "SELECT COUNT(*) FROM authz_outbox WHERE kind = 'membership' AND organization_id = $1 \
          AND user_id = $2 AND status = 'pending'",
     )
     .bind(org.id)

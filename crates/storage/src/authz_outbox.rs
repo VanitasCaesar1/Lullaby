@@ -1,10 +1,11 @@
-//! The seat pipeline's queue (migration 047, plan W4.1).
+//! The OpenFGA mirror's queue (migrations 047 and 117).
 //!
-//! Triggers on the organization, membership, member-role and platform-role tables mark a key
-//! dirty here in the same transaction as the change. The worker claims due keys, recomputes
-//! what OpenFGA should hold for each from the tables below, and writes the difference. This
-//! store is the queue and the reads that compute the desired state; it knows nothing of
-//! OpenFGA.
+//! Triggers on the organization, membership, member-role and global-role tables mark a key
+//! dirty here in the same transaction as the change, while the mirror is on (`authz_mirror`,
+//! set at every boot from the `[openfga]` configuration). The mirror's worker (cargo feature
+//! `openfga`) claims due keys, recomputes what OpenFGA should hold for each from the tables
+//! below, and writes the difference. This store is the queue, the switch and the reads that
+//! compute the desired state; it knows nothing of OpenFGA.
 
 use chrono::{DateTime, Utc};
 use sqlx::PgPool;
@@ -18,15 +19,38 @@ fn db(e: sqlx::Error) -> Error {
 /// What a dirty key names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DirtyKey {
-    /// One user's seat in one organization.
-    Seat {
+    /// One user's membership of one organization.
+    Membership {
         organization_id: Uuid,
         user_id: Uuid,
     },
-    /// An organization's own links (platform, parent, enterprise).
-    Org { organization_id: Uuid },
-    /// One user's platform roles.
-    Platform { user_id: Uuid },
+    /// An organization's own links (its parent).
+    Organization { organization_id: Uuid },
+    /// One user's global roles.
+    GlobalRoles { user_id: Uuid },
+}
+
+impl DirtyKey {
+    /// The stored kind and ids: `(kind, organization_id, user_id)`.
+    fn parts(self) -> (&'static str, Option<Uuid>, Option<Uuid>) {
+        match self {
+            DirtyKey::Membership {
+                organization_id,
+                user_id,
+            } => (kind::MEMBERSHIP, Some(organization_id), Some(user_id)),
+            DirtyKey::Organization { organization_id } => {
+                (kind::ORGANIZATION, Some(organization_id), None)
+            }
+            DirtyKey::GlobalRoles { user_id } => (kind::GLOBAL_ROLES, None, Some(user_id)),
+        }
+    }
+}
+
+/// The stored names of the key kinds (`authz_outbox.kind`, `authz_reconcile_drift.key_kind`).
+pub mod kind {
+    pub const MEMBERSHIP: &str = "membership";
+    pub const ORGANIZATION: &str = "organization";
+    pub const GLOBAL_ROLES: &str = "global_roles";
 }
 
 /// A claimed queue row.
@@ -50,12 +74,14 @@ struct RawRow {
 impl RawRow {
     fn into_row(self) -> Option<OutboxRow> {
         let key = match (self.kind.as_str(), self.organization_id, self.user_id) {
-            ("seat", Some(organization_id), Some(user_id)) => DirtyKey::Seat {
+            (kind::MEMBERSHIP, Some(organization_id), Some(user_id)) => DirtyKey::Membership {
                 organization_id,
                 user_id,
             },
-            ("org", Some(organization_id), None) => DirtyKey::Org { organization_id },
-            ("platform", None, Some(user_id)) => DirtyKey::Platform { user_id },
+            (kind::ORGANIZATION, Some(organization_id), None) => {
+                DirtyKey::Organization { organization_id }
+            }
+            (kind::GLOBAL_ROLES, None, Some(user_id)) => DirtyKey::GlobalRoles { user_id },
             _ => return None,
         };
         Some(OutboxRow {
@@ -66,25 +92,33 @@ impl RawRow {
     }
 }
 
-/// A seat as the tables hold it now.
+/// A membership as the tables hold it now.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SeatState {
-    /// `organizations.kind`: clinic, hospital, department or company.
-    pub org_kind: String,
+pub struct MembershipState {
+    /// `organizations.status`: only an `active` organization grants anything.
     pub org_status: String,
-    /// `organization_members.role`: owner, admin or member.
+    /// `organization_members.role`: `owner`, `admin` or `member`.
     pub member_role: String,
+    /// `organization_members.status`: only an `active` member holds anything.
     pub member_status: String,
-    /// Template role names (`roles.name`) granted to this member.
-    pub template_roles: Vec<String>,
 }
 
 /// An organization's own state for its links.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OrgState {
-    pub kind: String,
     pub status: String,
-    pub parent: Option<(Uuid, String)>,
+    pub parent_id: Option<Uuid>,
+}
+
+/// What switching the mirror did (see [`AuthzOutboxStore::set_mirror`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MirrorSwitch {
+    /// Whether the switch was in the other position before.
+    pub changed: bool,
+    /// Keys queued for a full fill (switching on).
+    pub queued: u64,
+    /// Queue rows removed (switching off).
+    pub removed: u64,
 }
 
 /// Counts for health checks and the admin drift page.
@@ -99,7 +133,7 @@ pub struct OutboxCounts {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, sqlx::FromRow)]
 pub struct FailedOutboxRow {
     pub id: i64,
-    /// `seat`, `org` or `platform`.
+    /// `membership`, `organization` or `global_roles`.
     pub kind: String,
     pub organization_id: Option<Uuid>,
     pub user_id: Option<Uuid>,
@@ -118,7 +152,7 @@ pub const DRIFT_DETAIL_KEY_CAP: usize = 500;
 pub mod run_mode {
     /// Drifted keys were queued for the worker (every run before migration 109).
     pub const APPLY: &str = "apply";
-    /// The writer's own run with `AUTHZ_RECONCILE_APPLY` off: compared, nothing queued.
+    /// The writer's own run with `reconcile_apply` off: compared, nothing queued.
     pub const REPORT: &str = "report";
     /// An admin run that reads OpenFGA and writes and queues nothing.
     pub const DRY_RUN: &str = "dry_run";
@@ -193,7 +227,7 @@ pub struct NewReconcileRun {
     pub keys_drifted: u64,
     pub tuples_to_write: u64,
     pub tuples_to_delete: u64,
-    /// Label (`clinic#owner`, `platform:treato#doctor`) to counts, over every drifted key.
+    /// Label (`organization#owner`, `role#assignee`) to counts, over every drifted key.
     pub by_relation: std::collections::BTreeMap<String, RelationCount>,
     pub error: Option<String>,
     /// At most [`DRIFT_DETAIL_KEY_CAP`] keys; more are cut.
@@ -203,7 +237,7 @@ pub struct NewReconcileRun {
 /// One stored drift tuple with the key it belongs to.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct DriftRecord {
-    /// `seat`, `org` or `platform`.
+    /// `membership`, `organization` or `global_roles`.
     pub key_kind: String,
     pub organization_id: Option<Uuid>,
     pub user_id: Option<Uuid>,
@@ -251,12 +285,87 @@ pub struct AuthzOutboxStore {
     pool: PgPool,
 }
 
+/// Every key the tables know, as `(kind, organization_id, user_id)` rows.
+const ALL_KEYS_SQL: &str = "SELECT 'membership' AS kind, organization_id, user_id \
+         FROM organization_members \
+     UNION ALL SELECT 'organization', id, NULL::uuid FROM organizations \
+     UNION ALL SELECT DISTINCT 'global_roles', NULL::uuid, user_id FROM user_global_roles";
+
 /// A row left in `processing` this long is taken again (its worker died).
 const LEASE_SECS: i64 = 300;
 
 impl AuthzOutboxStore {
     pub fn new(pool: PgPool) -> Self {
         Self { pool }
+    }
+
+    /// Whether the mirror is on: the triggers queue keys only while it is.
+    pub async fn mirror_enabled(&self) -> Result<bool> {
+        let on: Option<bool> = sqlx::query_scalar("SELECT enabled FROM authz_mirror")
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(db)?;
+        Ok(on.unwrap_or(false))
+    }
+
+    /// Turn the mirror on or off; every boot calls this with what the configuration says.
+    /// Switching off empties the queue (nothing will read it, and switching on again refills it);
+    /// switching on queues every key the tables know, so a store that was never filled, or
+    /// missed changes while the mirror was off, is brought in line from scratch. Setting the
+    /// position it already has changes nothing.
+    pub async fn set_mirror(&self, enabled: bool) -> Result<MirrorSwitch> {
+        let mut tx = self.pool.begin().await.map_err(db)?;
+        let switch = Self::set_mirror_in(&mut tx, enabled).await?;
+        tx.commit().await.map_err(db)?;
+        Ok(switch)
+    }
+
+    /// [`set_mirror`](Self::set_mirror) inside the caller's transaction.
+    pub async fn set_mirror_in(
+        conn: &mut sqlx::PgConnection,
+        enabled: bool,
+    ) -> Result<MirrorSwitch> {
+        let was: Option<bool> =
+            sqlx::query_scalar("SELECT enabled FROM authz_mirror WHERE singleton FOR UPDATE")
+                .fetch_optional(&mut *conn)
+                .await
+                .map_err(db)?;
+        if was == Some(enabled) {
+            return Ok(MirrorSwitch::default());
+        }
+        sqlx::query(
+            "INSERT INTO authz_mirror (singleton, enabled, changed_at) VALUES (TRUE, $1, NOW()) \
+             ON CONFLICT (singleton) DO UPDATE SET enabled = $1, changed_at = NOW()",
+        )
+        .bind(enabled)
+        .execute(&mut *conn)
+        .await
+        .map_err(db)?;
+        let mut switch = MirrorSwitch {
+            changed: true,
+            ..MirrorSwitch::default()
+        };
+        if enabled {
+            switch.queued = sqlx::query(&format!(
+                "INSERT INTO authz_outbox (kind, organization_id, user_id) \
+                 SELECT kind, organization_id, user_id FROM ({ALL_KEYS_SQL}) k \
+                 ON CONFLICT (kind, \
+                    COALESCE(organization_id, '00000000-0000-0000-0000-000000000000'::uuid), \
+                    COALESCE(user_id, '00000000-0000-0000-0000-000000000000'::uuid)) \
+                 WHERE status = 'pending' DO NOTHING"
+            ))
+            .execute(&mut *conn)
+            .await
+            .map_err(db)?
+            .rows_affected();
+        } else {
+            switch.removed = sqlx::query("DELETE FROM authz_outbox")
+                .execute(&mut *conn)
+                .await
+                .map_err(db)?
+                .rows_affected();
+        }
+        Ok(switch)
     }
 
     /// Claim up to `limit` due rows: pending ones whose time has come, and processing ones
@@ -354,14 +463,11 @@ impl AuthzOutboxStore {
     }
 
     /// Every key the tables know: each membership, each organization, each user with a
-    /// platform role.
+    /// global role.
     pub async fn all_keys_from_tables(&self) -> Result<Vec<DirtyKey>> {
-        let rows: Vec<RawRow> = sqlx::query_as(
-            "SELECT 0::BIGINT AS id, 'seat' AS kind, organization_id, user_id, 0 AS attempts \
-                 FROM organization_members \
-             UNION ALL SELECT 0, 'org', id, NULL::uuid, 0 FROM organizations \
-             UNION ALL SELECT DISTINCT 0, 'platform', NULL::uuid, user_id, 0 FROM user_global_roles",
-        )
+        let rows: Vec<RawRow> = sqlx::query_as(&format!(
+            "SELECT 0::BIGINT AS id, kind, organization_id, user_id, 0 AS attempts FROM ({ALL_KEYS_SQL}) k"
+        ))
         .fetch_all(&self.pool)
         .await
         .map_err(db)?;
@@ -420,14 +526,7 @@ impl AuthzOutboxStore {
         let mut objects: Vec<&str> = Vec::new();
         let mut tuple_users: Vec<&str> = Vec::new();
         for drift in run.detail.iter().take(DRIFT_DETAIL_KEY_CAP) {
-            let (kind, org, user) = match drift.key {
-                DirtyKey::Seat {
-                    organization_id,
-                    user_id,
-                } => ("seat", Some(organization_id), Some(user_id)),
-                DirtyKey::Org { organization_id } => ("org", Some(organization_id), None),
-                DirtyKey::Platform { user_id } => ("platform", None, Some(user_id)),
-            };
+            let (kind, org, user) = drift.key.parts();
             for t in &drift.tuples {
                 kinds.push(kind);
                 orgs.push(org);
@@ -587,14 +686,7 @@ impl AuthzOutboxStore {
     pub async fn enqueue_keys(&self, keys: &[DirtyKey]) -> Result<u64> {
         let mut added = 0;
         for key in keys {
-            let (kind, org, user) = match *key {
-                DirtyKey::Seat {
-                    organization_id,
-                    user_id,
-                } => ("seat", Some(organization_id), Some(user_id)),
-                DirtyKey::Org { organization_id } => ("org", Some(organization_id), None),
-                DirtyKey::Platform { user_id } => ("platform", None, Some(user_id)),
-            };
+            let (kind, org, user) = key.parts();
             added += sqlx::query(
                 "INSERT INTO authz_outbox (kind, organization_id, user_id) VALUES ($1, $2, $3) \
                  ON CONFLICT (kind, \
@@ -663,14 +755,14 @@ impl AuthzOutboxStore {
         Ok(res.rows_affected())
     }
 
-    /// The seat now, or `None` when the membership or the organization is gone.
-    pub async fn seat_state(
+    /// The membership now, or `None` when it or the organization is gone.
+    pub async fn membership_state(
         &self,
         organization_id: Uuid,
         user_id: Uuid,
-    ) -> Result<Option<SeatState>> {
-        let row: Option<(String, String, String, String)> = sqlx::query_as(
-            "SELECT o.kind, o.status, m.role, m.status FROM organization_members m \
+    ) -> Result<Option<MembershipState>> {
+        let row: Option<(String, String, String)> = sqlx::query_as(
+            "SELECT o.status, m.role, m.status FROM organization_members m \
              JOIN organizations o ON o.id = m.organization_id \
              WHERE m.organization_id = $1 AND m.user_id = $2",
         )
@@ -679,45 +771,27 @@ impl AuthzOutboxStore {
         .fetch_optional(&self.pool)
         .await
         .map_err(db)?;
-        let Some((org_kind, org_status, member_role, member_status)) = row else {
-            return Ok(None);
-        };
-        let template_roles: Vec<String> = sqlx::query_scalar(
-            "SELECT r.name FROM organization_member_roles mr JOIN roles r ON r.id = mr.role_id \
-             WHERE mr.organization_id = $1 AND mr.user_id = $2 ORDER BY r.name",
+        Ok(
+            row.map(|(org_status, member_role, member_status)| MembershipState {
+                org_status,
+                member_role,
+                member_status,
+            }),
         )
-        .bind(organization_id)
-        .bind(user_id)
-        .fetch_all(&self.pool)
-        .await
-        .map_err(db)?;
-        Ok(Some(SeatState {
-            org_kind,
-            org_status,
-            member_role,
-            member_status,
-            template_roles,
-        }))
     }
 
     /// The organization now, or `None` when it is gone.
     pub async fn org_state(&self, organization_id: Uuid) -> Result<Option<OrgState>> {
-        let row: Option<(String, String, Option<Uuid>, Option<String>)> = sqlx::query_as(
-            "SELECT o.kind, o.status, o.parent_id, p.kind FROM organizations o \
-             LEFT JOIN organizations p ON p.id = o.parent_id WHERE o.id = $1",
-        )
-        .bind(organization_id)
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(db)?;
-        Ok(row.map(|(kind, status, parent_id, parent_kind)| OrgState {
-            kind,
-            status,
-            parent: parent_id.zip(parent_kind),
-        }))
+        let row: Option<(String, Option<Uuid>)> =
+            sqlx::query_as("SELECT status, parent_id FROM organizations WHERE id = $1")
+                .bind(organization_id)
+                .fetch_optional(&self.pool)
+                .await
+                .map_err(db)?;
+        Ok(row.map(|(status, parent_id)| OrgState { status, parent_id }))
     }
 
-    /// `users.authz_version`: bumped by the triggers with every seat or platform-role change.
+    /// `users.authz_version`: bumped by the triggers with every membership or global-role change.
     /// 0 for an unknown user.
     pub async fn authz_version(&self, user_id: Uuid) -> Result<i64> {
         let v: Option<i64> = sqlx::query_scalar("SELECT authz_version FROM users WHERE id = $1")
@@ -728,8 +802,8 @@ impl AuthzOutboxStore {
         Ok(v.unwrap_or(0))
     }
 
-    /// The platform role names (`roles.name`, global roles only) the user holds now.
-    pub async fn platform_roles(&self, user_id: Uuid) -> Result<Vec<String>> {
+    /// The global role names (`roles.name`) the user holds now.
+    pub async fn global_role_names(&self, user_id: Uuid) -> Result<Vec<String>> {
         sqlx::query_scalar(
             "SELECT r.name FROM user_global_roles g JOIN roles r ON r.id = g.role_id \
              WHERE g.user_id = $1 ORDER BY r.name",

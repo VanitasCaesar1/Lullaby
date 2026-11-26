@@ -71,7 +71,7 @@ async fn role_names(store: &OrganizationStore, org: Uuid, user: Uuid) -> Vec<Str
 
 async fn pending_seats(pool: &PgPool, org: Uuid) -> i64 {
     sqlx::query_scalar(
-        "SELECT COUNT(*) FROM authz_outbox WHERE kind = 'seat' AND organization_id = $1 \
+        "SELECT COUNT(*) FROM authz_outbox WHERE kind = 'membership' AND organization_id = $1 \
          AND status = 'pending'",
     )
     .bind(org)

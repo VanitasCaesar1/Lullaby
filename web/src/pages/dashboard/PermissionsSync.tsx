@@ -24,7 +24,8 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 const isNotFound = (err: unknown) => err instanceof AdminApiError && err.status === 404
 
 /**
- * Permissions sync: the seat pipeline from Treato ID's tables to OpenFGA. Shows whether the writer is on and
+ * Permissions sync: the optional OpenFGA mirror of organizations, memberships and global roles. Shown only when
+ * the server has it configured (otherwise it says so and asks for nothing more). Shows whether the writer is on and
  * whether a reconcile applies what it finds, the failed queue rows (each can be put back), and the report of the
  * latest reconcile: what turning the writer on would write and delete. The report-only check reads OpenFGA and
  * changes nothing. Both writes need Admin and a `console_authz_repair` step-up proof. The rules are in
@@ -120,8 +121,8 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
   const header = (
     <SoftPageHeader
       title="Permissions sync"
-      subtitle="Treato ID's writer to OpenFGA: what is queued, what failed, and what a reconcile would change."
-      actions={allowed && status && mayRepair ? (
+      subtitle="The OpenFGA mirror: what is queued, what failed, and what a reconcile would change."
+      actions={allowed && status?.configured && mayRepair ? (
         <Button onClick={() => { setDialogError(null); setConfirmCheck(true) }} disabled={checking}>
           <ScanSearch /> {checking ? 'Checking...' : 'Run report-only check'}
         </Button>
@@ -167,6 +168,17 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
     )
   }
 
+  if (!status.configured) {
+    return (
+      <SoftPage className="soft-skin">
+        {header}
+        <Notice tone="info" title="OpenFGA mirror not configured">
+          This server does not mirror to OpenFGA. Add an [openfga] section to its configuration to turn it on.
+        </Notice>
+      </SoftPage>
+    )
+  }
+
   const last = status.reconcile.last
   const groups = report ? sortGroups(report.groups) : []
   const tuples = report?.detail.tuples ?? []
@@ -181,7 +193,7 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
         <Tray>
           <div className="grid gap-2.5 lg:grid-cols-2">
             <SoftCard>
-              <CardHeader title="Writer" subtitle="Whether Treato ID writes to OpenFGA at all." />
+              <CardHeader title="Writer" subtitle="Whether this server writes to OpenFGA at all." />
               <SoftRows
                 className="mt-2"
                 rows={[
@@ -327,7 +339,7 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
         )}
       </SoftSection>
 
-      <SoftSection title="Before turning the writer on" footnote="Read-only. The writer and apply switches are environment settings on the server, changed outside this page.">
+      <SoftSection title="Before turning the writer on" footnote="Read-only. The writer and apply switches are in the server's [openfga] configuration, changed outside this page.">
         <SoftCard>
           <ol className="m-0 flex list-none flex-col gap-3.5 p-0">
             {WRITER_CHECKLIST.map((step, i) => (
@@ -354,7 +366,7 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
         onConfirm={runCheck}
         onCancel={() => setConfirmCheck(false)}
       >
-        <p>This reads OpenFGA and compares it with Treato ID's tables. It changes nothing in OpenFGA and queues nothing.</p>
+        <p>This reads OpenFGA and compares it with this server's tables. It changes nothing in OpenFGA and queues nothing.</p>
         <p>The action is recorded in the audit log.</p>
       </ConfirmDialog>
 

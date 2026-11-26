@@ -2,7 +2,9 @@
 //! show and hide controls with (console team roles design A.8). Any console role may read it.
 //!
 //! The minimum role of every capability is read from [`CONSOLE_ROUTE_ROLES`] through the route
-//! the capability stands for, so the web cannot drift from what the server enforces. The server
+//! the capability stands for, so the web cannot drift from what the server enforces. A
+//! capability of a feature this server does not run (the OpenFGA mirror without `[openfga]`) is
+//! left out, which hides its page. The server
 //! stays the authority: a control the console shows is still refused to a role that lacks it.
 
 use axum::{extract::State, Extension, Json};
@@ -128,13 +130,20 @@ pub fn roles() -> Vec<ConsoleRoleView> {
     .collect()
 }
 
+/// Capabilities of a feature this server does not run: the OpenFGA mirror's page and controls
+/// (`authz.*`) without an `[openfga]` section. Left out, so the console hides them.
+fn unavailable(state: &AppState, name: &str) -> bool {
+    name.starts_with("authz.") && state.openfga.is_none()
+}
+
 /// GET /admin/console-roles
 pub async fn console_roles(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(_admin): Extension<Uuid>,
 ) -> Json<ConsoleRolesResponse> {
     let capabilities = CAPABILITIES
         .iter()
+        .filter(|(name, _, _)| !unavailable(&state, name))
         .map(|(name, method, path)| {
             // A route missing from the table is Admin, as the middleware treats it.
             let minimum = capability_minimum(method, path).unwrap_or(ConsoleRole::Admin);

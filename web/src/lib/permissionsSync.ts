@@ -1,9 +1,10 @@
 /**
- * Permissions sync in the console: Treato ID's OpenFGA writer, operated without curl. The page
+ * Permissions sync in the console: the optional OpenFGA mirror, operated without curl. The page
  * (`pages/dashboard/PermissionsSync.tsx`) is thin; the shapes of the server's answers, how a run
  * reads, which relations are the risk and when polling has seen the new run live here, so they are
- * tested without a DOM. Server side: `crates/api/src/handlers/authz_admin.rs`; the order to turn the
- * writer on is `docs/INTERNAL_DIRECTORY.md` "Turning the writer on safely".
+ * tested without a DOM. Server side: `crates/api/src/handlers/authz_admin.rs`; the mapping and the
+ * order to turn the mirror on are in `docs/src/advanced/openfga.md`. The page shows only when the
+ * server has the mirror configured (it names the `authz.*` capabilities only then).
  */
 import type { TagTone } from '@/components/soft/soft-kit'
 import type { StepUpPurpose } from '@/lib/api/console'
@@ -37,8 +38,8 @@ export interface ReconcileRun {
 
 export interface FailedOutboxRow {
   id: number
-  /** `seat`, `org` or `platform`. */
-  kind: 'seat' | 'org' | 'platform' | string
+  /** `membership`, `organization` or `global_roles`. */
+  kind: 'membership' | 'organization' | 'global_roles' | string
   organization_id: string | null
   user_id: string | null
   attempts: number
@@ -48,6 +49,8 @@ export interface FailedOutboxRow {
 
 /** `GET /admin/authz/outbox`. */
 export interface OutboxStatus {
+  /** Whether the server has an OpenFGA mirror configured (`[openfga]`). */
+  configured: boolean
   pending: number
   processing: number
   failed: number
@@ -92,7 +95,7 @@ export function sortGroups(groups: readonly RelationGroup[]): RelationGroup[] {
     b.would_delete - a.would_delete || b.would_write - a.would_write || a.relation.localeCompare(b.relation))
 }
 
-/** "platform:treato#doctor: would delete 37, write 0". Deletes come first: they are the risk. */
+/** "role#assignee: would delete 37, write 0". Deletes come first: they are the risk. */
 export function groupSentence(g: RelationGroup): string {
   return `would delete ${g.would_delete}, write ${g.would_write}`
 }
@@ -103,7 +106,7 @@ export function modeLabel(mode: string): { label: string; tone: TagTone; meaning
     case 'dry_run':
       return { label: 'Report-only check', tone: 'blue', meaning: 'Read OpenFGA and changed nothing.' }
     case 'report':
-      return { label: 'Report', tone: 'neutral', meaning: 'The writer compared and queued nothing, because apply is off.' }
+      return { label: 'Report', tone: 'neutral', meaning: 'The mirror compared and queued nothing, because apply is off.' }
     case 'apply':
       return { label: 'Applied', tone: 'warning', meaning: 'The drift it found was queued for the worker to write.' }
     default:
@@ -113,9 +116,9 @@ export function modeLabel(mode: string): { label: string; tone: TagTone; meaning
 
 export function kindLabel(kind: string): string {
   switch (kind) {
-    case 'seat': return 'Seat'
-    case 'org': return 'Organization links'
-    case 'platform': return 'Platform roles'
+    case 'membership': return 'Membership'
+    case 'organization': return 'Organization links'
+    case 'global_roles': return 'Global roles'
     default: return kind
   }
 }
@@ -129,11 +132,11 @@ export function isNewRun(latestId: number | null | undefined, baselineId: number
   return baselineId == null || latestId > baselineId
 }
 
-/** Whether the writer path is ready to be turned on, in words, from the latest run alone. */
+/** Whether applying is safe to turn on, in words, from the latest run alone. */
 export function runVerdict(run: ReconcileRun): { tone: 'positive' | 'warning' | 'error'; text: string } {
   if (run.error) return { tone: 'error', text: `The run failed: ${run.error}` }
   if (run.tuples_to_delete > 0) {
-    return { tone: 'warning', text: `Turning the writer on with apply on would delete ${run.tuples_to_delete} tuples. Read the groups below first.` }
+    return { tone: 'warning', text: `Applying would delete ${run.tuples_to_delete} tuples. Read the groups below first.` }
   }
   if (run.keys_drifted > 0) {
     return { tone: 'warning', text: `${run.keys_drifted} keys differ; nothing would be deleted.` }
@@ -141,30 +144,30 @@ export function runVerdict(run: ReconcileRun): { tone: 'positive' | 'warning' | 
   return { tone: 'positive', text: 'OpenFGA and the tables agree.' }
 }
 
-/** The steps from `docs/INTERNAL_DIRECTORY.md` "Turning the writer on safely", in plain words. Read-only text. */
+/** The steps from `docs/src/advanced/openfga.md` "Turning the mirror on", in plain words. Read-only text. */
 export const WRITER_CHECKLIST: ReadonlyArray<{ title: string; detail: string }> = [
   {
     title: 'Run the report-only check with the writer still off',
-    detail: 'It reads OpenFGA and changes nothing. Read the groups: they say what turning the writer on and applying would write and delete.',
+    detail: 'Configure [openfga] with write = false. The check reads OpenFGA and changes nothing; its groups say what the mirror would write and delete.',
   },
   {
     title: 'Review every delete',
-    detail: 'A delete of platform:treato#doctor or #creator is a role OpenFGA has and Treato ID\'s tables do not have yet. Applying would strip it.',
+    detail: 'A delete is a tuple under a relation the mirror owns (organization owner, admin, member, parent; role assignee) that the tables do not hold. Applying would remove it.',
   },
   {
-    title: 'Copy the missing roles in',
-    detail: 'Backfill them through the directory routes (global roles, and seats through the member route) until the tables hold what OpenFGA holds.',
+    title: 'Fix the tables or the store',
+    detail: 'Give people the memberships and global roles they should have here, or remove from OpenFGA what should not be there, until only the right deletes are left.',
   },
   {
     title: 'Check again, and repeat',
-    detail: 'Run the check again after each backfill, until the only deletes left are tuples that should go.',
+    detail: 'Run the check again after each change, until the only deletes left are tuples that should go.',
   },
   {
     title: 'Turn the writer on with apply off',
-    detail: 'Set AUTHZ_WRITER_ENABLED=true and leave AUTHZ_RECONCILE_APPLY unset or false. Explicit changes now reach OpenFGA; scheduled and manual reconciles still only report. Watch a day of runs.',
+    detail: 'Set write = true and leave reconcile_apply = false, then restart. Every key is queued once and changes reach OpenFGA from then on; reconciles still only report. Watch a day of runs.',
   },
   {
     title: 'Turn apply on last',
-    detail: 'Set AUTHZ_RECONCILE_APPLY=true only once a run shows nothing you do not want deleted.',
+    detail: 'Set reconcile_apply = true only once a run shows nothing you do not want deleted.',
   },
 ]

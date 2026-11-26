@@ -47,7 +47,7 @@ pub struct Tick {
     pub failed: usize,
 }
 
-/// Run the worker for the life of the process, whether or not the seat writer is on.
+/// Run the worker for the life of the process, whether or not the OpenFGA mirror is on.
 pub fn spawn_worker(state: AppState) {
     tokio::spawn(async move {
         let mut interval = tokio::time::interval(Duration::from_secs(TICK_SECS));

@@ -111,6 +111,7 @@ pub fn test_config() -> Config {
         webauthn: Default::default(),
         social: Default::default(),
         clients: Vec::new(),
+        openfga: None,
         deployment: Default::default(),
     }
 }
@@ -302,7 +303,7 @@ async fn build_test_state(
         public_rate_limiter: Arc::new(ratelimit::PublicRateLimiter::new()),
         // Never reach the network from tests; log-stream tests swap in a recording sink.
         log_stream_sink: Arc::new(NoNetworkSink),
-        openfga_roles: None,
+        openfga: None,
         // Never reach DNS or the network from tests; domain tests program this fake.
         domain_probe: Arc::new(FakeProbe::default()),
         // A fixed test key, so a test can compute the key a handler used.

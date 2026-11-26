@@ -3,6 +3,11 @@ name = "treato-api"
 version.workspace = true
 edition.workspace = true
 
+[features]
+# The optional OpenFGA mirror (`authz_sync.rs`, `[openfga]` in config.toml). Off by default; a
+# build without it refuses an `[openfga]` section.
+openfga = []
+
 [dependencies]
 treato-common = { workspace = true }
 treato-auth-core = { workspace = true }

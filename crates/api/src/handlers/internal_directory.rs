@@ -1,6 +1,6 @@
 //! The machine directory: a machine client provisions organizations, memberships and global
 //! roles by id (`docs/src/advanced/machine-clients.md`). Every change reaches the token claims
-//! and the authorization outbox (`authz_sync.rs`) as a console change would. Every call is
+//! and, when the OpenFGA mirror is on, its queue (`authz_sync.rs`) as a console change would. Every call is
 //! idempotent: repeating it changes nothing and audits nothing.
 //!
 //! Scope `directory:write`:
@@ -645,7 +645,7 @@ async fn memberships_of(
     let global_roles = state
         .storage
         .authz_outbox()
-        .platform_roles(user_id)
+        .global_role_names(user_id)
         .await
         .map_err(|e| storage_error("read platform roles", e))?;
     let orgs = orgs
@@ -1073,7 +1073,7 @@ mod tests {
         let rows = outbox.rows_for_user(user.id).await.unwrap();
         assert!(
             rows.iter()
-                .any(|(_, kind, status)| kind == "seat" && status == "pending"),
+                .any(|(_, kind, status)| kind == "membership" && status == "pending"),
             "a pending seat row: {rows:?}"
         );
         let member = state

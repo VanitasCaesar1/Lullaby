@@ -157,6 +157,10 @@ pub struct Config {
     /// [`crate::bootstrap_client`].
     #[serde(default)]
     pub clients: Vec<crate::bootstrap_client::BootstrapClient>,
+    /// The optional OpenFGA mirror (`[openfga]`; absent by default, and then nothing is
+    /// mirrored). See [`crate::openfga`].
+    #[serde(default)]
+    pub openfga: Option<crate::openfga::OpenFgaConfig>,
     /// Which deployment this process is (`DEPLOYMENT_NAME`, `PEER_CONSOLE_URL`). Environment
     /// only; `config.toml` cannot set it.
     #[serde(skip)]

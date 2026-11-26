@@ -139,7 +139,7 @@ async fn under_mapped_groups_only_a_person_in_a_mapped_group_has_a_seat_and_leav
         seat_status(&f, a).await,
         Some(("suspended".into(), Some("directory".into())))
     );
-    let queued: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM authz_outbox WHERE kind = 'seat' AND organization_id = $1 AND user_id = $2 AND status = 'pending'")
+    let queued: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM authz_outbox WHERE kind = 'membership' AND organization_id = $1 AND user_id = $2 AND status = 'pending'")
         .bind(f.org.id).bind(a).fetch_one(&pool().await).await.unwrap();
     assert_eq!(
         queued, 1,

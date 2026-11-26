@@ -38,6 +38,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libxml2-dev libxmlsec1-dev libclang-dev clang
       - uses: Swatinem/rust-cache@v2
       - run: cargo clippy --workspace --all-targets -- -D warnings
+      # The optional OpenFGA mirror (cargo feature `openfga`).
+      - run: cargo clippy -p treato-api --all-targets --features openfga -- -D warnings
 
   test:
     runs-on: ubuntu-latest
@@ -74,8 +76,8 @@ jobs:
       - name: Install SAML build libraries
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libxml2-dev libxmlsec1-dev libclang-dev clang
       - uses: Swatinem/rust-cache@v2
-      # The seat-writer and role tests start a real OpenFGA per test (openfga_test_server.rs)
-      # and skip without one. Pinned release, checksum-checked.
+      # The OpenFGA mirror tests (feature `openfga`) start a real OpenFGA per test
+      # (openfga_test_server.rs) and skip without one. Pinned release, checksum-checked.
       - name: Install OpenFGA
         run: |
           v=1.22.0
@@ -92,6 +94,12 @@ jobs:
           TREATO_REQUIRE_DB: "1"
           TREATO_TEST_REDIS_URL: redis://127.0.0.1:6379
         run: cargo test --workspace
+      - name: Test the OpenFGA mirror (feature openfga)
+        env:
+          TREATO_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/treato_test_ci
+          TREATO_REQUIRE_DB: "1"
+          TREATO_TEST_REDIS_URL: redis://127.0.0.1:6379
+        run: cargo test -p treato-api --features openfga -- authz
 
   e2e:
     # Server-based tests (crates/api/tests, `#[ignore = "requires running server"]`)

@@ -1172,7 +1172,7 @@ export const revokeSigningKey = (kid: string, body: RevokeBody, proof?: string) 
     'POST', `/admin/signing-keys/${encodeURIComponent(kid)}/revoke`, body, stepUpHeaders(proof),
   )
 
-// ── Admin: permissions sync, the seat pipeline to OpenFGA (W4.2, W4.4) ──────────
+// ── Admin: permissions sync, the optional OpenFGA mirror ───────────────────────
 
 export const getAuthzOutbox = () => adminJson<OutboxStatus>('GET', '/admin/authz/outbox')
 /** `GET /admin/authz/reconcile/runs/:id` (`latest` for the newest); 404 `reconcile_run_not_found` when there is none. */

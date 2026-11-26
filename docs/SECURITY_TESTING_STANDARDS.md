@@ -289,7 +289,6 @@ tests merged into one), **3 kept** (external service).
 | `non_admin_cannot_access_admin_endpoints`, `oauth_client_crud_requires_admin`, `test_list_clients_needs_a_signed_in_admin` | (b) converted | `an_ordinary_account_is_refused_on_the_console_routes` |
 | `non_member_cannot_switch_to_org`, `test_create_organization` | (b) converted | `a_person_creates_an_organization_and_a_non_member_cannot_switch_into_it` |
 | `oauth_pkce_plain_rejected`, `oauth_redirect_uri_mismatch_rejected` | (b) converted | `authorize_refuses_plain_pkce_and_an_unregistered_redirect_uri` (`GET /authorize` had no test) |
-| `openfga_roles::tests::smoke_effective_roles_for_known_user` | (c) kept ignored | Needs the deployed dev OpenFGA (`OPENFGA_API_URL`, `OPENFGA_STORE_ID`, `OPENFGA_MODEL_ID`, `OPENFGA_API_TOKEN`); run with `--ignored`. The logic is tested against a real local OpenFGA in the same module. |
 | `scim::flow_tests::scim_harness_server` | (c) kept ignored | Not a test: a harness that starts a server and waits, for `scim2-cli test` and other conformance tools (`docs/SCIM.md`). Needs a test database and a `redis-server`. |
 | `auth::domain_verification::tests::live_resolver_reads_txt_cname_and_nxdomain` | (c) kept ignored | Needs real DNS: `cargo test -p treato-auth-core live_ -- --ignored`. |
 

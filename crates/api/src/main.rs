@@ -1,3 +1,4 @@
+#[cfg(feature = "openfga")]
 mod authz_sync;
 mod client_bootstrap;
 mod client_ip;
@@ -21,8 +22,7 @@ mod log_stream_worker_tests;
 mod log_streams_routes_tests;
 mod middleware;
 mod openapi;
-mod openfga_roles;
-#[cfg(test)]
+#[cfg(all(test, feature = "openfga"))]
 mod openfga_test_server;
 mod protection;
 mod ratelimit;
@@ -105,9 +105,9 @@ pub struct AppState {
     /// Sends batches of audit events to a log stream's receiver: the log-stream worker and the
     /// console's `test` route share it (a stub in tests).
     pub log_stream_sink: Arc<dyn treato_auth_core::log_stream::Sink>,
-    /// OpenFGA-backed global-role resolver. `None` disables it (falls back to
-    /// the legacy SQL `user_global_roles` path). See `openfga_roles`.
-    pub openfga_roles: Option<Arc<openfga_roles::OpenFgaRoles>>,
+    /// The optional OpenFGA mirror's settings (`[openfga]`); `None` when it is not configured,
+    /// and then nothing is mirrored and the console's permissions sync page is hidden.
+    pub openfga: Option<Arc<treato_common::openfga::OpenFgaSettings>>,
     /// DNS and HTTP lookups for organization domain verification (a fake in tests).
     pub domain_probe: Arc<dyn treato_auth_core::DomainProbe>,
     /// Keys the HMAC of every address, device and identifier the protection counters hold
@@ -157,18 +157,12 @@ impl AppState {
         &self.jwt_service
     }
 
-    /// Resolve a user's effective global roles for the JWT `treato.global_roles`
-    /// hint. Prefers OpenFGA (the single source of truth, fail-open to empty);
-    /// falls back to the legacy SQL `user_global_roles` path when the OpenFGA
-    /// resolver is not configured.
+    /// A user's global roles for the token's `global_roles` claim, from `user_global_roles`.
+    /// An unreadable list is empty (logged by the store).
     ///
-    /// NOTE: this is a coarse UI HINT, not an authorization gate. Do not use it
-    /// for security decisions (see `impersonate.rs`, which reads the
-    /// authoritative user record instead).
+    /// NOTE: this is a claim for client UIs, not an authorization gate. Do not use it for
+    /// security decisions (see `impersonate.rs`, which reads the authoritative user record).
     pub async fn resolve_global_roles(&self, user_id: uuid::Uuid) -> Vec<String> {
-        if let Some(fga) = &self.openfga_roles {
-            return fga.effective_global_roles(user_id).await;
-        }
         self.storage
             .rbac()
             .get_global_roles(user_id)
@@ -490,6 +484,22 @@ async fn main() -> anyhow::Result<()> {
         "Configured OAuth clients registered"
     );
 
+    // The optional OpenFGA mirror (`[openfga]`): checked here, its token read from `token_env`.
+    // A build without the `openfga` feature refuses the section rather than mirror nothing.
+    let openfga = match &config.openfga {
+        None => None,
+        Some(section) => {
+            let settings = section.resolve()?;
+            if !cfg!(feature = "openfga") {
+                anyhow::bail!(
+                    "[openfga] is configured, but this build has no OpenFGA support: build with \
+                     `--features openfga` or remove the section"
+                );
+            }
+            Some(Arc::new(settings))
+        }
+    };
+
     // JWT audience allow-list: the baseline audiences and every stored client id. Tokens whose
     // `aud` is not in this set fail verification; a client created later is added by its route.
     let audiences = client_bootstrap::load_audiences(&storage, &jwt_service).await?;
@@ -569,7 +579,7 @@ async fn main() -> anyhow::Result<()> {
         )),
         public_rate_limiter: Arc::new(ratelimit::PublicRateLimiter::new()),
         log_stream_sink: Arc::new(log_stream_sink),
-        openfga_roles: openfga_roles::OpenFgaRoles::from_env().map(Arc::new),
+        openfga: openfga.clone(),
         domain_probe: Arc::new(treato_auth_core::HickoryProbe::from_system()),
         protection_key: Arc::new(protection_key),
     };
@@ -581,27 +591,39 @@ async fn main() -> anyhow::Result<()> {
         Arc::clone(&state.developer_rate_limiter),
         Arc::clone(&state.developer_credential_rate_limiter),
     );
-    // Seat writer (migration 047): off unless AUTHZ_WRITER_ENABLED=true; on and incomplete is a
-    // boot refusal, so a deploy never runs with seats silently not reaching OpenFGA.
-    if let Some(writer) = authz_sync::WriterConfig::from_env()? {
+    // The OpenFGA mirror (`[openfga]`, cargo feature `openfga`): the boot sets the queue's switch
+    // from the configuration every time, so with no `[openfga]` (or `write = false`) the
+    // triggers queue nothing and the queue is emptied; switching it on queues every key.
+    let mirror_on = openfga.as_ref().is_some_and(|o| o.write);
+    let switch = state.storage.authz_outbox().set_mirror(mirror_on).await?;
+    if switch.changed {
         tracing::info!(
-            reconcile_apply = writer.apply_reconcile,
-            "Seat writer enabled: organization seats and platform roles go to OpenFGA; the \
+            mirror_on,
+            queued = switch.queued,
+            removed = switch.removed,
+            "OpenFGA mirror switched"
+        );
+    }
+    #[cfg(feature = "openfga")]
+    if let Some(settings) = openfga.as_ref().filter(|o| o.write) {
+        tracing::info!(
+            reconcile_apply = settings.reconcile_apply,
+            "OpenFGA mirror on: organizations, memberships and global roles go to the store; the \
              reconcile {}",
-            if writer.apply_reconcile {
-                "queues and applies the drift it finds (AUTHZ_RECONCILE_APPLY=true)"
+            if settings.reconcile_apply {
+                "queues and applies the drift it finds"
             } else {
-                "only reports drift (AUTHZ_RECONCILE_APPLY is off)"
+                "only reports drift (reconcile_apply is off)"
             }
         );
         authz_sync::spawn_worker(
             Arc::clone(&state.storage),
-            authz_sync::FgaWriter::new(writer),
+            authz_sync::FgaWriter::new(settings),
         );
     }
 
-    // The directory recompute worker (phase E7b) runs whether or not the seat writer is on: seat
-    // changes queue in `authz_outbox` either way. It does nothing while `SCIM_ENABLED` is off.
+    // The directory recompute worker (phase E7b) runs whether or not the OpenFGA mirror is on. It
+    // does nothing while `SCIM_ENABLED` is off.
     scim_worker::spawn_worker(state.clone());
 
     // Recovery holds (migration 101): removes the second factors of an account recovered with a

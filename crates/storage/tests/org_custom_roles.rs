@@ -522,7 +522,7 @@ async fn a_holder_insert_queues_one_seat_row_and_bumps_authz_version() {
         .unwrap();
     assert_eq!(authz_version(&c, user).await, before + 1);
     let pending: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM authz_outbox WHERE kind = 'seat' AND organization_id = $1 \
+        "SELECT COUNT(*) FROM authz_outbox WHERE kind = 'membership' AND organization_id = $1 \
          AND user_id = $2 AND status = 'pending'",
     )
     .bind(o.id)

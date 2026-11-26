@@ -152,7 +152,7 @@ async fn build_unbound(
     source: TemplateSource<'_>,
 ) -> Option<TreatoClaims> {
     let user_id = req.user_id;
-    // Global roles: OpenFGA (source of truth) with SQL fallback. See AppState::resolve_global_roles.
+    // Global roles from `user_global_roles`. See AppState::resolve_global_roles.
     let global_roles = state.resolve_global_roles(user_id).await;
     let (tenants, more) = load_tenants(state, user_id, MAX_TENANTS).await;
     let active = match req.active_org {

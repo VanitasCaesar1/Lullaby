@@ -314,9 +314,8 @@ pub async fn impersonate_user(
     //
     // SECURITY: this is a privilege-escalation GUARD, not a UI hint, so it
     // intentionally reads the authoritative SQL role store and FAILS CLOSED —
-    // do NOT switch this to AppState::resolve_global_roles (the OpenFGA hint
-    // resolver fails OPEN to empty, which would weaken this guard if OpenFGA
-    // were unreachable).
+    // do NOT switch this to AppState::resolve_global_roles (the token-claim
+    // reader fails OPEN to an empty list, which would weaken this guard).
     let target_roles = state.storage.rbac().get_global_roles(target_id).await;
     let target_global_roles = refuse_admin_class_target(&target, target_roles)?;
 

@@ -283,30 +283,30 @@ export const consoleRoutes = [
     stragglers: 13, safe_to_drop_old_keys: false,
     key_versions: [{ kid: 'k2026-10', activated_at: ago(60 * 24 * 12), retired_at: null }, { kid: 'k2026-04', activated_at: ago(60 * 24 * 200), retired_at: ago(60 * 24 * 12) }],
   })],
-  // Permissions sync: the seat pipeline to OpenFGA (the latest run is a report-only check with deletes).
+  // Permissions sync: the OpenFGA mirror (the latest run is a report-only check with deletes).
   ['GET', /^\/admin\/authz\/outbox$/, () => ok({
-    pending: 3, processing: 0, failed: 2, writer_enabled: false, reconcile_apply: false,
+    configured: true, pending: 3, processing: 0, failed: 2, writer_enabled: false, reconcile_apply: false,
     reconcile: {
       last: { id: 12, trigger: 'admin', mode: 'dry_run', started_at: ago(42), finished_at: ago(41), keys_checked: 2870, keys_drifted: 44, tuples_to_write: 6, tuples_to_delete: 41, error: null },
       last_unclean_at: ago(41), first_run_at: ago(60 * 24 * 2),
     },
     failed_rows: [
-      { id: 31, kind: 'seat', organization_id: '0b6c5f7a-1111-4222-8333-444455556666', user_id: '9d8e7f6a-1111-4222-8333-444455556666', attempts: 5, last_error: 'openfga write: connection refused', last_attempt_at: ago(180) },
-      { id: 30, kind: 'platform', organization_id: null, user_id: '5c4b3a29-1111-4222-8333-444455556666', attempts: 5, last_error: 'openfga write: connection refused', last_attempt_at: ago(181) },
+      { id: 31, kind: 'membership', organization_id: '0b6c5f7a-1111-4222-8333-444455556666', user_id: '9d8e7f6a-1111-4222-8333-444455556666', attempts: 5, last_error: 'openfga write: connection refused', last_attempt_at: ago(180) },
+      { id: 30, kind: 'global_roles', organization_id: null, user_id: '5c4b3a29-1111-4222-8333-444455556666', attempts: 5, last_error: 'openfga write: connection refused', last_attempt_at: ago(181) },
     ],
   })],
   ['GET', /^\/admin\/authz\/reconcile\/runs\/[^/]+$/, () => ok({
     run: { id: 12, trigger: 'admin', mode: 'dry_run', started_at: ago(42), finished_at: ago(41), keys_checked: 2870, keys_drifted: 44, tuples_to_write: 6, tuples_to_delete: 41, error: null },
     groups: [
-      { relation: 'platform:treato#doctor', would_write: 0, would_delete: 37 },
-      { relation: 'platform:treato#creator', would_write: 0, would_delete: 4 },
-      { relation: 'clinic#owner', would_write: 4, would_delete: 0 },
-      { relation: 'clinic#biller', would_write: 2, would_delete: 0 },
+      { relation: 'role#assignee', would_write: 0, would_delete: 37 },
+      { relation: 'organization#member', would_write: 0, would_delete: 4 },
+      { relation: 'organization#owner', would_write: 4, would_delete: 0 },
+      { relation: 'organization#parent', would_write: 2, would_delete: 0 },
     ],
     detail: { key_cap: 500, truncated: false, tuples: [
-      { key_kind: 'platform', organization_id: null, user_id: '9d8e7f6a-1111-4222-8333-444455556666', action: 'delete', relation: 'doctor', object: 'platform:treato', user: 'user:9d8e7f6a-1111-4222-8333-444455556666' },
-      { key_kind: 'platform', organization_id: null, user_id: '5c4b3a29-1111-4222-8333-444455556666', action: 'delete', relation: 'creator', object: 'platform:treato', user: 'user:5c4b3a29-1111-4222-8333-444455556666' },
-      { key_kind: 'seat', organization_id: '0b6c5f7a-1111-4222-8333-444455556666', user_id: '9d8e7f6a-1111-4222-8333-444455556666', action: 'write', relation: 'owner', object: 'clinic:0b6c5f7a-1111-4222-8333-444455556666', user: 'user:9d8e7f6a-1111-4222-8333-444455556666' },
+      { key_kind: 'global_roles', organization_id: null, user_id: '9d8e7f6a-1111-4222-8333-444455556666', action: 'delete', relation: 'assignee', object: 'role:auditor', user: 'user:9d8e7f6a-1111-4222-8333-444455556666' },
+      { key_kind: 'membership', organization_id: '0b6c5f7a-1111-4222-8333-444455556666', user_id: '5c4b3a29-1111-4222-8333-444455556666', action: 'delete', relation: 'member', object: 'organization:0b6c5f7a-1111-4222-8333-444455556666', user: 'user:5c4b3a29-1111-4222-8333-444455556666' },
+      { key_kind: 'membership', organization_id: '0b6c5f7a-1111-4222-8333-444455556666', user_id: '9d8e7f6a-1111-4222-8333-444455556666', action: 'write', relation: 'owner', object: 'organization:0b6c5f7a-1111-4222-8333-444455556666', user: 'user:9d8e7f6a-1111-4222-8333-444455556666' },
     ] },
   })],
   ['GET', /^\/admin\/developer-scopes$/, () => ok({ scopes: [

@@ -29,8 +29,10 @@ COPY Cargo.toml Cargo.lock ./
 COPY crates/ crates/
 COPY migrations/ migrations/
 
-# Build the binary
-RUN cargo build --release --bin treato-api
+# Build the binary. Optional cargo features, e.g. `--build-arg CARGO_FEATURES=openfga` for the
+# OpenFGA mirror (docs/src/advanced/openfga.md).
+ARG CARGO_FEATURES=""
+RUN cargo build --release --bin treato-api ${CARGO_FEATURES:+--features "$CARGO_FEATURES"}
 
 # ── Stage 3: Runtime ────────────────────────────────────────────────────────
 FROM debian:bookworm-slim AS runtime

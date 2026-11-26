@@ -39,7 +39,11 @@ pub async fn get_user(
         state.storage.users().get(user_id).await?.ok_or_else(|| {
             ApiError::coded(StatusCode::NOT_FOUND, "user_not_found", "No such user")
         })?;
-    let global_roles = state.storage.authz_outbox().platform_roles(user.id).await?;
+    let global_roles = state
+        .storage
+        .authz_outbox()
+        .global_role_names(user.id)
+        .await?;
     tracing::info!(client_id = %client.0, user_id = %user.id, "Profile read by a machine client");
     Ok(Json(json!({
         "id": user.id,

@@ -1537,7 +1537,7 @@ async fn migration_095_adds_custom_roles_beside_existing_members() {
     );
     // The holder row queued a seat recompute through the shared trigger function.
     let queued: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM authz_outbox WHERE kind = 'seat' AND organization_id = $1",
+        "SELECT COUNT(*) FROM authz_outbox WHERE kind = 'membership' AND organization_id = $1",
     )
     .bind(org)
     .fetch_one(&pool)

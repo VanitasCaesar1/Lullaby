@@ -12,7 +12,7 @@ An organization's owner or admin can define roles of its own as named bundles of
 
 | Guarantee | Test |
 |---|---|
-| It is never a seat: a member who holds only custom roles has no template role, and the seat pipeline gives that the least seat (`staff`) | `seat_state_of_a_custom_only_member_has_no_template_roles_and_maps_to_staff` (storage), `seat_relations` for a member with no template role (`authz_sync.rs`) |
+| It is never mirrored: the optional OpenFGA mirror sees a member who holds only custom roles as a plain `member` | `membership_state_of_a_custom_only_member_is_a_plain_member` (storage), `a_member_holds_their_organization_role_and_nothing_else` (`authz_sync_tests.rs`) |
 | It is never a name in the `roles` claim, and the legacy role text stays `member` | `a_custom_roles_scopes_appear_in_tenants_scopes_and_the_roles_claim_is_unchanged`, `a_custom_only_member_gets_the_legacy_text_member_and_no_roles_claim` (storage and router), `active_org_permissions_include_custom_scopes` |
 | It is never an owner or admin: its slug may not be a template role name or start with `custom` (wire name `custom:<slug>`); a name `custom:<slug>` is refused in `role_names` | `slug_is_unique_per_org_and_reserved_slugs_are_refused`, `role_names_with_a_custom_prefix_is_400` |
 | It lives in its own tables, so no query that reads template roles can return one, and a member of org A cannot hold a role of org B (composite foreign key) | `a_holder_row_for_another_orgs_role_is_refused_by_the_composite_key`, `every_reader_of_member_roles_is_classified`, `every_reader_of_member_custom_roles_is_classified` |

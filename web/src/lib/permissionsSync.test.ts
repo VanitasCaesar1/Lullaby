@@ -11,13 +11,13 @@ const run = (over: Partial<ReconcileRun> = {}): ReconcileRun => ({
 describe('sortGroups', () => {
   it('puts the largest deletes first, then writes, then the name', () => {
     const sorted = sortGroups([
-      { relation: 'clinic#owner', would_write: 9, would_delete: 0 },
-      { relation: 'platform:treato#creator', would_write: 0, would_delete: 4 },
-      { relation: 'platform:treato#doctor', would_write: 0, would_delete: 37 },
-      { relation: 'clinic#admin', would_write: 9, would_delete: 0 },
+      { relation: 'organization#owner', would_write: 9, would_delete: 0 },
+      { relation: 'organization#member', would_write: 0, would_delete: 4 },
+      { relation: 'role#assignee', would_write: 0, would_delete: 37 },
+      { relation: 'organization#admin', would_write: 9, would_delete: 0 },
     ])
     expect(sorted.map((g) => g.relation)).toEqual([
-      'platform:treato#doctor', 'platform:treato#creator', 'clinic#admin', 'clinic#owner',
+      'role#assignee', 'organization#member', 'organization#admin', 'organization#owner',
     ])
   })
 
@@ -30,7 +30,7 @@ describe('sortGroups', () => {
 
 describe('reading a run', () => {
   it('says deletes first', () => {
-    expect(groupSentence({ relation: 'platform:treato#doctor', would_write: 0, would_delete: 37 })).toBe('would delete 37, write 0')
+    expect(groupSentence({ relation: 'role#assignee', would_write: 0, would_delete: 37 })).toBe('would delete 37, write 0')
   })
 
   it('calls a dry run report-only and says it changed nothing', () => {
@@ -55,9 +55,9 @@ describe('isNewRun', () => {
 })
 
 describe('the writer checklist', () => {
-  it('follows the doc: check, review deletes, backfill, repeat, writer on with apply off, apply last', () => {
+  it('follows the doc: check, review deletes, fix, repeat, writer on with apply off, apply last', () => {
     expect(WRITER_CHECKLIST).toHaveLength(6)
-    expect(WRITER_CHECKLIST[4].detail).toMatch(/AUTHZ_WRITER_ENABLED=true/)
+    expect(WRITER_CHECKLIST[4].detail).toMatch(/write = true/)
     expect(WRITER_CHECKLIST[5].title).toMatch(/apply on last/i)
   })
 })

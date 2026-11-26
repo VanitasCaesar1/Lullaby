@@ -32,7 +32,7 @@ let body: serde_json::Value = res.json();
 - Pattern: `crates/storage/tests/sessions_queries.rs`.
 
 ## OpenFGA
-Tests that write or check tuples run a real OpenFGA, never a stand-in: `crate::openfga_test_server::test_openfga()` starts `openfga run` (memory datastore, preshared key) per test, loads the deployed model (`crates/api/src/testdata/openfga_model_v1.json`, from backendgo `authz/model.fga`) and returns `None` without a binary. Binary: `TREATO_TEST_OPENFGA_BIN` or `openfga` on `PATH` (release v1.22.0 from github.com/openfga/openfga; CI installs it). Regenerate the model JSON when backendgo changes the model.
+The OpenFGA mirror is behind the `openfga` cargo feature: run its tests with `cargo test -p treato-api --features openfga -- authz`. Tests that write or check tuples run a real OpenFGA, never a stand-in: `crate::openfga_test_server::test_openfga()` starts `openfga run` (memory datastore, preshared key) per test, loads the documented model (`crates/api/src/testdata/openfga_model.json`, from `docs/src/advanced/openfga-model.fga`) and returns `None` without a binary. Binary: `TREATO_TEST_OPENFGA_BIN` or `openfga` on `PATH` (release v1.22.0 from github.com/openfga/openfga; CI installs it). Regenerate the model JSON when the documented model changes.
 
 ## Concurrency
 For any consume or rotate: spawn two tasks on the same code/token with a barrier, assert exactly one `Ok` and that the loser gets the specific error (reuse, spent, invalid).

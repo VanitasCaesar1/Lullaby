@@ -32,10 +32,10 @@ const run = (over: Partial<ReconcileRun> = {}): ReconcileRun => ({
   keys_checked: 2870, keys_drifted: 41, tuples_to_write: 3, tuples_to_delete: 41, error: null, ...over,
 })
 const status = (over: Partial<OutboxStatus> = {}): OutboxStatus => ({
-  pending: 2, processing: 0, failed: 1, writer_enabled: false, reconcile_apply: false,
+  configured: true, pending: 2, processing: 0, failed: 1, writer_enabled: false, reconcile_apply: false,
   reconcile: { last: run(), last_unclean_at: '2026-11-06T09:00:04Z', first_run_at: '2026-11-05T09:00:04Z' },
   failed_rows: [{
-    id: 31, kind: 'seat', organization_id: '0b6c5f7a-1111-4222-8333-444455556666', user_id: '9d8e7f6a-1111-4222-8333-444455556666',
+    id: 31, kind: 'membership', organization_id: '0b6c5f7a-1111-4222-8333-444455556666', user_id: '9d8e7f6a-1111-4222-8333-444455556666',
     attempts: 5, last_error: 'openfga unreachable', last_attempt_at: '2026-11-06T08:00:00Z',
   }],
   ...over,
@@ -44,15 +44,15 @@ const report = (over: Partial<ReconcileReport> = {}): ReconcileReport => ({
   run: run(),
   // Deliberately not in the server's order: the page sorts.
   groups: [
-    { relation: 'clinic#owner', would_write: 3, would_delete: 0 },
-    { relation: 'platform:treato#doctor', would_write: 0, would_delete: 37 },
-    { relation: 'platform:treato#creator', would_write: 0, would_delete: 4 },
+    { relation: 'organization#owner', would_write: 3, would_delete: 0 },
+    { relation: 'role#assignee', would_write: 0, would_delete: 37 },
+    { relation: 'organization#member', would_write: 0, would_delete: 4 },
   ],
   detail: {
     key_cap: 500, truncated: false,
     tuples: [{
-      key_kind: 'platform', organization_id: null, user_id: '9d8e7f6a-1111-4222-8333-444455556666',
-      action: 'delete', relation: 'doctor', object: 'platform:treato', user: 'user:9d8e7f6a',
+      key_kind: 'global_roles', organization_id: null, user_id: '9d8e7f6a-1111-4222-8333-444455556666',
+      action: 'delete', relation: 'assignee', object: 'role:auditor', user: 'user:9d8e7f6a',
     }],
   },
   ...over,
@@ -86,12 +86,20 @@ describe('Permissions sync, status', () => {
 
   it('lists failed rows with the error and shows an empty state when there are none', async () => {
     render(<PermissionsSync pollMs={5} />)
-    expect(await screen.findByText(/Seat · row 31/)).toBeTruthy()
+    expect(await screen.findByText(/Membership · row 31/)).toBeTruthy()
     expect(screen.getByText(/openfga unreachable/)).toBeTruthy()
     cleanup()
     api.getAuthzOutbox.mockResolvedValue(status({ failed: 0, failed_rows: [] }))
     render(<PermissionsSync pollMs={5} />)
     expect(await screen.findByText('Nothing has failed')).toBeTruthy()
+  })
+
+  it('says the mirror is not configured and offers nothing else when the server has none', async () => {
+    api.getAuthzOutbox.mockResolvedValue(status({ configured: false }))
+    render(<PermissionsSync pollMs={5} />)
+    expect(await screen.findByText('OpenFGA mirror not configured')).toBeTruthy()
+    expect(screen.queryByText('Last reconcile')).toBeNull()
+    expect(screen.queryByRole('button', { name: /report-only check/ })).toBeNull()
   })
 
   it('says so when no run exists', async () => {
@@ -108,7 +116,7 @@ describe('Permissions sync, latest report', () => {
     render(<PermissionsSync pollMs={5} />)
     const list = await screen.findByLabelText('Drift by relation')
     const names = Array.from(list.querySelectorAll('code')).map((c) => c.textContent)
-    expect(names).toEqual(['platform:treato#doctor', 'platform:treato#creator', 'clinic#owner'])
+    expect(names).toEqual(['role#assignee', 'organization#member', 'organization#owner'])
     expect(within(list).getByText('would delete 37, write 0')).toBeTruthy()
     expect(within(list).getByText('37 to delete')).toBeTruthy()
     expect(within(list).queryByText(/0 to delete/)).toBeNull()
@@ -209,7 +217,7 @@ describe('Permissions sync, who sees it', () => {
     session.role = 'support'
     session.caps = { 'authz.read': 'support', 'authz.repair': 'admin' }
     render(<PermissionsSync pollMs={5} />)
-    expect(await screen.findByText(/Seat · row 31/)).toBeTruthy()
+    expect(await screen.findByText(/Membership · row 31/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Run report-only check/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Retry row 31' })).toBeNull()
   })

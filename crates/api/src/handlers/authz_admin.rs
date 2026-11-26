@@ -1,24 +1,24 @@
-//! The seat pipeline for staff (plan W4.2): how full the queue is, and putting a failed key
-//! back after the cause is fixed.
+//! The OpenFGA mirror for staff: how full the queue is, putting a failed key back after the
+//! cause is fixed, and reconciles. Every route answers whether or not the mirror is configured;
+//! the console hides its page when `configured` is false.
 //!
-//! - `GET  /admin/authz/outbox`: `{pending, processing, failed, writer_enabled, reconcile_apply,
-//!   reconcile, failed_rows}`; `failed_rows` is the newest 50 failed rows (id, kind, ids, attempts,
-//!   last_error) for the console's retry list;
-//!   `reconcile` is `{last, last_unclean_at, first_run_at}` from `authz_reconcile_runs`, where
-//!   `last` is `{trigger, started_at, finished_at, keys_checked, keys_drifted, error}` (plan
-//!   W4.4 drift metric; W4.5 waits for seven clean days).
+//! - `GET  /admin/authz/outbox`: `{configured, writer_enabled, reconcile_apply, pending,
+//!   processing, failed, reconcile, failed_rows}`. `configured`: an `[openfga]` section is set;
+//!   `writer_enabled`: its `write` is on (the queue fills and the worker writes);
+//!   `failed_rows` is the newest 50 failed rows (id, kind, ids, attempts, last_error);
+//!   `reconcile` is `{last, last_unclean_at, first_run_at}` from `authz_reconcile_runs`.
 //! - `POST /admin/authz/outbox/:id/retry`: a failed row goes back to pending (204), 404 when
 //!   it is not failed or a newer pending row for the same key exists. Audited.
 //! - `POST /admin/authz/reconcile`: start a reconcile now (202, `{"mode": ...}`); the result lands
-//!   in `reconcile.last`. Body `{"dry_run": true}` (or none): with `dry_run` it reads OpenFGA with
-//!   Treato ID's read connection (`OPENFGA_API_URL`, `_STORE_ID`, `_MODEL_ID`, `_API_TOKEN`), needs
-//!   no writer, and never writes or queues anything (`mode` `dry_run`). Without it, the writer's
-//!   own reconcile: 409 without `AUTHZ_WRITER_ENABLED`; it queues drifted keys only when
-//!   `AUTHZ_RECONCILE_APPLY=true` (`mode` `apply`, else `report`). 409 while a reconcile this
-//!   process started still runs. Step-up `AuthzRepair` either way. Audited.
+//!   in `reconcile.last`. Body `{"dry_run": true}` (or none): with `dry_run` it reads OpenFGA
+//!   with the configured connection, needs no writer, and never writes or queues anything
+//!   (`mode` `dry_run`). Without it, the writer's own reconcile: 409 `writer_disabled` without
+//!   `write = true`; it queues drifted keys only with `reconcile_apply = true` (`mode` `apply`,
+//!   else `report`). 409 `openfga_not_configured` without an `[openfga]` section, and 409 while
+//!   a reconcile this process started still runs. Step-up `AuthzRepair` either way. Audited.
 //! - `GET /admin/authz/reconcile/runs/:id` (`latest` for the newest): one run's counts, what each
-//!   relation would gain and lose over every drifted key (`groups`, e.g. `platform:treato#doctor`:
-//!   would delete 37) and the stored tuples of the first 500 drifted keys (`detail`).
+//!   relation would gain and lose over every drifted key (`groups`, e.g. `role#assignee`: would
+//!   delete 37) and the stored tuples of the first 500 drifted keys (`detail`).
 
 use axum::{
     body::Bytes,
@@ -26,6 +26,7 @@ use axum::{
     http::{HeaderMap, StatusCode},
     Extension, Json,
 };
+#[cfg(feature = "openfga")]
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
@@ -39,14 +40,18 @@ use crate::error::ApiError;
 use crate::AppState;
 
 const AUDIT_REQUEUED: &str = "Admin.AuthzOutbox.Requeued";
+#[cfg(feature = "openfga")]
 const AUDIT_RECONCILE: &str = "Admin.AuthzReconcile.Requested";
 
 /// One admin-started reconcile per process at a time.
+#[cfg(feature = "openfga")]
 static RECONCILE_RUNNING: AtomicBool = AtomicBool::new(false);
 
 /// Clears `RECONCILE_RUNNING` when the run ends, however it ends.
+#[cfg(feature = "openfga")]
 struct RunningGuard;
 
+#[cfg(feature = "openfga")]
 impl Drop for RunningGuard {
     fn drop(&mut self) {
         RECONCILE_RUNNING.store(false, Ordering::Release);
@@ -55,13 +60,16 @@ impl Drop for RunningGuard {
 
 #[derive(Debug, Serialize)]
 pub struct OutboxStatus {
+    /// Whether this server has an OpenFGA mirror configured (`[openfga]`). False: nothing is
+    /// mirrored and the rest of this status is empty.
+    pub configured: bool,
     pub pending: i64,
     pub processing: i64,
     pub failed: i64,
-    /// Whether this process writes to OpenFGA (`AUTHZ_WRITER_ENABLED`).
+    /// Whether this process writes to OpenFGA (`[openfga] write = true`).
     pub writer_enabled: bool,
-    /// Whether the reconcile queues the drift it finds (`AUTHZ_RECONCILE_APPLY=true`); off
-    /// means every run only reports.
+    /// Whether the reconcile queues the drift it finds (`reconcile_apply = true`); off means
+    /// every run only reports.
     pub reconcile_apply: bool,
     pub reconcile: ReconcileSummary,
     /// The newest failed rows (at most `FAILED_ROWS_CAP`; `failed` is the total), each one a
@@ -77,15 +85,14 @@ pub async fn outbox_status(
     let counts = state.storage.authz_outbox().counts().await?;
     let reconcile = state.storage.authz_outbox().reconcile_summary().await?;
     let failed_rows = state.storage.authz_outbox().failed_rows().await?;
-    let writer_enabled = std::env::var("AUTHZ_WRITER_ENABLED")
-        .map(|v| v.trim().eq_ignore_ascii_case("true"))
-        .unwrap_or(false);
+    let settings = state.openfga.as_deref();
     Ok(Json(OutboxStatus {
+        configured: settings.is_some(),
         pending: counts.pending,
         processing: counts.processing,
         failed: counts.failed,
-        writer_enabled,
-        reconcile_apply: crate::authz_sync::apply_enabled_from_env(),
+        writer_enabled: settings.is_some_and(|s| s.write),
+        reconcile_apply: settings.is_some_and(|s| s.write && s.reconcile_apply),
         reconcile,
         failed_rows,
     }))
@@ -142,42 +149,41 @@ pub async fn start_reconcile(
             ApiError::bad_request("invalid_body", "Body must be {\"dry_run\": true|false}")
         })?
     };
-    let (fga, apply, mode) = if request.dry_run {
-        let Some(roles) = &state.openfga_roles else {
-            return Err(ApiError::conflict(
-                "openfga_not_configured",
-                "OpenFGA is not configured (OPENFGA_API_URL, OPENFGA_STORE_ID, OPENFGA_MODEL_ID)",
-            ));
-        };
-        let (api_url, store_id, model_id, token) = roles.connection();
-        let config = crate::authz_sync::WriterConfig::for_report(
-            api_url,
-            store_id,
-            model_id,
-            token.unwrap_or_default(),
-        );
-        (
-            crate::authz_sync::FgaWriter::read_only(config),
-            false,
-            "dry_run",
-        )
+    let Some(settings) = state.openfga.clone() else {
+        return Err(ApiError::conflict(
+            "openfga_not_configured",
+            "OpenFGA is not configured on this server ([openfga])",
+        ));
+    };
+    if !request.dry_run && !settings.write {
+        return Err(ApiError::conflict(
+            "writer_disabled",
+            "The OpenFGA mirror does not write ([openfga] write = false)",
+        ));
+    }
+    start(&state, admin, &headers, &settings, request.dry_run).await
+}
+
+/// Start the reconcile in the background, one at a time per process.
+#[cfg(feature = "openfga")]
+async fn start(
+    state: &AppState,
+    admin: Uuid,
+    headers: &HeaderMap,
+    settings: &treato_common::openfga::OpenFgaSettings,
+    dry_run: bool,
+) -> Result<(StatusCode, Json<ReconcileStarted>), ApiError> {
+    use crate::authz_sync::{run_reconcile, FgaWriter};
+    let (fga, mode) = if dry_run {
+        (FgaWriter::read_only(settings), "dry_run")
     } else {
-        let config = crate::authz_sync::WriterConfig::from_env().map_err(|e| {
-            tracing::error!(error = %e, "authz writer misconfigured");
-            ApiError::internal()
-        })?;
-        let Some(config) = config else {
-            return Err(ApiError::conflict(
-                "writer_disabled",
-                "The seat writer is off (AUTHZ_WRITER_ENABLED)",
-            ));
+        let fga = FgaWriter::new(settings);
+        let mode = if fga.applies_reconcile() {
+            "apply"
+        } else {
+            "report"
         };
-        let apply = config.apply_reconcile;
-        (
-            crate::authz_sync::FgaWriter::new(config),
-            apply,
-            if apply { "apply" } else { "report" },
-        )
+        (fga, mode)
     };
     if RECONCILE_RUNNING
         .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
@@ -189,24 +195,42 @@ pub async fn start_reconcile(
         ));
     }
     let guard = RunningGuard;
-    let mut event = AuditEvent::new(AUDIT_RECONCILE).actor(AuditActor::admin(admin));
-    event = event.target(AuditTarget::new("authz_reconcile", mode));
-    let event = super::console_audit::with_request(event, &headers);
+    let event = AuditEvent::new(AUDIT_RECONCILE)
+        .actor(AuditActor::admin(admin))
+        .target(AuditTarget::new("authz_reconcile", mode));
+    let event = super::console_audit::with_request(event, headers);
     if let Err(e) = state.storage.audit().record_event(&event).await {
         tracing::error!(error = %e, key = AUDIT_RECONCILE, "Failed to audit reconcile request");
     }
     let storage = state.storage.clone();
+    let apply = fga.applies_reconcile();
     tokio::spawn(async move {
         let _guard = guard;
-        crate::authz_sync::run_reconcile(&storage, &fga, "admin", apply).await;
+        run_reconcile(&storage, &fga, "admin", apply).await;
     });
     Ok((StatusCode::ACCEPTED, Json(ReconcileStarted { mode })))
+}
+
+/// A build without the mirror never has settings (the boot refuses `[openfga]`); answer as if
+/// it were not configured.
+#[cfg(not(feature = "openfga"))]
+async fn start(
+    _state: &AppState,
+    _admin: Uuid,
+    _headers: &HeaderMap,
+    _settings: &treato_common::openfga::OpenFgaSettings,
+    _dry_run: bool,
+) -> Result<(StatusCode, Json<ReconcileStarted>), ApiError> {
+    Err(ApiError::conflict(
+        "openfga_not_configured",
+        "This build has no OpenFGA support (cargo feature `openfga`)",
+    ))
 }
 
 /// What one relation would gain and lose across a run's drifted keys.
 #[derive(Debug, Serialize)]
 pub struct RelationGroup {
-    /// `clinic#owner`, `platform:treato#doctor`.
+    /// `organization#owner`, `role#assignee`.
     pub relation: String,
     pub would_write: u64,
     pub would_delete: u64,
@@ -224,7 +248,7 @@ pub struct DriftDetail {
 #[derive(Debug, Serialize)]
 pub struct ReconcileRunReport {
     pub run: ReconcileRun,
-    /// Largest deletes first: what turning the writer on and applying would remove.
+    /// Largest deletes first: what applying would remove.
     pub groups: Vec<RelationGroup>,
     pub detail: DriftDetail,
 }
@@ -282,9 +306,10 @@ mod tests {
     use crate::handlers::sign_in_experience::tests::{authed, user_with_token};
     use crate::test_support::{app_for, test_database_url, test_state};
 
-    /// Needs the test database. Tests run without `AUTHZ_WRITER_ENABLED`.
+    /// Needs the test database. The test state has no `[openfga]`: the status says so, and a
+    /// reconcile is refused.
     #[tokio::test(flavor = "multi_thread")]
-    async fn status_shows_the_reconcile_record_and_a_reconcile_needs_the_writer() {
+    async fn status_says_unconfigured_and_a_reconcile_needs_the_mirror() {
         if test_database_url().is_none() {
             return;
         }
@@ -295,7 +320,9 @@ mod tests {
         let res = authed(&app, Method::GET, "/admin/authz/outbox", &token, None).await;
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
         let body = res.json();
+        assert_eq!(body["configured"], false);
         assert_eq!(body["writer_enabled"], false);
+        assert_eq!(body["reconcile_apply"], false);
         for k in ["last", "last_unclean_at", "first_run_at"] {
             assert!(body["reconcile"].get(k).is_some(), "reconcile.{k}: {body}");
         }
@@ -305,13 +332,15 @@ mod tests {
         assert_eq!(res.status, StatusCode::CONFLICT, "{}", res.text());
         assert_eq!(
             res.json()["error"],
-            "The seat writer is off (AUTHZ_WRITER_ENABLED)"
+            "OpenFGA is not configured on this server ([openfga])"
         );
 
         // A failed row is listed with its error.
         let store = state.storage.authz_outbox();
         store
-            .enqueue_keys(&[treato_storage::authz_outbox::DirtyKey::Platform { user_id: admin.id }])
+            .enqueue_keys(&[treato_storage::authz_outbox::DirtyKey::GlobalRoles {
+                user_id: admin.id,
+            }])
             .await
             .expect("enqueue");
         let rows = store.rows_for_user(admin.id).await.expect("rows");
@@ -326,7 +355,7 @@ mod tests {
             .as_array()
             .and_then(|rows| rows.iter().find(|r| r["id"] == id))
             .unwrap_or_else(|| panic!("failed row {id} not listed: {listed}"));
-        assert_eq!(row["kind"], "platform");
+        assert_eq!(row["kind"], "global_roles");
         assert_eq!(row["user_id"], admin.id.to_string());
         assert_eq!(row["last_error"], "openfga unreachable");
 

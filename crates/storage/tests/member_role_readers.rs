@@ -24,11 +24,6 @@ const TEMPLATE_HOLDER_READERS: &[(&str, &str)] = &[
     // put_seat: write (Q-R6: also removes the administrative custom roles); a read at the
     // member listing: unchanged.
     ("storage/src/directory.rs", "write, unchanged"),
-    // seat_state: unchanged on purpose, a custom-only member maps to the least seat.
-    (
-        "storage/src/authz_outbox.rs",
-        "unchanged (pinned by a test)",
-    ),
     // classified_links_sql: union (a custom role holding an administrative scope is 'admin').
     ("storage/src/sso_links.rs", "union"),
     // memberships in the console user detail: template names only, unchanged.

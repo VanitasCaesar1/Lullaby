@@ -1,0 +1,27 @@
+model
+  schema 1.1
+
+# An account. Lullaby writes `user:<user id>` as the user of every tuple it owns.
+type user
+
+# An organization. Lullaby owns `owner`, `admin`, `member` (one per active membership, named
+# by the member's organization role) and `parent` (a child organization's link to its parent).
+type organization
+  relations
+    define parent: [organization]
+    define owner: [user]
+    define admin: [user] or owner or admin from parent
+    define member: [user] or admin
+
+# A global role, by name. Lullaby owns `assignee`: one tuple per account holding the role.
+type role
+  relations
+    define assignee: [user]
+
+# Your own types go beside these; Lullaby never writes them. An example: a document belongs to
+# an organization, its members may read it and its admins (or a parent's admins) may edit it.
+type document
+  relations
+    define organization: [organization]
+    define reader: member from organization
+    define editor: admin from organization

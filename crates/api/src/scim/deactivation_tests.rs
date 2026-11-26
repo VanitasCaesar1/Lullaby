@@ -176,7 +176,7 @@ async fn a_deactivation_suspends_the_seat_ends_sessions_suspends_the_account_and
         (0, 0),
         "every grant ends with the account"
     );
-    let queued: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM authz_outbox WHERE kind = 'seat' AND organization_id = $1 AND user_id = $2 AND status = 'pending'")
+    let queued: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM authz_outbox WHERE kind = 'membership' AND organization_id = $1 AND user_id = $2 AND status = 'pending'")
         .bind(f.org.id).bind(p.account).fetch_one(&pool().await).await.unwrap();
     assert_eq!(queued, 1, "the seat key is queued");
     assert_eq!(events(&f, "Directory.User.Deactivated").await, 1);

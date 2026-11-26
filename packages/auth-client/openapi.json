@@ -9339,7 +9339,7 @@
           "authz_version": {
             "type": "integer",
             "format": "int64",
-            "description": "The user's `authz_version` now (migration 047): a token carrying a lower value was\nminted before a seat or platform-role change."
+            "description": "The user's `authz_version` now (migration 047): a token carrying a lower value was\nminted before a membership or global-role change."
           },
           "sessions": {
             "type": "array",

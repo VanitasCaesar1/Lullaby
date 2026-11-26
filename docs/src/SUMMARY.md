@@ -37,6 +37,7 @@
 - [Custom OAuth Clients](./advanced/custom-clients.md)
 - [Machine Clients](./advanced/machine-clients.md)
 - [Webhooks](./advanced/webhooks.md)
+- [OpenFGA Mirror](./advanced/openfga.md)
 - [Rate Limiting](./advanced/rate-limiting.md)
 
 # Reference
