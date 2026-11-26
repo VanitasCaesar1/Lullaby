@@ -1,4 +1,4 @@
-//! Retention schedule as data (migration 034, docs/compliance/obligations.md section 1).
+//! Retention schedule as data (docs/compliance/obligations.md section 1).
 //!
 //! One row per data class in `retention_policies`: how many days that class is kept, why, and
 //! who last changed it. The retention worker reads the table on every run
@@ -29,19 +29,19 @@ pub mod class {
     pub const ONE_TIME_TOKENS: &str = "one_time_tokens";
     pub const INACTIVE_ACCOUNTS: &str = "inactive_accounts";
     pub const DELETED_ACCOUNT_TOMBSTONE: &str = "deleted_account_tombstone";
-    /// Migration 034: `account_merges.donor_snapshot`.
+    /// `account_merges.donor_snapshot`.
     pub const MERGE_SNAPSHOTS: &str = "merge_snapshots";
-    /// Migration 034: closed `organization_invitations`.
+    /// Closed `organization_invitations`.
     pub const INVITATIONS: &str = "invitations";
-    /// Migration 043: closed `recovery_attempts`.
+    /// Closed `recovery_attempts`.
     pub const RECOVERY_ATTEMPTS: &str = "recovery_attempts";
-    /// Migration 043: stale `user_known_ips`.
+    /// Stale `user_known_ips`.
     pub const KNOWN_IPS: &str = "known_ips";
-    /// Migration 087: the contact address of an ended setup link.
+    /// The contact address of an ended setup link.
     pub const SETUP_LINKS: &str = "setup_links";
-    /// Migration 094: soft-deleted directory users and groups (SCIM tombstones).
+    /// Soft-deleted directory users and groups (SCIM tombstones).
     pub const SCIM_DELETED_RESOURCES: &str = "scim_deleted_resources";
-    /// Migration 094: the owner's list of failed directory requests.
+    /// The owner's list of failed directory requests.
     pub const SCIM_REQUEST_ERRORS: &str = "scim_request_errors";
 
     /// Every class, in the order the admin list shows them.

@@ -383,7 +383,7 @@ impl UserStore {
     }
 
     /// Mark an account as managed by an organization: its SSO (or, later, SCIM) created it on a
-    /// verified domain of that organization (`users.managed_by_org_id`, migration 065). On the
+    /// verified domain of that organization (`users.managed_by_org_id`). On the
     /// caller's connection or transaction, after [`Self::create_in`]; not a `User` field, so a
     /// full user write can never reset it.
     pub async fn set_managed_by_org_in(
@@ -415,7 +415,7 @@ impl UserStore {
     }
 
     /// Record when the authenticator app was enrolled and how: the `amr`, organization binding
-    /// and `auth_factor_ref` of the enrolling session (migrations 063 and 067).
+    /// and `auth_factor_ref` of the enrolling session.
     pub async fn record_totp_enrolment(&self, id: Uuid, record: &EnrolmentRecord) -> Result<()> {
         sqlx::query(
             "UPDATE users SET totp_enrolled_at = NOW(), totp_enrolled_amr = $2, \

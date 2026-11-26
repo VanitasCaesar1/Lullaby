@@ -1,4 +1,4 @@
-//! DPDP consent records (migration 033): versioned notices, per-purpose consents with
+//! DPDP consent records: versioned notices, per-purpose consents with
 //! withdrawal, and the minor flag on `users`.
 //!
 //! Not the OAuth consent store (`consent.rs`, `user_consents`): that records which scopes a

@@ -1,4 +1,4 @@
-//! Log streams (Wave 4, E3a; design Item 4; migration 082): the audit log pushed to a customer's
+//! Log streams (Wave 4, E3a; design Item 4): the audit log pushed to a customer's
 //! Datadog, Splunk or HTTPS endpoint by one pull worker.
 //!
 //! A stream keeps its own checkpoint, `(cursor_timestamp, cursor_id)`, in the audit chain's

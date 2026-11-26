@@ -1,4 +1,4 @@
-//! DB-backed tests for the `password_resets` table (migration 045) and the reset methods of
+//! DB-backed tests for the `password_resets` table and the reset methods of
 //! `VerificationStore`: only a hash of the emailed token is stored.
 //!
 //! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with

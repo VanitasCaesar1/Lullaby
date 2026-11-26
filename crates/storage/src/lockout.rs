@@ -232,9 +232,8 @@ impl LockoutStore {
         Ok(row.map(|r| r.into()))
     }
 
-    /// Legacy: also write to impersonation_logs if that table exists (backward compat)
+    /// Record an impersonation (an `impersonation_sessions` row).
     pub async fn log_impersonation(&self, log: &ImpersonationLog) -> Result<()> {
-        // Write to the new impersonation_sessions table
         self.create_impersonation_session(log).await
     }
 

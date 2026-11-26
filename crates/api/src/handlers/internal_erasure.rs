@@ -1,5 +1,5 @@
-//! Erasure of one identity on behalf of a machine client (migration 037,
-//! `docs/src/advanced/machine-clients.md`).
+//! Erasure of one identity on behalf of a machine client
+//! (`docs/src/advanced/machine-clients.md`).
 //!
 //! A service that holds people's data elsewhere erases an account through here rather than in
 //! this database: any machine client holding the scope asks, and this service runs the same

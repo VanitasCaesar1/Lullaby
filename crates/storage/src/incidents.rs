@@ -1,4 +1,4 @@
-//! Incident records (migration 035, `docs/compliance/incident-runbook.md`).
+//! Incident records (`docs/compliance/incident-runbook.md`).
 //!
 //! One row per security incident or personal-data breach: the severity, the free-text title and
 //! summary, and the clocks the CERT-In and DPDP Rule 7 duties are measured by (detected,
@@ -15,7 +15,7 @@ use serde::Serialize;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-/// The severities a row may hold (the CHECK constraint in migration 035 lists the same).
+/// The severities a row may hold (the `incidents` CHECK constraint lists the same).
 pub const SEVERITIES: [&str; 4] = ["low", "medium", "high", "critical"];
 
 /// True when `severity` is one of [`SEVERITIES`].
@@ -206,7 +206,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn severities_match_the_migration() {
+    fn severities_match_the_check_constraint() {
         for s in ["low", "medium", "high", "critical"] {
             assert!(is_valid_severity(s), "{s}");
         }

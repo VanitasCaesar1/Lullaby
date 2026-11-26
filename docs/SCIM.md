@@ -17,7 +17,7 @@ the worker idles and no sign-in, seat or policy reads the directory.
 | `DRAGONFLY_URL` | existing | The failed-attempt limiter counts in the cache and **fails closed**: with no cache every SCIM request is `503`. |
 | `PLATFORM_ALERT_EMAIL` | existing | Failed-recompute alerts go to the owners; this one is for operators. |
 
-No other setting. Migrations 092 (tables), 093 (provenance), 094 (retention) and 098 (queue every live person of an authoritative directory once, after the exemption narrowed to owners) at build time; renumber on rebase.
+No other setting. The tables, provenance columns and retention classes are in `migrations/001_baseline.sql` ("SCIM directory sync").
 
 ## What exists
 
@@ -119,14 +119,14 @@ an administrative scope all follow the directory, so it can deactivate and suspe
 `require_owner` and for the dry run. It is read on the deactivating transaction after the organization row is locked, so an
 ownership transfer in flight is waited for.
 
-**When somebody stops being an owner** (3 Nov 2026) the worker looks at them again, from one place: migration 099 puts a
+**When somebody stops being an owner** (3 Nov 2026) the worker looks at them again, from one place: a
 trigger on the two places the exemption is stored (an `owner` role row deleted, `organizations.owner_id` changed), so every
 writer is covered (the console's member-roles editor, the SSO console's role change, a backendgo seat write, a transfer of
 ownership, an operator's statement). It queues the account's directory person in every authoritative directory of the
 organization in the same transaction (`scim_enqueue_account`: the live person, else the latest soft-deleted one; never
 waiting on a row a request holds, because every write to a person of an authoritative directory queues that person itself,
-a profile-only PATCH too). Migration 098 does the same once for every account's person at the deploy, deleted ones too:
-**limit**: a deleted person is kept 30 days (`scim_deleted_resources`, migration 094), so one the IdP deleted longer ago has
+a profile-only PATCH too).
+**Limit**: a deleted person is kept 30 days (`scim_deleted_resources`), so one the IdP deleted longer ago has
 no row to queue and keeps the seat until an owner changes or removes it. The worker recomputes a soft-deleted directory row:
 an owner the IdP DELETEd keeps the seat, and once they are no longer exempt it is suspended (source `directory`) **and
 deactivated like the request would have done** (the organization's sessions end, the account is suspended under the Q1 rule,
@@ -236,7 +236,7 @@ Okta's runner need a public URL (DEV, with the founder's go): none was run.
 | Deactivation | `scim::deactivation_tests`, `handlers::scim_deactivate` unit test |
 | Worker and queue | `scim::worker_tests`, `crates/storage/tests/scim_queue.rs` |
 | Provenance, exemption | `crates/storage/tests/scim_provenance.rs`, `scim_cores.rs` |
-| People who stop being owners, migration 098, no co-owner by seat write | `crates/storage/tests/scim_owner_requeue.rs`, `scim::worker_tests`, `handlers::internal_directory` tests, `scim_authority_tests` (`no_owner`, pause code) |
+| People who stop being owners, no co-owner by seat write | `crates/storage/tests/scim_owner_requeue.rs`, `scim::worker_tests`, `handlers::internal_directory` tests, `scim_authority_tests` (`no_owner`, pause code) |
 | Retention, erasure | `crates/storage/tests/scim_retention.rs` |
 
 ## Live test 3 Nov 2026 (Keycloak SAML, authentik SCIM, DEV only)

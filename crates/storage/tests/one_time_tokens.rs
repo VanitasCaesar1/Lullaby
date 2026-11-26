@@ -1,4 +1,4 @@
-//! DB-backed tests for migration 029 (`one_time_tokens`) and `OneTimeTokenStore`.
+//! DB-backed tests for `one_time_tokens` and `OneTimeTokenStore`.
 //!
 //! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
 //! `lullaby_test_`; otherwise each test is a no-op.

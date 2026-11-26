@@ -1,4 +1,4 @@
-//! The OpenFGA mirror's queue (migrations 047 and 117).
+//! The OpenFGA mirror's queue.
 //!
 //! Triggers on the organization, membership, member-role and global-role tables mark a key
 //! dirty here in the same transaction as the change, while the mirror is on (`authz_mirror`,
@@ -150,7 +150,7 @@ pub const DRIFT_DETAIL_KEY_CAP: usize = 500;
 
 /// What a reconcile run did with the drift it found.
 pub mod run_mode {
-    /// Drifted keys were queued for the worker (every run before migration 109).
+    /// Drifted keys were queued for the worker.
     pub const APPLY: &str = "apply";
     /// The writer's own run with `reconcile_apply` off: compared, nothing queued.
     pub const REPORT: &str = "report";

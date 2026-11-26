@@ -1,4 +1,4 @@
-//! The pending first-link proof of an SSO sign-in (enterprise SSO design §A.11, migration 068;
+//! The pending first-link proof of an SSO sign-in (enterprise SSO design §A.11,
 //! commit A13). The callback leaves one when the subject has no link and an existing account
 //! holds the address; the person's proof turns it into a link and a session.
 //!

@@ -1016,7 +1016,7 @@ mod tests {
         assert_eq!(tenants[0].id, parent.id.to_string());
         assert_eq!(tenants[0].kind, "organization");
         assert_eq!(tenants[0].roles, ["admin"]);
-        // The four scopes of the admin template role (migration 118).
+        // The four scopes of the admin template role.
         assert_eq!(tenants[0].scopes.len(), 4);
         assert!(tenants[0]
             .scopes

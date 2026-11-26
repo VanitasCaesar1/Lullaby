@@ -1,4 +1,4 @@
-//! DB-backed tests for the OpenFGA mirror's queue (migrations 047 and 117): one pending row per
+//! DB-backed tests for the OpenFGA mirror's queue: one pending row per
 //! key, the retry states, and the switch that keeps the queue empty while the mirror is off.
 //!
 //! The test database's switch stays on (as the migration leaves it, since no server boot sets

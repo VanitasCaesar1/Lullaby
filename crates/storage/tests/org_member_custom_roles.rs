@@ -1,4 +1,4 @@
-//! DB-backed tests for giving a member custom roles next to template roles (OR4, migration 095):
+//! DB-backed tests for giving a member custom roles next to template roles (OR4):
 //! `OrganizationStore::set_member_role_sets` writes both kinds in one transaction under the member
 //! row lock, accepts an empty template set when a custom role is present, refuses an empty pair,
 //! refuses another organization's role without changing anything, and the template-only

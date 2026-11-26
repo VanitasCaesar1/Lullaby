@@ -754,7 +754,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             "/organizations/:org_id/scopes",
             handlers::organization_scopes,
         )
-        // Custom roles per organization (migration 095): writes; the roles are listed by the
+        // Custom roles per organization: writes; the roles are listed by the
         // scopes route above.
         .post(
             "/organizations/:org_id/roles",
@@ -819,7 +819,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             "/organizations/:org_id/machine-apps/:client_id/credentials/:credential_id",
             handlers::org_credentials::revoke_machine_credential,
         )
-        // An organization's own webhooks (migration 108): a seat with `org:credentials:write`;
+        // An organization's own webhooks: a seat with `org:credentials:write`;
         // every write spends an anchored `org_webhook_change` proof.
         .get(
             "/organizations/:org_id/webhooks",
@@ -1061,12 +1061,12 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             handlers::log_streams::test_log_stream,
             step_up(&state, ConsolePurpose::LogStreamChange),
         )
-        // Secrets at rest: key status and rotation (migration 031)
+        // Secrets at rest: key status and rotation
         .get(
             "/admin/secrets/status",
             handlers::secrets_admin::secrets_status,
         )
-        // Seat pipeline to OpenFGA (migration 047)
+        // Seat pipeline to OpenFGA
         .get("/admin/authz/outbox", handlers::authz_admin::outbox_status)
         .post_with(
             "/admin/authz/outbox/:id/retry",
@@ -1087,7 +1087,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             handlers::secrets_admin::rotate_secrets,
             step_up(&state, ConsolePurpose::SecretRotate),
         )
-        // Retention schedule and erasure jobs (migration 034)
+        // Retention schedule and erasure jobs
         .get(
             "/admin/retention",
             handlers::retention_admin::list_retention,
@@ -1106,7 +1106,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             handlers::retention_admin::cancel_erasure_job,
             step_up(&state, ConsolePurpose::ErasureCancel),
         )
-        // Incident register (migration 035)
+        // Incident register
         .get(
             "/admin/incidents",
             handlers::incidents_admin::list_incidents,
@@ -1346,7 +1346,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             auth_middleware,
         ));
 
-    // DPDP consent and rights requests (migration 033): the public notices, the caller's own
+    // DPDP consent and rights requests: the public notices, the caller's own
     // consents and rights requests, and the staff queue, notices and minor flag.
     let dpdp_routes = Router::new()
         .merge(

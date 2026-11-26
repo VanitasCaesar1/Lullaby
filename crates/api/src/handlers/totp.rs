@@ -168,7 +168,7 @@ fn internal_error(e: lullaby_common::Error) -> (StatusCode, Json<ErrorResponse>)
 }
 
 /// Record when the app was enrolled and how: the enrolling session's `amr`, organization binding
-/// and signing-in factor (migrations 063 and 067, design §A.9). A failed write is logged; the
+/// and signing-in factor (design §A.9). A failed write is logged; the
 /// factor stands, and a missing record only keeps it from anchoring.
 async fn record_enrolment(
     state: &AppState,

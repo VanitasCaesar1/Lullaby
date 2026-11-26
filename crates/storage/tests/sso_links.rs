@@ -1,5 +1,5 @@
-//! DB-backed tests for SSO links and managed accounts (enterprise SSO design §A.4, migration
-//! 065; commit A6).
+//! DB-backed tests for SSO links and managed accounts (enterprise SSO design §A.4,
+//! commit A6).
 //!
 //! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
 //! whose name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.

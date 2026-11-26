@@ -1,5 +1,5 @@
 //! `sign_in_experience`: the single row (id = 1) holding sign-in methods, sign-up, social,
-//! MFA policy, passkey sign-in, password policy and captcha (migration 025).
+//! MFA policy, passkey sign-in, password policy and captcha.
 //!
 //! # Cache
 //!

@@ -832,7 +832,7 @@ async fn pending_rows(id: &str) -> i64 {
     .unwrap()
 }
 
-/// New-3: `scim_enqueue_account` (migration 099) skips a directory row somebody holds locked (`SKIP LOCKED`), on the
+/// New-3: `scim_enqueue_account` skips a directory row somebody holds locked (`SKIP LOCKED`), on the
 /// word that the holder queues the person. A profile-only PATCH changed neither `active` nor the
 /// link and queued nobody. In an authoritative directory a write to a person always queues them.
 #[tokio::test(flavor = "multi_thread")]

@@ -1,4 +1,4 @@
-//! DB-backed tests for role provenance (enterprise SSO phase E, E1b, migration 093): an `idp`
+//! DB-backed tests for role provenance (enterprise SSO phase E, E1b): an `idp`
 //! role row survives an SSO sign-in and a machine directory seat write untouched, a console or invitation
 //! write is `manual` and upgrades an `idp` row with exactly one seat change, and the suspended-seat
 //! backfill labels every suspended seat `admin`.

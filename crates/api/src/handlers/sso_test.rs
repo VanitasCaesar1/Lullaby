@@ -88,7 +88,7 @@ pub(super) struct TestState {
     pub version: i64,
     /// The user who started the test; `None` for a setup link (its id is not a user's).
     pub actor_id: Option<Uuid>,
-    /// The setup link that started the test (phase D, migration 086).
+    /// The setup link that started the test (phase D).
     pub setup_link_id: Option<Uuid>,
     /// A path on this site: where the browser lands with `#test=<id>`.
     pub return_to: String,

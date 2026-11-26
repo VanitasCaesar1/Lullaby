@@ -1,4 +1,4 @@
-//! DB-backed tests for migration 077 (`login_attempts.device_key`).
+//! DB-backed tests for `login_attempts.device_key`.
 //!
 //! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
 //! `lullaby_test_`; otherwise each test is a no-op. Each test uses a fresh random user id.

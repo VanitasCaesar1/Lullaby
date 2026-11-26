@@ -16,7 +16,7 @@ pub struct LoginAttempt {
     pub user_agent: String,
     pub country: Option<String>,
     pub city: Option<String>,
-    /// ISO 3166-1 alpha-2 code from GeoIP, for adaptive MFA (migration 042). Not part of the
+    /// ISO 3166-1 alpha-2 code from GeoIP, for adaptive MFA. Not part of the
     /// serialized shape that login-history endpoints return.
     #[serde(skip)]
     pub country_code: Option<String>,
@@ -29,7 +29,7 @@ pub struct LoginAttempt {
     /// Which app initiated the login (mobile, website, etc.)
     pub app_source: Option<String>,
     /// The keyed hash (16 hex) of the client's device fingerprint, for "which accounts did this
-    /// device try" after an incident (migration 077). Never the fingerprint. Not part of the
+    /// device try" after an incident. Never the fingerprint. Not part of the
     /// serialized shape that login-history endpoints return.
     #[serde(skip)]
     pub device_key: Option<String>,
@@ -280,7 +280,7 @@ impl AuditLog {
 }
 
 // ============================================================================
-// Audit log v2: keyed, structured, hash-chained events (migration 027)
+// Audit log v2: keyed, structured, hash-chained events
 // ============================================================================
 
 /// Every audit key this service emits. One place, on purpose: a key is a public name that
@@ -297,12 +297,9 @@ impl AuditLog {
 /// - `Application.*`, `ApiKey.*`, `TrustedDevice.*`  clients, keys and devices;
 /// - `SignInExperience.*`, `Admin.*`, `Security.*`  tenant settings and staff actions.
 ///
-/// Every `AuditAction` maps to exactly one key (`AuditAction::key`); the same table is
-/// written in SQL in `migrations/027_audit_log_v2.sql` to backfill old rows, and a database
-/// test keeps the two equal. A failure uses the same key as its success with
-/// `result = error` (`Interaction.SignIn.Submit` covers both a login and a failed login).
-/// Rows written before the migration whose action the table does not know get
-/// `Legacy.<action>`.
+/// Every `AuditAction` maps to exactly one key (`AuditAction::key`). A failure uses the same key as
+/// its success with `result = error` (`Interaction.SignIn.Submit` covers both a login and a failed
+/// login). A row whose action the table does not know gets `Legacy.<action>`.
 pub mod key {
     pub const INTERACTION_SIGN_IN_SUBMIT: &str = "Interaction.SignIn.Submit";
     pub const SESSION_SIGN_OUT: &str = "Session.SignOut";
@@ -531,7 +528,7 @@ pub mod key {
     pub const WEBHOOK_TESTED: &str = "Webhook.Tested";
     /// An admin queued a past delivery again.
     pub const WEBHOOK_DELIVERY_REPLAYED: &str = "Webhook.Delivery.Replayed";
-    // An organization's own webhooks (migration 108, `docs/designs/org-webhooks.md`). Event only,
+    // An organization's own webhooks (`docs/designs/org-webhooks.md`). Event only,
     // fire no hook, typed `configuration` (but for the two operational ones below), always with
     // the organization id. A URL or secret is never recorded.
     pub const ORGANIZATION_WEBHOOK_CREATED: &str = "Organization.Webhook.Created";
@@ -545,7 +542,7 @@ pub mod key {
     /// An organization's webhook was suspended after fifty failed deliveries in a row. Raised as
     /// an owner alert (`Security.Alert`, `metadata.alert: org_webhook_suspended`).
     pub const ORGANIZATION_WEBHOOK_SUSPENDED: &str = "Organization.Webhook.Suspended";
-    // DPDP records (migration 033): consent, rights requests, notices, the minor flag.
+    // DPDP records: consent, rights requests, notices, the minor flag.
     pub const CONSENT_GRANTED: &str = "Consent.Granted";
     pub const CONSENT_WITHDRAWN: &str = "Consent.Withdrawn";
     pub const RIGHTS_REQUEST_CREATED: &str = "RightsRequest.Created";
@@ -563,14 +560,14 @@ pub mod key {
     /// is the admin or the client, the target is the user; no address, link or token is
     /// recorded. Fires no hook.
     pub const USER_SIGN_IN_LINK_SENT: &str = "User.SignInLink.Sent";
-    // Retention and erasure (migration 034). Like the keys above these are recorded as
+    // Retention and erasure. Like the keys above these are recorded as
     // `AuditEvent`s only; they are deliberately in neither `ALL` nor `EVENT_ONLY` (the hook
     // table in `webhook.rs` has to map or list every key in those, and none of these fires a
     // hook). `User.Deleted` (`USER_DELETED`) is the key of an executed erasure.
     pub const RETENTION_UPDATED: &str = "Retention.Updated";
     pub const RETENTION_ERASURE_CANCELLED: &str = "Retention.Erasure.Cancelled";
     pub const RETENTION_ERASURE_SCHEDULED: &str = "Retention.Erasure.Scheduled";
-    // Incident records (migration 035): one key for create and update, told apart by
+    // Incident records: one key for create and update, told apart by
     // `metadata.op`. Fires no hook.
     pub const INCIDENT_UPDATED: &str = "Incident.Updated";
     /// A key-ring reload found no usable `active` signing key (`key_ring.rs`): a revoked or wiped
@@ -691,7 +688,7 @@ pub mod key {
     pub const ORGANIZATION_RESTORED: &str = "Organization.Restored";
     pub const ORGANIZATION_METADATA_UPDATED: &str = "Organization.Metadata.Updated";
     pub const ORGANIZATION_INVITATION_RESENT: &str = "Organization.Invitation.Resent";
-    // Custom roles per organization (migration 095). The metadata of the first three is the
+    // Custom roles per organization. The metadata of the first three is the
     // role's slug, the scope names it gained and lost and how many members hold it: never a
     // person. Event only, no hook.
     /// A custom role was created (`metadata`: `slug`, `added`, `member_count`).
@@ -1360,7 +1357,7 @@ pub fn stamp_event_type(
     }
 }
 
-/// A keyed audit event: the v2 shape of an audit row (migration 027).
+/// A keyed audit event: the v2 shape of an audit row.
 ///
 /// ```ignore
 /// AuditEvent::new(key::ORGANIZATION_MEMBERSHIP_UPDATED)

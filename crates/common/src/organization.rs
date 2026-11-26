@@ -14,10 +14,10 @@ pub struct Organization {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub owner_id: Uuid, // User who created the org
-    /// Members of this organization must use a second factor (migration 025).
+    /// Members of this organization must use a second factor.
     #[serde(default)]
     pub is_mfa_required: bool,
-    /// What kind of organization this is (migration 026).
+    /// What kind of organization this is.
     #[serde(default)]
     pub kind: OrganizationKind,
     /// Parent organization, `None` for a root.
@@ -38,7 +38,7 @@ fn empty_object() -> serde_json::Value {
     serde_json::json!({})
 }
 
-/// Kind of organization (`organizations.kind`, migration 118): a label for how an operator
+/// Kind of organization (`organizations.kind`): a label for how an operator
 /// structures its tenants. Every kind shares the one role template (`roles.org_type =
 /// 'organization'`), so the kind never changes what a role grants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -322,7 +322,7 @@ pub struct OrganizationMember {
     pub sso_identity: Option<SsoIdentity>, // External IdP identity
     pub joined_at: DateTime<Utc>,
     pub last_sso_login: Option<DateTime<Utc>>,
-    /// `active`, `invited` or `suspended` (migration 026).
+    /// `active`, `invited` or `suspended`.
     #[serde(default)]
     pub status: MemberStatus,
     #[serde(default)]
@@ -331,7 +331,7 @@ pub struct OrganizationMember {
     /// from `organization_member_roles`, falling back to the legacy `roles` array.
     #[serde(default)]
     pub roles: Vec<String>,
-    /// The member's custom roles (migration 095), by slug. Never part of `roles`: a custom role
+    /// The member's custom roles, by slug. Never part of `roles`: a custom role
     /// is only scopes, so it is shown beside the role names and is not one.
     #[serde(default)]
     pub custom_roles: Vec<MemberCustomRole>,
@@ -435,21 +435,21 @@ pub struct SsoLoginState {
     #[serde(default)]
     pub request_id: Option<String>,
     /// SHA-256 (hex) of the `lullaby_sso_bind` cookie set when the sign-in started; the callback
-    /// requires the browser to present the cookie. `None` for rows older than migration 040.
+    /// requires the browser to present the cookie. `None` for rows without a binding.
     #[serde(default)]
     pub browser_token_hash: Option<String>,
-    /// The hosted page's id of the sign-in it started (`POST /sso/:slug/start`, migration 066);
+    /// The hosted page's id of the sign-in it started (`POST /sso/:slug/start`);
     /// the finished sign-in's handoff carries it back.
     #[serde(default)]
     pub flow_id: Option<String>,
-    /// The bound session that asked to re-authenticate at the IdP for a step-up (migration 069):
+    /// The bound session that asked to re-authenticate at the IdP for a step-up:
     /// a state with this set signs nobody in.
     #[serde(default)]
     pub reauth_session_id: Option<Uuid>,
     /// The step-up purpose of that re-authentication.
     #[serde(default)]
     pub reauth_purpose: Option<String>,
-    /// What a test sign-in tests (`draft` or `live`, migration 072): a state with this set signs
+    /// What a test sign-in tests (`draft` or `live`): a state with this set signs
     /// nobody in. Whatever drops it must fail closed, so the callbacks read it first.
     #[serde(default)]
     pub test_target: Option<String>,
@@ -459,7 +459,7 @@ pub struct SsoLoginState {
     /// The administrator who started the test.
     #[serde(default)]
     pub test_actor_id: Option<Uuid>,
-    /// The setup link that started the test (migration 086), with `test_actor_id` `None`.
+    /// The setup link that started the test, with `test_actor_id` `None`.
     #[serde(default)]
     pub test_setup_link_id: Option<Uuid>,
     pub created_at: DateTime<Utc>,
@@ -581,7 +581,7 @@ pub struct OrganizationInvitation {
     pub invitee_identifier: String,
     pub invitee_kind: InviteeKind,
     pub role_ids: Vec<Uuid>,
-    /// Custom roles of the organization the invitee gets on accepting (migration 096), where
+    /// Custom roles of the organization the invitee gets on accepting, where
     /// they still exist and hold no administrative scope by then.
     #[serde(default)]
     pub custom_role_ids: Vec<Uuid>,
@@ -592,7 +592,7 @@ pub struct OrganizationInvitation {
     pub expires_at: DateTime<Utc>,
     pub accepted_user_id: Option<Uuid>,
     /// Set when the inviter named an account (`user_id`) instead of an address: responses
-    /// show this id, never `invitee_identifier` (migration 062).
+    /// show this id, never `invitee_identifier`.
     pub invitee_user_id: Option<Uuid>,
 }
 

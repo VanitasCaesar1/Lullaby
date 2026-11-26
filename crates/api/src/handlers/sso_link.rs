@@ -949,7 +949,7 @@ pub async fn list_sso_links(
 /// sign-in. `204`; `404 sso_link_not_found` when there is none.
 ///
 /// The proof is spent only for an organization its factor was anchored for (`complete_step_up`
-/// records it; migration 070), in the transaction that deletes the links and ends the account's
+/// records it), in the transaction that deletes the links and ends the account's
 /// sessions bound to that organization, so a refusal or a missing link spends nothing. Allowed
 /// for an account the organization manages as well: its next sign-in through the organization
 /// meets the first-link proof again. Raises `sso_link_removed`.

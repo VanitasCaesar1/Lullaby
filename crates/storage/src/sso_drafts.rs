@@ -1,5 +1,4 @@
-//! Drafts of an organization's SSO connection (enterprise SSO design, Phase B, commit B1;
-//! migration 071).
+//! Drafts of an organization's SSO connection (enterprise SSO design, Phase B, commit B1).
 //!
 //! `organizations.sso_config` is the live connection. Configure and metadata refresh write a
 //! draft here instead, and only an approval (`OrganizationStore::publish_draft_in`) copies it
@@ -35,13 +34,13 @@ pub struct SsoDraft {
     pub status: DraftStatus,
     pub submitted_by: Option<Uuid>,
     pub submitted_at: Option<DateTime<Utc>>,
-    /// The setup link that last saved (or submitted) the draft, when one did (migration 086). A
+    /// The setup link that last saved (or submitted) the draft, when one did. A
     /// link has no user, so the user columns above stay `NULL` for its writes; an owner's or
     /// admin's save clears this.
     pub via_setup_link: Option<Uuid>,
 }
 
-/// Where a draft is on its way to approval (migration 073).
+/// Where a draft is on its way to approval.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DraftStatus {

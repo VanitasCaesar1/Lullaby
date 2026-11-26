@@ -15,7 +15,7 @@ impl VerificationStore {
 
     // ==================== Email Verification ====================
     //
-    // `email_verifications.token` holds the SHA-256 hash of the token (migration 104). Each method
+    // `email_verifications.token` holds the SHA-256 hash of the token. Each method
     // takes the token the person holds, hashes it here, and returns it back in `token`.
 
     /// Create an email verification token
@@ -214,8 +214,8 @@ struct PasswordResetRow {
     user_agent: Option<String>,
 }
 
-/// Hash of the token bound as `$1`, as stored in `password_resets.token_hash` (migration 045;
-/// the same hash as `one_time_tokens`). Only the hash is stored; the token itself is only in
+/// Hash of the token bound as `$1`, as stored in `password_resets.token_hash` (the
+/// same hash as `one_time_tokens`). Only the hash is stored; the token itself is only in
 /// the email.
 const RESET_HASH_SQL: &str = "encode(sha256(convert_to($1, 'UTF8')), 'hex')";
 

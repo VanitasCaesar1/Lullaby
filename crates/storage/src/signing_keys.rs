@@ -1,4 +1,4 @@
-//! Signing keys in the database (Wave 4 item 1, commit K1; migration 078).
+//! Signing keys in the database (Wave 4 item 1, commit K1).
 //!
 //! The store holds and returns the sealed private half as the string it was given: it never
 //! opens it. `crates/storage` cannot depend on `lullaby-core`, where the key is parsed, and

@@ -1,5 +1,5 @@
-//! DB-backed tests for migration 025 (`sign_in_experience`, `organizations.is_mfa_required`)
-//! and `SignInExperienceStore`.
+//! DB-backed tests for `sign_in_experience`, `organizations.is_mfa_required` and
+//! `SignInExperienceStore`.
 //!
 //! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
 //! `lullaby_test_`; otherwise each test is a no-op.

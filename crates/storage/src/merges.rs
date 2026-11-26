@@ -34,7 +34,7 @@ struct MergeRow {
     admin_id: Option<Uuid>,
     credentials_moved: i32,
     records_migrated: serde_json::Value,
-    /// NULL once the snapshot was pruned (migration 036, retention class `merge_snapshots`, or
+    /// NULL once the snapshot was pruned (retention class `merge_snapshots`, or
     /// erasure of either account).
     donor_snapshot: Option<serde_json::Value>,
     status: String,

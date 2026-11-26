@@ -1,4 +1,4 @@
-//! DB-backed tests for migration 027 and the audit v2 store: `record_event` and its hash
+//! DB-backed tests for the audit v2 store: `record_event` and its hash
 //! chain, `verify_chain`, legacy `record_audit` rows, `list_events` pagination and filters,
 //! and the SQL backfill mapping against `AuditAction::key`.
 //!
@@ -19,8 +19,8 @@ use chrono::{DateTime, Duration, Utc};
 use lullaby_common::audit::{key, AuditActor, AuditEvent, AuditResult, AuditTarget};
 use lullaby_common::{AuditAction, AuditLog, Error};
 use lullaby_storage::audit::{
-    action_to_str, decode_feed_cursor, encode_feed_cursor, AuditEventFilter, ChainReport,
-    EventsAfterFilter, MAX_EXPORT,
+    decode_feed_cursor, encode_feed_cursor, AuditEventFilter, ChainReport, EventsAfterFilter,
+    MAX_EXPORT,
 };
 use lullaby_storage::Storage;
 use serde_json::json;
@@ -34,7 +34,7 @@ async fn connect(url: &str) -> (Storage, PgPool) {
     let storage = Storage::connect(url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
-    // The raw SQL of these tests tampers with recent audit rows; the trigger of migration 106 lets a
+    // The raw SQL of these tests tampers with recent audit rows; the append-only trigger lets a
     // maintenance-mode connection do that. `storage` has its own pool and stays guarded.
     let pool = support::audit_maintenance_pool(url, 4).await;
     (storage, pool)
@@ -657,78 +657,6 @@ async fn organization_filter_never_leaks_another_organizations_events() {
             page.events.iter().map(|e| e.id).collect::<Vec<_>>(),
             vec![id]
         );
-    }
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn migration_backfill_maps_every_action_like_the_rust_table() {
-    let Some(url) = test_url() else { return };
-    let _serial = SERIAL.lock().await;
-    let (_storage, pool) = connect(&url).await;
-
-    // Rows as a pre-025 binary wrote them: key and the rest NULL.
-    let user = Uuid::new_v4();
-    let mut rows: Vec<(Uuid, String)> = Vec::new();
-    for action in AuditAction::ALL {
-        rows.push((Uuid::new_v4(), action_to_str(*action).to_string()));
-    }
-    rows.push((Uuid::new_v4(), "retired_action".to_string()));
-    for (id, action) in &rows {
-        sqlx::query(
-            "INSERT INTO audit_logs (id, user_id, action, ip_address, user_agent, details) \
-             VALUES ($1, $2, $3, '192.0.2.1', '', NULL)",
-        )
-        .bind(id)
-        .bind(user)
-        .bind(action)
-        .execute(&pool)
-        .await
-        .unwrap();
-    }
-    // Re-run the migration (it is idempotent); its UPDATE only touches rows with key NULL.
-    sqlx::raw_sql(include_str!("../../../migrations/027_audit_log_v2.sql"))
-        .execute(&pool)
-        .await
-        .unwrap();
-
-    #[derive(sqlx::FromRow)]
-    struct Row {
-        key: Option<String>,
-        result: Option<String>,
-        actor: Option<serde_json::Value>,
-        context: Option<serde_json::Value>,
-        hash: Option<Vec<u8>>,
-    }
-    for ((id, action), expected) in rows
-        .iter()
-        .zip(AuditAction::ALL.iter().map(Some).chain([None]))
-    {
-        let r: Row = sqlx::query_as(
-            "SELECT key, result, actor, context, hash FROM audit_logs WHERE id = $1",
-        )
-        .bind(id)
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-        match expected {
-            Some(a) => {
-                assert_eq!(r.key.as_deref(), Some(a.key()), "{action}");
-                assert_eq!(
-                    r.result.as_deref(),
-                    a.default_result().map(|x| x.as_str()),
-                    "{action}"
-                );
-                assert_eq!(
-                    r.actor.as_ref().unwrap()["type"],
-                    a.actor_type().as_str(),
-                    "{action}"
-                );
-            }
-            None => assert_eq!(r.key.as_deref(), Some("Legacy.retired_action")),
-        }
-        assert_eq!(r.actor.as_ref().unwrap()["id"], user.to_string());
-        assert_eq!(r.context.unwrap(), json!({"ip": "192.0.2.1"}));
-        assert!(r.hash.is_none(), "backfilled rows predate the chain");
     }
 }
 

@@ -1,5 +1,5 @@
 //! DB-backed tests for `SessionStore::rotate_refresh` and the
-//! `session_refresh_spent` table (migration 023).
+//! `session_refresh_spent` table.
 //!
 //! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name
 //! starts with `lullaby_test_`; otherwise every test returns early (no-op).

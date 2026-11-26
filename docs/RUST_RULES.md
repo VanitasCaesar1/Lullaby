@@ -25,7 +25,7 @@ These are enforced by CI where a tool can enforce them and by review where it ca
 11. **Rate limits and lockouts** are atomic in the cache, keyed by the thing being protected (phone, email, user), and trust proxy headers only from configured proxies.
 12. **Function shape**: more than seven parameters means a params struct. More than ~80 lines in a handler means a helper. Clippy's `too_many_arguments` and `type_complexity` are not allowed.
 13. **Dependencies**: add one only with a reason in the commit message; prefer crates already in `Cargo.lock`. No `cargo update` as a side effect of a feature commit; lockfile churn is its own commit.
-14. **Migrations** are append-only, numbered, idempotent where possible (`IF NOT EXISTS`), and each carries a comment saying how to roll it back.
+14. **Migrations**: `001_baseline.sql` holds the schema; each change after it is a new numbered file (`002_...`), append-only, idempotent where possible (`IF NOT EXISTS`), with a comment saying how to roll it back. A file is never edited once applied (`docs/src/reference/database.md`).
 
 ## Tests
 

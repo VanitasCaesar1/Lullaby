@@ -1,4 +1,4 @@
-//! DB-backed tests for the Wave 2 organization store methods (migration 053): ownership
+//! DB-backed tests for the Wave 2 organization store methods: ownership
 //! transfer, owner-safe removal, invitation resend, metadata, the platform list filters and
 //! the children check.
 //!

@@ -66,34 +66,34 @@ pub struct Session {
     /// OAuth client_id that created this session (nullable for direct logins)
     #[serde(default)]
     pub client_id: Option<String>,
-    /// Latest moment this session may last until, set only on sessions that existed when
-    /// migration 044 ran (their expiry then). `None`: sign-in time plus the client class's
+    /// Latest moment this session may last until, set only on sessions created before absolute
+    /// lifetimes were tracked (their expiry then). `None`: sign-in time plus the client class's
     /// absolute lifetime, see [`Session::absolute_deadline`].
     #[serde(default)]
     pub absolute_expires_at: Option<DateTime<Utc>>,
-    /// How this session was signed in (`sessions.auth_amr`, `auth_acr`, `auth_time`, migration
-    /// 060): the one record every token minted from the session copies.
+    /// How this session was signed in (`sessions.auth_amr`, `auth_acr`, `auth_time`): the
+    /// one record every token minted from the session copies.
     #[serde(default)]
     pub assurance: SessionAssurance,
     /// The organization whose IdP signed this session in: an SSO-bound session acts only in it
     /// (enterprise SSO design §A.5). `None` for every other session.
     #[serde(default)]
     pub sso_org_id: Option<Uuid>,
-    /// The factor that signed this session in (`sessions.auth_factor_ref`, migration 067), as
+    /// The factor that signed this session in (`sessions.auth_factor_ref`), as
     /// [`crate::factor::FactorRef`] writes it: `passkey:<credential id hex>`, `totp` or
     /// `phone:<credential id>`. `None` for every other sign-in. A factor enrolled in this session
     /// is anchored only if this factor is (design §A.9 rule 4).
     #[serde(default)]
     pub auth_factor_ref: Option<String>,
-    /// The latest moment the organization's session cap allows (`sessions.org_cap_at`, migration
-    /// 064; enterprise SSO design B7). Stamped by the store from the organization the session
+    /// The latest moment the organization's session cap allows (`sessions.org_cap_at`;
+    /// enterprise SSO design B7). Stamped by the store from the organization the session
     /// acts in; `None` when it has no cap.
     #[serde(default)]
     pub org_cap_at: Option<DateTime<Utc>>,
     /// The organization's idle limit in seconds (`sessions.org_idle_secs`, B7); `None` for none.
     #[serde(default)]
     pub org_idle_secs: Option<i32>,
-    /// Native-class session (`sessions.native`, migration 112): created for a client whose
+    /// Native-class session (`sessions.native`): created for a client whose
     /// `native` setting was on, so it lasts as [`SessionLifetime::native`]; otherwise
     /// [`SessionLifetime::web`]. Set once, at creation.
     #[serde(default)]
@@ -327,7 +327,7 @@ impl Session {
 
     /// The new `expires_at` a refresh at `now` gives this session: `now` plus the idle
     /// lifetime, never past the absolute deadline. `None` when the session has already ended.
-    /// A session from before migration 044 is not judged by the idle rule until this refresh
+    /// A session with a recorded deadline is not judged by the idle rule until this refresh
     /// has set its expiry.
     pub fn refreshed_expiry(
         &self,

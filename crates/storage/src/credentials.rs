@@ -113,7 +113,7 @@ impl CredentialStore {
         self.create_in(&mut conn, cred).await
     }
 
-    /// [`Self::create`] for a phone, with how it was proved (migration 067): one statement, so
+    /// [`Self::create`] for a phone, with how it was proved: one statement, so
     /// the row never exists without it. Without an attachment the proof stays NULL, which never
     /// anchors.
     pub async fn create_phone(

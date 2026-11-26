@@ -228,7 +228,7 @@ export interface CustomRoleChange {
 }
 
 /**
- * Custom roles of an organization (server migration 095). They are listed by `GET /organizations/:id/scopes`
+ * Custom roles of an organization. They are listed by `GET /organizations/:id/scopes`
  * (`custom_roles`). A role that holds an administrative scope (or held one before the edit) is written by an owner,
  * a co-owner or a platform admin with a `console_org_role_change` proof; any other needs `org:settings:write` only.
  */

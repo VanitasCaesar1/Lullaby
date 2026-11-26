@@ -559,7 +559,7 @@ async fn an_anchored_authenticator_app_links_once_per_code() {
         )
         .await
         .unwrap();
-    // A legacy app (no recorded date) counts as enrolled when migration 067 ran, which is
+    // An app with no recorded date counts as enrolled when the schema was installed, which is
     // before an enterprise start set later.
     set_enterprise_start(fx.org.id, 3600).await;
 

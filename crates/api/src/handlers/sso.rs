@@ -153,11 +153,11 @@ pub struct MemberResponse {
     pub role: MemberRole,
     pub joined_at: String,
     pub has_sso_identity: bool,
-    /// `active`, `invited` or `suspended` (additive, migration 026).
+    /// `active`, `invited` or `suspended` (additive).
     pub status: MemberStatus,
-    /// Organization role names (additive, migration 026).
+    /// Organization role names (additive).
     pub roles: Vec<String>,
-    /// Custom roles the member holds (additive, migration 095): never in `roles`.
+    /// Custom roles the member holds (additive): never in `roles`.
     pub custom_roles: Vec<lullaby_common::MemberCustomRole>,
     /// Display name, in the member list only (additive).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2008,7 +2008,7 @@ fn bind_cookie(state: &AppState, value: &str, max_age: i64, cross_site: bool) ->
 }
 
 /// True when the request carries the binding cookie and its hash equals the one the state row
-/// stored. A row with no hash (written before migration 040) never matches.
+/// stored. A row with no hash never matches.
 pub(super) fn browser_matches(headers: &HeaderMap, stored_hash: Option<&str>) -> bool {
     let (Some(stored), Some(token)) = (
         stored_hash,
@@ -2560,7 +2560,7 @@ mod binding_tests {
         assert!(!browser_matches(&with("lullaby_sso_bind="), Some(&stored)));
         assert!(!browser_matches(&with("x=the-token"), Some(&stored)));
         assert!(!browser_matches(&HeaderMap::new(), Some(&stored)));
-        // No stored hash (a row from before migration 040): nothing matches.
+        // No stored hash: nothing matches.
         assert!(!browser_matches(&with("lullaby_sso_bind=the-token"), None));
         // The stored hash itself is not a credential.
         assert!(!browser_matches(

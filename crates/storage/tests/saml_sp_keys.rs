@@ -1,4 +1,4 @@
-//! DB-backed tests for the SAML SP key store (enterprise SSO phase C, C1; migration 088).
+//! DB-backed tests for the SAML SP key store (enterprise SSO phase C, C1).
 //!
 //! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
 //! whose name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
@@ -549,7 +549,7 @@ async fn a_store_with_status_insert_methods_can_hold_next_and_retired_rows() {
     drop_org(&pool, org).await;
 }
 
-/// The rollback note of phase C (design, "Rollout and rollback"; migration 088): before an older
+/// The rollback note of phase C (design, "Rollout and rollback"): before an older
 /// build is deployed, signed requests are switched off in the live configuration and in the
 /// draft, which the older build would otherwise refuse. The statement is written there as text;
 /// this runs it. `sign_requests` is a plain leaf (not in `SSO_SECRET_KEYS`), so it is readable

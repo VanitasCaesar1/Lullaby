@@ -1967,7 +1967,7 @@
           "Account"
         ],
         "summary": "`DELETE /account/sso-links/:org_id` (an unbound or widened session; account step-up\n`sso_link_remove`): the holder ends the link between the account and the organization's\nsign-in. `204`; `404 sso_link_not_found` when there is none.",
-        "description": "The proof is spent only for an organization its factor was anchored for (`complete_step_up`\nrecords it; migration 070), in the transaction that deletes the links and ends the account's\nsessions bound to that organization, so a refusal or a missing link spends nothing. Allowed\nfor an account the organization manages as well: its next sign-in through the organization\nmeets the first-link proof again. Raises `sso_link_removed`.",
+        "description": "The proof is spent only for an organization its factor was anchored for (`complete_step_up`\nrecords it), in the transaction that deletes the links and ends the account's\nsessions bound to that organization, so a refusal or a missing link spends nothing. Allowed\nfor an account the organization manages as well: its next sign-in through the organization\nmeets the first-link proof again. Raises `sso_link_removed`.",
         "operationId": "remove_sso_link",
         "parameters": [
           {
@@ -9405,7 +9405,7 @@
           "authz_version": {
             "type": "integer",
             "format": "int64",
-            "description": "The user's `authz_version` now (migration 047): a token carrying a lower value was\nminted before a membership or global-role change."
+            "description": "The user's `authz_version` now: a token carrying a lower value was\nminted before a membership or global-role change."
           },
           "sessions": {
             "type": "array",

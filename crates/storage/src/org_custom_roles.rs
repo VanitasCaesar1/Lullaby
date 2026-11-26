@@ -1,5 +1,5 @@
 //! Custom roles per organization (design `console-team-roles-and-custom-roles.md`, Part B, row
-//! OR1; migration 095).
+//! OR1).
 //!
 //! A custom role is a named bundle of scopes from the `organization_scopes` registry that one
 //! organization defines for itself. It lives in its own three tables, never in `roles`, so no

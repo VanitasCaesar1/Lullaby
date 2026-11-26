@@ -1,5 +1,5 @@
 //! DB-backed tests for custom roles across an account's erasure and an organization's archive
-//! (OR5, migration 095): erasing a person removes their custom role holder rows and the proof
+//! (OR5): erasing a person removes their custom role holder rows and the proof
 //! lists the table; archiving an organization keeps its roles and holders, and restoring it needs
 //! nothing more.
 //!

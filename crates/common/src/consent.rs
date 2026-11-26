@@ -1,4 +1,4 @@
-//! DPDP consent and rights records (migration 033).
+//! DPDP consent and rights records.
 //!
 //! Wire and storage vocabulary shared by the storage and api crates: the channels a consent
 //! can be given through, the kinds and states of a rights request, the SLA ceiling, and the

@@ -1,4 +1,4 @@
-//! DB-backed tests for `CustomRoleStore` (custom roles per organization, row OR1, migration 095):
+//! DB-backed tests for `CustomRoleStore` (custom roles per organization, row OR1):
 //! slugs, the scope vocabulary, the 20-role cap under concurrent creates, the composite key that
 //! keeps a role inside its organization, deleting a held role, the cascade of an organization
 //! delete, and what a holder change does to the seat queue and `users.authz_version`.
@@ -467,7 +467,7 @@ async fn deleting_an_org_with_held_custom_roles_cascades() {
     assert_eq!(n, 0);
 }
 
-/// Migration 107 defers the holder key to commit so an organization delete can cascade. A
+/// The holder key is checked at commit so an organization delete can cascade. A
 /// direct delete of a held role, with the store bypassed, must still be refused by the database.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_database_still_refuses_a_direct_delete_of_a_held_role() {

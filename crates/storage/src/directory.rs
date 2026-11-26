@@ -153,7 +153,7 @@ impl DirectoryStore {
         .await
         .map_err(db)?;
         // Whether they are exempt from the directory before the write. Dropping an `owner` row
-        // ends that, and the trigger of migration 099 queues them for the worker.
+        // ends that, and the SCIM triggers queue them for the worker.
         let was_exempt = crate::scim::is_exempt_in(&mut tx, org_id, user_id).await?;
         if role == MemberRole::Owner
             && !was_exempt

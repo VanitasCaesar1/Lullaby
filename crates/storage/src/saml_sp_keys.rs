@@ -1,4 +1,4 @@
-//! SAML service-provider keys in the database (enterprise SSO phase C, C1; migration 088).
+//! SAML service-provider keys in the database (enterprise SSO phase C, C1).
 //!
 //! The store holds and returns the sealed private half as the string it was given: it never
 //! opens it. `crates/storage` cannot depend on `lullaby-core`, where the key is parsed, so

@@ -59,24 +59,24 @@ const USER_TABLE_COLUMNS: [&str; 42] = [
     "is_minor",
     "guardian_user_id",
     "erasure_pending",
-    // Written only by the seat triggers (migration 047) and read by `AuthzOutboxStore`; it is
+    // Written only by the seat triggers and read by `AuthzOutboxStore`; it is
     // deliberately not a `User` field, so no user write can reset it.
     "authz_version",
     "has_password",
-    // Written only by `UserStore::claim_totp_step` and `reset_totp_step` (migration 061); not a
+    // Written only by `UserStore::claim_totp_step` and `reset_totp_step`; not a
     // `User` field, so a full user write can never move it back.
     "totp_last_step",
-    // Written only by `UserStore::record_totp_enrolment` (migrations 063 and 067); not `User`
+    // Written only by `UserStore::record_totp_enrolment`; not `User`
     // fields.
     "totp_enrolled_at",
     "totp_enrolled_amr",
     "totp_enrolled_sso_org_id",
     "totp_enrolled_via_factor",
     "totp_enrolled_via_enrol_token",
-    // Written only by `UserStore::set_managed_by_org_in` (migration 065); not a `User` field.
+    // Written only by `UserStore::set_managed_by_org_in`; not a `User` field.
     "managed_by_org_id",
     // Written only by `UserStore::set_pending_totp_secret`, `enable_totp` and the writers that
-    // clear the secret (migration 100); not `User` fields.
+    // clear the secret; not `User` fields.
     "totp_pending_at",
     "totp_pending_proven",
     "passkey_count",

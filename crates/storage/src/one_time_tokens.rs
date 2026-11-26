@@ -1,4 +1,4 @@
-//! One-time tokens (migration 029): magic-link sign-in.
+//! One-time tokens: magic-link sign-in.
 //!
 //! A token is 256 random bits shown once, in the emailed link. Only its SHA-256 (hex,
 //! computed by Postgres `sha256()`, so this crate needs no hashing dependency) is stored.

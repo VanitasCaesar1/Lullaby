@@ -243,17 +243,17 @@ impl Storage {
         &self.secrets
     }
 
-    /// Signing keys: the sealed private halves and their lifecycle (migration 078).
+    /// Signing keys: the sealed private halves and their lifecycle.
     pub fn signing_keys(&self) -> signing_keys::SigningKeyStore {
         signing_keys::SigningKeyStore::new(self.pool.clone())
     }
 
-    /// Which sessions each IdP identity has, for single logout (migration 089).
+    /// Which sessions each IdP identity has, for single logout.
     pub fn sso_idp_sessions(&self) -> sso_idp_sessions::SsoIdpSessionStore {
         sso_idp_sessions::SsoIdpSessionStore::new(self.pool.clone())
     }
 
-    /// SAML service-provider keys: the sealed private halves and their lifecycle (migration 088).
+    /// SAML service-provider keys: the sealed private halves and their lifecycle.
     pub fn saml_sp_keys(&self) -> saml_sp_keys::SamlSpKeyStore {
         saml_sp_keys::SamlSpKeyStore::new(self.pool.clone())
     }
@@ -263,17 +263,17 @@ impl Storage {
         access_catalog::AccessCatalogStore::new(self.pool.clone())
     }
 
-    /// The scopes a key or a machine app may hold (migration 080).
+    /// The scopes a key or a machine app may hold.
     pub fn developer_scopes(&self) -> developer_scopes::DeveloperScopeStore {
         developer_scopes::DeveloperScopeStore::new(self.pool.clone())
     }
 
-    /// Organization API keys (migration 080).
+    /// Organization API keys.
     pub fn org_api_keys(&self) -> org_api_keys::OrgApiKeyStore {
         org_api_keys::OrgApiKeyStore::new(self.pool.clone())
     }
 
-    /// Setup links and their portal sessions (migration 084).
+    /// Setup links and their portal sessions.
     pub fn scim(&self) -> scim::ScimStore {
         scim::ScimStore::new(self.pool.clone())
     }
@@ -282,12 +282,12 @@ impl Storage {
         setup_links::SetupLinkStore::new(self.pool.clone())
     }
 
-    /// Machine apps and their credentials (migration 081).
+    /// Machine apps and their credentials.
     pub fn machine_apps(&self) -> machine_apps::MachineAppStore {
         machine_apps::MachineAppStore::new(self.pool.clone())
     }
 
-    /// One JWT template per application (migration 079).
+    /// One JWT template per application.
     pub fn jwt_templates(&self) -> jwt_templates::JwtTemplateStore {
         jwt_templates::JwtTemplateStore::new(self.pool.clone())
     }
@@ -323,31 +323,31 @@ impl Storage {
     pub fn social(&self) -> SocialStore {
         SocialStore::new(self.pool.clone())
     }
-    /// SSO links: which account an IdP subject is in an organization (migration 065).
+    /// SSO links: which account an IdP subject is in an organization.
     pub fn sso_links(&self) -> SsoLinkStore {
         SsoLinkStore::new(self.pool.clone())
     }
-    /// Certificate-expiry notices sent (migration 076).
+    /// Certificate-expiry notices sent.
     pub fn sso_cert_notices(&self) -> SsoCertNoticeStore {
         SsoCertNoticeStore::new(self.pool.clone())
     }
-    /// Drafts of an organization's SSO connection (migration 071).
+    /// Drafts of an organization's SSO connection.
     pub fn sso_drafts(&self) -> SsoDraftStore {
         SsoDraftStore::new(self.pool.clone(), Arc::clone(&self.secrets))
     }
-    /// Changes of an organization's IdP key and their carry-over (migration 075).
+    /// Changes of an organization's IdP key and their carry-over.
     pub fn sso_key_changes(&self) -> SsoKeyChangeStore {
         SsoKeyChangeStore::new(self.pool.clone())
     }
-    /// Results of test sign-ins of an organization's SSO connection (migration 072).
+    /// Results of test sign-ins of an organization's SSO connection.
     pub fn sso_tests(&self) -> SsoTestStore {
         SsoTestStore::new(self.pool.clone())
     }
-    /// The one-time handoff a finished SSO sign-in leaves for the browser (migration 066).
+    /// The one-time handoff a finished SSO sign-in leaves for the browser.
     pub fn sso_handoffs(&self) -> SsoHandoffStore {
         SsoHandoffStore::new(self.pool.clone())
     }
-    /// The pending first-link proof of an SSO sign-in (migration 068).
+    /// The pending first-link proof of an SSO sign-in.
     pub fn sso_link_pending(&self) -> SsoLinkPendingStore {
         SsoLinkPendingStore::new(self.pool.clone())
     }

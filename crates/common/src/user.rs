@@ -56,7 +56,7 @@ pub struct User {
     /// The parent or guardian account that consents for a minor.
     #[serde(default)]
     pub guardian_user_id: Option<Uuid>,
-    /// True while an inactivity erasure job is open for this account (migration 034). Written
+    /// True while an inactivity erasure job is open for this account. Written
     /// only by the erasure store; the auth middleware reads it to cancel the job on activity.
     #[serde(default)]
     pub erasure_pending: bool,

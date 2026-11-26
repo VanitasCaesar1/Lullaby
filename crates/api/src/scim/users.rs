@@ -445,7 +445,7 @@ where
     let changed_key = current.user_name != row.user_name || current.work_email != row.work_email;
     let changed_link = current.link_state != link_state || current.user_id != row.user_id;
     // Every write to a person of an authoritative directory queues them (the pending index
-    // coalesces), a profile-only one too: `scim_enqueue_account` (migration 099) skips a row a
+    // coalesces), a profile-only one too: `scim_enqueue_account` skips a row a
     // request holds locked, on the word that this request queues its own person.
     if directory_state == DirectoryState::Authoritative {
         if let Err(e) = scim.enqueue_in(&mut tx, ctx.directory_id, row.id).await {

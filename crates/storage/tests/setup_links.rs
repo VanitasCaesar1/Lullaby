@@ -1,4 +1,4 @@
-//! DB-backed tests for the setup-link store (enterprise SSO phase D, D3, migration 084): one
+//! DB-backed tests for the setup-link store (enterprise SSO phase D, D3): one
 //! active link per organization, the progressive lock with its single-statement counter, the
 //! portal sessions, and the table's checks.
 //!
@@ -661,7 +661,7 @@ async fn intents_outside_the_known_four_are_refused_and_each_known_one_is_accept
     drop_org(&env, &org).await;
 }
 
-// ── Domain rows added through a link (D6, migration 085) ────────────────────────
+// ── Domain rows added through a link (D6) ────────────────────────
 
 fn domain_row(
     org: &Organization,

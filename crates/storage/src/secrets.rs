@@ -1,6 +1,6 @@
 //! Secrets at rest: the associated-data scheme shared by every store that encrypts a column, and
 //! the rotation and status queries behind `POST /admin/secrets/rotate` and
-//! `GET /admin/secrets/status` (migration 031).
+//! `GET /admin/secrets/status`.
 //!
 //! Wrapping on write and unwrapping on read live in the stores themselves (`UserStore`,
 //! `WebhookStore`, `OrganizationStore`); this module walks the same four columns to move rows

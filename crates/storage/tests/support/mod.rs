@@ -18,7 +18,8 @@ pub fn test_url() -> Option<String> {
 
 /// A pool for the raw SQL of a test that rewrites or deletes recent `audit_logs` rows. Every
 /// connection runs `SET lullaby.audit_maintenance = 'on'`, which the append-only trigger of
-/// migration 106 honours; the `Storage` the test also holds has its own pool and stays guarded.
+/// append-only trigger honours; the `Storage` the test also holds has its own pool and stays
+/// guarded.
 #[allow(dead_code)]
 pub async fn audit_maintenance_pool(url: &str, max_connections: u32) -> sqlx::PgPool {
     use sqlx::Executor;

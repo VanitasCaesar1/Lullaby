@@ -1,5 +1,5 @@
-//! SSO links: subject S at IdP key K is account A in organization O (enterprise SSO design §A.4,
-//! migration 065). Sign-in finds the account by link, not by address. A link implies no seat.
+//! SSO links: subject S at IdP key K is account A in organization O (enterprise SSO design §A.4).
+//! Sign-in finds the account by link, not by address. A link implies no seat.
 
 use chrono::{DateTime, Utc};
 use lullaby_common::{Error, Result};
@@ -17,7 +17,7 @@ pub enum LinkedVia {
     Provisioned,
     /// A directory (SCIM) user was linked to the account.
     Directory,
-    /// Copied from the membership's SSO identity by migration 065.
+    /// Copied from a membership's SSO identity when links were introduced.
     Migrated,
     /// Carried over to a new IdP key by an IdP change.
     Carried,
@@ -50,7 +50,7 @@ impl LinkedVia {
 /// Who a link belongs to, for carrying links over to a new IdP key (design Phase B, B4). The
 /// first that applies, in this order: `Owner` (the organization's `owner_id` or an Owner seat in
 /// it), `Admin` (an Admin seat in it), `Privileged` (a privileged account through anything else:
-/// another organization, a global role, a console role), `Migrated` (copied by migration 065),
+/// another organization, a global role, a console role), `Migrated` (copied from a membership),
 /// `Other`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LinkClass {

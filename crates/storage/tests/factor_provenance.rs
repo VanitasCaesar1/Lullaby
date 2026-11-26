@@ -1,5 +1,5 @@
-//! Migration 067 and the stores that write it (enterprise SSO design §A.9, commit A11): how a
-//! passkey, the authenticator app and a phone were enrolled, the session's `auth_factor_ref`, and
+//! Factor provenance and the stores that write it (enterprise SSO design §A.9): how a passkey, the
+//! authenticator app and a phone were enrolled, the session's `auth_factor_ref`, and
 //! `organizations.enterprise_started_at`.
 //!
 //! Runs only when `LULLABY_TEST_DATABASE_URL` points at a `lullaby_test_*` database; otherwise each
@@ -343,14 +343,14 @@ async fn the_enterprise_start_is_set_once_by_the_first_sso_save() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn the_migration_time_is_readable() {
+async fn the_schema_install_time_is_readable() {
     let Some(url) = test_url() else { return };
     let (storage, _pool) = connect(&url).await;
     let installed = storage
         .organizations()
-        .factor_provenance_installed_on()
+        .schema_installed_on()
         .await
         .unwrap()
-        .expect("migration 067 is applied");
+        .expect("the baseline is applied");
     assert!(installed <= Utc::now());
 }

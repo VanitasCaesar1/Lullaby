@@ -1,7 +1,6 @@
-//! DB-backed tests for migration 041: an account holds at most one Google and one Apple
+//! DB-backed tests for social identities: an account holds at most one Google and one Apple
 //! identity, `SocialStore::create` reports which unique index refused a link, two links racing
-//! for one account settle to exactly one, and the migration's clean-up keeps the earliest
-//! duplicate.
+//! for one account settle to exactly one.
 //!
 //! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
 //! `lullaby_test_`; otherwise each test is a no-op.
@@ -11,7 +10,7 @@ mod support;
 use std::sync::Arc;
 use support::test_url;
 
-use chrono::{Duration, Utc};
+use chrono::Utc;
 use lullaby_common::{SocialAccount, SocialProvider, User};
 use lullaby_storage::{CreateLink, Storage};
 use sqlx::postgres::PgPoolOptions;
@@ -171,80 +170,4 @@ async fn links_racing_for_one_account_settle_to_exactly_one() {
     assert_eq!((created, refused), (1, racers - 1), "{outcomes:?}");
     assert_eq!(storage.social().list_by_user(a.id).await.unwrap().len(), 1);
     cleanup(&storage, &[&a]).await;
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn the_migration_cleanup_keeps_the_earliest_duplicate() {
-    // The clean-up statement of 039, run on a scratch table that has the columns but no unique
-    // indexes, so duplicates can exist.
-    let Some(url) = test_url() else { return };
-    let _ = connect(&url).await; // migrations
-    let pool = PgPoolOptions::new()
-        .max_connections(1)
-        .connect(&url)
-        .await
-        .unwrap();
-    let migration = include_str!("../../../migrations/041_social_identity_unique.sql");
-    let cleanup_sql = migration
-        .split("CREATE UNIQUE INDEX")
-        .next()
-        .unwrap()
-        .lines()
-        .filter(|l| !l.trim_start().starts_with("--"))
-        .collect::<Vec<_>>()
-        .join("\n")
-        .replace("social_accounts", "sa_039");
-    assert!(cleanup_sql.contains("DELETE FROM sa_039"), "{cleanup_sql}");
-
-    let mut conn = pool.acquire().await.unwrap();
-    sqlx::query(
-        "CREATE TEMP TABLE sa_039 (id UUID PRIMARY KEY, user_id UUID NOT NULL, \
-         provider TEXT NOT NULL, provider_user_id TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL)",
-    )
-    .execute(&mut *conn)
-    .await
-    .unwrap();
-    let now = Utc::now();
-    let (u1, u2) = (Uuid::new_v4(), Uuid::new_v4());
-    // Ids are chosen so that the earliest row does not sort first by id; where rows tie on
-    // created_at the lower id wins.
-    let rows = [
-        (u1, "google", 10, "00000000-0000-0000-0000-0000000000f1"), // earliest: kept
-        (u1, "google", 5, "00000000-0000-0000-0000-0000000000a1"),  // later: deleted
-        (u1, "google", 5, "00000000-0000-0000-0000-0000000000a2"),  // later, tie: deleted
-        (u1, "apple", 1, "00000000-0000-0000-0000-0000000000b1"),   // other provider: kept
-        (u2, "google", 1, "00000000-0000-0000-0000-0000000000c1"),  // other user: kept
-        (u2, "apple", 4, "00000000-0000-0000-0000-0000000000e2"),   // tie on created_at: deleted
-        (u2, "apple", 4, "00000000-0000-0000-0000-0000000000e1"),   // tie, lower id: kept
-        (u2, "microsoft", 3, "00000000-0000-0000-0000-0000000000d1"), // not covered: kept
-        (u2, "microsoft", 2, "00000000-0000-0000-0000-0000000000d2"), // not covered: kept
-    ];
-    for (user_id, provider, age, id) in rows {
-        sqlx::query("INSERT INTO sa_039 VALUES ($1, $2, $3, $4, $5)")
-            .bind(Uuid::parse_str(id).unwrap())
-            .bind(user_id)
-            .bind(provider)
-            .bind(sub())
-            .bind(now - Duration::hours(age))
-            .execute(&mut *conn)
-            .await
-            .unwrap();
-    }
-    sqlx::query(&cleanup_sql).execute(&mut *conn).await.unwrap();
-    let kept: Vec<(String,)> = sqlx::query_as("SELECT id::text FROM sa_039 ORDER BY id")
-        .fetch_all(&mut *conn)
-        .await
-        .unwrap();
-    let kept: Vec<&str> = kept.iter().map(|(id,)| id.as_str()).collect();
-    assert_eq!(
-        kept,
-        [
-            "00000000-0000-0000-0000-0000000000b1",
-            "00000000-0000-0000-0000-0000000000c1",
-            "00000000-0000-0000-0000-0000000000d1",
-            "00000000-0000-0000-0000-0000000000d2",
-            "00000000-0000-0000-0000-0000000000e1",
-            "00000000-0000-0000-0000-0000000000f1",
-        ]
-    );
 }

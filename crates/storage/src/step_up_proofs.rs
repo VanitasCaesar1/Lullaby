@@ -18,11 +18,10 @@ pub struct NewStepUpProof<'a> {
     pub expires_at: DateTime<Utc>,
     /// `otp`, `passkey`, `totp` or `idp_reauth`; `None` for a proof written without one.
     pub method: Option<&'a str>,
-    /// The organization a proof of an SSO-bound session is for (migration 069).
+    /// The organization a proof of an SSO-bound session is for.
     pub sso_org_id: Option<Uuid>,
     /// The organization the proving passkey or authenticator app was checked to be anchored for,
-    /// when it was checked (the anchored purposes, and every step-up of a bound session;
-    /// migration 070).
+    /// when it was checked (the anchored purposes, and every step-up of a bound session).
     pub anchor_org_id: Option<Uuid>,
 }
 

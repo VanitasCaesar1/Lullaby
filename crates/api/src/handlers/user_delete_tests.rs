@@ -1,4 +1,4 @@
-//! `DELETE /admin/users/:id` for an account that took part in an impersonation (migration 059):
+//! `DELETE /admin/users/:id` for an account that took part in an impersonation:
 //! it used to answer 500 because `impersonation_sessions` pointed at `users(id)` with no
 //! ON DELETE. Now the user is deleted and the impersonation history stays, by id.
 //!

@@ -66,7 +66,7 @@ pub struct LullabyClaims {
     /// or `scopes` (and then entries) were dropped to keep the token small.
     #[serde(default, skip_serializing_if = "is_false")]
     pub tenants_truncated: bool,
-    /// Bumped with every seat or platform-role change of the user (migration 047). A gateway
+    /// Bumped with every seat or platform-role change of the user. A gateway
     /// that sees a newer value on `GET /sessions` knows this token's seats are stale. Absent
     /// while the user has never had a change.
     #[serde(default, skip_serializing_if = "Option::is_none")]

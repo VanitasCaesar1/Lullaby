@@ -1289,7 +1289,7 @@ export interface AccountOrgScopes {
   roles: (AccountOrgRole & { scopes: string[] })[]
   /** What the caller holds in this organization (own and inherited). */
   my_scopes: string[]
-  /** The organization's own custom roles (server migration 095), apart from the template `roles`. */
+  /** The organization's own custom roles, apart from the template `roles`. */
   custom_roles?: CustomRole[]
 }
 
@@ -1321,7 +1321,7 @@ export interface AccountOrgInvitation {
   identifier: string
   kind: 'email' | 'phone'
   roles: string[]
-  /** Custom roles the invitation names (server migration 096). */
+  /** Custom roles the invitation names. */
   custom_role_ids?: string[]
   status: 'pending' | 'accepted' | 'expired' | 'revoked'
   created_at: string

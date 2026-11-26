@@ -1,4 +1,4 @@
-//! DB-backed tests for migration 028 and the hooks v2 store: which audit events enqueue
+//! DB-backed tests for the hooks v2 store: which audit events enqueue
 //! deliveries for which subscriptions, payload PII gating, the retry schedule, the
 //! `FOR UPDATE SKIP LOCKED` claim, leases, replay and keyset pagination of deliveries.
 //!

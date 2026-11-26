@@ -1,4 +1,4 @@
-//! DB-backed tests for archiving and restoring an organization (migration 058): nothing is
+//! DB-backed tests for archiving and restoring an organization: nothing is
 //! deleted, members and roles survive, seats are re-marked, the parent and children rules hold
 //! and an archived organization is inert for invitations, memberships and lists.
 //!

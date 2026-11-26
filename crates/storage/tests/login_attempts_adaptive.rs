@@ -1,4 +1,4 @@
-//! DB-backed tests for migration 042 and the two adaptive MFA reads on `AuditStore`
+//! DB-backed tests for the two adaptive MFA reads on `AuditStore`
 //! (`successful_countries_since`, `last_successful`).
 //!
 //! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with

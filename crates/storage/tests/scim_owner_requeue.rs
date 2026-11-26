@@ -1,8 +1,7 @@
 //! DB-backed tests for the people who STOP being owners (SCIM, 3 Nov 2026): the directory skips an
 //! owner, so a person who leaves that class must be recomputed, or an inactive former owner keeps
 //! the seat. A transfer of ownership and a backendgo seat write that drops the `owner` row queue the
-//! account's directory rows in the same transaction; migration 098 queues every live person of every
-//! authoritative directory once (the deploy itself ends the exemption of former manual admins).
+//! account's directory rows in the same transaction.
 //!
 //! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
 //! whose name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
@@ -259,86 +258,6 @@ async fn a_seat_write_that_drops_an_owner_row_queues_the_person_and_one_that_doe
     assert_eq!(pending(&env, co_person).await, 1);
     assert_eq!(pending(&env, plain).await, 0);
     cleanup(&env, &w).await;
-}
-
-/// Migration 098, read from the file and run on a transaction that is rolled back (so the test
-/// cannot touch a parallel test's queue).
-async fn run_migration(tx: &mut sqlx::PgConnection) {
-    let path = format!(
-        "{}/../../migrations/098_scim_requeue_after_owners_only.sql",
-        env!("CARGO_MANIFEST_DIR")
-    );
-    let sql = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
-    sqlx::raw_sql(&sql).execute(&mut *tx).await.unwrap();
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn the_migration_queues_every_live_person_and_each_deleted_accounts_latest_row_once() {
-    let Some(env) = env().await else { return };
-    let auth = world(&env, DirectoryState::Authoritative).await;
-    let watching = world(&env, DirectoryState::Observing).await;
-    let a = person(&env, &auth, &auth.owner, true).await;
-    let b = person(&env, &auth, &auth.target, false).await;
-    let gone_account = account(&env).await;
-    let older_gone = person(&env, &auth, &gone_account, true).await;
-    delete_person(&env, &auth, older_gone).await;
-    let gone = person(&env, &auth, &gone_account, true).await;
-    delete_person(&env, &auth, gone).await;
-    let covered = account(&env).await;
-    let covered_old = person(&env, &auth, &covered, true).await;
-    delete_person(&env, &auth, covered_old).await;
-    let covered_live = person(&env, &auth, &covered, true).await;
-    let observed = person(&env, &watching, &watching.owner, true).await;
-    drain(&env, &auth).await;
-    drain(&env, &watching).await;
-
-    let mut tx = env.raw.begin().await.unwrap();
-    run_migration(&mut tx).await;
-    let count = |id: Uuid| {
-        sqlx::query_scalar::<_, i64>(
-            "SELECT COUNT(*) FROM scim_recompute_queue WHERE scim_user_id = $1 AND status = 'pending'",
-        )
-        .bind(id)
-    };
-    assert_eq!(count(a).fetch_one(&mut *tx).await.unwrap(), 1);
-    assert_eq!(
-        count(b).fetch_one(&mut *tx).await.unwrap(),
-        1,
-        "inactive too"
-    );
-    assert_eq!(
-        count(gone).fetch_one(&mut *tx).await.unwrap(),
-        1,
-        "an account's latest deleted row is queued when no live row holds it (an owner the \
-         directory DELETEd while exempt, and a manual admin it deleted before 2 Nov)"
-    );
-    assert_eq!(
-        count(older_gone).fetch_one(&mut *tx).await.unwrap(),
-        0,
-        "one row per account: not the older deleted row"
-    );
-    assert_eq!(
-        count(covered_old).fetch_one(&mut *tx).await.unwrap(),
-        0,
-        "a deleted row is not queued when a live row holds the account"
-    );
-    assert_eq!(
-        count(covered_live).fetch_one(&mut *tx).await.unwrap(),
-        1,
-        "the live row is"
-    );
-    assert_eq!(
-        count(observed).fetch_one(&mut *tx).await.unwrap(),
-        0,
-        "an observing directory is queued by its switch"
-    );
-    // Idempotent: the one-pending-row index keeps it at one.
-    run_migration(&mut tx).await;
-    assert_eq!(count(a).fetch_one(&mut *tx).await.unwrap(), 1);
-    assert_eq!(count(b).fetch_one(&mut *tx).await.unwrap(), 1);
-    tx.rollback().await.unwrap();
-    cleanup(&env, &auth).await;
-    cleanup(&env, &watching).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

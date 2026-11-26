@@ -18,6 +18,6 @@ Full text: `docs/RUST_RULES.md`. The short form you must apply:
 - **Audit event** for every state change on identity data.
 - **Fail closed** on missing audience, unknown client, unregistered redirect, missing cache in prod.
 - **Shape**: >7 params → params struct; long handler → helpers; clippy `-D warnings` clean.
-- **Migrations** append-only, numbered, with a rollback note.
+- **Migrations** after `001_baseline.sql`: append-only, numbered, with a rollback note; never edit an applied file.
 
 When you must break a rule, say which one and why in the commit body and your report.

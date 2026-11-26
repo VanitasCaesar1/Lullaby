@@ -424,7 +424,7 @@ pub async fn complete_step_up(
             // organization is not the one of the action.
             sso_org_id: binding.sso_org_id,
             // Which organization the factor was anchored for, so the removal of one organization's
-            // link cannot spend a proof anchored for another (migration 070).
+            // link cannot spend a proof anchored for another.
             anchor_org_id: anchor_org,
         })
         .await

@@ -1,5 +1,4 @@
-//! DB-backed tests for the `passkeys` table and `PasskeyStore`, and for the
-//! migration 024 backfill from `users.webauthn_credentials`.
+//! DB-backed tests for the `passkeys` table and `PasskeyStore`.
 //!
 //! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name
 //! starts with `lullaby_test_`; otherwise each test is a no-op.
@@ -16,15 +15,9 @@ use uuid::Uuid;
 
 // Serialized by webauthn-rs 0.5 (`serde_json::to_string(&Passkey)`); the same
 // strings are parsed as real `Passkey` values by the unit tests in
-// `crates/api/src/handlers/passkey.rs`. A's credential id is bytes 1..=16; B's
-// is 17 bytes starting fb ef be ff fe fd (base64url with '-' and '_' and padding).
+// `crates/api/src/handlers/passkey.rs`.
 const PASSKEY_A: &str = r#"{"cred":{"cred_id":"AQIDBAUGBwgJCgsMDQ4PEA","cred":{"type_":"ES256","key":{"EC_EC2":{"curve":"SECP256R1","x":"AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA","y":"ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8"}}},"counter":0,"transports":null,"user_verified":true,"backup_eligible":false,"backup_state":false,"registration_policy":"preferred","extensions":{"cred_protect":"Ignored","hmac_create_secret":"NotRequested","appid":"NotRequested","cred_props":"Ignored"},"attestation":{"data":"None","metadata":"None"},"attestation_format":"none"}}"#;
 const PASSKEY_B: &str = r#"{"cred":{"cred_id":"----__79EBESExQVFhcYGfo","cred":{"type_":"ES256","key":{"EC_EC2":{"curve":"SECP256R1","x":"QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVpbXF1eX2A","y":"YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXp7fH1-f4A"}}},"counter":7,"transports":["internal","hybrid"],"user_verified":true,"backup_eligible":true,"backup_state":true,"registration_policy":"required","extensions":{"cred_protect":"Ignored","hmac_create_secret":"NotRequested","appid":"NotRequested","cred_props":"Ignored"},"attestation":{"data":"None","metadata":"None"},"attestation_format":"none"}}"#;
-const CRED_ID_A: [u8; 16] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
-const CRED_ID_B: [u8; 17] = [
-    0xfb, 0xef, 0xbe, 0xff, 0xfe, 0xfd, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19,
-    0xfa,
-];
 
 async fn connect(url: &str) -> (Storage, PgPool) {
     // Connecting through Storage runs the migrations.
@@ -196,87 +189,5 @@ async fn passkey_store_round_trip_and_cascade() {
     assert!(store.get_by_credential_id(&cred_b).await.unwrap().is_none());
 
     delete_user(&pool, other_user).await;
-    pool.close().await;
-}
-
-/// The backfill block of migration 024, as shipped.
-fn backfill_sql() -> &'static str {
-    let sql = include_str!("../../../migrations/024_passkeys_table.sql");
-    let start = sql
-        .find("-- backfill:start")
-        .expect("backfill start marker");
-    let end = sql.find("-- backfill:end").expect("backfill end marker");
-    &sql[start..end]
-}
-
-fn legacy_element(id: Uuid, name: &str, passkey_json: &str, last_used: Option<&str>) -> Value {
-    let passkey: Value = serde_json::from_str(passkey_json).unwrap();
-    // `credential_data` is the JSON text of a StoredPasskey, as the old handlers wrote it.
-    let stored = json!({
-        "id": id.to_string(),
-        "name": name,
-        "credential": passkey,
-        "created_at": 1_759_312_800,
-        "last_used_at": null,
-    });
-    json!({
-        "id": id.to_string(),
-        "name": name,
-        "credential_data": stored.to_string(),
-        "created_at": "2026-10-01T10:00:00Z",
-        "last_used": last_used,
-    })
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn migration_022_backfills_passkeys_from_webauthn_credentials() {
-    let Some(url) = test_url() else { return };
-    let (storage, pool) = connect(&url).await;
-
-    let id_a = Uuid::new_v4();
-    let id_b = Uuid::new_v4();
-    let array = json!([
-        legacy_element(id_a, "Laptop", PASSKEY_A, None),
-        legacy_element(id_b, "Phone", PASSKEY_B, Some("2026-10-02T11:30:00Z")),
-        // Skipped, not fatal: credential_data that is not a StoredPasskey.
-        {"id": Uuid::new_v4().to_string(), "name": "Broken", "credential_data": "not json",
-         "created_at": "2026-10-01T10:00:00Z", "last_used": null},
-    ]);
-    let user_id = insert_user(&pool, &array).await;
-    let before = storage.passkeys().count_for_user(user_id).await.unwrap();
-    assert_eq!(before, 0);
-
-    sqlx::raw_sql(backfill_sql()).execute(&pool).await.unwrap();
-
-    let rows = storage.passkeys().list_for_user(user_id).await.unwrap();
-    assert_eq!(rows.len(), 2, "two valid elements, the broken one skipped");
-    let a = rows.iter().find(|r| r.id == id_a).expect("row for A");
-    let b = rows.iter().find(|r| r.id == id_b).expect("row for B");
-    assert_eq!(a.credential_id, CRED_ID_A.to_vec());
-    assert_eq!(b.credential_id, CRED_ID_B.to_vec());
-    assert_eq!(a.name, "Laptop");
-    assert_eq!(b.name, "Phone");
-    let passkey_a: Value = serde_json::from_str(PASSKEY_A).unwrap();
-    let passkey_b: Value = serde_json::from_str(PASSKEY_B).unwrap();
-    assert_eq!(a.passkey, passkey_a);
-    assert_eq!(b.passkey, passkey_b);
-    assert!(a.user_verified && !a.backup_eligible && !a.backup_state);
-    assert!(b.user_verified && b.backup_eligible && b.backup_state);
-    assert_eq!(a.transports, None);
-    assert_eq!(b.transports, Some(json!(["internal", "hybrid"])));
-    assert_eq!(a.created_at.to_rfc3339(), "2026-10-01T10:00:00+00:00");
-    assert_eq!(a.last_used_at, None);
-    assert_eq!(
-        b.last_used_at.map(|t| t.to_rfc3339()).as_deref(),
-        Some("2026-10-02T11:30:00+00:00")
-    );
-    assert_eq!(a.aaguid, None);
-    assert_eq!(a.platform, None);
-
-    // Idempotent: running it again adds nothing.
-    sqlx::raw_sql(backfill_sql()).execute(&pool).await.unwrap();
-    assert_eq!(storage.passkeys().count_for_user(user_id).await.unwrap(), 2);
-
-    delete_user(&pool, user_id).await;
     pool.close().await;
 }

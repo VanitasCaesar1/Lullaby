@@ -523,7 +523,7 @@ async fn apply_user_status(
     }))
 }
 
-/// The suspension reason a status change keeps (migration 050): required for a suspension, at
+/// The suspension reason a status change keeps: required for a suspension, at
 /// most `MAX_REASON_CHARS`, trimmed; `None` for a reactivation without one.
 fn valid_status_reason(
     new_status: UserStatus,

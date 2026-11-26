@@ -1,4 +1,4 @@
-//! The developer scope registry (Wave 4 item 3, commit M1; migration 080).
+//! The developer scope registry (Wave 4 item 3, commit M1).
 //!
 //! A key or a machine app may hold only scopes named here and not retired. The registry keeps the
 //! scopes of the services that verify keys (backendgo) out of Lullaby's code: a platform admin

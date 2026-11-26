@@ -1,5 +1,5 @@
 //! Custom roles per organization (design `console-team-roles-and-custom-roles.md`, Part B, row
-//! OR3; migration 095). A custom role is a named bundle of scopes from the existing registry
+//! OR3). A custom role is a named bundle of scopes from the existing registry
 //! that one organization defines for itself. It reaches tokens as scopes and nothing else: it is
 //! never an `owner` or `admin` seat, never a relation in OpenFGA and never a name in the `roles`
 //! claim.

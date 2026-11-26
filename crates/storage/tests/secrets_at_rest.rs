@@ -1,6 +1,6 @@
-//! DB-backed tests for secrets at rest (migration 031): the stores wrap `users.totp_secret`,
+//! DB-backed tests for secrets at rest: the stores wrap `users.totp_secret`,
 //! `users.backup_codes`, `webhooks.secret` and the secrets inside `organizations.sso_config` and
-//! `sso_config_drafts.config` (the latter under its own associated data, migration 071),
+//! `sso_config_drafts.config` (the latter under its own associated data),
 //! legacy plaintext rows still read, and `SecretsStore` moves every row onto the active key.
 //!
 //! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with

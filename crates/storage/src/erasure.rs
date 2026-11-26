@@ -1,4 +1,4 @@
-//! Erasure of inactive accounts with notice and proof (migration 034,
+//! Erasure of inactive accounts with notice and proof (
 //! docs/compliance/obligations.md section 1 "Retention and erasure", DPDP Rules 2025 Rule 8).
 //!
 //! Life of a job:
@@ -20,7 +20,7 @@
 //!    is the hex SHA-256 of the canonical JSON of the proof without `hash` (sorted keys, no
 //!    whitespace). The caller writes the `User.Deleted` audit event.
 //!
-//! Erasure on request (migration 037, `POST /internal/users/:id/erase`): the person (or staff)
+//! Erasure on request (`POST /internal/users/:id/erase`): the person (or staff)
 //! asked a service that holds their data elsewhere, and its machine client asks here. `erase_on_request` creates a job
 //! with `reason` `user_request` or `admin` and a caller-chosen `idempotency_key`, and runs it
 //! through the same `run_job` as step 4, in one transaction, with no notice and no activity
@@ -92,7 +92,7 @@ pub const ERASED_TABLES: &[(&str, &str)] = &[
     ("passkeys", "user_id"),
     ("group_members", "user_id"),
     ("organization_member_roles", "user_id"),
-    // Custom roles (migration 095): the holder rows; the roles are the organization's, not the
+    // Custom roles: the holder rows; the roles are the organization's, not the
     // person's, and stay.
     ("organization_member_custom_roles", "user_id"),
     ("organization_members", "user_id"),
@@ -311,7 +311,7 @@ pub enum ExecuteOutcome {
     Finished,
 }
 
-/// Why an erasure runs. Stored in `erasure_jobs.reason` (migration 037).
+/// Why an erasure runs. Stored in `erasure_jobs.reason`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ErasureReason {

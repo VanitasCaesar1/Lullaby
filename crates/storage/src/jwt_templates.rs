@@ -1,4 +1,4 @@
-//! JWT templates, one per application (Wave 4 item 2, commit T1; migration 079).
+//! JWT templates, one per application (Wave 4 item 2, commit T1).
 //!
 //! The store holds the validated `claims` object as JSON and returns it as it was stored; the
 //! model that decides what is valid (`lullaby_common::jwt_template`) sits above it, and every

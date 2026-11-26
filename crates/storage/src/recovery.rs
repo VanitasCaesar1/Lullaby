@@ -200,7 +200,7 @@ impl RecoveryStore {
         Ok(rows.into_iter().map(RecoveryAttempt::from).collect())
     }
 
-    // ── Recovery ladder (migration 046) ──
+    // ── Recovery ladder ──
 
     /// Start a ladder attempt for `user_id`; it and its reset token end after `ttl`.
     pub async fn start_ladder(
@@ -306,7 +306,7 @@ impl RecoveryStore {
         .map_err(|e| Error::Storage(format!("use recovery reset: {e}")))
     }
 
-    // ── Factor-removal hold (migration 101) ──
+    // ── Factor-removal hold ──
 
     /// Place a hold on removing `user_id`'s second factors until `execute_after`. One active hold
     /// per user: when one exists it is kept (a second recovery does not push the date out) and

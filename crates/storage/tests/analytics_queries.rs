@@ -48,7 +48,7 @@ async fn analytics_count_real_rows_per_day() {
     let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
-    // The test deletes a recent audit row it made; maintenance mode (migration 106) allows that.
+    // The test deletes a recent audit row it made; maintenance mode allows that.
     let pool = support::audit_maintenance_pool(&url, 2).await;
     let analytics = storage.analytics();
 

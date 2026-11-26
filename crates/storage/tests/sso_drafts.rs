@@ -1,5 +1,5 @@
-//! DB-backed tests for the SSO connection drafts (enterprise SSO design, Phase B, commit B1,
-//! migration 071): versions never repeat, a write checks the version it read, `enterprise_started_at`
+//! DB-backed tests for the SSO connection drafts (enterprise SSO design, Phase B, commit B1):
+//! versions never repeat, a write checks the version it read, `enterprise_started_at`
 //! is set by the first write, publishing is all-or-nothing, removal keeps the versions, and the
 //! narrow profile writer neither undoes an approval nor changes a locked slug.
 //!
@@ -531,7 +531,7 @@ async fn the_profile_writer_leaves_the_connection_alone_and_locks_the_slug() {
     }
 }
 
-/// Migration 073: a submit freezes the version and keeps its first submitter; any later write is a
+/// A submit freezes the version and keeps its first submitter; any later write is a
 /// new version back in `editing`; a stale version and a missing draft are told apart.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_submit_freezes_the_version_and_a_later_write_returns_the_draft_to_editing() {
@@ -632,7 +632,7 @@ async fn a_link_actors_draft_save_and_submit_write_null_user_columns() {
     drop_org(&storage, &org).await;
 }
 
-/// Phase D, D7 (migration 086): a link's save and submit name the link in `via_setup_link`, an
+/// Phase D, D7: a link's save and submit name the link in `via_setup_link`, an
 /// owner's save clears it, and a link may discard only a draft that is still `editing`.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_link_names_itself_on_a_draft_and_an_owners_save_clears_it_and_discard_editing_spares_a_submitted_one(

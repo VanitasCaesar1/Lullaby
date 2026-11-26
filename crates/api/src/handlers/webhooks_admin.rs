@@ -1,4 +1,4 @@
-//! Webhook administration (hooks v2, migration 028). All routes are under `/admin` and need an
+//! Webhook administration (hooks v2). All routes are under `/admin` and need an
 //! admin bearer.
 //!
 //! - `POST   /admin/webhooks`: create `{url, events?, include_pii?, enabled?, description?,

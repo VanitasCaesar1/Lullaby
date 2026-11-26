@@ -1,4 +1,4 @@
-//! DB-backed tests for the scope readers of custom roles (OR2, migration 095): the three
+//! DB-backed tests for the scope readers of custom roles (OR2): the three
 //! statements that turn a member's roles into scope names, `user_tenants` (the only source of
 //! `tenants[].scopes` in the token), `effective_scopes` (`active_org.permissions` and
 //! `require_manage`) and `direct_scopes` (`require_credential_admin`), union the scopes of

@@ -47,3 +47,4 @@
 - [Error Codes](./reference/errors.md)
 - [API Response Formats](./reference/responses.md)
 - [Security Best Practices](./reference/security.md)
+- [Database and Migrations](./reference/database.md)

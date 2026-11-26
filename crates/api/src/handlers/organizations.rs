@@ -1,5 +1,5 @@
 //! Organizations v2: hierarchy, member roles, invitations, auto-join by verified email domain
-//! and the organization scope vocabulary (migration 026, `docs/LOGTO_GAP.md` section 1).
+//! and the organization scope vocabulary (`docs/LOGTO_GAP.md` section 1).
 //!
 //! Every route is behind `auth_middleware`. Authorization is by organization scope, resolved
 //! per request from the database (`effective_scopes`), never from the token:
@@ -253,7 +253,7 @@ pub(crate) async fn ensure_can_grant(
     }
 }
 
-/// [`ensure_can_grant`] for custom roles (migration 095): a caller who does not hold every
+/// [`ensure_can_grant`] for custom roles: a caller who does not hold every
 /// scope of the listed custom roles of `org_id` may neither give them out nor take them away.
 /// A caller changing a member's roles passes both kinds, so the union of their scopes is what
 /// must be held. Ids of other organizations carry no scopes here; the writer refuses them.
@@ -567,7 +567,7 @@ pub struct InvitationResponse {
     pub kind: InviteeKind,
     pub roles: Vec<String>,
     pub role_ids: Vec<Uuid>,
-    /// Custom roles the invitation names (additive, migration 096).
+    /// Custom roles the invitation names (additive).
     pub custom_role_ids: Vec<Uuid>,
     pub status: InvitationStatus,
     pub created_at: DateTime<Utc>,
@@ -784,7 +784,7 @@ pub struct SetMemberRolesRequest {
     pub role_ids: Vec<Uuid>,
     #[serde(default)]
     pub role_names: Vec<String>,
-    /// Custom roles of this organization (migration 095), by id. Together with the template
+    /// Custom roles of this organization, by id. Together with the template
     /// roles there must be at least one role of either kind; the cap counts both.
     #[serde(default)]
     pub custom_role_ids: Vec<Uuid>,
@@ -1003,7 +1003,7 @@ pub struct CreateInvitationRequest {
     pub roles: Vec<String>,
     #[serde(default)]
     pub role_ids: Vec<Uuid>,
-    /// Custom roles of this organization (migration 096), by id. At least one role of either
+    /// Custom roles of this organization, by id. At least one role of either
     /// kind; a role that holds an administrative scope cannot ride an invitation.
     #[serde(default)]
     pub custom_role_ids: Vec<Uuid>,
@@ -1033,7 +1033,7 @@ pub(crate) fn invitation_ttl(hours: Option<u32>) -> Result<Duration, ApiError> {
 pub(crate) struct InvitePlan {
     pub org: Organization,
     pub roles: Vec<OrganizationRole>,
-    /// Custom roles of the organization the invitation names (migration 096).
+    /// Custom roles of the organization the invitation names.
     pub custom_role_ids: Vec<Uuid>,
 }
 
@@ -2135,7 +2135,7 @@ pub struct OrganizationScopesResponse {
     pub roles: Vec<RoleWithScopes>,
     /// What the caller holds here.
     pub my_scopes: Vec<String>,
-    /// The organization's own custom roles (additive, migration 095). Not in `roles`.
+    /// The organization's own custom roles (additive). Not in `roles`.
     pub custom_roles: Vec<super::org_roles::RoleView>,
 }
 
@@ -3029,7 +3029,7 @@ mod tests {
                 .await
                 .unwrap()
                 .len(),
-            // The owner template's five scopes (migration 118).
+            // The owner template's five scopes.
             5
         );
         let (role, roles): (String, serde_json::Value) = sqlx::query_as(

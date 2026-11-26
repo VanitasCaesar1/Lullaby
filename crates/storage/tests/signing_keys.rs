@@ -1,4 +1,4 @@
-//! DB-backed tests for the signing key store (Wave 4, K1; migration 078): the boot import inserts
+//! DB-backed tests for the signing key store (Wave 4, K1): the boot import inserts
 //! exactly one key when several instances race, bumps the epoch once, and notifies.
 //!
 //! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database whose

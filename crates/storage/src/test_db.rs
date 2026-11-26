@@ -141,7 +141,7 @@ mod tests {
     fn a_named_schema_on_a_lane_url_is_the_lanes_own() {
         // A lane's URL names its schema; a fixed-name test schema (`console_owners_test`) must
         // not be shared with another lane on the same database, or one lane's migrations land
-        // in the other's tables ("migration 92 was previously applied but is missing").
+        // in the other's tables ("migration N was previously applied but is missing").
         let lane = format!("{GOOD}&options=-c%20search_path%3Dscim%2Cpublic");
         assert!(url_in_schema(&lane, "console_owners_test")
             .ends_with("options=-c%20search_path%3Dconsole_owners_test_scim,public"));

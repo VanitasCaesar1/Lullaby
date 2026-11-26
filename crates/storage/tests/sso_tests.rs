@@ -1,7 +1,6 @@
-//! DB-backed tests for the results of SSO test sign-ins (enterprise SSO design, Phase B, commit B2,
-//! migration 072): the 20 newest results of an organization are kept, the list is newest first,
-//! "tested" is a verified result of a version, and a login state keeps what it tests through save
-//! and consume.
+//! DB-backed tests for the results of SSO test sign-ins (enterprise SSO design, Phase B, commit
+//! B2): the 20 newest results of an organization are kept, the list is newest first, "tested" is a
+//! verified result of a version, and a login state keeps what it tests through save and consume.
 //!
 //! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
 //! whose name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
@@ -174,7 +173,7 @@ async fn a_login_state_keeps_what_it_tests_through_save_and_consume() {
     let _ = store.delete_organization(org.id).await;
 }
 
-/// Phase D, D7 (migration 086): a result and a login state remember the link that started the
+/// Phase D, D7: a result and a login state remember the link that started the
 /// test, with no user id, and the portal lists only its own link's results.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_links_tests_are_its_own_and_hold_no_user_id() {

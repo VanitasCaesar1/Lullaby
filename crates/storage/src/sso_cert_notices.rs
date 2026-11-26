@@ -1,5 +1,5 @@
-//! Which certificate-expiry notices went out (enterprise SSO design, Phase B, commit B8;
-//! migration 076): one row per (organization, certificate, threshold).
+//! Which certificate-expiry notices went out (enterprise SSO design, Phase B, commit B8):
+//! one row per (organization, certificate, threshold).
 
 use lullaby_common::{Error, Result};
 use sqlx::PgPool;

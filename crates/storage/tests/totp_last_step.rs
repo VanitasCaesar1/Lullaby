@@ -1,4 +1,4 @@
-//! DB-backed: `UserStore::claim_totp_step` (migration 061) accepts each authenticator time step
+//! DB-backed: `UserStore::claim_totp_step` accepts each authenticator time step
 //! once and only steps later than the last one, also when requests race.
 //!
 //! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with

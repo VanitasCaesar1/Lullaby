@@ -1,4 +1,4 @@
-//! DPDP rights requests (migration 033, `docs/compliance/obligations.md` section 1, Rule 14).
+//! DPDP rights requests (`docs/compliance/obligations.md` section 1, Rule 14).
 //!
 //! A person asks for access, correction, erasure, grievance redress or a nomination through
 //! their account; staff work the queue. Every request has a `due_at` 90 days after it was

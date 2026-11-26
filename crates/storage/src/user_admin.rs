@@ -655,8 +655,8 @@ async fn replace_credential(
         Contact::Phone => value.to_string(),
     };
     sqlx::query(
-        // A phone the console sets was proved by nobody: `attached_proof = 'none'` (migration 067,
-        // design §A.9), so it never anchors.
+        // A phone the console sets was proved by nobody: `attached_proof = 'none'` (design
+        // §A.9), so it never anchors.
         "INSERT INTO user_credentials (id, user_id, credential_type, identifier, \
              identifier_normalized, is_verified, verified_at, is_primary, attached_proof) \
          VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $6 THEN NOW() END, TRUE, \

@@ -5,7 +5,7 @@ pub struct DeviceCodeStore {
     pool: PgPool,
 }
 
-/// `device_codes.device_code` is stored as the SHA-256 hash of the code (migration 104);
+/// `device_codes.device_code` is stored as the SHA-256 hash of the code;
 /// `user_code` stays readable (8 characters, shown on screen, 10 minutes).
 ///
 /// A value from a client is hashed inside the store: [`Self::create`] takes a [`DeviceCode`] with

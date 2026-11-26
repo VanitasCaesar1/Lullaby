@@ -7,8 +7,7 @@
 //! and the links its own sign-ins write cannot disagree. An OIDC issuer is spelled one way in a
 //! key ([`normalize_issuer`]: trimmed, trailing `/` stripped, as discovery does); the callback
 //! used to key on the ID token's issuer and the configuration only trimmed the one typed in, so an
-//! issuer configured with a trailing `/` never matched its own links (migration 075 rewrites the
-//! stored keys).
+//! issuer configured with a trailing `/` never matched its own links.
 //!
 //! Approving a draft whose key differs from the live one writes an `sso_key_changes` row in the
 //! approval's transaction. The old links stay in place and dormant. An owner may then carry the

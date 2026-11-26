@@ -14,7 +14,7 @@ Plan: `docs/PLAN.md`. Rules: `docs/RUST_RULES.md`. Skills: `.claude/skills/` (al
 - `crates/auth/` — JWT, passwords, TOTP, WebAuthn, OTP services, SMS/email providers
 - `crates/common/` — config, types, errors
 - `crates/storage/` — PostgreSQL repositories (sqlx) and cache
-- `migrations/` — numbered SQL, applied at boot
+- `migrations/` — `001_baseline.sql` (the whole schema and its seed rows) plus numbered changes after it, applied at boot; see `docs/src/reference/database.md`
 - `web/` — SolidJS Universal Login, account and admin pages, built into `static/`
 - `docs/` — plan, rules, audits, compliance inputs
 

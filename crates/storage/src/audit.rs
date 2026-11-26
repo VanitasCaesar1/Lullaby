@@ -251,7 +251,7 @@ impl AuditStore {
     }
 
     /// Distinct, non-empty country codes of the user's successful sign-ins at or after `since`.
-    /// Rows with no code (no GeoIP at the time, or written before migration 042) are left out.
+    /// Rows with no code (no GeoIP at the time, or written without one) are left out.
     pub async fn successful_countries_since(
         &self,
         user_id: Uuid,
@@ -705,10 +705,9 @@ impl AuditStore {
     /// the window end was compared with. `next_cursor` is always present: the last event's
     /// position, the window end, the cursor that was sent when nothing moved, or the head.
     ///
-    /// Only rows whose key is in `filter.keys` are returned (rows with no key, written before
-    /// migration 027, never are), a row with `result = error` only when its key is also in
-    /// `filter.error_ok_keys`, and with `filter.organization_id` set only that organization's.
-    /// `limit` is 50 when 0 and at most 100.
+    /// Only rows whose key is in `filter.keys` are returned (rows with no key never are), a row
+    /// with `result = error` only when its key is also in `filter.error_ok_keys`, and with
+    /// `filter.organization_id` set only that organization's. `limit` is 50 when 0 and at most 100.
     pub async fn events_after(
         &self,
         filter: &EventsAfterFilter,

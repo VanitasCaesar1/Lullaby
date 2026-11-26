@@ -1,4 +1,4 @@
-//! DB-backed tests for what erasure cleans besides the `ERASED_TABLES` rows (migration 036,
+//! DB-backed tests for what erasure cleans besides the `ERASED_TABLES` rows (
 //! docs/compliance/data-map.md section 3): merge snapshots, magic-link tokens, rights-request
 //! free text and consent evidence, and their counts in the proof.
 //!
@@ -176,7 +176,7 @@ impl Env {
                 "DELETE FROM account_merges WHERE survivor_id = $1 OR donor_id = $1",
                 "DELETE FROM rights_requests WHERE user_id = $1",
                 "DELETE FROM erasure_jobs WHERE user_id = $1",
-                // Consents no longer cascade from the user (migration 105).
+                // Consents no longer cascade from the user.
                 "DELETE FROM consents WHERE user_id = $1",
                 "DELETE FROM users WHERE id = $1",
             ] {
@@ -346,7 +346,7 @@ async fn erasure_clears_tokens_request_text_and_consent_evidence_and_counts_them
 }
 
 // ---------------------------------------------------------------------------------------------
-// Erasure on request (migration 037, docs/INTERNAL_ERASURE.md)
+// Erasure on request (docs/INTERNAL_ERASURE.md)
 // ---------------------------------------------------------------------------------------------
 
 fn key() -> String {

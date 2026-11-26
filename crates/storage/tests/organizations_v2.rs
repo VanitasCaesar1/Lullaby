@@ -1,4 +1,4 @@
-//! DB-backed tests for migration 026 and the organizations v2 store methods: hierarchy paths,
+//! DB-backed tests for the organizations v2 store methods: hierarchy paths,
 //! member roles and effective scopes, invitations (hashing, atomic accept, expiry) and
 //! auto-join domains.
 //!
@@ -116,7 +116,7 @@ async fn created(store: &OrganizationStore, new: &NewInvitation) -> (Uuid, Strin
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn migration_seeds_scopes_and_role_sets() {
+async fn the_baseline_seeds_scopes_and_role_sets() {
     let Some(url) = test_url() else { return };
     let (storage, pool) = connect(&url).await;
     let store = storage.organizations();
@@ -137,7 +137,7 @@ async fn migration_seeds_scopes_and_role_sets() {
     ] {
         assert!(scopes.contains(&want.to_string()), "{want}");
     }
-    // Only the organization-management vocabulary is seeded (migration 118).
+    // Only the organization-management vocabulary is seeded.
     assert!(
         scopes.iter().all(|s| !s.starts_with("org:")
             || s.starts_with("org:members:")
@@ -170,7 +170,7 @@ async fn migration_seeds_scopes_and_role_sets() {
             store.scopes_for_roles(&ids(&r)).await.unwrap()
         }
     };
-    // The template of migration 118: billing is the owner's alone.
+    // The seeded role template: billing is the owner's alone.
     assert_eq!(
         for_role("owner").await,
         [
@@ -824,7 +824,7 @@ async fn jit_domains_match_only_when_verified() {
         None
     );
 
-    // Another organization cannot also hold the domain as verified: since migration 039 the
+    // Another organization cannot also hold the domain as verified: the
     // database refuses the second verified row, so it can only keep an unverified claim, and
     // its auto-join entry for the domain stays unverified and never matches.
     let refused = sqlx::query(

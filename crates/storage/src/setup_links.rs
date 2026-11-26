@@ -1,4 +1,4 @@
-//! Setup links and their portal sessions (enterprise SSO phase D, D3; migration 084).
+//! Setup links and their portal sessions (enterprise SSO phase D, D3).
 //!
 //! A setup link is a bearer credential to one organization's SSO configuration, held by an
 //! outside person. This store keeps only what must outlive a request: the SHA-256 of the token

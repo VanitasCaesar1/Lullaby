@@ -1,4 +1,4 @@
-//! DB-backed tests for the retention schedule and erasure jobs (migration 034):
+//! DB-backed tests for the retention schedule and erasure jobs:
 //! `crates/storage/src/retention.rs` and `crates/storage/src/erasure.rs`.
 //!
 //! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
@@ -39,7 +39,7 @@ async fn setup() -> Option<Env> {
         .await
         .unwrap()
         .with_secret_box(Arc::new(SecretBox::parse(T1).unwrap()));
-    // Tests here delete and rewrite recent audit rows; maintenance mode (migration 106) allows that
+    // Tests here delete and rewrite recent audit rows; maintenance mode allows that
     // on this pool. `storage` has its own pool and stays guarded, so the retention worker is tested
     // under the real trigger.
     let pool = support::audit_maintenance_pool(&url, 2).await;
@@ -658,7 +658,7 @@ async fn tombstones_are_purged_after_their_retention() {
     env.finish().await;
 }
 
-// ---- contact data: migration 036 ------------------------------------------------------------
+// ---- contact data ----------------------------------------------------------------------------
 
 /// Tests that run the one-off legacy redaction share one marker row and rewrite every legacy
 /// audit row in the database, so they run one at a time.
@@ -934,7 +934,7 @@ async fn legacy_audit_details_are_redacted_once_and_chained_rows_are_left_alone(
     env.finish().await;
 }
 
-// ---- migration 087: setup link contacts ---------------------------------------------------
+// ---- setup link contacts -------------------------------------------------------------------
 
 #[tokio::test]
 async fn the_setup_links_class_is_seeded_at_thirty_days_and_is_in_the_schedule() {
@@ -944,7 +944,7 @@ async fn the_setup_links_class_is_seeded_at_thirty_days_and_is_in_the_schedule()
         .get(class::SETUP_LINKS)
         .await
         .unwrap()
-        .expect("migration 087 seeds the class");
+        .expect("the baseline seeds the class");
     assert_eq!(policy.retain_days, 30);
     assert!(!policy.legal_basis.is_empty());
     let schedule = store.schedule(&RetentionConfig::default()).await.unwrap();
@@ -961,7 +961,7 @@ async fn the_setup_links_class_is_seeded_at_thirty_days_and_is_in_the_schedule()
     env.finish().await;
 }
 
-// ---- migration 043: recovery attempts, known IPs ------------------------
+// ---- recovery attempts, known IPs ---------------------------------------
 
 #[tokio::test]
 async fn recovery_and_ip_classes_are_seeded_and_purge_only_old_rows() {

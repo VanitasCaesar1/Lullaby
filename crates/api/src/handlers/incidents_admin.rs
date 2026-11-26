@@ -1,4 +1,4 @@
-//! Incident register (Phase 5, migration 035, `docs/compliance/incident-runbook.md`). Three
+//! Incident register (Phase 5, `docs/compliance/incident-runbook.md`). Three
 //! routes under `/admin`, all behind the admin middleware; none is public.
 //!
 //! - `GET  /admin/incidents?open=true&limit=&offset=`: incidents, newest detection first

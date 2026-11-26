@@ -1,4 +1,4 @@
-//! One-time codes are stored as SHA-256 hashes (migration 104, TRE-98 D6):
+//! One-time codes are stored as SHA-256 hashes (TRE-98 D6):
 //! `authorization_codes.code`, `email_verifications.token` and `device_codes.device_code`.
 //!
 //! Runs only when `LULLABY_TEST_DATABASE_URL` points at a `lullaby_test_*` database; otherwise each

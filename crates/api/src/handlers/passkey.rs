@@ -400,7 +400,7 @@ pub async fn passkey_register_finish(
 
     let mut new_passkey =
         new_passkey_from_stored(&stored_passkey, None).map_err(ApiError::internal_from)?;
-    // How it was enrolled (migrations 063 and 067): the enrolling session's `amr`, binding and
+    // How it was enrolled: the enrolling session's `amr`, binding and
     // factor, recorded with the row so a passkey never exists without them.
     new_passkey.enrolment = match &scope {
         Some(Extension(scope)) => super::sso_enrol::record(scope),

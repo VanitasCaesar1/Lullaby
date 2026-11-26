@@ -1,4 +1,4 @@
-//! DB-backed tests for migration 039: a domain is verified by at most one organization, and
+//! DB-backed tests for verified domains: a domain is verified by at most one organization, and
 //! `mark_domain_verified` settles two organizations racing for it.
 //!
 //! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with

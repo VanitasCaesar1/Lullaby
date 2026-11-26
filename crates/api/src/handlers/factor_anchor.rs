@@ -13,8 +13,8 @@
 //!    `email_otp`, `magic_link` or `fed` (and `email`, the value an older email-code sign-in wrote
 //!    before A11).
 //! 2. Anchored when enrolled strictly before the organization's enterprise start (no start: every
-//!    factor is earlier). A factor with no recorded date counts as enrolled when migration 067
-//!    ran, which is after every backfilled start and before any start set later.
+//!    factor is earlier). A factor with no recorded date counts as enrolled when the schema was
+//!    installed, which is before any start.
 //! 3. Anchored when enrolled with the enrolment-only token (A14 sets the flag).
 //! 4. Anchored when the enrolling session's `auth_factor_ref` names an anchored factor, to depth 8
 //!    (a missing or cyclic reference is not anchored).
@@ -59,7 +59,7 @@ pub(crate) enum FactorId {
 pub(crate) struct AnchorContext {
     /// When the organization first saved an SSO configuration; `None` when it never has.
     pub enterprise_started_at: Option<DateTime<Utc>>,
-    /// When migration 067 ran.
+    /// When the schema was installed (the baseline migration ran).
     pub installed_on: DateTime<Utc>,
 }
 
@@ -169,8 +169,8 @@ fn phone_anchored(
         return false;
     }
     match attachment.proof {
-        // The row existed when migration 067 ran: enrolled at `installed_on`, and it must also
-        // have been verified before the start.
+        // A row with no recorded proof counts as attached when the schema was installed, and it
+        // must also have been verified before the start.
         AttachProof::Legacy => {
             ctx.before_start(ctx.installed_on)
                 && phone.verified_at.is_some_and(|at| ctx.before_start(at))
@@ -210,11 +210,8 @@ pub(crate) async fn anchor_context(
 ) -> Result<AnchorContext, ApiError> {
     let store = state.storage.organizations();
     // A database the migrator did not build has no install time: fail closed, as if the
-    // migration ran just now.
-    let installed_on = store
-        .factor_provenance_installed_on()
-        .await?
-        .unwrap_or_else(Utc::now);
+    // schema were installed just now.
+    let installed_on = store.schema_installed_on().await?.unwrap_or_else(Utc::now);
     Ok(AnchorContext {
         enterprise_started_at: store.enterprise_started_at(org_id).await?,
         installed_on,
@@ -344,14 +341,14 @@ mod tests {
 
     use super::*;
 
-    /// When migration 067 ran in these tests.
+    /// When the schema was installed, in these tests.
     fn installed() -> DateTime<Utc> {
         DateTime::parse_from_rfc3339("2026-11-01T00:00:00Z")
             .unwrap()
             .with_timezone(&Utc)
     }
 
-    /// An organization that started enterprise 10 days after the migration.
+    /// An organization that started enterprise 10 days after the schema was installed.
     fn late() -> AnchorContext {
         AnchorContext {
             enterprise_started_at: Some(installed() + Duration::days(10)),
@@ -359,7 +356,8 @@ mod tests {
         }
     }
 
-    /// An organization whose start was backfilled from `created_at`: before the migration.
+    /// An organization whose start was backfilled from `created_at`: before the schema was
+    /// installed.
     fn backfilled() -> AnchorContext {
         AnchorContext {
             enterprise_started_at: Some(installed() - Duration::days(30)),
@@ -708,7 +706,7 @@ mod tests {
 
         // The authenticator app.
         cases.push(case(
-            "totp: no recorded date counts as the migration, before a later start",
+            "totp: no recorded date counts as the schema install, before a later start",
             with(
                 vec![],
                 Some(totp(true, None, EnrolmentRecord::default())),
@@ -775,7 +773,7 @@ mod tests {
             true,
         ));
         cases.push(case(
-            "phone: legacy is after a backfilled start (the migration came later)",
+            "phone: legacy is after a backfilled start (the schema install came later)",
             phones(phone(
                 1,
                 Some(days(-40)),

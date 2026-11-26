@@ -2,16 +2,15 @@
 //!
 //! Every change to a directory person or group queues one coalesced row in `scim_recompute_queue`
 //! (at most one pending row per person). The worker claims due rows of **authoritative**
-//! directories only (`FOR UPDATE SKIP LOCKED`, a 300 s lease for a worker that died; an
-//! `observing` or `paused` directory's rows wait unchanged and run on resume), and recomputes each
-//! person in a transaction of their own: a person whose account the directory holds gets their
-//! seat made, lifted or suspended by the directory's rule; a person nobody holds yet
-//! (`pending_create`) is matched again and, when no account holds the address, gets a managed
-//! account. An exempt person (an owner) is skipped; one who stops being exempt is queued again by
-//! the triggers of migration 099 (an `owner` row dropped, `owner_id` changed; 098 queues everyone
-//! at the deploy). A person the directory deleted while exempt is recomputed through their deleted
-//! row, as a person it no longer lists: the seat is suspended and the deactivation is carried out
-//! as the request would have (sessions, account, the one hook).
+//! directories only (`FOR UPDATE SKIP LOCKED`, a 300 s lease for a worker that died; an `observing`
+//! or `paused` directory's rows wait unchanged and run on resume), and recomputes each person in a
+//! transaction of their own: a person whose account the directory holds gets their seat made,
+//! lifted or suspended by the directory's rule; a person nobody holds yet (`pending_create`) is
+//! matched again and, when no account holds the address, gets a managed account. An exempt person
+//! (an owner) is skipped; one who stops being exempt is queued again by the SCIM triggers (an
+//! `owner` row dropped, `owner_id` changed). A person the directory deleted while exempt is
+//! recomputed through their deleted row, as a person it no longer lists: the seat is suspended and
+//! the deactivation is carried out as the request would have (sessions, account, the one hook).
 //!
 //! A failed recompute is retried on the webhook schedule (60 s, 5 min, 30 min, 2 h, 6 h, 24 h), then
 //! marked `failed` and the owners are alerted once per directory per tick; the daily pass puts each

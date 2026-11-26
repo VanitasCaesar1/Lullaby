@@ -1,13 +1,13 @@
 //! Storage for social login links (`social_accounts`).
 //!
 //! Accounts are keyed on `(provider, provider_user_id)` — the provider's stable
-//! `sub` claim. See migration `015_social_accounts.sql`.
+//! `sub` claim.
 
 use lullaby_common::{Error, Result, SocialAccount, SocialProvider};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-/// The unique index over `(user_id, provider)` for Google and Apple (migration 041).
+/// The unique index over `(user_id, provider)` for Google and Apple.
 const USER_PROVIDER_INDEX: &str = "idx_social_accounts_user_provider";
 
 /// What [`SocialStore::create`] did.
@@ -53,7 +53,7 @@ impl SocialStore {
     }
 
     /// List the Google and Apple links for a user (account management / unlink). Links to
-    /// upstream OIDC providers (migration 030) are not `SocialProvider`s and are left out.
+    /// upstream OIDC providers are not `SocialProvider`s and are left out.
     ///
     /// # Errors
     /// Returns an error if the query fails or a stored provider value is unknown.

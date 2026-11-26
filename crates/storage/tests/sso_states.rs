@@ -1,5 +1,4 @@
-//! DB-backed tests for the SSO login state: `consume_sso_state` takes a state exactly once
-//! (migration 038 added `request_id`).
+//! DB-backed tests for the SSO login state: `consume_sso_state` takes a state exactly once.
 //!
 //! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
 //! `lullaby_test_`; otherwise each test is a no-op.
@@ -65,7 +64,7 @@ async fn a_state_is_consumed_once_with_its_request_id() {
     assert_eq!(got.request_id.as_deref(), Some("id-abc"));
     assert_eq!(got.browser_token_hash, Some("ab".repeat(32)));
     assert_eq!(got.organization_id, org.id);
-    // Migration 066: the hosted page's flow id comes back with the state.
+    // The hosted page's flow id comes back with the state.
     assert_eq!(got.flow_id.as_deref(), Some("flow_ABCdef-0123456789"));
     assert!(store.consume_sso_state(&live.id).await.unwrap().is_none());
     assert!(store.get_sso_state(&live.id).await.unwrap().is_none());
@@ -127,7 +126,7 @@ async fn two_callers_racing_on_one_state_get_it_once() {
         .unwrap();
 }
 
-/// A login state started for a re-authentication (migration 069) keeps the session that asked and
+/// A login state started for a re-authentication keeps the session that asked and
 /// the purpose, through save and consume.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_reauth_state_keeps_its_session_and_purpose() {

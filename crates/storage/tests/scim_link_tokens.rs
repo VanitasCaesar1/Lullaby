@@ -1,5 +1,5 @@
-//! DB-backed tests for the SCIM tokens a setup link makes (enterprise SSO phase D, D8, migration
-//! 097): the token names the link that made it, a link revokes only its own tokens, and one link
+//! DB-backed tests for the SCIM tokens a setup link makes (enterprise SSO phase D, D8):
+//! the token names the link that made it, a link revokes only its own tokens, and one link
 //! can make only a few tokens in all.
 //!
 //! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database

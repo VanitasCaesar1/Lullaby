@@ -198,7 +198,7 @@ impl OAuthClient {
 /// Authorization Code (short-lived, exchanged for tokens)
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AuthorizationCode {
-    /// The code the client redeems. The store hashes it (migration 104); a value read back
+    /// The code the client redeems. The store hashes it; a value read back
     /// carries the code the caller presented, never the hash.
     pub code: String,
     pub client_id: String,
@@ -281,7 +281,7 @@ impl TokenInfo {
 /// Device Authorization Grant (RFC 8628)
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DeviceCode {
-    /// The code the device polls with. Stored as its SHA-256 hash (migration 104): a value built
+    /// The code the device polls with. Stored as its SHA-256 hash: a value built
     /// to be stored holds the raw code, a value read from the store holds the hash.
     pub device_code: String,
     pub user_code: String,

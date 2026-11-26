@@ -1,5 +1,5 @@
 //! DB-backed: deleting a user must not fail on the tables that point at `users(id)`
-//! (migration 059). Before it, `impersonation_sessions` (and four more tables) refused the
+//!. Before it, `impersonation_sessions` (and four more tables) refused the
 //! delete and `DELETE /admin/users/:id` answered 500.
 //!
 //! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with

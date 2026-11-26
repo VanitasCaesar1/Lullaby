@@ -1,5 +1,5 @@
 //! Sign-in experience: which sign-in methods, social providers, MFA factors and password
-//! rules the hosted login offers. Stored as one row (`sign_in_experience`, migration 025)
+//! rules the hosted login offers. Stored as one row (`sign_in_experience`)
 //! and edited through `/admin/sign-in-experience`; `Default` equals the seeded row.
 //!
 //! Every type here is the JSON shape of a column. `SignInExperience::validate` is the only
@@ -43,7 +43,7 @@ pub struct SignInMethod {
     /// Offer the password before the code.
     #[serde(default)]
     pub is_password_primary: bool,
-    /// Sign in with a link emailed to the address (`email` only; migration 029).
+    /// Sign in with a link emailed to the address (`email` only).
     #[serde(default)]
     pub magic_link: bool,
 }
@@ -462,7 +462,7 @@ mod tests {
         d.sign_in[1].magic_link = true;
         d.validate().unwrap();
 
-        // A row stored before migration 029 has no `magic_link` key.
+        // A stored row without a `magic_link` key.
         let old: SignInMethod = serde_json::from_value(json!({
             "identifier":"email","verification_code":true,"password":true
         }))

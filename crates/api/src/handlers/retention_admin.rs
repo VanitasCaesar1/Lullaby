@@ -1,4 +1,4 @@
-//! Retention schedule and erasure jobs (Phase 5, migration 034). Four routes under `/admin`,
+//! Retention schedule and erasure jobs (Phase 5). Four routes under `/admin`,
 //! all behind the admin middleware; none is public.
 //!
 //! - `GET  /admin/retention`: every policy (`data_class`, `retain_days`, `legal_basis`, `notes`,
@@ -653,7 +653,7 @@ async fn execute_due(storage: &Storage, now: DateTime<Utc>) -> u64 {
     erased
 }
 
-/// The retention steps of migrations 036, 043 and 087, run after each `run_retention_cycle`: null
+/// The retention steps of the contact-data classes, run after each `run_retention_cycle`: null
 /// old merge snapshots (`merge_snapshots`), delete closed invitations (`invitations`), closed
 /// recovery attempts (`recovery_attempts`), stale sign-in addresses (`known_ips`) and the contact
 /// addresses of ended setup links (`setup_links`, scrubbed, the row kept). A class set to 0 is

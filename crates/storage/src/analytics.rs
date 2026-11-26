@@ -2,9 +2,9 @@
 //!
 //! Every query takes a half-open UTC range `[from, to)` of whole days and reads only rows inside
 //! it (the caller caps the range), through an index:
-//! - sign-ups: `users (created_at)` (migration 057);
+//! - sign-ups: `users (created_at)`;
 //! - sign-ins and active users: `login_attempts (timestamp)` and the partial covering index of
-//!   successful sign-ins (migration 057);
+//!   successful sign-ins;
 //! - MFA: the accounts that have a factor, not every account (`users (id) WHERE totp_enabled`,
 //!   `passkeys`, and the few `User.Mfa.Totp.Enabled` audit rows through `audit_logs (key)`).
 //!

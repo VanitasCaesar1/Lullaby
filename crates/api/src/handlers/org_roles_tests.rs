@@ -1,4 +1,4 @@
-//! Custom organization roles through the real router (OR3, migration 095): who may write a role,
+//! Custom organization roles through the real router (OR3): who may write a role,
 //! the escalation rule, the administrative scopes' owner authority and proof, `If-Match`, the
 //! bound-session policy, the audit rows and the owners' alert.
 //!
@@ -1628,7 +1628,7 @@ async fn removing_a_privileged_custom_role_needs_the_scopes_of_the_caller() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Invitations (OR4, migration 096)
+// Invitations (OR4)
 // ---------------------------------------------------------------------------------------------
 
 impl Fx {

@@ -1,5 +1,5 @@
 //! DB-backed tests for the DPDP consent and rights-request stores
-//! (`crates/storage/src/{consents,rights_requests}.rs`, migration 033).
+//! (`crates/storage/src/{consents,rights_requests}.rs`).
 //!
 //! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
 //! `lullaby_test_`; otherwise each test is a no-op.
@@ -40,7 +40,7 @@ async fn setup() -> Option<(Storage, PgPool)> {
 }
 
 /// Removes the rows a test made. A user's consents and rights requests have no foreign key to the
-/// user (migration 105 dropped the consents one), so they go by user id before the user; then the
+/// user (the consents have none), so they go by user id before the user; then the
 /// consents of each purpose and the notices. If a test panics first the rows carry unique markers
 /// and are harmless.
 #[derive(Default)]
@@ -764,7 +764,7 @@ async fn concurrent_transitions_close_a_request_once() {
     cleanup.run(pool).await;
 }
 
-/// Migration 105 drops the cascade: the admin hard delete and the tombstone purge delete user
+/// Consents do not cascade from the user: the admin hard delete and the tombstone purge delete user
 /// rows, and the consent evidence stays (and the notice it points at stays readable).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn consent_rows_survive_a_user_delete() {

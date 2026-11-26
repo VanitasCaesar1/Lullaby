@@ -23,7 +23,7 @@
 //! no country, or a login-history row with no country is "unknown", never a signal: nobody is
 //! prompted because a lookup failed. A user with no earlier login is not inactive, and a user with
 //! no known country in 90 days has no baseline to be "new" against (this is also what keeps a
-//! fresh deploy from prompting everyone: rows written before migration 042 have no country).
+//! fresh deploy from prompting everyone).
 //!
 //! # What a reason does
 //!

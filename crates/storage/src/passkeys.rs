@@ -34,7 +34,7 @@ pub struct StoredPasskeyRow {
     pub platform: Option<String>,
     pub created_at: DateTime<Utc>,
     pub last_used_at: Option<DateTime<Utc>>,
-    /// The organization binding of the session that enrolled it (migration 067): a passkey
+    /// The organization binding of the session that enrolled it: a passkey
     /// enrolled in an SSO-bound session cannot sign anyone in (`passkey_login`).
     pub enrolled_sso_org_id: Option<Uuid>,
 }
@@ -53,7 +53,7 @@ pub struct NewPasskey {
     pub transports: Option<serde_json::Value>,
     pub platform: Option<String>,
     pub created_at: DateTime<Utc>,
-    /// How the passkey was enrolled (migration 063 and 067), for the anchoring rules of design
+    /// How the passkey was enrolled, for the anchoring rules of design
     /// §A.9. `EnrolmentRecord::default()` records nothing: not anchored after the org's
     /// enterprise start.
     pub enrolment: EnrolmentRecord,

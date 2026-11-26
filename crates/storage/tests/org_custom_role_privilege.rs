@@ -1,4 +1,4 @@
-//! DB-backed test for the classification sites of custom roles (OR2, migration 095): an account
+//! DB-backed test for the classification sites of custom roles (OR2): an account
 //! whose only power is a custom role holding an administrative scope is privileged wherever the
 //! code decides that by role names, so it cannot escape the e-mail-code refusal (SSO linking and
 //! auto-join), the link classes of an IdP key change, or the privileged count of a domain

@@ -16,7 +16,7 @@ import {
 } from '@/lib/customRoles'
 
 /**
- * The Roles tab of an organization (server migration 095): the template roles read-only with their scopes, and the
+ * The Roles tab of an organization: the template roles read-only with their scopes, and the
  * organization's own custom roles, which an owner or admin writes as bundles of those same scopes. A custom role is
  * only scopes in a token; it is never an owner or admin seat. A role that holds, or held, an administrative scope is an
  * owner's change with a step-up proof; the server decides, the form only says so first. The rules are in

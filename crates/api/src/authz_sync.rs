@@ -12,7 +12,7 @@
 //! types are Lullaby's: it converges them to its tables and leaves every other tuple alone.
 //!
 //! While the mirror is on (`write = true`; the boot sets the `authz_mirror` switch), triggers
-//! (migrations 047 and 117) queue a dirty key in `authz_outbox` with every change. This worker
+//! queue a dirty key in `authz_outbox` with every change. This worker
 //! claims due keys, computes what OpenFGA should hold for each key from the tables, reads what it
 //! holds now for the relations Lullaby owns, and writes the difference in one atomic Write
 //! (deletes and writes, with `on_duplicate`/`on_missing: ignore`). Recomputing from the tables

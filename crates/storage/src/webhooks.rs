@@ -1,4 +1,4 @@
-//! Webhook subscriptions and the delivery queue (migration 028, hooks v2).
+//! Webhook subscriptions and the delivery queue (hooks v2).
 //!
 //! Emission: `AuditStore::record_event` commits the audit row, asks
 //! `HookEvent::for_audit_key` whether the key fires a hook, and calls its [`HookDispatcher`].

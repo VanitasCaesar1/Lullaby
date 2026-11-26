@@ -7,7 +7,7 @@ description: How any change lands in lullaby. Load before editing, committing or
 
 ## Before you start
 1. `git branch --show-current` must print `main`. If not, stop and say so.
-2. `git fetch origin && git log --oneline main..origin/main`: if origin has commits you lack, merge them first. Other agents push to `origin/main`, and a migration number they used must never be reused or renumbered locally; sqlx refuses to boot on a changed checksum of an applied version. Add new migrations above the highest version on origin, and keep `crates/storage/tests/upgrade_from_deployed.rs` passing.
+2. `git fetch origin && git log --oneline main..origin/main`: if origin has commits you lack, merge them first. Other agents push to `origin/main`, and a migration number they used must never be reused or renumbered locally; sqlx refuses to boot on a changed checksum of an applied version. Add new migrations above the highest version on origin (the baseline is `001`; see `docs/src/reference/database.md`).
 3. `git status --short`: note files that are already modified and are not yours. Never stage, stash or reset them.
 4. Read `docs/PLAN.md` to find the phase the task belongs to. Tasks outside the current phase are not done now.
 5. Load the other skills the task needs: `rust-rules`, `testing`, `security-review`, `auth-ui`.

@@ -1,5 +1,5 @@
 //! Results of test sign-ins of an organization's SSO connection (enterprise SSO design, Phase B,
-//! commit B2; migration 072).
+//! commit B2).
 //!
 //! A test is an IdP round trip that signs nobody in. Its result names what was tested (`draft` or
 //! `live`) and at which version, so "tested in 30 days" means a `verified` result of the live
@@ -24,7 +24,7 @@ pub struct SsoTestResult {
     pub target: String,
     pub version: i64,
     pub actor_id: Option<Uuid>,
-    /// The setup link that started the test (migration 086); `actor_id` is `NULL` then.
+    /// The setup link that started the test; `actor_id` is `NULL` then.
     pub setup_link_id: Option<Uuid>,
     /// `verified` or `failed`.
     pub status: String,

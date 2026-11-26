@@ -1,4 +1,4 @@
-//! DB-backed tests for custom roles on invitations (OR4, migration 096): the roles are stored with
+//! DB-backed tests for custom roles on invitations (OR4): the roles are stored with
 //! the invitation, and accept writes only those that still exist in the invitation's own
 //! organization and hold no administrative scope now (a role can gain one after the invitation
 //! was written, and nobody with owner authority is present at accept).

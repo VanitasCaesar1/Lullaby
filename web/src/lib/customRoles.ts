@@ -1,5 +1,5 @@
 /**
- * Custom roles per organization (server migration 095, design `console-team-roles-and-custom-roles.md` Part B):
+ * Custom roles per organization (design `console-team-roles-and-custom-roles.md` Part B):
  * the rules the Roles editor mirrors so a form refuses what the server would, and the text of the preview of a
  * change. The server stays the authority; nothing here grants anything.
  *

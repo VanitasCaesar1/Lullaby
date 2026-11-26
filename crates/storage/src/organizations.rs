@@ -25,7 +25,7 @@ const ORG_COLUMNS_O: &str = "o.id, o.name, o.slug, o.domains, o.sso_config, o.se
 
 /// Members with their organization role names. Role names come from
 /// `organization_member_roles`; `legacy_roles` is the older `roles` array, used by the row
-/// mapping only when the new table has nothing for the member. `custom_roles` (migration 095)
+/// mapping only when the new table has nothing for the member. `custom_roles`
 /// is shown beside the names and is never merged into them.
 const MEMBER_SELECT: &str = "SELECT om.id, om.organization_id, om.user_id, om.role, \
      om.roles AS legacy_roles, om.sso_identity, om.joined_at, om.last_sso_login, om.status, \
@@ -50,7 +50,7 @@ const INVITATION_COLUMNS: &str = "id, organization_id, inviter_id, invitee_ident
      created_at, updated_at, expires_at, accepted_user_id, invitee_user_id";
 
 /// The `roles.org_type` of the role template every organization uses, whatever its kind
-/// (migration 118).
+///.
 pub const ORG_TEMPLATE: &str = "organization";
 /// [`ORG_TEMPLATE`] as an SQL literal, for queries that compare `roles.org_type` with it.
 pub(crate) const ORG_TEMPLATE_SQL: &str = "'organization'";
@@ -111,7 +111,7 @@ pub enum DomainVerifyResult {
     NotFound,
 }
 
-/// Where a domain row is on its way to governing (migration 074).
+/// Where a domain row is on its way to governing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DomainApproval {
     /// Set when an owner approved the row, or the verification did for an organization with no
@@ -252,7 +252,7 @@ pub enum ProfileUpdate {
     NotFound,
 }
 
-/// `organizations.sso_config_version` and friends (migration 071).
+/// `organizations.sso_config_version` and friends.
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
 pub struct SsoVersions {
     /// The version of the draft last approved; 0 for a connection that existed before B1.
@@ -346,7 +346,7 @@ pub struct OrganizationSearch<'a> {
 /// is read; callers only see plaintext.
 /// The SQL behind every statement that turns a member's roles into scope names: one row
 /// `(organization_id, user_id, scope)` per scope a member holds in an organization through a
-/// template role or a custom role (migration 095), with the status and ancestor rules left to
+/// template role or a custom role, with the status and ancestor rules left to
 /// the caller. One definition, so `user_tenants` (the token's `tenants[].scopes`),
 /// `effective_scopes` (`active_org.permissions`, `require_manage`) and `direct_scopes`
 /// (`require_credential_admin`) cannot disagree about what a custom role grants. Used as a
@@ -470,8 +470,8 @@ impl OrganizationStore {
         row.map(|r| self.org(r)).transpose()
     }
 
-    /// When `org_id` first saved an SSO configuration (migration 067), or `None` when it never
-    /// has (or does not exist).
+    /// When `org_id` first saved an SSO configuration, or `None` when it never has (or does not
+    /// exist).
     pub async fn enterprise_started_at(
         &self,
         org_id: Uuid,
@@ -487,16 +487,14 @@ impl OrganizationStore {
         Ok(started.flatten())
     }
 
-    /// When migration 067 was applied (`_sqlx_migrations.installed_on`): the moment a factor that
-    /// existed before the provenance columns counts as enrolled (design §A.9 rule 2). `None` when
-    /// the table has no such row (a database not built by the migrator).
-    pub async fn factor_provenance_installed_on(
-        &self,
-    ) -> Result<Option<chrono::DateTime<chrono::Utc>>> {
-        sqlx::query_scalar("SELECT installed_on FROM _sqlx_migrations WHERE version = 67")
+    /// When the baseline schema was created (`_sqlx_migrations.installed_on` of version 1): the
+    /// moment a factor without an enrolment time counts as enrolled (design §A.9 rule 2). `None`
+    /// when the table has no such row (a database not built by the migrator).
+    pub async fn schema_installed_on(&self) -> Result<Option<chrono::DateTime<chrono::Utc>>> {
+        sqlx::query_scalar("SELECT installed_on FROM _sqlx_migrations WHERE version = 1")
             .fetch_optional(&self.pool)
             .await
-            .map_err(|e| Error::Storage(format!("Failed to read the migration time: {}", e)))
+            .map_err(|e| Error::Storage(format!("Failed to read the schema install time: {}", e)))
     }
 
     /// Whether `user_id` is a privileged account (enterprise SSO design, Terms): the `owner_id`
@@ -529,7 +527,7 @@ impl OrganizationStore {
         let sso_config = seal_sso_config(&self.secrets, org)?;
         sqlx::query(
             // `enterprise_started_at` is set, once, by the statement that first saves an SSO
-            // configuration (migration 067, design §A.9): the anchoring rules measure against it.
+            // configuration (design §A.9): the anchoring rules measure against it.
             "UPDATE organizations SET name=$2, slug=$3, domains=$4, sso_config=$5, \
                  settings=$6, updated_at=$7, owner_id=$8, \
                  enterprise_started_at = COALESCE(enterprise_started_at, \
@@ -645,7 +643,7 @@ impl OrganizationStore {
         })
     }
 
-    /// The versions of the SSO connection (migration 071), or `None` for an unknown organization.
+    /// The versions of the SSO connection, or `None` for an unknown organization.
     pub async fn sso_versions(&self, org_id: Uuid) -> Result<Option<SsoVersions>> {
         sqlx::query_as(
             "SELECT sso_config_version AS config_version, sso_version_seq AS version_seq, \
@@ -987,7 +985,7 @@ impl OrganizationStore {
         Ok(result.rows_affected() > 0)
     }
 
-    /// Only the public metadata object (`custom_data`, migration 026), for JWT templates. The
+    /// Only the public metadata object (`custom_data`), for JWT templates. The
     /// query selects that one column and never `private_metadata`, so no caller of this can leak
     /// it into a token (as `UserAdminStore::public_metadata` does for users). `None` when the
     /// organization does not exist.
@@ -1066,7 +1064,7 @@ impl OrganizationStore {
         mirror_legacy_role(&mut tx, org_id, from, MemberRole::Admin).await?;
         sync_legacy_member_columns(&mut tx, org_id, to).await?;
         sync_legacy_member_columns(&mut tx, org_id, from).await?;
-        // The former owner is no longer exempt from the directory: the triggers of migration 099
+        // The former owner is no longer exempt from the directory: the SCIM triggers
         // (`owner_id` changed, `owner` row dropped) queue them for the worker in this transaction.
         tx.commit().await.map_err(ctx)?;
         Ok(TransferOutcome::Transferred)
@@ -1318,9 +1316,8 @@ impl OrganizationStore {
         via_link: Option<Uuid>,
     ) -> Result<()> {
         sqlx::query(
-            // A row inserted already verified is approved and enforced, as migration 074 leaves
-            // every row that was verified before it (seeds and tests; the API inserts
-            // unverified rows and `mark_domain_verified` approves them).
+            // A row inserted already verified is approved and enforced (seeds and tests; the API
+            // inserts unverified rows and `mark_domain_verified` approves them).
             "INSERT INTO domain_verifications (id, organization_id, domain, \
                  verification_method, verification_token, verified, verified_at, created_at, \
                  approved_at, enforced, added_via_link) \
@@ -1745,7 +1742,7 @@ impl OrganizationStore {
     /// Mark a domain verification row verified, in one transaction.
     ///
     /// The row is locked first (two clicks on Verify serialize), then every other verified row
-    /// for the same domain is looked for; the partial unique index of migration 039 arbitrates
+    /// for the same domain is looked for; the partial unique index on verified domains arbitrates
     /// two organizations that get here at the same moment (the loser gets `ClaimedElsewhere`).
     /// The organization's auto-join entry for the domain, if it has one, becomes verified too.
     pub async fn mark_domain_verified(&self, id: Uuid) -> Result<DomainVerifyResult> {
@@ -1898,7 +1895,7 @@ impl OrganizationStore {
     }
 }
 
-// ==================== Organizations v2 (migration 026) ====================
+// ==================== Organizations v2 ====================
 
 impl OrganizationStore {
     // ---- Hierarchy ----

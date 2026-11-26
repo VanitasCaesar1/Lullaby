@@ -1,5 +1,5 @@
-//! DB-backed tests for the retention and erasure of directory data (enterprise SSO phase E, E9,
-//! migration 094): both classes are seeded at 30 days with a legal basis, each purge removes only
+//! DB-backed tests for the retention and erasure of directory data (enterprise SSO phase E, E9):
+//! both classes are seeded at 30 days with a legal basis, each purge removes only
 //! what is old enough, and erasing an account scrubs every identifying column of its directory
 //! rows and lists the table in the proof.
 //!
@@ -97,7 +97,7 @@ async fn both_classes_are_seeded_at_thirty_days_with_a_legal_basis_and_are_not_g
             .get(c)
             .await
             .unwrap()
-            .expect("migration 094 seeds the class");
+            .expect("the baseline seeds the class");
         assert_eq!(policy.retain_days, 30, "{c}");
         assert!(!policy.legal_basis.is_empty(), "{c}");
         assert!(!is_guarded(c));

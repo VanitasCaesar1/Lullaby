@@ -641,7 +641,7 @@ async fn main() -> anyhow::Result<()> {
     // does nothing while `SCIM_ENABLED` is off.
     scim_worker::spawn_worker(state.clone());
 
-    // Recovery holds (migration 101): removes the second factors of an account recovered with a
+    // Recovery holds: removes the second factors of an account recovered with a
     // phone and an email code once the 72-hour wait is over, unless it was cancelled.
     handlers::recovery_hold::spawn_worker(state.clone());
 

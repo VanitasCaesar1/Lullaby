@@ -19,12 +19,10 @@ is marked *unverified*.
 | Encrypted-assertion policy (scan before samael decrypts) | `crates/auth/src/saml_encryption.rs` |
 | Logout request verification and the logout response | `crates/auth/src/saml_slo.rs` |
 | SP keys: generation, trust rule, per-organization cache | `crates/auth/src/saml_keys.rs` |
-| SP key store, epoch and notify | `crates/storage/src/saml_sp_keys.rs`, migration 088 |
-| IdP sessions for logout | `crates/storage/src/sso_idp_sessions.rs`, migration 089 |
+| SP key store, epoch and notify | `crates/storage/src/saml_sp_keys.rs` |
+| IdP sessions for logout | `crates/storage/src/sso_idp_sessions.rs` |
 | Handlers | `crates/api/src/handlers/sso_saml.rs` (configure, metadata, prepare, ACS), `sso_slo.rs`, `sso_sp_key.rs` |
 | Console and wizard | `web/src/components/dashboard/SamlSettings.tsx`, `web/src/lib/samlSp.ts`, `web/src/pages/OrgSetup.tsx` |
-
-Migration numbers are those at build time (088, 089); renumber on rebase if another lane took them.
 
 ## The SP key
 
@@ -183,8 +181,7 @@ UPDATE sso_config_drafts SET config = jsonb_set(config, '{sign_requests}', 'fals
  WHERE config->>'type' = 'saml' AND (config->>'sign_requests')::boolean;
 ```
 
-Tables `saml_sp_keys`, `saml_sp_key_epoch` and `sso_idp_sessions` can be dropped after the code is rolled back (notes in
-migrations 088 and 089). **Do not deploy the keys to production without the life cycle** (revoke exists since C9; before it a
+Tables `saml_sp_keys`, `saml_sp_key_epoch` and `sso_idp_sessions` can be dropped after the code is rolled back. **Do not deploy the keys to production without the life cycle** (revoke exists since C9; before it a
 compromised key could only be wiped by SQL).
 
 ## Which test covers which promise

@@ -1,4 +1,4 @@
-//! Secrets at rest administration (Phase 4 item 8, migration 031). Both routes are under
+//! Secrets at rest administration (Phase 4 item 8). Both routes are under
 //! `/admin` and need an admin bearer.
 //!
 //! - `GET  /admin/secrets/status`: whether encryption is on, the active key id, the listed key

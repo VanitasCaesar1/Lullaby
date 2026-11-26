@@ -1,7 +1,8 @@
 # Custom roles per organization
 
-Design: `docs/designs/console-team-roles-and-custom-roles.md`, Part B. Migrations `095_org_custom_roles.sql`
-(three tables) and `096_invitation_custom_roles.sql` (`organization_invitations.custom_role_ids`). Nothing in this
+Design: `docs/designs/console-team-roles-and-custom-roles.md`, Part B. Tables `organization_custom_roles`,
+`organization_custom_role_scopes`, `organization_member_custom_roles` and `organization_invitations.custom_role_ids`
+(`migrations/001_baseline.sql`, "Roles and scopes"). Nothing in this
 file is deployment proof: it describes the source, and each claim names the test that pins it.
 
 An organization's owner or admin can define roles of its own as named bundles of the scopes that already exist
@@ -103,13 +104,3 @@ count, never a person, and fire no webhook (`the_audit_metadata_holds_slugs_and_
 `role_keys_are_registered_and_only_the_admin_change_fires_a_hook`). `Organization.Role.AdminChanged` is raised in
 addition whenever an administrative scope is created, added, removed, assigned or deleted; it fires `Security.Alert`
 and is e-mailed to the owners with fixed text, every time (`role_admin_changed_alerts_owners_with_fixed_text_every_time`).
-
-## Rollback
-
-Roll the code back first, then `DROP TRIGGER IF EXISTS authz_dirty_member_custom_role ON organization_member_custom_roles;
-DROP TABLE organization_member_custom_roles, organization_custom_role_scopes, organization_custom_roles;`
-(the shared function `authz_member_role_changed()` stays) and `ALTER TABLE organization_invitations DROP COLUMN
-custom_role_ids;`, and remove 095 and 096 from `_sqlx_migrations`. Holders lose their custom scopes at once; pending
-invitations lose their custom roles.
-Rolling back migration 080 alone (the `org:credentials:write` scope) while 095 stays: delete the custom role scope rows for that scope
-first, or 080's `DELETE FROM organization_scopes` is refused (`ON DELETE RESTRICT`); the note is in 095's header.

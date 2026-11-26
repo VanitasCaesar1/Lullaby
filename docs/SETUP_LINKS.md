@@ -10,11 +10,9 @@ was built, how to run it, and which test covers which promise.
 |---|---|
 | Owner routes: `POST`, `GET`, `DELETE /organizations/:org_id/setup-link` | `crates/api/src/handlers/setup_link.rs` |
 | Portal routes `/setup/*` (class `RouteClass::Setup`) | `handlers/setup_portal.rs`, `setup_limits.rs`, `middleware.rs` (`setup_origin_layer`, `setup_middleware`) |
-| Store | `crates/storage/src/setup_links.rs`; migrations 084 (tables), 085 (`domain_verifications.added_via_link`), 086 (provenance columns), 087 (retention class), 097 (`scim_tokens.via_setup_link`) |
+| Store | `crates/storage/src/setup_links.rs`; tables, `domain_verifications.added_via_link`, provenance columns, the retention class and `scim_tokens.via_setup_link` in `migrations/001_baseline.sql` |
 | Actors | `Actor::SetupLink` (no user id), `MemberActor` (what `require_owner` returns) in `handlers/sso_draft.rs` |
 | Web | owner card `web/src/components/dashboard/SetupLinkCard.tsx`; portal `web/src/pages/OrgSetup.tsx` at `/org-setup` and `/org-setup/test` |
-
-The migration numbers are those at build time (084 to 087, and 097 for D8); renumber on rebase if another lane took them.
 
 ## The flow
 
@@ -59,7 +57,7 @@ Intent `scim`, offered on the issue card only while `SCIM_ENABLED` is on (`serve
 - **What a link cannot do:** switch the directory (`observing` stays), dry-run, map groups, read users or groups, revoke a token
   it did not make. The portal has no such route, the owner routes refuse the setup cookie, and those handlers take a
   `MemberActor`, which a link cannot become.
-- **Provenance:** migration `097_scim_token_link.sql` adds `scim_tokens.via_setup_link` (`created_by` stays `NULL` for a
+- **Provenance:** `scim_tokens.via_setup_link` records the link (`created_by` stays `NULL` for a
   link). The audit rows (`Directory.Created`, `Directory.Token.Created`, `Directory.Token.Revoked`) name the link, never a
   person, and the owners are mailed as for an owner's own change.
 - **A mint and Finish (or a revoke) never overlap.** The mint locks the link's row `FOR UPDATE` after the directory's and

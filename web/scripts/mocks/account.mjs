@@ -83,7 +83,7 @@ const roles = [
   { id: 'r-2', name: 'admin', display_name: 'Admin', scopes: ['org:members:read', 'org:members:write', 'org:settings:write', 'org:roles:write', 'org:credentials:write'] },
   { id: 'r-3', name: 'member', display_name: 'Member', scopes: ['org:members:read'] },
 ]
-// Custom roles (server migration 095): an organization's own scope bundles.
+// Custom roles: an organization's own scope bundles.
 const customRoles = [
   { id: 'cr-1', slug: 'support-lead', name: 'custom:support-lead', display_name: 'Support lead', description: 'Answers member questions and resends invitations', scopes: ['org:members:read', 'org:members:write'], member_count: 3, version: 2 },
   { id: 'cr-2', slug: 'read-only-auditor', name: 'custom:read-only-auditor', display_name: 'Read-only auditor', description: null, scopes: ['org:members:read', 'org:billing:read'], member_count: 0, version: 1 },

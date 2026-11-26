@@ -148,19 +148,19 @@ const SESSION_TABLE_COLUMNS: [&str; 34] = [
     "app_source",
     "client_id",
     "absolute_expires_at",
-    // Migration 060: how the session was signed in (`Session::assurance`, migration 064 made
-    // them the record for every session).
+    // How the session was signed in (`Session::assurance`, the record for every
+    // session).
     "auth_amr",
     "auth_acr",
     "auth_time",
-    // Migration 064: the SSO binding.
+    // The SSO binding.
     "sso_org_id",
-    // Migration 067: the factor that signed the session in.
+    // The factor that signed the session in.
     "auth_factor_ref",
-    // Migration 064: the organization's session cap, stamped since phase B7.
+    // The organization's session cap, stamped since phase B7.
     "org_cap_at",
     "org_idle_secs",
-    // Migration 112: the session's class, from its client's setting at creation.
+    // The session's class, from its client's setting at creation.
     "native",
     // Read by its own queries, not by `Session`: the browser cookie (060).
     "browser_secret_hash",

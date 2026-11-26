@@ -1,4 +1,4 @@
-//! Webhook delivery (hooks v2, migration 028).
+//! Webhook delivery (hooks v2).
 //!
 //! Hook events are queued by `lullaby-storage` (`DbHookDispatcher`, fired from
 //! `AuditStore::record_event`). This module makes the HTTP calls: [`WebhookService::run_worker`]

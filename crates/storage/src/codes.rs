@@ -5,7 +5,7 @@ pub struct CodeStore {
     pool: PgPool,
 }
 
-/// Authorization codes are stored as the SHA-256 hash of the code (migration 104), so a database
+/// Authorization codes are stored as the SHA-256 hash of the code, so a database
 /// read yields nothing redeemable. Every method takes the code the client holds and hashes it
 /// here; a returned [`AuthorizationCode`] carries that same code back in `code`, never the hash.
 impl CodeStore {

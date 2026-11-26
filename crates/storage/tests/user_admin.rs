@@ -1,5 +1,5 @@
-//! DB-backed tests for the admin user store (`crates/storage/src/user_admin.rs`, migrations 049
-//! to 051): metadata, suspension reason, invitations, contact changes, the export page and
+//! DB-backed tests for the admin user store (`crates/storage/src/user_admin.rs`):
+//! metadata, suspension reason, invitations, contact changes, the export page and
 //! erasure of what these tables hold.
 //!
 //! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with

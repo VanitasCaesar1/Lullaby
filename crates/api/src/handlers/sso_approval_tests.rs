@@ -239,7 +239,7 @@ impl Fx {
                 verified_at: Some(Utc::now()),
                 created_at: Utc::now(),
             };
-            // A row inserted verified is approved and enforced (migration 074's backfill rule).
+            // A row inserted verified is approved and enforced (seeds and tests).
             store.create_domain_verification(&row).await.unwrap();
         }
     }

@@ -1,4 +1,4 @@
-//! Where a second factor or a phone came from (enterprise SSO design §A.9, migration 067).
+//! Where a second factor or a phone came from (enterprise SSO design §A.9).
 //!
 //! An organization's IdP, or the organization's mailbox, must not be able to create a factor that
 //! later passes for the person's own. The records here say how each factor got onto the account;
@@ -66,7 +66,7 @@ pub enum AttachProof {
     Email,
     /// Nothing was proved (`add_credential`).
     None,
-    /// The row existed when migration 067 ran.
+    /// No recorded proof: counts as attached when the schema was installed.
     Legacy,
 }
 
@@ -100,8 +100,8 @@ impl FromStr for AttachProof {
 }
 
 /// How a passkey or the authenticator app was enrolled: what the enrolling session looked like.
-/// `amr` is `None` when there was no session (a sign-in's enrolment token) or before migration
-/// 063.
+/// `amr` is `None` when there was no session (a sign-in's enrolment token) or none was
+/// recorded.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct EnrolmentRecord {
     pub amr: Option<Vec<String>>,
@@ -136,7 +136,7 @@ pub struct PasskeyProvenance {
 }
 
 /// The authenticator app as the anchoring rules read it. `enrolled_at` is `None` for an app
-/// enabled before migration 063.
+/// with no recorded enrolment time.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TotpProvenance {
     pub enabled: bool,

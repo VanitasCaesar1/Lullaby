@@ -1,4 +1,4 @@
-//! DPDP consent endpoints (migration 033, `docs/compliance/obligations.md` section 1).
+//! DPDP consent endpoints (`docs/compliance/obligations.md` section 1).
 //!
 //! A person gives consent to a purpose against the notice that is current for it, and can
 //! withdraw as easily as they gave it. Every grant keeps the notice it was given against, the

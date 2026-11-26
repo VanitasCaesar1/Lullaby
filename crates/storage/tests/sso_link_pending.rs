@@ -1,5 +1,5 @@
-//! DB-backed tests for the first-link proof's storage (enterprise SSO design §A.11, migration
-//! 068; commit A13): the pending link, the link a proof stores, the proof's method on a step-up
+//! DB-backed tests for the first-link proof's storage (enterprise SSO design §A.11,
+//! commit A13): the pending link, the link a proof stores, the proof's method on a step-up
 //! proof, widening a bound session and the privileged-account check.
 //!
 //! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
@@ -383,7 +383,7 @@ async fn a_step_up_proof_records_its_method_and_is_spent_once_on_a_transaction()
         spend("h-legacy", "emergency_access").await.unwrap().method,
         None
     );
-    // A bound session's proof says which organization it is for (migration 069); one spent on
+    // A bound session's proof says which organization it is for; one spent on
     // its own connection says so too, and is spent once.
     let org_id = Uuid::new_v4();
     proofs

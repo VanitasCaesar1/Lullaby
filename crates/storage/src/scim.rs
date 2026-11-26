@@ -1,5 +1,5 @@
 //! SCIM directories, tokens, directory users, groups, members, the recompute queue and request
-//! errors (enterprise SSO phase E, E1a; migration 092).
+//! errors (enterprise SSO phase E, E1a).
 //!
 //! The name `DirectoryStore` already belongs to backendgo's seat API (`directory.rs`); this store
 //! is the SCIM one. "The directory" in comments here means the SCIM directory.
@@ -514,8 +514,8 @@ pub(crate) async fn is_exempt_in(
 }
 
 // Where a person STOPS being exempt (the `owner` role row dropped by any writer, `owner_id`
-// changed) the recompute worker must look at them again. That is a trigger (migration 099,
-// `scim_enqueue_account`), not a call in each writer: the console's role editor, the SSO role
+// changed) the recompute worker must look at them again. That is a trigger
+// (`scim_enqueue_account`), not a call in each writer: the console's role editor, the SSO role
 // change, a backendgo seat write and a transfer of ownership all pass through those two places.
 
 /// Whether the organization's directory decides seats now, or will when it resumes: `authoritative`,
@@ -1133,8 +1133,8 @@ impl ScimStore {
     /// The exemption, read for a decision on the caller's transaction: the organization row is
     /// taken `FOR SHARE` first (a transfer of ownership holds it `FOR UPDATE`, so one in flight is
     /// waited for and the answer holds until this transaction ends), then the seat row `FOR
-    /// UPDATE` (a seat write that drops an `owner` row holds it, and queues the person after it;
-    /// see migration 099), then the predicate is read in a fresh statement.
+    /// UPDATE` (a seat write that drops an `owner` row holds it, and queues the person after it
+    /// through the SCIM trigger), then the predicate is read in a fresh statement.
     pub async fn is_exempt_locked_in(
         &self,
         conn: &mut PgConnection,

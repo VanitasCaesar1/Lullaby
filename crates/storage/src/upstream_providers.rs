@@ -1,4 +1,4 @@
-//! Upstream OIDC identity providers (`upstream_providers`, migration 030), the identities
+//! Upstream OIDC identity providers (`upstream_providers`), the identities
 //! linked to them (`social_accounts`) and the short-lived state of a redirect flow.
 //!
 //! # The client secret is not stored

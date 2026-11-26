@@ -1,11 +1,11 @@
 # User metadata and the users console API
 
 Wave 2, item 1 of `docs/PARITY_PLAN.md`. Source evidence: `crates/api/src/handlers/admin_users.rs`,
-`crates/storage/src/user_admin.rs`, migrations 049 to 051. Built and tested locally; not deployed.
+`crates/storage/src/user_admin.rs`, `migrations/001_baseline.sql`. Built and tested locally; not deployed.
 
 ## Metadata
 
-Every user has two JSON objects, stored in `user_metadata` (migration 049), written only by an
+Every user has two JSON objects, stored in `user_metadata`, written only by an
 administrator (`PUT /admin/users/:id/metadata`).
 
 | Field | Size limit | Who can read it |

@@ -1,4 +1,4 @@
-//! DPDP rights requests (migration 033): access, correction, erasure, grievance, nomination.
+//! DPDP rights requests: access, correction, erasure, grievance, nomination.
 //!
 //! Every request carries an SLA clock: `due_at` is `received_at` plus
 //! [`RIGHTS_REQUEST_SLA_DAYS`] (90), the Rule 14 ceiling, computed by the database so both
