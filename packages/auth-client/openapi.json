@@ -5296,7 +5296,7 @@
           {
             "name": "client_id",
             "in": "query",
-            "description": "The OAuth client_id of the calling app (e.g. \"treato-website\").",
+            "description": "The OAuth client_id of the calling app (e.g. \"my-web\").",
             "required": true,
             "schema": {
               "type": "string"
@@ -5401,7 +5401,7 @@
           {
             "name": "client_id",
             "in": "query",
-            "description": "The OAuth client_id of the calling app (e.g. \"treato-website\").",
+            "description": "The OAuth client_id of the calling app (e.g. \"my-web\").",
             "required": true,
             "schema": {
               "type": "string"

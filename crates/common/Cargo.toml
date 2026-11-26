@@ -16,6 +16,8 @@ base64 = { workspace = true }
 aes-gcm = "0.11.1"
 # sha256_hex: the one hash of one-time codes stored in the database (migration 104).
 sha2 = { workspace = true }
+# bootstrap_client: redirect URIs and origins of configured clients (already in the lockfile).
+url = "2.5"
 
 [dev-dependencies]
 proptest = "1.5"

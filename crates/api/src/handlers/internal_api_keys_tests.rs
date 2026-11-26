@@ -41,7 +41,7 @@ struct Fx {
 
 async fn fx_with(state: AppState) -> Option<Fx> {
     test_database_url()?;
-    let client = crate::backend_client(JwtService::hash_refresh_token(SECRET));
+    let client = crate::test_http::backend_client(JwtService::hash_refresh_token(SECRET));
     state.storage.clients().upsert(&client).await.unwrap();
     state.jwt_service.add_expected_audience(&client.id);
     let app = app_for(state.clone()).await;
@@ -465,7 +465,7 @@ async fn only_the_verify_scope_reaches_the_route() {
     let Some(f) = fx().await else { return };
     let key = f.key(&["events:read"], 30).await;
     // The seeded backend client holds the scope, and its token works.
-    let client = crate::backend_client(JwtService::hash_refresh_token(SECRET));
+    let client = crate::test_http::backend_client(JwtService::hash_refresh_token(SECRET));
     assert!(client.scopes.iter().any(|s| s == SCOPE_API_KEYS_VERIFY));
     assert_eq!(f.verify(&key.value).await.json()["valid"], json!(true));
     // A token of the same client narrowed to another scope does not.

@@ -311,9 +311,9 @@ mod tests {
         send(app, req).await
     }
 
-    /// `treato-backend` as `register_default_clients` seeds it, with the test secret.
+    /// The backend machine client fixture (`test_http::backend_client`), with the test secret.
     async fn seed_backend(state: &AppState) {
-        let client = crate::backend_client(JwtService::hash_refresh_token(SECRET));
+        let client = crate::test_http::backend_client(JwtService::hash_refresh_token(SECRET));
         state.storage.clients().upsert(&client).await.unwrap();
         state.jwt_service.add_expected_audience(&client.id);
     }
@@ -346,7 +346,7 @@ mod tests {
 
     #[test]
     fn the_seeded_backend_client_is_a_machine_client_with_its_nine_scopes() {
-        let client = crate::backend_client(JwtService::hash_refresh_token(SECRET));
+        let client = crate::test_http::backend_client(JwtService::hash_refresh_token(SECRET));
         assert_eq!(client.id, "treato-backend");
         assert!(crate::middleware::is_machine_client(&client));
         assert!(client.redirect_uris.is_empty());
@@ -384,7 +384,7 @@ mod tests {
             .create_access_token(user, "someone@example.invalid", None)
             .unwrap();
         // A user token minted for a registered client, as a mobile sign-in would.
-        state.jwt_service.add_expected_audience("treato-mobile");
+        state.jwt_service.add_expected_audience("test-native");
         let mobile_token = state
             .jwt_service
             .create_access_token_with_rbac(
@@ -394,7 +394,7 @@ mod tests {
                 None,
                 None,
                 None,
-                Some("treato-mobile"),
+                Some("test-native"),
             )
             .unwrap();
         for (method, uri) in [

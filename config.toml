@@ -264,3 +264,28 @@ idle_timeout_secs = 300
 danger_accept_invalid_certs = false
 # Path to CA certificate bundle (optional — uses system roots if empty)
 ca_cert_path = ""
+
+# OAuth clients registered at boot (none by default). Optional: clients can also be created in
+# the console or through the admin API. Every entry is validated before anything is written, and
+# an invalid entry refuses boot. A missing client is created; an existing one gets the fields
+# below back as declared at every boot (a console edit to one of them lasts until the next
+# restart), while its branding and description stay the console's. Removing an entry does not
+# delete the client. A secret is never written here: `secret_env` names the environment variable
+# that holds it (32 bytes or more), and a literal `secret = ...` key is refused.
+#
+# [[clients]]
+# id = "my-web"                      # A-Z a-z 0-9 . _ - (1 to 128)
+# name = "My web app"
+# type = "confidential"              # or "public" (no secret: native apps, SPAs)
+# secret_env = "MY_WEB_CLIENT_SECRET"
+# redirect_uris = ["https://app.example.com/api/auth/callback"]
+# allowed_origins = ["https://app.example.com"]
+# scopes = ["openid", "profile", "email", "offline_access"]
+# first_party = true                 # skip the consent screen (default false)
+# native = false                     # installed-app session lifetime (default false)
+# rotate_refresh_tokens = false      # default true
+# max_sessions_per_user = 5          # 1 to 100 (default 5)
+# require_pkce = true                # default true
+# access_token_ttl_secs = 900        # optional per-client token lifetimes
+# refresh_inactivity_ttl_secs = 604800
+# refresh_absolute_ttl_secs = 2592000

@@ -807,8 +807,8 @@ mod tests {
         let mobile: EmailOtpVerifyRequest = serde_json::from_value(serde_json::json!({
             "email": "patient@example.com",
             "code": "000000",
-            "client_id": "treato-mobile",
-            "app_source": "treato-mobile"
+            "client_id": "test-native",
+            "app_source": "test-native"
         }))
         .unwrap();
 

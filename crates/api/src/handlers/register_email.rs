@@ -886,8 +886,8 @@ mod tests {
         .unwrap();
         let mobile: RegisterEmailCompleteRequest = serde_json::from_value(serde_json::json!({
             "signup_token": "opaque-token",
-            "client_id": "treato-mobile",
-            "app_source": "treato-mobile"
+            "client_id": "test-native",
+            "app_source": "test-native"
         }))
         .unwrap();
 

@@ -967,7 +967,7 @@ mod tests {
             "totp".to_string(),
             "mfa".to_string(),
         ];
-        svc.add_expected_audience("treato-mobile");
+        svc.add_expected_audience("test-native");
         let token = svc
             .create_access_token_with_rbac_and_authentication(
                 Uuid::new_v4(),
@@ -981,7 +981,7 @@ mod tests {
                     mfa_enabled: true,
                     ..Default::default()
                 }),
-                Some("treato-mobile"),
+                Some("test-native"),
                 Some(&methods),
             )
             .unwrap();
@@ -994,7 +994,7 @@ mod tests {
     #[test]
     fn enrollment_alone_does_not_claim_completed_mfa() {
         let svc = test_jwt_service();
-        svc.add_expected_audience("treato-mobile");
+        svc.add_expected_audience("test-native");
         let token = svc
             .create_access_token_with_rbac(
                 Uuid::new_v4(),
@@ -1008,7 +1008,7 @@ mod tests {
                     mfa_enabled: true,
                     ..Default::default()
                 }),
-                Some("treato-mobile"),
+                Some("test-native"),
             )
             .unwrap();
         let claims = svc.verify_access_token(&token).unwrap();
@@ -1351,11 +1351,11 @@ mod tests {
     #[test]
     fn registered_client_audience_verifies() {
         let svc = test_jwt_service();
-        svc.add_expected_audience("treato-website");
-        let token = mint(&svc, Some("treato-website"));
-        assert_eq!(aud_of(&token), vec!["treato-website".to_string()]);
+        svc.add_expected_audience("test-web");
+        let token = mint(&svc, Some("test-web"));
+        assert_eq!(aud_of(&token), vec!["test-web".to_string()]);
         let claims = svc.verify_access_token(&token).unwrap();
-        assert_eq!(claims.aud, Some(vec!["treato-website".to_string()]));
+        assert_eq!(claims.aud, Some(vec!["test-web".to_string()]));
     }
 
     #[test]
@@ -1374,9 +1374,9 @@ mod tests {
     fn set_expected_audiences_replaces_but_keeps_baseline() {
         let svc = test_jwt_service();
         svc.add_expected_audience("old-client");
-        svc.set_expected_audiences(["treato-clinic"]);
+        svc.set_expected_audiences(["test-web-2"]);
         assert!(svc
-            .verify_access_token(&mint(&svc, Some("treato-clinic")))
+            .verify_access_token(&mint(&svc, Some("test-web-2")))
             .is_ok());
         assert!(svc
             .verify_access_token(&mint(&svc, Some("old-client")))
@@ -1471,7 +1471,7 @@ mod tests {
     #[test]
     fn every_create_function_sets_an_audience() {
         let svc = test_jwt_service();
-        svc.add_expected_audience("treato-mobile");
+        svc.add_expected_audience("test-native");
         let uid = Uuid::new_v4();
         let sid = Uuid::new_v4();
         let methods = vec!["password".to_string()];
@@ -1486,7 +1486,7 @@ mod tests {
                 None,
                 None,
                 None,
-                Some("treato-mobile"),
+                Some("test-native"),
                 Some(&methods),
             )
             .unwrap(),
@@ -1512,9 +1512,9 @@ mod tests {
     #[test]
     fn rs256_audience_enforced() {
         let svc = rs256_jwt_service();
-        svc.add_expected_audience("treato-clinic");
+        svc.add_expected_audience("test-web-2");
 
-        let good = mint(&svc, Some("treato-clinic"));
+        let good = mint(&svc, Some("test-web-2"));
         assert_eq!(
             jsonwebtoken::decode_header(&good).unwrap().alg,
             Algorithm::RS256
@@ -1556,12 +1556,12 @@ mod tests {
     #[test]
     fn id_token_shape_is_not_accepted_as_access_token() {
         let svc = test_jwt_service();
-        svc.add_expected_audience("treato-website");
+        svc.add_expected_audience("test-web");
         let now = Utc::now();
         let id_claims = treato_common::IdTokenClaims {
             iss: TEST_ISSUER.to_string(),
             sub: Uuid::new_v4().to_string(),
-            aud: "treato-website".to_string(),
+            aud: "test-web".to_string(),
             exp: (now + Duration::hours(1)).timestamp(),
             iat: now.timestamp(),
             auth_time: Some(now.timestamp()),
@@ -1581,7 +1581,7 @@ mod tests {
         // Same claims with `aud` as an array would be accepted: the only thing
         // stopping an ID token is the string-vs-array shape of `aud`.
         let mut v = serde_json::to_value(&id_claims).unwrap();
-        v["aud"] = serde_json::json!(["treato-website"]);
+        v["aud"] = serde_json::json!(["test-web"]);
         assert!(svc.verify_access_token(&hs256_token(&v)).is_ok());
     }
 

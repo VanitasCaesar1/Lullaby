@@ -73,7 +73,7 @@ async fn call(
 
 /// `treato-backend` with the test secret, and a service token for `scope`.
 async fn backend_token(state: &AppState, app: &Router, scope: &str) -> String {
-    let client = crate::backend_client(JwtService::hash_refresh_token(SECRET));
+    let client = crate::test_http::backend_client(JwtService::hash_refresh_token(SECRET));
     state.storage.clients().upsert(&client).await.unwrap();
     state.jwt_service.add_expected_audience(&client.id);
     let body = format!(

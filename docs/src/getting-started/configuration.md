@@ -67,6 +67,62 @@ allowed_methods = ["GET", "POST", "PUT", "DELETE", "OPTIONS"]
 allowed_headers = ["Authorization", "Content-Type"]
 ```
 
+## OAuth Clients at Boot
+
+The service starts with no OAuth clients. The hosted sign-in and account pages need none, and
+applications are normally created in the console or with `POST /clients`. To have clients exist
+from the first boot (a fresh environment, CI, configuration kept in version control), declare them
+as `[[clients]]` entries:
+
+```toml
+[[clients]]
+id = "my-web"
+name = "My web app"
+type = "confidential"                 # or "public"
+secret_env = "MY_WEB_CLIENT_SECRET"   # the variable holding the secret, never the secret
+redirect_uris = ["https://app.example.com/api/auth/callback"]
+allowed_origins = ["https://app.example.com"]
+scopes = ["openid", "profile", "email", "offline_access"]
+first_party = true
+
+[[clients]]
+id = "my-app"
+name = "My app"
+type = "public"
+native = true
+redirect_uris = ["com.example.app://oauth2redirect"]
+scopes = ["openid", "offline_access"]
+```
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `id` | required | Client id: 1 to 128 of `A-Z a-z 0-9 . _ -`. `m2m_…` ids are reserved. |
+| `name` | required | Display name. |
+| `type` | required | `public` (no secret) or `confidential`. |
+| `secret_env` | none | Confidential only, and required there: the environment variable holding the secret (32 bytes or more). |
+| `redirect_uris` | `[]` | Exact, absolute redirect URIs; no fragment. Empty for a client-credentials-only machine client. |
+| `allowed_origins` | `[]` | Browser origins, `scheme://host[:port]`. |
+| `scopes` | `[]` | Scopes the client may ask for. |
+| `first_party` | `false` | Skip the consent screen. |
+| `native` | `false` | Sessions last as an installed app's. |
+| `rotate_refresh_tokens` | `true` | New refresh token on every refresh. |
+| `max_sessions_per_user` | `5` | Live sessions per person, 1 to 100. |
+| `require_pkce` | `true` | S256 PKCE on every authorization request. |
+| `access_token_ttl_secs`, `refresh_inactivity_ttl_secs`, `refresh_absolute_ttl_secs` | unset | Per-client token lifetimes. |
+
+At boot every entry is validated first; an invalid one (unknown key, a literal `secret`, a
+duplicate or reserved id, a bad redirect URI or origin, a confidential client whose secret variable
+is unset or short) stops the server before anything is written. Then each missing client is
+created, and an existing one gets the keys above back as declared: the configuration owns them, so
+a console edit to one of them lasts until the next restart, and changing the secret variable rotates
+the secret. Branding and the description stay the console's. Removing an entry does not delete the
+client. Each creation or change is audited (`Application.Created`, `Application.Updated`) with the
+system actor `config`.
+
+Every client id stored at boot, configured or not, is an accepted access-token audience. A client
+created later in the console or by dynamic registration is accepted at once by the instance that
+created it; other instances of a multi-instance deployment accept it after their next restart.
+
 ## Logging
 
 Control log verbosity with the `RUST_LOG` environment variable:

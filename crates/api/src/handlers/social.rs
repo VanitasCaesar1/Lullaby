@@ -791,7 +791,7 @@ fn identity_from_claims(
 pub struct SocialAuthorizeQuery {
     /// Where to send the user back to after login (the calling app's callback).
     pub redirect_uri: String,
-    /// The OAuth client_id of the calling app (e.g. "treato-website").
+    /// The OAuth client_id of the calling app (e.g. "my-web").
     pub client_id: String,
     /// `link` = attach provider to the authenticated user (requires Bearer token).
     #[serde(default)]

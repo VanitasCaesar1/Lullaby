@@ -184,9 +184,9 @@ impl SessionLifetime {
 ///   §A.1). The page sends no `client_id` when no OAuth client is waiting, which is exactly the
 ///   sign-in to the account and console pages.
 ///
-/// Every other client id is refused, including Treato's own apps (`treato-website`,
-/// `treato-clinic`: their BFFs hold those tokens) and any registered third-party client (its
-/// tokens are the client's, and the hosted page's OAuth sign-ins for it carry its id too).
+/// Every other client id is refused, first-party or not: a web app's BFF holds its own tokens,
+/// and any registered client's tokens are the client's (the hosted page's OAuth sign-ins for it
+/// carry its id too).
 /// Sessions of the old `treato-sso` client (the code exchange SSO used before the handoff) were
 /// revoked by migration 066 and are refused here like any other client's.
 pub fn is_hosted_sign_in_client(client_id: Option<&str>) -> bool {
@@ -383,7 +383,7 @@ mod tests {
     fn the_organization_cap_and_idle_limit_only_shorten_a_session() {
         let now = Utc::now();
         let lifetime = SessionLifetime::native();
-        let mut s = session("treato-mobile", now - Duration::hours(2), now);
+        let mut s = session("test-native", now - Duration::hours(2), now);
         let free = s.refreshed_expiry(now, lifetime).unwrap();
         // A cap three hours after sign-in: the refresh ends there.
         s.org_cap_at = Some(s.created_at + Duration::hours(3));
@@ -424,9 +424,9 @@ mod tests {
         assert!(is_hosted_sign_in_client(None));
         for other in [
             "treato-sso",
-            "treato-website",
-            "treato-clinic",
-            "treato-mobile",
+            "test-web",
+            "test-web-2",
+            "test-native",
             "treato-health",
             "partner-app",
             "",
@@ -453,7 +453,7 @@ mod tests {
         let web = SessionLifetime::web();
 
         let active = session(
-            "treato-website",
+            "test-web",
             now - Duration::hours(3),
             now - Duration::minutes(10),
         );
@@ -463,14 +463,14 @@ mod tests {
         );
 
         let idle = session(
-            "treato-website",
+            "test-web",
             now - Duration::hours(3),
             now - Duration::minutes(61),
         );
         assert_eq!(idle.refreshed_expiry(now, web), None);
 
         let near_end = session(
-            "treato-website",
+            "test-web",
             now - Duration::hours(23) - Duration::minutes(30),
             now,
         );
@@ -481,7 +481,7 @@ mod tests {
         );
 
         let old = session(
-            "treato-website",
+            "test-web",
             now - Duration::hours(25),
             now - Duration::minutes(1),
         );
@@ -494,7 +494,7 @@ mod tests {
         let native = SessionLifetime::native();
 
         let used_last_month = session(
-            "treato-mobile",
+            "test-native",
             now - Duration::days(60),
             now - Duration::days(29),
         );
@@ -504,14 +504,14 @@ mod tests {
         );
 
         let idle = session(
-            "treato-mobile",
+            "test-native",
             now - Duration::days(60),
             now - Duration::days(31),
         );
         assert_eq!(idle.refreshed_expiry(now, native), None);
 
         let old = session(
-            "treato-mobile",
+            "test-native",
             now - Duration::days(91),
             now - Duration::days(1),
         );
@@ -524,7 +524,7 @@ mod tests {
         // Signed in on the website a week ago and last refreshed three hours ago; its expiry
         // then was 90 days out. Neither the day cap nor the idle hour ends it.
         let mut s = session(
-            "treato-website",
+            "test-web",
             now - Duration::days(7),
             now - Duration::hours(3),
         );
@@ -537,14 +537,14 @@ mod tests {
     #[test]
     fn a_revoked_or_expired_session_is_not_refreshed() {
         let now = Utc::now();
-        let mut revoked = session("treato-mobile", now - Duration::days(1), now);
+        let mut revoked = session("test-native", now - Duration::days(1), now);
         revoked.is_revoked = true;
         assert_eq!(
             revoked.refreshed_expiry(now, SessionLifetime::native()),
             None
         );
 
-        let mut expired = session("treato-mobile", now - Duration::days(1), now);
+        let mut expired = session("test-native", now - Duration::days(1), now);
         expired.expires_at = now - Duration::seconds(1);
         assert_eq!(
             expired.refreshed_expiry(now, SessionLifetime::native()),

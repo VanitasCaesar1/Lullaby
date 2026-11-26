@@ -629,7 +629,8 @@ async fn the_consume_route_names_the_organization_of_a_bound_sessions_proof() {
     };
     const SECRET: &str = "test-only-backend-secret-0123456789abcdef";
     let b = bound(&env, &mut fx).await;
-    let client = crate::backend_client(treato_auth_core::JwtService::hash_refresh_token(SECRET));
+    let client =
+        crate::test_http::backend_client(treato_auth_core::JwtService::hash_refresh_token(SECRET));
     env.state.storage.clients().upsert(&client).await.unwrap();
     env.state.jwt_service.add_expected_audience(&client.id);
     let res = send(

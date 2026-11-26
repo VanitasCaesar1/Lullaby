@@ -42,7 +42,7 @@ async fn fixture(rule_on: bool) -> Option<Fx> {
     let mut state = test_state().await;
     state.geoip = Arc::new(GeoIpResolver::with_fixed([(IN_IP, "IN"), (US_IP, "US")]));
     let redis = give_redis(&mut state).await?;
-    state.jwt_service.add_expected_audience("treato-mobile");
+    state.jwt_service.add_expected_audience("test-native");
     let app = app_for(state.clone()).await;
     let original = state.storage.sign_in_experience().get().await.unwrap();
     let mut exp = original.clone();
@@ -180,7 +180,7 @@ async fn passkey_sign_in(
         &json!({
             "session_id": start["session_id"],
             "credential": serde_json::to_value(&assertion).unwrap(),
-            "client_id": "treato-mobile",
+            "client_id": "test-native",
         }),
         &[("x-real-ip", ip)],
     )
@@ -254,7 +254,7 @@ async fn passkey_new_country_with_totp_gets_challenge_when_client_supports_mfa()
         &fx.app,
         Method::POST,
         "/login/mfa",
-        &json!({"mfa_token": body["mfa_token"], "code": code, "client_id": "treato-mobile"}),
+        &json!({"mfa_token": body["mfa_token"], "code": code, "client_id": "test-native"}),
         &[("x-real-ip", US_IP)],
     )
     .await;

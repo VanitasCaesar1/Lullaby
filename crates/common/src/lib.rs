@@ -1,6 +1,7 @@
 pub mod amr;
 pub mod audit;
 pub mod b64;
+pub mod bootstrap_client;
 pub mod conditional_access;
 pub mod config;
 pub mod consent;

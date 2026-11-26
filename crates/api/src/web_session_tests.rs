@@ -521,7 +521,7 @@ async fn the_exchange_refuses_what_it_must() {
     );
 
     // A native-class session never becomes a cookie.
-    let (n_refresh, n_access, _) = fresh_sign_in(&state, &user, Some("treato-mobile")).await;
+    let (n_refresh, n_access, _) = fresh_sign_in(&state, &user, Some("test-native")).await;
     let res = exchange(
         &app,
         Some(ORIGIN),
@@ -554,12 +554,7 @@ async fn only_a_hosted_sign_in_session_becomes_a_cookie() {
     let app = app_for(state.clone()).await;
     let user = make_user(&state, UserStatus::Active, UserRole::Admin).await;
     let third_party = format!("partner-{}", Uuid::new_v4());
-    for client in [
-        "treato-website",
-        "treato-clinic",
-        "treato-sso",
-        third_party.as_str(),
-    ] {
+    for client in ["test-web", "test-web-2", "treato-sso", third_party.as_str()] {
         // The access token verifies: the refusal is the session's client, not the token.
         state.jwt_service.add_expected_audience(client);
         let (refresh, access, sid) = fresh_sign_in(&state, &user, Some(client)).await;

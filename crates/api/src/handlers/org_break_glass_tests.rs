@@ -44,7 +44,7 @@ impl Fx {
     /// owner (`owner_id`, with an Owner seat) is the first user.
     async fn new(allow_password_login: bool) -> (Self, User) {
         let mut state = test_state().await;
-        state.jwt_service.add_expected_audience("treato-mobile");
+        state.jwt_service.add_expected_audience("test-native");
         let redis = crate::test_support::give_redis(&mut state).await;
         let app = app_for(state.clone()).await;
         let tag = Uuid::new_v4().simple().to_string();
@@ -259,7 +259,7 @@ async fn a_governed_passkey_sign_in_is_sso_required_unless_the_password_fallback
     let mut key = fx.passkey_for(&member, "password").await;
     fx.go_live().await;
 
-    let res = passkey_sign_in(&fx.app, &member, &mut key, "treato-mobile").await;
+    let res = passkey_sign_in(&fx.app, &member, &mut key, "test-native").await;
     assert!(refused(&res), "{} {}", res.status, res.text());
     let body = res.json();
     assert_eq!(body["org_slug"], json!(fx.org.slug));
@@ -273,7 +273,7 @@ async fn a_governed_passkey_sign_in_is_sso_required_unless_the_password_fallback
     let mut org = store.get_organization(fx.org.id).await.unwrap().unwrap();
     org.settings.allow_password_login = true;
     store.update_organization(&org).await.unwrap();
-    let res = passkey_sign_in(&fx.app, &member, &mut key, "treato-mobile").await;
+    let res = passkey_sign_in(&fx.app, &member, &mut key, "test-native").await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
     // A member's passkey sign-in is no break-glass.
     assert!(fx.break_glass_events().await.is_empty());
@@ -282,7 +282,7 @@ async fn a_governed_passkey_sign_in_is_sso_required_unless_the_password_fallback
     org.settings.enforce_sso = false;
     org.settings.allow_password_login = false;
     store.update_organization(&org).await.unwrap();
-    let res = passkey_sign_in(&fx.app, &member, &mut key, "treato-mobile").await;
+    let res = passkey_sign_in(&fx.app, &member, &mut key, "test-native").await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
     fx.cleanup().await;
 }
@@ -305,7 +305,7 @@ async fn an_owner_signs_in_with_an_anchored_passkey_and_it_is_audited() {
     let mut key = fx.passkey_for(&owner, "password").await;
     fx.go_live().await;
 
-    let res = passkey_sign_in(&fx.app, &co_owner, &mut tainted, "treato-mobile").await;
+    let res = passkey_sign_in(&fx.app, &co_owner, &mut tainted, "test-native").await;
     assert!(refused(&res), "{} {}", res.status, res.text());
     assert!(fx.break_glass_events().await.is_empty());
 
@@ -324,7 +324,7 @@ async fn an_owner_signs_in_with_an_anchored_passkey_and_it_is_audited() {
     )
     .await
     .unwrap());
-    let res = passkey_sign_in(&fx.app, &owner, &mut key, "treato-mobile").await;
+    let res = passkey_sign_in(&fx.app, &owner, &mut key, "test-native").await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
     let sid = Uuid::parse_str(res.json()["session_id"].as_str().unwrap()).unwrap();
     let session = fx.state.storage.sessions().get(sid).await.unwrap().unwrap();

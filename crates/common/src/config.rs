@@ -153,6 +153,10 @@ pub struct Config {
     pub webauthn: WebauthnConfig,
     #[serde(default)]
     pub social: SocialConfig,
+    /// OAuth clients registered at boot (`[[clients]]`; none by default). See
+    /// [`crate::bootstrap_client`].
+    #[serde(default)]
+    pub clients: Vec<crate::bootstrap_client::BootstrapClient>,
     /// Which deployment this process is (`DEPLOYMENT_NAME`, `PEER_CONSOLE_URL`). Environment
     /// only; `config.toml` cannot set it.
     #[serde(skip)]
@@ -1209,6 +1213,30 @@ password_min_length = 8
 max_login_attempts = 5
 lockout_duration_secs = 900
 "#;
+
+    /// `[[clients]]` entries load with the rest of the file; none is the default.
+    #[test]
+    fn configured_clients_parse_and_default_to_none() {
+        let none: Config = toml::from_str(BASE).expect("base config parses");
+        assert!(none.clients.is_empty());
+        let with = format!(
+            "{BASE}\n[[clients]]\nid = \"my-app\"\nname = \"My app\"\ntype = \"public\"\n\
+             redirect_uris = [\"com.example.app://cb\"]\n"
+        );
+        let c: Config = toml::from_str(&with).expect("config with a client parses");
+        assert_eq!(c.clients.len(), 1);
+        assert_eq!(c.clients[0].id, "my-app");
+        assert!(c.clients[0].require_pkce);
+    }
+
+    /// The shipped `config.toml` parses and declares no client.
+    #[test]
+    fn the_shipped_config_declares_no_client() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../config.toml");
+        let text = std::fs::read_to_string(path).expect("config.toml");
+        let c: Config = toml::from_str(&text).expect("config.toml parses");
+        assert!(c.clients.is_empty());
+    }
 
     fn prod_config() -> Config {
         let mut c: Config = toml::from_str(BASE).expect("base config parses");

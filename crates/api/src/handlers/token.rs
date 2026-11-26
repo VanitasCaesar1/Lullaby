@@ -1685,7 +1685,7 @@ mod tests {
         ));
         assert!(!uses_health_token_path(
             "refresh_token",
-            Some("treato-mobile"),
+            Some("test-native"),
             false,
         ));
     }

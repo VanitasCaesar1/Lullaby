@@ -1,26 +1,15 @@
 use sqlx::PgPool;
 use treato_common::{ClientType, Error, OAuthClient, Result};
 
-/// What [`ClientStore::ensure_default`] did with a built-in client.
+/// What [`ClientStore::apply_declared`] did with a client declared in configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EnsureOutcome {
+pub enum DeclaredOutcome {
     /// The row was missing and was inserted.
     Inserted,
-    /// The row existed; code-defined entries were merged into it.
-    Merged,
-}
-
-/// A redirect URI or origin that only makes sense on a developer's machine: `localhost`,
-/// `127.0.0.1` or the Expo dev client (`exp://`).
-pub fn is_dev_redirect(uri: &str) -> bool {
-    let uri = uri.trim().to_ascii_lowercase();
-    uri.starts_with("exp://")
-        || ["http://localhost", "http://127.0.0.1"]
-            .iter()
-            .any(|prefix| {
-                uri.strip_prefix(prefix)
-                    .is_some_and(|rest| rest.is_empty() || rest.starts_with([':', '/']))
-            })
+    /// The row existed and differed in a declared field; it now matches the declaration.
+    Updated,
+    /// The row already matched the declaration; nothing was written.
+    Unchanged,
 }
 
 pub struct ClientStore {
@@ -90,84 +79,74 @@ impl ClientStore {
         Ok(())
     }
 
-    /// Boot-time registration of a built-in client (C4 in
-    /// `docs/audits/clients-db-auth-2026-10-26.md`).
+    /// Register a client declared in configuration (`[[clients]]`, boot).
     ///
-    /// A missing row is inserted as given. An existing row keeps everything an admin may have
-    /// edited; only this changes:
-    /// - `redirect_uris`, `allowed_origins` and `scopes` gain the entries `client` lists that the
-    ///   row lacks (nothing an admin added is removed);
-    /// - without `keep_dev`, development redirects and origins ([`is_dev_redirect`]) are left out
-    ///   of the insert and removed from the row, so production never accepts them;
-    /// - `secret_hash` (and `client_type`) change only when `client` carries a secret, so a
-    ///   rotated env secret takes effect and an unset env var never turns a confidential client
-    ///   public.
-    pub async fn ensure_default(
-        &self,
-        client: &OAuthClient,
-        keep_dev: bool,
-    ) -> Result<(EnsureOutcome, OAuthClient)> {
-        let allowed = |uri: &String| keep_dev || !is_dev_redirect(uri);
-        let mut wanted = client.clone();
-        wanted.redirect_uris.retain(allowed);
-        wanted.allowed_origins.retain(allowed);
-
-        let storage_err = |e: sqlx::Error| Error::Storage(format!("Failed to ensure client: {e}"));
-        let mut tx = self.pool.begin().await.map_err(storage_err)?;
-        let existing: Option<(serde_json::Value, serde_json::Value, serde_json::Value)> =
-            sqlx::query_as(
-                "SELECT redirect_uris, allowed_origins, scopes FROM oauth_clients \
-                 WHERE id = $1 FOR UPDATE",
-            )
-            .bind(&client.id)
-            .fetch_optional(&mut *tx)
-            .await
-            .map_err(storage_err)?;
-
-        let Some((redirects, origins, scopes)) = existing else {
-            tx.commit().await.map_err(storage_err)?;
-            self.upsert(&wanted).await?;
-            return Ok((EnsureOutcome::Inserted, wanted));
-        };
-
-        let merge = |stored: serde_json::Value, add: &[String], filter: bool| -> Vec<String> {
-            let mut out: Vec<String> = serde_json::from_value(stored).unwrap_or_default();
-            if filter {
-                out.retain(allowed);
-            }
-            for entry in add {
-                if !out.contains(entry) {
-                    out.push(entry.clone());
-                }
-            }
-            out
-        };
-        let redirects = merge(redirects, &wanted.redirect_uris, true);
-        let origins = merge(origins, &wanted.allowed_origins, true);
-        let scopes = merge(scopes, &wanted.scopes, false);
+    /// One statement: a missing row is inserted; an existing row gets the declared fields back
+    /// (secret and type, name, redirect URIs, origins, scopes, first-party, native, refresh
+    /// rotation, session cap, PKCE and the three token lifetimes) only when one of them differs,
+    /// so a second boot with the same configuration writes nothing. Every other column (branding,
+    /// description, `created_at`) is left as it is. Concurrent boots of several instances are
+    /// safe: the conflict is resolved by the database.
+    pub async fn apply_declared(&self, client: &OAuthClient) -> Result<DeclaredOutcome> {
+        if treato_common::oauth::is_reserved_client_id(&client.id) {
+            return Err(Error::Validation("That client id is reserved".to_string()));
+        }
         let to_json = |v: &Vec<String>| serde_json::to_value(v).unwrap_or_default();
-
-        sqlx::query(
-            "UPDATE oauth_clients SET redirect_uris = $2, allowed_origins = $3, scopes = $4, \
-                 secret_hash = COALESCE($5, secret_hash), \
-                 client_type = CASE WHEN $5::text IS NULL THEN client_type ELSE 'confidential' END \
-             WHERE id = $1",
+        let inserted: Option<bool> = sqlx::query_scalar(
+            "INSERT INTO oauth_clients AS c (id, secret_hash, client_type, name, redirect_uris, \
+                 allowed_origins, scopes, first_party, native, rotate_refresh_tokens, \
+                 max_sessions_per_user, require_pkce, access_token_ttl_secs, \
+                 refresh_inactivity_ttl_secs, refresh_absolute_ttl_secs) \
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) \
+             ON CONFLICT (id) DO UPDATE SET secret_hash = EXCLUDED.secret_hash, \
+                 client_type = EXCLUDED.client_type, name = EXCLUDED.name, \
+                 redirect_uris = EXCLUDED.redirect_uris, allowed_origins = EXCLUDED.allowed_origins, \
+                 scopes = EXCLUDED.scopes, first_party = EXCLUDED.first_party, \
+                 native = EXCLUDED.native, rotate_refresh_tokens = EXCLUDED.rotate_refresh_tokens, \
+                 max_sessions_per_user = EXCLUDED.max_sessions_per_user, \
+                 require_pkce = EXCLUDED.require_pkce, \
+                 access_token_ttl_secs = EXCLUDED.access_token_ttl_secs, \
+                 refresh_inactivity_ttl_secs = EXCLUDED.refresh_inactivity_ttl_secs, \
+                 refresh_absolute_ttl_secs = EXCLUDED.refresh_absolute_ttl_secs \
+             WHERE (c.secret_hash, c.client_type, c.name, c.redirect_uris, c.allowed_origins, \
+                    c.scopes, c.first_party, c.native, c.rotate_refresh_tokens, \
+                    c.max_sessions_per_user, c.require_pkce, c.access_token_ttl_secs, \
+                    c.refresh_inactivity_ttl_secs, c.refresh_absolute_ttl_secs) \
+                 IS DISTINCT FROM \
+                   (EXCLUDED.secret_hash, EXCLUDED.client_type, EXCLUDED.name, \
+                    EXCLUDED.redirect_uris, EXCLUDED.allowed_origins, EXCLUDED.scopes, \
+                    EXCLUDED.first_party, EXCLUDED.native, EXCLUDED.rotate_refresh_tokens, \
+                    EXCLUDED.max_sessions_per_user, EXCLUDED.require_pkce, \
+                    EXCLUDED.access_token_ttl_secs, EXCLUDED.refresh_inactivity_ttl_secs, \
+                    EXCLUDED.refresh_absolute_ttl_secs) \
+             RETURNING (xmax = 0)",
         )
         .bind(&client.id)
-        .bind(to_json(&redirects))
-        .bind(to_json(&origins))
-        .bind(to_json(&scopes))
-        .bind(&wanted.secret_hash)
-        .execute(&mut *tx)
+        .bind(&client.secret_hash)
+        .bind(match client.client_type {
+            ClientType::Public => "public",
+            ClientType::Confidential => "confidential",
+        })
+        .bind(&client.name)
+        .bind(to_json(&client.redirect_uris))
+        .bind(to_json(&client.allowed_origins))
+        .bind(to_json(&client.scopes))
+        .bind(client.first_party)
+        .bind(client.native)
+        .bind(client.rotate_refresh_tokens)
+        .bind(client.max_sessions_per_user)
+        .bind(client.require_pkce)
+        .bind(client.access_token_ttl_secs)
+        .bind(client.refresh_inactivity_ttl_secs)
+        .bind(client.refresh_absolute_ttl_secs)
+        .fetch_optional(&self.pool)
         .await
-        .map_err(storage_err)?;
-        tx.commit().await.map_err(storage_err)?;
-
-        let stored = self
-            .get(&client.id)
-            .await?
-            .ok_or_else(|| Error::Storage(format!("client {} vanished", client.id)))?;
-        Ok((EnsureOutcome::Merged, stored))
+        .map_err(|e| Error::Storage(format!("Failed to apply declared client: {e}")))?;
+        Ok(match inserted {
+            Some(true) => DeclaredOutcome::Inserted,
+            Some(false) => DeclaredOutcome::Updated,
+            None => DeclaredOutcome::Unchanged,
+        })
     }
 
     /// Get client by ID

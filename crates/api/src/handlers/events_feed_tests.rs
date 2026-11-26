@@ -47,7 +47,7 @@ struct Fx {
 
 async fn fx_with(state: AppState) -> Option<Fx> {
     test_database_url()?;
-    let client = crate::backend_client(JwtService::hash_refresh_token(SECRET));
+    let client = crate::test_http::backend_client(JwtService::hash_refresh_token(SECRET));
     state.storage.clients().upsert(&client).await.unwrap();
     state.jwt_service.add_expected_audience(&client.id);
     let app = app_for(state.clone()).await;
@@ -509,7 +509,7 @@ async fn the_routes_need_events_read() {
         StatusCode::UNAUTHORIZED
     );
     // The backend client holds the scope.
-    assert!(crate::backend_client("x".to_string())
+    assert!(crate::test_http::backend_client("x".to_string())
         .scopes
         .iter()
         .any(|s| s == "events:read"));

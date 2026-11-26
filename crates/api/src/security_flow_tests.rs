@@ -15,7 +15,9 @@ use treato_common::UserRole;
 use uuid::Uuid;
 
 use crate::handlers::sign_in_experience::tests::{authed, ROW_LOCK};
-use crate::test_http::{get, get_auth, own_ip, post_json, with_clients};
+use crate::test_http::{
+    get, get_auth, own_ip, post_json, with_clients, TEST_NATIVE_CLIENT, TEST_NATIVE_REDIRECT,
+};
 use crate::test_support::{
     app_for, cookie_request, request_json_with, send, test_database_url, test_state,
     test_state_with, test_state_with_redis,
@@ -750,8 +752,11 @@ async fn authorize_refuses_plain_pkce_and_an_unregistered_redirect_uri() {
 
     let res = get(
         &app,
-        "/authorize?response_type=code&client_id=treato-mobile&redirect_uri=treato://callback\
-         &code_challenge=test_challenge&code_challenge_method=plain&scope=openid&state=xyz",
+        &format!(
+            "/authorize?response_type=code&client_id={TEST_NATIVE_CLIENT}\
+             &redirect_uri={TEST_NATIVE_REDIRECT}&code_challenge=test_challenge\
+             &code_challenge_method=plain&scope=openid&state=xyz"
+        ),
     )
     .await;
     assert!(
@@ -767,17 +772,19 @@ async fn authorize_refuses_plain_pkce_and_an_unregistered_redirect_uri() {
         .get(header::LOCATION)
         .and_then(|v| v.to_str().ok())
         .expect("a Location header");
-    assert!(location.starts_with("treato://callback"), "{location}");
+    assert!(location.starts_with(TEST_NATIVE_REDIRECT), "{location}");
     assert!(location.contains("error=invalid_request"), "{location}");
     assert!(location.contains("state=xyz"), "{location}");
     assert!(!location.contains("code="), "{location}");
 
     let res = get(
         &app,
-        "/authorize?response_type=code&client_id=treato-mobile\
-         &redirect_uri=https://evil.example.invalid/steal-code\
-         &code_challenge=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk&code_challenge_method=S256\
-         &scope=openid",
+        &format!(
+            "/authorize?response_type=code&client_id={TEST_NATIVE_CLIENT}\
+             &redirect_uri=https://evil.example.invalid/steal-code\
+             &code_challenge=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk\
+             &code_challenge_method=S256&scope=openid"
+        ),
     )
     .await;
     assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());

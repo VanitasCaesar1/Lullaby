@@ -1283,7 +1283,7 @@ mod tests {
 
     #[test]
     fn the_backend_client_may_hold_the_sign_in_link_scope() {
-        let client = crate::backend_client("hash".to_string());
+        let client = crate::test_http::backend_client("hash".to_string());
         assert!(client.scopes.iter().any(|s| s == SCOPE_SIGN_IN_LINKS_SEND));
     }
 
@@ -1294,9 +1294,9 @@ mod tests {
             return;
         }
         let (state, mails) = state_with_mail().await;
-        let backend = crate::backend_client(treato_auth_core::JwtService::hash_refresh_token(
-            BACKEND_SECRET,
-        ));
+        let backend = crate::test_http::backend_client(
+            treato_auth_core::JwtService::hash_refresh_token(BACKEND_SECRET),
+        );
         state.storage.clients().upsert(&backend).await.unwrap();
         state.jwt_service.add_expected_audience(&backend.id);
         // Another machine client that holds the scope: the route is still the backend's.
@@ -1352,7 +1352,7 @@ mod tests {
             let res = internal_send(
                 &app,
                 &good,
-                json!({"user_id": uid, "client_id": "treato-website", "app_source": "treato-web"}),
+                json!({"user_id": uid, "client_id": "test-web", "app_source": "treato-web"}),
             )
             .await;
             assert_eq!(res.status, StatusCode::OK, "{}", res.text());
@@ -1369,7 +1369,7 @@ mod tests {
                 .await
                 .unwrap()
                 .expect("the token row");
-            assert_eq!(row.client_id.as_deref(), Some("treato-website"));
+            assert_eq!(row.client_id.as_deref(), Some("test-web"));
             assert_eq!(row.app_source.as_deref(), Some("treato-web"));
             assert_eq!(row.purpose, OneTimeTokenPurpose::SignIn);
 

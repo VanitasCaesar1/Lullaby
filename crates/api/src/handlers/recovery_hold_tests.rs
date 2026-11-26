@@ -460,7 +460,7 @@ async fn a_passkey_sign_in_cancels_the_hold() {
         &json!({
             "session_id": start["session_id"],
             "credential": serde_json::to_value(&assertion).unwrap(),
-            "client_id": "treato-mobile",
+            "client_id": "test-native",
         }),
     )
     .await;

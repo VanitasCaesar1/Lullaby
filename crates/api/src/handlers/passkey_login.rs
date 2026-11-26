@@ -1012,7 +1012,7 @@ mod tests {
             return;
         };
         let state = test_state().await;
-        state.jwt_service.add_expected_audience("treato-mobile");
+        state.jwt_service.add_expected_audience("test-native");
         let app = app_for(state.clone()).await;
         let user = treato_common::User::new(
             format!("passkey-book-{}@example.invalid", uuid::Uuid::new_v4()),
@@ -1079,7 +1079,7 @@ mod tests {
             &json!({
                 "session_id": start["session_id"],
                 "credential": serde_json::to_value(&assertion).unwrap(),
-                "client_id": "treato-mobile",
+                "client_id": "test-native",
             }),
         )
         .await;
@@ -1110,7 +1110,7 @@ mod tests {
         };
         let state = test_state().await;
         // Boot registers every client's audience; the test state has none of them.
-        state.jwt_service.add_expected_audience("treato-mobile");
+        state.jwt_service.add_expected_audience("test-native");
         let app = app_for(state.clone()).await;
         let user = treato_common::User::new(
             format!("passkey-login-{}@example.invalid", uuid::Uuid::new_v4()),
@@ -1167,7 +1167,7 @@ mod tests {
         let body = json!({
             "session_id": start["session_id"],
             "credential": serde_json::to_value(&assertion).unwrap(),
-            "client_id": "treato-mobile",
+            "client_id": "test-native",
         });
         let finish = request_json(&app, Method::POST, "/login/passkey/finish", &body).await;
         assert_eq!(finish.status, StatusCode::OK, "{}", finish.text());

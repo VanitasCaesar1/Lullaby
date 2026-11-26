@@ -110,6 +110,7 @@ pub fn test_config() -> Config {
         database: test_database_config(),
         webauthn: Default::default(),
         social: Default::default(),
+        clients: Vec::new(),
         deployment: Default::default(),
     }
 }

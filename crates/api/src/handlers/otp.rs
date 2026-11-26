@@ -1229,8 +1229,8 @@ mod tests {
         let mobile: OtpVerifyRequest = serde_json::from_value(serde_json::json!({
             "identifier": "+919876543210",
             "code": "000000",
-            "client_id": "treato-mobile",
-            "app_source": "treato-mobile"
+            "client_id": "test-native",
+            "app_source": "test-native"
         }))
         .unwrap();
 

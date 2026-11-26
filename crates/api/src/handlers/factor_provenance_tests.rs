@@ -328,7 +328,7 @@ async fn a_passkey_enrolled_in_a_bound_session_cannot_sign_in() {
         return;
     }
     let state = test_state().await;
-    state.jwt_service.add_expected_audience("treato-mobile");
+    state.jwt_service.add_expected_audience("test-native");
     state.jwt_service.add_expected_audience("treato-health");
     super::health_sso_tests::with_health_client(&state).await;
     let app = app_for(state.clone()).await;
@@ -346,7 +346,7 @@ async fn a_passkey_enrolled_in_a_bound_session_cannot_sign_in() {
         .await
         .unwrap();
     assert_eq!(rows[0].enrolled_sso_org_id, Some(org));
-    for client in ["treato-mobile", "treato-health"] {
+    for client in ["test-native", "treato-health"] {
         let res = passkey_sign_in(&app, &bound_user, &mut bound_key, client).await;
         assert!(
             res.status.is_client_error(),
@@ -361,7 +361,7 @@ async fn a_passkey_enrolled_in_a_bound_session_cannot_sign_in() {
     let user = passkey_user(&state).await;
     let (token, _) = session_signed_in_with(&state, &user, &["password"], None).await;
     let mut key = register_passkey(&state, &user, Some(claims_of(&state, &token))).await;
-    let res = passkey_sign_in(&app, &user, &mut key, "treato-mobile").await;
+    let res = passkey_sign_in(&app, &user, &mut key, "test-native").await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
     let sid = Uuid::parse_str(res.json()["session_id"].as_str().unwrap()).unwrap();
     let session = state.storage.sessions().get(sid).await.unwrap().unwrap();

@@ -23,11 +23,29 @@ use crate::AppState;
 
 pub(crate) const HEALTH_REDIRECT: &str = "com.treatoapp.health://oauth2redirect";
 
-/// The default clients, Treato Health among them (what the production boot registers).
+/// Register the Treato Health native client these tests (and the Health API they cover) need:
+/// public, first-party, PKCE, rotating refresh tokens with its own lifetimes. Nothing registers
+/// it at boot.
 pub(crate) async fn with_health_client(state: &AppState) {
-    crate::register_default_clients(&state.storage, true, false)
+    let client = treato_common::OAuthClient::new(
+        HEALTH_CLIENT_ID.to_string(),
+        "Treato Health".to_string(),
+        vec![
+            HEALTH_REDIRECT.to_string(),
+            "com.treatoapp.health.dev://oauth2redirect".to_string(),
+        ],
+        vec!["health.session".to_string(), "offline_access".to_string()],
+    )
+    .as_first_party()
+    .with_max_sessions(3)
+    .with_token_policy(900, 604800, 2592000);
+    state
+        .storage
+        .clients()
+        .upsert(&client)
         .await
-        .expect("register default clients");
+        .expect("register the Health client");
+    state.jwt_service.add_expected_audience(&client.id);
 }
 
 fn oidc() -> SsoConfig {

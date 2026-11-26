@@ -69,7 +69,7 @@ pub use audit::LoginStats24h;
 pub use audit::PendingHook;
 pub use audit::SecurityEventRow;
 pub use cache::CacheStore;
-pub use clients::{is_dev_redirect, ClientStore, EnsureOutcome};
+pub use clients::{ClientStore, DeclaredOutcome};
 pub use codes::CodeStore;
 pub use consent::ConsentStore;
 pub use consents::{ConsentStore as DpdpConsentStore, GrantOutcome, NewConsent, NewNotice};

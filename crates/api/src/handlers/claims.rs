@@ -915,7 +915,7 @@ mod tests {
             3600,
             3600,
         );
-        svc.add_expected_audience("treato-mobile");
+        svc.add_expected_audience("test-native");
         let heavy: Vec<UserTenant> = (0..20).map(|n| tenant(n, 40)).collect();
         let active = TreatoActiveOrg {
             id: Uuid::new_v4().to_string(),
@@ -939,7 +939,7 @@ mod tests {
                 Some("+919999999999"),
                 Some(true),
                 claims,
-                Some("treato-mobile"),
+                Some("test-native"),
             )
             .unwrap();
         // HS256 here; RS256 adds about 300 characters of signature, still under 4096.

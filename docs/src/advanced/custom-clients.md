@@ -2,6 +2,10 @@
 
 Register and manage OAuth clients for your applications.
 
+No client exists until you create one: here, in the console, or declared as `[[clients]]` in
+`config.toml` so it is registered at boot (see
+[Configuration](../getting-started/configuration.md#oauth-clients-at-boot)).
+
 ## Client Types
 
 | Type | Description | Use Case |

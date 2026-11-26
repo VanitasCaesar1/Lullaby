@@ -429,7 +429,7 @@ mod assurance_tests {
             assert!(crate::oauth::is_reserved_client_id(id), "{id}");
         }
         for id in [
-            "treato-mobile",
+            "test-native",
             "treato-backend",
             "dyn_m2m_x",
             "m2m",

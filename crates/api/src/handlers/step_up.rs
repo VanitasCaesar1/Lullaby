@@ -937,7 +937,7 @@ mod tests {
         }
         const SECRET: &str = "test-only-backend-secret-0123456789abcdef";
         let state = test_state().await;
-        let client = crate::backend_client(JwtService::hash_refresh_token(SECRET));
+        let client = crate::test_http::backend_client(JwtService::hash_refresh_token(SECRET));
         state.storage.clients().upsert(&client).await.unwrap();
         state.jwt_service.add_expected_audience(&client.id);
         let app = app_for(state.clone()).await;

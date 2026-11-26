@@ -712,7 +712,8 @@ pub async fn userinfo_middleware(
 // Service (machine client) authentication: `/internal/*`
 // ---------------------------------------------------------------------------------------------
 
-/// The first-party backend (backendgo) as an OAuth client; seeded from `OAUTH_SECRET_BACKEND`.
+/// The machine client `/internal/sign-in-links` accepts (until those routes take any client
+/// holding the scope). Nothing registers it at boot: an operator declares or creates it.
 pub const BACKEND_CLIENT_ID: &str = "treato-backend";
 /// Scope that lets a machine client erase an identity (`POST /internal/users/:id/erase`).
 pub const SCOPE_INTERNAL_ERASE: &str = "internal:erase";

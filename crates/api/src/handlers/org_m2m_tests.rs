@@ -559,9 +559,7 @@ async fn reserved_client_ids_refused() {
         assert!(f.state.storage.clients().get(id).await.unwrap().is_none());
     }
     assert!(treato_common::oauth::is_reserved_client_id("m2m_x"));
-    assert!(!treato_common::oauth::is_reserved_client_id(
-        "treato-mobile"
-    ));
+    assert!(!treato_common::oauth::is_reserved_client_id("test-native"));
     assert!(!treato_common::oauth::is_reserved_client_id("dyn_m2m_x"));
 
     // And the console's create route answers a clear refusal.
@@ -877,7 +875,7 @@ async fn m2m_token_refused_on_every_route() {
         .unwrap();
     let admin = make_user(&f.state, UserStatus::Active, UserRole::SuperAdmin).await;
     let (admin_token, _) = session_token(&f.state, &admin).await;
-    let backend = crate::backend_client(JwtService::hash_refresh_token(BACKEND_SECRET));
+    let backend = crate::test_http::backend_client(JwtService::hash_refresh_token(BACKEND_SECRET));
     f.state.storage.clients().upsert(&backend).await.unwrap();
     f.state.jwt_service.add_expected_audience(&backend.id);
     let backend_token = {

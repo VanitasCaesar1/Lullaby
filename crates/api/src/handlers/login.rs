@@ -1552,13 +1552,10 @@ mod tests {
             "health"
         );
         // The website's password login sends only a client_id.
+        assert_eq!(effective_app_source(None, Some("test-web")), "test-web");
         assert_eq!(
-            effective_app_source(None, Some("treato-website")),
-            "treato-website"
-        );
-        assert_eq!(
-            effective_app_source(Some("  "), Some("treato-website")),
-            "treato-website"
+            effective_app_source(Some("  "), Some("test-web")),
+            "test-web"
         );
         assert_eq!(effective_app_source(None, None), "other");
     }
@@ -1572,10 +1569,10 @@ mod tests {
             Some("treato-health"),
             false
         ));
-        assert!(!uses_health_direct_session(Some("treato-mobile")));
+        assert!(!uses_health_direct_session(Some("test-native")));
         assert!(!uses_health_token_path(
             "refresh_token",
-            Some("treato-mobile"),
+            Some("test-native"),
             false
         ));
         assert!(!uses_health_direct_session(None));

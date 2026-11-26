@@ -309,7 +309,7 @@ async fn wrong_passwords_do_not_lock_otp_sign_in() {
         StatusCode::FORBIDDEN
     );
 
-    // The default clients, Treato Health among them (the code references oauth_clients).
+    // The Treato Health client (the code references oauth_clients).
     super::health_sso_tests::with_health_client(&state).await;
     let client_id = treato_common::mobile_auth::HEALTH_CLIENT_ID.to_string();
     let now = Utc::now();
