@@ -24,6 +24,7 @@ mod middleware;
 mod openapi;
 #[cfg(all(test, feature = "openfga"))]
 mod openfga_test_server;
+mod owner_grant;
 mod protection;
 mod ratelimit;
 mod route_policy;
@@ -329,6 +330,17 @@ async fn main() -> anyhow::Result<()> {
         .await?
         .with_secret_box(Arc::new(secret_box));
     tracing::info!("Connected to PostgreSQL");
+
+    // `lullaby grant-owner <email>`: promote an account to console Owner and exit (the first
+    // Owner of a new deployment). See `owner_grant`.
+    if std::env::args().nth(1).as_deref() == Some("grant-owner") {
+        let Some(email) = std::env::args().nth(2) else {
+            anyhow::bail!("usage: lullaby grant-owner <email>");
+        };
+        let (ok, line) = owner_grant::grant_owner(&storage, &email).await?.report();
+        println!("{line}");
+        std::process::exit(if ok { 0 } else { 1 });
+    }
 
     // Initialize JWT service
     // Priority: JWT_SECRET env var (base64) > file path > in-memory (ephemeral)
