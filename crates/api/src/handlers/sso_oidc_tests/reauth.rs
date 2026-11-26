@@ -627,10 +627,9 @@ async fn the_consume_route_names_the_organization_of_a_bound_sessions_proof() {
     let Some((env, mut fx)) = setup().await else {
         return;
     };
-    const SECRET: &str = "test-only-backend-secret-0123456789abcdef";
+    const SECRET: &str = crate::test_http::TEST_MACHINE_SECRET;
     let b = bound(&env, &mut fx).await;
-    let client =
-        crate::test_http::backend_client(treato_auth_core::JwtService::hash_refresh_token(SECRET));
+    let client = crate::test_http::machine_client();
     env.state.storage.clients().upsert(&client).await.unwrap();
     env.state.jwt_service.add_expected_audience(&client.id);
     let res = send(
@@ -640,7 +639,7 @@ async fn the_consume_route_names_the_organization_of_a_bound_sessions_proof() {
             .uri("/token")
             .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
             .body(Body::from(format!(
-                "grant_type=client_credentials&client_id=treato-backend&client_secret={SECRET}&scope=internal%3Astep_up"
+                "grant_type=client_credentials&client_id=test-machine&client_secret={SECRET}&scope=internal%3Astep_up"
             )))
             .unwrap(),
     )

@@ -1,6 +1,6 @@
-//! The event feed (Wave 4, E2b; design Item 4, "Feed routes"): `GET /internal/events` for the
-//! backend (platform-wide) and `GET /developer/v1/events` for an organization's credential, both
-//! on `AuditStore::events_after`.
+//! The event feed (Wave 4, E2b; design Item 4, "Feed routes"): `GET /internal/events` for a
+//! machine client (platform-wide) and `GET /developer/v1/events` for an organization's
+//! credential, both on `AuditStore::events_after`.
 //!
 //! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`. Every test reads with
 //! `range_start` a minute back and the organization it made, so rows of other tests do not matter.
@@ -15,7 +15,6 @@ use axum::{
 use chrono::{Duration, Utc};
 use serde_json::json;
 use treato_auth_core::api_key::{self, SecretKind};
-use treato_auth_core::JwtService;
 use treato_common::audit::key;
 use treato_common::audit::{AuditActor, AuditActorType, AuditEvent, AuditTarget};
 use treato_common::webhook::HookEvent;
@@ -24,12 +23,12 @@ use treato_storage::org_api_keys::NewOrgApiKey;
 use uuid::Uuid;
 
 use crate::middleware::suspension_tests::make_user;
-use crate::middleware::BACKEND_CLIENT_ID;
 use crate::ratelimit::AdminRateLimiter;
+use crate::test_http::TEST_MACHINE_CLIENT;
 use crate::test_support::{app_for, send, test_database_url, test_state, TestResponse};
 use crate::AppState;
 
-const SECRET: &str = "test-only-backend-secret-0123456789abcdef";
+const SECRET: &str = crate::test_http::TEST_MACHINE_SECRET;
 const INTERNAL: &str = "/internal/events";
 const DEVELOPER: &str = "/developer/v1/events";
 
@@ -38,7 +37,7 @@ struct Fx {
     app: Router,
     org: Uuid,
     owner: Uuid,
-    /// The backend's token (every scope of `treato-backend`).
+    /// The machine client fixture's token (every machine scope).
     token: String,
     /// A key of `org` with `events:read`.
     key: String,
@@ -47,7 +46,7 @@ struct Fx {
 
 async fn fx_with(state: AppState) -> Option<Fx> {
     test_database_url()?;
-    let client = crate::test_http::backend_client(JwtService::hash_refresh_token(SECRET));
+    let client = crate::test_http::machine_client();
     state.storage.clients().upsert(&client).await.unwrap();
     state.jwt_service.add_expected_audience(&client.id);
     let app = app_for(state.clone()).await;
@@ -106,7 +105,7 @@ async fn new_key(state: &AppState, org: Uuid, by: Uuid, scopes: &[&str]) -> Stri
 
 async fn client_token(app: &Router, secret: &str) -> String {
     let body = format!(
-        "grant_type=client_credentials&client_id={BACKEND_CLIENT_ID}&client_secret={secret}"
+        "grant_type=client_credentials&client_id={TEST_MACHINE_CLIENT}&client_secret={secret}"
     );
     let req = Request::builder()
         .method(Method::POST)
@@ -508,8 +507,8 @@ async fn the_routes_need_events_read() {
         get(&f.app, INTERNAL, &f.key, "10.40.5.2").await.status,
         StatusCode::UNAUTHORIZED
     );
-    // The backend client holds the scope.
-    assert!(crate::test_http::backend_client("x".to_string())
+    // The machine client fixture holds the scope.
+    assert!(crate::test_http::machine_client()
         .scopes
         .iter()
         .any(|s| s == "events:read"));

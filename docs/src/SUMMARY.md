@@ -35,6 +35,7 @@
 
 - [SSO for Organizations](./advanced/sso.md)
 - [Custom OAuth Clients](./advanced/custom-clients.md)
+- [Machine Clients](./advanced/machine-clients.md)
 - [Webhooks](./advanced/webhooks.md)
 - [Rate Limiting](./advanced/rate-limiting.md)
 

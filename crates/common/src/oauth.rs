@@ -379,7 +379,7 @@ mod assurance_tests {
         }
         for id in [
             "test-native",
-            "treato-backend",
+            "machine-client",
             "dyn_m2m_x",
             "m2m",
             "treato-apis",

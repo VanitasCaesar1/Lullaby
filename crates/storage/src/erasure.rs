@@ -20,8 +20,8 @@
 //!    is the hex SHA-256 of the canonical JSON of the proof without `hash` (sorted keys, no
 //!    whitespace). The caller writes the `User.Deleted` audit event.
 //!
-//! Erasure on request (migration 037, docs/INTERNAL_ERASURE.md): the person (or staff) asked,
-//! through backendgo and the machine client `treato-backend`. `erase_on_request` creates a job
+//! Erasure on request (migration 037, `POST /internal/users/:id/erase`): the person (or staff)
+//! asked a service that holds their data elsewhere, and its machine client asks here. `erase_on_request` creates a job
 //! with `reason` `user_request` or `admin` and a caller-chosen `idempotency_key`, and runs it
 //! through the same `run_job` as step 4, in one transaction, with no notice and no activity
 //! check. The same key, or an already erased user, returns the stored proof. The proof is the

@@ -1,37 +1,37 @@
-//! The directory on behalf of the backend (plan W4.2, the §7.3 machine-client routes).
-//!
-//! At the W6.2 cut-over backendgo stops writing clinic seats and the `doctor` and `creator`
-//! platform roles to OpenFGA itself and calls these routes instead; the seat pipeline
-//! (`authz_sync.rs`) carries every change to OpenFGA. Every call is idempotent: repeating it
-//! changes nothing and audits nothing.
+//! The machine directory: a machine client provisions organizations, memberships and global
+//! roles by id (`docs/src/advanced/machine-clients.md`). Every change reaches the token claims
+//! and the authorization outbox (`authz_sync.rs`) as a console change would. Every call is
+//! idempotent: repeating it changes nothing and audits nothing.
 //!
 //! Scope `directory:write`:
 //! - `POST /internal/organizations` `{id?, name, slug, kind, parent_id?}`: `201 {id}`; `200 {id}`
 //!   when the organization (by `id`, or by `slug` when no `id` is sent) already exists with that
 //!   name and parent; `409` when it exists with another name or parent, or the slug belongs to
-//!   another organization. `parent_id` puts it under an existing active organization (a clinic
-//!   of an enterprise under its `company`): `404 parent_not_found`, `409 parent_not_active`; a
-//!   `company` takes no parent. The organization has no owner user (`owner_id` nil); seats
-//!   follow through the next route.
+//!   another organization. `parent_id` puts it under an existing active organization:
+//!   `404 parent_not_found`, `409 parent_not_active`; a `company` takes no parent. The caller's
+//!   `id` lets it keep its own key for the organization. The organization has no owner user
+//!   (`owner_id` nil); memberships follow through the next route.
 //! - `PUT /internal/organizations/:id/members/:user_id` `{role: owner|admin|member,
-//!   template_roles: [..]}`: the whole seat; `200 {authz_version}`. A missing membership is
-//!   added as `active`; an existing one keeps its status.
+//!   template_roles: [..]}`: the whole membership, `role` plus the organization's own template
+//!   roles by name; `200 {authz_version}`. A missing membership is added as `active`; an
+//!   existing one keeps its status.
 //! - `DELETE /internal/organizations/:id/members/:user_id`: `204`, also when there was none.
+//!
+//! Scope `directory:read` (or `directory:write`):
 //! - `GET /internal/users/:id/memberships`: `{orgs: [{id, kind, role, status,
 //!   template_roles}], global_roles}`.
 //!
-//! Scope `platform_roles:doctor_creator`, or `platform_roles:admin`:
-//! - `PUT /internal/users/:id/global-roles` `{add: [..], remove: [..]}`: `doctor` and `creator`
-//!   with the first scope; `super_admin`, `admin`, `support` and `compliance_officer` with the
-//!   second (backendgo's `admin_staff`: decided 28 Oct 2026, widened from the first two on
-//!   4 Nov 2026); any other name is `403 insufficient_scope`.
-//!   `200 {roles, authz_version}`.
+//! Scope `global_roles:write`:
+//! - `PUT /internal/users/:id/global-roles` `{add: [..], remove: [..]}`: any global role (a
+//!   `roles` row with no organization type); an unknown name is `400 unknown_role`.
+//!   `200 {roles, authz_version}`. Global roles are token claims for the apps; they grant no
+//!   right in this service's console.
 //!
-//! Bulk forms (the W6.2b copy; each is one request in the directory bucket, its items count
-//! against a per-client 5,000 a minute): `POST /internal/users/global-roles/bulk`
-//! `{items: [{user_id, add, remove}]}` (scope as the single route, checked over every item first;
-//! each item its own transaction) and `POST /internal/users/memberships/bulk` `{user_ids}`
-//! (scope `directory:write`). 1 to 500 items; see `docs/INTERNAL_DIRECTORY.md`.
+//! Bulk forms (each is one request in the directory bucket, its items count against a
+//! per-client 5,000 a minute): `POST /internal/users/global-roles/bulk`
+//! `{items: [{user_id, add, remove}]}` (scope `global_roles:write`; each item its own
+//! transaction) and `POST /internal/users/memberships/bulk` `{user_ids}` (scope as the single
+//! read). 1 to 500 items.
 //!
 //! Errors are `{"error": "<code>", "message": "<fixed text>"}`. Logs carry the client id and
 //! the ids, never a name, email or phone. A failed audit write after a committed change is
@@ -50,31 +50,8 @@ use treato_common::{MemberRole, Organization, OrganizationKind, OrganizationStat
 use treato_storage::{GlobalRolesChange, SeatPut};
 use uuid::Uuid;
 
-use crate::middleware::{
-    ServiceClient, ServiceScopes, SCOPE_PLATFORM_ROLES_ADMIN, SCOPE_PLATFORM_ROLES_DOCTOR_CREATOR,
-};
+use crate::middleware::ServiceClient;
 use crate::AppState;
-
-/// Platform roles the backend may grant and revoke with `platform_roles:doctor_creator`.
-pub const BACKEND_PLATFORM_ROLES: &[&str] = &["creator", "doctor"];
-/// Platform roles the backend may grant and revoke with `platform_roles:admin`.
-/// These are the four platform relations a backendgo `admin_staff` row can hold; Treato ID's
-/// reconcile owns all four on `platform:treato`, so a role the backend could not copy here
-/// would be deleted from OpenFGA once the writer is on (W6.2a, 4 Nov 2026).
-pub const BACKEND_ADMIN_ROLES: &[&str] = &["admin", "compliance_officer", "super_admin", "support"];
-
-/// The role names the scopes a caller holds open on `PUT /internal/users/:id/global-roles`.
-fn grantable_roles(scopes: &ServiceScopes) -> Vec<&'static str> {
-    let mut roles = Vec::new();
-    for scope in &scopes.0 {
-        match *scope {
-            SCOPE_PLATFORM_ROLES_DOCTOR_CREATOR => roles.extend_from_slice(BACKEND_PLATFORM_ROLES),
-            SCOPE_PLATFORM_ROLES_ADMIN => roles.extend_from_slice(BACKEND_ADMIN_ROLES),
-            _ => {}
-        }
-    }
-    roles
-}
 
 const MAX_NAME: usize = 200;
 const MAX_SLUG: usize = 100;
@@ -89,8 +66,7 @@ pub struct CreateOrganizationRequest {
     name: String,
     slug: String,
     kind: String,
-    /// The organization it belongs to: a clinic of an enterprise is created under the
-    /// enterprise's `company` organization (the `clinic#enterprise` link, §7.3).
+    /// The organization it belongs to (an existing, active one).
     #[serde(default)]
     parent_id: Option<Uuid>,
 }
@@ -116,7 +92,6 @@ pub struct GlobalRolesRequest {
 pub enum DirectoryError {
     InvalidRequest(&'static str),
     UnknownRole(String),
-    InsufficientScope,
     NotFound(&'static str, &'static str),
     Conflict(&'static str, &'static str),
     Internal,
@@ -136,13 +111,6 @@ impl IntoResponse for DirectoryError {
                     json!({"error": "unknown_role", "message": "No such role"}),
                 )
             }
-            Self::InsufficientScope => (
-                StatusCode::FORBIDDEN,
-                json!({
-                    "error": "insufficient_scope",
-                    "message": "This client may grant and revoke only doctor and creator",
-                }),
-            ),
             Self::NotFound(code, message) => (
                 StatusCode::NOT_FOUND,
                 json!({"error": code, "message": message}),
@@ -260,7 +228,7 @@ pub async fn create_organization(
         ));
     }
     let kind = OrganizationKind::parse(&req.kind).ok_or(DirectoryError::InvalidRequest(
-        "kind must be clinic, hospital, department or company",
+        "kind is not an organization kind",
     ))?;
     if req.id.is_some_and(|id| id.is_nil()) {
         return Err(DirectoryError::InvalidRequest("id must not be nil"));
@@ -364,12 +332,12 @@ pub async fn create_organization(
             })),
     )
     .await;
-    tracing::info!(client_id = %client.0, organization_id = %org.id, kind = kind.as_str(), "Organization created by the backend");
+    tracing::info!(client_id = %client.0, organization_id = %org.id, kind = kind.as_str(), "Organization created by a machine client");
     Ok((StatusCode::CREATED, Json(json!({"id": org.id}))).into_response())
 }
 
 /// PUT /internal/organizations/:id/members/:user_id
-pub async fn put_seat(
+pub async fn put_membership(
     State(state): State<AppState>,
     Extension(client): Extension<ServiceClient>,
     headers: HeaderMap,
@@ -418,7 +386,7 @@ pub async fn put_seat(
                         })),
                 )
                 .await;
-                tracing::info!(client_id = %client.0, organization_id = %org_id, user_id = %user_id, role = %req.role, "Seat set by the backend");
+                tracing::info!(client_id = %client.0, organization_id = %org_id, user_id = %user_id, role = %req.role, "Membership set by a machine client");
             }
             Ok(Json(
                 json!({"authz_version": authz_version(&state, user_id).await?}),
@@ -435,13 +403,13 @@ pub async fn put_seat(
         SeatPut::UnknownTemplateRole(name) => Err(DirectoryError::UnknownRole(name)),
         SeatPut::DirectoryAuthoritativeOwner => Err(DirectoryError::Conflict(
             "directory_authoritative_owner",
-            "The organization's directory decides who has a seat: an owner is made from the console",
+            "The organization's identity provider decides its members: an owner is made from the console",
         )),
     }
 }
 
 /// DELETE /internal/organizations/:id/members/:user_id
-pub async fn remove_seat(
+pub async fn remove_membership(
     State(state): State<AppState>,
     Extension(client): Extension<ServiceClient>,
     headers: HeaderMap,
@@ -467,13 +435,13 @@ pub async fn remove_seat(
                 .metadata(json!({"removed": true, "requested_via": "internal"})),
         )
         .await;
-        tracing::info!(client_id = %client.0, organization_id = %org_id, user_id = %user_id, "Seat removed by the backend");
+        tracing::info!(client_id = %client.0, organization_id = %org_id, user_id = %user_id, "Membership removed by a machine client");
     }
     Ok(StatusCode::NO_CONTENT)
 }
 
 /// Grant `add` and revoke `remove` for one user: the part of the global-roles routes after the
-/// role names are checked and the scope is known to cover them. Audits and logs a change.
+/// role names are checked. Audits and logs a change.
 /// Returns the roles the user holds now and their `authz_version`.
 async fn apply_global_roles(
     state: &AppState,
@@ -512,7 +480,7 @@ async fn apply_global_roles(
                         })),
                 )
                 .await;
-                tracing::info!(client_id = %client.0, user_id = %user_id, "Platform roles changed by the backend");
+                tracing::info!(client_id = %client.0, user_id = %user_id, "Global roles changed by a machine client");
             }
             Ok((roles, authz_version(state, user_id).await?))
         }
@@ -528,7 +496,6 @@ async fn apply_global_roles(
 pub async fn put_global_roles(
     State(state): State<AppState>,
     Extension(client): Extension<ServiceClient>,
-    Extension(scopes): Extension<ServiceScopes>,
     headers: HeaderMap,
     Path(user_id): Path<String>,
     body: Result<Json<GlobalRolesRequest>, JsonRejection>,
@@ -537,15 +504,6 @@ pub async fn put_global_roles(
     let Json(req) = body.map_err(|_| DirectoryError::InvalidRequest("invalid body"))?;
     checked_role_names(&req.add)?;
     checked_role_names(&req.remove)?;
-    if req
-        .add
-        .iter()
-        .chain(&req.remove)
-        .any(|n| !grantable_roles(&scopes).contains(&n.as_str()))
-    {
-        tracing::warn!(client_id = %client.0, user_id = %user_id, "Platform role outside the backend's scope refused");
-        return Err(DirectoryError::InsufficientScope);
-    }
     let (roles, version) =
         apply_global_roles(&state, &client, &headers, user_id, &req.add, &req.remove).await?;
     Ok(Json(json!({"roles": roles, "authz_version": version})))
@@ -600,12 +558,10 @@ async fn spend_items(
 /// POST /internal/users/global-roles/bulk
 ///
 /// Each item is the single route's call, in its own transaction, in request order; an item
-/// that fails does not undo the others. A role outside the token's scope in any item refuses
-/// the whole request (403) before anything is written.
+/// that fails does not undo the others.
 pub async fn bulk_global_roles(
     State(state): State<AppState>,
     Extension(client): Extension<ServiceClient>,
-    Extension(scopes): Extension<ServiceScopes>,
     headers: HeaderMap,
     body: Result<Json<BulkGlobalRolesRequest>, JsonRejection>,
 ) -> Result<Response, DirectoryError> {
@@ -618,16 +574,6 @@ pub async fn bulk_global_roles(
         return Err(DirectoryError::InvalidRequest(
             "user_id must be unique within the request",
         ));
-    }
-    let allowed = grantable_roles(&scopes);
-    if req
-        .items
-        .iter()
-        .flat_map(|item| item.add.iter().chain(&item.remove))
-        .any(|n| !allowed.contains(&n.as_str()))
-    {
-        tracing::warn!(client_id = %client.0, "Platform role outside the backend's scope refused in a bulk call");
-        return Err(DirectoryError::InsufficientScope);
     }
     if let Err(refused) = spend_items(&state, &client, req.items.len()).await {
         return Ok(refused);
@@ -670,7 +616,7 @@ pub async fn bulk_global_roles(
             Err(_) => json!({"user_id": item.user_id, "status": "invalid_request"}),
         });
     }
-    tracing::info!(client_id = %client.0, items = results.len(), "Bulk platform roles applied by the backend");
+    tracing::info!(client_id = %client.0, items = results.len(), "Bulk global roles applied by a machine client");
     Ok(Json(json!({"results": results})).into_response())
 }
 
@@ -730,7 +676,7 @@ pub async fn get_memberships(
             "No such identity",
         ));
     };
-    tracing::info!(client_id = %client.0, user_id = %user_id, "Memberships read by the backend");
+    tracing::info!(client_id = %client.0, user_id = %user_id, "Memberships read by a machine client");
     Ok(Json(json!({"orgs": orgs, "global_roles": global_roles})))
 }
 
@@ -774,7 +720,7 @@ pub async fn bulk_memberships(
             }),
         });
     }
-    tracing::info!(client_id = %client.0, users = users.len(), "Bulk memberships read by the backend");
+    tracing::info!(client_id = %client.0, users = users.len(), "Bulk memberships read by a machine client");
     Ok(Json(json!({"users": users})).into_response())
 }
 
@@ -788,22 +734,21 @@ mod tests {
         Router,
     };
     use serde_json::{json, Value};
-    use treato_auth_core::JwtService;
     use treato_common::UserRole;
     use uuid::Uuid;
 
     use crate::handlers::sign_in_experience::tests::user_with_token;
     use crate::middleware::{
-        BACKEND_CLIENT_ID, SCOPE_DIRECTORY_WRITE, SCOPE_PLATFORM_ROLES_ADMIN,
-        SCOPE_PLATFORM_ROLES_DOCTOR_CREATOR,
+        SCOPE_DIRECTORY_READ, SCOPE_DIRECTORY_WRITE, SCOPE_GLOBAL_ROLES_WRITE,
     };
     use crate::test_http::own_ip;
+    use crate::test_http::TEST_MACHINE_CLIENT;
     use crate::test_support::{app_for, send, test_database_url, test_state, TestResponse};
     use crate::AppState;
 
-    /// The secret the erasure and step-up tests seed `treato-backend` with: the client row is
+    /// The secret every suite seeds the shared machine client fixture with: the client row is
     /// shared, and the suites run at once.
-    const SECRET: &str = "test-only-backend-secret-0123456789abcdef";
+    const SECRET: &str = crate::test_http::TEST_MACHINE_SECRET;
 
     async fn call(
         app: &Router,
@@ -838,13 +783,13 @@ mod tests {
         send(app, req.expect("valid request")).await
     }
 
-    /// `treato-backend` with the test secret, and a service token for `scope`.
-    async fn backend_token(state: &AppState, app: &Router, scope: &str) -> String {
-        let client = crate::test_http::backend_client(JwtService::hash_refresh_token(SECRET));
+    /// The machine client fixture with the test secret, and a service token for `scope`.
+    async fn machine_token(state: &AppState, app: &Router, scope: &str) -> String {
+        let client = crate::test_http::machine_client();
         state.storage.clients().upsert(&client).await.unwrap();
         state.jwt_service.add_expected_audience(&client.id);
         let body = format!(
-            "grant_type=client_credentials&client_id={BACKEND_CLIENT_ID}&client_secret={SECRET}&scope={}",
+            "grant_type=client_credentials&client_id={TEST_MACHINE_CLIENT}&client_secret={SECRET}&scope={}",
             scope.replace(':', "%3A")
         );
         let req = Request::builder()
@@ -863,6 +808,36 @@ mod tests {
         format!("dir-{}", Uuid::new_v4().simple())
     }
 
+    /// A global role of the test's own (a `roles` row with no organization type), named
+    /// `<prefix>_<random letters>` so names sort by prefix.
+    async fn global_role(prefix: &str) -> String {
+        let letters: String = Uuid::new_v4()
+            .simple()
+            .to_string()
+            .bytes()
+            .map(|b| match b {
+                b'0'..=b'9' => char::from(b'g' + (b - b'0')),
+                other => char::from(other),
+            })
+            .collect();
+        let name = format!("{prefix}_{letters}");
+        let url = test_database_url().expect("DB-backed");
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .connect(&url)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO roles (name, display_name, description, org_type, is_default, is_system) \
+             VALUES ($1, $1, 'Test global role', NULL, FALSE, FALSE)",
+        )
+        .bind(&name)
+        .execute(&pool)
+        .await
+        .unwrap();
+        name
+    }
+
     #[tokio::test(flavor = "multi_thread")]
     async fn create_organization_is_idempotent_by_id_and_slug_and_refuses_another_name() {
         if test_database_url().is_none() {
@@ -870,7 +845,7 @@ mod tests {
         }
         let state = test_state().await;
         let app = app_for(state.clone()).await;
-        let token = backend_token(&state, &app, SCOPE_DIRECTORY_WRITE).await;
+        let token = machine_token(&state, &app, SCOPE_DIRECTORY_WRITE).await;
         let id = Uuid::new_v4();
         let s = slug();
         let body = json!({"id": id, "name": "Sunrise Clinic", "slug": s, "kind": "clinic"});
@@ -982,7 +957,7 @@ mod tests {
         }
         let state = test_state().await;
         let app = app_for(state.clone()).await;
-        let token = backend_token(&state, &app, SCOPE_DIRECTORY_WRITE).await;
+        let token = machine_token(&state, &app, SCOPE_DIRECTORY_WRITE).await;
         let post = |body: Value| {
             let (app, token) = (app.clone(), token.clone());
             async move {
@@ -1074,7 +1049,7 @@ mod tests {
         }
         let state = test_state().await;
         let app = app_for(state.clone()).await;
-        let token = backend_token(&state, &app, SCOPE_DIRECTORY_WRITE).await;
+        let token = machine_token(&state, &app, SCOPE_DIRECTORY_WRITE).await;
         let org_id = Uuid::new_v4();
         let body = json!({"id": org_id, "name": "Seat Clinic", "slug": slug(), "kind": "clinic"});
         let res = call(
@@ -1228,14 +1203,16 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn the_backend_grants_only_doctor_and_creator_and_each_scope_opens_only_its_routes() {
+    async fn any_global_role_is_granted_by_name_and_each_scope_opens_only_its_routes() {
         if test_database_url().is_none() {
             return;
         }
         let state = test_state().await;
         let app = app_for(state.clone()).await;
-        let roles_token = backend_token(&state, &app, SCOPE_PLATFORM_ROLES_DOCTOR_CREATOR).await;
-        let directory_token = backend_token(&state, &app, SCOPE_DIRECTORY_WRITE).await;
+        let (ra, rb) = (global_role("a").await, global_role("b").await);
+        let roles_token = machine_token(&state, &app, SCOPE_GLOBAL_ROLES_WRITE).await;
+        let directory_token = machine_token(&state, &app, SCOPE_DIRECTORY_WRITE).await;
+        let read_token = machine_token(&state, &app, SCOPE_DIRECTORY_READ).await;
         let (user, user_token) = user_with_token(&state, UserRole::User).await;
         let uri = format!("/internal/users/{}/global-roles", user.id);
 
@@ -1244,12 +1221,12 @@ mod tests {
             Method::PUT,
             &uri,
             &roles_token,
-            Some(&json!({"add": ["doctor", "creator"]})),
+            Some(&json!({"add": [rb, ra]})),
         )
         .await;
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
         let body = res.json();
-        assert_eq!(body["roles"], json!(["creator", "doctor"]));
+        assert_eq!(body["roles"], json!([ra, rb]));
         let v = body["authz_version"].as_i64().unwrap();
         assert!(v > 0);
         let res = call(
@@ -1257,7 +1234,7 @@ mod tests {
             Method::PUT,
             &uri,
             &roles_token,
-            Some(&json!({"add": ["doctor"]})),
+            Some(&json!({"add": [rb]})),
         )
         .await;
         assert_eq!(
@@ -1270,26 +1247,29 @@ mod tests {
             Method::PUT,
             &uri,
             &roles_token,
-            Some(&json!({"remove": ["creator"]})),
+            Some(&json!({"remove": [ra]})),
         )
         .await;
         assert_eq!(res.status, StatusCode::OK);
-        assert_eq!(res.json()["roles"], json!(["doctor"]));
+        assert_eq!(res.json()["roles"], json!([rb]));
 
-        for refused in [
-            json!({"add": ["admin"]}),
-            json!({"remove": ["super_admin"]}),
-        ] {
-            let res = call(&app, Method::PUT, &uri, &roles_token, Some(&refused)).await;
-            assert_eq!(res.status, StatusCode::FORBIDDEN, "{refused}");
-            assert_eq!(res.json()["error"], "insufficient_scope");
-        }
+        // A name that is no global role is refused, and nothing changes.
         let res = call(
             &app,
             Method::PUT,
             &uri,
             &roles_token,
-            Some(&json!({"add": ["doctor"], "remove": ["doctor"]})),
+            Some(&json!({"add": ["no_such_global_role"]})),
+        )
+        .await;
+        assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
+        assert_eq!(res.json()["error"], "unknown_role");
+        let res = call(
+            &app,
+            Method::PUT,
+            &uri,
+            &roles_token,
+            Some(&json!({"add": [rb], "remove": [rb]})),
         )
         .await;
         assert_eq!(res.status, StatusCode::BAD_REQUEST);
@@ -1298,7 +1278,7 @@ mod tests {
             Method::PUT,
             &format!("/internal/users/{}/global-roles", Uuid::new_v4()),
             &roles_token,
-            Some(&json!({"add": ["doctor"]})),
+            Some(&json!({"add": [rb]})),
         )
         .await;
         assert_eq!(res.status, StatusCode::NOT_FOUND);
@@ -1309,105 +1289,44 @@ mod tests {
                 .get_global_roles(user.id)
                 .await
                 .unwrap(),
-            vec!["doctor".to_string()]
+            vec![rb.clone()]
         );
-
-        // `platform_roles:admin` opens backendgo's four admin_staff roles (W6.2a, W6.2b) and
-        // nothing else; `platform_roles:doctor_creator` never opens them (above).
-        let admin_token = backend_token(&state, &app, SCOPE_PLATFORM_ROLES_ADMIN).await;
-        let res = call(
-            &app,
-            Method::PUT,
-            &uri,
-            &admin_token,
-            Some(&json!({"add": ["super_admin", "support", "compliance_officer"]})),
-        )
-        .await;
-        assert_eq!(res.status, StatusCode::OK, "{}", res.text());
-        assert_eq!(
-            res.json()["roles"],
-            json!(["compliance_officer", "doctor", "super_admin", "support"])
-        );
-        for refused in [
-            json!({"add": ["doctor"]}),
-            json!({"remove": ["doctor"]}),
-            json!({"add": ["creator", "admin"]}),
-            json!({"add": ["user"]}),
-        ] {
-            let res = call(&app, Method::PUT, &uri, &admin_token, Some(&refused)).await;
-            assert_eq!(res.status, StatusCode::FORBIDDEN, "{refused}");
-            assert_eq!(res.json()["error"], "insufficient_scope");
-        }
-        let res = call(
-            &app,
-            Method::PUT,
-            &uri,
-            &admin_token,
-            Some(&json!({"remove": ["super_admin", "support", "compliance_officer"]})),
-        )
-        .await;
-        assert_eq!(res.status, StatusCode::OK, "{}", res.text());
-        assert_eq!(res.json()["roles"], json!(["doctor"]));
 
         // Each scope opens only its own routes; a person's token opens none.
-        let res = call(
-            &app,
-            Method::PUT,
-            &uri,
-            &directory_token,
-            Some(&json!({"add": ["doctor"]})),
-        )
-        .await;
-        assert!(
-            res.status == StatusCode::FORBIDDEN || res.status == StatusCode::UNAUTHORIZED,
-            "{}",
-            res.status
-        );
+        let denied = |status: StatusCode| {
+            status == StatusCode::FORBIDDEN || status == StatusCode::UNAUTHORIZED
+        };
+        for token in [&directory_token, &read_token, &user_token] {
+            let res = call(&app, Method::PUT, &uri, token, Some(&json!({"add": [ra]}))).await;
+            assert!(denied(res.status), "{}", res.status);
+        }
         let org = json!({"name": "Nope", "slug": slug(), "kind": "clinic"});
-        let res = call(
-            &app,
-            Method::POST,
-            "/internal/organizations",
-            &roles_token,
-            Some(&org),
-        )
-        .await;
-        assert!(
-            res.status == StatusCode::FORBIDDEN || res.status == StatusCode::UNAUTHORIZED,
-            "{}",
-            res.status
-        );
-        let res = call(
-            &app,
-            Method::POST,
-            "/internal/organizations",
-            &user_token,
-            Some(&org),
-        )
-        .await;
-        assert!(
-            res.status == StatusCode::FORBIDDEN || res.status == StatusCode::UNAUTHORIZED,
-            "{}",
-            res.status
-        );
-        let res = call(
-            &app,
-            Method::PUT,
-            &uri,
-            &user_token,
-            Some(&json!({"add": ["doctor"]})),
-        )
-        .await;
-        assert!(
-            res.status == StatusCode::FORBIDDEN || res.status == StatusCode::UNAUTHORIZED,
-            "{}",
-            res.status
-        );
+        for token in [&roles_token, &read_token, &user_token] {
+            let res = call(
+                &app,
+                Method::POST,
+                "/internal/organizations",
+                token,
+                Some(&org),
+            )
+            .await;
+            assert!(denied(res.status), "{}", res.status);
+        }
+        // `directory:read` reads memberships, as `directory:write` does; the roles scope does not.
+        let memberships = format!("/internal/users/{}/memberships", user.id);
+        for token in [&read_token, &directory_token] {
+            let res = call(&app, Method::GET, &memberships, token, None).await;
+            assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+            assert_eq!(res.json()["global_roles"], json!([rb]));
+        }
+        let res = call(&app, Method::GET, &memberships, &roles_token, None).await;
+        assert!(denied(res.status), "{}", res.status);
 
         let _ = state.storage.users().delete(user.id).await;
     }
-    /// 3 Nov 2026: while the directory decides who has a seat (and the owners are the people it
-    /// cannot touch), backendgo may not make a co-owner: `409 directory_authoritative_owner`.
+    /// While the organization's SCIM directory decides who is a member (and the owners are the
+    /// people it cannot touch), a machine client may not make a co-owner:
+    /// `409 directory_authoritative_owner`.
     /// Before, the route wrote a manual `owner` row without the guard the console routes have.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_seat_write_cannot_make_an_owner_while_the_directory_is_authoritative() {
@@ -1416,7 +1335,7 @@ mod tests {
         }
         let state = test_state().await;
         let app = app_for(state.clone()).await;
-        let token = backend_token(&state, &app, SCOPE_DIRECTORY_WRITE).await;
+        let token = machine_token(&state, &app, SCOPE_DIRECTORY_WRITE).await;
         let org_id = Uuid::new_v4();
         let body = json!({"id": org_id, "name": "Owner Clinic", "slug": slug(), "kind": "clinic"});
         let res = call(
@@ -1587,7 +1506,8 @@ mod tests {
         }
         let state = test_state().await;
         let app = app_for(state.clone()).await;
-        let token = backend_token(&state, &app, SCOPE_PLATFORM_ROLES_DOCTOR_CREATOR).await;
+        let (ra, rb) = (global_role("a").await, global_role("b").await);
+        let token = machine_token(&state, &app, SCOPE_GLOBAL_ROLES_WRITE).await;
         let (a, _) = user_with_token(&state, UserRole::User).await;
         let (b, _) = user_with_token(&state, UserRole::User).await;
         let (c, _) = user_with_token(&state, UserRole::User).await;
@@ -1597,11 +1517,11 @@ mod tests {
         let rows_before = outbox.rows_for_user(a.id).await.unwrap().len();
 
         let body = json!({"items": [
-            {"user_id": a.id, "add": ["doctor"]},
-            {"user_id": unknown, "add": ["doctor"]},
-            {"user_id": b.id, "add": ["doctor", "creator"]},
+            {"user_id": a.id, "add": [rb]},
+            {"user_id": unknown, "add": [rb]},
+            {"user_id": b.id, "add": [rb, ra]},
             // Added and removed at once: refused like the single route, the others unaffected.
-            {"user_id": c.id, "add": ["doctor"], "remove": ["doctor"]},
+            {"user_id": c.id, "add": [rb], "remove": [rb]},
         ]});
         let res = call(&app, Method::POST, BULK_ROLES, &token, Some(&body)).await;
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
@@ -1610,19 +1530,19 @@ mod tests {
         assert_eq!(results.len(), 4);
         assert_eq!(results[0]["user_id"], json!(a.id));
         assert_eq!(results[0]["status"], "ok");
-        assert_eq!(results[0]["roles"], json!(["doctor"]));
+        assert_eq!(results[0]["roles"], json!([rb]));
         assert!(results[0]["authz_version"].as_i64().unwrap() > va);
         assert_eq!(results[1]["user_id"], json!(unknown));
         assert_eq!(results[1]["status"], "user_not_found");
         assert!(results[1].get("roles").is_none());
         assert_eq!(results[2]["status"], "ok");
-        assert_eq!(results[2]["roles"], json!(["creator", "doctor"]));
+        assert_eq!(results[2]["roles"], json!([ra, rb]));
         assert!(results[2]["authz_version"].as_i64().unwrap() > vb);
         assert_eq!(results[3]["status"], "invalid_request");
 
         for (user, roles) in [
-            (a.id, vec!["doctor"]),
-            (b.id, vec!["creator", "doctor"]),
+            (a.id, vec![rb.as_str()]),
+            (b.id, vec![ra.as_str(), rb.as_str()]),
             (c.id, vec![]),
         ] {
             let mut held = state.storage.rbac().get_global_roles(user).await.unwrap();
@@ -1647,18 +1567,18 @@ mod tests {
             Method::PUT,
             &format!("/internal/users/{}/global-roles", a.id),
             &token,
-            Some(&json!({"add": ["doctor"]})),
+            Some(&json!({"add": [rb]})),
         )
         .await;
         assert_eq!(single.json()["roles"], results[0]["roles"]);
         assert_eq!(single.json()["authz_version"], results[0]["authz_version"]);
 
         // The same request again: nothing is written, nothing audited, no version moves.
-        let (ra, rb) = (rows_a.len(), rows_b.len());
+        let (count_a, count_b) = (rows_a.len(), rows_b.len());
         let (va2, vb2) = (version(&state, a.id).await, version(&state, b.id).await);
         let valid = json!({"items": [
-            {"user_id": a.id, "add": ["doctor"]},
-            {"user_id": b.id, "add": ["doctor", "creator"]},
+            {"user_id": a.id, "add": [rb]},
+            {"user_id": b.id, "add": [rb, ra]},
         ]});
         let res = call(&app, Method::POST, BULK_ROLES, &token, Some(&valid)).await;
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
@@ -1670,8 +1590,8 @@ mod tests {
         assert_eq!(version(&state, b.id).await, vb2);
         assert_eq!(audit_count(&state, a.id).await, 1);
         assert_eq!(audit_count(&state, b.id).await, 1);
-        assert_eq!(outbox.rows_for_user(a.id).await.unwrap().len(), ra);
-        assert_eq!(outbox.rows_for_user(b.id).await.unwrap().len(), rb);
+        assert_eq!(outbox.rows_for_user(a.id).await.unwrap().len(), count_a);
+        assert_eq!(outbox.rows_for_user(b.id).await.unwrap().len(), count_b);
 
         // Revoking through the bulk route works the same way.
         let res = call(
@@ -1679,10 +1599,10 @@ mod tests {
             Method::POST,
             BULK_ROLES,
             &token,
-            Some(&json!({"items": [{"user_id": b.id, "remove": ["creator"]}]})),
+            Some(&json!({"items": [{"user_id": b.id, "remove": [ra]}]})),
         )
         .await;
-        assert_eq!(res.json()["results"][0]["roles"], json!(["doctor"]));
+        assert_eq!(res.json()["results"][0]["roles"], json!([rb]));
 
         for id in [a.id, b.id, c.id] {
             let _ = state.storage.users().delete(id).await;
@@ -1690,36 +1610,31 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn a_role_outside_the_scope_in_any_item_refuses_the_whole_bulk_request() {
+    async fn a_bad_role_fails_only_its_item_and_each_bulk_route_needs_its_scope() {
         if test_database_url().is_none() {
             return;
         }
         let state = test_state().await;
         let app = app_for(state.clone()).await;
-        let token = backend_token(&state, &app, SCOPE_PLATFORM_ROLES_DOCTOR_CREATOR).await;
+        let ra = global_role("a").await;
+        let token = machine_token(&state, &app, SCOPE_GLOBAL_ROLES_WRITE).await;
         let (a, _) = user_with_token(&state, UserRole::User).await;
         let (b, _) = user_with_token(&state, UserRole::User).await;
-        let outbox = state.storage.authz_outbox();
+        let (c, _) = user_with_token(&state, UserRole::User).await;
 
-        for refused in [
-            json!({"items": [
-                {"user_id": a.id, "add": ["doctor"]},
-                {"user_id": b.id, "add": ["admin"]},
-            ]}),
-            json!({"items": [
-                {"user_id": a.id, "add": ["doctor"]},
-                {"user_id": b.id, "remove": ["super_admin"]},
-            ]}),
-            json!({"items": [
-                {"user_id": a.id, "add": ["doctor"]},
-                {"user_id": b.id, "add": ["Not A Role"]},
-            ]}),
-        ] {
-            let res = call(&app, Method::POST, BULK_ROLES, &token, Some(&refused)).await;
-            assert_eq!(res.status, StatusCode::FORBIDDEN, "{refused}");
-            assert_eq!(res.json()["error"], "insufficient_scope");
-        }
-        for user in [a.id, b.id] {
+        let body = json!({"items": [
+            {"user_id": a.id, "add": [ra]},
+            {"user_id": b.id, "add": ["no_such_global_role"]},
+            {"user_id": c.id, "add": ["Not A Role"]},
+        ]});
+        let res = call(&app, Method::POST, BULK_ROLES, &token, Some(&body)).await;
+        assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+        let results = res.json()["results"].clone();
+        assert_eq!(results[0]["status"], "ok");
+        assert_eq!(results[0]["roles"], json!([ra]));
+        assert_eq!(results[1]["status"], "invalid_request");
+        assert_eq!(results[2]["status"], "invalid_request");
+        for user in [b.id, c.id] {
             assert!(state
                 .storage
                 .rbac()
@@ -1727,38 +1642,16 @@ mod tests {
                 .await
                 .unwrap()
                 .is_empty());
-            assert!(outbox.rows_for_user(user).await.unwrap().is_empty());
             assert_eq!(audit_count(&state, user).await, 0);
             assert_eq!(version(&state, user).await, 0);
         }
 
-        // The admin scope opens its four roles in bulk and still not doctor.
-        let admin = backend_token(&state, &app, SCOPE_PLATFORM_ROLES_ADMIN).await;
-        let res = call(
-            &app,
-            Method::POST,
-            BULK_ROLES,
-            &admin,
-            Some(&json!({"items": [{"user_id": a.id, "add": ["support"]}]})),
-        )
-        .await;
-        assert_eq!(res.status, StatusCode::OK, "{}", res.text());
-        assert_eq!(res.json()["results"][0]["roles"], json!(["support"]));
-        let res = call(
-            &app,
-            Method::POST,
-            BULK_ROLES,
-            &admin,
-            Some(&json!({"items": [{"user_id": b.id, "add": ["doctor"]}]})),
-        )
-        .await;
-        assert_eq!(res.status, StatusCode::FORBIDDEN);
-
-        // The directory scope and a person's token open neither bulk route.
-        let directory = backend_token(&state, &app, SCOPE_DIRECTORY_WRITE).await;
+        // The directory scopes and a person's token do not open the roles route.
+        let directory = machine_token(&state, &app, SCOPE_DIRECTORY_WRITE).await;
+        let read = machine_token(&state, &app, SCOPE_DIRECTORY_READ).await;
         let (_, user_token) = user_with_token(&state, UserRole::User).await;
-        let one = json!({"items": [{"user_id": a.id, "add": ["doctor"]}]});
-        for t in [&directory, &user_token] {
+        let one = json!({"items": [{"user_id": b.id, "add": [ra]}]});
+        for t in [&directory, &read, &user_token] {
             let res = call(&app, Method::POST, BULK_ROLES, t, Some(&one)).await;
             assert!(
                 res.status == StatusCode::FORBIDDEN || res.status == StatusCode::UNAUTHORIZED,
@@ -1766,8 +1659,10 @@ mod tests {
                 res.status
             );
         }
+        // The roles scope and a person's token do not open the memberships read; either
+        // directory scope does.
         let ids = json!({"user_ids": [a.id]});
-        for t in [&token, &admin, &user_token] {
+        for t in [&token, &user_token] {
             let res = call(&app, Method::POST, BULK_MEMBERSHIPS, t, Some(&ids)).await;
             assert!(
                 res.status == StatusCode::FORBIDDEN || res.status == StatusCode::UNAUTHORIZED,
@@ -1775,8 +1670,13 @@ mod tests {
                 res.status
             );
         }
+        for t in [&read, &directory] {
+            let res = call(&app, Method::POST, BULK_MEMBERSHIPS, t, Some(&ids)).await;
+            assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+            assert_eq!(res.json()["users"][0]["global_roles"], json!([ra]));
+        }
 
-        for id in [a.id, b.id] {
+        for id in [a.id, b.id, c.id] {
             let _ = state.storage.users().delete(id).await;
         }
     }
@@ -1788,15 +1688,15 @@ mod tests {
         }
         let state = test_state().await;
         let app = app_for(state.clone()).await;
-        let token = backend_token(&state, &app, SCOPE_PLATFORM_ROLES_DOCTOR_CREATOR).await;
+        let token = machine_token(&state, &app, SCOPE_GLOBAL_ROLES_WRITE).await;
         let dup = Uuid::new_v4();
-        let item = |id: Uuid| json!({"user_id": id, "add": ["doctor"]});
+        let item = |id: Uuid| json!({"user_id": id, "add": ["any_role"]});
 
         let bad = [
             json!({"items": []}),
             json!({"items": [item(dup), item(dup)]}),
             json!({"items": (0..501).map(|_| item(Uuid::new_v4())).collect::<Vec<_>>()}),
-            json!({"items": [{"user_id": "not-a-uuid", "add": ["doctor"]}]}),
+            json!({"items": [{"user_id": "not-a-uuid", "add": ["any_role"]}]}),
             json!({"items": [{"user_id": dup, "colour": "red"}]}),
             json!({}),
         ];
@@ -1813,9 +1713,9 @@ mod tests {
             Some(&json!({"user_ids": []})),
         )
         .await;
-        // The roles token does not open the memberships route; the directory one does.
+        // The roles token does not open the memberships route; a directory one does.
         assert!(res.status == StatusCode::FORBIDDEN || res.status == StatusCode::UNAUTHORIZED);
-        let directory = backend_token(&state, &app, SCOPE_DIRECTORY_WRITE).await;
+        let directory = machine_token(&state, &app, SCOPE_DIRECTORY_WRITE).await;
         for body in [
             json!({"user_ids": []}),
             json!({"user_ids": (0..501).map(|_| Uuid::new_v4()).collect::<Vec<_>>()}),
@@ -1852,15 +1752,16 @@ mod tests {
         }
         let state = test_state().await;
         let app = app_for(state.clone()).await;
-        let directory = backend_token(&state, &app, SCOPE_DIRECTORY_WRITE).await;
-        let roles = backend_token(&state, &app, SCOPE_PLATFORM_ROLES_DOCTOR_CREATOR).await;
+        let directory = machine_token(&state, &app, SCOPE_DIRECTORY_WRITE).await;
+        let roles = machine_token(&state, &app, SCOPE_GLOBAL_ROLES_WRITE).await;
+        let (ra, rb) = (global_role("a").await, global_role("b").await);
         let org_id = Uuid::new_v4();
         let res = call(
             &app,
             Method::POST,
             "/internal/organizations",
             &directory,
-            Some(&json!({"id": org_id, "name": "Bulk Clinic", "slug": slug(), "kind": "clinic"})),
+            Some(&json!({"id": org_id, "name": "Bulk Organization", "slug": slug(), "kind": "clinic"})),
         )
         .await;
         assert_eq!(res.status, StatusCode::CREATED, "{}", res.text());
@@ -1881,7 +1782,7 @@ mod tests {
             Method::PUT,
             &format!("/internal/users/{}/global-roles", seated.id),
             &roles,
-            Some(&json!({"add": ["doctor", "creator"]})),
+            Some(&json!({"add": [rb, ra]})),
         )
         .await;
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
@@ -1924,7 +1825,7 @@ mod tests {
             assert_eq!(users[i]["global_roles"], single.json()["global_roles"]);
             assert_eq!(users[i]["orgs"], single.json()["orgs"]);
         }
-        assert_eq!(users[0]["global_roles"], json!(["creator", "doctor"]));
+        assert_eq!(users[0]["global_roles"], json!([ra, rb]));
         assert_eq!(users[0]["orgs"][0]["id"], json!(org_id));
         assert_eq!(users[0]["orgs"][0]["template_roles"], json!(["doctor"]));
         assert_eq!(users[2]["orgs"], json!([]));
@@ -1950,10 +1851,10 @@ mod tests {
             std::sync::Arc::new(crate::ratelimit::AdminRateLimiter::new(2, 60));
         let app = app_for(state.clone()).await;
         let ip = own_ip();
-        let token = backend_token(&state, &app, SCOPE_PLATFORM_ROLES_DOCTOR_CREATOR).await;
+        let token = machine_token(&state, &app, SCOPE_GLOBAL_ROLES_WRITE).await;
         let items = |n: usize| {
             json!({"items": (0..n)
-                .map(|_| json!({"user_id": Uuid::new_v4(), "add": ["doctor"]}))
+                .map(|_| json!({"user_id": Uuid::new_v4(), "add": ["any_role"]}))
                 .collect::<Vec<_>>()})
         };
         for _ in 0..2 {
@@ -1970,7 +1871,7 @@ mod tests {
             crate::ratelimit::AdminRateLimiter::named("directory_items", 10, 60),
         );
         let app = app_for(state.clone()).await;
-        let token = backend_token(&state, &app, SCOPE_PLATFORM_ROLES_DOCTOR_CREATOR).await;
+        let token = machine_token(&state, &app, SCOPE_GLOBAL_ROLES_WRITE).await;
         let res = call(&app, Method::POST, BULK_ROLES, &token, Some(&items(6))).await;
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
         let res = call(&app, Method::POST, BULK_ROLES, &token, Some(&items(6))).await;
@@ -1986,12 +1887,12 @@ mod tests {
             Method::PUT,
             &format!("/internal/users/{}/global-roles", Uuid::new_v4()),
             &token,
-            Some(&json!({"add": ["doctor"]})),
+            Some(&json!({"add": ["any_role"]})),
         )
         .await;
         assert_eq!(res.status, StatusCode::NOT_FOUND);
         // The memberships read shares the client's item budget.
-        let directory = backend_token(&state, &app, SCOPE_DIRECTORY_WRITE).await;
+        let directory = machine_token(&state, &app, SCOPE_DIRECTORY_WRITE).await;
         let res = call(
             &app,
             Method::POST,

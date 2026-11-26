@@ -400,8 +400,8 @@ pub fn oauth_authorize() {}
 #[allow(dead_code)]
 pub fn oauth_authorize_login() {}
 
-/// The routes only the backend calls (`service_middleware`: a first-party machine client). Not
-/// served by any route; committed at `packages/auth-client/openapi.internal.json` so the backend
+/// Routes only machine clients call (`service_middleware`: a first-party machine client). Not
+/// served by any route; committed at `packages/auth-client/openapi.internal.json` so a service
 /// can generate from it, and held to the same drift test as the public one.
 #[derive(OpenApi)]
 #[openapi(
@@ -412,7 +412,7 @@ pub fn oauth_authorize_login() {}
     info(
         title = "Treato ID internal",
         version = env!("CARGO_PKG_VERSION"),
-        description = "Routes for first-party services (the backend), behind a service token.",
+        description = "Routes for machine clients, behind a client-credentials token with the route's scope.",
         license(name = "Proprietary")
     ),
     components(

@@ -28,7 +28,7 @@ use crate::AppState;
 
 const FORM: &str = "application/x-www-form-urlencoded";
 const FIXED_UUID: &str = "00000000-0000-4000-8000-000000000001";
-const BACKEND_SECRET: &str = "test-only-backend-secret-0123456789abcdef";
+const MACHINE_SECRET: &str = crate::test_http::TEST_MACHINE_SECRET;
 
 struct Fx {
     state: AppState,
@@ -862,22 +862,22 @@ async fn m2m_token_refused_on_every_route() {
     let (_, recorded) = crate::routes::create_router_recorded(f.state.clone());
     assert!(recorded.len() > 250, "{} routes recorded", recorded.len());
 
-    // The controls: on the same route a person's token, an administrator's and the backend's get
+    // The controls: on the same route a person's token, an administrator's and a machine client's get
     // past the middleware, so a refusal of the M2M token is the middleware's, not the handler's.
     let user = make_user(&f.state, UserStatus::Active, UserRole::User).await;
     let (user_token, _) = session_token(&f.state, &user).await;
     let admin = make_user(&f.state, UserStatus::Active, UserRole::SuperAdmin).await;
     let (admin_token, _) = session_token(&f.state, &admin).await;
-    let backend = crate::test_http::backend_client(JwtService::hash_refresh_token(BACKEND_SECRET));
-    f.state.storage.clients().upsert(&backend).await.unwrap();
-    f.state.jwt_service.add_expected_audience(&backend.id);
-    let backend_token = {
+    let machine = crate::test_http::machine_client();
+    f.state.storage.clients().upsert(&machine).await.unwrap();
+    f.state.jwt_service.add_expected_audience(&machine.id);
+    let machine_token = {
         let res = f
             .token(
                 &[
                     ("grant_type", "client_credentials"),
-                    ("client_id", crate::middleware::BACKEND_CLIENT_ID),
-                    ("client_secret", BACKEND_SECRET),
+                    ("client_id", crate::test_http::TEST_MACHINE_CLIENT),
+                    ("client_secret", MACHINE_SECRET),
                 ],
                 "10.7.0.1",
             )
@@ -931,12 +931,14 @@ async fn m2m_token_refused_on_every_route() {
                             &f.app,
                             route.method,
                             route.path,
-                            Some(&backend_token),
+                            Some(&machine_token),
                             &ip_for(n + 2000),
                         )
                         .await;
                         if control == StatusCode::UNAUTHORIZED {
-                            failures.push(format!("{label}: the backend's token was refused too"));
+                            failures.push(format!(
+                                "{label}: the machine client's token was refused too"
+                            ));
                         }
                     }
                     // Reads only: an administrator's write has effects a walk must not have.

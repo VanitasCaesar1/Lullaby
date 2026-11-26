@@ -52,6 +52,7 @@ mod internal_api_keys_tests;
 pub mod internal_directory;
 pub mod internal_erasure;
 pub mod internal_sign_in_links;
+pub mod internal_users;
 pub mod introspect;
 pub mod jit;
 pub mod jwt_templates;

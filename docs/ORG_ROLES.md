@@ -86,8 +86,8 @@ either kind is required (`at_least_one_role_of_either_kind_is_required`, `..._ov
   A mapping's `role_id` is looked up in `roles` (an unknown id is `400 invalid_role`) and the column is a foreign key to
   `roles`, so a custom role id cannot be stored: `scim_mapping_refuses_a_custom_role`. The SCIM worker writes `idp`
   rows of template roles only and never touches custom roles.
-- A backendgo directory seat write deletes the member's custom roles that hold an administrative scope in its own
-  transaction and leaves the others (Q-R6 default, a founder decision still pending). It leaves the `idp` role rows the
+- A machine client's membership write (`PUT /internal/organizations/:id/members/:user_id`) deletes the member's custom
+  roles that hold an administrative scope in its own transaction and leaves the others. It leaves the `idp` role rows the
   SCIM directory wrote and replaces only the `manual` ones. Tests:
   `a_directory_seat_write_deletes_the_members_administrative_custom_roles_and_keeps_the_rest`,
   `a_directory_seat_write_removes_the_administrative_custom_role_of_a_seat_scim_manages`.

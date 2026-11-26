@@ -1,7 +1,7 @@
 //! The event feed (Wave 4, E2b; design Item 4, "Feed routes"): the audit events after a position,
 //! oldest first, as the bodies a webhook gets, on `AuditStore::events_after`.
 //!
-//! One shared reader, two mounts: `GET /internal/events` (the backend, scope `events:read`, every
+//! One shared reader, two mounts: `GET /internal/events` (a machine client, scope `events:read`, every
 //! hook event, optionally one organization) and `GET /developer/v1/events` (an organization's
 //! credential, scope `events:read`, only that organization, only the five `Organization.*` hook
 //! events). The organization is filtered in SQL, never after the read.
@@ -82,7 +82,7 @@ pub struct FeedPage {
 
 /// Whose feed this is.
 enum Audience {
-    /// The backend: every hook event, an organization only when it asks for one.
+    /// A machine client: every hook event, an organization only when it asks for one.
     Platform,
     /// An organization's credential: its own organization and the five organization events.
     Organization(Uuid),
@@ -94,7 +94,7 @@ fn invalid(message: &str) -> ApiError {
 
 type Query_ = Result<Query<FeedQuery>, QueryRejection>;
 
-/// GET /internal/events: every hook event, optionally one organization (the backend's feed).
+/// GET /internal/events: every hook event, optionally one organization (a machine client's feed).
 #[utoipa::path(
     get,
     path = "/internal/events",

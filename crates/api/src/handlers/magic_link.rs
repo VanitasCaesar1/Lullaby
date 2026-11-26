@@ -376,7 +376,7 @@ pub async fn magic_link_send(
 }
 
 // ============================================================================
-// Sign-in links sent for an account (console and backend)
+// Sign-in links sent for an account (console and machine clients)
 // ============================================================================
 
 /// The account's own verified address, lower-cased, or `None`: its verified e-mail credential
@@ -408,7 +408,7 @@ async fn verified_email_of(state: &AppState, user: &User) -> Result<Option<Strin
 }
 
 /// Send `user` the existing magic link, to their own verified address only. For the console
-/// (`POST /admin/users/:id/sign-in-link`) and the backend (`POST /internal/sign-in-links`); the
+/// (`POST /admin/users/:id/sign-in-link`) and a machine client (`POST /internal/sign-in-links`); the
 /// caller has authorised the request and audits it. Nothing about the link or the address is
 /// returned: only the person's mailbox sees it.
 ///
@@ -602,7 +602,8 @@ mod tests {
 
     use super::*;
     use crate::handlers::sign_in_experience::tests::{authed, user_with_token, ROW_LOCK};
-    use crate::middleware::{BACKEND_CLIENT_ID, SCOPE_INTERNAL_READ, SCOPE_SIGN_IN_LINKS_SEND};
+    use crate::middleware::{SCOPE_INTERNAL_READ, SCOPE_SIGN_IN_LINKS_SEND};
+    use crate::test_http::TEST_MACHINE_CLIENT;
     use crate::test_support::{app_for, request_json, send, test_database_url, test_state_with};
     use treato_common::audit::{key as audit_key, AuditActorType};
     use treato_common::UserRole;
@@ -1069,10 +1070,10 @@ mod tests {
         let _ = state.storage.users().delete(user.id).await;
     }
 
-    // ── Sign-in links sent by the console and by the backend ─────────────────────────────────
+    // ── Sign-in links sent by the console and by a machine client ────────────────────────────
     // (`docs/designs/sign-in-tokens.md`)
 
-    const BACKEND_SECRET: &str = "test-only-backend-secret-0123456789abcdef";
+    const MACHINE_SECRET: &str = crate::test_http::TEST_MACHINE_SECRET;
 
     /// The `User.SignInLink.Sent` rows that name `user` as their target.
     async fn sent_events(
@@ -1271,36 +1272,19 @@ mod tests {
         send(app, req).await
     }
 
-    #[test]
-    fn the_backend_client_may_hold_the_sign_in_link_scope() {
-        let client = crate::test_http::backend_client("hash".to_string());
-        assert!(client.scopes.iter().any(|s| s == SCOPE_SIGN_IN_LINKS_SEND));
-    }
-
     #[tokio::test(flavor = "multi_thread")]
-    async fn the_backend_route_needs_the_scope_pins_the_client_and_carries_the_client_id() {
+    async fn the_machine_route_needs_the_scope_opens_to_any_holder_and_carries_the_client_id() {
         // DB-backed.
         if test_database_url().is_none() {
             return;
         }
         let (state, mails) = state_with_mail().await;
-        let backend = crate::test_http::backend_client(
-            treato_auth_core::JwtService::hash_refresh_token(BACKEND_SECRET),
-        );
-        state.storage.clients().upsert(&backend).await.unwrap();
-        state.jwt_service.add_expected_audience(&backend.id);
-        // Another machine client that holds the scope: the route is still the backend's.
-        let other_id = format!("treato-other-{}", Uuid::new_v4().simple());
-        let other = treato_common::OAuthClient::new(
-            other_id.clone(),
-            "Other machine".to_string(),
-            Vec::new(),
-            vec![SCOPE_SIGN_IN_LINKS_SEND.to_string()],
-        )
-        .as_first_party()
-        .with_secret(treato_auth_core::JwtService::hash_refresh_token(
-            BACKEND_SECRET,
-        ));
+        let machine = crate::test_http::machine_client();
+        state.storage.clients().upsert(&machine).await.unwrap();
+        state.jwt_service.add_expected_audience(&machine.id);
+        // Another machine client that holds only this scope: the route is open to it too.
+        let other_id = format!("test-machine-{}", Uuid::new_v4().simple());
+        let other = crate::test_http::machine_client_with(&other_id, &[SCOPE_SIGN_IN_LINKS_SEND]);
         state.storage.clients().upsert(&other).await.unwrap();
         state.jwt_service.add_expected_audience(&other_id);
         let app = app_for(state.clone()).await;
@@ -1318,27 +1302,26 @@ mod tests {
         with_row(&state, true, false, |_| async move {
             let good = service_token(
                 &app,
-                BACKEND_CLIENT_ID,
-                BACKEND_SECRET,
+                TEST_MACHINE_CLIENT,
+                MACHINE_SECRET,
                 SCOPE_SIGN_IN_LINKS_SEND,
             )
             .await;
             // Without the scope, and without a token, the route is closed.
-            let wrong_scope =
-                service_token(&app, BACKEND_CLIENT_ID, BACKEND_SECRET, SCOPE_INTERNAL_READ).await;
+            let wrong_scope = service_token(
+                &app,
+                TEST_MACHINE_CLIENT,
+                MACHINE_SECRET,
+                SCOPE_INTERNAL_READ,
+            )
+            .await;
             let res = internal_send(&app, &wrong_scope, json!({"user_id": uid})).await;
             assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
             let res = call(&app, "/internal/sign-in-links", json!({"user_id": uid})).await;
             assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
-            // Another machine client holding the scope is refused by the handler.
-            let theirs =
-                service_token(&app, &other2, BACKEND_SECRET, SCOPE_SIGN_IN_LINKS_SEND).await;
-            let res = internal_send(&app, &theirs, json!({"user_id": uid})).await;
-            assert_eq!(res.status, StatusCode::FORBIDDEN, "{}", res.text());
-            assert_eq!(res.json()["error"], "client_not_allowed");
             assert!(m2.lock().unwrap().is_empty());
 
-            // The backend sends one mail to the verified address; client_id rides in the link.
+            // The machine client sends one mail to the verified address; client_id rides in the link.
             let res = internal_send(
                 &app,
                 &good,
@@ -1368,7 +1351,7 @@ mod tests {
             assert_eq!(events.len(), 1, "{events:?}");
             let actor = events[0].actor.as_ref().unwrap();
             assert_eq!(actor.kind, AuditActorType::Client);
-            assert_eq!(actor.id, BACKEND_CLIENT_ID);
+            assert_eq!(actor.id, TEST_MACHINE_CLIENT);
             let dump = format!("{:?}", events[0]);
             assert!(!dump.contains(&email2) && !dump.contains(&token), "{dump}");
 
@@ -1398,15 +1381,30 @@ mod tests {
             let res = internal_send(&app, &good, json!({"user_id": uid, "extra": 1})).await;
             assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
             assert_eq!(m2.lock().unwrap().len(), 2);
+
+            // No client id is special: another machine client holding the scope sends too, and
+            // the audit row names it.
+            let theirs =
+                service_token(&app, &other2, MACHINE_SECRET, SCOPE_SIGN_IN_LINKS_SEND).await;
+            let res = internal_send(&app, &theirs, json!({"user_id": uid})).await;
+            assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+            assert_eq!(m2.lock().unwrap().len(), 3);
+            let events = sent_events(&st, uid).await;
+            assert!(
+                events
+                    .iter()
+                    .any(|e| e.actor.as_ref().is_some_and(|a| a.id == other2)),
+                "{events:?}"
+            );
         })
         .await;
-        // And with magic links off the backend route is refused as the method is.
+        // And with magic links off the route is refused as the method is.
         let good = {
             let app = app_for(state.clone()).await;
             service_token(
                 &app,
-                BACKEND_CLIENT_ID,
-                BACKEND_SECRET,
+                TEST_MACHINE_CLIENT,
+                MACHINE_SECRET,
                 SCOPE_SIGN_IN_LINKS_SEND,
             )
             .await

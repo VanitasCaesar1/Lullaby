@@ -287,8 +287,8 @@ leak.
 (today only [`GET /developer/v1/events`](#events-api)). The key needs the scope the route names
 (`events:read`).
 
-**Checking a key (for the backend).** `POST /internal/api-keys/verify` with `{key}` (never in a
-URL), behind a service token with the scope `api_keys:verify`. The answer is `200 {valid: true,
+**Checking a key (for your service).** `POST /internal/api-keys/verify` with `{key}` (never in a
+URL), behind a machine client's token with the scope `api_keys:verify`. The answer is `200 {valid: true,
 key_id, name, organization_id, scopes, expires_at}` or `200 {valid: false}`: every reason for
 `false` (unknown id, wrong secret, expired, revoked, organization not active, wrong marker) is the
 same body. A storage failure is `503`, never `valid: false`. A caller may cache a positive answer
@@ -303,18 +303,17 @@ token is refused there by design. Every refusal at `/token` is the same `401 inv
 Failures are counted per client id **and** address (10 in 15 minutes), so a stranger cannot lock an
 integration out.
 
-## Sending a person a sign-in link (for the backend)
+## Sending a person a sign-in link (for your service)
 
-`POST /internal/sign-in-links` with `{user_id, client_id?, app_source?}`, behind a service token with
-the scope `sign_in_links:send`. Treato ID mails the existing magic link (15 minutes, once, the same
+`POST /internal/sign-in-links` with `{user_id, client_id?, app_source?}`, behind a machine client's
+token with the scope `sign_in_links:send`. Treato ID mails the existing magic link (15 minutes, once, the same
 `one_time_tokens` store, template and per-address limit of 5 an hour as `POST /magic-link/send`)
 to the account's **own verified e-mail** and answers `200 {sent: true}`. Nothing else comes back:
-no link, no token, no address. So the backend can start a sign-in for a person, never sign in as
+no link, no token, no address. So a service can start a sign-in for a person, never sign in as
 one; only the person's mailbox sees the link. `client_id` and `app_source` (1 to 128 characters)
 ride in the link and are carried to `POST /magic-link/verify`, as for the public send.
 
-Only `treato-backend` may call it: the handler refuses any other machine client with
-`403 client_not_allowed`, even one that holds the scope. Refusals, each with its code in
+Any machine client holding the scope may call it. Refusals, each with its code in
 `{error, message}`: `404 user_not_found`; `409 account_not_active` (suspended, merged or erased);
 `409 no_verified_email` (no verified address that opens that account); `403 method_disabled`
 (magic links are off in the sign-in experience); `429 rate_limited`; `503 email_not_configured`;
@@ -407,7 +406,7 @@ channels share one schema.
 
 | Endpoint | Credential | Sees |
 |----------|------------|------|
-| `GET /internal/events` | service token with `events:read` (the backend) | every hook event; `organization_id` optional. 120 a minute |
+| `GET /internal/events` | a machine client's token with `events:read` | every hook event; `organization_id` optional. 120 a minute |
 | `GET /developer/v1/events` | an organization's API key or machine-app token with `events:read` | only that organization, only the five `Organization.*` events (`Created`, `Data.Updated`, `Membership.Updated`, `Invitation.Created`, `Invitation.Accepted`) |
 
 Query: `after` (a `next_cursor`), `range_start` (RFC 3339; not with `after`), `events` (comma list
@@ -438,7 +437,7 @@ of the routes the apps call, plus `GET /developer/v1/events`. It is built from t
 `#[utoipa::path]` annotations on the handlers. The same document is committed at
 `packages/auth-client/openapi.json`; a test fails when the two differ, and
 `UPDATE_OPENAPI=1 cargo test -p treato-api openapi` rewrites the file. A second document,
-`packages/auth-client/openapi.internal.json`, holds the two routes only the backend calls
+`packages/auth-client/openapi.internal.json`, holds the two routes only machine clients call
 (`/internal/events`, `/internal/api-keys/verify`); no route serves it. Console and `/admin/*`
 routes are not in either. Tests fail when a route under the apps' prefixes is not documented, or a
 documented path is not a route. There is no Swagger UI (its assets come from a CDN that the
@@ -493,6 +492,29 @@ const { data } = await identify({ client: auth.client, body: { identifier }, thr
 - **Publishing.** Pushing a tag `auth-client-v<version>` (the version in `package.json`) runs
   `.github/workflows/auth-client.yml`, which builds, tests and publishes with `GITHUB_TOKEN`.
   Nothing has been published yet.
+
+## Machine clients
+
+Your own services call the `/internal/*` routes (erase an account, spend a step-up proof,
+provision organizations, memberships and global roles, check an API key, read the event feed) with
+a client-credentials token of a **machine client**: a confidential, first-party OAuth client with
+no redirect URIs. No client id is special; grant a scope to a machine client to open its routes
+to that client:
+
+| Scope | Opens |
+|-------|-------|
+| `internal:erase` | `POST /internal/users/:id/erase` |
+| `internal:read` | `GET /internal/users/:id/erasure` |
+| `internal:step_up` | `POST /internal/step-up/consume` |
+| `users:read` | `GET /internal/users/:id` |
+| `sign_in_links:send` | `POST /internal/sign-in-links` |
+| `directory:write` | `POST /internal/organizations`, `PUT`/`DELETE /internal/organizations/:id/members/:user_id`, the membership reads |
+| `directory:read` | `GET /internal/users/:id/memberships`, `POST /internal/users/memberships/bulk` |
+| `global_roles:write` | `PUT /internal/users/:id/global-roles`, `POST /internal/users/global-roles/bulk` |
+| `api_keys:verify` | `POST /internal/api-keys/verify` |
+| `events:read` | `GET /internal/events` |
+
+Bodies, answers and limits: `docs/src/advanced/machine-clients.md`.
 
 ## Scopes
 

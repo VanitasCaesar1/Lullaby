@@ -712,35 +712,48 @@ pub async fn userinfo_middleware(
 // Service (machine client) authentication: `/internal/*`
 // ---------------------------------------------------------------------------------------------
 
-/// The machine client `/internal/sign-in-links` accepts (until those routes take any client
-/// holding the scope). Nothing registers it at boot: an operator declares or creates it.
-pub const BACKEND_CLIENT_ID: &str = "treato-backend";
 /// Scope that lets a machine client erase an identity (`POST /internal/users/:id/erase`).
 pub const SCOPE_INTERNAL_ERASE: &str = "internal:erase";
 /// Scope that lets a machine client read an erasure proof (`GET /internal/users/:id/erasure`).
 pub const SCOPE_INTERNAL_READ: &str = "internal:read";
 /// Scope that lets a machine client spend a step-up proof (`POST /internal/step-up/consume`).
 pub const SCOPE_INTERNAL_STEP_UP: &str = "internal:step_up";
-/// Scope that lets a machine client create organizations and set or remove seats
-/// (`/internal/organizations*`, `GET /internal/users/:id/memberships`).
+/// Scope that lets a machine client read a person's profile (`GET /internal/users/:id`).
+pub const SCOPE_USERS_READ: &str = "users:read";
+/// Scope that lets a machine client read memberships (`GET /internal/users/:id/memberships`,
+/// `POST /internal/users/memberships/bulk`). [`SCOPE_DIRECTORY_WRITE`] opens them too.
+pub const SCOPE_DIRECTORY_READ: &str = "directory:read";
+/// Scope that lets a machine client create organizations and set or remove memberships
+/// (`/internal/organizations*`), and read memberships.
 pub const SCOPE_DIRECTORY_WRITE: &str = "directory:write";
-/// Scope that lets a machine client grant and revoke the `doctor` and `creator` platform
-/// roles, and no other (`PUT /internal/users/:id/global-roles`).
-pub const SCOPE_PLATFORM_ROLES_DOCTOR_CREATOR: &str = "platform_roles:doctor_creator";
-/// Scope that lets a machine client grant and revoke the `super_admin` and `admin` platform
-/// roles, and no other (`PUT /internal/users/:id/global-roles`). Held only by `treato-backend`,
-/// which copies backendgo's `admin_staff` (decision 28 Oct 2026, plan W6.2b).
-pub const SCOPE_PLATFORM_ROLES_ADMIN: &str = "platform_roles:admin";
+/// Scope that lets a machine client grant and revoke global roles (`roles` with no
+/// organization type) (`PUT /internal/users/:id/global-roles` and its bulk form).
+pub const SCOPE_GLOBAL_ROLES_WRITE: &str = "global_roles:write";
 /// Scope that lets a machine client ask whether an organization's API key is valid
-/// (`POST /internal/api-keys/verify`, Wave 4 item 3).
+/// (`POST /internal/api-keys/verify`).
 pub const SCOPE_API_KEYS_VERIFY: &str = "api_keys:verify";
-/// Scope that lets the backend have a person's own verified address mailed a sign-in link
-/// (`POST /internal/sign-in-links`). Held only by `treato-backend`; the handler also pins the
-/// client id.
+/// Scope that lets a machine client have a person's own verified address mailed a sign-in
+/// link (`POST /internal/sign-in-links`).
 pub const SCOPE_SIGN_IN_LINKS_SEND: &str = "sign_in_links:send";
-/// Scope that lets an organization credential, or the backend client, read the event feed
-/// (`GET /developer/v1/events`, `GET /internal/events`, Wave 4 item 4).
+/// Scope that lets an organization credential, or a machine client, read the event feed
+/// (`GET /developer/v1/events`, `GET /internal/events`).
 pub const SCOPE_EVENTS_READ: &str = "events:read";
+
+/// Every scope a route under `/internal/*` accepts. An operator grants one to a machine client
+/// (see [`is_machine_client`]) to open that route to it; no client id is special.
+/// `docs/src/advanced/machine-clients.md` documents each one.
+pub const MACHINE_SCOPES: &[&str] = &[
+    SCOPE_INTERNAL_ERASE,
+    SCOPE_INTERNAL_READ,
+    SCOPE_INTERNAL_STEP_UP,
+    SCOPE_USERS_READ,
+    SCOPE_DIRECTORY_READ,
+    SCOPE_DIRECTORY_WRITE,
+    SCOPE_GLOBAL_ROLES_WRITE,
+    SCOPE_API_KEYS_VERIFY,
+    SCOPE_SIGN_IN_LINKS_SEND,
+    SCOPE_EVENTS_READ,
+];
 
 /// True for the subject of an organization machine app's token (`m2m:<client id>`): never a
 /// person, never accepted where a user is expected.
@@ -758,12 +771,6 @@ pub fn is_machine_client(client: &treato_common::OAuthClient) -> bool {
 #[derive(Debug, Clone)]
 pub struct ServiceClient(pub String);
 
-/// The route's scopes that the caller's token and client both hold (at least one). Inserted by
-/// [`service_middleware`] for a route built with [`ServiceAuth::any_of`], so the handler can
-/// limit what each scope allows.
-#[derive(Clone, Debug)]
-pub struct ServiceScopes(pub Vec<&'static str>);
-
 /// State of [`service_middleware`]: the app and the scopes the route accepts (any one of them).
 #[derive(Clone)]
 pub struct ServiceAuth {
@@ -773,15 +780,16 @@ pub struct ServiceAuth {
 
 impl ServiceAuth {
     pub fn new(state: AppState, required_scope: &'static str) -> Self {
-        Self {
-            state,
-            accepted_scopes: std::sync::Arc::from([required_scope]),
-        }
+        Self::any_of(state, &[required_scope])
     }
 
-    /// A route that accepts any one of `scopes`; the ones the caller holds reach the handler as
-    /// [`ServiceScopes`].
+    /// A route that accepts any one of `scopes`. Each must be in [`MACHINE_SCOPES`], the list
+    /// the operator guide documents (checked when the router is built, in debug builds).
     pub fn any_of(state: AppState, scopes: &[&'static str]) -> Self {
+        debug_assert!(
+            scopes.iter().all(|s| MACHINE_SCOPES.contains(s)),
+            "a service route scope missing from MACHINE_SCOPES: {scopes:?}"
+        );
         Self {
             state,
             accepted_scopes: std::sync::Arc::from(scopes),
@@ -877,7 +885,6 @@ pub async fn service_middleware(
     }
 
     request.extensions_mut().insert(ServiceClient(client.id));
-    request.extensions_mut().insert(ServiceScopes(held));
     Ok(next.run(request).await)
 }
 

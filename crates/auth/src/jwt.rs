@@ -52,7 +52,8 @@ pub struct TreatoClaims {
     /// Enrollment flag; sensitive endpoints also require signed MFA methods and auth_time.
     #[serde(default)]
     pub mfa_enabled: bool,
-    /// Global platform roles: ["user", "doctor", "creator", "advertiser", "admin"]
+    /// Global roles: the names of the `roles` rows with no organization type the user holds
+    /// (granted in the console or with `global_roles:write`).
     pub global_roles: Vec<String>,
     /// Active organization context (if user selected one)
     #[serde(skip_serializing_if = "Option::is_none")]

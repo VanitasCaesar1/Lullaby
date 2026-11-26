@@ -1,20 +1,20 @@
-//! A sign-in link for one account, asked for by the backend (`docs/designs/sign-in-tokens.md`).
+//! A sign-in link for one account, asked for by a machine client
+//! (`docs/designs/sign-in-tokens.md`).
 //!
 //! `POST /internal/sign-in-links` (scope `sign_in_links:send`): body
 //! `{user_id, client_id?, app_source?}`. Treato ID mails the existing magic link to the
 //! account's own verified address and answers `{"sent": true}`. Nothing else comes back: no
-//! link, no token, no address. So the backend can start a sign-in for someone, never take one
-//! over; only the person's mailbox sees the link.
+//! link, no token, no address. So a machine client can start a sign-in for someone, never take
+//! one over; only the person's mailbox sees the link.
 //!
 //! `client_id` and `app_source` ride in the link as they do for the public
 //! `POST /magic-link/send` (carried to `verify`, which checks them as it does for any link).
 //! Refusals, each with its code: `403 method_disabled`, `409 account_not_active`,
-//! `409 no_verified_email`, `404 user_not_found`, `403 client_not_allowed`.
+//! `409 no_verified_email`, `404 user_not_found`.
 //!
-//! The scope is held only by `treato-backend`, and the handler refuses any other machine
-//! client even one that holds the scope (an administrator can grant a scope to a client; this
-//! one stays the backend's). Audited as `User.SignInLink.Sent` with the client as actor and the
-//! user as target: no address. Behind `service_middleware` and the strict rate limit.
+//! Any machine client holding the scope may call it: granting `sign_in_links:send` is the
+//! operator's decision. Audited as `User.SignInLink.Sent` with the client as actor and the user
+//! as target: no address. Behind `service_middleware` and the strict rate limit.
 
 use axum::{
     extract::{rejection::JsonRejection, State},
@@ -27,7 +27,7 @@ use treato_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
 use uuid::Uuid;
 
 use crate::error::ApiError;
-use crate::middleware::{ServiceClient, BACKEND_CLIENT_ID};
+use crate::middleware::ServiceClient;
 use crate::AppState;
 
 /// Longest `client_id` or `app_source` accepted.
@@ -61,14 +61,6 @@ pub async fn send_sign_in_link(
     Extension(client): Extension<ServiceClient>,
     body: Result<Json<SignInLinkRequest>, JsonRejection>,
 ) -> Result<Json<Value>, ApiError> {
-    if client.0 != BACKEND_CLIENT_ID {
-        tracing::warn!(client_id = %client.0, "Sign-in link refused for a client other than the backend");
-        return Err(ApiError::coded(
-            StatusCode::FORBIDDEN,
-            "client_not_allowed",
-            "Only the backend may send sign-in links",
-        ));
-    }
     let Json(req) = body.map_err(|_| invalid("invalid body"))?;
     if req.user_id.is_nil() {
         return Err(invalid("user_id must be a UUID"));
@@ -88,7 +80,7 @@ pub async fn send_sign_in_link(
         .actor(AuditActor::client(&client.0))
         .target(AuditTarget::new("user", user.id))
         .user_id(user.id)
-        .metadata(json!({"by": "backend"}));
+        .metadata(json!({"by": "machine_client"}));
     // The mail is out; a lost audit write must not turn it into an error the caller retries.
     if let Err(e) = state.storage.audit().record_event(&event).await {
         tracing::error!(error = %e, client_id = %client.0, user_id = %user.id, "Failed to write User.SignInLink.Sent audit event");

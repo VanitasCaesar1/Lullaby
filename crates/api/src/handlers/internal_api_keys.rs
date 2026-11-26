@@ -1,6 +1,6 @@
-//! `POST /internal/api-keys/verify` (Wave 4, M3b; design Item 3, "Verification"): the backend asks
-//! whether an organization's API key is good. Behind `service_middleware` with the scope
-//! `api_keys:verify` (the `treato-backend` client holds it) and its own rate-limit bucket,
+//! `POST /internal/api-keys/verify` (Wave 4, M3b; design Item 3, "Verification"): a machine
+//! client (the service an organization's key calls) asks whether the key is good. Behind
+//! `service_middleware` with the scope `api_keys:verify` and its own rate-limit bucket,
 //! `apikeys:<address>` (600 a minute), apart from the strict 30 a minute the step-up and erasure
 //! routes share.
 //!

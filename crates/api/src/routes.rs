@@ -17,9 +17,9 @@ use crate::{
     middleware::{
         admin_middleware, auth_middleware, developer_middleware, service_middleware,
         userinfo_middleware, DeveloperAuth, ServiceAuth, SCOPE_API_KEYS_VERIFY,
-        SCOPE_DIRECTORY_WRITE, SCOPE_EVENTS_READ, SCOPE_INTERNAL_ERASE, SCOPE_INTERNAL_READ,
-        SCOPE_INTERNAL_STEP_UP, SCOPE_PLATFORM_ROLES_ADMIN, SCOPE_PLATFORM_ROLES_DOCTOR_CREATOR,
-        SCOPE_SIGN_IN_LINKS_SEND,
+        SCOPE_DIRECTORY_READ, SCOPE_DIRECTORY_WRITE, SCOPE_EVENTS_READ, SCOPE_GLOBAL_ROLES_WRITE,
+        SCOPE_INTERNAL_ERASE, SCOPE_INTERNAL_READ, SCOPE_INTERNAL_STEP_UP,
+        SCOPE_SIGN_IN_LINKS_SEND, SCOPE_USERS_READ,
     },
     route_policy::{ClassedRoutes, Recorded},
     AppState,
@@ -1335,9 +1335,9 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
                 )),
         );
 
-    // Backend-to-service routes (migration 037, docs/INTERNAL_ERASURE.md): the machine client
-    // `treato-backend` erases or reads the erasure of one identity. Each route needs its own
-    // scope (`service_middleware`); both share the strict rate limit, which runs first.
+    // Machine-client routes (`docs/src/advanced/machine-clients.md`): any machine client
+    // holding the route's scope (`service_middleware`); no client id is special. These share the
+    // strict rate limit, which runs first.
     let internal_routes = Router::new()
         .merge(
             ClassedRoutes::service()
@@ -1360,6 +1360,18 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
                 .mount(&mut recorded)
                 .layer(middleware::from_fn_with_state(
                     ServiceAuth::new(state.clone(), SCOPE_INTERNAL_READ),
+                    service_middleware,
+                )),
+        )
+        .merge(
+            ClassedRoutes::service()
+                .get(
+                    "/internal/users/:user_id",
+                    handlers::internal_users::get_user,
+                )
+                .mount(&mut recorded)
+                .layer(middleware::from_fn_with_state(
+                    ServiceAuth::new(state.clone(), SCOPE_USERS_READ),
                     service_middleware,
                 )),
         )
@@ -1392,9 +1404,10 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             crate::ratelimit::strict_rate_limit_middleware,
         ));
 
-    // Backend-to-directory routes (plan W4.2, §7.3): backendgo creates organizations, sets and
-    // removes seats and grants `doctor` and `creator`; the seat pipeline carries every change to
-    // OpenFGA. Their own rate-limit bucket, so a seat migration cannot starve the routes above.
+    // The machine directory: organizations, memberships and global roles by id. Writes need
+    // `directory:write` or `global_roles:write`; the membership reads take either directory
+    // scope. Their own rate-limit bucket, so a bulk provisioning run cannot starve the routes
+    // above.
     let directory_routes = Router::new()
         .merge(
             ClassedRoutes::service()
@@ -1404,12 +1417,20 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
                 )
                 .put(
                     "/internal/organizations/:org_id/members/:user_id",
-                    handlers::internal_directory::put_seat,
+                    handlers::internal_directory::put_membership,
                 )
                 .delete(
                     "/internal/organizations/:org_id/members/:user_id",
-                    handlers::internal_directory::remove_seat,
+                    handlers::internal_directory::remove_membership,
                 )
+                .mount(&mut recorded)
+                .layer(middleware::from_fn_with_state(
+                    ServiceAuth::new(state.clone(), SCOPE_DIRECTORY_WRITE),
+                    service_middleware,
+                )),
+        )
+        .merge(
+            ClassedRoutes::service()
                 .get(
                     "/internal/users/:user_id/memberships",
                     handlers::internal_directory::get_memberships,
@@ -1420,7 +1441,10 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
                 )
                 .mount(&mut recorded)
                 .layer(middleware::from_fn_with_state(
-                    ServiceAuth::new(state.clone(), SCOPE_DIRECTORY_WRITE),
+                    ServiceAuth::any_of(
+                        state.clone(),
+                        &[SCOPE_DIRECTORY_READ, SCOPE_DIRECTORY_WRITE],
+                    ),
                     service_middleware,
                 )),
         )
@@ -1436,13 +1460,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
                 )
                 .mount(&mut recorded)
                 .layer(middleware::from_fn_with_state(
-                    ServiceAuth::any_of(
-                        state.clone(),
-                        &[
-                            SCOPE_PLATFORM_ROLES_DOCTOR_CREATOR,
-                            SCOPE_PLATFORM_ROLES_ADMIN,
-                        ],
-                    ),
+                    ServiceAuth::new(state.clone(), SCOPE_GLOBAL_ROLES_WRITE),
                     service_middleware,
                 )),
         )
@@ -1451,8 +1469,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             crate::ratelimit::directory_rate_limit_middleware,
         ));
 
-    // API key verification (Wave 4, M3b): the backend asks whether an organization's key is
-    // good. Its own scope and its own bucket, 600 a minute per address, which runs first and is
+    // API key verification: a machine client asks whether an organization's key is good. Its own scope and its own bucket, 600 a minute per address, which runs first and is
     // counted apart from the strict 30 a minute above.
     let api_key_routes = ClassedRoutes::service()
         .post(
@@ -1469,7 +1486,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             crate::ratelimit::api_key_rate_limit_middleware,
         ));
 
-    // Event feed for the backend (Wave 4, E2b): every hook event, optionally one organization.
+    // Event feed for a machine client: every hook event, optionally one organization.
     // Its own scope and its own bucket, 120 a minute per address, which runs first.
     let events_routes = ClassedRoutes::service()
         .get("/internal/events", handlers::events_feed::internal_events)

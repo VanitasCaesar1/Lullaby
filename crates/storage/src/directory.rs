@@ -1,7 +1,7 @@
-//! Directory writes made on behalf of the backend (plan W4.2, §7.3 machine-client routes).
+//! Directory writes made by a machine client (`/internal/organizations*`, the global-roles
+//! routes): organization memberships and global roles, by id.
 //!
-//! backendgo hands its clinic seats and its doctor and creator roles to Treato ID at the W6.2
-//! cut-over. Each call states the whole seat (or the roles to add and remove), runs in one
+//! Each call states the whole membership (or the roles to add and remove), runs in one
 //! transaction, and repeating it changes nothing: no row is touched when the tables already
 //! hold that state, so the `authz_outbox` triggers stay quiet and `users.authz_version` does
 //! not move.
@@ -72,8 +72,7 @@ impl DirectoryStore {
     /// membership (status `active`) when it is missing, then replace its `manual` organization
     /// roles. A role row the SCIM directory wrote (`granted_via = 'idp'`) is left alone unless this
     /// call asks for that very role, which makes it `manual`; repeating a call changes nothing.
-    /// An existing membership keeps its status, so a seat suspended in Treato ID stays
-    /// suspended. A `member` with no template roles holds the least seat (`staff`).
+    /// An existing membership keeps its status, so a suspended membership stays suspended. A `member` with no template roles holds the least seat (`staff`).
     pub async fn put_seat(
         &self,
         org_id: Uuid,
@@ -186,10 +185,10 @@ impl DirectoryStore {
         .await
         .map_err(db)?
         .rows_affected();
-        // Q-R6: backendgo cannot grant administrative power through a seat write, so it must not
-        // be unable to take it away. The member's custom roles that hold an administrative scope
-        // go in this transaction; the other custom roles (an organization's own additions, which
-        // the directory never knew about) stay.
+        // A machine client cannot grant administrative power through a membership write, so it
+        // must not be unable to take it away. The member's custom roles that hold an
+        // administrative scope go in this transaction; the other custom roles (an organization's
+        // own additions, which the caller never knew about) stay.
         let admin_scopes: Vec<String> = crate::org_custom_roles::ADMIN_SCOPE_NAMES
             .iter()
             .map(|s| s.to_string())

@@ -3,8 +3,8 @@
 //! A sensitive action (break-the-glass, removing a factor, deleting the account) needs more than
 //! a bearer token: the person proves presence again, by a one-time code to the account's
 //! verified phone or email, or by a passkey, and gets a short-lived proof bound to the user, the
-//! session and one purpose. The proof is spent once, either by Treato ID itself or by backendgo
-//! through `POST /internal/step-up/consume`.
+//! session and one purpose. The proof is spent once, either by this service itself or by a
+//! machine client through `POST /internal/step-up/consume`.
 //!
 //! Routes (signed-in):
 //! - `POST /account/step-up/otp`: send a code; `{request_id, channel, destination_hint}`.
@@ -422,7 +422,7 @@ pub async fn complete_step_up(
             purpose: &request.purpose,
             expires_at: Utc::now() + Duration::seconds(PROOF_TTL_SECS),
             method: Some(method),
-            // The organization a bound session's proof is for: backendgo refuses a proof whose
+            // The organization a bound session's proof is for: a caller refuses a proof whose
             // organization is not the one of the action.
             sso_org_id: binding.sso_org_id,
             // Which organization the factor was anchored for, so the removal of one organization's
@@ -656,9 +656,9 @@ pub struct ConsumeRequest {
 }
 
 /// POST /internal/step-up/consume — spend a proof for the user, session and purpose of the
-/// request backendgo is serving. `204` when it was valid and is now spent, `403` otherwise. A
+/// request a machine client is serving. `204` when it was valid and is now spent, `403` otherwise. A
 /// proof made by an SSO-bound session answers `200 {"sso_org_id": "<uuid>"}` instead: the
-/// organization it is for, which backendgo must check against the action's.
+/// organization it is for, which the caller must check against the action's.
 pub async fn consume_step_up(
     State(state): State<AppState>,
     Json(request): Json<ConsumeRequest>,
@@ -682,7 +682,7 @@ pub async fn consume_step_up(
         .await
         .map_err(ApiError::internal_from)?;
     match spent {
-        // A bound session's proof says which organization it is for, and backendgo refuses it
+        // A bound session's proof says which organization it is for, and a caller refuses it
         // for any other (design §A.5 part 4, Q7).
         Some(proof) if proof.sso_org_id.is_some() => Ok((
             StatusCode::OK,
@@ -926,15 +926,15 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn backendgo_spends_a_proof_with_its_machine_token() {
+    async fn a_machine_client_spends_a_proof_with_its_token() {
         use axum::{body::Body, http::header, http::Request};
 
         if test_database_url().is_none() {
             return;
         }
-        const SECRET: &str = "test-only-backend-secret-0123456789abcdef";
+        const SECRET: &str = crate::test_http::TEST_MACHINE_SECRET;
         let state = test_state().await;
-        let client = crate::test_http::backend_client(JwtService::hash_refresh_token(SECRET));
+        let client = crate::test_http::machine_client();
         state.storage.clients().upsert(&client).await.unwrap();
         state.jwt_service.add_expected_audience(&client.id);
         let app = app_for(state.clone()).await;
@@ -944,7 +944,7 @@ mod tests {
             .uri("/token")
             .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
             .body(Body::from(format!(
-                "grant_type=client_credentials&client_id=treato-backend&client_secret={SECRET}&scope=internal%3Astep_up"
+                "grant_type=client_credentials&client_id=test-machine&client_secret={SECRET}&scope=internal%3Astep_up"
             )))
             .unwrap();
         let res = crate::test_support::send(&app, token_req).await;

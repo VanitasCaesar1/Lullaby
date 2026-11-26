@@ -1184,7 +1184,7 @@ mod tests {
             "ab",
             "abc",
             "abcd",
-            "treato-backend",
+            "machine-client",
             "m2m_0123456789abcdef",
         ] {
             let raw = format!("{id}:s3cret/with+chars=");

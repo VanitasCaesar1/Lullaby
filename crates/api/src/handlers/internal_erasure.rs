@@ -1,8 +1,10 @@
-//! Erasure of one identity on behalf of the backend (migration 037, docs/INTERNAL_ERASURE.md).
+//! Erasure of one identity on behalf of a machine client (migration 037,
+//! `docs/src/advanced/machine-clients.md`).
 //!
-//! backendgo used to purge accounts with raw SQL against this database. There is now one path:
-//! the machine client `treato-backend` asks, and this service runs the same `ErasureStore` code
-//! as the inactivity worker, so the rows deleted, the tombstone and the proof are the same.
+//! A service that holds people's data elsewhere erases an account through here rather than in
+//! this database: any machine client holding the scope asks, and this service runs the same
+//! `ErasureStore` code as the inactivity worker, so the rows deleted, the tombstone and the
+//! proof are the same.
 //!
 //! - `POST /internal/users/:user_id/erase` (scope `internal:erase`): body
 //!   `{reason: "user_request" | "admin", request_id?, idempotency_key}`. Answers
@@ -41,7 +43,7 @@ const MAX_REQUEST_ID: usize = 128;
 pub struct EraseRequest {
     /// `user_request` or `admin`.
     reason: String,
-    /// The backend's own reference for the deletion request; kept in the audit event only.
+    /// The caller's own reference for the deletion request; kept in the audit event only.
     #[serde(default)]
     request_id: Option<String>,
     /// Chosen by the caller, one per deletion request; 22 to 200 printable ASCII characters.
@@ -265,15 +267,16 @@ mod tests {
     };
     use serde_json::{json, Value};
     use treato_auth_core::JwtService;
-    use treato_common::{OAuthClient, UserRole};
+    use treato_common::UserRole;
     use uuid::Uuid;
 
     use crate::handlers::sign_in_experience::tests::{authed, user_with_token};
-    use crate::middleware::{BACKEND_CLIENT_ID, SCOPE_INTERNAL_ERASE, SCOPE_INTERNAL_READ};
+    use crate::middleware::{SCOPE_INTERNAL_ERASE, SCOPE_INTERNAL_READ};
+    use crate::test_http::TEST_MACHINE_CLIENT;
     use crate::test_support::{app_for, send, test_database_url, test_state, TestResponse};
     use crate::AppState;
 
-    const SECRET: &str = "test-only-backend-secret-0123456789abcdef";
+    const SECRET: &str = crate::test_http::TEST_MACHINE_SECRET;
 
     fn key() -> String {
         format!("idem-{}", Uuid::new_v4())
@@ -311,9 +314,9 @@ mod tests {
         send(app, req).await
     }
 
-    /// The backend machine client fixture (`test_http::backend_client`), with the test secret.
-    async fn seed_backend(state: &AppState) {
-        let client = crate::test_http::backend_client(JwtService::hash_refresh_token(SECRET));
+    /// The machine client fixture (`test_http::machine_client`), with the test secret.
+    async fn seed_machine_client(state: &AppState) {
+        let client = crate::test_http::machine_client();
         state.storage.clients().upsert(&client).await.unwrap();
         state.jwt_service.add_expected_audience(&client.id);
     }
@@ -321,14 +324,7 @@ mod tests {
     /// A machine client with its own scopes, for the negative tests.
     async fn seed_machine(state: &AppState, scopes: &[&str]) -> String {
         let id = format!("test-machine-{}", Uuid::new_v4());
-        let client = OAuthClient::new(
-            id.clone(),
-            "Test machine".to_string(),
-            Vec::new(),
-            scopes.iter().map(|s| s.to_string()).collect(),
-        )
-        .as_first_party()
-        .with_secret(JwtService::hash_refresh_token(SECRET));
+        let client = crate::test_http::machine_client_with(&id, scopes);
         state.storage.clients().upsert(&client).await.unwrap();
         state.jwt_service.add_expected_audience(&id);
         id
@@ -345,9 +341,9 @@ mod tests {
     }
 
     #[test]
-    fn the_seeded_backend_client_is_a_machine_client_with_its_nine_scopes() {
-        let client = crate::test_http::backend_client(JwtService::hash_refresh_token(SECRET));
-        assert_eq!(client.id, "treato-backend");
+    fn the_machine_client_fixture_holds_every_machine_scope_and_each_is_documented() {
+        let client = crate::test_http::machine_client();
+        assert_eq!(client.id, crate::test_http::TEST_MACHINE_CLIENT);
         assert!(crate::middleware::is_machine_client(&client));
         assert!(client.redirect_uris.is_empty());
         assert_eq!(client.client_type, treato_common::ClientType::Confidential);
@@ -357,14 +353,31 @@ mod tests {
                 "internal:erase",
                 "internal:read",
                 "internal:step_up",
+                "users:read",
+                "directory:read",
                 "directory:write",
-                "platform_roles:doctor_creator",
-                "platform_roles:admin",
+                "global_roles:write",
                 "api_keys:verify",
+                "sign_in_links:send",
                 "events:read",
-                "sign_in_links:send"
             ]
         );
+        // The operator guide names every scope an operator may grant.
+        let guide = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../docs/src/advanced/machine-clients.md"
+        ))
+        .expect("docs/src/advanced/machine-clients.md");
+        for scope in crate::middleware::MACHINE_SCOPES {
+            assert!(
+                guide.contains(&format!("`{scope}`")),
+                "{scope} is not documented"
+            );
+        }
+        // A client that is not first-party is no machine client, whatever scopes it holds.
+        let mut third_party = client.clone();
+        third_party.first_party = false;
+        assert!(!crate::middleware::is_machine_client(&third_party));
         // A client with a redirect URI, or without a secret, is no machine client.
         let mut web = client.clone();
         web.redirect_uris = vec!["https://example.invalid/cb".to_string()];
@@ -422,16 +435,21 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn client_credentials_issues_the_scoped_token_for_treato_backend() {
+    async fn client_credentials_issues_the_scoped_token_for_a_machine_client() {
         if test_database_url().is_none() {
             return;
         }
         let state = test_state().await;
-        seed_backend(&state).await;
+        seed_machine_client(&state).await;
         let app = app_for(state.clone()).await;
 
-        let res =
-            client_credentials(&app, BACKEND_CLIENT_ID, SECRET, Some(SCOPE_INTERNAL_ERASE)).await;
+        let res = client_credentials(
+            &app,
+            TEST_MACHINE_CLIENT,
+            SECRET,
+            Some(SCOPE_INTERNAL_ERASE),
+        )
+        .await;
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
         let json = res.json();
         assert_eq!(json["scope"], SCOPE_INTERNAL_ERASE);
@@ -441,31 +459,22 @@ mod tests {
             .jwt_service
             .verify_access_token(json["access_token"].as_str().unwrap())
             .unwrap();
-        assert_eq!(claims.aud, Some(vec![BACKEND_CLIENT_ID.to_string()]));
+        assert_eq!(claims.aud, Some(vec![TEST_MACHINE_CLIENT.to_string()]));
         assert!(Uuid::parse_str(&claims.sub).unwrap().is_nil());
 
         // No scope asked: every scope the client may have.
-        let res = client_credentials(&app, BACKEND_CLIENT_ID, SECRET, None).await;
+        let res = client_credentials(&app, TEST_MACHINE_CLIENT, SECRET, None).await;
         assert_eq!(
             res.json()["scope"],
-            format!(
-                "{SCOPE_INTERNAL_ERASE} {SCOPE_INTERNAL_READ} {} {} {} {} {} {} {}",
-                crate::middleware::SCOPE_INTERNAL_STEP_UP,
-                crate::middleware::SCOPE_DIRECTORY_WRITE,
-                crate::middleware::SCOPE_PLATFORM_ROLES_DOCTOR_CREATOR,
-                crate::middleware::SCOPE_PLATFORM_ROLES_ADMIN,
-                crate::middleware::SCOPE_API_KEYS_VERIFY,
-                crate::middleware::SCOPE_EVENTS_READ,
-                crate::middleware::SCOPE_SIGN_IN_LINKS_SEND
-            )
+            crate::middleware::MACHINE_SCOPES.join(" ")
         );
         // A scope the client may not have, a wrong secret, a missing secret.
-        let res = client_credentials(&app, BACKEND_CLIENT_ID, SECRET, Some("openid")).await;
+        let res = client_credentials(&app, TEST_MACHINE_CLIENT, SECRET, Some("openid")).await;
         assert_eq!(
             (res.status, res.json()["error"].clone()),
             (StatusCode::BAD_REQUEST, json!("invalid_scope"))
         );
-        let res = client_credentials(&app, BACKEND_CLIENT_ID, "wrong", None).await;
+        let res = client_credentials(&app, TEST_MACHINE_CLIENT, "wrong", None).await;
         assert_eq!(res.status, StatusCode::UNAUTHORIZED);
     }
 
@@ -475,7 +484,7 @@ mod tests {
             return;
         }
         let state = test_state().await;
-        seed_backend(&state).await;
+        seed_machine_client(&state).await;
         let app = app_for(state.clone()).await;
         let (victim, _) = user_with_token(&state, UserRole::User).await;
         let (admin, admin_token) = user_with_token(&state, UserRole::Admin).await;
@@ -486,9 +495,9 @@ mod tests {
         let read_token = token_for(&app, &read_only, None).await;
         let empty_token = token_for(&app, &nothing, None).await;
         // The real client, asking for read only.
-        let backend_read = token_for(&app, BACKEND_CLIENT_ID, Some(SCOPE_INTERNAL_READ)).await;
+        let machine_read = token_for(&app, TEST_MACHINE_CLIENT, Some(SCOPE_INTERNAL_READ)).await;
         // A token for the right scope, revoked.
-        let revoked = token_for(&app, BACKEND_CLIENT_ID, Some(SCOPE_INTERNAL_ERASE)).await;
+        let revoked = token_for(&app, TEST_MACHINE_CLIENT, Some(SCOPE_INTERNAL_ERASE)).await;
         state
             .storage
             .tokens()
@@ -513,7 +522,7 @@ mod tests {
             ("admin", &admin_token),
             ("read-only machine", &read_token),
             ("scopeless machine", &empty_token),
-            ("backend read-only", &backend_read),
+            ("machine read-only", &machine_read),
             ("revoked", &revoked),
             ("withdrawn scope", &withdrawn_token),
         ] {
@@ -533,7 +542,7 @@ mod tests {
             );
         }
         // The read scope does not open the erase route, and the erase scope does not open the read.
-        let erase_only = token_for(&app, BACKEND_CLIENT_ID, Some(SCOPE_INTERNAL_ERASE)).await;
+        let erase_only = token_for(&app, TEST_MACHINE_CLIENT, Some(SCOPE_INTERNAL_ERASE)).await;
         let res = authed(&app, Method::GET, &proof_uri(victim.id), &erase_only, None).await;
         assert_eq!(res.status, StatusCode::UNAUTHORIZED);
         let res = authed(&app, Method::GET, &proof_uri(victim.id), &admin_token, None).await;
@@ -569,10 +578,10 @@ mod tests {
             return;
         }
         let state = test_state().await;
-        seed_backend(&state).await;
+        seed_machine_client(&state).await;
         let app = app_for(state.clone()).await;
         let (target, target_token) = user_with_token(&state, UserRole::User).await;
-        let token = token_for(&app, BACKEND_CLIENT_ID, None).await;
+        let token = token_for(&app, TEST_MACHINE_CLIENT, None).await;
 
         // Not erased yet.
         let res = authed(&app, Method::GET, &proof_uri(target.id), &token, None).await;
@@ -631,7 +640,7 @@ mod tests {
         assert_eq!(meta["proof_hash"], first["proof"]["hash"]);
         assert_eq!(meta["request_id"], "req-1");
         let actor = events[0].actor.as_ref().unwrap();
-        assert_eq!(actor.id, BACKEND_CLIENT_ID);
+        assert_eq!(actor.id, TEST_MACHINE_CLIENT);
         assert!(!serde_json::to_string(&events[0])
             .unwrap()
             .contains(&target.email));

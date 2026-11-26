@@ -59,30 +59,29 @@ pub(crate) async fn with_clients(state: &AppState) {
         .expect("load audiences");
 }
 
-/// The machine client the backend-only routes (internal erasure, directory, API-key checks,
-/// events, sign-in links, step-up) are tested with: confidential, first-party, no redirect URI,
-/// holding every backend scope. `secret_hash` is the hashed secret. Tests register it
-/// themselves; nothing registers it at boot.
-pub(crate) fn backend_client(secret_hash: String) -> treato_common::OAuthClient {
-    use crate::middleware;
+/// A machine client: confidential, first-party, no redirect URI, secret
+/// [`TEST_MACHINE_SECRET`]. Tests register it themselves; nothing registers it at boot.
+pub(crate) const TEST_MACHINE_CLIENT: &str = "test-machine";
+pub(crate) const TEST_MACHINE_SECRET: &str = "test-only-machine-secret-0123456789abcdef";
+
+/// [`TEST_MACHINE_CLIENT`] holding every scope the `/internal/*` routes accept
+/// (`middleware::MACHINE_SCOPES`), so each test asks its token for the one it needs.
+pub(crate) fn machine_client() -> treato_common::OAuthClient {
+    machine_client_with(TEST_MACHINE_CLIENT, crate::middleware::MACHINE_SCOPES)
+}
+
+/// A machine client `id` holding only `scopes`, secret [`TEST_MACHINE_SECRET`].
+pub(crate) fn machine_client_with(id: &str, scopes: &[&str]) -> treato_common::OAuthClient {
     treato_common::OAuthClient::new(
-        middleware::BACKEND_CLIENT_ID.to_string(),
-        "Backend".to_string(),
+        id.to_string(),
+        "Test machine".to_string(),
         Vec::new(),
-        vec![
-            middleware::SCOPE_INTERNAL_ERASE.to_string(),
-            middleware::SCOPE_INTERNAL_READ.to_string(),
-            middleware::SCOPE_INTERNAL_STEP_UP.to_string(),
-            middleware::SCOPE_DIRECTORY_WRITE.to_string(),
-            middleware::SCOPE_PLATFORM_ROLES_DOCTOR_CREATOR.to_string(),
-            middleware::SCOPE_PLATFORM_ROLES_ADMIN.to_string(),
-            middleware::SCOPE_API_KEYS_VERIFY.to_string(),
-            middleware::SCOPE_EVENTS_READ.to_string(),
-            middleware::SCOPE_SIGN_IN_LINKS_SEND.to_string(),
-        ],
+        scopes.iter().map(|s| s.to_string()).collect(),
     )
     .as_first_party()
-    .with_secret(secret_hash)
+    .with_secret(treato_auth_core::JwtService::hash_refresh_token(
+        TEST_MACHINE_SECRET,
+    ))
 }
 
 /// A loopback-stated client address of its own, so tests never share a rate-limit bucket.
@@ -96,6 +95,17 @@ pub(crate) async fn post_json(app: &Router, uri: &str, body: &Value) -> TestResp
         .method(Method::POST)
         .uri(uri)
         .header(header::CONTENT_TYPE, "application/json")
+        .header("x-real-ip", own_ip())
+        .body(Body::from(body.to_string()))
+        .unwrap();
+    send(app, req).await
+}
+
+pub(crate) async fn post_form(app: &Router, uri: &str, body: &str) -> TestResponse {
+    let req = Request::builder()
+        .method(Method::POST)
+        .uri(uri)
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
         .header("x-real-ip", own_ip())
         .body(Body::from(body.to_string()))
         .unwrap();

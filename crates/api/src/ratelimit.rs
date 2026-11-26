@@ -470,9 +470,9 @@ pub async fn strict_rate_limit_middleware(
 /// call also costs one request in the strict directory bucket).
 pub const DIRECTORY_ITEMS_PER_MINUTE: usize = 5_000;
 
-/// The strict limit on the backend's directory routes, counted apart from the other
-/// `/internal/*` routes from the same address: a seat migration that runs into the limit
-/// must not refuse the backend's step-up consumes or erasures.
+/// The strict limit on the machine directory routes, counted apart from the other
+/// `/internal/*` routes from the same address: a bulk provisioning run that reaches the limit
+/// must not refuse the same caller's step-up consumes or erasures.
 pub async fn directory_rate_limit_middleware(
     State(state): State<AppState>,
     request: Request,

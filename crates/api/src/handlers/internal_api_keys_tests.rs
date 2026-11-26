@@ -1,5 +1,5 @@
-//! `POST /internal/api-keys/verify` (Wave 4, M3b; design Item 3, "Verification"): what the
-//! backend learns about a key, that an unknown key and a wrong secret are indistinguishable (T11),
+//! `POST /internal/api-keys/verify` (Wave 4, M3b; design Item 3, "Verification"): what a
+//! machine client learns about a key, that an unknown key and a wrong secret are indistinguishable (T11),
 //! that a storage failure is a 503 and never `valid: false`, that the route has its own rate-limit
 //! bucket (T25), that registry retirement narrows the answer, and that no log line holds a secret
 //! or its digest (T10).
@@ -16,18 +16,18 @@ use axum::{
 use chrono::{Duration, Utc};
 use serde_json::json;
 use treato_auth_core::api_key::{self, NewSecret, SecretKind};
-use treato_auth_core::JwtService;
 use treato_common::{Organization, UserRole, UserStatus};
 use treato_storage::org_api_keys::NewOrgApiKey;
 use uuid::Uuid;
 
 use crate::middleware::suspension_tests::{make_user, session_token};
-use crate::middleware::{BACKEND_CLIENT_ID, SCOPE_API_KEYS_VERIFY};
+use crate::middleware::SCOPE_API_KEYS_VERIFY;
 use crate::ratelimit::AdminRateLimiter;
+use crate::test_http::TEST_MACHINE_CLIENT;
 use crate::test_support::{app_for, send, test_database_url, test_state, TestResponse};
 use crate::AppState;
 
-const SECRET: &str = "test-only-backend-secret-0123456789abcdef";
+const SECRET: &str = crate::test_http::TEST_MACHINE_SECRET;
 const VERIFY: &str = "/internal/api-keys/verify";
 
 struct Fx {
@@ -35,13 +35,13 @@ struct Fx {
     app: Router,
     org: Uuid,
     owner: Uuid,
-    /// The backend's token (every scope of `treato-backend`).
+    /// The machine client fixture's token (every machine scope).
     token: String,
 }
 
 async fn fx_with(state: AppState) -> Option<Fx> {
     test_database_url()?;
-    let client = crate::test_http::backend_client(JwtService::hash_refresh_token(SECRET));
+    let client = crate::test_http::machine_client();
     state.storage.clients().upsert(&client).await.unwrap();
     state.jwt_service.add_expected_audience(&client.id);
     let app = app_for(state.clone()).await;
@@ -54,7 +54,7 @@ async fn fx_with(state: AppState) -> Option<Fx> {
         .create_organization(&org)
         .await
         .unwrap();
-    let token = client_token(&app, BACKEND_CLIENT_ID, SECRET, None).await;
+    let token = client_token(&app, TEST_MACHINE_CLIENT, SECRET, None).await;
     Some(Fx {
         state,
         app,
@@ -464,12 +464,12 @@ async fn verify_intersects_with_non_retired_scopes() {
 async fn only_the_verify_scope_reaches_the_route() {
     let Some(f) = fx().await else { return };
     let key = f.key(&["events:read"], 30).await;
-    // The seeded backend client holds the scope, and its token works.
-    let client = crate::test_http::backend_client(JwtService::hash_refresh_token(SECRET));
+    // The machine client fixture holds the scope, and its token works.
+    let client = crate::test_http::machine_client();
     assert!(client.scopes.iter().any(|s| s == SCOPE_API_KEYS_VERIFY));
     assert_eq!(f.verify(&key.value).await.json()["valid"], json!(true));
     // A token of the same client narrowed to another scope does not.
-    let narrow = client_token(&f.app, BACKEND_CLIENT_ID, SECRET, Some("internal:read")).await;
+    let narrow = client_token(&f.app, TEST_MACHINE_CLIENT, SECRET, Some("internal:read")).await;
     assert_eq!(
         f.verify_as(&narrow, &key.value, "10.22.0.1").await.status,
         StatusCode::UNAUTHORIZED
