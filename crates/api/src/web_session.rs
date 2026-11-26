@@ -23,7 +23,7 @@ use serde::Deserialize;
 use treato_auth_core::{Claims, JwtService};
 use treato_common::audit::{key as audit_key, AuditActor, AuditEvent};
 use treato_common::SessionAssurance;
-use treato_common::{Session, SessionLifetime, User, UserStatus};
+use treato_common::{Session, User, UserStatus};
 use treato_storage::BrowserExchange;
 use uuid::Uuid;
 
@@ -244,7 +244,7 @@ pub async fn live_browser_user(state: &AppState, headers: &HeaderMap) -> Option<
         .await
         .ok()??;
     let session = found.session;
-    let lifetime = SessionLifetime::for_client(session.client_id.as_deref());
+    let lifetime = session.lifetime();
     session
         .refreshed_expiry(Utc::now(), lifetime)
         .map(|_| session.user_id)
@@ -285,7 +285,7 @@ pub async fn resolve_browser_session(
         .ok_or(BrowserAuthError::Unauthorized)?;
     let session = found.session;
     let now = Utc::now();
-    let lifetime = SessionLifetime::for_client(session.client_id.as_deref());
+    let lifetime = session.lifetime();
     let Some(expires_at) = session.refreshed_expiry(now, lifetime) else {
         return Err(BrowserAuthError::Unauthorized);
     };
@@ -405,7 +405,6 @@ pub async fn create_web_session(
             &JwtService::hash_refresh_token(&secret),
             &JwtService::hash_refresh_token(&random_secret()),
             &assurance,
-            SessionLifetime::for_client,
             Some(expected_session),
         )
         .await
@@ -438,7 +437,7 @@ pub async fn create_web_session(
         }
     }
 
-    let lifetime = SessionLifetime::for_client(session.client_id.as_deref());
+    let lifetime = session.lifetime();
     let max_age = (session.absolute_deadline(lifetime) - Utc::now()).num_seconds();
     tracing::info!(session_id = %session.id, user_id = %session.user_id, "Browser session created");
     with_cookie(

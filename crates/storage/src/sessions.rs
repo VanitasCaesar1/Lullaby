@@ -1,5 +1,5 @@
 use sqlx::{PgConnection, PgPool};
-use treato_common::{Error, Result, Session, SessionAssurance, SessionLifetime};
+use treato_common::{Error, Result, Session, SessionAssurance};
 use uuid::Uuid;
 
 pub struct SessionStore {
@@ -8,17 +8,13 @@ pub struct SessionStore {
 
 /// Parameters for [`SessionStore::rotate_refresh`].
 ///
-/// Whether a session is rotating or non-rotating depends on its `client_id`,
-/// which is only known once the row is locked, so the policy is passed in.
+/// The store decides the rest from the locked row: the lifetime from the session's class
+/// (`Session::native`), and rotation from its client's `rotate_refresh_tokens` setting (a session
+/// with no client, or whose client no longer exists, rotates).
 #[derive(Debug, Clone)]
 pub struct RefreshRotation {
-    /// Hash of the freshly minted refresh token (used for rotating clients).
+    /// Hash of the freshly minted refresh token (used when the session rotates).
     pub new_refresh_hash: String,
-    /// The lifetime for the session's client; the new `expires_at` comes from
-    /// [`Session::refreshed_expiry`].
-    pub lifetime: fn(Option<&str>) -> SessionLifetime,
-    /// Returns true when the session's client keeps its refresh token.
-    pub is_non_rotating_client: fn(Option<&str>) -> bool,
 }
 
 /// Result of [`SessionStore::rotate_refresh`].
@@ -188,8 +184,8 @@ impl SessionStore {
                  created_at, last_used, expires_at, device_fingerprint, family_id, rotated_at, is_revoked, \
                  rotation_count, device_name, device_type, os, browser, country, country_code, city, org_id, org_type, \
                  app_source, client_id, absolute_expires_at, auth_amr, auth_acr, auth_time, sso_org_id, \
-                 auth_factor_ref, org_cap_at, org_idle_secs) \
-                 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32)"
+                 auth_factor_ref, org_cap_at, org_idle_secs, native) \
+                 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33)"
         )
         .bind(session.id).bind(session.user_id).bind(&session.refresh_token_hash)
         .bind(&session.user_agent).bind(&session.ip_address)
@@ -210,6 +206,7 @@ impl SessionStore {
         .bind(&session.auth_factor_ref)
         .bind(org_cap_at)
         .bind(org_idle_secs)
+        .bind(session.native)
         .execute(&mut *conn).await
         .map_err(|e| Error::Storage(format!("Failed to create session: {}", e)))?;
         tracing::debug!(session_id = %session.id, user_id = %session.user_id, "Session created");
@@ -322,8 +319,8 @@ impl SessionStore {
                 session_id: session.id,
             });
         }
-        let lifetime = (rotation.lifetime)(session.client_id.as_deref());
-        let Some(expires_at) = session.refreshed_expiry(chrono::Utc::now(), lifetime) else {
+        let Some(expires_at) = session.refreshed_expiry(chrono::Utc::now(), session.lifetime())
+        else {
             sqlx::query("DELETE FROM sessions WHERE id = $1")
                 .bind(session.id)
                 .execute(&mut *tx)
@@ -333,7 +330,19 @@ impl SessionStore {
             return Ok(RefreshRotationOutcome::Expired);
         };
 
-        if (rotation.is_non_rotating_client)(session.client_id.as_deref()) {
+        // The client's setting as it is now; no client, or one since deleted: rotate.
+        let rotates = match session.client_id.as_deref() {
+            Some(client_id) => sqlx::query_scalar::<_, bool>(
+                "SELECT rotate_refresh_tokens FROM oauth_clients WHERE id = $1",
+            )
+            .bind(client_id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(rotate_err)?
+            .unwrap_or(true),
+            None => true,
+        };
+        if !rotates {
             let updated = sqlx::query_as::<_, SessionRow>(&format!(
                 "UPDATE sessions SET last_used = NOW(), expires_at = $2 \
                      WHERE id = $1 RETURNING {SESSION_COLUMNS}"
@@ -416,7 +425,6 @@ impl SessionStore {
         secret_hash: &str,
         discarded_hash: &str,
         assurance: &SessionAssurance,
-        lifetime: fn(Option<&str>) -> SessionLifetime,
         expected_session_id: Option<Uuid>,
     ) -> Result<BrowserExchange> {
         let mut tx = self.pool.begin().await.map_err(rotate_err)?;
@@ -451,11 +459,11 @@ impl SessionStore {
         if !treato_common::is_hosted_sign_in_client(session.client_id.as_deref()) {
             return Ok(BrowserExchange::Invalid);
         }
-        let class = lifetime(session.client_id.as_deref());
-        if class == SessionLifetime::native() {
+        if session.native {
             return Ok(BrowserExchange::Invalid);
         }
-        let Some(expires_at) = session.refreshed_expiry(chrono::Utc::now(), class) else {
+        let Some(expires_at) = session.refreshed_expiry(chrono::Utc::now(), session.lifetime())
+        else {
             return Ok(BrowserExchange::Invalid);
         };
         let already_browser: bool = sqlx::query_scalar(
@@ -959,7 +967,8 @@ const SESSION_COLUMNS: &str = "id, user_id, refresh_token_hash, user_agent, ip_a
      created_at, last_used, expires_at, device_fingerprint, family_id, rotated_at, \
      is_revoked, rotation_count, device_name, device_type, os, browser, country, \
      country_code, city, org_id, org_type, app_source, client_id, absolute_expires_at, \
-     auth_amr, auth_acr, auth_time, sso_org_id, auth_factor_ref, org_cap_at, org_idle_secs";
+     auth_amr, auth_acr, auth_time, sso_org_id, auth_factor_ref, org_cap_at, org_idle_secs, \
+     native";
 
 #[derive(sqlx::FromRow)]
 struct SessionRow {
@@ -995,6 +1004,7 @@ struct SessionRow {
     auth_factor_ref: Option<String>,
     org_cap_at: Option<chrono::DateTime<chrono::Utc>>,
     org_idle_secs: Option<i32>,
+    native: bool,
 }
 
 impl From<SessionRow> for Session {
@@ -1034,6 +1044,7 @@ impl From<SessionRow> for Session {
             auth_factor_ref: r.auth_factor_ref,
             org_cap_at: r.org_cap_at,
             org_idle_secs: r.org_idle_secs,
+            native: r.native,
         }
     }
 }

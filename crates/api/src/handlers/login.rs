@@ -1380,14 +1380,14 @@ pub async fn login_mfa(
 // ── Shared helper: create access + refresh tokens and a session ─────
 
 /// Enforce per-app session limits (FIFO eviction) before creating a new session.
-/// If the user already has `max_sessions_per_user` active sessions for this app,
-/// the oldest session(s) are revoked to make room.
+/// If the user already has [`session_cap`] active sessions in this bucket, the oldest
+/// session(s) are revoked to make room.
 pub async fn enforce_session_limit_for_app(
     state: &AppState,
     user_id: uuid::Uuid,
     app_source: &str,
 ) {
-    let max = session_limit_for_app(app_source);
+    let max = session_cap(state, app_source).await;
 
     let active_count = state
         .storage
@@ -1415,21 +1415,19 @@ pub async fn enforce_session_limit_for_app(
     }
 }
 
-fn session_limit_for_app(app_source: &str) -> i64 {
-    match app_source {
-        "mobile" | "treato-mobile" => 3,
-        "health" | "treato-health" => 3,
-        "liken" => 3,
-        "clinic-mobile" | "treato-clinic-mobile" => 2,
-        "clinic-desktop" | "treato-clinic-desktop" => 3,
-        "admin-mobile" | "treato-admin-mobile" => 2,
-        "website" | "treato-website" => 5,
-        "clinic" => 3,
-        "watch" => 5,
-        "ads" => 3,
-        "admin" => 2,
-        _ => 5,
-    }
+/// The most live sessions a person may hold in one bucket: the `max_sessions_per_user` of the
+/// OAuth client the bucket names, else [`treato_common::oauth::DEFAULT_MAX_SESSIONS_PER_USER`]
+/// (a bucket that is not a client id, an unknown client, a failed lookup). Never below one.
+async fn session_cap(state: &AppState, bucket: &str) -> i64 {
+    let cap = match state.storage.clients().get(bucket).await {
+        Ok(Some(client)) => client.max_sessions_per_user,
+        Ok(None) => treato_common::oauth::DEFAULT_MAX_SESSIONS_PER_USER,
+        Err(e) => {
+            tracing::warn!(error = %e, "Client lookup for the session cap failed; using the default");
+            treato_common::oauth::DEFAULT_MAX_SESSIONS_PER_USER
+        }
+    };
+    i64::from(cap.max(1))
 }
 
 /// The bucket a new session counts against: the app's own `app_source`, else
@@ -1450,10 +1448,38 @@ async fn enforce_session_limit(state: &AppState, user_id: uuid::Uuid, app_source
     enforce_session_limit_for_app(state, user_id, app_source).await;
 }
 
-/// The expiry of a new session: one idle lifetime for its client (D5). Each refresh moves it,
-/// up to the absolute lifetime.
-pub fn session_expiry_for_client(client_id: Option<&str>) -> chrono::DateTime<chrono::Utc> {
-    chrono::Utc::now() + treato_common::SessionLifetime::for_client(client_id).idle
+/// Whether sessions created for `client_id` are native-class: the client's `native` setting.
+/// No client, an unknown client or a failed lookup gives a browser-class session (the shorter
+/// lifetime).
+pub async fn native_client(state: &AppState, client_id: Option<&str>) -> bool {
+    let Some(client_id) = client_id.filter(|c| !c.is_empty()) else {
+        return false;
+    };
+    match state.storage.clients().get(client_id).await {
+        Ok(client) => client.is_some_and(|c| c.native),
+        Err(e) => {
+            tracing::warn!(error = %e, "Client lookup for the session class failed; using browser class");
+            false
+        }
+    }
+}
+
+/// A new session for a sign-in through `client_id`, of the client's class ([`native_client`]):
+/// it expires one idle lifetime from now (D5), and each refresh moves that up to the absolute
+/// lifetime.
+pub async fn new_session(
+    state: &AppState,
+    user_id: uuid::Uuid,
+    refresh_token_hash: String,
+    client_id: Option<&str>,
+) -> Session {
+    let native = native_client(state, client_id).await;
+    Session::new(
+        user_id,
+        refresh_token_hash,
+        chrono::Utc::now() + treato_common::SessionLifetime::of(native).idle,
+    )
+    .with_native(native)
 }
 
 /// The account created the first time a directory user signs in. It is always an ordinary user:
@@ -1484,16 +1510,8 @@ fn new_ldap_user(identity: &treato_auth_core::LdapIdentity) -> treato_common::Us
 #[cfg(test)]
 mod tests {
     use super::{
-        effective_app_source, new_ldap_user, session_limit_for_app, should_send_login_alert,
-        uses_health_direct_session,
+        effective_app_source, new_ldap_user, should_send_login_alert, uses_health_direct_session,
     };
-
-    #[test]
-    fn liken_keeps_three_sessions() {
-        assert_eq!(session_limit_for_app("liken"), 3);
-        assert_eq!(session_limit_for_app("health"), 3);
-        assert_eq!(session_limit_for_app("someone-else"), 5);
-    }
 
     #[test]
     fn a_directory_group_never_makes_a_new_account_a_console_admin() {
@@ -1543,18 +1561,8 @@ mod tests {
             "treato-website"
         );
         assert_eq!(effective_app_source(None, None), "other");
-        assert_eq!(session_limit_for_app("treato-website"), 5);
     }
     use crate::handlers::token::uses_health_token_path;
-
-    #[test]
-    fn treato_health_does_not_use_legacy_mobile_session_policy() {
-        assert_eq!(
-            session_limit_for_app("health"),
-            session_limit_for_app("mobile")
-        );
-        assert_eq!(session_limit_for_app("treato-health"), 3);
-    }
 
     #[test]
     fn health_direct_tokens_refresh_through_health_rotation_and_mobile_stays_legacy() {
@@ -1685,39 +1693,36 @@ async fn issue_tokens_with_app(
     let app_source = effective_app_source(app_source, client_id);
     enforce_session_limit(state, user.id, app_source).await;
 
-    let session = Session::new(
-        user.id,
-        refresh_token_hash,
-        session_expiry_for_client(client_id),
-    )
-    .with_family(family_id)
-    .with_metadata(
-        if user_agent.is_empty() {
-            None
-        } else {
-            Some(user_agent.to_string())
-        },
-        if ip_address.is_empty() {
-            None
-        } else {
-            Some(ip_address.to_string())
-        },
-    )
-    .with_app_source(
-        Some(app_source.to_string()),
-        client_id.map(|s| s.to_string()),
-    )
-    .with_device_info(
-        device.device_name,
-        device.device_type,
-        device.os,
-        device.browser,
-    )
-    .with_geo_info(
-        geo.as_ref().and_then(|g| g.country.clone()),
-        geo.as_ref().and_then(|g| g.country_code.clone()),
-        geo.as_ref().and_then(|g| g.city.clone()),
-    );
+    let session = new_session(state, user.id, refresh_token_hash, client_id)
+        .await
+        .with_family(family_id)
+        .with_metadata(
+            if user_agent.is_empty() {
+                None
+            } else {
+                Some(user_agent.to_string())
+            },
+            if ip_address.is_empty() {
+                None
+            } else {
+                Some(ip_address.to_string())
+            },
+        )
+        .with_app_source(
+            Some(app_source.to_string()),
+            client_id.map(|s| s.to_string()),
+        )
+        .with_device_info(
+            device.device_name,
+            device.device_type,
+            device.os,
+            device.browser,
+        )
+        .with_geo_info(
+            geo.as_ref().and_then(|g| g.country.clone()),
+            geo.as_ref().and_then(|g| g.country_code.clone()),
+            geo.as_ref().and_then(|g| g.city.clone()),
+        );
     let mut session = session
         .with_assurance(assurance)
         .with_auth_factor_ref(auth_factor);

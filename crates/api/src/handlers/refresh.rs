@@ -1,7 +1,6 @@
 use axum::{extract::State, http::StatusCode, Json};
 use serde::{Deserialize, Serialize};
 use treato_auth_core::JwtService;
-use treato_common::SessionLifetime;
 use treato_storage::{RefreshRotation, RefreshRotationOutcome};
 
 use crate::AppState;
@@ -20,16 +19,6 @@ pub struct RefreshResponse {
     pub token_type: String,
     pub expires_in: u64,
     pub session_id: String,
-}
-
-fn is_mobile_refresh_client(client_id: Option<&str>) -> bool {
-    matches!(
-        client_id,
-        Some("treato-mobile")
-            | Some("treato-clinic-mobile")
-            | Some("treato-admin-mobile")
-            | Some("treato-clinic-desktop")
-    )
 }
 
 fn internal_error() -> (StatusCode, Json<ErrorResponse>) {
@@ -55,7 +44,8 @@ fn unauthorized(msg: &str) -> (StatusCode, Json<ErrorResponse>) {
 /// The refresh token is claimed first, atomically, by
 /// `SessionStore::rotate_refresh` (one transaction, row lock, spent-token
 /// record):
-/// - Each rotating-client refresh token can only be used once
+/// - A session rotates unless its OAuth client's `rotate_refresh_tokens` is off;
+///   each rotating refresh token can only be used once
 /// - Reuse of a spent token revokes the whole token family
 ///   (all sessions sharing the `family_id`)
 /// - This detects token theft: if attacker and user both try to refresh,
@@ -63,7 +53,7 @@ fn unauthorized(msg: &str) -> (StatusCode, Json<ErrorResponse>) {
 ///
 /// Because the claim happens before the user lookup and access-token mint, a
 /// failure after the claim (DB error, signing error) leaves the old token
-/// spent; the client must re-authenticate. Non-rotating (mobile) clients are
+/// spent; the client must re-authenticate. Sessions of non-rotating clients are
 /// unaffected: their token is unchanged.
 #[utoipa::path(
     post,
@@ -88,8 +78,6 @@ pub async fn refresh(
     let new_refresh_token = state.jwt_service.create_refresh_token();
     let rotation = RefreshRotation {
         new_refresh_hash: JwtService::hash_refresh_token(&new_refresh_token),
-        lifetime: SessionLifetime::for_client,
-        is_non_rotating_client: is_mobile_refresh_client,
     };
 
     let outcome = state
@@ -212,14 +200,14 @@ pub async fn refresh(
         tracing::debug!(
             user_id = %user.id,
             session_id = %session.id,
-            "Token refreshed (web — rotation)"
+            "Token refreshed (rotated)"
         );
         new_refresh_token
     } else {
         tracing::info!(
             user_id = %user.id,
             session_id = %session.id,
-            "Token refreshed (mobile — no rotation, session extended)"
+            "Token refreshed (no rotation, session extended)"
         );
         // Non-rotating client keeps the refresh token it already has
         req.refresh_token.clone()
@@ -232,14 +220,4 @@ pub async fn refresh(
         expires_in: state.config.jwt.access_token_ttl_secs,
         session_id: session.id.to_string(),
     }))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::is_mobile_refresh_client;
-
-    #[test]
-    fn treato_health_does_not_use_legacy_mobile_refresh_policy() {
-        assert!(!is_mobile_refresh_client(Some("treato-health")));
-    }
 }

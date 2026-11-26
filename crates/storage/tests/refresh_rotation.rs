@@ -12,23 +12,21 @@ use chrono::{DateTime, Duration, Utc};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
 use tokio::sync::Barrier;
-use treato_common::{Session, SessionLifetime};
+use treato_common::{OAuthClient, Session, SessionLifetime};
 use treato_storage::{
     BrowserExchange, RefreshRotation, RefreshRotationOutcome, SessionStore, Storage,
 };
 use uuid::Uuid;
 
-const ROTATING_CLIENT: &str = "treato-website";
-const NON_ROTATING_CLIENT: &str = "treato-mobile";
-
-fn is_mobile(client_id: Option<&str>) -> bool {
-    client_id == Some(NON_ROTATING_CLIENT)
-}
-
 struct Harness {
     pool: PgPool,
+    storage: Storage,
     sessions: SessionStore,
     user_id: Uuid,
+    /// A client with the default settings: browser-class sessions that rotate on refresh.
+    rotating: String,
+    /// A native client that keeps its refresh token (`rotate_refresh_tokens = false`).
+    kept: String,
     // Removes the user (and, by cascade, sessions and spent rows); each test calls
     // `h.cleanup.run().await` at the end.
     cleanup: TestCleanup,
@@ -56,24 +54,41 @@ impl Harness {
             .execute(&pool)
             .await
             .unwrap();
+        let rotating = format!("rotating-{}", Uuid::new_v4().simple());
+        let kept = format!("kept-{}", Uuid::new_v4().simple());
+        for client in [
+            OAuthClient::new(rotating.clone(), "Rotating".into(), vec![], vec![]),
+            OAuthClient::new(kept.clone(), "Kept".into(), vec![], vec![])
+                .as_native()
+                .without_refresh_rotation(),
+        ] {
+            storage.clients().upsert(&client).await.unwrap();
+        }
         let cleanup = TestCleanup {
             pool: pool.clone(),
             user_id,
+            clients: vec![rotating.clone(), kept.clone()],
         };
         Some(Self {
             pool,
             sessions: storage.sessions(),
+            storage,
             user_id,
+            rotating,
+            kept,
             cleanup,
         })
     }
 
+    /// A session of `client_id`, native-class when that is the native client (as sign-in
+    /// records it from the client's setting).
     fn session(&self, client_id: &str, family_id: Option<Uuid>) -> Session {
         let mut s = Session::new(
             self.user_id,
             format!("old-{}", Uuid::new_v4()),
             Utc::now() + Duration::days(1),
-        );
+        )
+        .with_native(client_id == self.kept);
         s.client_id = Some(client_id.to_string());
         s.family_id = family_id;
         s
@@ -90,8 +105,6 @@ impl Harness {
     fn rotation(&self) -> RefreshRotation {
         RefreshRotation {
             new_refresh_hash: format!("new-{}", Uuid::new_v4()),
-            lifetime: SessionLifetime::for_client,
-            is_non_rotating_client: is_mobile,
         }
     }
 
@@ -116,7 +129,7 @@ async fn rotating_client_rotates_and_records_spent_hash() {
         return;
     };
     let family = Uuid::new_v4();
-    let session = h.session(ROTATING_CLIENT, Some(family));
+    let session = h.session(&h.rotating, Some(family));
     let old_hash = session.refresh_token_hash.clone();
     h.sessions.create(&session).await.unwrap();
 
@@ -163,9 +176,9 @@ async fn replayed_old_hash_revokes_whole_family() {
         return;
     };
     let family = Uuid::new_v4();
-    let session = h.session(ROTATING_CLIENT, Some(family));
-    let sibling = h.session(ROTATING_CLIENT, Some(family));
-    let unrelated = h.session(ROTATING_CLIENT, Some(Uuid::new_v4()));
+    let session = h.session(&h.rotating, Some(family));
+    let sibling = h.session(&h.rotating, Some(family));
+    let unrelated = h.session(&h.rotating, Some(Uuid::new_v4()));
     let old_hash = session.refresh_token_hash.clone();
     for s in [&session, &sibling, &unrelated] {
         h.sessions.create(s).await.unwrap();
@@ -246,8 +259,8 @@ async fn replay_without_family_revokes_only_that_session() {
     let Some(h) = Harness::new().await else {
         return;
     };
-    let session = h.session(ROTATING_CLIENT, None);
-    let other = h.session(ROTATING_CLIENT, None);
+    let session = h.session(&h.rotating, None);
+    let other = h.session(&h.rotating, None);
     let old_hash = session.refresh_token_hash.clone();
     h.sessions.create(&session).await.unwrap();
     h.sessions.create(&other).await.unwrap();
@@ -291,7 +304,7 @@ async fn non_rotating_client_is_extended_without_spending() {
     let Some(h) = Harness::new().await else {
         return;
     };
-    let session = h.session(NON_ROTATING_CLIENT, Some(Uuid::new_v4()));
+    let session = h.session(&h.kept, Some(Uuid::new_v4()));
     let hash = session.refresh_token_hash.clone();
     h.sessions.create(&session).await.unwrap();
 
@@ -349,7 +362,7 @@ async fn expired_session_is_deleted() {
     let Some(h) = Harness::new().await else {
         return;
     };
-    let mut session = h.session(ROTATING_CLIENT, Some(Uuid::new_v4()));
+    let mut session = h.session(&h.rotating, Some(Uuid::new_v4()));
     session.expires_at = Utc::now() - Duration::hours(1);
     let hash = session.refresh_token_hash.clone();
     h.sessions.create(&session).await.unwrap();
@@ -373,7 +386,7 @@ async fn revoked_session_is_rejected_and_not_rotated() {
     let Some(h) = Harness::new().await else {
         return;
     };
-    let mut session = h.session(ROTATING_CLIENT, Some(Uuid::new_v4()));
+    let mut session = h.session(&h.rotating, Some(Uuid::new_v4()));
     session.is_revoked = true;
     let hash = session.refresh_token_hash.clone();
     h.sessions.create(&session).await.unwrap();
@@ -400,7 +413,7 @@ async fn many_rotations_do_not_end_a_session() {
         return;
     };
     // A browser tab open all day refreshes every 15 minutes: well over 50 times.
-    let mut session = h.session(ROTATING_CLIENT, Some(Uuid::new_v4()));
+    let mut session = h.session(&h.rotating, Some(Uuid::new_v4()));
     session.rotation_count = 60;
     let hash = session.refresh_token_hash.clone();
     h.sessions.create(&session).await.unwrap();
@@ -424,7 +437,7 @@ async fn a_session_past_its_absolute_lifetime_ends() {
         return;
     };
     // Signed in on the website 25 hours ago and used a minute ago: past the 24 h cap.
-    let mut session = h.session(ROTATING_CLIENT, Some(Uuid::new_v4()));
+    let mut session = h.session(&h.rotating, Some(Uuid::new_v4()));
     session.created_at = Utc::now() - Duration::hours(25);
     session.last_used = Utc::now() - Duration::minutes(1);
     let hash = session.refresh_token_hash.clone();
@@ -457,7 +470,7 @@ async fn concurrent_presentations_rotate_exactly_once() {
         return;
     };
     let family = Uuid::new_v4();
-    let session = h.session(ROTATING_CLIENT, Some(family));
+    let session = h.session(&h.rotating, Some(family));
     let hash = session.refresh_token_hash.clone();
     h.sessions.create(&session).await.unwrap();
 
@@ -470,8 +483,6 @@ async fn concurrent_presentations_rotate_exactly_once() {
         let hash = hash.clone();
         let rotation = RefreshRotation {
             new_refresh_hash: format!("new-{}", Uuid::new_v4()),
-            lifetime: SessionLifetime::for_client,
-            is_non_rotating_client: is_mobile,
         };
         tasks.push(tokio::spawn(async move {
             barrier.wait().await;
@@ -526,7 +537,6 @@ async fn exchange(
             secret_hash,
             &format!("discarded-{}", Uuid::new_v4()),
             &assurance(),
-            SessionLifetime::for_client,
             None,
         )
         .await
@@ -633,7 +643,7 @@ async fn exchange_refuses_unknown_revoked_native_app_and_ended_sessions_without_
         BrowserExchange::Invalid
     ));
 
-    let native = h.session(NON_ROTATING_CLIENT, None);
+    let native = h.session(&h.kept, None);
     h.sessions.create(&native).await.unwrap();
     assert!(matches!(
         exchange(&h.sessions, &native.refresh_token_hash, "s1").await,
@@ -662,10 +672,17 @@ async fn exchange_refuses_unknown_revoked_native_app_and_ended_sessions_without_
         BrowserExchange::Invalid
     ));
     // An app's web session (here the website BFF's) is not the hosted sign-in's.
-    let website = h.session(ROTATING_CLIENT, None);
+    let website = h.session(&h.rotating, None);
     h.sessions.create(&website).await.unwrap();
     assert!(matches!(
         exchange(&h.sessions, &website.refresh_token_hash, "s4").await,
+        BrowserExchange::Invalid
+    ));
+    // A native-class session is refused even with no client: the class is the row's.
+    let native_hosted = h.hosted_session(None).with_native(true);
+    h.sessions.create(&native_hosted).await.unwrap();
+    assert!(matches!(
+        exchange(&h.sessions, &native_hosted.refresh_token_hash, "s5").await,
         BrowserExchange::Invalid
     ));
     // Nothing was spent by a refused exchange: the native token still rotates.
@@ -688,7 +705,6 @@ async fn exchange_refuses_an_access_token_of_another_session() {
             "s9",
             "d9",
             &assurance(),
-            SessionLifetime::for_client,
             Some(Uuid::new_v4()),
         )
         .await
@@ -785,9 +801,57 @@ async fn touch_is_conditional_and_revoke_ends_the_session() {
     h.cleanup.run().await;
 }
 
+/// Rotation follows the session's client as it is set now, and a session whose client is unknown
+/// (deleted, or never registered) rotates.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn rotation_follows_the_clients_current_setting() {
+    let Some(h) = Harness::new().await else {
+        return;
+    };
+    let session = h.session(&h.kept, Some(Uuid::new_v4()));
+    let hash = session.refresh_token_hash.clone();
+    h.sessions.create(&session).await.unwrap();
+    assert!(matches!(
+        h.sessions
+            .rotate_refresh(&hash, h.rotation())
+            .await
+            .unwrap(),
+        RefreshRotationOutcome::Extended(_)
+    ));
+
+    // The administrator turns rotation on: the next refresh rotates.
+    let mut client = h.storage.clients().get(&h.kept).await.unwrap().unwrap();
+    client.rotate_refresh_tokens = true;
+    h.storage.clients().upsert(&client).await.unwrap();
+    let rotation = h.rotation();
+    let new_hash = rotation.new_refresh_hash.clone();
+    let RefreshRotationOutcome::Rotated(rotated) =
+        h.sessions.rotate_refresh(&hash, rotation).await.unwrap()
+    else {
+        panic!("expected Rotated once the client rotates");
+    };
+    assert_eq!(rotated.refresh_token_hash, new_hash);
+    assert_eq!(h.spent_rows(&hash).await.len(), 1);
+    // The class was recorded at creation and does not follow the client.
+    assert!(rotated.native);
+
+    let orphan = h.session(&format!("gone-{}", Uuid::new_v4()), None);
+    let orphan_hash = orphan.refresh_token_hash.clone();
+    h.sessions.create(&orphan).await.unwrap();
+    assert!(matches!(
+        h.sessions
+            .rotate_refresh(&orphan_hash, h.rotation())
+            .await
+            .unwrap(),
+        RefreshRotationOutcome::Rotated(_)
+    ));
+    h.cleanup.run().await;
+}
+
 struct TestCleanup {
     pool: PgPool,
     user_id: Uuid,
+    clients: Vec<String>,
 }
 
 impl TestCleanup {
@@ -797,6 +861,10 @@ impl TestCleanup {
     async fn run(&self) {
         let _ = sqlx::query("DELETE FROM users WHERE id=$1")
             .bind(self.user_id)
+            .execute(&self.pool)
+            .await;
+        let _ = sqlx::query("DELETE FROM oauth_clients WHERE id = ANY($1)")
+            .bind(&self.clients)
             .execute(&self.pool)
             .await;
         self.pool.close().await;

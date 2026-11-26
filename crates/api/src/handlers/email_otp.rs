@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use treato_auth_core::email_otp::OTP_STORAGE_UNAVAILABLE;
 use treato_auth_core::EmailOtpPurpose;
 use treato_auth_core::JwtService;
-use treato_common::{CredentialType, Session, User};
+use treato_common::{CredentialType, User};
 use treato_storage::parse_user_agent;
 
 use super::adaptive_mfa::SignInContext;
@@ -610,27 +610,24 @@ pub(super) async fn complete_email_login(
     let effective_source = super::login::effective_app_source(app_source, client_id).to_string();
     super::login::enforce_session_limit_for_app(state, user.id, &effective_source).await;
 
-    let mut session = Session::new(
-        user.id,
-        refresh_token_hash,
-        super::login::session_expiry_for_client(client_id),
-    )
-    .with_metadata(Some(ua.to_string()), Some(ip.to_string()))
-    .with_app_source(
-        Some(effective_source.clone()),
-        client_id.map(str::to_string),
-    )
-    .with_device_info(
-        device.device_name,
-        device.device_type,
-        device.os,
-        device.browser,
-    )
-    .with_geo_info(
-        geo.as_ref().and_then(|g| g.country.clone()),
-        geo.as_ref().and_then(|g| g.country_code.clone()),
-        geo.as_ref().and_then(|g| g.city.clone()),
-    );
+    let mut session = super::login::new_session(state, user.id, refresh_token_hash, client_id)
+        .await
+        .with_metadata(Some(ua.to_string()), Some(ip.to_string()))
+        .with_app_source(
+            Some(effective_source.clone()),
+            client_id.map(str::to_string),
+        )
+        .with_device_info(
+            device.device_name,
+            device.device_type,
+            device.os,
+            device.browser,
+        )
+        .with_geo_info(
+            geo.as_ref().and_then(|g| g.country.clone()),
+            geo.as_ref().and_then(|g| g.country_code.clone()),
+            geo.as_ref().and_then(|g| g.city.clone()),
+        );
     session.id = session_id;
 
     state

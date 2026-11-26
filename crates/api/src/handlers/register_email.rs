@@ -22,7 +22,7 @@ use axum::{
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use treato_auth_core::{JwtService, PasswordService};
-use treato_common::{CredentialType, LoginMethod, Session, User};
+use treato_common::{CredentialType, LoginMethod, User};
 use treato_storage::parse_user_agent;
 
 use super::org_sign_in::{require_org_sign_in_for_email, SignInError, SignInMethod};
@@ -634,11 +634,13 @@ async fn complete_registration(
             .to_string();
     super::login::enforce_session_limit_for_app(&state, user.id, &app_source).await;
 
-    let mut session = Session::new(
+    let mut session = super::login::new_session(
+        &state,
         user.id,
         refresh_token_hash,
-        super::login::session_expiry_for_client(req.client_id.as_deref()),
+        req.client_id.as_deref(),
     )
+    .await
     .with_metadata(Some(ua.to_string()), Some(ip.clone()))
     .with_app_source(Some(app_source.clone()), req.client_id.clone())
     .with_device_info(

@@ -69,49 +69,6 @@ pub struct TokenErrorResponse {
     pub error_description: Option<String>,
 }
 
-fn app_source_for_client_id(client_id: &str) -> Option<&'static str> {
-    match client_id {
-        "treato-mobile" => Some("mobile"),
-        "treato-health" => Some("health"),
-        "treato-clinic-mobile" => Some("clinic-mobile"),
-        "treato-clinic-desktop" => Some("clinic-desktop"),
-        "treato-admin-mobile" => Some("admin-mobile"),
-        "treato-website" => Some("website"),
-        "treato-clinic" => Some("clinic"),
-        "treato-watch" => Some("watch"),
-        "treato-ads" => Some("ads"),
-        "treato-admin" => Some("admin"),
-        "liken" => Some("liken"),
-        _ => None,
-    }
-}
-
-/// Liken (TRE-163) is a native app like Treato Health and shares Treato Health's token
-/// contract, but its refresh runs through the generic OAuth refresh below. Its refresh answer
-/// must keep Treato Health's exact shape: no `id_token`, and `refresh_family_id` present.
-/// Liken's TestFlight builds 2 and 3 parse the answer strictly and failed every refresh on the
-/// extra `id_token` (DEV, 14 Nov 2026).
-const LIKEN_CLIENT_ID: &str = "liken";
-
-fn refreshes_with_health_shape(client_id: &str) -> bool {
-    client_id == LIKEN_CLIENT_ID
-}
-
-fn is_first_party_client_id(client_id: &str) -> bool {
-    matches!(
-        client_id,
-        "treato-mobile"
-            | "treato-clinic-mobile"
-            | "treato-admin-mobile"
-            | "treato-clinic-desktop"
-            | "treato-clinic"
-            | "treato-website"
-            | "treato-watch"
-            | "treato-ads"
-            | "treato-admin"
-    )
-}
-
 /// POST /token - Token endpoint
 #[utoipa::path(
     post,
@@ -472,13 +429,9 @@ async fn handle_authorization_code(
         let token = state.jwt_service.create_refresh_token();
         let token_hash = JwtService::hash_refresh_token(&token);
 
-        // Derive app_source from client_id for per-app session limits
-        let app_source = app_source_for_client_id(&client_id);
-
-        // Enforce per-app session limits (FIFO eviction) before creating new session
-        if let Some(source) = app_source {
-            super::login::enforce_session_limit_for_app(state, user.id, source).await;
-        }
+        // The client's own session cap (FIFO eviction) before creating the new session: its
+        // sessions are counted under its client id.
+        super::login::enforce_session_limit_for_app(state, user.id, &client_id).await;
 
         // Create session with app_source and client_id
         let ua_str = headers
@@ -494,8 +447,9 @@ async fn handle_authorization_code(
         let mut session = Session::new(
             user.id,
             token_hash.clone(),
-            super::login::session_expiry_for_client(Some(&client_id)),
+            Utc::now() + treato_common::SessionLifetime::of(client.native).idle,
         )
+        .with_native(client.native)
         .with_metadata(
             if ua_str.is_empty() {
                 None
@@ -508,7 +462,7 @@ async fn handle_authorization_code(
                 Some(ip_str.to_string())
             },
         )
-        .with_app_source(app_source.map(|s| s.to_string()), Some(client_id.clone()))
+        .with_app_source(Some(client_id.clone()), Some(client_id.clone()))
         .with_device_info(
             device.device_name,
             device.device_type,
@@ -555,10 +509,7 @@ async fn handle_authorization_code(
         // verification can bind to a live subject session even without
         // offline_access. Its random refresh secret is never returned/stored.
         let internal_refresh = state.jwt_service.create_refresh_token();
-        let app_source = app_source_for_client_id(&client_id);
-        if let Some(source) = app_source {
-            super::login::enforce_session_limit_for_app(state, user.id, source).await;
-        }
+        super::login::enforce_session_limit_for_app(state, user.id, &client_id).await;
         let ua = headers
             .get("user-agent")
             .and_then(|v| v.to_str().ok())
@@ -569,7 +520,8 @@ async fn handle_authorization_code(
             JwtService::hash_refresh_token(&internal_refresh),
             Utc::now() + Duration::seconds(state.config.jwt.access_token_ttl_secs as i64),
         )
-        .with_app_source(app_source.map(str::to_string), Some(client_id.clone()))
+        .with_native(client.native)
+        .with_app_source(Some(client_id.clone()), Some(client_id.clone()))
         .with_assurance(assurance.clone());
         session.id = session_id;
         session.sso_org_id = auth_code.sso_org_id;
@@ -921,8 +873,8 @@ async fn handle_refresh_token(
         ));
     }
 
-    // Idle and absolute lifetime for the client that created the session (D5).
-    let lifetime = treato_common::SessionLifetime::for_client(session.client_id.as_deref());
+    // Idle and absolute lifetime of the session's class, recorded when it was created (D5).
+    let lifetime = session.lifetime();
     let refreshed_at = Utc::now();
     let Some(new_expires_at) = session.refreshed_expiry(refreshed_at, lifetime) else {
         let _ = state.storage.sessions().delete(session.id).await;
@@ -1047,9 +999,8 @@ async fn handle_refresh_token(
     };
     let _ = state.storage.tokens().create(&access_token_info).await;
 
-    // Generate new ID token if openid scope (never for a client on Treato Health's shape).
-    let health_shape = refreshes_with_health_shape(&client_id);
-    let id_token = if !health_shape && token_scopes.contains(&scopes::OPENID.to_string()) {
+    // Generate new ID token if openid scope
+    let id_token = if token_scopes.contains(&scopes::OPENID.to_string()) {
         let at_hash = treato_auth_core::keys::compute_at_hash(&access_token);
 
         let claims = IdTokenClaims {
@@ -1091,15 +1042,15 @@ async fn handle_refresh_token(
         None
     };
 
-    // ── Refresh token handling: rotate for third-party, extend for first-party ──
-    // First-party clients (mobile + BFF web apps) use non-rotating refresh tokens.
-    // BFF apps store tokens in encrypted httpOnly cookies server-side — rotation adds
-    // no security benefit but causes random logouts due to race conditions and lost cookies.
-    // Only third-party public clients need rotation (tokens exposed to user's device).
-    let is_first_party = is_first_party_client_id(&client_id);
+    // ── Refresh token handling: the client's `rotate_refresh_tokens` setting ──
+    // Rotating (the default): a new refresh token on every refresh. Non-rotating: one refresh
+    // token for the session's life, for a client that keeps its tokens server-side (a BFF in an
+    // encrypted httpOnly cookie), where rotation adds little and races between concurrent
+    // requests sign people out.
+    let rotates = client.rotate_refresh_tokens;
 
-    let (response_refresh_token, response_scope) = if is_first_party {
-        // ── NON-ROTATING (mobile) ──
+    let (response_refresh_token, response_scope) = if !rotates {
+        // ── NON-ROTATING ──
         // Keep the same refresh token hash, just extend the session
         session.last_used = now;
         session.expires_at = new_expires_at;
@@ -1108,13 +1059,13 @@ async fn handle_refresh_token(
         tracing::info!(
             user_id = %user.id,
             client_id = %client_id,
-            "Tokens refreshed (first party — no rotation, session extended)"
+            "Tokens refreshed (no rotation, session extended)"
         );
 
         // Don't send a new refresh_token — client keeps the existing one
         (None, Some(token_scopes.join(" ")))
     } else {
-        // ── ROTATING (web BFF) ──
+        // ── ROTATING ──
         let new_refresh_token = state.jwt_service.create_refresh_token();
         let new_refresh_hash = JwtService::hash_refresh_token(&new_refresh_token);
 
@@ -1147,7 +1098,7 @@ async fn handle_refresh_token(
         tracing::info!(
             user_id = %user.id,
             client_id = %client_id,
-            "Tokens refreshed (web — refresh token rotated)"
+            "Tokens refreshed (refresh token rotated)"
         );
 
         (Some(new_refresh_token), Some(token_scopes.join(" ")))
@@ -1157,7 +1108,7 @@ async fn handle_refresh_token(
     let audit = treato_common::AuditLog::new(user.id, treato_common::AuditAction::TokenIssued)
         .with_details(&format!(
             "grant: refresh_token, client_id: {}, rotated: {}",
-            client_id, !is_first_party
+            client_id, rotates
         ));
     let _ = state.storage.audit().record_audit(&audit).await;
 
@@ -1173,10 +1124,7 @@ async fn handle_refresh_token(
         ),
         refresh_absolute_expires_at: Some(absolute_deadline),
         session_id: Some(session.id.to_string()),
-        // Sign-in gives every native session a family; a legacy session without one is its
-        // own family.
-        refresh_family_id: health_shape
-            .then(|| session.family_id.unwrap_or(session.id).to_string()),
+        refresh_family_id: None,
     }))
 }
 
@@ -1681,35 +1629,8 @@ fn base64_decode(input: &str) -> Result<Vec<u8>, ()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        app_source_for_client_id, extract_client_credentials, is_first_party_client_id,
-        refreshes_with_health_shape, uses_health_token_path, TokenRequest,
-    };
+    use super::{extract_client_credentials, uses_health_token_path, TokenRequest};
     use axum::http::{header::AUTHORIZATION, HeaderMap, HeaderValue};
-
-    #[test]
-    fn only_liken_refreshes_with_treato_health_shape() {
-        assert!(refreshes_with_health_shape("liken"));
-        for other in [
-            "treato-health",
-            "treato-mobile",
-            "treato-clinic-mobile",
-            "treato-website",
-            "treato-clinic",
-            "Liken",
-            "",
-        ] {
-            assert!(!refreshes_with_health_shape(other), "{other}");
-        }
-    }
-
-    #[test]
-    fn liken_keeps_its_app_source_and_is_not_a_first_party_bff_client() {
-        assert_eq!(app_source_for_client_id("liken"), Some("liken"));
-        assert_eq!(app_source_for_client_id("treato-health"), Some("health"));
-        assert_eq!(app_source_for_client_id("unknown"), None);
-        assert!(!is_first_party_client_id("liken"));
-    }
 
     fn empty_request() -> TokenRequest {
         serde_json::from_value(serde_json::json!({"grant_type": "client_credentials"}))
@@ -1756,9 +1677,7 @@ mod tests {
     }
 
     #[test]
-    fn treato_health_uses_first_party_token_refresh_policy() {
-        assert_eq!(app_source_for_client_id("treato-health"), Some("health"));
-        assert!(!is_first_party_client_id("treato-health"));
+    fn treato_health_uses_its_own_token_path() {
         assert!(uses_health_token_path(
             "refresh_token",
             Some("treato-health"),

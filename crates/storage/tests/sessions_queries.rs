@@ -8,7 +8,7 @@ mod support;
 
 use chrono::{DateTime, Duration, Utc};
 use sqlx::postgres::PgPoolOptions;
-use treato_common::{Session, SessionLifetime};
+use treato_common::{OAuthClient, Session};
 use treato_storage::{RefreshRotation, RefreshRotationOutcome, Storage};
 use uuid::Uuid;
 
@@ -122,7 +122,7 @@ async fn session_count_and_list_queries_use_is_revoked() {
 /// Every column of the `sessions` table, in the order of the `Session` struct.
 /// A column added by a migration must be added here, to `Session`, and to
 /// `SESSION_COLUMNS` in `crates/storage/src/sessions.rs`.
-const SESSION_TABLE_COLUMNS: [&str; 33] = [
+const SESSION_TABLE_COLUMNS: [&str; 34] = [
     "id",
     "user_id",
     "refresh_token_hash",
@@ -160,6 +160,8 @@ const SESSION_TABLE_COLUMNS: [&str; 33] = [
     // Migration 064: the organization's session cap, stamped since phase B7.
     "org_cap_at",
     "org_idle_secs",
+    // Migration 112: the session's class, from its client's setting at creation.
+    "native",
     // Read by its own queries, not by `Session`: the browser cookie (060).
     "browser_secret_hash",
 ];
@@ -220,6 +222,7 @@ fn assert_all_fields(path: &str, got: &Session, want: &Session) {
         got.org_idle_secs, want.org_idle_secs,
         "{path}: org_idle_secs"
     );
+    assert_eq!(got.native, want.native, "{path}: native");
 }
 
 /// A session with every column set to a distinct non-default value.
@@ -250,7 +253,7 @@ fn full_session(user_id: Uuid, created_at: DateTime<Utc>) -> Session {
     s.org_id = Some(Uuid::new_v4());
     s.org_type = Some("clinic".into());
     s.app_source = Some(format!("rt-app-{id}"));
-    s.client_id = Some("treato-website".into());
+    s.client_id = Some(format!("rt-client-{id}"));
     s.absolute_expires_at = Some(micros(created_at + Duration::days(3)));
     s.assurance = treato_common::SessionAssurance {
         amr: vec!["password".into(), "totp".into(), "mfa".into()],
@@ -262,6 +265,7 @@ fn full_session(user_id: Uuid, created_at: DateTime<Utc>) -> Session {
     // Later than `expires_at`, so the stamp leaves the expiry as it is.
     s.org_cap_at = Some(micros(created_at + Duration::hours(30)));
     s.org_idle_secs = Some(1800);
+    s.native = true;
     s
 }
 
@@ -364,15 +368,17 @@ async fn session_round_trips_every_column_through_every_read_path() {
         "count_by_login_method"
     );
 
-    // The UPDATE ... RETURNING paths of rotate_refresh return full rows too.
-    let rotation = |non_rotating: fn(Option<&str>) -> bool| RefreshRotation {
+    // The UPDATE ... RETURNING paths of rotate_refresh return full rows too. The session's
+    // client rotates first, then is set to keep its token.
+    let client_id = want.client_id.clone().unwrap();
+    let mut client = OAuthClient::new(client_id.clone(), "Round trip".into(), vec![], vec![]);
+    storage.clients().upsert(&client).await.unwrap();
+    let rotation = || RefreshRotation {
         new_refresh_hash: format!("rotated-{}", want.id),
-        lifetime: SessionLifetime::for_client,
-        is_non_rotating_client: non_rotating,
     };
 
     let outcome = sessions
-        .rotate_refresh(&want.refresh_token_hash, rotation(|_| false))
+        .rotate_refresh(&want.refresh_token_hash, rotation())
         .await
         .unwrap();
     let RefreshRotationOutcome::Rotated(rotated) = outcome else {
@@ -402,9 +408,12 @@ async fn session_round_trips_every_column_through_every_read_path() {
     assert_eq!(rotated.org_type, want.org_type);
     assert_eq!(rotated.app_source, want.app_source);
     assert_eq!(rotated.client_id, want.client_id);
+    assert_eq!(rotated.native, want.native);
 
+    client.rotate_refresh_tokens = false;
+    storage.clients().upsert(&client).await.unwrap();
     let outcome = sessions
-        .rotate_refresh(&rotated.refresh_token_hash, rotation(|_| true))
+        .rotate_refresh(&rotated.refresh_token_hash, rotation())
         .await
         .unwrap();
     let RefreshRotationOutcome::Extended(extended) = outcome else {
@@ -419,7 +428,9 @@ async fn session_round_trips_every_column_through_every_read_path() {
     assert_eq!(extended.client_id, want.client_id);
     assert_eq!(extended.app_source, want.app_source);
     assert_eq!(extended.city, want.city);
+    assert_eq!(extended.native, want.native);
 
+    let _ = storage.clients().delete(&client_id).await;
     cleanup.run().await;
 }
 

@@ -8,7 +8,7 @@
 mod support;
 
 use chrono::{DateTime, Duration, Utc};
-use treato_common::{Organization, Session, SessionLifetime, User};
+use treato_common::{Organization, Session, User};
 use treato_storage::{RefreshRotation, RefreshRotationOutcome, Storage};
 use uuid::Uuid;
 
@@ -136,15 +136,14 @@ async fn the_cap_is_stamped_kept_and_restamped() {
 
     // A refresh of a session past the organization's 8-hour cap is refused and the session
     // deleted.
-    let capped = session(&user, Some(&strict), true, Duration::hours(9));
+    // A native-class session: its own 90-day lifetime would allow the refresh.
+    let capped = session(&user, Some(&strict), true, Duration::hours(9)).with_native(true);
     sessions.create(&capped).await.unwrap();
     let outcome = sessions
         .rotate_refresh(
             &capped.refresh_token_hash,
             RefreshRotation {
                 new_refresh_hash: format!("next-{}", Uuid::new_v4()),
-                lifetime: |_| SessionLifetime::native(),
-                is_non_rotating_client: |_| false,
             },
         )
         .await

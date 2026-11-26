@@ -1,6 +1,7 @@
 //! Session lifetimes (plan decision D5) at the refresh grant on `/token`, the path every app
-//! uses: browser sessions last 1 h idle and 24 h in all, phone-app sessions 30 d idle and 90 d
-//! in all; a session from before migration 044 keeps its expiry.
+//! uses: browser-class sessions last 1 h idle and 24 h in all, native-class sessions (created for
+//! a client set as native) 30 d idle and 90 d in all; a session from before migration 044 keeps
+//! its expiry.
 //!
 //! Needs `TREATO_TEST_DATABASE_URL`; skipped otherwise.
 
@@ -16,8 +17,8 @@ use crate::test_support::{app_for, send, test_database_url, test_state, TestResp
 use crate::AppState;
 
 struct Case {
-    /// The app that signed in; decides the lifetime.
-    created_by: &'static str,
+    /// The class recorded on the session when it was created; decides the lifetime.
+    native: bool,
     signed_in_ago: Duration,
     used_ago: Duration,
     /// Sessions that existed when migration 044 ran carry their old expiry here.
@@ -33,7 +34,7 @@ async fn refresh(state: &AppState, case: Case) -> (TestResponse, Session) {
     user.status = UserStatus::Active;
     state.storage.users().create(&user).await.unwrap();
 
-    // The refresh is sent by a plain client; the lifetime follows the session's creator.
+    // The refresh is sent by a plain client; the lifetime follows the session's recorded class.
     let client_id = format!("lifetime-client-{}", uuid::Uuid::new_v4().simple());
     state
         .storage
@@ -54,7 +55,8 @@ async fn refresh(state: &AppState, case: Case) -> (TestResponse, Session) {
         JwtService::hash_refresh_token(&refresh),
         now + Duration::days(80),
     );
-    session.client_id = Some(case.created_by.into());
+    session.client_id = Some(client_id.clone());
+    session.native = case.native;
     session.created_at = now - case.signed_in_ago;
     session.last_used = now - case.used_ago;
     if case.from_before_044 {
@@ -99,7 +101,7 @@ async fn a_browser_session_idle_for_over_an_hour_is_over() {
     let (res, _) = refresh(
         &state,
         Case {
-            created_by: "treato-website",
+            native: false,
             signed_in_ago: Duration::hours(3),
             used_ago: Duration::hours(2),
             from_before_044: false,
@@ -119,7 +121,7 @@ async fn a_browser_session_in_use_gets_another_hour_within_its_day() {
     let (res, session) = refresh(
         &state,
         Case {
-            created_by: "treato-clinic",
+            native: false,
             signed_in_ago: Duration::hours(3),
             used_ago: Duration::minutes(10),
             from_before_044: false,
@@ -141,7 +143,7 @@ async fn a_browser_session_past_its_day_is_over() {
     let (res, _) = refresh(
         &state,
         Case {
-            created_by: "treato-website",
+            native: false,
             signed_in_ago: Duration::hours(25),
             used_ago: Duration::minutes(1),
             from_before_044: false,
@@ -160,7 +162,7 @@ async fn a_phone_app_session_lasts_through_a_quiet_week() {
     let (res, session) = refresh(
         &state,
         Case {
-            created_by: "treato-mobile",
+            native: true,
             signed_in_ago: Duration::days(20),
             used_ago: Duration::days(7),
             from_before_044: false,
@@ -183,7 +185,7 @@ async fn a_session_from_before_the_change_keeps_working() {
     let (res, session) = refresh(
         &state,
         Case {
-            created_by: "treato-website",
+            native: false,
             signed_in_ago: Duration::days(7),
             used_ago: Duration::hours(3),
             from_before_044: true,

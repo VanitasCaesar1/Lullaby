@@ -654,7 +654,6 @@ async fn shim_secret_for(state: &AppState, token: &str) -> Option<String> {
             &JwtService::hash_refresh_token(&secret),
             &JwtService::hash_refresh_token(&format!("discarded-{}", uuid::Uuid::new_v4())),
             &assurance,
-            treato_common::SessionLifetime::for_client,
             Some(session.id),
         )
         .await
@@ -704,7 +703,6 @@ pub async fn browser_session_signed_in_with(
             &JwtService::hash_refresh_token(&secret),
             &JwtService::hash_refresh_token(&format!("discarded-{}", uuid::Uuid::new_v4())),
             &assurance,
-            treato_common::SessionLifetime::for_client,
             None,
         )
         .await

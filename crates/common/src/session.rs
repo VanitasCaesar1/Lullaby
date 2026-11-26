@@ -59,7 +59,8 @@ pub struct Session {
     #[serde(default)]
     pub org_type: Option<String>,
     // ── App source tracking (Section 17: Session Management) ──
-    /// Which app created this session: "mobile", "website", "clinic", "ads", "admin", "watch", "clinic-mobile"
+    /// The bucket this session counts against for the per-client session cap: the `app_source`
+    /// the sign-in sent, else its client id (`max_sessions_per_user` of that client).
     #[serde(default)]
     pub app_source: Option<String>,
     /// OAuth client_id that created this session (nullable for direct logins)
@@ -92,6 +93,11 @@ pub struct Session {
     /// The organization's idle limit in seconds (`sessions.org_idle_secs`, B7); `None` for none.
     #[serde(default)]
     pub org_idle_secs: Option<i32>,
+    /// Native-class session (`sessions.native`, migration 112): created for a client whose
+    /// `native` setting was on, so it lasts as [`SessionLifetime::native`]; otherwise
+    /// [`SessionLifetime::web`]. Set once, at creation.
+    #[serde(default)]
+    pub native: bool,
 }
 
 /// `acr` of a sign-in with two factor classes.
@@ -144,7 +150,7 @@ pub struct SessionLifetime {
 }
 
 impl SessionLifetime {
-    /// Browser apps (website, Clinic OS, Universal Login) and every client not listed as native.
+    /// Browser sessions: every client not set as native, and sign-ins with no client.
     pub fn web() -> Self {
         Self {
             idle: Duration::hours(1),
@@ -152,7 +158,7 @@ impl SessionLifetime {
         }
     }
 
-    /// Apps installed on a person's own phone or watch.
+    /// Apps installed on a person's own phone, watch or computer (clients set as native).
     pub fn native() -> Self {
         Self {
             idle: Duration::days(30),
@@ -160,18 +166,12 @@ impl SessionLifetime {
         }
     }
 
-    /// The lifetime for the client that created a session. Health's own sessions follow
-    /// their own refresh path and are not decided here.
-    pub fn for_client(client_id: Option<&str>) -> Self {
-        match client_id {
-            Some(
-                "treato-mobile"
-                | "treato-clinic-mobile"
-                | "treato-admin-mobile"
-                | "treato-watch"
-                | "liken",
-            ) => Self::native(),
-            _ => Self::web(),
+    /// The lifetime of a native-class (`true`) or browser-class (`false`) session.
+    pub fn of(native: bool) -> Self {
+        if native {
+            Self::native()
+        } else {
+            Self::web()
         }
     }
 }
@@ -227,7 +227,19 @@ impl Session {
             auth_factor_ref: None,
             org_cap_at: None,
             org_idle_secs: None,
+            native: false,
         }
+    }
+
+    /// Record the session's class: native (`true`) or browser (`false`).
+    pub fn with_native(mut self, native: bool) -> Self {
+        self.native = native;
+        self
+    }
+
+    /// The lifetime of this session's class ([`Self::native`]).
+    pub fn lifetime(&self) -> SessionLifetime {
+        SessionLifetime::of(self.native)
     }
 
     /// Record the factor that signed this session in.
@@ -350,16 +362,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn liken_sessions_get_the_native_lifetime() {
-        let liken = SessionLifetime::for_client(Some("liken"));
-        assert_eq!(liken.idle, Duration::days(30));
-        assert_eq!(liken.absolute, Duration::days(90));
-        assert_eq!(liken.idle, SessionLifetime::native().idle);
-        assert_eq!(liken.absolute, SessionLifetime::native().absolute);
-        assert_eq!(
-            SessionLifetime::for_client(Some("treato-website")).idle,
-            Duration::hours(1)
-        );
+    fn a_session_lasts_as_its_recorded_class() {
+        let native = Session::new(Uuid::new_v4(), "hash".into(), Utc::now()).with_native(true);
+        assert_eq!(native.lifetime(), SessionLifetime::native());
+        assert_eq!(native.lifetime().idle, Duration::days(30));
+        assert_eq!(native.lifetime().absolute, Duration::days(90));
+
+        // The class is the row's, whatever client id it carries.
+        let mut web = Session::new(Uuid::new_v4(), "hash".into(), Utc::now());
+        assert!(!web.native);
+        assert_eq!(web.lifetime(), SessionLifetime::web());
+        web.client_id = Some("some-phone-app".into());
+        assert_eq!(web.lifetime().idle, Duration::hours(1));
+        assert_eq!(web.lifetime().absolute, Duration::hours(24));
+        assert_eq!(SessionLifetime::of(true), SessionLifetime::native());
+        assert_eq!(SessionLifetime::of(false), SessionLifetime::web());
     }
 
     #[test]
@@ -428,27 +445,6 @@ mod tests {
         s.created_at = signed_in;
         s.last_used = last_used;
         s
-    }
-
-    #[test]
-    fn clients_get_their_class_lifetime() {
-        assert_eq!(
-            SessionLifetime::for_client(Some("treato-mobile")),
-            SessionLifetime::native()
-        );
-        for web in [
-            Some("treato-website"),
-            Some("treato-clinic"),
-            Some("treato-clinic-desktop"),
-            Some("some-third-party"),
-            None,
-        ] {
-            assert_eq!(
-                SessionLifetime::for_client(web),
-                SessionLifetime::web(),
-                "{web:?}"
-            );
-        }
     }
 
     #[test]

@@ -40,7 +40,7 @@ use treato_auth_core::{
     all_claims, JwtService, ProviderQuirks, UpstreamConfig, UpstreamError, UpstreamIdentity,
     UpstreamOidc, VerifiedClaims, MALFORMED_ID_TOKEN,
 };
-use treato_common::{Session, SocialAccount, SocialLoginState, SocialProvider, User};
+use treato_common::{SocialAccount, SocialLoginState, SocialProvider, User};
 use treato_storage::{device_info_from_headers, CreateLink};
 use uuid::Uuid;
 
@@ -312,24 +312,21 @@ pub(crate) async fn issue_social_session(
     let app_source = super::login::effective_app_source(app_source, client_id).to_string();
     super::login::enforce_session_limit_for_app(state, user.id, &app_source).await;
 
-    let mut session = Session::new(
-        user.id,
-        refresh_token_hash,
-        super::login::session_expiry_for_client(client_id),
-    )
-    .with_metadata(Some(ua.to_string()), Some(ip.to_string()))
-    .with_app_source(Some(app_source.clone()), client_id.map(str::to_string))
-    .with_device_info(
-        device.device_name,
-        device.device_type,
-        device.os,
-        device.browser,
-    )
-    .with_geo_info(
-        geo.as_ref().and_then(|g| g.country.clone()),
-        geo.as_ref().and_then(|g| g.country_code.clone()),
-        geo.as_ref().and_then(|g| g.city.clone()),
-    );
+    let mut session = super::login::new_session(state, user.id, refresh_token_hash, client_id)
+        .await
+        .with_metadata(Some(ua.to_string()), Some(ip.to_string()))
+        .with_app_source(Some(app_source.clone()), client_id.map(str::to_string))
+        .with_device_info(
+            device.device_name,
+            device.device_type,
+            device.os,
+            device.browser,
+        )
+        .with_geo_info(
+            geo.as_ref().and_then(|g| g.country.clone()),
+            geo.as_ref().and_then(|g| g.country_code.clone()),
+            geo.as_ref().and_then(|g| g.city.clone()),
+        );
     session.id = session_id;
 
     state

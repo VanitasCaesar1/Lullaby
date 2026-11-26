@@ -48,7 +48,8 @@ Always use PKCE, even for confidential clients:
 
 ## Refresh Token Rotation
 
-Treato ID rotates refresh tokens on each use:
+Treato ID rotates refresh tokens on each use unless the client turns it off
+(`rotate_refresh_tokens`, see [Custom OAuth Clients](../advanced/custom-clients.md)):
 - Old token is invalidated
 - New token issued
 - Detects token theft

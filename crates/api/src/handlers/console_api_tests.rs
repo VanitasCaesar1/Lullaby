@@ -629,6 +629,10 @@ async fn a_client_can_be_edited_and_its_delete_names_the_actor() {
         )
         .await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    // A new client's session settings: browser class, rotating refresh tokens, five sessions.
+    assert_eq!(res.json()["native"], json!(false));
+    assert_eq!(res.json()["rotate_refresh_tokens"], json!(true));
+    assert_eq!(res.json()["max_sessions_per_user"], json!(5));
     let before = env
         .state
         .storage
@@ -653,6 +657,9 @@ async fn a_client_can_be_edited_and_its_delete_names_the_actor() {
                 "description": "edited",
                 "terms_url": "https://app.example.invalid/terms",
                 "first_party": true,
+                "native": true,
+                "rotate_refresh_tokens": false,
+                "max_sessions_per_user": 2,
             })),
         )
         .await;
@@ -673,6 +680,12 @@ async fn a_client_can_be_edited_and_its_delete_names_the_actor() {
     assert_eq!(after.scopes, vec!["openid", "profile"]);
     assert_eq!(after.description.as_deref(), Some("edited"));
     assert_eq!(after.secret_hash, secret_hash, "the secret is untouched");
+    assert!(after.native);
+    assert!(!after.rotate_refresh_tokens);
+    assert_eq!(after.max_sessions_per_user, 2);
+    assert_eq!(body["native"], json!(true));
+    assert_eq!(body["rotate_refresh_tokens"], json!(false));
+    assert_eq!(body["max_sessions_per_user"], json!(2));
 
     // Refused: a type change, a wildcard redirect, a javascript: link, an unknown client.
     let base = json!({
@@ -686,6 +699,8 @@ async fn a_client_can_be_edited_and_its_delete_names_the_actor() {
         ),
         (json!({"terms_url": "javascript:alert(1)"}), "link scheme"),
         (json!({"name": "  "}), "empty name"),
+        (json!({"max_sessions_per_user": 0}), "no sessions"),
+        (json!({"max_sessions_per_user": 101}), "too many sessions"),
     ] {
         let mut body = base.clone();
         for (k, v) in patch.as_object().unwrap() {

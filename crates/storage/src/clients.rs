@@ -44,14 +44,15 @@ impl ClientStore {
                  created_at, logo_url, description, privacy_policy_url, terms_url, first_party, allowed_origins, \
                  primary_color, background_color, accent_color, custom_css_url, favicon_url, login_message, \
                   max_sessions_per_user, require_pkce, rotate_refresh_tokens, access_token_ttl_secs, \
-                  refresh_inactivity_ttl_secs, refresh_absolute_ttl_secs) \
-                  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25) \
+                  refresh_inactivity_ttl_secs, refresh_absolute_ttl_secs, native) \
+                  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26) \
                  ON CONFLICT (id) DO UPDATE SET secret_hash=$2, name=$3, redirect_uris=$4, scopes=$5, \
                  client_type=$6, logo_url=$8, description=$9, privacy_policy_url=$10, terms_url=$11, \
                  first_party=$12, allowed_origins=$13, primary_color=$14, background_color=$15, \
                  accent_color=$16, custom_css_url=$17, favicon_url=$18, login_message=$19, \
                   max_sessions_per_user=$20, require_pkce=$21, rotate_refresh_tokens=$22, \
-                  access_token_ttl_secs=$23, refresh_inactivity_ttl_secs=$24, refresh_absolute_ttl_secs=$25",
+                  access_token_ttl_secs=$23, refresh_inactivity_ttl_secs=$24, refresh_absolute_ttl_secs=$25, \
+                  native=$26",
         )
         .bind(&client.id)
         .bind(&client.secret_hash)
@@ -81,6 +82,7 @@ impl ClientStore {
         .bind(client.access_token_ttl_secs)
         .bind(client.refresh_inactivity_ttl_secs)
         .bind(client.refresh_absolute_ttl_secs)
+        .bind(client.native)
         .execute(&self.pool)
         .await
         .map_err(|e| Error::Storage(format!("Failed to store client: {}", e)))?;
@@ -227,6 +229,7 @@ struct ClientRow {
     access_token_ttl_secs: Option<i32>,
     refresh_inactivity_ttl_secs: Option<i32>,
     refresh_absolute_ttl_secs: Option<i32>,
+    native: bool,
 }
 
 impl From<ClientRow> for OAuthClient {
@@ -255,12 +258,15 @@ impl From<ClientRow> for OAuthClient {
             custom_css_url: r.custom_css_url,
             favicon_url: r.favicon_url,
             login_message: r.login_message,
-            max_sessions_per_user: r.max_sessions_per_user.unwrap_or(5),
+            max_sessions_per_user: r
+                .max_sessions_per_user
+                .unwrap_or(treato_common::oauth::DEFAULT_MAX_SESSIONS_PER_USER),
             require_pkce: r.require_pkce,
             rotate_refresh_tokens: r.rotate_refresh_tokens,
             access_token_ttl_secs: r.access_token_ttl_secs,
             refresh_inactivity_ttl_secs: r.refresh_inactivity_ttl_secs,
             refresh_absolute_ttl_secs: r.refresh_absolute_ttl_secs,
+            native: r.native,
         }
     }
 }

@@ -13,7 +13,7 @@ use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use treato_auth_core::JwtService;
 use treato_common::audit::{key as audit_key, AuditActor, AuditEvent, AuditTarget};
-use treato_common::{AuditAction, AuditLog, OtpAction, Session, User};
+use treato_common::{AuditAction, AuditLog, OtpAction, User};
 use treato_storage::device_info_from_headers;
 use uuid::Uuid;
 
@@ -585,11 +585,13 @@ pub async fn verify_otp(
             .to_string();
     super::login::enforce_session_limit_for_app(&state, user.id, &app_source).await;
 
-    let mut session = Session::new(
+    let mut session = super::login::new_session(
+        &state,
         user.id,
         refresh_token_hash,
-        super::login::session_expiry_for_client(req.client_id.as_deref()),
+        req.client_id.as_deref(),
     )
+    .await
     .with_metadata(Some(ua.to_string()), Some(ip.to_string()))
     .with_app_source(Some(app_source.clone()), req.client_id.clone())
     .with_device_info(
@@ -1003,11 +1005,13 @@ pub async fn login_phone_password(
             .to_string();
     super::login::enforce_session_limit_for_app(&state, user.id, &app_source).await;
 
-    let mut session = Session::new(
+    let mut session = super::login::new_session(
+        &state,
         user.id,
         refresh_token_hash,
-        super::login::session_expiry_for_client(req.client_id.as_deref()),
+        req.client_id.as_deref(),
     )
+    .await
     .with_metadata(Some(ua.to_string()), Some(ip.to_string()))
     .with_app_source(Some(app_source.clone()), req.client_id.clone())
     .with_device_info(

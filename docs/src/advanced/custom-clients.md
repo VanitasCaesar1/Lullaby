@@ -74,6 +74,18 @@ Available scopes:
 - `email` - Email address
 - `offline_access` - Refresh tokens
 
+### Session settings
+
+Each client sets how the sessions it creates behave. All three are optional in
+`POST /clients` and `PUT /clients/:client_id` (absent keeps the stored value) and are
+returned by `GET /clients/:client_id`.
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `native` | `false` | Sessions last as an installed app's: 30 days idle, 90 days in all. Otherwise a browser's: 1 hour idle, 24 hours in all. Recorded on each session when it is created, so changing it affects new sign-ins only. |
+| `rotate_refresh_tokens` | `true` | A new refresh token on every refresh; the spent one is remembered and a replay revokes the token family. `false` keeps one refresh token for the session's life (for a server-side app that holds its tokens in an encrypted cookie). Read at every refresh. |
+| `max_sessions_per_user` | `5` | Live sessions one person may hold for this client (1 to 100). A new sign-in past the cap ends the oldest. |
+
 ## Security Recommendations
 
 1. **Use confidential clients** when possible

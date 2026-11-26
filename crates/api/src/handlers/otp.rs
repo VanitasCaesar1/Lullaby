@@ -13,7 +13,7 @@ use axum::{extract::State, http::StatusCode, Json};
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use treato_auth_core::JwtService;
-use treato_common::{OtpAction, Session};
+use treato_common::OtpAction;
 use treato_storage::device_info_from_headers;
 use uuid::Uuid;
 
@@ -514,26 +514,26 @@ pub(super) async fn sign_in_proven(
             .to_string();
     super::login::enforce_session_limit_for_app(state, user.id, &app_source).await;
 
-    let mut session = Session::new(
-        user.id,
-        refresh_token_hash,
-        super::login::session_expiry_for_client(req.client_id.as_deref()),
-    )
-    .with_metadata(Some(ua.to_string()), Some(ip.to_string()))
-    .with_app_source(Some(app_source.clone()), req.client_id.clone())
-    .with_device_info(
-        device.device_name,
-        device.device_type,
-        device.os,
-        device.browser,
-    )
-    .with_geo_info(
-        geo.as_ref().and_then(|g| g.country.clone()),
-        geo.as_ref().and_then(|g| g.country_code.clone()),
-        geo.as_ref().and_then(|g| g.city.clone()),
-    )
-    // The phone that received the code is the factor that signed this session in (design §A.9).
-    .with_auth_factor_ref(super::factor_anchor::phone_factor_ref(state, phone, user.id).await);
+    let mut session =
+        super::login::new_session(state, user.id, refresh_token_hash, req.client_id.as_deref())
+            .await
+            .with_metadata(Some(ua.to_string()), Some(ip.to_string()))
+            .with_app_source(Some(app_source.clone()), req.client_id.clone())
+            .with_device_info(
+                device.device_name,
+                device.device_type,
+                device.os,
+                device.browser,
+            )
+            .with_geo_info(
+                geo.as_ref().and_then(|g| g.country.clone()),
+                geo.as_ref().and_then(|g| g.country_code.clone()),
+                geo.as_ref().and_then(|g| g.city.clone()),
+            )
+            // The phone that received the code is the factor that signed this session in (design §A.9).
+            .with_auth_factor_ref(
+                super::factor_anchor::phone_factor_ref(state, phone, user.id).await,
+            );
     session.id = session_id;
 
     state

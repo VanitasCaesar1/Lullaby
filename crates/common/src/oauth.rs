@@ -60,9 +60,16 @@ pub struct OAuthClient {
     /// Require S256 PKCE for every authorization request.
     #[serde(default)]
     pub require_pkce: bool,
-    /// Rotate refresh credentials and revoke their family on reuse.
-    #[serde(default)]
+    /// Rotate the refresh token on every refresh (the spent one is recorded and a replay
+    /// revokes its family). `false` keeps one refresh token for the session's life and only
+    /// extends the session, for a client that holds its tokens server-side. Default: `true`.
+    #[serde(default = "default_rotate_refresh_tokens")]
     pub rotate_refresh_tokens: bool,
+    /// Sessions this client creates are native-class (an app installed on the person's own
+    /// device): `SessionLifetime::native()` instead of `SessionLifetime::web()`. Recorded on each
+    /// session when it is created (`sessions.native`). Default: `false`.
+    #[serde(default)]
+    pub native: bool,
     #[serde(default)]
     pub access_token_ttl_secs: Option<i32>,
     #[serde(default)]
@@ -71,8 +78,16 @@ pub struct OAuthClient {
     pub refresh_absolute_ttl_secs: Option<i32>,
 }
 
+/// The per-user session cap of a client that sets none, and of a session bucket that is not a
+/// client id.
+pub const DEFAULT_MAX_SESSIONS_PER_USER: i32 = 5;
+
 fn default_max_sessions() -> i32 {
-    5
+    DEFAULT_MAX_SESSIONS_PER_USER
+}
+
+fn default_rotate_refresh_tokens() -> bool {
+    true
 }
 
 /// User consent — tracks which scopes a user granted to which client
@@ -113,9 +128,10 @@ impl OAuthClient {
             custom_css_url: None,
             favicon_url: None,
             login_message: None,
-            max_sessions_per_user: 5,
+            max_sessions_per_user: DEFAULT_MAX_SESSIONS_PER_USER,
             require_pkce: false,
-            rotate_refresh_tokens: false,
+            rotate_refresh_tokens: true,
+            native: false,
             access_token_ttl_secs: None,
             refresh_inactivity_ttl_secs: None,
             refresh_absolute_ttl_secs: None,
@@ -124,6 +140,24 @@ impl OAuthClient {
 
     pub fn as_first_party(mut self) -> Self {
         self.first_party = true;
+        self
+    }
+
+    /// Sessions of this client are native-class (see [`Self::native`]).
+    pub fn as_native(mut self) -> Self {
+        self.native = true;
+        self
+    }
+
+    /// Keep one refresh token for a session's life instead of rotating it on every refresh.
+    pub fn without_refresh_rotation(mut self) -> Self {
+        self.rotate_refresh_tokens = false;
+        self
+    }
+
+    /// At most `max` live sessions per person for this client; the oldest is ended to make room.
+    pub fn with_max_sessions(mut self, max: i32) -> Self {
+        self.max_sessions_per_user = max;
         self
     }
 

@@ -16,6 +16,8 @@ pub mod branding;
 mod captcha_risk_tests;
 pub mod claims;
 pub mod client_auth;
+#[cfg(test)]
+mod client_session_policy_tests;
 pub mod clients;
 pub mod consents;
 pub mod console_audit;

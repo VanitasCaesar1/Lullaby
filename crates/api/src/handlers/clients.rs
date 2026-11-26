@@ -25,6 +25,44 @@ pub struct CreateClientRequest {
     pub privacy_policy_url: Option<String>,
     pub terms_url: Option<String>,
     pub first_party: Option<bool>,
+    #[serde(flatten)]
+    pub sessions: ClientSessionSettings,
+}
+
+/// The session settings of a client, optional in a create or update body: absent keeps the
+/// stored value (on create, the default: browser class, rotating refresh tokens, five sessions).
+#[derive(Debug, Default, Deserialize)]
+pub struct ClientSessionSettings {
+    /// Sessions last as an installed app's (30 days idle, 90 in all) instead of a browser's.
+    pub native: Option<bool>,
+    /// Issue a new refresh token on every refresh (`false`: one token for the session's life).
+    pub rotate_refresh_tokens: Option<bool>,
+    /// Live sessions per person for this client, 1 to 100; the oldest is ended to make room.
+    pub max_sessions_per_user: Option<i32>,
+}
+
+const MAX_SESSIONS_PER_USER_LIMIT: i32 = 100;
+
+impl ClientSessionSettings {
+    /// Apply the settings present to `client`, refusing a cap outside 1 to 100.
+    fn apply(&self, client: &mut OAuthClient) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
+        if let Some(max) = self.max_sessions_per_user {
+            if !(1..=MAX_SESSIONS_PER_USER_LIMIT).contains(&max) {
+                return Err(client_error(
+                    StatusCode::BAD_REQUEST,
+                    "max_sessions_per_user must be 1 to 100",
+                ));
+            }
+            client.max_sessions_per_user = max;
+        }
+        if let Some(native) = self.native {
+            client.native = native;
+        }
+        if let Some(rotate) = self.rotate_refresh_tokens {
+            client.rotate_refresh_tokens = rotate;
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -40,6 +78,9 @@ pub struct CreateClientResponse {
     pub privacy_policy_url: Option<String>,
     pub terms_url: Option<String>,
     pub first_party: bool,
+    pub native: bool,
+    pub rotate_refresh_tokens: bool,
+    pub max_sessions_per_user: i32,
 }
 
 #[derive(Debug, Serialize)]
@@ -55,6 +96,33 @@ pub struct ClientInfo {
     pub privacy_policy_url: Option<String>,
     pub terms_url: Option<String>,
     pub first_party: bool,
+    pub native: bool,
+    pub rotate_refresh_tokens: bool,
+    pub max_sessions_per_user: i32,
+}
+
+impl ClientInfo {
+    fn of(client: OAuthClient) -> Self {
+        Self {
+            client_type: match client.client_type {
+                ClientType::Public => "public".to_string(),
+                ClientType::Confidential => "confidential".to_string(),
+            },
+            client_id: client.id,
+            name: client.name,
+            redirect_uris: client.redirect_uris,
+            scopes: client.scopes,
+            created_at: client.created_at.to_rfc3339(),
+            logo_url: client.logo_url,
+            description: client.description,
+            privacy_policy_url: client.privacy_policy_url,
+            terms_url: client.terms_url,
+            first_party: client.first_party,
+            native: client.native,
+            rotate_refresh_tokens: client.rotate_refresh_tokens,
+            max_sessions_per_user: client.max_sessions_per_user,
+        }
+    }
 }
 
 /// POST /clients - Register a new OAuth client
@@ -116,6 +184,7 @@ pub async fn create_client(
     client.privacy_policy_url = req.privacy_policy_url.clone();
     client.terms_url = req.terms_url.clone();
     client.first_party = req.first_party.unwrap_or(false);
+    req.sessions.apply(&mut client)?;
 
     // Generate secret for confidential clients
     let client_secret = if client_type == ClientType::Confidential {
@@ -168,6 +237,9 @@ pub async fn create_client(
         privacy_policy_url: client.privacy_policy_url,
         terms_url: client.terms_url,
         first_party: client.first_party,
+        native: client.native,
+        rotate_refresh_tokens: client.rotate_refresh_tokens,
+        max_sessions_per_user: client.max_sessions_per_user,
     }))
 }
 
@@ -185,25 +257,7 @@ pub async fn list_clients(
         )
     })?;
 
-    let client_infos: Vec<ClientInfo> = clients
-        .into_iter()
-        .map(|c| ClientInfo {
-            client_id: c.id,
-            name: c.name,
-            redirect_uris: c.redirect_uris,
-            scopes: c.scopes,
-            client_type: match c.client_type {
-                ClientType::Public => "public".to_string(),
-                ClientType::Confidential => "confidential".to_string(),
-            },
-            created_at: c.created_at.to_rfc3339(),
-            logo_url: c.logo_url,
-            description: c.description,
-            privacy_policy_url: c.privacy_policy_url,
-            terms_url: c.terms_url,
-            first_party: c.first_party,
-        })
-        .collect();
+    let client_infos: Vec<ClientInfo> = clients.into_iter().map(ClientInfo::of).collect();
 
     Ok(Json(client_infos))
 }
@@ -236,22 +290,7 @@ pub async fn get_client(
             )
         })?;
 
-    Ok(Json(ClientInfo {
-        client_id: client.id,
-        name: client.name,
-        redirect_uris: client.redirect_uris,
-        scopes: client.scopes,
-        client_type: match client.client_type {
-            ClientType::Public => "public".to_string(),
-            ClientType::Confidential => "confidential".to_string(),
-        },
-        created_at: client.created_at.to_rfc3339(),
-        logo_url: client.logo_url,
-        description: client.description,
-        privacy_policy_url: client.privacy_policy_url,
-        terms_url: client.terms_url,
-        first_party: client.first_party,
-    }))
+    Ok(Json(ClientInfo::of(client)))
 }
 
 /// Body of `PUT /clients/:client_id`: the editable fields of `POST /clients`, without the id.
@@ -268,6 +307,8 @@ pub struct UpdateClientRequest {
     pub privacy_policy_url: Option<String>,
     pub terms_url: Option<String>,
     pub first_party: Option<bool>,
+    #[serde(flatten)]
+    pub sessions: ClientSessionSettings,
 }
 
 fn client_error(status: StatusCode, msg: &str) -> (StatusCode, Json<ErrorResponse>) {
@@ -379,6 +420,7 @@ pub async fn update_client(
     if let Some(first_party) = req.first_party {
         client.first_party = first_party;
     }
+    req.sessions.apply(&mut client)?;
 
     state.storage.clients().upsert(&client).await.map_err(|e| {
         tracing::error!("Failed to update client: {}", e);
@@ -392,19 +434,7 @@ pub async fn update_client(
         .metadata(serde_json::json!({ "client_id": client_id }));
     super::console_audit::record(&state, super::console_audit::with_request(event, &headers)).await;
 
-    Ok(Json(ClientInfo {
-        client_id: client.id,
-        name: client.name,
-        redirect_uris: client.redirect_uris,
-        scopes: client.scopes,
-        client_type: stored_type.to_string(),
-        created_at: client.created_at.to_rfc3339(),
-        logo_url: client.logo_url,
-        description: client.description,
-        privacy_policy_url: client.privacy_policy_url,
-        terms_url: client.terms_url,
-        first_party: client.first_party,
-    }))
+    Ok(Json(ClientInfo::of(client)))
 }
 
 /// DELETE /clients/:client_id - Delete an OAuth client

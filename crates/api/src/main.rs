@@ -903,6 +903,8 @@ async fn register_default_clients(
                 ],
             )
             .as_first_party()
+            .without_refresh_rotation()
+            .with_max_sessions(5)
             .with_origins(vec![
                 "https://treatoapp.com".to_string(),
                 "http://localhost:3100".to_string(),
@@ -928,6 +930,8 @@ async fn register_default_clients(
                 ],
             )
             .as_first_party()
+            .without_refresh_rotation()
+            .with_max_sessions(3)
             .with_origins(vec![
                 "https://advertise.treatoapp.com".to_string(),
                 "http://localhost:4322".to_string(),
@@ -953,6 +957,8 @@ async fn register_default_clients(
                 ],
             )
             .as_first_party()
+            .without_refresh_rotation()
+            .with_max_sessions(2)
             .with_origins(vec![
                 "https://admin.treatoapp.com".to_string(),
                 "http://localhost:4321".to_string(),
@@ -978,6 +984,8 @@ async fn register_default_clients(
                 ],
             )
             .as_first_party()
+            .without_refresh_rotation()
+            .with_max_sessions(3)
             .with_origins(vec![
                 "https://clinic.treatoapp.com".to_string(),
                 "http://localhost:3000".to_string(),
@@ -1002,7 +1010,10 @@ async fn register_default_clients(
                 "offline_access".to_string(),
             ],
         )
-        .as_first_party(),
+        .as_first_party()
+        .as_native()
+        .without_refresh_rotation()
+        .with_max_sessions(3),
         treato_health_client()?,
         OAuthClient::new(
             "treato-clinic-mobile".to_string(),
@@ -1018,7 +1029,10 @@ async fn register_default_clients(
                 "offline_access".to_string(),
             ],
         )
-        .as_first_party(),
+        .as_first_party()
+        .as_native()
+        .without_refresh_rotation()
+        .with_max_sessions(2),
         OAuthClient::new(
             "treato-clinic-desktop".to_string(),
             "Treato Clinic Desktop".to_string(),
@@ -1030,7 +1044,9 @@ async fn register_default_clients(
                 "offline_access".to_string(),
             ],
         )
-        .as_first_party(),
+        .as_first_party()
+        .without_refresh_rotation()
+        .with_max_sessions(3),
         OAuthClient::new(
             "treato-admin-mobile".to_string(),
             "Treato Admin Mobile App".to_string(),
@@ -1045,7 +1061,10 @@ async fn register_default_clients(
                 "offline_access".to_string(),
             ],
         )
-        .as_first_party(),
+        .as_first_party()
+        .as_native()
+        .without_refresh_rotation()
+        .with_max_sessions(2),
         {
             let mut c = OAuthClient::new(
                 "treato-watch".to_string(),
@@ -1062,6 +1081,9 @@ async fn register_default_clients(
                 ],
             )
             .as_first_party()
+            .as_native()
+            .without_refresh_rotation()
+            .with_max_sessions(5)
             .with_origins(vec![
                 "https://watch.treatoapp.com".to_string(),
                 "http://localhost:3200".to_string(),
@@ -1189,6 +1211,7 @@ fn treato_health_client() -> anyhow::Result<treato_common::OAuthClient> {
         vec!["health.session".to_string(), "offline_access".to_string()],
     )
     .as_first_party()
+    .with_max_sessions(3)
     .with_token_policy(900, 604800, 2592000))
 }
 
@@ -1210,7 +1233,9 @@ fn liken_client() -> treato_common::OAuthClient {
             "offline_access".to_string(),
         ],
     )
-    .as_first_party();
+    .as_first_party()
+    .as_native()
+    .with_max_sessions(3);
     client.require_pkce = true;
     client
 }
@@ -1413,6 +1438,10 @@ mod tests {
         assert!(client.secret_hash.is_none());
         assert!(client.first_party);
         assert!(client.require_pkce);
+        // Its sessions last as an installed app's, rotate on refresh and cap at three.
+        assert!(client.native);
+        assert!(client.rotate_refresh_tokens);
+        assert_eq!(client.max_sessions_per_user, 3);
         assert_eq!(
             client.redirect_uris,
             vec![

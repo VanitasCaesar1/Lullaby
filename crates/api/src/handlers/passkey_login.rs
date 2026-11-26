@@ -727,11 +727,7 @@ async fn complete_login(
         )
         .with_family(Uuid::new_v4())
     } else {
-        Session::new(
-            user.id,
-            refresh_token_hash,
-            super::login::session_expiry_for_client(client_id),
-        )
+        super::login::new_session(state, user.id, refresh_token_hash, client_id).await
     }
     .with_metadata(
         if user_agent.is_empty() {
