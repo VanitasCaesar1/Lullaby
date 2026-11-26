@@ -1,6 +1,6 @@
 /**
- * Time-series charts for the console, drawn as plain SVG on the Soft UI tokens. The clinic's Insights page uses
- * recharts; this app draws its own so it ships no chart dependency (`Sparkline` in the soft kit is the same idea).
+ * Time-series charts for the console, drawn as plain SVG on the Soft UI tokens, so the app ships no chart
+ * dependency (`Sparkline` in the soft kit is the same idea).
  *
  * One component, two forms: `bars` (stacked, one column per bucket) and `area` (a line per series over a fading fill on
  * the first). Hover or the arrow keys show a tooltip; a screen reader gets the same numbers as a table.

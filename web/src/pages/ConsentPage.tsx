@@ -9,12 +9,10 @@ import { authedFetch } from '@/lib/api'
 import { dropConsentToken, heldConsentToken, leaveForApp } from '@/lib/oauth'
 import { useAuth } from '@/lib/auth'
 import { currentPath, signInPath } from '@/lib/returnTo'
-import { brandingName } from '@/lib/app-name'
+import { loadBranding } from '@/lib/branding'
 
 interface ConsentData {
   client_name: string
-  client_uri?: string
-  logo_uri?: string
   scopes: string[]
   redirect_uri: string
 }
@@ -25,9 +23,6 @@ const scopeDescriptions: Record<string, string> = {
   email: 'View your email address',
   phone: 'View your phone number',
   offline_access: 'Stay signed in',
-  'read:appointments': 'View your appointments',
-  'write:appointments': 'Manage your appointments',
-  'read:medical': 'View your medical records',
 }
 
 /**
@@ -35,7 +30,7 @@ const scopeDescriptions: Record<string, string> = {
  * - the access token of the app's own sign-in, as `Authorization: Bearer`, when the sign-in page opened this page in
  *   the app (lib/oauth.ts holds it in memory for this exact request). That sign-in never becomes a cookie (server
  *   647938a);
- * - otherwise the Treato ID session cookie of a hosted sign-in (signed in to the account pages, or sent to sign in
+ * - otherwise the Lullaby session cookie of a hosted sign-in (signed in to the account pages, or sent to sign in
  *   and back here).
  */
 export function ConsentPage() {
@@ -67,16 +62,11 @@ export function ConsentPage() {
       return
     }
 
-    fetch(`/clients/${clientId}/branding`)
-      .then(res => {
-        if (!res.ok) throw new Error('Client not found')
-        return res.json()
-      })
-      .then(branding => {
+    loadBranding(clientId)
+      .then((branding) => {
+        if (!branding) throw new Error('Client not found')
         setConsent({
-          client_name: brandingName(branding) || 'An app',
-          client_uri: branding.client_uri,
-          logo_uri: branding.logo_uri,
+          client_name: branding.name || 'An app',
           scopes,
           redirect_uri: redirectUri,
         })
@@ -145,17 +135,10 @@ export function ConsentPage() {
       ) : consent && (
         <>
           <div className="text-center">
-            {consent.logo_uri ? (
-              <img src={consent.logo_uri} alt="" className="mx-auto mb-4 size-16 rounded-2xl object-cover" />
-            ) : (
-              <IconBadge><Link2 /></IconBadge>
-            )}
+            <IconBadge><Link2 /></IconBadge>
           </div>
           <StepHeader title={consent.client_name} className="mb-6">
-            wants to access your Treato ID account
-            {consent.client_uri && (
-              <span className="mt-1 block break-all text-[13px] leading-5 text-[var(--soft-muted)]">{consent.client_uri}</span>
-            )}
+            wants to access your account
           </StepHeader>
 
           <p className="m-0 mb-3 text-[14px] font-medium text-[var(--soft-ink-2)]">This will allow the app to:</p>

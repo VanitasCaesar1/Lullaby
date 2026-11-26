@@ -34,9 +34,10 @@ export function environmentBadge(env: Pick<EnvironmentInfo, 'name'>): Environmen
     : { label: 'DEV', tone: 'warning', description: 'Development: test accounts, nothing here is real' }
 }
 
-const BASE_TITLE = 'Treato ID'
+/** The product's default name (lib/product.ts); EnvironmentBadge passes the configured one. */
+const BASE_TITLE = 'Lullaby'
 
-/** The page title: `[DEV] Treato ID` on development, plain on production and while the environment is unknown. */
+/** The page title: `[DEV] <product>` on development, plain on production and while the environment is unknown. */
 export function documentTitle(env: Pick<EnvironmentInfo, 'name'> | null, base: string = BASE_TITLE): string {
   return env && env.name !== 'production' ? `[DEV] ${base}` : base
 }

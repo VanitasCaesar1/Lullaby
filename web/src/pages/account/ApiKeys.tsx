@@ -74,7 +74,7 @@ export function ApiKeys() {
 
       {!KEYS_AUTHENTICATE && (
         <Notice tone="info" title="API keys belong to an organization">
-          Treato ID has no personal API keys: a key owned by a person would outlive their seat. An Owner or Admin creates a key for a service under the organization's Developers tab. Any personal key you made earlier does not sign anything in and can be revoked below.
+          Lullaby has no personal API keys: a key owned by a person would outlive their seat. An Owner or Admin creates a key for a service under the organization's Developers tab. Any personal key you made earlier does not sign anything in and can be revoked below.
         </Notice>
       )}
 

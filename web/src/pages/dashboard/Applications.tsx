@@ -166,7 +166,7 @@ export default function Applications() {
       {loading && clients.length === 0 ? <ListSkeleton rows={4} label="Loading applications" /> :
         clients.length === 0 ? (listError ? null : (
           <SoftEmpty title="No applications yet" action={<Button onClick={openCreate}><Plus /> New application</Button>}>
-            Register an app to let it sign people in with Treato ID.
+            Register an app to let it sign people in.
           </SoftEmpty>
         )) : (
           <Table>
@@ -275,7 +275,7 @@ export default function Applications() {
             <Input type="url" value={form.terms_url} onChange={(e) => set('terms_url', e.target.value)} />
           </Field>
         </div>
-        <ToggleRow label="First-party app" hint="Treato's own apps: people are not asked to consent." checked={form.first_party} onChange={(v) => set('first_party', v)} />
+        <ToggleRow label="First-party app" hint="Your own apps: people are not asked to consent." checked={form.first_party} onChange={(v) => set('first_party', v)} />
       </FormDialog>
 
       <JwtTemplateDialog client={claimsFor} onClose={() => setClaimsFor(null)} />
@@ -314,7 +314,7 @@ export default function Applications() {
         onConfirm={rotate}
         onCancel={() => setToRotate(null)}
       >
-        <p>The current secret stops working at once. Put the new one in the app's server before it next talks to Treato ID.</p>
+        <p>The current secret stops working at once. Put the new one in the app's server before it next talks to Lullaby.</p>
       </ConfirmDialog>
 
       <ConfirmDialog

@@ -1,7 +1,7 @@
 /**
  * Small pieces the console pages share, on the Soft UI kit: a labelled field, a toggle row, a select, a number
  * input, a copy button, a confirm dialog, a pager and the loading and error states. shadcn parts for controls,
- * the soft kit for surfaces (see web/SOFT_UI.md).
+ * the soft kit for surfaces (src/components/soft/soft-kit.tsx).
  */
 
 import {

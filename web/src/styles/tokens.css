@@ -1,0 +1,165 @@
+/*
+ * Lullaby's design tokens: the neutral default look of the hosted pages and the console.
+ *
+ * Light is :root; dark follows <html data-theme="dark"> (written before first paint by index.html, see
+ * src/lib/color-mode.ts), or the OS when no attribute is set. `.dark` forces the dark values on one subtree.
+ *
+ * Every colour that a brand changes is derived from `--primary-fill`. An app's branding (GET
+ * /clients/:id/branding: primary, background and accent colours) is written onto <html> as inline variables by
+ * src/lib/branding.ts, so the derived values below follow it in both modes:
+ *   --primary-fill     the app's primary colour (buttons, selection, focus)
+ *   --on-primary       the label on it (chosen for contrast)
+ *   --brand-canvas     the sign-in page background, light mode only
+ *   --brand-accent     the tint behind the sign-in card, light mode only
+ * An operator who wants more can point the app's custom CSS URL at a stylesheet that redefines any token here.
+ */
+
+:root {
+  --control-compact: 2.5rem;
+  --control-default: 2.75rem;
+  --control-large: 3rem;
+  --radius-control: 0.875rem;
+  --radius-icon: 7px;
+  --radius-overlay: 1.75rem;
+  --radius-surface: 1.25rem;
+
+  --primary-fill: #5b5bd6;
+  --on-primary: #ffffff;
+  --primary-fill-pressed: color-mix(in oklab, var(--primary-fill) 86%, #000000);
+  --primary-text: color-mix(in oklab, var(--primary-fill) 82%, #000000);
+  --shadow-action: 0 6px 16px color-mix(in srgb, var(--primary-fill) 24%, transparent), 0 1px 3px color-mix(in srgb, var(--primary-fill) 20%, transparent);
+
+  --c-data: #3a5bc7;
+  --c-data-secondary: #0d74ce;
+  --c-data-surface: #e6edfe;
+  --c-error: #c62a2f;
+  --c-error-surface: #fde9e9;
+  --c-positive: #18794e;
+  --c-positive-surface: #def5e8;
+  --c-warning: #8a5300;
+  --c-warning-surface: #fdf1d8;
+
+  --line-subtle: #e8e8ed;
+  --line-default: #d9d9e0;
+  --line-strong: #b9bbc6;
+
+  --surface-canvas: #f7f7f9;
+  --surface-rail: #f7f7f9;
+  --surface-raised: #ffffff;
+  --surface-field: #ffffff;
+  --surface-inset: #ffffff;
+  --surface-subtle: #efeff3;
+  --surface-hover: rgba(24, 24, 40, 0.05);
+  --surface-hover-strong: rgba(24, 24, 40, 0.09);
+  --surface-skeleton: rgba(24, 24, 40, 0.07);
+  --surface-skeleton-strong: rgba(24, 24, 40, 0.12);
+  --soft-tray: #ededf1;
+  --soft-recessed: #e3e3e9;
+
+  --shadow-raised: 0 10px 28px rgba(24, 24, 40, 0.06), 0 1px 3px rgba(24, 24, 40, 0.06);
+  --shadow-recessed: inset 0 1px 2px rgba(24, 24, 40, 0.07), inset 0 -1px 0 rgba(255, 255, 255, 0.7);
+
+  --text-primary: #1a1a22;
+  --text-secondary: #45454f;
+  --text-tertiary: #62626e;
+}
+
+:root[data-theme='dark'],
+.dark {
+  color-scheme: dark;
+  --primary-fill: #6e6ade;
+  --primary-fill-pressed: color-mix(in oklab, var(--primary-fill) 86%, #000000);
+  --primary-text: color-mix(in oklab, var(--primary-fill) 58%, #ffffff);
+  --shadow-action: 0 6px 16px color-mix(in srgb, var(--primary-fill) 30%, transparent), 0 1px 3px rgba(0, 0, 0, 0.3);
+
+  --c-data: #8da4ef;
+  --c-data-secondary: #70b8ff;
+  --c-data-surface: #1a2449;
+  --c-error: #ff6369;
+  --c-error-surface: #3b1219;
+  --c-positive: #3dd68c;
+  --c-positive-surface: #113b29;
+  --c-warning: #f5c04a;
+  --c-warning-surface: #3a2a0b;
+
+  --line-subtle: #2a2a32;
+  --line-default: #3a3a44;
+  --line-strong: #52525d;
+
+  --surface-canvas: #111115;
+  --surface-rail: #111115;
+  --surface-raised: #1c1c22;
+  --surface-field: #26262e;
+  --surface-inset: #26262e;
+  --surface-subtle: #26262e;
+  --surface-hover: rgba(255, 255, 255, 0.07);
+  --surface-hover-strong: rgba(255, 255, 255, 0.12);
+  --surface-skeleton: rgba(255, 255, 255, 0.07);
+  --surface-skeleton-strong: rgba(255, 255, 255, 0.12);
+  --soft-tray: #18181d;
+  --soft-recessed: #0c0c0f;
+
+  --shadow-raised: 0 10px 28px rgba(0, 0, 0, 0.34), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-recessed: inset 0 1px 3px rgba(0, 0, 0, 0.45), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+
+  --text-primary: #ededf0;
+  --text-secondary: #c5c5cd;
+  --text-tertiary: #9a9aa6;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --primary-fill: #6e6ade;
+    --primary-fill-pressed: color-mix(in oklab, var(--primary-fill) 86%, #000000);
+    --primary-text: color-mix(in oklab, var(--primary-fill) 58%, #ffffff);
+    --shadow-action: 0 6px 16px color-mix(in srgb, var(--primary-fill) 30%, transparent), 0 1px 3px rgba(0, 0, 0, 0.3);
+
+    --c-data: #8da4ef;
+    --c-data-secondary: #70b8ff;
+    --c-data-surface: #1a2449;
+    --c-error: #ff6369;
+    --c-error-surface: #3b1219;
+    --c-positive: #3dd68c;
+    --c-positive-surface: #113b29;
+    --c-warning: #f5c04a;
+    --c-warning-surface: #3a2a0b;
+
+    --line-subtle: #2a2a32;
+    --line-default: #3a3a44;
+    --line-strong: #52525d;
+
+    --surface-canvas: #111115;
+    --surface-rail: #111115;
+    --surface-raised: #1c1c22;
+    --surface-field: #26262e;
+    --surface-inset: #26262e;
+    --surface-subtle: #26262e;
+    --surface-hover: rgba(255, 255, 255, 0.07);
+    --surface-hover-strong: rgba(255, 255, 255, 0.12);
+    --surface-skeleton: rgba(255, 255, 255, 0.07);
+    --surface-skeleton-strong: rgba(255, 255, 255, 0.12);
+    --soft-tray: #18181d;
+    --soft-recessed: #0c0c0f;
+
+    --shadow-raised: 0 10px 28px rgba(0, 0, 0, 0.34), 0 1px 3px rgba(0, 0, 0, 0.3);
+    --shadow-recessed: inset 0 1px 3px rgba(0, 0, 0, 0.45), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+
+    --text-primary: #ededf0;
+    --text-secondary: #c5c5cd;
+    --text-tertiary: #9a9aa6;
+  }
+}
+
+/* Tailwind's rounded-* scale (xl 16, 2xl 24, 3xl 32). */
+@theme {
+  --radius-xs: 0.125rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.5rem;
+  --radius-3xl: 2rem;
+  --radius-4xl: 2.5rem;
+  --radius-5xl: 3rem;
+}

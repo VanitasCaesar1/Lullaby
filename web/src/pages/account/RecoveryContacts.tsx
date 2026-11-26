@@ -12,7 +12,7 @@ import { Busy, Feedback, ListLoading } from './_parts/Feedback'
 import { useConfirm } from './_parts/ConfirmDialog'
 
 const MAX_CONTACTS = 3
-const RELATIONSHIPS = ['Family', 'Friend', 'Doctor', 'Colleague', 'Other']
+const RELATIONSHIPS = ['Family', 'Friend', 'Colleague', 'Other']
 const RELATIONSHIP_ITEMS = RELATIONSHIPS.map((r) => ({ value: r, label: r }))
 
 export function RecoveryContacts() {
@@ -40,7 +40,7 @@ export function RecoveryContacts() {
   const handleAdd = async () => {
     const number = phone.replace(/[\s-]/g, '')
     if (!name.trim()) { setError('Enter the contact\'s name'); return }
-    if (!/^\+\d{10,15}$/.test(number)) { setError('Enter a phone number with country code (e.g. +919876543210)'); return }
+    if (!/^\+\d{10,15}$/.test(number)) { setError('Enter a phone number with country code (e.g. +14155550123)'); return }
     setAdding(true); setError('')
     try {
       await recoveryApi.addContact({ contact_phone: number, contact_name: name.trim(), relationship })
@@ -133,7 +133,7 @@ export function RecoveryContacts() {
               <Input id="rc-name" autoComplete="off" value={name} onChange={(e) => { setName(e.target.value); setError('') }} />
             </SoftField>
             <SoftField label="Phone number" htmlFor="rc-phone">
-              <Input id="rc-phone" type="tel" autoComplete="off" placeholder="+91 98765 43210" value={phone} onChange={(e) => { setPhone(e.target.value); setError('') }} />
+              <Input id="rc-phone" type="tel" autoComplete="off" placeholder="+1 415 555 0123" value={phone} onChange={(e) => { setPhone(e.target.value); setError('') }} />
             </SoftField>
             <SoftField label="Relationship" htmlFor="rc-rel">
               <Select items={RELATIONSHIP_ITEMS} value={relationship} onValueChange={(v) => v && setRelationship(v)}>

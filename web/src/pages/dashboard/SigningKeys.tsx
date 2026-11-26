@@ -15,7 +15,7 @@ import {
 } from '@/lib/signingKeys'
 
 /**
- * Signing keys (Wave 4, K6): the keys that sign every Treato ID token. Rotating publishes a new key now and it signs
+ * Signing keys (Wave 4, K6): the keys that sign every Lullaby token. Rotating publishes a new key now and it signs
  * 30 minutes later; revoking wipes one at once. Both are Owner-only and ask for a step-up proof. Only state and
  * age are shown, never key material. The rules (what blocks a button, what a revoke sends) are in `lib/signingKeys.ts`.
  */
@@ -75,7 +75,7 @@ export default function SigningKeys() {
   const header = (
     <SoftPageHeader
       title="Signing keys"
-      subtitle="The keys that sign every Treato ID token. Only state and age are shown, never the keys."
+      subtitle="The keys that sign every Lullaby token. Only state and age are shown, never the keys."
       actions={data ? (
         <Button onClick={() => { setDialogError(null); setConfirmRotate(true) }} disabled={!!blockedRotate} title={blockedRotate ?? undefined}>
           <RefreshCw /> Rotate key

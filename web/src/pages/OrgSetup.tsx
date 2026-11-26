@@ -18,7 +18,7 @@ import {
 
 /**
  * `/org-setup#t=<token>` (and `/org-setup/test` on the way back from the identity provider): the portal an
- * organization's IT contact reaches from an emailed link, with no Treato account (enterprise SSO phase D, D11). The
+ * organization's IT contact reaches from an emailed link, with no account here (enterprise SSO phase D, D11). The
  * token is read from the fragment, dropped from the address bar at once and kept in memory only until the emailed
  * code is verified; after that the `__Host-lullaby_setup` cookie is the session and the page keeps nothing secret.
  *
@@ -83,7 +83,7 @@ export function OrgSetup() {
   }
   if (phase === 'gone') {
     return (
-      <SignInFrame size="wide" maya={{ state: 'hello', line: 'This link does not work.' }}>
+      <SignInFrame size="wide">
         <StepHeader title="This setup link is not available">
           Open the link from your email again. If it still does not work, ask the organization that sent it for a new link.
         </StepHeader>
@@ -92,7 +92,7 @@ export function OrgSetup() {
   }
   if (phase === 'done') {
     return (
-      <SignInFrame size="wide" maya={{ state: 'hello', line: 'All done!' }}>
+      <SignInFrame size="wide">
         <StepHeader title="Setup finished">
           The owners of {st?.org.name ?? 'the organization'} have been told. Nothing is live until one of them approves it. This link no longer works, and you can close this page.
         </StepHeader>
@@ -107,7 +107,7 @@ export function OrgSetup() {
   const steps: SetupStep[] = stepsFor(st.intents).filter((s) => s !== 'code')
   const index = steps.indexOf(step)
   return (
-    <SignInFrame size="wide" maya={{ state: 'hello' }}>
+    <SignInFrame size="wide">
       <StepHeader title={`Set up single sign-on for ${st.org.name}`}>
         Nothing you save here goes live until an owner approves it.
       </StepHeader>
@@ -164,7 +164,7 @@ function CodeStep({ token, onSignedIn }: { token: string; onSignedIn: () => Prom
   }
 
   return (
-    <SignInFrame maya={{ state: 'hello', line: sent ? 'Check your email.' : undefined }}>
+    <SignInFrame>
       <StepHeader title="Set up single sign-on">
         {sent ? `We sent a code to ${sent.masked}. It expires soon.` : 'We will email a one-time code to the address this link was sent to.'}
       </StepHeader>
@@ -402,7 +402,7 @@ function TestStep({ st, reload }: { st: SetupState; reload: () => Promise<SetupS
       {!draft ? <Notice tone="warning">Save your identity provider's settings first.</Notice> : (
         <>
           <p className="m-0 text-[14px] leading-5 text-[var(--soft-ink-2)]">
-            You will sign in at your identity provider and come back here. Nobody is signed in to Treato by the test.
+            You will sign in at your identity provider and come back here. The test signs nobody in.
           </p>
           <FormError error={error} />
           <SubmitButton type="button" pending={busy} busy="Opening..." onClick={() => void start()}>{last ? 'Run the test again' : 'Start the test'}</SubmitButton>

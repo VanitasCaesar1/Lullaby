@@ -40,14 +40,14 @@ describe('Webhooks, as a role that may not read the full address', () => {
 })
 
 describe('Webhooks, with an organization\'s webhook in the list', () => {
-  const orgHook = hook({ id: 'o1', url: 'https://clinic.example.com', url_masked: true, organization_id: '0b6c5f7a-1111-4222-8333-444455556666' })
+  const orgHook = hook({ id: 'o1', url: 'https://hooks.acme.example', url_masked: true, organization_id: '0b6c5f7a-1111-4222-8333-444455556666' })
   const platformHook = hook({ id: 'p1', url: 'https://platform.example.com' })
 
   it('shows its organization, offers only suspend and delete, and filters by owner', async () => {
     api.listHookEvents.mockResolvedValue([])
     api.listHooks.mockResolvedValue([platformHook, orgHook])
     render(<Webhooks />)
-    expect(await screen.findByText('https://clinic.example.com')).toBeTruthy()
+    expect(await screen.findByText('https://hooks.acme.example')).toBeTruthy()
     expect(screen.getByText('0b6c5f7a')).toBeTruthy()
     // One platform row has Test, Edit and Rotate; the organization's has Suspend instead.
     expect(screen.getAllByRole('button', { name: /Rotate secret/ })).toHaveLength(1)
@@ -55,16 +55,16 @@ describe('Webhooks, with an organization\'s webhook in the list', () => {
     expect(screen.getAllByRole('button', { name: /Suspend/ })).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Organizations' }))
     expect(screen.queryByText('https://platform.example.com')).toBeNull()
-    expect(screen.getByText('https://clinic.example.com')).toBeTruthy()
+    expect(screen.getByText('https://hooks.acme.example')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Platform' }))
-    expect(screen.queryByText('https://clinic.example.com')).toBeNull()
+    expect(screen.queryByText('https://hooks.acme.example')).toBeNull()
   })
 
   it('names the organization when the server sends its name', async () => {
     api.listHookEvents.mockResolvedValue([])
-    api.listHooks.mockResolvedValue([{ ...orgHook, organization_name: 'Sunrise Clinic' }])
+    api.listHooks.mockResolvedValue([{ ...orgHook, organization_name: 'Northwind Traders' }])
     render(<Webhooks />)
-    expect(await screen.findByText('Sunrise Clinic')).toBeTruthy()
+    expect(await screen.findByText('Northwind Traders')).toBeTruthy()
     expect(screen.queryByText('0b6c5f7a')).toBeNull()
   })
 

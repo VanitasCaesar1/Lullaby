@@ -11,6 +11,8 @@ import { Input } from '@/components/shadcn/input'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/shadcn/input-group'
 import { Spinner } from '@/components/shadcn/spinner'
 import { Notice, SoftField } from '@/components/soft/soft-kit'
+import { useClientBranding } from '@/lib/branding'
+import { getOAuthParams } from '@/lib/oauth'
 import { cn } from '@/lib/utils'
 
 /** The page's one heading and its one quiet line. */
@@ -89,14 +91,21 @@ export function LegalLink({ href, children }: { href: string; children: ReactNod
   )
 }
 
-/** The "By continuing, you agree..." caption under a step. */
+/**
+ * The "By continuing, you agree to..." caption under a step: the signing-in app's own terms and privacy policy, from
+ * its branding. An app with neither shows nothing.
+ */
 export function LegalLine({ lead, className }: { lead: string; className?: string }) {
+  const branding = useClientBranding(getOAuthParams().clientId)
+  const terms = branding?.termsUrl
+  const privacy = branding?.privacyPolicyUrl
+  if (!terms && !privacy) return null
   return (
-    <p className={cn('m-0 text-center text-[13px] leading-5 text-[var(--soft-muted)]', className)}>
+    <p className={cn('m-0 text-center text-[13px] leading-5 text-pretty text-[var(--soft-muted)]', className)}>
       {lead}{' '}
-      <LegalLink href="https://treatoapp.com/terms">Terms</LegalLink>
-      {' '}and{' '}
-      <LegalLink href="https://treatoapp.com/privacy">Privacy Policy</LegalLink>
+      {terms ? <LegalLink href={terms}>Terms</LegalLink> : null}
+      {terms && privacy ? ' and ' : null}
+      {privacy ? <LegalLink href={privacy}>Privacy Policy</LegalLink> : null}
     </p>
   )
 }

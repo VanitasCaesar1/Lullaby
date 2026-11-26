@@ -11,6 +11,7 @@ import { UniversalLogin } from '@/pages/UniversalLogin'
 import { SignInFrame } from '@/components/auth/SignInFrame'
 import { SoftPage, SoftPageHeader, SoftSkeleton } from '@/components/soft/soft-kit'
 import { signInPath } from '@/lib/returnTo'
+import { DEFAULT_PRODUCT_NAME, loadProductName } from '@/lib/product'
 
 function named<T extends Record<string, React.ComponentType<any>>, K extends keyof T>(
   load: () => Promise<T>,
@@ -207,12 +208,6 @@ function LoginRedirect() {
   return <Navigate to={`/universal-login${search}${hash}`} replace />
 }
 
-/** The legal pages live on the public site. */
-function ExternalRedirect({ to }: { to: string }) {
-  React.useEffect(() => { window.location.replace(to) }, [to])
-  return <FullPageSpinner />
-}
-
 // ── Loading fallbacks ───────────────────────────────────────────────
 // Calm, no motion beyond the skeleton's own pulse, and the same boxes as what replaces them: a sign-in card, the
 // shell, or the page title and a few rows.
@@ -264,7 +259,7 @@ function ShellFallback({ title, width }: { title: string; width: 'console' | 'ac
 
 /** An admin console page. The shell and the page each load on demand; once the shell is in, only the page waits. */
 function D({ path, children }: { path: string; children: React.ReactNode }) {
-  const title = pageTitles[path] ?? 'Treato ID'
+  const title = pageTitles[path] ?? 'Console'
   return (
     <AdminGuard>
       <React.Suspense fallback={<ShellFallback title={title} width="console" />}>
@@ -278,7 +273,7 @@ function D({ path, children }: { path: string; children: React.ReactNode }) {
 
 /** An account page (any signed-in user). */
 function A({ path, children }: { path: string; children: React.ReactNode }) {
-  const title = pageTitles[path] ?? 'Treato ID'
+  const title = pageTitles[path] ?? 'Account'
   return (
     <Guard>
       <React.Suspense fallback={<ShellFallback title={title} width="account" />}>
@@ -326,6 +321,12 @@ function UserDetailRoute() {
 
 
 export default function App() {
+  // The tab says the configured product name (`[branding] product_name`); the console adds its environment.
+  React.useEffect(() => {
+    void loadProductName().then((name) => {
+      if (document.title === DEFAULT_PRODUCT_NAME) document.title = name
+    })
+  }, [])
   return (
     <AuthProvider>
       <React.Suspense fallback={null}><ToastHost /></React.Suspense>
@@ -355,8 +356,6 @@ export default function App() {
             <Route path="/sign-in/sso" element={<SsoFinish />} />
             <Route path="/sign-in/sso-confirm" element={<SsoConfirm />} />
             <Route path="/account" element={<Navigate to="/account/profile" replace />} />
-            <Route path="/privacy" element={<ExternalRedirect to="https://treatoapp.com/privacy" />} />
-            <Route path="/terms" element={<ExternalRedirect to="https://treatoapp.com/terms" />} />
             <Route path="/" element={<RoleHome />} />
 
             {/* Dashboard */}
@@ -404,7 +403,7 @@ export default function App() {
             <Route path="/account/organizations" element={<A path="/account/organizations"><MyOrganizations /></A>} />
             <Route path="/account/organizations/:id" element={<A path="/account/organizations"><OrganizationSettingsRoute /></A>} />
             <Route path="/invite/:token" element={<Invite />} />
-            {/* The IT contact's setup portal: no Treato account, no Guard. /org-setup/test is where a test sign-in returns. */}
+            {/* The IT contact's setup portal: no account, no Guard. /org-setup/test is where a test sign-in returns. */}
             <Route path="/org-setup" element={<OrgSetup />} />
             <Route path="/org-setup/test" element={<OrgSetup />} />
 

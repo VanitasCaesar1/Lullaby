@@ -86,8 +86,8 @@ export function CreateUserDialog({
       <Field label="Email">
         <Input type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" />
       </Field>
-      <Field label="Phone" hint="With the country code, like +919876543210.">
-        <Input type="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91" />
+      <Field label="Phone" hint="With the country code, like +14155550123.">
+        <Input type="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+1 415 555 0123" />
       </Field>
       <Field label="Name">
         <Input autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />

@@ -3,10 +3,9 @@ import { cn } from '@/lib/utils'
 import { usePageFrameClaim } from '@/components/shell/frame-claim'
 
 /**
- * The soft kit on the Treato ID web (copied from treato-clinic src/components/soft; treato-health docs/SOFT_UI_STANDARD.md, ported 1:1 the way
- * treato-website's components/appkit did): flat canvas, recessed Tray (radius 28), raised
- * SoftCard (radius 24, 18 padding), short-noun section titles, blue only for the selection,
- * the one action and the news. Colours are the website tokens; dark mode has no outlines.
+ * The soft kit: flat canvas, recessed Tray (radius 28), raised SoftCard (radius 24, 18 padding),
+ * short-noun section titles, the primary colour only for the selection, the one action and the news.
+ * Colours are the tokens in src/styles/tokens.css; dark mode has no outlines.
  */
 /**
  * The soft surface: ink colour and the .soft scope. The tokens (--soft-*, shadcn bg-primary, border-border)

@@ -202,7 +202,7 @@ export default function Users() {
     <SoftPage className="soft-skin">
       <SoftPageHeader
         title="Users"
-        subtitle="Every Treato ID account. Search, filter, suspend or open one for its sessions and activity."
+        subtitle="Search, filter, suspend or open an account for its sessions and activity."
         actions={(
           <>
             {allow('users.export') && <Button variant="outline" disabled={exporting} onClick={() => setExportOpen(true)}><Download /> {exporting ? 'Exporting' : 'Export CSV'}</Button>}

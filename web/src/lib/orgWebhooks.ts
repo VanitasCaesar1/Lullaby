@@ -75,7 +75,7 @@ export const NEW_HOOK_FORM: HookForm = { url: '', description: '', events: [], i
 export function webhookBlock(who: Standing): string | null {
   switch (who) {
     case 'seat': return null
-    case 'platform': return 'Only a seat holder of this organization can change its webhooks. A Treato administrator can suspend, lift and delete them in the console.'
+    case 'platform': return 'Only a seat holder of this organization can change its webhooks. A platform administrator can suspend, lift and delete them in the console.'
     default: return 'Webhooks are managed by an Owner or Admin who holds a seat in this organization itself.'
   }
 }
@@ -109,7 +109,7 @@ export function urlProblem(raw: string): string | null {
   if (parsed.username || parsed.password) return 'The address must not contain a login.'
   const host = parsed.hostname.toLowerCase()
   if (host === 'localhost' || host.endsWith('.localhost') || host === '[::1]' || /^(127|10|0)\./.test(host) || /^192\.168\./.test(host) || /^169\.254\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host)) {
-    return 'The address must be a public one: Treato ID never sends to this machine or a private network.'
+    return 'The address must be a public one: Lullaby never sends to this machine or a private network.'
   }
   return null
 }
@@ -177,8 +177,8 @@ export function isSuspended(hook: OrgWebhook): boolean {
 export function suspensionNote(hook: OrgWebhook): string | null {
   if (!isSuspended(hook)) return null
   return hook.suspended_by === 'system'
-    ? 'Suspended automatically after 50 failed deliveries in a row. Nothing is sent. Make sure the endpoint is up, then ask Treato support to lift it.'
-    : 'Suspended by Treato support. Nothing is sent. Ask Treato support to lift it.'
+    ? 'Suspended automatically after 50 failed deliveries in a row. Nothing is sent. Make sure the endpoint is up, then ask a platform administrator to lift it.'
+    : 'Suspended by a platform administrator. Nothing is sent. Ask a platform administrator to lift it.'
 }
 
 /** The hook as the list keeps it, and the secret apart: the rows never hold it. */

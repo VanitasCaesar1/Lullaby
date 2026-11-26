@@ -110,10 +110,10 @@ export function OrgProfileTab({ orgId, canArchive, needsStepUp, archived, onRena
       </SoftSection>
 
       {canArchive && !archived && (
-        <SoftSection title="Archive organization" footnote="Members lose access straight away and sign in through it stops. Nothing is deleted: its records, members and roles are kept, and a Treato administrator can restore it. People keep their Treato ID accounts. Child organizations have to be archived first.">
+        <SoftSection title="Archive organization" footnote="Members lose access straight away and sign in through it stops. Nothing is deleted: its records, members and roles are kept, and a platform administrator can restore it. People keep their Lullaby accounts. Child organizations have to be archived first.">
           <Tray>
             <SoftCard className="flex items-center justify-between gap-4 p-5">
-              <p className="m-0 text-[14px] text-[var(--soft-muted)]">Only a Treato administrator can undo this.</p>
+              <p className="m-0 text-[14px] text-[var(--soft-muted)]">Only a platform administrator can undo this.</p>
               <Button variant="destructive" onClick={() => { setTyped(''); setArchiveError(''); setConfirming(true) }}><Archive /> Archive organization</Button>
             </SoftCard>
           </Tray>
@@ -131,7 +131,7 @@ export function OrgProfileTab({ orgId, canArchive, needsStepUp, archived, onRena
         onConfirm={archive}
         onCancel={() => setConfirming(false)}
       >
-        <p>Members lose access to {saved.name} now, and sign-in through its domain and single sign-on stops. Its records are kept, and a Treato administrator can restore it.</p>
+        <p>Members lose access to {saved.name} now, and sign-in through its domain and single sign-on stops. Its records are kept, and a platform administrator can restore it.</p>
         <p>Type <span className="font-mono">{saved.slug}</span> to confirm.</p>
         <Input aria-label="Type the slug to confirm" value={typed} onChange={(e) => setTyped(e.target.value)} className="font-mono" autoComplete="off" />
       </ConfirmDialog>

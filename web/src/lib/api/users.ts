@@ -286,7 +286,7 @@ export const usersApi = {
     if (!res.ok) throw await errorFromResponse(res)
     const blob = await res.blob()
     const disposition = res.headers.get('content-disposition') ?? ''
-    const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'treato-users.csv'
+    const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'users.csv'
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url

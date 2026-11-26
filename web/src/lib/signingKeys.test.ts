@@ -115,7 +115,7 @@ describe('revoke', () => {
     expect(withPending).toContain(pending.kid)
     const emergency = revokeConsequence(response([active]), active)
     expect(emergency).toMatch(/new key/)
-    expect(emergency).toMatch(/restart backendgo and treato-chat/)
+    expect(emergency).toMatch(/restart such services/)
     expect(revokeConsequence(response([active, pending]), pending)).toMatch(/no replacement/)
   })
 })

@@ -86,7 +86,7 @@ export function PhonePasswordReset() {
           <StepHeader title="Reset password">We'll send a verification code to your phone</StepHeader>
           <form onSubmit={handleSendOtp} className="flex flex-col gap-5">
             <SoftField label="Phone number" htmlFor="reset-phone">
-              <Input id="reset-phone" name="phone" type="tel" placeholder="Phone number (+91...)" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" autoFocus />
+              <Input id="reset-phone" name="phone" type="tel" placeholder="+1 415 555 0123" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" autoFocus />
             </SoftField>
             {gate.captcha && (
               <CaptchaWidget siteKey={gate.captcha.siteKey} tokenRef={gate.tokenRef} widgetRef={gate.widgetRef} />

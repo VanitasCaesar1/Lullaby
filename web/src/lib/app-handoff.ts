@@ -1,42 +1,33 @@
 /**
- * Handing a finished sign-in back to a desktop app (design: docs/designs/native-app-sign-in-handoff.md).
+ * Handing a finished sign-in back to a desktop app.
  *
- * A desktop app gets its code through its own link (`treato-clinic://auth/callback?code=…`). Jumping there straight
+ * A desktop app gets its code through its own link (`acme-desktop://auth/callback?code=…`). Jumping there straight
  * after the sign-in's requests leaves the page unchanged, and the browser may block or question a jump that no click
- * started. So for the desktop apps below, the sign-in ends on /signed-in instead: "You're signed in" and a button
- * that opens the app. Every other client and link keeps the direct jump (mobile in-app browser sessions need it).
+ * started. So when the app's redirect is a link of its own (not http or https) and the browser is on a computer, the
+ * sign-in ends on /signed-in instead: "You're signed in" and a button that opens the app. Phones and tablets keep the
+ * direct jump: their in-app browser sessions (ASWebAuthenticationSession, Custom Tabs) catch the link themselves.
  *
  * The link holds the code, so it lives only in this module's memory: never in the address, history or storage.
  * A reload forgets it, and the page then has nothing to replay.
  */
 
-export interface DesktopApp {
-  clientId: string
-  name: string
-  /** The app's own link scheme, with the colon. Only links that start with it are opened from the page. */
-  scheme: string
-  downloadUrl: string
+const MOBILE_UA = /Android|iPhone|iPad|iPod|Mobile/i
+const DANGEROUS_SCHEMES = new Set(['javascript:', 'data:', 'vbscript:', 'file:', 'blob:', 'about:'])
+
+/** The link's scheme, lower-cased with its colon, or null when it has none. */
+function schemeOf(url: string): string | null {
+  const m = /^([a-z][a-z0-9+.-]*:)/i.exec(url.trim())
+  return m ? m[1].toLowerCase() : null
 }
 
-const DESKTOP_APPS: DesktopApp[] = [
-  {
-    clientId: 'treato-clinic-desktop',
-    name: 'Treato Clinic',
-    scheme: 'treato-clinic:',
-    downloadUrl: 'https://clinic.treatoapp.com/#platforms',
-  },
-]
-
-/** The desktop app the page may hand `url` to: a listed client, and its own scheme. The server has already matched
- * the link exactly against the client's registered list; this is a second guard, since the console accepts any URI
- * with a colon. */
-export function handoffApp(clientId: string, url: string): DesktopApp | null {
-  const app = DESKTOP_APPS.find((candidate) => candidate.clientId === clientId)
-  return app && url.toLowerCase().startsWith(app.scheme) ? app : null
-}
-
-export function desktopApp(clientId: string): DesktopApp | null {
-  return DESKTOP_APPS.find((app) => app.clientId === clientId) ?? null
+/**
+ * Whether the page should hand `url` to a desktop app through /signed-in: a link with the app's own scheme (the
+ * server has already matched it exactly against the client's registered redirect URIs), opened on a computer.
+ */
+export function shouldHandOff(url: string, userAgent: string): boolean {
+  const scheme = schemeOf(url)
+  if (!scheme || scheme === 'http:' || scheme === 'https:' || DANGEROUS_SCHEMES.has(scheme)) return false
+  return !MOBILE_UA.test(userAgent)
 }
 
 export interface HeldHandoff {

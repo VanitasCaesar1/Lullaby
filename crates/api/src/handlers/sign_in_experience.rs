@@ -327,6 +327,13 @@ pub struct PublicSignInExperience {
     /// sign-in was prompted. Additive: clients that do not read it see no change.
     #[serde(default)]
     pub adaptive: AdaptiveMfa,
+    /// What the service calls itself (`[branding] product_name`), for the hosted pages' titles
+    /// and copy.
+    #[serde(default)]
+    pub product_name: String,
+    /// Whether the directory (LDAP) sign-in is switched on in config, so the login page can offer it.
+    #[serde(default)]
+    pub ldap_sign_in: bool,
 }
 
 /// The captcha settings the login page needs: which widget to render and its public key. The
@@ -357,6 +364,8 @@ impl From<SignInExperience> for PublicSignInExperience {
             captcha: e.captcha.into(),
             mfa_factors: e.mfa.factors.clone(),
             adaptive: e.mfa.adaptive,
+            product_name: lullaby_common::branding::DEFAULT_PRODUCT_NAME.to_string(),
+            ldap_sign_in: false,
         }
     }
 }
@@ -381,7 +390,10 @@ pub async fn get_public_sign_in_experience(
     State(state): State<AppState>,
 ) -> Result<Json<PublicSignInExperience>, ApiError> {
     let exp = state.storage.sign_in_experience().get().await?;
-    Ok(Json(exp.into()))
+    let mut public = PublicSignInExperience::from(exp);
+    public.product_name = state.config.branding.product_name.clone();
+    public.ldap_sign_in = state.config.ldap.as_ref().is_some_and(|l| l.enabled);
+    Ok(Json(public))
 }
 
 /// GET /admin/sign-in-experience
@@ -683,6 +695,26 @@ pub(crate) mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn the_public_read_names_the_product_and_says_whether_ldap_is_on() {
+        // DB-backed.
+        if test_database_url().is_none() {
+            return;
+        }
+        let _row = ROW_LOCK.read().await;
+        let state = test_state_with(|c| {
+            c.branding.product_name = "Acme ID".to_string();
+            c.ldap = Some(serde_json::from_value(json!({"enabled": true})).expect("ldap config"));
+        })
+        .await;
+        let app = app_for(state).await;
+        let res = request(&app, Method::GET, "/sign-in-experience").await;
+        assert_eq!(res.status, StatusCode::OK);
+        let public = res.json();
+        assert_eq!(public["product_name"], json!("Acme ID"));
+        assert_eq!(public["ldap_sign_in"], json!(true));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn non_admin_is_forbidden() {
         // DB-backed.
         if test_database_url().is_none() {
@@ -802,12 +834,16 @@ pub(crate) mod tests {
             [
                 "adaptive",
                 "captcha",
+                "ldap_sign_in",
                 "mfa_factors",
                 "passkey_sign_in",
+                "product_name",
                 "sign_in",
                 "social"
             ]
         );
+        assert_eq!(public["product_name"], json!("Lullaby"));
+        assert_eq!(public["ldap_sign_in"], json!(false));
         assert_eq!(public["mfa_factors"], next["mfa"]["factors"]);
         assert_eq!(public["adaptive"], next["mfa"]["adaptive"]);
         assert_eq!(public["social"], json!(["google"]));

@@ -63,7 +63,7 @@ export function canSeeNavItem(role: string | undefined | null, capability: strin
   return can(role, capability, capabilities)
 }
 
-/** What a person reads. The `support` role is "Console support", never "Support" alone: it is not the backendgo
+/** What a person reads. The `support` role is "Console support", never "Support" alone: it is not the application's
  * platform role of that name. */
 export function consoleRoleLabel(role: string | undefined | null): string {
   switch (canonical(role)) {

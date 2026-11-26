@@ -188,7 +188,7 @@ export default function UserDetail({ userId }: UserDetailProps) {
       case 'unlock': return { title: 'Clear the sign-in lock?', confirm: 'Clear lock', body: 'Removes the lock from failed sign-in attempts and resets the count. The account status does not change.', safe: true }
       case 'delete': return { title: `Delete ${who}?`, confirm: 'Delete user', body: 'This permanently deletes the account and cannot be undone. Only an owner can do this.' }
       case 'role': return { title: `Make ${who} ${consoleRoleLabel(pending.role)}?`, confirm: 'Change role', body: ROLE_CONSEQUENCE[pending.role] }
-      case 'revoke-session': return { title: 'Revoke this session?', confirm: 'Revoke', body: 'That device is signed out of Treato ID.' }
+      case 'revoke-session': return { title: 'Revoke this session?', confirm: 'Revoke', body: 'That device is signed out.' }
     }
   })()
 

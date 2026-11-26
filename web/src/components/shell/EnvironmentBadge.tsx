@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { getEnvironment } from '@/lib/api-helpers'
+import { useProductName } from '@/lib/product'
 import { documentTitle, environmentBadge, peerConsoleHref, peerLabel, type EnvironmentInfo } from '@/lib/environment'
 import { TintTag } from '@/components/soft/soft-kit'
 
@@ -34,9 +35,10 @@ export function EnvironmentBadge() {
     }
   }, [isConsoleMember])
 
+  const product = useProductName()
   useEffect(() => {
-    document.title = documentTitle(env)
-  }, [env])
+    document.title = documentTitle(env, product)
+  }, [env, product])
 
   if (!env) return null
   const badge = environmentBadge(env)

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Building2 } from 'lucide-react'
 import { SignInFrame } from '@/components/auth/SignInFrame'
+import { useProductName } from '@/lib/product'
 import { StatusCard, StatusLink } from '@/components/StatusCard'
 import { Checkbox } from '@/components/shadcn/checkbox'
 import { Notice } from '@/components/soft/soft-kit'
@@ -52,6 +53,7 @@ function openAccount(flow: SsoFlow | null): void {
 }
 
 export function SsoFinish() {
+  const productName = useProductName()
   const navigate = useNavigate()
   const [view, setView] = useState<View>({ kind: 'working' })
   const [termsAccepted, setTermsAccepted] = useState(false)
@@ -187,7 +189,7 @@ export function SsoFinish() {
     return (
       <SignInFrame>
         <StepHeader title="Before you continue">
-          The app needs you to accept the Treato terms of service and privacy policy.
+          The app needs you to accept its terms of service and privacy policy.
         </StepHeader>
         <form onSubmit={accept} className="flex flex-col gap-5">
           <TextLink href={terms.body_url} external className="block">
@@ -213,14 +215,14 @@ export function SsoFinish() {
   return (
     <SignInFrame>
       <IconBadge><Building2 aria-hidden /></IconBadge>
-      <StepHeader title="Continue to Treato?">
+      <StepHeader title={`Continue to ${productName}?`}>
         Continue as <strong className="font-semibold text-[var(--soft-ink)]">{handoff.account.email_masked}</strong>
         {' '}from {handoff.account.org_name}.
       </StepHeader>
       <div className="flex flex-col gap-5">
         {handoff.replaces_other_account && (
           <Notice tone="warning">
-            This browser is signed in to a different Treato account. Continuing signs that account out.
+            This browser is signed in to a different account. Continuing signs that account out.
           </Notice>
         )}
         <SubmitButton type="button" pending={pending} busy="Continuing..." onClick={go}>Continue</SubmitButton>

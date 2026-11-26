@@ -1,19 +1,17 @@
 /*
- * Treato ID: Soft UI on the website tokens.
+ * Lullaby web: the hosted sign-in pages, the account pages and the console.
  *
- * - src/styles/website-tokens.css is generated from treato-website app/tokens.css (npm run design:sync).
+ * - src/styles/tokens.css holds the design tokens (light and dark; an app's branding overrides the primary).
  * - src/styles/soft-kit.css holds the --soft-* aliases and the soft skin for shadcn tables and toggles.
  * - This file bridges the tokens to Tailwind (shadcn semantic colours, type, motion).
- * Rules for pages: web/SOFT_UI.md.
  */
 @import "@fontsource-variable/manrope";
 @import "tailwindcss";
-@import "./styles/website-tokens.css";
+@import "./styles/tokens.css";
 @import "./styles/soft-kit.css";
 
-/* Dark is a data-theme attribute (written before first paint by index.html), as on the website. A subtree pinned
-   light (.website-light, the sign-in frame) never takes the dark: utilities. */
-@custom-variant dark (&:is([data-theme="dark"] *, .dark *):not(.website-light *));
+/* Dark is a data-theme attribute, written before first paint by index.html. */
+@custom-variant dark (&:is([data-theme="dark"] *, .dark *));
 
 /* ── Tailwind bridge ───────────────────────────────────────────────── */
 
@@ -21,7 +19,7 @@
   --font-sans: "Manrope Variable", "Avenir Next", "Segoe UI", system-ui, sans-serif;
   --font-display: var(--font-sans);
 
-  /* shadcn semantic colours, resolved from the website tokens. */
+  /* shadcn semantic colours, resolved from the tokens. */
   --color-background: var(--surface-canvas);
   --color-foreground: var(--text-primary);
   --color-border: var(--line-default);
@@ -42,7 +40,7 @@
   --color-fill-subtle: var(--surface-subtle);
   --color-fill-hover: var(--surface-hover);
 
-  /* The website's state colours as utilities. */
+  /* State colours as utilities. */
   --color-positive: var(--c-positive);
   --color-positive-surface: var(--c-positive-surface);
   --color-warning-surface: var(--c-warning-surface);
@@ -52,8 +50,6 @@
 }
 
 :root {
-  /* A white label on Signal Blue in both modes, as on the website (its globals.css). */
-  --on-primary: #ffffff;
   --size-element-sm: var(--control-compact);
   --size-element-md: var(--control-default);
   --size-element-lg: var(--control-large);

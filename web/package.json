@@ -1,5 +1,5 @@
 {
-  "name": "treato-auth-admin",
+  "name": "lullaby-web",
   "private": true,
   "type": "module",
   "scripts": {
@@ -7,9 +7,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "design:sync": "node scripts/sync-website-tokens.mjs",
-    "design:sync:check": "node scripts/sync-website-tokens.mjs --check"
+    "test": "vitest run"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

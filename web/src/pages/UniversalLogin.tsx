@@ -1,11 +1,12 @@
 /**
- * Universal Login — Unified login page for all Treato ID OAuth clients.
+ * Universal Login: the one hosted sign-in page for every OAuth client.
  *
  * Supports: Phone OTP, Email OTP, Email+Password, Phone+Password,
  * Passkeys (conditional mediation + explicit), MFA (TOTP, backup, passkey),
  * SSO (SAML/OIDC), LDAP, inline email registration.
  *
- * Adapts UI based on client_id (which app is requesting login).
+ * What it offers follows the server's public sign-in experience (lib/sign-in-options.ts); the app's name and look
+ * come from its branding (lib/branding.ts).
  */
 
 import { useState, useEffect, useRef, useCallback } from 'react'
@@ -14,7 +15,7 @@ import { SignInFrame } from '@/components/auth/SignInFrame'
 import { Button } from '@/components/shadcn/button'
 import { Checkbox } from '@/components/shadcn/checkbox'
 import { Input } from '@/components/shadcn/input'
-import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/shadcn/input-group'
+import { InputGroup, InputGroupInput } from '@/components/shadcn/input-group'
 import { Spinner } from '@/components/shadcn/spinner'
 import { Notice, SoftField } from '@/components/soft/soft-kit'
 import {
@@ -28,10 +29,9 @@ import {
 import { ApiError, startWebSession } from '@/lib/api'
 import { postSignInPath, readReturnTo, signedOutNotice } from '@/lib/returnTo'
 import { CaptchaWidget, CAPTCHA_PENDING } from '@/components/CaptchaWidget'
-import { getClientConfig, identifierCopy, type ClientConfig } from '@/lib/client-config'
-import { useAppName } from '@/lib/app-name'
-import { signInMaya } from '@/lib/signin-maya'
-import indiaFlag from '@/assets/india-flag.svg'
+import { DEFAULT_SIGN_IN_OPTIONS, identifierCopy, normalizePhone, signInOptions } from '@/lib/sign-in-options'
+import { useClientBranding } from '@/lib/branding'
+import { useProductName } from '@/lib/product'
 import { beginSsoFlow, endSsoFlow, getOAuthParams, isOAuthFlow, completeOAuthFlow, followOAuthResult, type OAuthParams } from '@/lib/oauth'
 import { SSO_ERROR_CODES, ssoErrorText } from '@/lib/ssoErrors'
 import {
@@ -43,7 +43,7 @@ import {
   apiPost, sendOtp, verifyOtp, loginWithPassword, verifyMfa, loginLdap, startEmailSignup, finishEmailSignup,
   fetchMfaFactors, fetchCaptchaConfig, identifyAccount, isCaptchaRequired, fetchMagicLinkEnabled, type CaptchaConfig,
   sendMagicLink, rememberOAuthState,
-  fetchRequiredTerms, acceptTerms, type PendingTerms,
+  fetchRequiredTerms, acceptTerms, loadPublicSignInExperience, type PendingTerms,
   friendlyError, redirectIfSsoRequired, ssoRequiredSlug, startSso, codeOf, retryAfterSeconds, isPasswordResetRequired, parseLockoutSeconds, isNoPasswordError, isMfaExpired, isExistingFactorRefusal,
   completePasswordChange, isPasswordChangeTokenExpired,
   type IdentifyResponse, type LoginResponse, type PasskeyLoginResponse,
@@ -70,9 +70,6 @@ type Step =
 // with a password sign-in, so that step carries the widget too.
 const CAPTCHA_STEPS: Step[] = ['identify', 'otp', 'password', 'register', 'change-password']
 
-/** Treato Health signs in with a phone number and refuses organization SSO, so its sign-in never asks about it. */
-const HEALTH_CLIENT_ID = 'treato-health'
-
 /** The enrolment-only token of a refused phone-code sign-in (`sso_enroll:<43 base64url>`), or null. */
 function ssoEnrolToken(err: unknown): string | null {
   const body = err instanceof ApiError && err.body && typeof err.body === 'object' ? (err.body as Record<string, unknown>) : {}
@@ -91,9 +88,10 @@ function ssoStartError(err: unknown): string {
 export function UniversalLogin() {
   const navigate = useNavigate()
   const [oauth] = useState(() => getOAuthParams())
-  const [config] = useState(() => getClientConfig(oauth.clientId))
-  // The app's display name: the config's, else the one GET /clients/:id/branding gives. Never the raw client id.
-  const appName = useAppName(oauth.clientId, config.appName)
+  const [config, setConfig] = useState(DEFAULT_SIGN_IN_OPTIONS)
+  // The app's display name from GET /clients/:id/branding. Never the raw client id.
+  const appName = useClientBranding(oauth.clientId)?.name ?? ''
+  const productName = useProductName()
 
   // ── Core state ──
   const [step, setStep] = useState<Step>('identify')
@@ -200,6 +198,7 @@ export function UniversalLogin() {
   useEffect(() => {
     fetchCaptchaConfig().then(setCaptcha)
     fetchMagicLinkEnabled().then(setMagicLinkEnabled)
+    loadPublicSignInExperience().then((exp) => setConfig(signInOptions(exp)))
   }, [])
 
   useEffect(() => {
@@ -311,47 +310,19 @@ export function UniversalLogin() {
     let id = identifier.trim()
     if (!id) { setError(identifierCopy(config.identifierType).empty); return }
 
-    // Smart phone detection: if identifierType is phone-only, or input is all digits
-    const isDigitsOnly = /^\d{10,15}$/.test(id.replace(/[\s\-()]/g, ''))
-    const startsWithPlus = id.startsWith('+')
-
-    if (config.identifierType === 'phone') {
-      // Phone-only mode: auto-prefix +91 if user just typed digits
-      if (isDigitsOnly && !startsWithPlus) {
-        id = `+91${id.replace(/[\s\-()]/g, '')}`
-        setIdentifier(id)
-      } else if (startsWithPlus) {
-        const digits = id.slice(1).replace(/\D/g, '')
-        if (digits.length < 10 || digits.length > 15) {
-          setError('Enter a valid 10-digit phone number')
-          return
-        }
-      } else {
-        setError('Enter a valid 10-digit phone number')
+    // A phone number carries its country code; nothing is guessed from bare digits.
+    const looksLikePhone = /^\+?[\d\s\-().]+$/.test(id)
+    if (config.identifierType === 'phone' || (config.identifierType === 'both' && looksLikePhone)) {
+      const phone = normalizePhone(id)
+      if (!phone) {
+        setError('Enter the phone number with its country code, like +1 415 555 0123')
         return
       }
-    } else if (config.identifierType === 'both') {
-      // Both mode: detect phone vs email
-      if (startsWithPlus) {
-        const digits = id.slice(1).replace(/\D/g, '')
-        if (digits.length < 10 || digits.length > 15) {
-          setError('Enter a valid phone number (e.g. +919876543210)')
-          return
-        }
-      } else if (isDigitsOnly) {
-        // User typed just digits — treat as Indian phone number
-        id = `+91${id.replace(/[\s\-()]/g, '')}`
-        setIdentifier(id)
-      } else if (!id.includes('@') || !id.includes('.')) {
-        setError('Enter a valid email address or phone number')
-        return
-      }
-    } else {
-      // Email-only mode
-      if (!id.includes('@') || !id.includes('.')) {
-        setError('Enter a valid email address')
-        return
-      }
+      id = phone
+      setIdentifier(id)
+    } else if (!id.includes('@') || !id.includes('.')) {
+      setError(config.identifierType === 'email' ? 'Enter a valid email address' : 'Enter a valid email address or phone number')
+      return
     }
 
     conditionalAbortRef.current?.abort()
@@ -360,8 +331,8 @@ export function UniversalLogin() {
     setError('')
     setLinkSent(false)
     try {
-      // The page can start an organization sign-in, so an address on an SSO domain may answer `sso`. Health cannot.
-      const supports = oauth.clientId === HEALTH_CLIENT_ID ? undefined : ['sso']
+      // The page can start an organization sign-in, so an address on an SSO domain may answer `sso`.
+      const supports = ['sso']
       // No token at first: the server asks for one only once this client has asked about many identifiers
       // (`captcha_required`). The widget is already on this step, so the retry spends its token.
       let res: IdentifyResponse
@@ -392,7 +363,6 @@ export function UniversalLogin() {
         // Prefer passkey → password (email) → OTP → password (phone fallback).
         // Email accounts always include `email_otp` in methods; without this
         // order we'd blast an OTP even when the user has a password set
-        // (parity with treato-clinic / treato-website AuthFlow).
         const hasPassword =
           res.password_set === true || res.methods.includes('password')
         const emailLogin = res.is_email === true || id.includes('@')
@@ -1008,7 +978,7 @@ export function UniversalLogin() {
         if (!credential) { setLoading(false); return }
         await apiPost('/2fa/passkey/register/finish', {
           session_id: start.session_id,
-          name: `${navigator.platform} — ${new Date().toLocaleDateString()}`,
+          name: `${navigator.platform}, ${new Date().toLocaleDateString()}`,
           credential: formatAttestationForServer(credential),
         }, mfaToken)
         setPasskeyEnrolled(true)
@@ -1109,19 +1079,12 @@ export function UniversalLogin() {
 
   const animClass = direction === 'forward' ? 'animate-slide-left' : 'animate-slide-right'
 
-  // Which "other ways in" the start step offers. Treato Health signs in with a phone number and refuses
-  // organization SSO (see HEALTH_CLIENT_ID), and it has no email sign-up page: it shows neither.
-  const isHealth = oauth.clientId === HEALTH_CLIENT_ID
-  const showSsoTile = config.showSSO && !isHealth
-  const showCreateAccount = config.showRegister && !isHealth
-
-  // Maya on the card reacts to the step; she reads state the page already holds and changes nothing.
-  const maya = signInMaya({
-    step, loading, hasError: !!error, identifier, identifierType: config.identifierType, codeLength: otpCode.length,
-  })
+  // Which "other ways in" the start step offers.
+  const showSsoTile = config.showSSO
+  const showCreateAccount = config.showRegister
 
   return (
-    <SignInFrame maya={maya}>
+    <SignInFrame>
 
           {/* ── STEP 1: IDENTIFY ── */}
           {step === 'identify' && (
@@ -1133,19 +1096,11 @@ export function UniversalLogin() {
               <form onSubmit={handleIdentify} className="flex flex-col gap-5">
                 <SoftField label={identifierCopy(config.identifierType).label} htmlFor="identifier">
                   <InputGroup>
-                    {config.identifierType === 'phone' && (
-                      <InputGroupAddon>
-                        <img src={indiaFlag} alt="" width={21} height={15} className="h-[15px] w-[21px] rounded-[3px] ring-1 ring-[var(--line-default)]" />
-                        <InputGroupText>+91</InputGroupText>
-                        <span className="h-6 w-px bg-[var(--line-default)]" aria-hidden />
-                      </InputGroupAddon>
-                    )}
                     <InputGroupInput
                       id="identifier"
                       name="identifier"
                       ref={identifierInputRef}
-                      type={config.identifierType === 'email' ? 'email' : 'text'}
-                      inputMode={config.identifierType === 'phone' ? 'numeric' : undefined}
+                      type={config.identifierType === 'email' ? 'email' : config.identifierType === 'phone' ? 'tel' : 'text'}
                       placeholder={identifierCopy(config.identifierType).placeholder}
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
@@ -1174,12 +1129,12 @@ export function UniversalLogin() {
                   )}
                   {config.showLDAP && (
                     <Button type="button" variant="outline" className="w-full" onClick={() => goForward('ldap')}>
-                      <Server aria-hidden /> Corporate Directory
+                      <Server aria-hidden /> Sign in with your directory
                     </Button>
                   )}
                   {showCreateAccount && (
                     <p className="m-0 pt-2 text-center text-[14px] text-[var(--soft-ink-2)]">
-                      New to Treato?{' '}
+                      No account yet?{' '}
                       {/* A new email entered above leads to the code-first sign-up; this only puts the person there. */}
                       <button
                         type="button"
@@ -1193,7 +1148,7 @@ export function UniversalLogin() {
                 </OtherWays>
               )}
 
-              <LegalLine lead="By continuing, you agree to our" className="mt-6" />
+              <LegalLine lead="By continuing, you agree to the" className="mt-6" />
             </div>
           )}
 
@@ -1432,7 +1387,7 @@ export function UniversalLogin() {
             <div className={animClass}>
               <BackButton onClick={() => { goBack('identify'); setRegPassword(''); setRegConfirm('') }} />
               <StepHeader title="Create your account">
-                Set up your Treato ID with <span className="font-medium text-[var(--soft-ink)]">{identifier}</span>
+                Create your {productName} account with <span className="font-medium text-[var(--soft-ink)]">{identifier}</span>
               </StepHeader>
 
               <form onSubmit={handleRegister} className="flex flex-col gap-4">
@@ -1483,7 +1438,7 @@ export function UniversalLogin() {
                 <SubmitButton pending={loading} busy="Creating..."><UserPlus aria-hidden /> Create account</SubmitButton>
               </form>
 
-              <LegalLine lead="By creating an account, you agree to our" className="mt-4" />
+              <LegalLine lead="By creating an account, you agree to the" className="mt-4" />
             </div>
           )}
 
@@ -1673,7 +1628,7 @@ export function UniversalLogin() {
           {step === 'terms' && pendingTerms && (
             <div className={animClass}>
               <StepHeader title="Before you continue">
-                {appName || 'This app'} needs you to accept the Treato terms of service and privacy policy.
+                {appName || 'This app'} needs you to accept its terms of service and privacy policy.
               </StepHeader>
 
               <form onSubmit={handleAcceptTerms} className="flex flex-col gap-5">

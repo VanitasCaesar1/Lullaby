@@ -119,7 +119,7 @@ describe('the scope picker', () => {
     expect(validateScopes(['events:read'], options)).toBeNull()
     expect(validateScopes([], options)).toMatch(/at least one/i)
     expect(validateScopes(['billing:read'], options)).toMatch(/not available/i)
-    expect(validateScopes(['events:read', 'patients:read'], options)).toMatch(/not available/i)
+    expect(validateScopes(['events:read', 'billing:write'], options)).toMatch(/not available/i)
     const many = Array.from({ length: 21 }, (_, i) => `test:s${i}`)
     expect(validateScopes(many, many.map((name) => ({ name, description: 'x' })))).toMatch(/20/)
   })
@@ -141,7 +141,7 @@ describe('a create request', () => {
     expect(appRequest({ name: 'feed', scopes: ['events:read', 'org:members:read'] }, options)).toEqual({
       ok: true, body: { name: 'feed', scopes: ['events:read', 'org:members:read'] },
     })
-    expect(appRequest({ name: 'feed', scopes: ['patients:read'] }, options)).toMatchObject({ ok: false })
+    expect(appRequest({ name: 'feed', scopes: ['billing:write'] }, options)).toMatchObject({ ok: false })
   })
 
   it('keeps the server\'s expiry rules: keys up to 365 days (90 by default), credentials up to 730 (365)', () => {

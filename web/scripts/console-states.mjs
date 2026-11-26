@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { webkit } from '@playwright/test'
 import { createServer } from 'vite'
 import { answer } from './mocks/index.mjs'
-import { ADMIN_TOKEN, PATIENT_TOKEN } from './mocks/fixtures.mjs'
+import { ADMIN_TOKEN, MEMBER_TOKEN } from './mocks/fixtures.mjs'
 import { createSession } from './mocks/session.mjs'
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -19,16 +19,16 @@ const seq = (...fns) => async (p) => { for (const f of fns) await f(p) }
 const scenarios = [
   { name: 'users-suspend', url: '/dashboard/users', run: async (p) => { await p.getByRole('button', { name: /^Suspend / }).first().click(); await p.waitForTimeout(500) } },
   { name: 'users-delete', url: '/dashboard/users', run: async (p) => { await p.getByRole('button', { name: /^Delete / }).first().click(); await p.waitForTimeout(500) } },
-  { name: 'users-bulk', url: '/dashboard/users', run: async (p) => { await p.getByRole('checkbox', { name: /^Select / }).first().click(); await p.getByRole('checkbox', { name: /^Select Dr/ }).first().click(); await p.waitForTimeout(400) } },
+  { name: 'users-bulk', url: '/dashboard/users', run: async (p) => { await p.getByRole('checkbox', { name: /^Select / }).first().click(); await p.getByRole('checkbox', { name: /^Select / }).nth(2).click(); await p.waitForTimeout(400) } },
   { name: 'users-select-open', url: '/dashboard/users', run: async (p) => { await p.getByRole('combobox', { name: 'Status filter' }).click(); await p.waitForTimeout(500) } },
   { name: 'user-impersonate', url: '/dashboard/users/u-cx-1', run: async (p) => { await p.getByRole('tab', { name: 'Actions' }).click(); await p.getByRole('button', { name: 'Impersonate' }).click(); await p.waitForTimeout(500) } },
   { name: 'user-actions', url: '/dashboard/users/u-cx-3', run: async (p) => { await p.getByRole('tab', { name: 'Actions' }).click(); await p.waitForTimeout(500) } },
   { name: 'user-sessions', url: '/dashboard/users/u-cx-1', run: async (p) => { await p.getByRole('tab', { name: /^Sessions/ }).click(); await p.waitForTimeout(500) } },
   { name: 'user-activity', url: '/dashboard/users/u-cx-1', run: async (p) => { await p.getByRole('tab', { name: 'Activity' }).click(); await p.waitForTimeout(500) } },
-  { name: 'org-sheet', url: '/dashboard/organizations', run: async (p) => { await p.getByRole('button', { name: 'Sunrise Clinic' }).first().click(); await p.waitForTimeout(900) } },
-  { name: 'org-sheet-sso', url: '/dashboard/organizations', run: async (p) => { await p.getByRole('button', { name: 'Sunrise Clinic' }).first().click(); await p.waitForTimeout(900); await p.getByRole('tab', { name: 'SSO' }).click(); await p.waitForTimeout(500) } },
-  { name: 'org-sheet-domains', url: '/dashboard/organizations', run: async (p) => { await p.getByRole('button', { name: 'Sunrise Clinic' }).first().click(); await p.waitForTimeout(900); await p.getByRole('tab', { name: 'Domains' }).click(); await p.waitForTimeout(600) } },
-  { name: 'org-remove', url: '/dashboard/organizations', run: async (p) => { await p.getByRole('button', { name: 'Sunrise Clinic' }).first().click(); await p.waitForTimeout(900); await p.getByRole('button', { name: /^Remove / }).first().click(); await p.waitForTimeout(600) } },
+  { name: 'org-sheet', url: '/dashboard/organizations', run: async (p) => { await p.getByRole('button', { name: 'Northwind Traders' }).first().click(); await p.waitForTimeout(900) } },
+  { name: 'org-sheet-sso', url: '/dashboard/organizations', run: async (p) => { await p.getByRole('button', { name: 'Northwind Traders' }).first().click(); await p.waitForTimeout(900); await p.getByRole('tab', { name: 'SSO' }).click(); await p.waitForTimeout(500) } },
+  { name: 'org-sheet-domains', url: '/dashboard/organizations', run: async (p) => { await p.getByRole('button', { name: 'Northwind Traders' }).first().click(); await p.waitForTimeout(900); await p.getByRole('tab', { name: 'Domains' }).click(); await p.waitForTimeout(600) } },
+  { name: 'org-remove', url: '/dashboard/organizations', run: async (p) => { await p.getByRole('button', { name: 'Northwind Traders' }).first().click(); await p.waitForTimeout(900); await p.getByRole('button', { name: /^Remove / }).first().click(); await p.waitForTimeout(600) } },
   { name: 'org-create', url: '/dashboard/organizations', run: async (p) => { await p.getByRole('button', { name: 'New organization' }).click(); await p.waitForTimeout(500) } },
   { name: 'audit-sheet', url: '/dashboard/audit', run: async (p) => { await p.getByRole('button', { name: 'Interaction.SignIn', exact: true }).first().click(); await p.waitForTimeout(700) } },
   { name: 'audit-verify', url: '/dashboard/audit', run: async () => {} },
@@ -52,13 +52,13 @@ await server.listen()
 const origin = `http://127.0.0.1:${port}`
 await mkdir(out, { recursive: true })
 const browser = await webkit.launch({ headless: true })
-const tokens = { admin: ADMIN_TOKEN, patient: PATIENT_TOKEN }
+const tokens = { admin: ADMIN_TOKEN, member: MEMBER_TOKEN }
 const problems = []
 const unmocked = new Set()
 try {
   for (const scheme of ['light', 'dark']) for (const width of [1280, 768]) {
     for (const role of ['admin']) {
-      const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme, locale: 'en-IN' })
+      const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme, locale: 'en-US' })
       const session = createSession(tokens[role])
       await context.route('**/*', async (route) => {
         const req = route.request(); const url = new URL(req.url())

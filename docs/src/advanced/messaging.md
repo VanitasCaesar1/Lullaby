@@ -24,7 +24,8 @@ product_name = "Acme ID"   # default "Lullaby"; env PRODUCT_NAME; no colon
 
 The same name is the sender name of mail (unless `[email] from_name` is set), the `{product}` in
 the SMS text, the issuer authenticator apps show next to a TOTP code, the passkey prompt's
-relying-party name (unless `[webauthn] rp_name` is set) and the title of the consent screen. Links
+relying-party name (unless `[webauthn] rp_name` is set), the title of the consent screen, and the
+name the hosted pages and the console show (read from `GET /sign-in-experience`). Links
 in mail point at `[email] base_url` (env `BASE_URL`), the public origin of the hosted pages.
 
 ## SMS

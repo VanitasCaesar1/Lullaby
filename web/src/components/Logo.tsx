@@ -1,4 +1,32 @@
+import { useId } from 'react'
+import { useProductName } from '@/lib/product'
 import { cn } from '@/lib/utils'
+
+/**
+ * Lullaby's mark: a crescent moon on a rounded tile in the primary colour, so it follows an app's branding. The
+ * name beside it is the server's product name (`[branding] product_name`, "Lullaby" by default).
+ */
+export function LogoMark({ className }: { className?: string }) {
+  const mask = useId()
+  return (
+    <span
+      className={cn(
+        'inline-flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-[var(--primary-fill)] text-[var(--on-primary)]',
+        className,
+      )}
+      aria-hidden
+    >
+      <svg viewBox="0 0 24 24" className="size-[62%]" focusable="false">
+        <mask id={mask}>
+          <rect width="24" height="24" fill="#fff" />
+          <circle cx="16.2" cy="8.4" r="7" fill="#000" />
+        </mask>
+        <circle cx="12" cy="12" r="9" fill="currentColor" mask={`url(#${mask})`} />
+        <circle cx="17.6" cy="7.2" r="1.3" fill="currentColor" />
+      </svg>
+    </span>
+  )
+}
 
 interface LogoProps {
   size?: 'sm' | 'md' | 'lg'
@@ -7,45 +35,13 @@ interface LogoProps {
 }
 
 export function Logo({ size = 'md', showText = true, className }: LogoProps) {
-  const iconSize =
-    size === 'lg' ? 'w-10 h-10 text-lg' :
-    size === 'sm' ? 'w-7 h-7 text-xs' :
-    'w-8 h-8 text-sm'
-
-  const textSize =
-    size === 'lg' ? 'text-xl' :
-    size === 'sm' ? 'text-sm' :
-    'text-base'
-
+  const name = useProductName()
+  const mark = size === 'lg' ? 'size-10 rounded-xl' : size === 'sm' ? 'size-7 rounded-[9px]' : 'size-8'
+  const text = size === 'lg' ? 'text-xl' : size === 'sm' ? 'text-[15px]' : 'text-base'
   return (
-    <div className={cn('flex items-center gap-2.5', className)}>
-      <div className={cn(
-        'rounded-xl bg-[var(--primary-fill)] flex items-center justify-center shrink-0',
-        iconSize
-      )}>
-        <svg viewBox="0 0 24 24" fill="none" className="w-[60%] h-[60%] text-primary-foreground" aria-hidden>
-          <path d="M12 2L2 7v10l10 5 10-5V7L12 2z" fill="currentColor" opacity="0.3" />
-          <path d="M12 2l10 5-10 5L2 7l10-5z" fill="currentColor" />
-          <path d="M12 12v10l10-5V7l-10 5z" fill="currentColor" opacity="0.7" />
-        </svg>
-      </div>
-      {showText && (
-        <span className={cn('font-semibold text-[var(--soft-ink)] leading-tight', textSize)}>
-          Treato ID
-        </span>
-      )}
-    </div>
-  )
-}
-
-export function LogoMark({ className }: { className?: string }) {
-  return (
-    <div className={cn('w-8 h-8 rounded-xl bg-[var(--primary-fill)] flex items-center justify-center', className)}>
-      <svg viewBox="0 0 24 24" fill="none" className="w-[60%] h-[60%] text-primary-foreground" aria-hidden>
-        <path d="M12 2L2 7v10l10 5 10-5V7L12 2z" fill="currentColor" opacity="0.3" />
-        <path d="M12 2l10 5-10 5L2 7l10-5z" fill="currentColor" />
-        <path d="M12 12v10l10-5V7l-10 5z" fill="currentColor" opacity="0.7" />
-      </svg>
-    </div>
+    <span className={cn('inline-flex items-center gap-2.5', className)}>
+      <LogoMark className={mark} />
+      {showText ? <span className={cn('font-semibold leading-tight tracking-tight text-[var(--soft-ink)]', text)}>{name}</span> : null}
+    </span>
   )
 }

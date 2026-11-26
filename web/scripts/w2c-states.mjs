@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { webkit } from '@playwright/test'
 import { createServer } from 'vite'
 import { answer } from './mocks/index.mjs'
-import { ADMIN_TOKEN, PATIENT_TOKEN } from './mocks/fixtures.mjs'
+import { ADMIN_TOKEN, MEMBER_TOKEN } from './mocks/fixtures.mjs'
 import { createSession } from './mocks/session.mjs'
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -30,13 +30,13 @@ await server.listen()
 const origin = `http://127.0.0.1:${port}`
 await mkdir(out, { recursive: true })
 const browser = await webkit.launch({ headless: true })
-const tokens = { admin: ADMIN_TOKEN, patient: PATIENT_TOKEN }
+const tokens = { admin: ADMIN_TOKEN, member: MEMBER_TOKEN }
 const problems = []
 const unmocked = new Set()
 try {
   for (const scheme of ['light', 'dark']) for (const width of [1280, 768]) {
     for (const role of ['admin']) {
-      const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme, locale: 'en-IN' })
+      const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme, locale: 'en-US' })
       const session = createSession(tokens[role])
       await context.route('**/*', async (route) => {
         const req = route.request(); const url = new URL(req.url())

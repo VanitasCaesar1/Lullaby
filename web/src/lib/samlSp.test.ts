@@ -50,7 +50,7 @@ describe('signRequestsNote', () => {
 describe('test result reasons', () => {
   it('says AES-256 in the words the admin needs', () => {
     expect(testReasonText('assertion_encryption_unsupported', 'aes256-cbc')).toBe(
-      'Your IdP encrypts with AES-256; Treato ID decrypts AES-128 only. Change the IdP\'s encryption algorithm or turn encryption off.',
+      'Your IdP encrypts with AES-256; Lullaby decrypts AES-128 only. Change the IdP\'s encryption algorithm or turn encryption off.',
     )
     expect(testReasonText('assertion_encryption_unsupported', 'aes256-gcm')).toContain('AES-256')
   })
@@ -84,8 +84,8 @@ describe('encryption note and file name', () => {
   })
 
   it('names the metadata file after the slug and nothing unsafe', () => {
-    expect(metadataFileName('apollo-hospitals')).toBe('treato-id-apollo-hospitals-saml-metadata.xml')
-    expect(metadataFileName('Weird/../Slug')).toBe('treato-id-weird----slug-saml-metadata.xml')
+    expect(metadataFileName('acme-corp')).toBe('lullaby-acme-corp-saml-metadata.xml')
+    expect(metadataFileName('Weird/../Slug')).toBe('lullaby-weird----slug-saml-metadata.xml')
   })
 })
 

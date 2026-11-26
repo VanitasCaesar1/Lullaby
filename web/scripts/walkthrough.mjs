@@ -14,7 +14,7 @@ import { webkit } from '@playwright/test'
 import { createServer } from 'vite'
 import { answer } from './mocks/index.mjs'
 import { signinRoutes } from './mocks/signin.mjs'
-import { ADMIN_TOKEN, PATIENT_TOKEN } from './mocks/fixtures.mjs'
+import { ADMIN_TOKEN, MEMBER_TOKEN } from './mocks/fixtures.mjs'
 import { createSession } from './mocks/session.mjs'
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -39,7 +39,7 @@ const nav = (p, name) => p.getByRole('link', { name, exact: true }).first().clic
 const flows = [
   ['signin', '/universal-login', null, async (p) => {
     await beat(p, 1200)
-    await type(p, 'Phone number or email address', 'asha@treatoapp.com')
+    await type(p, 'Phone number or email address', 'asha@example.com')
     await press(p, 'Continue'); await beat(p, 1400)
     await type(p, 'Password', 'wrong')
     await press(p, 'Sign in'); await beat(p, 1800)
@@ -48,11 +48,11 @@ const flows = [
     await press(p, 'Sign in'); await beat(p, 1600)
     await press(p, 'Use backup code'); await beat(p, 1400)
     await p.goto(p.url().split('/universal-login')[0] + '/universal-login'); await beat(p, 1000)
-    await type(p, 'Phone number or email address', '9876500011')
+    await type(p, 'Phone number or email address', '+14155550111')
     await press(p, 'Continue'); await beat(p, 1400)
     await p.getByLabel('6-digit verification code').pressSequentially('000000', { delay: 120 }); await beat(p, 1800)
   }],
-  ['account', '/account/profile', PATIENT_TOKEN, async (p) => {
+  ['account', '/account/profile', MEMBER_TOKEN, async (p) => {
     await beat(p, 1400)
     for (const link of ['Security', 'Sessions', 'Connected Apps', 'Trusted Devices', 'Recovery', 'Login History', 'Organizations']) {
       await nav(p, link); await beat(p, 1500)
@@ -66,11 +66,11 @@ const flows = [
   ['console', '/dashboard', ADMIN_TOKEN, async (p) => {
     await beat(p, 1800)
     await nav(p, 'Users'); await beat(p, 1400)
-    await p.getByRole('searchbox').or(p.getByPlaceholder(/Search by email/)).first().pressSequentially('meera', { delay: 90 }); await beat(p, 1600)
+    await p.getByRole('searchbox').or(p.getByPlaceholder(/Search by email/)).first().pressSequentially('sofia', { delay: 90 }); await beat(p, 1600)
     await p.getByPlaceholder(/Search by email/).fill(''); await beat(p, 1200)
     await p.getByRole('button', { name: 'Next' }).click().catch(() => undefined); await beat(p, 1200)
     await nav(p, 'Organizations'); await beat(p, 1400)
-    await p.getByText('Sunrise Clinic', { exact: true }).first().click().catch(() => undefined); await beat(p, 1800)
+    await p.getByText('Northwind Traders', { exact: true }).first().click().catch(() => undefined); await beat(p, 1800)
     await p.keyboard.press('Escape'); await beat(p, 800)
     for (const link of ['Applications', 'Global Sessions', 'Security Events', 'Audit Logs', 'Settings']) {
       await nav(p, link); await beat(p, 1500)
@@ -97,7 +97,7 @@ try {
   for (const [flow, url, token, steps] of flows.filter(([f]) => !only || f === only)) {
     const tmp = path.join(out, `.${flow}`)
     await rm(tmp, { recursive: true, force: true })
-    const context = await browser.newContext({ viewport: size, colorScheme: scheme, locale: 'en-IN', recordVideo: { dir: tmp, size } })
+    const context = await browser.newContext({ viewport: size, colorScheme: scheme, locale: 'en-US', recordVideo: { dir: tmp, size } })
     const session = createSession(token ?? '')
     await context.route('**/*', async (route) => {
       const req = route.request()

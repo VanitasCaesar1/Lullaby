@@ -200,7 +200,7 @@ export function secretField(kind: StreamKind, editing: boolean): SecretField {
     return {
       shown: false,
       label: 'Signing key',
-      hint: 'Treato ID makes the signing key and it is shown once, after you save. Your receiver checks each batch with it.',
+      hint: 'Lullaby makes the signing key and it is shown once, after you save. Your receiver checks each batch with it.',
       placeholder: '',
       required: false,
     }

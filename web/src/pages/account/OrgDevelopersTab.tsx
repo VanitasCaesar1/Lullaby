@@ -20,14 +20,14 @@ import { Feedback, ListLoading } from './_parts/Feedback'
 import { errText } from './orgShared'
 
 /**
- * The organization's API keys and machine apps (Wave 4, M4). A key lets a service ask Treato ID whether it is valid; a
+ * The organization's API keys and machine apps (Wave 4, M4). A key lets a service ask Lullaby whether it is valid; a
  * machine app trades a secret for a short-lived JWT. Creating needs a seat held directly in this organization and a fresh
- * proof; a Treato administrator can list, revoke and disable. The rules are in `lib/developerCredentials.ts`.
+ * proof; a platform administrator can list, revoke and disable. The rules are in `lib/developerCredentials.ts`.
  */
 
 function ScopePicker({ options, value, onChange }: { options: ScopeOption[]; value: string[]; onChange: (next: string[]) => void }) {
   if (options.length === 0) {
-    return <p className="m-0 text-[13px] text-[var(--soft-muted)]">No scopes are registered yet. A Treato administrator registers them.</p>
+    return <p className="m-0 text-[13px] text-[var(--soft-muted)]">No scopes are registered yet. A platform administrator registers them.</p>
   }
   return (
     <div className="flex flex-col gap-2" role="group" aria-label="Scopes">
@@ -206,7 +206,7 @@ export function OrgDevelopersTab({ orgId, scopes }: { orgId: string; scopes: Acc
 
       <SoftSection
         title="API keys"
-        footnote="A service sends the key as a bearer token and asks Treato ID whether it is valid, so revoking works at once. Keys belong to the organization, not to a person."
+        footnote="A service sends the key as a bearer token and asks Lullaby whether it is valid, so revoking works at once. Keys belong to the organization, not to a person."
       >
         <div className="mb-3 flex justify-end">
           <Button disabled={!canCreate} title={block ?? undefined} onClick={() => { setFormError(null); setKeyForm({ name: '', scopes: [], days: String(KEY_EXPIRY.default) }) }}>
@@ -214,7 +214,7 @@ export function OrgDevelopersTab({ orgId, scopes }: { orgId: string; scopes: Acc
           </Button>
         </div>
         {live.length === 0 ? (
-          <SoftEmpty title="No live API keys">Create a key for a service that needs to call a Treato API for this organization.</SoftEmpty>
+          <SoftEmpty title="No live API keys">Create a key for a service that needs to call an API for this organization.</SoftEmpty>
         ) : (
           <Tray>
             <SoftList>
@@ -447,7 +447,7 @@ export function OrgDevelopersTab({ orgId, scopes }: { orgId: string; scopes: Acc
           </DialogHeader>
           {secret && (
             <div className="flex flex-col gap-3 text-[14px] leading-5 text-[var(--soft-ink-2)]">
-              <Notice tone="warning">Copy it now. This is the only time it is shown, and it cannot be shown again. Treato ID keeps only a fingerprint of it.</Notice>
+              <Notice tone="warning">Copy it now. This is the only time it is shown, and it cannot be shown again. Lullaby keeps only a fingerprint of it.</Notice>
               <CopyValue value={secret.value} label="Copy secret" data-testid="one-time-secret" />
               <p className="m-0">{secret.howTo}</p>
             </div>

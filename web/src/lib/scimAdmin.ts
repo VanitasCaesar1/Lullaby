@@ -112,7 +112,7 @@ export function linkStateLabel(state: LinkState): { label: string; tone: 'positi
     case 'linked':
       return { label: 'Linked', tone: 'positive', hint: 'Signs in through your identity provider to their own account.' }
     case 'created':
-      return { label: 'Account made', tone: 'positive', hint: 'Treato made their account; they sign in through your identity provider.' }
+      return { label: 'Account made', tone: 'positive', hint: 'Lullaby made their account; they sign in through your identity provider.' }
     case 'pending_link':
       return { label: 'Waiting to link', tone: 'info', hint: 'An account already holds their address. They confirm it at their first sign-in.' }
     case 'pending_create':
@@ -131,7 +131,7 @@ export function attentionLines(summary: Pick<DirectorySummary, 'counts' | 'queue
   if (conflict > 0) lines.push(`${conflict} ${conflict === 1 ? 'person needs' : 'people need'} a look: their address belongs to an unverified or shared account.`)
   if (unlinked > 0) lines.push(`${unlinked} ${unlinked === 1 ? 'person has' : 'people have'} no address on an approved domain, so they get no seat.`)
   if (pending_link > 0) lines.push(`${pending_link} ${pending_link === 1 ? 'person is' : 'people are'} waiting to confirm an existing account.`)
-  if (summary.queue.failed > 0) lines.push(`${summary.queue.failed} seat ${summary.queue.failed === 1 ? 'change' : 'changes'} could not be made. Treato tries again once a day.`)
+  if (summary.queue.failed > 0) lines.push(`${summary.queue.failed} seat ${summary.queue.failed === 1 ? 'change' : 'changes'} could not be made. Lullaby tries again once a day.`)
   return lines
 }
 
@@ -172,7 +172,7 @@ export function noDirectoryYet(err: unknown): boolean {
 
 /** Words for the owner who has just made a token: it is shown once. */
 export const TOKEN_ONCE_NOTE =
-  'Copy it now. It is shown once and Treato keeps only a fingerprint of it, so a lost token is revoked and made again.'
+  'Copy it now. It is shown once and Lullaby keeps only a fingerprint of it, so a lost token is revoked and made again.'
 
 /** What an owner pastes into the identity provider. */
 export function setupSteps(baseUrl: string): { label: string; value: string }[] {

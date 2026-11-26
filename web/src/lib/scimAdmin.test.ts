@@ -49,7 +49,7 @@ describe('attentionLines', () => {
       '1 person needs a look: their address belongs to an unverified or shared account.',
       '2 people have no address on an approved domain, so they get no seat.',
       '3 people are waiting to confirm an existing account.',
-      '1 seat change could not be made. Treato tries again once a day.',
+      '1 seat change could not be made. Lullaby tries again once a day.',
     ])
   })
 })

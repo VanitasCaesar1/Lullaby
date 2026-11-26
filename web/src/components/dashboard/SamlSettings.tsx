@@ -339,7 +339,7 @@ export default function SamlSettings({
         onConfirm={(proof) => { if (pendingSave) void run(pendingSave, proof) }}
         onCancel={() => setPendingSave(null)}
       >
-        <p>The draft is not live until it is published. You are changing it as a Treato administrator, not as a member of the organization.</p>
+        <p>The draft is not live until it is published. You are changing it as a platform administrator, not as a member of the organization.</p>
       </ConfirmDialog>
       <ConfirmDialog
         isOpen={!!keyAction}

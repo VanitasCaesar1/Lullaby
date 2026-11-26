@@ -1,34 +1,43 @@
 import { describe, expect, it } from 'vitest'
-import { HANDOFF_OPEN_MS, handoffApp, handoffView, heldHandoff, holdHandoff } from './app-handoff'
+import { HANDOFF_OPEN_MS, shouldHandOff, handoffView, heldHandoff, holdHandoff } from './app-handoff'
 
-const LINK = 'treato-clinic://auth/callback?code=abc&state=xyz'
+const LINK = 'acme-desktop://auth/callback?code=abc&state=xyz'
+const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Safari/605.1.15'
+const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36'
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148'
+const ANDROID = 'Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Mobile Safari/537.36'
 
-describe('handoffApp', () => {
-  it('hands off only a listed desktop client, and only to its own scheme', () => {
-    expect(handoffApp('treato-clinic-desktop', LINK)?.name).toBe('Treato Clinic')
-    expect(handoffApp('treato-clinic-desktop', 'TREATO-CLINIC://auth/callback?code=a')?.name).toBe('Treato Clinic')
-    expect(handoffApp('treato-clinic-desktop', 'https://clinic.treatoapp.com/cb?code=a')).toBeNull()
-    expect(handoffApp('treato-clinic-desktop', 'javascript:alert(1)')).toBeNull()
-    expect(handoffApp('treato-clinic-desktop', 'treato-health://cb?code=a')).toBeNull()
+describe('shouldHandOff', () => {
+  it('hands an app link to the desktop app on a computer', () => {
+    expect(shouldHandOff(LINK, MAC)).toBe(true)
+    expect(shouldHandOff('ACME-DESKTOP://auth/callback?code=a', WINDOWS)).toBe(true)
   })
 
-  it('leaves every other client on the direct jump, custom scheme or not', () => {
-    expect(handoffApp('treato-health', 'treato-health://cb?code=a')).toBeNull()
-    expect(handoffApp('treato-clinic', LINK)).toBeNull()
-    expect(handoffApp('', LINK)).toBeNull()
+  it('keeps the direct jump on phones and tablets, where the in-app browser catches the link', () => {
+    expect(shouldHandOff(LINK, IPHONE)).toBe(false)
+    expect(shouldHandOff(LINK, ANDROID)).toBe(false)
+  })
+
+  it('never hands off a web address or a scheme that runs code', () => {
+    expect(shouldHandOff('https://app.example.com/cb?code=a', MAC)).toBe(false)
+    expect(shouldHandOff('http://localhost:3000/cb?code=a', MAC)).toBe(false)
+    expect(shouldHandOff('javascript:alert(1)', MAC)).toBe(false)
+    expect(shouldHandOff('data:text/html,x', MAC)).toBe(false)
+    expect(shouldHandOff('/relative/cb', MAC)).toBe(false)
+    expect(shouldHandOff('', MAC)).toBe(false)
   })
 })
 
 describe('held hand-off', () => {
   it('keeps the link in memory for the page', () => {
-    holdHandoff({ url: LINK, clientId: 'treato-clinic-desktop', at: 1 })
-    expect(heldHandoff()).toEqual({ url: LINK, clientId: 'treato-clinic-desktop', at: 1 })
+    holdHandoff({ url: LINK, clientId: 'acme-desktop', at: 1 })
+    expect(heldHandoff()).toEqual({ url: LINK, clientId: 'acme-desktop', at: 1 })
   })
 })
 
 describe('handoffView', () => {
   const at = 1_000_000
-  const handoff = { url: LINK, clientId: 'treato-clinic-desktop', at }
+  const handoff = { url: LINK, clientId: 'acme-desktop', at }
 
   it('offers the app until shortly before the code expires', () => {
     expect(handoffView(handoff, at)).toBe('open')
@@ -37,7 +46,7 @@ describe('handoffView', () => {
   })
 
   it('says the app is being told when the link carries an error', () => {
-    expect(handoffView({ ...handoff, url: 'treato-clinic://auth/callback?error=access_denied&state=x' }, at)).toBe('refused')
+    expect(handoffView({ ...handoff, url: 'acme-desktop://auth/callback?error=access_denied&state=x' }, at)).toBe('refused')
   })
 
   it('has nothing to offer when nothing is held', () => {

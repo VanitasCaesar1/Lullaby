@@ -29,7 +29,7 @@ export function AccountMerge() {
     if (!val) { setError('Enter the email or phone of the account to merge'); return }
     const type = val.includes('@') ? 'email' : 'phone'
     if (type === 'phone' && !/^\+\d{10,15}$/.test(val.replace(/[\s-]/g, ''))) {
-      setError('Enter an email, or a phone number with country code (e.g. +919876543210)'); return
+      setError('Enter an email, or a phone number with country code (e.g. +14155550123)'); return
     }
     setError(''); setProofError(null)
     setProofFor({ identifier: type === 'phone' ? val.replace(/[\s-]/g, '') : val, type })
@@ -64,7 +64,7 @@ export function AccountMerge() {
 
   return (
     <SoftPage>
-      <SoftPageHeader title="Merge accounts" subtitle="Combine two Treato ID accounts into one" />
+      <SoftPageHeader title="Merge accounts" subtitle="Combine two accounts into one" />
 
       <Notice tone="warning" title="This action cannot be undone">
         Merging moves the other account's login methods into this one and deactivates the other account. We send a code to that account's verified email or phone to prove it is yours.
@@ -80,7 +80,7 @@ export function AccountMerge() {
                   <Input
                     id="merge-target"
                     type="text"
-                    placeholder="Email or phone number (e.g. +919876543210)"
+                    placeholder="Email or phone number (e.g. +14155550123)"
                     value={targetId}
                     onChange={(e) => { setTargetId(e.target.value); setError('') }}
                     autoFocus

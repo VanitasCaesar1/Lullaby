@@ -22,7 +22,7 @@ export function ConnectedApps() {
   }, [])
 
   const revokeApp = async (clientId: string) => {
-    if (!await confirm({ title: 'Revoke access for this app?', description: 'It can no longer use your Treato ID until you allow it again.', confirmLabel: 'Revoke', destructive: true })) return
+    if (!await confirm({ title: 'Revoke access for this app?', description: 'It can no longer use your account until you allow it again.', confirmLabel: 'Revoke', destructive: true })) return
     try {
       await appsApi.revoke(clientId)
       setApps(a => a.filter(x => x.client_id !== clientId))
@@ -57,7 +57,7 @@ export function ConnectedApps() {
           </Tray>
         </SoftSection>
       ) : error ? null : (
-        <SoftEmpty title="No apps connected to your account">Apps you sign in to with your Treato ID appear here.</SoftEmpty>
+        <SoftEmpty title="No apps connected to your account">Apps you sign in to with this account appear here.</SoftEmpty>
       )}
       {dialog}
     </SoftPage>

@@ -3,7 +3,7 @@
  * Parses URL params and completes the authorization code exchange.
  */
 
-import { handoffApp, holdHandoff } from './app-handoff'
+import { holdHandoff, shouldHandOff } from './app-handoff'
 
 export interface OAuthParams {
   clientId: string
@@ -59,7 +59,7 @@ export function oauthToSearch(oauth: OAuthParams): string {
 // §A.1 steps 1 and 5. The parked request is dropped when it is used, when the sign-in ends in an error, and after
 // ten minutes (a login state's life).
 
-const SSO_FLOW_KEY = 'treato_sso_flow'
+const SSO_FLOW_KEY = 'lullaby_sso_flow'
 /** As long as a login state lives on the server. */
 export const SSO_FLOW_TTL_MS = 10 * 60 * 1000
 /** What the server accepts as a `flow_id`: 16 to 64 of `A-Za-z0-9_-`. */
@@ -203,7 +203,7 @@ export function followOAuthResult(redirectUrl: string, accessToken: string, navi
  * client id rides in its address.
  */
 export function leaveForApp(redirectUrl: string, clientId: string, navigate: Navigate): void {
-  if (handoffApp(clientId, redirectUrl)) {
+  if (shouldHandOff(redirectUrl, navigator.userAgent)) {
     holdHandoff({ url: redirectUrl, clientId, at: Date.now() })
     navigate(`/signed-in?client_id=${encodeURIComponent(clientId)}`, { replace: true })
     return

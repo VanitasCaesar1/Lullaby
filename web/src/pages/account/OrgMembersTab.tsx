@@ -15,7 +15,7 @@ import { ConfirmDialog } from '@/components/dashboard/shared'
 
 export function OrgMembersTab({ orgId, orgName, scopes, myUserId, onLeft, isOwner = false }: {
   orgId: string
-  /** For the confirmations ("Leave Sunrise Clinic?"). */
+  /** For the confirmations ("Leave Northwind Traders?"). */
   orgName?: string
   scopes: AccountOrgScopes
   myUserId?: string
@@ -108,7 +108,7 @@ export function OrgMembersTab({ orgId, orgName, scopes, myUserId, onLeft, isOwne
   const leave = async () => {
     if (!await confirm({
       title: orgName ? `Leave ${orgName}?` : 'Leave this organization?',
-      description: 'You lose the roles you hold here. Your Treato ID stays. An owner or admin can invite you again.',
+      description: 'You lose the roles you hold here. Your account stays. An owner or admin can invite you again.',
       confirmLabel: 'Leave',
       destructive: true,
     })) return
@@ -147,7 +147,7 @@ export function OrgMembersTab({ orgId, orgName, scopes, myUserId, onLeft, isOwne
     e.preventDefault()
     const value = identifier.trim()
     if (!value) { setError(kind === 'email' ? 'Enter an email address' : 'Enter a phone number'); return }
-    if (kind === 'phone' && !/^\+[\d\s()-]{8,20}$/.test(value)) { setError('Enter the phone number with country code, e.g. +919876543210'); return }
+    if (kind === 'phone' && !/^\+[\d\s()-]{8,20}$/.test(value)) { setError('Enter the phone number with country code, e.g. +14155550123'); return }
     if (!auth.isAdmin && addRoles.length === 0) { setError('Choose at least one role'); return }
     setAdding(true); setError(''); setSuccess(''); setInvited(null)
     try {
@@ -176,7 +176,7 @@ export function OrgMembersTab({ orgId, orgName, scopes, myUserId, onLeft, isOwne
       <SoftSection
         title="Add a member"
         footnote={auth.isAdmin
-          ? 'As a Treato administrator signed in with your second factor, the account is added straight away and roles are optional. Otherwise they get an invitation and join when they accept it. Ownership moves only with Make owner.'
+          ? 'As a platform administrator signed in with your second factor, the account is added straight away and roles are optional. Otherwise they get an invitation and join when they accept it. Ownership moves only with Make owner.'
           : 'They get an invitation and join when they accept it, whether or not they already have an account. Ownership moves only with Make owner.'}
       >
         <Tray>
@@ -193,7 +193,7 @@ export function OrgMembersTab({ orgId, orgName, scopes, myUserId, onLeft, isOwne
                 <Input
                   id="add-member-identifier"
                   type={kind === 'email' ? 'email' : 'tel'}
-                  placeholder={kind === 'email' ? 'name@example.com' : '+919876543210'}
+                  placeholder={kind === 'email' ? 'name@example.com' : '+14155550123'}
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                 />

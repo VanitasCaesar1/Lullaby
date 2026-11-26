@@ -31,7 +31,7 @@ export function ConsoleLayout({ title, children }: { title: string; children: Re
   return <Shell area="Admin console" title={title} width="console">{children}</Shell>
 }
 
-/** An account page: one column (880), as the website's account pages. */
+/** An account page: one column (880). */
 export function AccountLayout({ title, children }: { title: string; children: ReactNode }) {
   return <Shell area="Your account" title={title} width="account">{children}</Shell>
 }

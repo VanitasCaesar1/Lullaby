@@ -20,7 +20,7 @@ export function EmailChange() {
 
   // The server wants proof first: the password of an account that has one, else a code to the
   // current verified email (preferred) or, without one, the verified phone.
-  const noEmail = !state.user?.email || /@treato\.local$/i.test(state.user.email)
+  const noEmail = !state.user?.email || /@lullaby\.local$/i.test(state.user.email)
   const hasPassword = !!state.user?.password_set
   const canProve = hasPassword || !!state.user?.phone_verified || (!!state.user?.email_verified && !noEmail)
 

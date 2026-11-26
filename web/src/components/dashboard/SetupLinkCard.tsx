@@ -13,7 +13,7 @@ const FORM_ID = 'issue-setup-link'
 
 /**
  * "IT setup link": an owner (or a platform admin acting by that power) invites one outside IT contact to set up the
- * organization's single sign-on without a Treato account. Issuing and revoking need an anchored passkey or
+ * organization's single sign-on without an account here. Issuing and revoking need an anchored passkey or
  * authenticator-app proof for this organization (never an emailed code). Nothing the contact enters goes live until an
  * owner approves it. The link itself is in the email to the contact: this card never has it.
  */
@@ -79,7 +79,7 @@ export default function SetupLinkCard({ orgId, orgName, canManage }: { orgId: st
   return (
     <SoftSection
       title="IT setup link"
-      footnote="Invite the person who runs your identity provider to set up single sign-on without a Treato account. Everything they submit waits for an owner's approval with a passkey or authenticator app."
+      footnote="Invite the person who runs your identity provider to set up single sign-on without an account here. Everything they submit waits for an owner's approval with a passkey or authenticator app."
     >
       <Tray>
         <SoftCard className="flex flex-col gap-3">

@@ -43,7 +43,7 @@ export function MyProfile() {
 
       {loading ? <ListLoading rows={2} /> : (
         <>
-          <SoftSection title="You" footnote="Your name is what other people see when you sign in to Treato apps.">
+          <SoftSection title="You" footnote="Your name is what other people see in the apps you sign in to.">
             <Tray>
               <SoftCard className="flex flex-col gap-6 p-5">
                 <div className="flex items-center gap-4">

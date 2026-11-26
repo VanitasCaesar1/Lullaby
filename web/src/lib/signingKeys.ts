@@ -153,7 +153,7 @@ export function revokeConsequence(res: SigningKeysResponse, key: SigningKeyRow):
   if (pending) {
     return `The key is removed at once and the pending key ${pending.kid} becomes the signer now, without waiting out its 30 minutes. Tokens the revoked key signed stop verifying here within seconds.`
   }
-  return 'No key is pending, so a new key is made and starts signing at once. A verifier that fetched the key set in the last 30 seconds refuses the new key until its window ends, and backendgo and treato-chat can trust the revoked key for minutes: restart backendgo and treato-chat after an emergency revoke.'
+  return 'No key is pending, so a new key is made and starts signing at once. A verifier that fetched the key set in the last 30 seconds refuses the new key until its window ends, and a service that caches the key set can trust the revoked key for minutes: restart such services after an emergency revoke.'
 }
 
 /** The body of a revoke, or why it is refused (checked before a proof is spent). The active key always asks for a replacement. */

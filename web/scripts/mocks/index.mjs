@@ -1,5 +1,5 @@
 // The harness's fake API. `answer(method, pathname, search, token)` returns { status, body } or null (unmocked).
-// `token` is who is signed in: mock-admin or mock-patient (see fixtures.mjs), or '' for nobody. The harness derives it
+// `token` is who is signed in: mock-admin, mock-member, mock-support or mock-read-only (see fixtures.mjs), or '' for nobody. The harness derives it
 // from the cookie session it fakes (session.mjs), or from an explicit bearer.
 import * as f from './fixtures.mjs'
 import { consoleRoutes } from './console.mjs'
@@ -25,7 +25,7 @@ const routes = [
   ['GET', /^\/admin\/stats\/enhanced$/, () => ok(f.enhancedStats)],
   ['GET', /^\/admin\/stats$/, () => ok(f.enhancedStats)],
   ['GET', /^\/admin\/security\/events$/, () => ok({ events: f.securityEvents, total: f.securityEvents.length })],
-  ['GET', /^\/health\/detailed$/, () => ok(f.health)],
+  ['GET', /^\/health\/detailed$/, () => ok(f.serverHealth)],
   ['GET', /^\/admin\/users$/, () => ok({ users: f.users, total: f.users.length, limit: 25, offset: 0 })],
   ['GET', /^\/admin\/users\/([^/]+)$/, (m) => ok(f.users.find((u) => u.id === m[1]) ?? f.users[0])],
   ['GET', /^\/admin\/sessions$/, () => ok({ sessions: f.adminSessions, total: f.adminSessions.length })],
@@ -45,8 +45,8 @@ const routes = [
   ['GET', /^\/2fa\/passkeys$/, () => ok([])],
   ['GET', /^\/2fa\/backup\/count$/, () => ok({ remaining: 8 })],
   ['GET', /^\/account\/sso-links$/, () => ok({ links: [
-    { organization_id: 'org-city', organization_name: 'City Hospital', linked_at: '2026-10-12T09:30:00Z', linked_via: 'proof' },
-    { organization_id: 'org-clinic', organization_name: 'Lakeside Clinic', linked_at: '2026-10-20T11:00:00Z', linked_via: 'email_code' },
+    { organization_id: 'org-globex', organization_name: 'Globex', linked_at: '2026-10-12T09:30:00Z', linked_via: 'proof' },
+    { organization_id: 'org-initech', organization_name: 'Initech', linked_at: '2026-10-20T11:00:00Z', linked_via: 'email_code' },
   ] })],
   ['GET', /^\/credentials$/, () => ok(f.credentials)],
   ['GET', /^\/recovery\/contacts$/, () => ok([])],

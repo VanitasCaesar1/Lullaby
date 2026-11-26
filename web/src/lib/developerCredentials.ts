@@ -4,7 +4,7 @@
  * may carry, how the one-time secret is held, and what is live versus history all live here, so they are tested without
  * a DOM. Server side: `crates/api/src/handlers/org_credentials.rs` and `developer_scopes.rs`.
  *
- * - A key (`lsk_...`) lets a service call Treato ID's verify route; a machine app (`m2m_...`) trades a credential
+ * - A key (`lsk_...`) lets a service call Lullaby's verify route; a machine app (`m2m_...`) trades a credential
  *   (`lsm_...`) at `/token` for a short-lived JWT. Both belong to the organization, never to a person.
  * - The secret is in the create answer and nowhere else. The page keeps it in one piece of state, in a dialog, until the
  *   person closes it; the rows the lists keep never hold it (`secretFromKey` and `secretFromCredential` split them).
@@ -114,7 +114,7 @@ export function standing(myScopes: string[], isPlatformAdmin: boolean): Standing
 export function createBlock(who: Standing): string | null {
   switch (who) {
     case 'seat': return null
-    case 'platform': return 'Only a seat holder of this organization can create keys and apps. A Treato administrator can list, revoke and disable them.'
+    case 'platform': return 'Only a seat holder of this organization can create keys and apps. A platform administrator can list, revoke and disable them.'
     default: return 'Creating keys and apps needs an Owner or Admin seat in this organization.'
   }
 }
@@ -239,7 +239,7 @@ export function secretFromKey(created: CreatedApiKey): { secret: OneTimeSecret; 
       kind: 'api_key',
       title: `API key "${api_key.name}"`,
       value: key,
-      howTo: 'Send it as a bearer token. The service that receives it asks Treato ID whether it is valid.',
+      howTo: 'Send it as a bearer token. The service that receives it asks Lullaby whether it is valid.',
     },
     row: { ...api_key },
   }

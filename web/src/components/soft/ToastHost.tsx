@@ -1,7 +1,7 @@
 import { Toaster } from 'sonner'
 import { useColorMode } from '@/lib/color-mode'
 
-/** The sonner toaster (top right) on the soft tokens: a raised card with rounded corners and no outline. Copied from treato-clinic. */
+/** The sonner toaster (top right) on the soft tokens: a raised card with rounded corners and no outline. */
 export function ToastHost() {
   const { mode } = useColorMode()
   return (

@@ -1,12 +1,16 @@
 # Third-party licences
 
-## Bloub
+Code copied into this repository from other projects. Dependencies installed through Cargo or npm carry their own
+licences in their packages and are not listed here.
 
-Bloub — https://github.com/jeremy-prt/bloub — used in `web/src/components/maya/engine.ts` (copied unchanged from treato-clinic, which copied it from treato-m-new): eye/expression model, rest gaze, blink schedule, gaze drift, state poses and timings.
+## shadcn/ui
+
+shadcn/ui — https://github.com/shadcn-ui/ui — components vendored in `web/src/components/shadcn/` (see its
+`UPSTREAM.md` for the local changes).
 
 MIT License
 
-Copyright (c) 2026 Jérémy Perret
+Copyright (c) 2023 shadcn
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -25,3 +29,8 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## PanelUI
+
+PanelUI — https://panelui.dev — the data parts vendored in `web/src/components/panelui/` (npm package `panelui-web`
+0.6.0; see its `UPSTREAM.md`). Its licence text is to be copied here from the package before a public release.

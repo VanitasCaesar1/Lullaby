@@ -27,7 +27,7 @@ describe('the step-up purpose', () => {
 describe('who may change webhooks', () => {
   it('a seat may, a platform administrator reads, anyone else is told whose job it is', () => {
     expect(webhookBlock('seat')).toBeNull()
-    expect(webhookBlock('platform')).toMatch(/Treato administrator can suspend, lift and delete/)
+    expect(webhookBlock('platform')).toMatch(/platform administrator can suspend, lift and delete/)
     expect(webhookBlock('none')).toMatch(/Owner or Admin who holds a seat/)
   })
 })
@@ -89,7 +89,7 @@ describe('suspension', () => {
     const system = hook({ suspended_at: '2026-11-02T00:00:00Z', suspended_by: 'system' })
     expect(isSuspended(system)).toBe(true)
     expect(suspensionNote(system)).toMatch(/50 failed deliveries in a row/)
-    expect(suspensionNote(hook({ suspended_at: '2026-11-02T00:00:00Z', suspended_by: 'a-user-id' }))).toMatch(/by Treato support/)
+    expect(suspensionNote(hook({ suspended_at: '2026-11-02T00:00:00Z', suspended_by: 'a-user-id' }))).toMatch(/by a platform administrator/)
   })
 })
 

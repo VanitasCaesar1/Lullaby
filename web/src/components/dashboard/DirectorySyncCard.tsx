@@ -94,7 +94,7 @@ export default function DirectorySyncCard({ orgId, orgName, canManage }: { orgId
   return (
     <SoftSection
       title="Directory sync"
-      footnote="Connect Entra ID or Okta so your people and groups arrive on their own. Treato never changes an owner's access from the directory; everyone else, administrators included, follows it."
+      footnote="Connect Entra ID or Okta so your people and groups arrive on their own. Lullaby never changes an owner's access from the directory; everyone else, administrators included, follows it."
     >
       <Tray>
         <SoftCard className="flex flex-col gap-3">

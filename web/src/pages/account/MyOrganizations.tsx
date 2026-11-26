@@ -86,7 +86,7 @@ export function MyOrganizations() {
   const leave = async (row: Membership) => {
     if (!await confirm({
       title: `Leave ${row.org.name}?`,
-      description: 'You lose the roles you hold there. Your Treato ID stays. An owner or admin can invite you again.',
+      description: 'You lose the roles you hold there. Your account stays. An owner or admin can invite you again.',
       confirmLabel: 'Leave',
       destructive: true,
     })) return

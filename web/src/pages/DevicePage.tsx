@@ -147,7 +147,7 @@ export function DevicePage() {
             <IconBadge><Smartphone /></IconBadge>
           )}
           <StepHeader title={`Sign in to ${deviceStatus.client_name}`} className="mb-6">
-            {deviceStatus.client_description || 'This app wants to access your Treato ID account'}
+            {deviceStatus.client_description || 'This app wants to access your account'}
           </StepHeader>
 
           <ScopeList scopes={deviceStatus.scopes} describe={scopeDescriptions} />

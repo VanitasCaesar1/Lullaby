@@ -7,7 +7,7 @@
 /**
  * How the caller changes the SP key, as the server decided it (`sp_key.change_as`): `owner` holds an owner seat (the
  * primary owner or a co-owner) and pays with an anchored passkey or authenticator proof; `platform_admin` acts by
- * Treato's power and pays with a console proof. `null`: may not change the key.
+ * the platform's power and pays with a console proof. `null`: may not change the key.
  */
 export type SpKeyActor = 'owner' | 'platform_admin'
 
@@ -55,7 +55,7 @@ export const UNAVAILABLE_TEXT =
   'This server cannot hold a signing key (it has no master key), so signed requests and encrypted assertions are not available. '
   + 'The connection works as before.'
 export const ENCRYPTION_NOTE =
-  'Encrypted assertions: Treato ID decrypts AES-128 (CBC or GCM) with RSA-OAEP (SHA-1) only. '
+  'Encrypted assertions: Lullaby decrypts AES-128 (CBC or GCM) with RSA-OAEP (SHA-1) only. '
   + 'In your identity provider sign the SAML response, and if you encrypt, choose AES-128.'
 
 /** The reason shown beside the "Sign requests" switch. */
@@ -77,23 +77,23 @@ export function encryptionRefusalText(algorithm: string | null | undefined): str
   switch (algorithm) {
     case 'aes256-cbc':
     case 'aes256-gcm':
-      return 'Your IdP encrypts with AES-256; Treato ID decrypts AES-128 only. Change the IdP\'s encryption algorithm or turn encryption off.'
+      return 'Your IdP encrypts with AES-256; Lullaby decrypts AES-128 only. Change the IdP\'s encryption algorithm or turn encryption off.'
     case 'aes192-cbc':
     case 'aes192-gcm':
-      return 'Your IdP encrypts with AES-192; Treato ID decrypts AES-128 only. Change the IdP\'s encryption algorithm or turn encryption off.'
+      return 'Your IdP encrypts with AES-192; Lullaby decrypts AES-128 only. Change the IdP\'s encryption algorithm or turn encryption off.'
     case 'tripledes-cbc':
-      return 'Your IdP encrypts with Triple DES; Treato ID decrypts AES-128 only. Change the IdP\'s encryption algorithm or turn encryption off.'
+      return 'Your IdP encrypts with Triple DES; Lullaby decrypts AES-128 only. Change the IdP\'s encryption algorithm or turn encryption off.'
     case 'rsa-1_5':
-      return `Your IdP wraps the key with RSA 1.5, which Treato ID refuses. ${RSA_OAEP_HINT}`
+      return `Your IdP wraps the key with RSA 1.5, which Lullaby refuses. ${RSA_OAEP_HINT}`
     case 'rsa-oaep-xmlenc11':
-      return `Your IdP uses the XML Encryption 1.1 form of RSA-OAEP, which Treato ID does not support. ${RSA_OAEP_HINT}`
+      return `Your IdP uses the XML Encryption 1.1 form of RSA-OAEP, which Lullaby does not support. ${RSA_OAEP_HINT}`
     case 'oaep-digest-not-sha1':
     case 'oaep-mgf-not-mgf1sha1':
-      return 'Your IdP uses RSA-OAEP with a SHA-256 digest; Treato ID supports RSA-OAEP with SHA-1 only. Change it in your identity provider or turn encryption off.'
+      return 'Your IdP uses RSA-OAEP with a SHA-256 digest; Lullaby supports RSA-OAEP with SHA-1 only. Change it in your identity provider or turn encryption off.'
     case 'malformed-cipher-value':
       return 'The encrypted assertion is incomplete or malformed. Check the encryption settings of your identity provider.'
     default:
-      return 'Your IdP encrypts in a way Treato ID does not support. Use AES-128 with RSA-OAEP, or turn encryption off.'
+      return 'Your IdP encrypts in a way Lullaby does not support. Use AES-128 with RSA-OAEP, or turn encryption off.'
   }
 }
 
@@ -103,7 +103,7 @@ export function testReasonText(reason: string | null | undefined, algorithm?: st
     case 'assertion_encryption_unsupported':
       return encryptionRefusalText(algorithm)
     case 'assertion_decrypt_failed':
-      return 'Treato ID could not decrypt the assertion. Check that your identity provider encrypts to the certificate in this connection\'s metadata, and import the metadata again if it changed.'
+      return 'Lullaby could not decrypt the assertion. Check that your identity provider encrypts to the certificate in this connection\'s metadata, and import the metadata again if it changed.'
     default:
       return null
   }
@@ -111,7 +111,7 @@ export function testReasonText(reason: string | null | undefined, algorithm?: st
 
 /** The file name for the downloaded SP metadata. */
 export function metadataFileName(slug: string): string {
-  return `treato-id-${slug.replace(/[^a-z0-9-]/gi, '-').toLowerCase()}-saml-metadata.xml`
+  return `lullaby-${slug.replace(/[^a-z0-9-]/gi, '-').toLowerCase()}-saml-metadata.xml`
 }
 
 /** The single-logout part of the SAML tab. */
@@ -119,7 +119,7 @@ export type SloState = 'needs_key' | 'idp_url_missing' | 'ready'
 
 /**
  * What to say about single logout. Without an SP key there is no logout endpoint to give the IdP. With one, the IdP's
- * logout URL decides whether Treato ID can also answer the IdP: a verified logout request ends the sessions either way.
+ * logout URL decides whether Lullaby can also answer the IdP: a verified logout request ends the sessions either way.
  */
 export function sloState(panel: SpKeyPanel, idpSloUrl: string | null | undefined): SloState {
   if (panel !== 'ready') return 'needs_key'
@@ -128,15 +128,15 @@ export function sloState(panel: SpKeyPanel, idpSloUrl: string | null | undefined
 
 export const SLO_NEEDS_KEY_TEXT = 'Single logout needs the service-provider key. Prepare the connection first.'
 export const SLO_IDP_URL_MISSING_TEXT =
-  'Treato ID ends sessions on a signed logout request but cannot answer your identity provider, because its logout URL is not set. Add it to the IdP metadata or to the manual settings.'
+  'Lullaby ends sessions on a signed logout request but cannot answer your identity provider, because its logout URL is not set. Add it to the IdP metadata or to the manual settings.'
 export const SLO_READY_TEXT =
-  'Give your identity provider the single logout URL. When it signs a logout request, every Treato session of that person for this organization ends. Access tokens already issued last until they expire.'
+  'Give your identity provider the single logout URL. When it signs a logout request, every session of that person for this organization ends. Access tokens already issued last until they expire.'
 
 /** The steps an owner takes on the SP key (the dialog's four). */
 export type SpKeyAction = 'rotate' | 'promote' | 'cancel' | 'revoke'
 
 /**
- * The dialog words for each step. "SP key" is Treato ID's own key for this connection; "IdP key" is the key your identity
+ * The dialog words for each step. "SP key" is Lullaby's own key for this connection; "IdP key" is the key your identity
  * provider signs with, whose change is a different thing. The words keep them apart.
  */
 export function spKeyDialog(action: SpKeyAction): { title: string; confirm: string; body: string; danger: boolean } {
@@ -146,7 +146,7 @@ export function spKeyDialog(action: SpKeyAction): { title: string; confirm: stri
         title: 'Publish a new SP key?',
         confirm: 'Publish new key',
         danger: false,
-        body: 'Treato ID makes a second SP key and lists its certificate in the metadata beside the current one. Nothing changes for sign-ins yet. Give your identity provider the new certificate, then promote the new key.',
+        body: 'Lullaby makes a second SP key and lists its certificate in the metadata beside the current one. Nothing changes for sign-ins yet. Give your identity provider the new certificate, then promote the new key.',
       }
     case 'promote':
       return {

@@ -45,7 +45,7 @@ export function policyChangeText(field: PolicyField, value: boolean): { title: s
           }
         : {
             title: 'Stop requiring single sign-on?',
-            body: 'Members can sign in with their Treato ID methods again.',
+            body: 'Members can sign in with their usual methods again.',
             confirm: 'Stop requiring',
           }
     case 'allow_password_login':
@@ -93,7 +93,7 @@ export function policyCodeText(code: string, strandedOwners = 0): string {
     case 'no_live_link':
       return 'Sign in once through your identity provider before requiring it.'
     case 'platform_staff_on_domain':
-      return 'A Treato staff account has an address on an enforced domain and would have to sign in through your identity provider.'
+      return "A platform administrator's account has an address on an enforced domain and would have to sign in through your identity provider."
     case 'idp_mfa_unproven':
       return 'Nothing shows your identity provider asks for a second factor. Run a test sign-in that uses one first.'
     case 'domain_not_approved':

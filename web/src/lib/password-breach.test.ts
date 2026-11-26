@@ -22,7 +22,7 @@ describe('a breached password: the page says it can show the change step', () =>
   })
   it('sends it on the phone password sign-in too', async () => {
     const calls = stubFetch({ requires_mfa: true, mfa_token: 't' })
-    await loginWithPassword('+919876543210', 'pw', false)
+    await loginWithPassword('+14155550123', 'pw', false)
     expect(calls[0].url).toBe('/login/phone')
     expect(calls[0].body.supports).toEqual(['password_change'])
   })

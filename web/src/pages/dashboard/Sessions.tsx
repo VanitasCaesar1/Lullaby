@@ -86,7 +86,7 @@ export default function Sessions() {
         onConfirm={revokeAll}
         onCancel={() => setConfirmAll(false)}
       >
-        <p>Every device except this one is signed out of Treato ID. You stay signed in here.</p>
+        <p>Every device except this one is signed out. You stay signed in here.</p>
       </ConfirmDialog>
     </SoftPage>
   )

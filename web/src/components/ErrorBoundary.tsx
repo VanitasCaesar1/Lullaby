@@ -17,7 +17,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('Treato ID: a page failed to render', error, info.componentStack)
+    console.error('A page failed to render', error, info.componentStack)
   }
 
   render() {

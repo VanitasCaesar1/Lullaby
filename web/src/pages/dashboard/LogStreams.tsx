@@ -28,7 +28,7 @@ const KINDS: { id: StreamKind; label: string }[] = [
 
 /**
  * Log streams (Wave 4, E4): the audit log sent to Datadog, Splunk or an HTTPS endpoint as it is written. Every change
- * needs the Owner role and a step-up proof, because the log names people and leaves Treato ID. A secret is typed once
+ * needs the Owner role and a step-up proof, because the log names people and leaves Lullaby. A secret is typed once
  * and never shown again; an HTTPS stream's signing key is made by the server and shown once, after saving. The rules
  * (what the form accepts and sends, what a row says) are in `lib/logStreams.ts`.
  */
@@ -261,7 +261,7 @@ export default function LogStreams() {
       </Dialog>
 
       <ConfirmDialog isOpen={!!toTest} title="Send a test event" confirmLabel="Send" stepUp={CHANGE_PURPOSE} danger={false} pending={busy} error={confirmError} onConfirm={test} onCancel={() => setToTest(null)}>
-        <p>Send one marked test event to <span className="font-medium text-[var(--soft-ink)]">{toTest?.name}</span>? It leaves Treato ID, so it needs your confirmation. It is not written to the audit log and does not move the stream.</p>
+        <p>Send one marked test event to <span className="font-medium text-[var(--soft-ink)]">{toTest?.name}</span>? It leaves Lullaby, so it needs your confirmation. It is not written to the audit log and does not move the stream.</p>
       </ConfirmDialog>
 
       <ConfirmDialog

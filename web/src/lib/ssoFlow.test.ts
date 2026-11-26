@@ -20,14 +20,14 @@ function memoryStore(): FlowStore & { raw: Map<string, string> } {
 }
 
 const APP: OAuthParams = {
-  clientId: 'clinic-web',
-  redirectUri: 'https://clinic.example.test/auth/callback',
+  clientId: 'acme-web',
+  redirectUri: 'https://app.example.test/auth/callback',
   state: 'st&te=1 2',
   codeChallenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
   codeChallengeMethod: 'S256',
   scope: 'openid profile email',
   responseType: 'code',
-  loginHint: 'asha.rao@hospital.example',
+  loginHint: 'asha.rao@corp.example',
   prompt: 'login',
   nonce: 'n-0S6_WzA2Mj',
 }
@@ -67,7 +67,7 @@ describe('OAuth parameters survive the hop through the IdP', () => {
     expect(store.raw.size).toBe(0)
 
     for (const junk of ['not json', '{}', JSON.stringify({ at: 1_000, flowId: 'short', oauth: null })]) {
-      store.setItem('treato_sso_flow', junk)
+      store.setItem('lullaby_sso_flow', junk)
       expect(readSsoFlow(store, 1_001), junk).toBeNull()
     }
   })
@@ -81,12 +81,12 @@ describe('OAuth parameters survive the hop through the IdP', () => {
 
 describe('ssoLoginUrl', () => {
   it('carries the flow id and nothing the server would ignore', () => {
-    const err = sso403({ org_slug: 'acme-hospital', sso_url: '/sso/acme-hospital/login' })
+    const err = sso403({ org_slug: 'acme-corp', sso_url: '/sso/acme-corp/login' })
     const flowId = newFlowId()
-    expect(ssoLoginUrl(err, flowId)).toBe(`/sso/acme-hospital/login?flow_id=${flowId}`)
+    expect(ssoLoginUrl(err, flowId)).toBe(`/sso/acme-corp/login?flow_id=${flowId}`)
     const url = new URL(ssoLoginUrl(err, flowId) ?? '', 'https://id.example')
     expect([...url.searchParams.keys()]).toEqual(['flow_id'])
-    expect(ssoLoginUrl(err)).toBe('/sso/acme-hospital/login')
+    expect(ssoLoginUrl(err)).toBe('/sso/acme-corp/login')
   })
 
   it('is built from the slug alone and is not an SSO redirect for any other error', () => {

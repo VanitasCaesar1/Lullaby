@@ -1,18 +1,18 @@
 /* eslint-disable no-console */
-// Screenshot harness for Treato ID screens. WebKit headless (never Chrome), the Vite dev server on a free port,
+// Screenshot harness for Lullaby screens. WebKit headless (never Chrome), the Vite dev server on a free port,
 // and every API call answered from scripts/mocks (page.route). There is no backend: never start one.
 //
 //   node scripts/shots.mjs --name <you> [options] <route> [<route> ...]
 //
 //   node scripts/shots.mjs --name auth-foundation /dashboard /account/profile@admin /universal-login
 //
-// A route may end in @admin, @support, @read_only, @patient or @anon to choose who is signed in. Default: /dashboard* is admin,
-// /account/* is patient, everything else is signed out. The app keeps no token: it signs in with the HttpOnly session
+// A route may end in @admin, @support, @read_only, @member or @anon to choose who is signed in. Default: /dashboard* is admin,
+// /account/* is member, everything else is signed out. The app keeps no token: it signs in with the HttpOnly session
 // cookie, which mocks/session.mjs fakes per browser context (the context starts signed in as the role, and POST
 // /web/session signs it in). The mock API answers /profile from that. The run fails a page that leaves a token in
 // localStorage or sends an Authorization header.
 //
-// Options: --name <n>        output folder /tmp/<n>-shots/ (default: treato-auth)
+// Options: --name <n>        output folder /tmp/<n>-shots/ (default: lullaby)
 //          --widths 1280,768 --schemes light,dark --height 900
 //          --no-full         the viewport only (default captures the whole scrolled page)
 //          --click <text>    after the page loads, click the first element with exactly this text (repeat to click in order,
@@ -27,13 +27,13 @@ import { fileURLToPath } from 'node:url'
 import { webkit } from '@playwright/test'
 import { createServer } from 'vite'
 import { answer } from './mocks/index.mjs'
-import { ADMIN_TOKEN, PATIENT_TOKEN, READ_ONLY_TOKEN, SUPPORT_TOKEN } from './mocks/fixtures.mjs'
+import { ADMIN_TOKEN, MEMBER_TOKEN, READ_ONLY_TOKEN, SUPPORT_TOKEN } from './mocks/fixtures.mjs'
 import { createSession } from './mocks/session.mjs'
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 function parseArgs(argv) {
-  const opts = { name: 'treato-auth', widths: [1280, 768], schemes: ['light', 'dark'], height: 900, full: true, out: '', click: [], routes: [] }
+  const opts = { name: 'lullaby', widths: [1280, 768], schemes: ['light', 'dark'], height: 900, full: true, out: '', click: [], routes: [] }
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]
     if (a === '--name') opts.name = argv[++i]
@@ -52,10 +52,10 @@ function parseArgs(argv) {
 }
 
 function parseRoute(spec) {
-  const m = spec.match(/^(.*?)(?:@(admin|patient|anon|support|read_only))?$/)
+  const m = spec.match(/^(.*?)(?:@(admin|member|anon|support|read_only))?$/)
   const url = m[1]
   const pathname = url.split(/[?#]/)[0]
-  const role = m[2] ?? (pathname.startsWith('/dashboard') ? 'admin' : pathname.startsWith('/account/') ? 'patient' : 'anon')
+  const role = m[2] ?? (pathname.startsWith('/dashboard') ? 'admin' : pathname.startsWith('/account/') ? 'member' : 'anon')
   const slug = (pathname.replace(/^\/|\/$/g, '').replace(/\//g, '-') || 'root') + (url.includes('?') ? '-q' : '')
   return { url, pathname, role, slug }
 }
@@ -73,7 +73,7 @@ function freePort() {
 
 const opts = parseArgs(process.argv.slice(2))
 const routes = opts.routes.map(parseRoute)
-const tokens = { admin: ADMIN_TOKEN, patient: PATIENT_TOKEN, support: SUPPORT_TOKEN, read_only: READ_ONLY_TOKEN }
+const tokens = { admin: ADMIN_TOKEN, member: MEMBER_TOKEN, support: SUPPORT_TOKEN, read_only: READ_ONLY_TOKEN }
 
 let server
 let browser
@@ -113,7 +113,7 @@ try {
           viewport: { width, height: opts.height },
           colorScheme: scheme,
           deviceScaleFactor: 1,
-          locale: 'en-IN',
+          locale: 'en-US',
         })
         const session = createSession(tokens[role] ?? '')
         await context.route('**/*', async (route) => {

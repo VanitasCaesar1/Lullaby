@@ -70,7 +70,7 @@ function SecurityTab({ orgId, isAdmin }: { orgId: string; isAdmin: boolean }) {
         title="Second factor"
         footnote={
           !isAdmin
-            ? 'This setting is changed by a Treato administrator. Ask them if your organization needs it.'
+            ? 'This setting is changed by a platform administrator. Ask them if your organization needs it.'
             : required === null
               ? 'The current setting could not be loaded. Choose one to apply it.'
               : undefined
@@ -201,7 +201,7 @@ export function OrganizationSettings({ orgId }: { orgId: string }) {
       />
 
       {org.status === 'archived' && (
-        <Notice tone="warning">This organization is archived. Its members have lost access and its records are kept. A Treato administrator can restore it.</Notice>
+        <Notice tone="warning">This organization is archived. Its members have lost access and its records are kept. A platform administrator can restore it.</Notice>
       )}
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as TabId)} className="flex-col gap-5">

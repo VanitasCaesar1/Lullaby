@@ -82,7 +82,7 @@ export function OrgInvitationsTab({ orgId, scopes }: { orgId: string; scopes: Ac
 
     const value = identifier.trim()
     if (!value) { setError(mode === 'email' ? 'Enter an email address' : 'Enter a phone number'); return }
-    if (mode === 'phone' && !/^\+[\d\s()-]{8,20}$/.test(value)) { setError('Enter the phone number with country code, e.g. +919876543210'); return }
+    if (mode === 'phone' && !/^\+[\d\s()-]{8,20}$/.test(value)) { setError('Enter the phone number with country code, e.g. +14155550123'); return }
     setSending(true)
     try {
       const inv = await orgsApi.invite(orgId, { identifier: value, kind: mode, roles, expires_in_hours: expires })
@@ -147,7 +147,7 @@ export function OrgInvitationsTab({ orgId, scopes }: { orgId: string; scopes: Ac
                   <Textarea
                     id="invite-bulk"
                     rows={5}
-                    placeholder={'doctor@example.com\nfrontdesk@example.com\n+919876543210'}
+                    placeholder={'alex@example.com\nsam@example.com\n+14155550123'}
                     value={bulkText}
                     onChange={(e) => setBulkText(e.target.value)}
                   />
@@ -158,7 +158,7 @@ export function OrgInvitationsTab({ orgId, scopes }: { orgId: string; scopes: Ac
                     id="invite-identifier"
                     aria-label={idLabel}
                     type={mode === 'email' ? 'email' : 'tel'}
-                    placeholder={mode === 'email' ? 'name@example.com' : '+919876543210'}
+                    placeholder={mode === 'email' ? 'name@example.com' : '+14155550123'}
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
                   />

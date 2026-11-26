@@ -13,7 +13,7 @@ const badgeVariants = cva(
           "bg-secondary text-[var(--text-secondary)] [a]:hover:bg-secondary/80",
         destructive:
           "bg-[var(--c-error-surface)] text-[var(--c-error)] focus-visible:ring-destructive/20 [a]:hover:bg-[color-mix(in_srgb,var(--c-error-surface),var(--c-error)_14%)]",
-        // The website's soft state pairs (tokens.css c-*): meaning, never decoration.
+        // The soft state pairs (tokens.css c-*): meaning, never decoration.
         success: "bg-[var(--c-positive-surface)] text-[var(--c-positive)]",
         warning: "bg-[var(--c-warning-surface)] text-[var(--c-warning)]",
         info: "bg-[var(--c-data-surface)] text-[var(--c-data)]",

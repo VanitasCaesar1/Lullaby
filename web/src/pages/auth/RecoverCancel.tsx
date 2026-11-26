@@ -47,7 +47,7 @@ export function RecoverCancel({ token }: { token: string }) {
   return (
     <SignInFrame>
       <StepHeader title="Was this not you?">
-        Someone asked to recover your Treato account, or recovered it. Cancel it and nothing about your sign-in methods
+        Someone asked to recover your account, or recovered it. Cancel it and nothing about your sign-in methods
         changes.
       </StepHeader>
       <FormError error={error} />

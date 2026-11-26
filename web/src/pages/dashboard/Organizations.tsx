@@ -231,7 +231,6 @@ export default function Organizations() {
     <SoftPage className="soft-skin">
       <SoftPageHeader
         title="Organizations"
-        subtitle="Every clinic, hospital network and lab on Treato ID"
         actions={canManage ? <Button onClick={() => { setCreateError(''); setShowCreate(true) }}><Plus /> New organization</Button> : undefined}
       />
 
@@ -248,7 +247,7 @@ export default function Organizations() {
       {loading && orgs.length === 0 ? <ListSkeleton rows={8} label="Loading organizations" /> :
         orgs.length === 0 ? (listError ? null : (
           <SoftEmpty title={hasFilters ? 'No organizations match' : 'No organizations yet'}>
-            {hasFilters ? 'Try a different name, slug, kind or status.' : 'Create one to group clinics, members and single sign-on.'}
+            {hasFilters ? 'Try a different name, slug, kind or status.' : 'Create one to group members and single sign-on.'}
           </SoftEmpty>
         )) : (
           <div className="flex flex-col gap-3">
@@ -490,7 +489,7 @@ export default function Organizations() {
         onConfirm={removeSso}
         onCancel={() => setRemovingSso(false)}
       >
-        <p>Sign-in through the organization's identity provider stops. Members sign in with their Treato ID methods instead. The domains stay.</p>
+        <p>Sign-in through the organization's identity provider stops. Members sign in with their usual methods instead. The domains stay.</p>
       </ConfirmDialog>
 
       <ConfirmDialog

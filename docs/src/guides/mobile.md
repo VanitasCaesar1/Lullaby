@@ -1,6 +1,6 @@
 # Mobile App Integration
 
-Integrate Lullabyentication into iOS and Android apps.
+Sign people in to iOS and Android apps with Lullaby.
 
 ## Overview
 

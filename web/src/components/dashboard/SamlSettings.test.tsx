@@ -30,7 +30,7 @@ vi.mock('@/components/dashboard/StepUpFields', () => ({
 import SamlSettings from './SamlSettings'
 import type { SpKeyActor } from '@/lib/samlSp'
 
-const org = { id: 'o1', name: 'Apollo', slug: 'apollo' } as unknown as Organization
+const org = { id: 'o1', name: 'Acme', slug: 'acme' } as unknown as Organization
 
 const ready = {
   status: 'ready' as const,
@@ -40,9 +40,9 @@ const ready = {
 
 function config(extra: Partial<SsoConfig> = {}): SsoConfig {
   return {
-    type: 'saml', enabled: true, entity_id: 'https://id.example/sso/saml/apollo/metadata',
-    acs_url: 'https://id.example/sso/saml/apollo/acs', metadata_url: 'https://id.example/sso/saml/apollo/metadata',
-    slo_url: 'https://id.example/sso/saml/apollo/slo', sp_key: ready, idp_slo_url: 'https://idp.example/slo', ...extra,
+    type: 'saml', enabled: true, entity_id: 'https://id.example/sso/saml/acme/metadata',
+    acs_url: 'https://id.example/sso/saml/acme/acs', metadata_url: 'https://id.example/sso/saml/acme/metadata',
+    slo_url: 'https://id.example/sso/saml/acme/slo', sp_key: ready, idp_slo_url: 'https://idp.example/slo', ...extra,
   }
 }
 
@@ -59,9 +59,9 @@ describe('the SP key on the SAML tab', () => {
     const panel = screen.getByTestId('sp-key-ready')
     expect(panel.textContent).toContain(Array(32).fill('AB').join(':'))
     const link = screen.getByRole('link', { name: /Download metadata/ }) as HTMLAnchorElement
-    expect(link.getAttribute('download')).toBe('treato-id-apollo-saml-metadata.xml')
-    expect(link.getAttribute('href')).toBe('https://id.example/sso/saml/apollo/metadata')
-    expect(document.body.textContent).toContain('https://id.example/sso/saml/apollo/slo')
+    expect(link.getAttribute('download')).toBe('lullaby-acme-saml-metadata.xml')
+    expect(link.getAttribute('href')).toBe('https://id.example/sso/saml/acme/metadata')
+    expect(document.body.textContent).toContain('https://id.example/sso/saml/acme/slo')
     expect(screen.getByTestId('slo-state').textContent).toContain('Give your identity provider the single logout URL')
   })
 

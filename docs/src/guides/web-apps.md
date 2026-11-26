@@ -1,6 +1,6 @@
 # Web Application Integration
 
-Integrate Lullabyentication into your web application.
+Sign people in to your web application with Lullaby.
 
 ## Overview
 

@@ -28,10 +28,10 @@ describe('the gated start requests carry the token and the client id', () => {
   })
   it('password reset by phone sends captcha_token', async () => {
     const calls = stubFetch({ request_id: 'r' })
-    await initiatePhoneReset('+919876543210', 'tok')
+    await initiatePhoneReset('+14155550123', 'tok')
     expect(calls[0].url).toBe('/reset-password/initiate')
     expect(calls[0].body.captcha_token).toBe('tok')
-    expect(calls[0].body.phone).toBe('+919876543210')
+    expect(calls[0].body.phone).toBe('+14155550123')
   })
   it('recovery send sends captcha_token, and initiate sends it when asked', async () => {
     const calls = stubFetch({ attempt_id: 'a' })

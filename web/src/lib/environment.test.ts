@@ -8,19 +8,19 @@ describe('environment badge', () => {
   })
 
   it('prefixes the title on development only', () => {
-    expect(documentTitle({ name: 'development' })).toBe('[DEV] Treato ID')
-    expect(documentTitle({ name: 'production' })).toBe('Treato ID')
-    expect(documentTitle(null)).toBe('Treato ID')
+    expect(documentTitle({ name: 'development' })).toBe('[DEV] Lullaby')
+    expect(documentTitle({ name: 'production' })).toBe('Lullaby')
+    expect(documentTitle(null)).toBe('Lullaby')
     expect(documentTitle({ name: 'development' }, 'Users')).toBe('[DEV] Users')
   })
 
   it('links to the peer console, adding /dashboard to a bare origin, https only', () => {
-    expect(peerConsoleHref({ name: 'production', url: 'https://auth.treatoapp.com' })).toBe('https://auth.treatoapp.com/dashboard')
-    expect(peerConsoleHref({ name: 'production', url: 'https://auth.treatoapp.com/' })).toBe('https://auth.treatoapp.com/dashboard')
-    expect(peerConsoleHref({ name: 'development', url: 'https://devauth.treatoapp.com/dashboard/users' })).toBe(
-      'https://devauth.treatoapp.com/dashboard/users',
+    expect(peerConsoleHref({ name: 'production', url: 'https://id.example.com' })).toBe('https://id.example.com/dashboard')
+    expect(peerConsoleHref({ name: 'production', url: 'https://id.example.com/' })).toBe('https://id.example.com/dashboard')
+    expect(peerConsoleHref({ name: 'development', url: 'https://id-dev.example.com/dashboard/users' })).toBe(
+      'https://id-dev.example.com/dashboard/users',
     )
-    expect(peerConsoleHref({ name: 'production', url: 'http://auth.treatoapp.com' })).toBeNull()
+    expect(peerConsoleHref({ name: 'production', url: 'http://id.example.com' })).toBeNull()
     expect(peerConsoleHref({ name: 'production', url: 'javascript:alert(1)' })).toBeNull()
     expect(peerConsoleHref(null)).toBeNull()
     expect(peerLabel({ name: 'production', url: 'https://x' })).toBe('Open production')

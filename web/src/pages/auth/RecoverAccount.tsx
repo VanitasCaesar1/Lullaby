@@ -165,7 +165,7 @@ export function RecoverAccount() {
               <Input
                 id="recover-identifier"
                 name="identifier"
-                placeholder="Phone (+91…) or email"
+                placeholder="Email or phone with country code"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
                 autoComplete="username"

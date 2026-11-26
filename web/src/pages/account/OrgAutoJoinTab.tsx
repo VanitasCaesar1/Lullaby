@@ -37,7 +37,7 @@ export function OrgAutoJoinTab({ orgId, scopes }: { orgId: string; scopes: Accou
     e.preventDefault()
     const d = draft.trim().replace(/^@/, '').toLowerCase()
     if (!d) return
-    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)) { setError('Enter a domain such as hospital.example'); return }
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)) { setError('Enter a domain such as example.com'); return }
     if (!domains.includes(d)) setDomains([...domains, d])
     setDraft(''); setError('')
   }
@@ -86,7 +86,7 @@ export function OrgAutoJoinTab({ orgId, scopes }: { orgId: string; scopes: Accou
 
             <form onSubmit={add} className="flex items-end gap-2">
               <SoftField label="Email domain" htmlFor="autojoin-domain" className="flex-1">
-                <Input id="autojoin-domain" aria-label="Email domain" placeholder="hospital.example" value={draft} onChange={(e) => setDraft(e.target.value)} />
+                <Input id="autojoin-domain" aria-label="Email domain" placeholder="example.com" value={draft} onChange={(e) => setDraft(e.target.value)} />
               </SoftField>
               <Button type="submit" variant="outline"><Plus /> Add</Button>
             </form>

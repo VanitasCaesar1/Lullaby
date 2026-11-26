@@ -1,5 +1,5 @@
 /**
- * Imperative toast bridge over sonner (rendered by <ToastHost>), copied from treato-clinic src/lib/toast.ts.
+ * Imperative toast bridge over sonner (rendered by <ToastHost>), after the sonner docs.
  * Call shape: toast.success('Saved'), toast.error('Could not save'), toast(msg, { action: { label, onClick } }).
  * Replaces HeroUI's toast; both providers are mounted until the last page has moved.
  */

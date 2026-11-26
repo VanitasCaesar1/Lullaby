@@ -117,9 +117,9 @@ export function migrateLegacyTokens(): Promise<void> {
 // ── Session end (session gone, account suspended) ────────────────────────────
 
 export type SignedOutReason = 'expired' | 'suspended'
-export const SIGNED_OUT_EVENT = 'treato:signed-out'
+export const SIGNED_OUT_EVENT = 'lullaby:signed-out'
 /** An admin route said `admin_mfa_required`: the administrator has no second factor and must set one up. */
-export const ADMIN_MFA_EVENT = 'treato:admin-mfa-required'
+export const ADMIN_MFA_EVENT = 'lullaby:admin-mfa-required'
 
 /**
  * Why the console wants a new sign-in (the detail of `SIGN_IN_AGAIN_EVENT`):
@@ -128,7 +128,7 @@ export const ADMIN_MFA_EVENT = 'treato:admin-mfa-required'
  * - `console_session`: `401 console_session_required`, the console was called without a hosted sign-in session.
  */
 export type SignInAgainReason = 'second_factor' | 'console_session'
-export const SIGN_IN_AGAIN_EVENT = 'treato:sign-in-again'
+export const SIGN_IN_AGAIN_EVENT = 'lullaby:sign-in-again'
 
 function askToSignInAgain(reason: SignInAgainReason) {
   try {
@@ -687,6 +687,8 @@ export const deletionApi = {
     ),
   verifyCode: (challengeId: string, code: string) =>
     post<DeletionProof>(`/v1/security/deletion-otp/${enc(challengeId)}/verify`, { code }),
+  /** DELETE /account: spends the proof and erases the account now. */
+  deleteAccount: (proofToken: string) => del<{ erasure_job_id: string }>('/account', { proof_token: proofToken }),
 }
 
 // ── Security ──────────────────────────────────────────────────────────────────
@@ -1178,7 +1180,7 @@ export interface SsoConfig {
   acs_url?: string
   /** SAML: where the IdP sends single-logout requests. */
   slo_url?: string
-  /** SAML: where Treato ID sends logout responses (the IdP's), when it is set. */
+  /** SAML: where Lullaby sends logout responses (the IdP's), when it is set. */
   idp_slo_url?: string | null
   idp_entity_id?: string
   idp_sso_url?: string

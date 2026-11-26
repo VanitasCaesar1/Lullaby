@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Fingerprint, Mail, Smartphone } from 'lucide-react'
 import { SignInFrame } from '@/components/auth/SignInFrame'
+import { useProductName } from '@/lib/product'
 import { StatusCard, StatusLink } from '@/components/StatusCard'
 import { Button } from '@/components/shadcn/button'
 import { TextAction } from '@/components/soft/soft-kit'
@@ -15,7 +16,7 @@ import { parsePublicKeyOptions, serializeAssertionForServer } from '@/lib/webaut
 
 /**
  * `/sign-in/sso-confirm#p=<secret>`: the first-link proof (enterprise SSO design §A.11). The organization's sign-in
- * matched an existing Treato account by address, and the person proves the account is theirs, once, before the two
+ * matched an existing account by address, and the person proves the account is theirs, once, before the two
  * are linked. The menu is the same for everyone (a passkey, the authenticator app, an emailed code): the server
  * answers the same whatever the account has, so this page never says what it has. A password, a backup code and
  * a code sent to a phone are not offered because the server does not accept them.
@@ -35,6 +36,7 @@ function proofErrorCode(err: unknown): string | null {
 }
 
 export function SsoConfirm() {
+  const productName = useProductName()
   const navigate = useNavigate()
   // The secret is read once and kept in memory: out of the address bar and the history entry at once.
   const [secret] = useState(() => {
@@ -149,7 +151,7 @@ export function SsoConfirm() {
     return (
       <SignInFrame>
         <StepHeader title="Confirm it's you">
-          Your organization&apos;s sign-in matched a Treato account that uses your address. Prove the account is yours,
+          Your organization&apos;s sign-in matched an account that uses your address. Prove the account is yours,
           and the two are linked.
         </StepHeader>
         <div className="flex flex-col gap-3">
@@ -166,7 +168,7 @@ export function SsoConfirm() {
         </div>
         <OtherWays>
           <p className="m-0 text-[13px] leading-5 text-[var(--soft-muted)]">
-            Cannot use any of these? Sign in to Treato the way you did before, add a passkey or an authenticator app
+            Cannot use any of these? Sign in the way you did before, add a passkey or an authenticator app
             under Security, then sign in with your organization again. Your IT team can help if you are stuck.
           </p>
         </OtherWays>
@@ -181,7 +183,7 @@ export function SsoConfirm() {
       <StepHeader title={email ? 'Enter the emailed code' : 'Enter your authenticator code'}>
         {email
           ? 'If this account can use an emailed code, it is on its way to your work address.'
-          : 'Open your authenticator app and type the 6-digit code for Treato.'}
+          : `Open your authenticator app and type the 6-digit code for ${productName}.`}
       </StepHeader>
       <form onSubmit={submitCode} className="flex flex-col gap-5">
         <OtpField value={code} onChange={setCode} error={error || undefined} />

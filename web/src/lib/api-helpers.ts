@@ -397,16 +397,20 @@ declare global {
 const TURNSTILE_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
 let turnstileLoad: Promise<TurnstileApi> | null = null
 
-interface PublicSignInExperience {
+export interface PublicSignInExperience {
   captcha?: { provider?: string; site_key?: string }
   sign_in?: { identifier?: string; magic_link?: boolean }[]
+  /** What the service calls itself (`[branding] product_name`). */
+  product_name?: string
+  /** Whether the directory (LDAP) sign-in is switched on. */
+  ldap_sign_in?: boolean
 }
 
 // One read of the public sign-in experience serves the captcha and the magic-link checks. A
 // failed read is not kept, so the next caller tries again.
 let publicExperience: Promise<PublicSignInExperience | null> | null = null
 
-function loadPublicSignInExperience(): Promise<PublicSignInExperience | null> {
+export function loadPublicSignInExperience(): Promise<PublicSignInExperience | null> {
   if (publicExperience) return publicExperience
   const read = fetch('/sign-in-experience')
     .then((res) => (res.ok ? (res.json() as Promise<PublicSignInExperience>) : null))
@@ -588,7 +592,7 @@ export interface SsoHandoff {
   refresh_token?: string
   token_type: string
   expires_in: number
-  /** `sp`: the person started at Treato. `idp`: they started at the organization's portal. */
+  /** `sp`: the person started here. `idp`: they started at the organization's portal. */
   initiated: 'sp' | 'idp'
   /** The `flow_id` the page sent at the start; null when the IdP started the sign-in. */
   flow_id: string | null
@@ -755,7 +759,7 @@ export function verifyMagicLink(token: string, clientId?: string): Promise<Magic
 
 // The link opens in a new tab, so the OAuth request that started the sign-in is parked in
 // localStorage for as long as the link lives (15 minutes) and picked up by the /magic page.
-const OAUTH_STATE_KEY = 'treato_magic_link_oauth'
+const OAUTH_STATE_KEY = 'lullaby_magic_link_oauth'
 const OAUTH_STATE_TTL_MS = 15 * 60 * 1000
 
 /** Park the OAuth request before sending a link, so the link can finish it. */
@@ -1503,7 +1507,7 @@ export async function fetchTenants(): Promise<{ tenants: AccountTenant[]; trunca
 
 // An invitation link opened while signed out: the token waits in sessionStorage across the
 // sign-in. The sign-in page sends the user back with `pendingInvitePath()`.
-const PENDING_INVITE_KEY = 'treato:pending_invite'
+const PENDING_INVITE_KEY = 'lullaby:pending_invite'
 
 export function rememberPendingInvite(token: string): void {
   try { sessionStorage.setItem(PENDING_INVITE_KEY, token) } catch { /* ignore */ }

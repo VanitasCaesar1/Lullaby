@@ -193,7 +193,7 @@ export function OrgWebhooksSection({ orgId, myScopes }: { orgId: string; myScope
       <Feedback success={success} error={error} />
       <SoftSection
         title="Webhooks"
-        footnote="Treato ID sends a signed HTTPS request to your endpoint when something changes in this organization: members, invitations, roles, sign-in and directory settings, and security notices for owners. A child organization's events reach its parent's webhooks, carrying the child's id."
+        footnote="Lullaby sends a signed HTTPS request to your endpoint when something changes in this organization: members, invitations, roles, sign-in and directory settings, and security notices for owners. A child organization's events reach its parent's webhooks, carrying the child's id."
       >
         {block && <Notice tone="info" className="mb-3">{block}</Notice>}
         <div className="mb-3 flex justify-end">

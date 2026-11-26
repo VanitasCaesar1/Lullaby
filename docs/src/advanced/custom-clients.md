@@ -90,6 +90,29 @@ returned by `GET /clients/:client_id`.
 | `rotate_refresh_tokens` | `true` | A new refresh token on every refresh; the spent one is remembered and a replay revokes the token family. `false` keeps one refresh token for the session's life (for a server-side app that holds its tokens in an encrypted cookie). Read at every refresh. |
 | `max_sessions_per_user` | `5` | Live sessions one person may hold for this client (1 to 100). A new sign-in past the cap ends the oldest. |
 
+### Branding on the hosted pages
+
+The hosted sign-in, consent and device pages take each client's look from the public
+`GET /clients/:client_id/branding`, which answers `name`, `logo_url`, `primary_color`,
+`background_color`, `accent_color`, `custom_css_url`, `favicon_url`, `login_message`,
+`privacy_policy_url` and `terms_url` (each `null` when unset). Without them the pages use
+Lullaby's neutral look.
+
+| Field | On the hosted pages |
+|-------|---------------------|
+| `name` | "to continue to <name>" and the consent heading |
+| `logo_url` | Above the card, instead of the product mark (https only) |
+| `primary_color` | Buttons, focus and selection, light and dark (`#rgb` or `#rrggbb`); the label on it is white or dark, whichever reads better |
+| `background_color`, `accent_color` | The page background and the tint behind the card, light mode only |
+| `login_message` | One line above the card |
+| `privacy_policy_url`, `terms_url` | The links under the card and in "By continuing, you agree to..." (shown only when set) |
+| `custom_css_url` | A stylesheet loaded on the page; it may redefine any token in `web/src/styles/tokens.css` (https only) |
+| `favicon_url` | The tab icon (https only) |
+
+A value that is not a hex colour or an https URL is ignored. The product name in titles and copy
+comes from `[branding] product_name` through `GET /sign-in-experience` (`product_name`), which also
+says whether the directory sign-in is on (`ldap_sign_in`).
+
 ## Security Recommendations
 
 1. **Use confidential clients** when possible
