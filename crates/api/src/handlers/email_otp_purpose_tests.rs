@@ -60,7 +60,7 @@ async fn post(h: &Harness, uri: &str, body: Value) -> TestResponse {
         Method::POST,
         uri,
         &body,
-        &[("x-real-ip", crate::contracts::own_ip().as_str())],
+        &[("x-real-ip", crate::test_http::own_ip().as_str())],
     )
     .await
 }
@@ -275,7 +275,7 @@ async fn post_health_challenge(h: &Harness, destination: &str) -> TestResponse {
                 "x-installation-id",
                 super::health_otp::opaque("inst_").as_str(),
             ),
-            ("x-real-ip", crate::contracts::own_ip().as_str()),
+            ("x-real-ip", crate::test_http::own_ip().as_str()),
         ],
     )
     .await

@@ -119,7 +119,7 @@ async fn create_email_challenge(
         &[
             ("idempotency-key", idempotency.as_str()),
             ("x-installation-id", opaque("inst_").as_str()),
-            ("x-real-ip", &crate::contracts::own_ip()),
+            ("x-real-ip", &crate::test_http::own_ip()),
         ],
     )
     .await

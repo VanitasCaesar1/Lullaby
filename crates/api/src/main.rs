@@ -1,7 +1,5 @@
 mod authz_sync;
 mod client_ip;
-#[cfg(test)]
-mod contracts;
 mod cookies;
 #[cfg(test)]
 mod developer_tests;
@@ -44,6 +42,8 @@ mod signing_keys_routes_tests;
 #[cfg(test)]
 mod signing_keys_tests;
 mod sso_binding;
+#[cfg(test)]
+mod test_http;
 #[cfg(test)]
 mod test_support;
 mod web_session;

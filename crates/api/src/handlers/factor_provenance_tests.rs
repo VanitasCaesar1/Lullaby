@@ -510,7 +510,7 @@ async fn a_phone_added_without_proof_is_none_and_released_by_a_code_sign_in() {
     let mut headers = HeaderMap::new();
     headers.insert(
         crate::client_ip::CLIENT_IP_HEADER,
-        crate::contracts::own_ip().parse().unwrap(),
+        crate::test_http::own_ip().parse().unwrap(),
     );
     let (signed_in, is_new) = super::otp::resolve_or_create_user(&state, &phone, &phone, &headers)
         .await
@@ -544,7 +544,7 @@ async fn phone_sign_up_is_sms_signup_and_a_legacy_phone_has_no_proof() {
     let mut headers = HeaderMap::new();
     headers.insert(
         crate::client_ip::CLIENT_IP_HEADER,
-        crate::contracts::own_ip().parse().unwrap(),
+        crate::test_http::own_ip().parse().unwrap(),
     );
 
     // `/otp/verify`.

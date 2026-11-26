@@ -14,8 +14,8 @@ use serde_json::{json, Value};
 use treato_common::UserRole;
 use uuid::Uuid;
 
-use crate::contracts::{get, get_auth, own_ip, post_json, with_clients};
 use crate::handlers::sign_in_experience::tests::{authed, ROW_LOCK};
+use crate::test_http::{get, get_auth, own_ip, post_json, with_clients};
 use crate::test_support::{
     app_for, cookie_request, request_json_with, send, test_database_url, test_state,
     test_state_with, test_state_with_redis,

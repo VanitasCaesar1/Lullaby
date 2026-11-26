@@ -1,5 +1,5 @@
-//! The Wave 4 documents (D1): the plan's status lines, the developer guide's sections and the
-//! links between them. Reads the files in `docs/`; needs no database.
+//! The developer documents: the developer guide's sections and the links between the documents.
+//! Reads the files in `docs/`; needs no database.
 
 use std::path::{Path, PathBuf};
 
@@ -29,10 +29,10 @@ fn relative_links(text: &str) -> Vec<String> {
     out
 }
 
-/// Every relative link of the three documents Wave 4 touches points at a file that exists.
+/// Every relative link of the developer documents points at a file that exists.
 #[test]
-fn wave4_docs_links_resolve() {
-    for name in ["PARITY_PLAN.md", "DEVELOPER_GUIDE.md", "USER_METADATA.md"] {
+fn developer_docs_links_resolve() {
+    for name in ["DEVELOPER_GUIDE.md", "USER_METADATA.md"] {
         let base = docs_dir().join(name);
         for link in relative_links(&read(name)) {
             let target = base.parent().unwrap().join(&link);
@@ -81,30 +81,9 @@ fn the_developer_guide_covers_the_wave4_surface() {
 }
 
 #[test]
-fn user_metadata_points_at_the_templates_and_the_plan_gives_each_item_a_status() {
+fn user_metadata_points_at_the_templates() {
     assert!(
         read("USER_METADATA.md").contains("](DEVELOPER_GUIDE.md"),
         "USER_METADATA.md does not link to the JWT templates in the developer guide"
-    );
-    let plan = read("PARITY_PLAN.md");
-    let wave4 = plan
-        .split("## Wave 4: tokens and developers")
-        .nth(1)
-        .and_then(|s| s.split("\n## ").next())
-        .expect("PARITY_PLAN.md has a Wave 4 section");
-    assert!(
-        wave4.contains("**Status"),
-        "the Wave 4 section has no status line"
-    );
-    for item in 1..=6 {
-        assert!(
-            wave4.contains(&format!("\n{item}. ")),
-            "Wave 4 item {item} is missing"
-        );
-    }
-    assert!(wave4.contains("](designs/tokens-developers-wave4.md)"));
-    assert!(
-        wave4.contains("checked live"),
-        "the Wave 4 status must say whether anything was checked live"
     );
 }

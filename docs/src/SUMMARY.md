@@ -30,7 +30,6 @@
 - [Web Applications](./guides/web-apps.md)
 - [Mobile Apps](./guides/mobile.md)
 - [Desktop Apps](./guides/desktop.md)
-- [Treato Ecosystem](./guides/treato-ecosystem.md)
 
 # Advanced
 

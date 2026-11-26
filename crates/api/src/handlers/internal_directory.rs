@@ -798,12 +798,12 @@ mod tests {
     use treato_common::UserRole;
     use uuid::Uuid;
 
-    use crate::contracts::own_ip;
     use crate::handlers::sign_in_experience::tests::user_with_token;
     use crate::middleware::{
         BACKEND_CLIENT_ID, SCOPE_DIRECTORY_WRITE, SCOPE_PLATFORM_ROLES_ADMIN,
         SCOPE_PLATFORM_ROLES_DOCTOR_CREATOR,
     };
+    use crate::test_http::own_ip;
     use crate::test_support::{app_for, send, test_database_url, test_state, TestResponse};
     use crate::AppState;
 

@@ -60,7 +60,7 @@ fn headers() -> HeaderMap {
     let mut headers = HeaderMap::new();
     headers.insert(
         crate::client_ip::CLIENT_IP_HEADER,
-        crate::contracts::own_ip().parse().unwrap(),
+        crate::test_http::own_ip().parse().unwrap(),
     );
     headers
 }
