@@ -1,5 +1,4 @@
 import { oauthToken } from '../generated/sdk.gen';
-import { AuthApiError } from '../errors';
 import { createClient, createConfig } from '../generated/client';
 import { typeErrors } from '../client';
 import type { NativeAuth } from './session';
@@ -115,19 +114,12 @@ export interface HostedResult {
   verifier: string;
   redirectUri: string;
   returnTo: ReturnTo | null;
-  /**
-   * This sign-in's `Idempotency-Key` for the code exchange, made by `begin`. example-health's token endpoint requires one
-   * and, given the same key again, returns the tokens it already minted (a lost answer is recoverable). Pass the same
-   * result to `exchange` again to retry.
-   */
-  attemptId?: string;
 }
 
 interface Transaction {
   v: 1;
   verifier: string;
   state: string;
-  attemptId?: string;
   redirectUri: string;
   issuer: string;
   expiresAt: number;
@@ -139,7 +131,7 @@ export interface HostedFlowOptions {
   /** Lullaby's origin (also the `iss` Lullaby sends back). */
   baseUrl: string;
   clientId: string;
-  /** The deep link Lullaby returns to (`examplehealth://auth/callback`, or the app's universal link). */
+  /** The deep link Lullaby returns to (`exampleapp://auth/callback`, or the app's universal link). */
   redirectUri: string;
   /** `createMemoryKeyValue()` or `createSecureKeyValue({ secureStore })`. */
   store: KeyValue;
@@ -164,9 +156,9 @@ export interface HostedFlow {
    */
   complete(url: string): Promise<HostedResult>;
   /**
-   * Trades the code and verifier for tokens at `/oauth/token`, with the transaction's `Idempotency-Key`, and stores them.
-   * A dropped connection is retried once with the same key. The same result is exchanged once: asking again while it runs,
-   * or after it succeeded, gives the same tokens, and after a failure asks again with the same key.
+   * Trades the code and verifier for tokens at `/oauth/token` and stores them. The same result is exchanged once: asking
+   * again while it runs, or after it succeeded, gives the same tokens; after a failure it asks again (a code is single
+   * use, so a code the server already spent is refused).
    */
   exchange(result: HostedResult): Promise<NativeTokens>;
   /**
@@ -234,7 +226,6 @@ export function createHostedFlow(config: HostedFlowOptions): HostedFlow {
       v: 1,
       verifier,
       state,
-      attemptId: await random(24), // 32 characters
       redirectUri: config.redirectUri,
       issuer,
       expiresAt: now() + ttl,
@@ -281,7 +272,6 @@ export function createHostedFlow(config: HostedFlowOptions): HostedFlow {
       verifier: transaction.verifier,
       redirectUri: transaction.redirectUri,
       returnTo: transaction.returnTo,
-      ...(transaction.attemptId ? { attemptId: transaction.attemptId } : {}),
     };
   };
 
@@ -309,36 +299,19 @@ export function createHostedFlow(config: HostedFlowOptions): HostedFlow {
 
   /** Exchanges in flight or done, by result: one result is one exchange. */
   const exchanges = new WeakMap<HostedResult, Promise<NativeTokens>>();
-  /** A result that came without an attempt id (built by hand) gets one, kept for as long as the object lives. */
-  const attempts = new WeakMap<HostedResult, string>();
 
   const exchangeOnce = async (result: HostedResult): Promise<NativeTokens> => {
-    let attemptId = result.attemptId ?? attempts.get(result);
-    if (!attemptId) {
-      attemptId = await random(24);
-      attempts.set(result, attemptId);
-    }
-    const call = () =>
-      oauthToken({
-        client: tokenClient,
-        body: {
-          grant_type: 'authorization_code',
-          code: result.code,
-          code_verifier: result.verifier,
-          client_id: config.clientId,
-          redirect_uri: result.redirectUri,
-        },
-        headers: { 'Idempotency-Key': attemptId },
-        throwOnError: true,
-      });
-    let data;
-    try {
-      ({ data } = await call());
-    } catch (first) {
-      // No answer from Lullaby: the code may be spent already. The same key gets the tokens it minted back.
-      if (first instanceof AuthApiError) throw first;
-      ({ data } = await call());
-    }
+    const { data } = await oauthToken({
+      client: tokenClient,
+      body: {
+        grant_type: 'authorization_code',
+        code: result.code,
+        code_verifier: result.verifier,
+        client_id: config.clientId,
+        redirect_uri: result.redirectUri,
+      },
+      throwOnError: true,
+    });
     return config.auth.acceptTokens(data);
   };
 

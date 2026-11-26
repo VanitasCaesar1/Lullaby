@@ -67,13 +67,13 @@ test('the hosted flow refuses a return whose state is not the one kept', async (
   const flow = createHostedFlow({
     auth,
     baseUrl: 'https://auth.test',
-    clientId: 'example-health',
-    redirectUri: 'examplehealth://auth/callback',
+    clientId: 'example-app',
+    redirectUri: 'exampleapp://auth/callback',
     store: createMemoryKeyValue(),
     crypto: webCrypto(),
   });
   const { url, state } = await flow.begin();
   expect(new URL(url).searchParams.get('code_challenge_method')).toBe('S256');
-  await expect(flow.complete('examplehealth://auth/callback?code=c&state=forged')).rejects.toMatchObject({ code: 'state_mismatch' });
-  await expect(flow.complete(`examplehealth://auth/callback?code=c&state=${state}`)).rejects.toMatchObject({ code: 'no_transaction' });
+  await expect(flow.complete('exampleapp://auth/callback?code=c&state=forged')).rejects.toMatchObject({ code: 'state_mismatch' });
+  await expect(flow.complete(`exampleapp://auth/callback?code=c&state=${state}`)).rejects.toMatchObject({ code: 'no_transaction' });
 });

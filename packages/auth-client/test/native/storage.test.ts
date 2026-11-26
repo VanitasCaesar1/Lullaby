@@ -4,7 +4,6 @@ import { z } from 'zod';
 import {
   createMemoryTokenStore,
   createSecureTokenStore,
-  healthV1Codec,
   legacySnakeCaseCodec,
 } from '../../src/native';
 import { fakeSecureStore } from './fakes';
@@ -143,7 +142,7 @@ describe('secure token store', () => {
 describe('the keychain options go to every call, not only the write', () => {
   test('getItemAsync, setItemAsync and deleteItemAsync all get keychainService and keychainAccessible', async () => {
     const secureStore = fakeSecureStore();
-    const options = { keychainService: 'example.health.auth', keychainAccessible: 'AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY' };
+    const options = { keychainService: 'example.app.auth', keychainAccessible: 'AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY' };
     const first = createSecureTokenStore({ secureStore, options });
     await first.write(tokens);
     await first.clear();
@@ -155,25 +154,11 @@ describe('the keychain options go to every call, not only the write', () => {
       ['get', options],
     ]);
   });
-
-  test('the attempt id of an unfinished refresh, and the facts Health keeps, survive a restart (default codec)', async () => {
-    const secureStore = fakeSecureStore();
-    const record = {
-      accessToken: '',
-      refreshToken: 'r1',
-      sessionId: 's1',
-      pendingRefreshAttemptId: 'attempt-attempt-attempt-1',
-      refreshFamilyId: 'f1',
-      refreshAbsoluteExpiresAt: '2027-01-01T00:00:00Z',
-    };
-    await createSecureTokenStore({ secureStore, persistAccessToken: false }).write(record);
-    expect(await createSecureTokenStore({ secureStore, persistAccessToken: false }).read()).toEqual(record);
-  });
 });
 
-describe("the legacy codec writes what example-mobile-legacy's own schema accepts, so a rollback still signs in", () => {
-  // example-mobile-legacy origin/main src/lib/auth/session.ts, tokenPairSchema
-  const mNewSchema = z.object({
+describe('the snake_case codec writes what an app\'s own strict schema accepts, so a rollback still signs in', () => {
+  // A typical pre-package schema for a stored token pair
+  const legacySchema = z.object({
     access_token: z.string().min(1),
     refresh_token: z.string().min(1),
     expires_in: z.number().optional(),
@@ -186,19 +171,19 @@ describe("the legacy codec writes what example-mobile-legacy's own schema accept
 
   test('a full session', () => {
     const raw = legacySnakeCaseCodec.encode(tokens, { persistAccessToken: true });
-    expect(mNewSchema.parse(JSON.parse(raw))).toMatchObject({ access_token: 'a1', refresh_token: 'r1', expires_at: 1_000_000, user_id: 'u1' });
+    expect(legacySchema.parse(JSON.parse(raw))).toMatchObject({ access_token: 'a1', refresh_token: 'r1', expires_at: 1_000_000, user_id: 'u1' });
   });
 
   test('no expiry known: expires_at is still a number, and the old app refreshes before using the token', () => {
     const raw = legacySnakeCaseCodec.encode({ accessToken: 'a1', refreshToken: 'r1' }, { persistAccessToken: true });
-    const parsed = mNewSchema.parse(JSON.parse(raw));
-    expect(parsed.expires_at).toBeLessThan(Date.now()); // m-new refreshes when expires_at < now + 120 s
+    const parsed = legacySchema.parse(JSON.parse(raw));
+    expect(parsed.expires_at).toBeLessThan(Date.now()); // such an app refreshes when expires_at < now + 120 s
     expect(raw).not.toContain('undefined');
   });
 
   test('no access token (a cold start before the first refresh): the record still parses and holds the refresh token', () => {
     const raw = legacySnakeCaseCodec.encode({ accessToken: '', refreshToken: 'r1', userId: 'u1' }, { persistAccessToken: true });
-    const parsed = mNewSchema.parse(JSON.parse(raw));
+    const parsed = legacySchema.parse(JSON.parse(raw));
     expect(parsed.refresh_token).toBe('r1');
     expect(parsed.access_token.length).toBeGreaterThan(0);
     expect(parsed.expires_at).toBeLessThan(Date.now());
@@ -211,101 +196,8 @@ describe("the legacy codec writes what example-mobile-legacy's own schema accept
     expect(unknown).toEqual({ accessToken: 'a1', refreshToken: 'r1', expiresAt: 0 });
   });
 
-  test('a record written by m-new itself is still read', () => {
+  test('a record written by the app itself is still read', () => {
     const back = legacySnakeCaseCodec.decode(JSON.stringify({ access_token: 'a', refresh_token: 'r', expires_at: 5, token_type: 'Bearer', user_id: 'u', stored_at: 1 }));
     expect(back).toEqual({ accessToken: 'a', refreshToken: 'r', expiresAt: 5, userId: 'u' });
-  });
-});
-
-describe("healthV1Codec round-trips example-health's auth.session.v1 record field for field", () => {
-  // example-health src/lib/auth/types.ts, secureSessionRecordV1Schema, and SecureCredentialStore.write:
-  // JSON.stringify(schema.parse(record)) under key `auth.session.v1`, keychainService com.example.health.auth
-  const healthSchema = z
-    .object({
-      schemaVersion: z.literal(1),
-      refreshToken: z.string().min(1),
-      sessionId: z.string().min(1),
-      refreshFamilyId: z.string().min(1),
-      refreshAbsoluteExpiresAt: z.string().datetime({ offset: true }),
-      authenticatedAt: z.string().datetime({ offset: true }),
-      assuranceLevel: z.enum(['baseline', 'strong']),
-      pendingRefreshAttemptId: z.string().min(32).nullable(),
-    })
-    .strict();
-  const written = (record: Record<string, unknown>) => JSON.stringify(healthSchema.parse(record));
-  const v1 = {
-    schemaVersion: 1,
-    refreshToken: 'health-r1',
-    sessionId: 'health-s1',
-    refreshFamilyId: 'health-f1',
-    refreshAbsoluteExpiresAt: '2027-01-01T00:00:00.000Z',
-    authenticatedAt: '2026-11-01T09:30:00+05:30',
-    assuranceLevel: 'strong',
-    pendingRefreshAttemptId: '0123456789abcdef0123456789abcdef',
-  };
-
-  test.each([
-    ['with an attempt in progress', v1],
-    ['with none (null)', { ...v1, assuranceLevel: 'baseline', pendingRefreshAttemptId: null }],
-  ])('a V1 record written by Health today (%s) decodes, and re-encodes to the same string', (_name, record) => {
-    const raw = written(record);
-    const decoded = healthV1Codec.decode(raw);
-    expect(decoded).toEqual({
-      accessToken: '',
-      refreshToken: 'health-r1',
-      sessionId: 'health-s1',
-      refreshFamilyId: 'health-f1',
-      refreshAbsoluteExpiresAt: '2027-01-01T00:00:00.000Z',
-      authenticatedAt: '2026-11-01T09:30:00+05:30',
-      assuranceLevel: record.assuranceLevel,
-      ...(record.pendingRefreshAttemptId ? { pendingRefreshAttemptId: record.pendingRefreshAttemptId } : {}),
-    });
-    const again = healthV1Codec.encode(decoded!, { persistAccessToken: true });
-    expect(again).toBe(raw); // field for field, in Health's key order
-    expect(healthSchema.safeParse(JSON.parse(again)).success).toBe(true);
-  });
-
-  test('the access token and expiry are never written (Health keeps them in memory), nor a user id', () => {
-    const raw = healthV1Codec.encode({ ...(healthV1Codec.decode(written(v1)) ?? { refreshToken: '' }), accessToken: 'a1', expiresAt: 5, userId: 'u1' }, { persistAccessToken: true });
-    expect(Object.keys(JSON.parse(raw))).toEqual(Object.keys(v1));
-  });
-
-  test('an attempt id shorter than Health\'s 32 characters is not written (it would make the record malformed)', () => {
-    const decoded = healthV1Codec.decode(written(v1))!;
-    const raw = healthV1Codec.encode({ ...decoded, pendingRefreshAttemptId: 'k'.repeat(22) }, { persistAccessToken: false });
-    expect(JSON.parse(raw).pendingRefreshAttemptId).toBeNull();
-    expect(healthSchema.safeParse(JSON.parse(raw)).success).toBe(true);
-  });
-
-  test.each([
-    ['another schemaVersion', { ...v1, schemaVersion: 2 }],
-    ['an extra key (Health\'s schema is strict)', { ...v1, accessToken: 'a' }],
-    ['no authenticatedAt', { ...v1, authenticatedAt: undefined }],
-    ['an unknown assurance level', { ...v1, assuranceLevel: 'ultra' }],
-    ['a short attempt id', { ...v1, pendingRefreshAttemptId: 'short' }],
-    ['an empty refresh token', { ...v1, refreshToken: '' }],
-    ['a date with no offset', { ...v1, refreshAbsoluteExpiresAt: '2027-01-01T00:00:00' }],
-  ])('what Health would call malformed reads as signed out: %s', (_name, record) => {
-    expect(healthV1Codec.decode(JSON.stringify(record))).toBeNull();
-    expect(healthV1Codec.decode('not json')).toBeNull();
-  });
-
-  test('a session missing what the record needs is refused at encode with the field named, not written as a record Health would reject', () => {
-    const decoded = healthV1Codec.decode(written(v1))!;
-    for (const field of ['sessionId', 'refreshFamilyId', 'refreshAbsoluteExpiresAt', 'authenticatedAt', 'assuranceLevel'] as const) {
-      const { [field]: _dropped, ...rest } = decoded;
-      expect(() => healthV1Codec.encode(rest, { persistAccessToken: false })).toThrow(new RegExp(field));
-    }
-  });
-
-  test('through createSecureTokenStore it reads and writes the key and keychain service Health already uses', async () => {
-    const options = { keychainService: 'com.example.health.auth' };
-    const secureStore = fakeSecureStore({ 'auth.session.v1': written(v1) });
-    const store = createSecureTokenStore({ secureStore, key: 'auth.session.v1', options, codec: healthV1Codec });
-    const read = await store.read();
-    expect(read).toMatchObject({ refreshToken: 'health-r1', assuranceLevel: 'strong', authenticatedAt: '2026-11-01T09:30:00+05:30' });
-    await store.write({ ...read!, refreshToken: 'health-r2', accessToken: 'a2', expiresAt: 1 });
-    expect(secureStore.data.get('auth.session.v1')).toBe(written({ ...v1, refreshToken: 'health-r2' }));
-    expect(secureStore.log.every((entry) => (entry.options as { keychainService: string }).keychainService === 'com.example.health.auth')).toBe(true);
   });
 });

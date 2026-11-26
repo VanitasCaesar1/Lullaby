@@ -1,6 +1,6 @@
 {
   "name": "@lullaby/auth-client",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Typed client for the Lullaby API, generated from its OpenAPI document, with a web (BFF) adapter, a React Native (Expo) adapter and unstyled React security screens.",
   "license": "UNLICENSED",
   "type": "module",

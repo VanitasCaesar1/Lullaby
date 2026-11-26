@@ -6,20 +6,6 @@ export interface NativeTokens extends Tokens {
   expiresAt?: number;
   sessionId?: string;
   userId?: string;
-  /** example-health's refresh (`refreshEndpoint: 'oauth'`): when the refresh token's session ends for good (ISO time). */
-  refreshAbsoluteExpiresAt?: string;
-  /** example-health's refresh: the rotation family, for support and for telling a replayed token apart. */
-  refreshFamilyId?: string;
-  /**
-   * example-health's refresh: the `Idempotency-Key` of the refresh now owed. Written before the request, so a refresh
-   * whose answer was lost is asked again with the same key (Lullaby then returns the successor it already minted
-   * instead of treating the retry as a stolen token); replaced after every success.
-   */
-  pendingRefreshAttemptId?: string;
-  /** example-health's record (`healthV1Codec`): when the person signed in (ISO time with an offset). Kept as it is; the app sets it. */
-  authenticatedAt?: string;
-  /** example-health's record: how strongly the sign-in was proven. Kept as it is; the app sets it. */
-  assuranceLevel?: 'baseline' | 'strong';
 }
 
 /** Where the session lives. The adapter reads and writes only through this. */
@@ -66,9 +52,6 @@ export const defaultTokenCodec: TokenCodec = {
       refreshToken: tokens.refreshToken,
       sessionId: tokens.sessionId,
       userId: tokens.userId,
-      refreshAbsoluteExpiresAt: tokens.refreshAbsoluteExpiresAt,
-      refreshFamilyId: tokens.refreshFamilyId,
-      pendingRefreshAttemptId: tokens.pendingRefreshAttemptId,
     });
   },
   decode(raw) {
@@ -81,91 +64,23 @@ export const defaultTokenCodec: TokenCodec = {
       ...(num(body.expiresAt) !== undefined ? { expiresAt: num(body.expiresAt) } : {}),
       ...(str(body.sessionId) ? { sessionId: str(body.sessionId) } : {}),
       ...(str(body.userId) ? { userId: str(body.userId) } : {}),
-      ...(str(body.refreshAbsoluteExpiresAt) ? { refreshAbsoluteExpiresAt: str(body.refreshAbsoluteExpiresAt) } : {}),
-      ...(str(body.refreshFamilyId) ? { refreshFamilyId: str(body.refreshFamilyId) } : {}),
-      ...(str(body.pendingRefreshAttemptId) ? { pendingRefreshAttemptId: str(body.pendingRefreshAttemptId) } : {}),
-    };
-  },
-};
-
-const HEALTH_FIELDS = ['schemaVersion', 'refreshToken', 'sessionId', 'refreshFamilyId', 'refreshAbsoluteExpiresAt', 'authenticatedAt', 'assuranceLevel', 'pendingRefreshAttemptId'];
-/** What zod's `datetime({ offset: true })` accepts in Health's schema: ISO 8601 with a `Z` or a numeric offset. */
-const isoWithOffset = (value: unknown): value is string =>
-  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})$/.test(value) && !Number.isNaN(Date.parse(value));
-
-/**
- * example-health's `SecureSessionRecordV1` (`auth.session.v1`): `{ schemaVersion: 1, refreshToken, sessionId,
- * refreshFamilyId, refreshAbsoluteExpiresAt, authenticatedAt, assuranceLevel, pendingRefreshAttemptId | null }`, written
- * in that key order, exactly the fields Health's strict schema allows. A record Health wrote decodes and re-encodes to the
- * same string. The access token and expiry are not part of it (Health keeps them in memory), so a decoded session has no
- * access token and the first call refreshes.
- *
- * `decode` answers `null` for whatever Health's own schema would call malformed (another `schemaVersion`, an extra key, a
- * missing field, an attempt id under 32 characters). `encode` throws, naming the field, for a session that lacks one of the
- * five facts the record needs (the sign-in sets `authenticatedAt` and `assuranceLevel`: write them through your `TokenStore`
- * or the `extra` of `acceptTokens`); an attempt id under 32 characters is written as `null` rather than as a record Health
- * would reject, so use a `randomId` of at least 32 characters (the default is 36).
- *
- * It maps the record only. Health's installation-epoch item (`auth.installation-epoch.v1`, the reinstall check) is
- * `SecureCredentialStore`'s: keep that store, and use this codec inside a `TokenStore` over it (see the README).
- */
-export const healthV1Codec: TokenCodec = {
-  encode(tokens) {
-    const need = (field: 'sessionId' | 'refreshFamilyId' | 'refreshAbsoluteExpiresAt' | 'authenticatedAt' | 'assuranceLevel'): string => {
-      const value = tokens[field];
-      if (!value) throw new Error(`healthV1Codec: the session has no ${field}, which example-health's record requires.`);
-      return value;
-    };
-    const attempt = tokens.pendingRefreshAttemptId;
-    return JSON.stringify({
-      schemaVersion: 1,
-      refreshToken: tokens.refreshToken,
-      sessionId: need('sessionId'),
-      refreshFamilyId: need('refreshFamilyId'),
-      refreshAbsoluteExpiresAt: need('refreshAbsoluteExpiresAt'),
-      authenticatedAt: need('authenticatedAt'),
-      assuranceLevel: need('assuranceLevel'),
-      pendingRefreshAttemptId: attempt && attempt.length >= 32 ? attempt : null,
-    });
-  },
-  decode(raw) {
-    const body = parseJson(raw);
-    if (!body || body.schemaVersion !== 1) return null;
-    if (Object.keys(body).some((key) => !HEALTH_FIELDS.includes(key))) return null;
-    const refreshToken = str(body.refreshToken);
-    const sessionId = str(body.sessionId);
-    const refreshFamilyId = str(body.refreshFamilyId);
-    const pending = body.pendingRefreshAttemptId;
-    if (!refreshToken || !sessionId || !refreshFamilyId) return null;
-    if (!isoWithOffset(body.refreshAbsoluteExpiresAt) || !isoWithOffset(body.authenticatedAt)) return null;
-    if (body.assuranceLevel !== 'baseline' && body.assuranceLevel !== 'strong') return null;
-    if (pending !== null && !(typeof pending === 'string' && pending.length >= 32)) return null;
-    return {
-      accessToken: '',
-      refreshToken,
-      sessionId,
-      refreshFamilyId,
-      refreshAbsoluteExpiresAt: body.refreshAbsoluteExpiresAt,
-      authenticatedAt: body.authenticatedAt,
-      assuranceLevel: body.assuranceLevel,
-      ...(pending ? { pendingRefreshAttemptId: pending } : {}),
     };
   },
 };
 
 /**
- * What the legacy format holds for "no access token yet". example-mobile-legacy's own schema wants a non-empty `access_token`
- * and a numeric `expires_at`; the placeholder, with `expires_at: 0`, makes that app refresh before using it, and
- * `decode` turns the pair back into "none".
+ * What the snake_case format holds for "no access token yet". Apps that wrote this format before adopting the package
+ * often require a non-empty `access_token` and a numeric `expires_at`; the placeholder, with `expires_at: 0`, makes such
+ * an app refresh before using it, and `decode` turns the pair back into "none".
  */
 const LEGACY_NO_ACCESS_TOKEN = 'lullaby-refresh-needed';
 
 /**
- * example-mobile-legacy's stored session (`access_token`, `refresh_token`, `expires_at` in ms, `user_id`, `token_type`), so that
- * adopting the package does not sign doctors out. Reads and writes those field names; `session_id` is not stored here
- * (the doctor app keeps it in MMKV), so it is not written. Every record written parses with m-new's own schema (a
- * non-empty `access_token`, a numeric `expires_at`), so rolling back to a build without this package keeps people signed
- * in: a session with no access token or no known expiry is written as already expired, and the old app refreshes it.
+ * A snake_case stored session (`access_token`, `refresh_token`, `expires_at` in ms, `user_id`, `token_type`), for an app
+ * that kept its session in that shape before adopting the package, so adopting it signs nobody out. `session_id` is not
+ * stored. Every record written has a non-empty `access_token` and a numeric `expires_at`, so rolling back to a build
+ * without this package keeps people signed in: a session with no access token or no known expiry is written as already
+ * expired, and the old app refreshes it.
  */
 export const legacySnakeCaseCodec: TokenCodec = {
   encode(tokens) {

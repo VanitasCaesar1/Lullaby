@@ -86,7 +86,7 @@ test('an error body becomes an AuthApiError, and Retry-After is read', async () 
   });
   const error = await identify({ client: auth.client, body: { identifier: 'a' }, throwOnError: true }).catch((e) => e);
   expect(error).toBeInstanceOf(AuthApiError);
-  expect(error.kind).toBe('health');
+  expect(error.kind).toBe('nested');
   expect(error.retryAfterSeconds).toBe(30);
 });
 

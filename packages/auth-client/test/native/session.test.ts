@@ -8,7 +8,7 @@ import {
   createNativeAuth,
 } from '../../src/native';
 import { createSecureTokenStore } from '../../src/native';
-import { fakeHealthServer, fakeMobileTokenServer, fakeSecureStore, fakeServer, json, loseAnswer, tokenReply } from './fakes';
+import { fakeMobileTokenServer, fakeSecureStore, fakeServer, json, loseAnswer, tokenReply } from './fakes';
 
 const BASE = 'https://auth.test';
 const NOW = 1_000_000_000_000;
@@ -286,10 +286,10 @@ describe('sign-out', () => {
   });
 
   test('the public-client endpoint adds client_id', async () => {
-    const { server, auth } = setup({ 'POST /oauth/revoke': { status: 200, body: {} } }, { extra: { revokeEndpoint: 'oauth', clientId: 'example-health' } });
+    const { server, auth } = setup({ 'POST /oauth/revoke': { status: 200, body: {} } }, { extra: { revokeEndpoint: 'oauth', clientId: 'example-app' } });
     await auth.signOut();
     const form = server.to('POST /oauth/revoke')[0]?.form;
-    expect(form?.get('client_id')).toBe('example-health');
+    expect(form?.get('client_id')).toBe('example-app');
     expect(form?.get('token_type_hint')).toBe('refresh_token');
   });
 
@@ -366,7 +366,7 @@ describe('what ends a session: only the refusals Lullaby sends', () => {
     ['account_suspended (/refresh)', 403, { error: 'account_suspended' }],
     ['a coded session_expired', 400, { error: 'session_expired', message: 'Session expired' }],
     ['a coded session_revoked', 401, { error: 'session_revoked', message: 'Device signed out' }],
-    ['a health-shaped session_ended', 401, { error: { code: 'session_ended', message: 'ended' } }],
+    ['a nested session_ended', 401, { error: { code: 'session_ended', message: 'ended' } }],
   ])('%s ends the session', async (_name, status, body) => {
     const { auth, store, expired } = setup({ 'POST /refresh': { status, body } });
     await expect(auth.refresh()).rejects.toBeInstanceOf(AuthApiError);
@@ -389,123 +389,13 @@ describe('what ends a session: only the refusals Lullaby sends', () => {
   });
 });
 
-describe("example-health's refresh: /oauth/token with an Idempotency-Key (refreshEndpoint: 'oauth')", () => {
-  const healthSetup = (overrides: { handler?: (h: ReturnType<typeof fakeHealthServer>) => Parameters<typeof fakeServer>[0][string]; now?: () => number } = {}) => {
-    const health = fakeHealthServer(overrides.now ? { now: overrides.now } : {});
-    const refreshToken = health.seed();
-    const server = fakeServer({ 'POST /oauth/token': overrides.handler ? overrides.handler(health) : health.handler });
-    const secure = fakeSecureStore();
-    const mkAuth = (data = secure) =>
-      createNativeAuth({
-        baseUrl: BASE,
-        clientId: 'example-health',
-        refreshEndpoint: 'oauth',
-        revokeEndpoint: 'oauth',
-        store: createSecureTokenStore({ secureStore: data, persistAccessToken: false }),
-        fetch: server.fetch,
-        ...(overrides.now ? { now: overrides.now } : { now: () => NOW }),
-      });
-    return { health, server, secure, mkAuth, refreshToken };
-  };
-  const signedIn = async (auth: ReturnType<typeof createNativeAuth>, refreshToken: string) => {
-    await auth.store.write({ accessToken: '', refreshToken });
-  };
-
-  test('posts the form grant to /oauth/token with client_id and a valid Idempotency-Key, never to /refresh', async () => {
-    const { health, server, mkAuth, refreshToken } = healthSetup();
-    const auth = mkAuth();
-    await signedIn(auth, refreshToken);
-    const tokens = await auth.refresh();
-    expect(server.count('POST /refresh')).toBe(0);
-    const call = server.to('POST /oauth/token')[0];
-    expect(Object.fromEntries(call?.form ?? [])).toEqual({ grant_type: 'refresh_token', client_id: 'example-health', refresh_token: 'health-r0' });
-    expect(call?.headers.get('content-type')).toContain('application/x-www-form-urlencoded');
-    expect(call?.headers.get('idempotency-key')?.length).toBeGreaterThanOrEqual(22);
-    expect(health.seen).toHaveLength(1);
-    // the rotated pair, and what Health's record needs: the absolute end of the session and the family
-    expect(tokens).toMatchObject({
-      accessToken: 'health-a1',
-      refreshToken: 'health-r1',
-      sessionId: 'health-s0',
-      refreshFamilyId: 'health-f0',
-      refreshAbsoluteExpiresAt: '2027-01-01T00:00:00Z',
-    });
-    expect(tokens.expiresAt).toBe(NOW + 900_000);
-    expect(await auth.store.read()).toMatchObject({ refreshToken: 'health-r1', refreshFamilyId: 'health-f0' });
-  });
-
-  test('a refresh needs the app to say which client it is', () => {
-    expect(() => createNativeAuth({ baseUrl: BASE, store: createMemoryTokenStore(), refreshEndpoint: 'oauth' })).toThrow(/clientId/);
-  });
-
-  test('the attempt id is written before the request and a lost answer is retried once with the same token and key', async () => {
-    const { health, server, secure, mkAuth, refreshToken } = healthSetup({ handler: (h) => loseAnswer(h.handler, 1) });
-    const auth = mkAuth();
-    await signedIn(auth, refreshToken);
-    const tokens = await auth.refresh();
-    const [first, second] = server.to('POST /oauth/token');
-    expect(server.to('POST /oauth/token')).toHaveLength(2);
-    expect(first?.headers.get('idempotency-key')).toBe(second?.headers.get('idempotency-key'));
-    expect(first?.form.get('refresh_token')).toBe('health-r0');
-    expect(second?.form.get('refresh_token')).toBe('health-r0');
-    // the server rotated once and gave the same successor back
-    expect(tokens.refreshToken).toBe(health.successorOf('health-r0')?.refresh_token);
-    expect(health.familyRevoked('health-f0')).toBe(false);
-    // success starts the next attempt with a key of its own, already stored
-    const stored = JSON.parse(secure.data.get('lullaby_tokens') ?? '{}') as { pendingRefreshAttemptId?: string };
-    expect(stored.pendingRefreshAttemptId).toBeTruthy();
-    expect(stored.pendingRefreshAttemptId).not.toBe(first?.headers.get('idempotency-key'));
-  });
-
-  test('two lost answers: the session is kept and the next refresh, even after a restart, uses the same key and recovers', async () => {
-    const { health, server, secure, mkAuth, refreshToken } = healthSetup({ handler: (h) => loseAnswer(h.handler, 2) });
-    const auth = mkAuth();
-    await signedIn(auth, refreshToken);
-    const failed = await auth.refresh().catch((e: unknown) => e);
-    expect(failed).toBeInstanceOf(SessionRefreshUnavailableError);
-    expect(server.to('POST /oauth/token')).toHaveLength(2); // one retry, not a loop
-    expect(JSON.parse(secure.data.get('lullaby_tokens') ?? '{}')).toMatchObject({ refreshToken: 'health-r0' });
-
-    const restarted = mkAuth(secure); // a new process over the same keychain
-    const tokens = await restarted.refresh();
-    const keys = new Set(server.to('POST /oauth/token').map((c) => c.headers.get('idempotency-key')));
-    expect(keys.size).toBe(1); // one attempt, one key, however many tries
-    expect(tokens.refreshToken).toBe(health.successorOf('health-r0')?.refresh_token);
-    expect(health.familyRevoked('health-f0')).toBe(false);
-  });
-
-  test('every successful refresh uses a new key; a refresh with a spent token and another key ends the session (family revoked)', async () => {
-    const { health, server, mkAuth, refreshToken } = healthSetup();
-    const auth = mkAuth();
-    await signedIn(auth, refreshToken);
-    await auth.refresh();
-    await auth.refresh();
-    const keys = server.to('POST /oauth/token').map((c) => c.headers.get('idempotency-key'));
-    expect(new Set(keys).size).toBe(2);
-    // the server's answer to a replay of the first token under a fresh key: invalid_grant, family gone
-    await auth.store.write({ accessToken: '', refreshToken: 'health-r0' });
-    const expired: unknown[] = [];
-    const again = createNativeAuth({ ...auth.options, onSessionExpired: (e) => expired.push(e) });
-    await expect(again.refresh()).rejects.toBeInstanceOf(AuthApiError);
-    expect(health.familyRevoked('health-f0')).toBe(true);
-    expect(expired).toHaveLength(1);
-    expect(await auth.store.read()).toBeNull();
-  });
-
-  test('a refused key (400 invalid_request) is not a verdict on the session', async () => {
-    const { mkAuth, refreshToken } = healthSetup({ handler: () => () => json(400, { error: 'invalid_request', error_description: 'Idempotency-Key is required' }) });
-    const auth = mkAuth();
-    await signedIn(auth, refreshToken);
-    await expect(auth.refresh()).rejects.toBeInstanceOf(SessionRefreshUnavailableError);
-    expect(await auth.store.read()).toMatchObject({ refreshToken: 'health-r0' });
-  });
-
-  test("revokeEndpoint 'oauth' needs a clientId too", () => {
+describe('the public-client revoke', () => {
+  test("revokeEndpoint 'oauth' needs a clientId", () => {
     expect(() => createNativeAuth({ baseUrl: BASE, store: createMemoryTokenStore(), revokeEndpoint: 'oauth' })).toThrow(/clientId/);
   });
 });
 
-describe("example-mobile-legacy's refresh: POST /token as today (refreshEndpoint: 'token', example-mobile does not rotate)", () => {
+describe("the OAuth refresh: POST /token (refreshEndpoint: 'token'); the client's server setting decides rotation", () => {
   const mobileSetup = (options: { rotateFirstParty?: boolean; extra?: Record<string, unknown> } = {}) => {
     const mobile = fakeMobileTokenServer(options.rotateFirstParty ? { rotateFirstParty: true } : {});
     const refreshToken = mobile.seed();
@@ -513,7 +403,7 @@ describe("example-mobile-legacy's refresh: POST /token as today (refreshEndpoint
     const store = createMemoryTokenStore({ accessToken: 'old', refreshToken, expiresAt: NOW - 1 });
     const auth = createNativeAuth({
       baseUrl: BASE,
-      clientId: 'example-mobile',
+      clientId: 'example-app',
       refreshEndpoint: 'token',
       store,
       fetch: server.fetch,
@@ -524,13 +414,13 @@ describe("example-mobile-legacy's refresh: POST /token as today (refreshEndpoint
     return { mobile, server, store, auth, refreshToken };
   };
 
-  test('posts the form to /token with client_id=example-mobile, the device header, and no Idempotency-Key', async () => {
+  test('posts the form to /token with client_id=example-app, the device header, and no Idempotency-Key', async () => {
     const { server, auth, mobile } = mobileSetup();
     await auth.refresh();
     expect(server.count('POST /refresh')).toBe(0);
     expect(server.count('POST /oauth/token')).toBe(0);
     const call = server.to('POST /token')[0];
-    expect(Object.fromEntries(call?.form ?? [])).toEqual({ grant_type: 'refresh_token', client_id: 'example-mobile', refresh_token: 'mobile-r0' });
+    expect(Object.fromEntries(call?.form ?? [])).toEqual({ grant_type: 'refresh_token', client_id: 'example-app', refresh_token: 'mobile-r0' });
     expect(call?.headers.get('content-type')).toContain('application/x-www-form-urlencoded');
     expect(call?.headers.has('idempotency-key')).toBe(false);
     expect(call?.headers.get('x-device-id')).toBe('dev-1');
@@ -584,7 +474,7 @@ describe('authFetch: the app\'s own backend refuses with its own 401s', () => {
   const API = 'https://api.test';
   const refreshRoutes = { 'POST /refresh': () => tokenReply('fresh', 'r2') };
 
-  test("backendgo's coded 401 (invalid_credentials) is a token refusal: one refresh, one replay", async () => {
+  test("an app backend's coded 401 (invalid_credentials) is a token refusal: one refresh, one replay", async () => {
     const { server, auth } = setup({
       ...refreshRoutes,
       'GET /api/patients': (call) =>
@@ -721,131 +611,19 @@ describe('an outage close to the access token\'s end', () => {
 });
 
 describe('a refresh never writes over a newer sign-in', () => {
-  test('a sign-in that lands while the success key is being made is not overwritten by the refresh answer', async () => {
-    let signedInDuringKey = false;
-    const health = fakeHealthServer();
-    const healthRefresh = health.seed();
-    const healthServer = fakeServer({ 'POST /oauth/token': health.handler });
+  test('a sign-in that lands while the refresh is in flight is not overwritten by its answer', async () => {
     let auth!: ReturnType<typeof createNativeAuth>;
-    const healthStore = createMemoryTokenStore({ accessToken: '', refreshToken: healthRefresh, pendingRefreshAttemptId: 'k'.repeat(36) });
-    auth = createNativeAuth({
-      baseUrl: BASE,
-      clientId: 'example-health',
-      refreshEndpoint: 'oauth',
-      store: healthStore,
-      fetch: healthServer.fetch,
-      now: () => NOW,
-      // called once, after the answer: the key of the next attempt. A new sign-in lands meanwhile.
-      randomId: async () => {
+    const server = fakeServer({
+      'POST /refresh': async () => {
         await auth.acceptTokens({ access_token: 'new-a', refresh_token: 'new-r', expires_in: 900 });
-        signedInDuringKey = true;
-        return 'n'.repeat(36);
+        return json(200, { access_token: 'stale-a', refresh_token: 'stale-r', expires_in: 900 });
       },
     });
-    const result = await auth.refresh();
-    expect(signedInDuringKey).toBe(true);
-    expect(result.refreshToken).toBe('new-r');
-    expect(await healthStore.read()).toMatchObject({ accessToken: 'new-a', refreshToken: 'new-r' });
-  });
-
-  test('a sign-in that lands while the attempt key is being made: nothing is written over it and no request goes out with the old token', async () => {
-    const health = fakeHealthServer();
-    const healthRefresh = health.seed();
-    const server = fakeServer({ 'POST /oauth/token': health.handler });
-    const store = createMemoryTokenStore({ accessToken: '', refreshToken: healthRefresh });
-    const auth: ReturnType<typeof createNativeAuth> = createNativeAuth({
-      baseUrl: BASE,
-      clientId: 'example-health',
-      refreshEndpoint: 'oauth',
-      store,
-      fetch: server.fetch,
-      now: () => NOW,
-      randomId: async () => {
-        await auth.acceptTokens({ access_token: 'new-a', refresh_token: 'new-r', expires_in: 900 });
-        return 'n'.repeat(36);
-      },
-    });
+    const store = createMemoryTokenStore({ accessToken: '', refreshToken: 'r0' });
+    auth = createNativeAuth({ baseUrl: BASE, store, fetch: server.fetch, now: () => NOW });
     const result = await auth.refresh();
     expect(result.refreshToken).toBe('new-r');
     expect(await store.read()).toMatchObject({ accessToken: 'new-a', refreshToken: 'new-r' });
-    expect((await store.read())?.pendingRefreshAttemptId).toBeUndefined();
-    expect(server.count('POST /oauth/token')).toBe(0);
-  });
-});
-
-describe("a lost rotating answer: the cooldown stays inside the server's recovery window", () => {
-  const near = { accessToken: 'old', refreshToken: 'health-r0', expiresAt: NOW + 115_000, pendingRefreshAttemptId: 'k'.repeat(36) };
-  const mk = (retryAfter: string | undefined, clock: () => number) => {
-    const server = fakeServer({ 'POST /oauth/token': { status: 429, ...(retryAfter ? { headers: { 'retry-after': retryAfter } } : {}) } });
-    const store = createMemoryTokenStore(near);
-    const auth = createNativeAuth({ baseUrl: BASE, clientId: 'example-health', refreshEndpoint: 'oauth', store, fetch: server.fetch, now: clock });
-    return { server, auth };
-  };
-
-  test('Retry-After: 600 on a rotating refresh waits 60 s, not 10 minutes (the key is only good for 120 s)', async () => {
-    let clock = NOW;
-    const { server, auth } = mk('600', () => clock);
-    await auth.getAccessToken();
-    clock = NOW + 30_000;
-    await auth.getAccessToken();
-    expect(server.count('POST /oauth/token')).toBe(1);
-    clock = NOW + 61_000;
-    await auth.getAccessToken();
-    expect(server.count('POST /oauth/token')).toBe(2);
-  });
-
-  test('refreshCooldownMs is capped the same way', async () => {
-    let clock = NOW;
-    const server = fakeServer({ 'POST /oauth/token': { status: 503 } });
-    const auth = createNativeAuth({ baseUrl: BASE, clientId: 'example-health', refreshEndpoint: 'oauth', store: createMemoryTokenStore(near), fetch: server.fetch, now: () => clock, refreshCooldownMs: 300_000 });
-    await auth.getAccessToken();
-    clock = NOW + 61_000;
-    await auth.getAccessToken();
-    expect(server.count('POST /oauth/token')).toBe(2);
-  });
-
-  test('a non-rotating refresh keeps honouring a long Retry-After', async () => {
-    let clock = NOW;
-    const server = fakeServer({ 'POST /token': { status: 429, headers: { 'retry-after': '600' } } });
-    const auth = createNativeAuth({ baseUrl: BASE, clientId: 'example-mobile', refreshEndpoint: 'token', store: createMemoryTokenStore({ ...near, pendingRefreshAttemptId: undefined }), fetch: server.fetch, now: () => clock });
-    await auth.getAccessToken();
-    clock = NOW + 61_000;
-    await auth.getAccessToken();
-    expect(server.count('POST /token')).toBe(1);
-  });
-});
-
-describe('the Idempotency-Key from randomId is checked when it is made', () => {
-  const mk = (randomId: () => string) => {
-    const health = fakeHealthServer();
-    const refreshToken = health.seed();
-    const server = fakeServer({ 'POST /oauth/token': health.handler });
-    const store = createMemoryTokenStore({ accessToken: '', refreshToken });
-    const auth = createNativeAuth({ baseUrl: BASE, clientId: 'example-health', refreshEndpoint: 'oauth', store, fetch: server.fetch, now: () => NOW, randomId });
-    return { server, store, auth, refreshToken };
-  };
-
-  test.each([
-    ['too short', 'abc'],
-    ['21 characters', 'a'.repeat(21)],
-    ['201 characters', 'a'.repeat(201)],
-    ['a space', `${'a'.repeat(30)} b`],
-    ['non-ASCII', `${'a'.repeat(30)}é`],
-    ['empty', ''],
-  ])('%s: a clear error, nothing stored, nothing sent', async (_name, id) => {
-    const { server, store, auth, refreshToken } = mk(() => id);
-    await expect(auth.refresh()).rejects.toThrow(/Idempotency-Key/);
-    await expect(auth.refresh()).rejects.not.toBeInstanceOf(SessionRefreshUnavailableError);
-    expect(server.count('POST /oauth/token')).toBe(0);
-    expect(await store.read()).toEqual({ accessToken: '', refreshToken });
-  });
-
-  test('22 and 200 printable characters are accepted', async () => {
-    for (const id of ['a'.repeat(22), 'Z!~'.repeat(66) + 'ab']) {
-      const { auth, server } = mk(() => id);
-      await auth.refresh();
-      expect(server.to('POST /oauth/token')[0]?.headers.get('idempotency-key')).toBe(id);
-    }
   });
 });
 

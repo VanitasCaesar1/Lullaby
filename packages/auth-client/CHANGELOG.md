@@ -1,10 +1,26 @@
 # Changelog
 
+## 0.4.0
+
+Lullaby is product-neutral: the parts of the native adapter written for one app's private contract are gone.
+
+- **Breaking:** `AuthApiError.kind` `'health'` is now `'nested'` (the `{"error": {"code", "message"}}` shape of the
+  `/v1/security/*` routes). Code that compares `kind` to `'health'` must compare to `'nested'`.
+- **Breaking:** `healthV1Codec` is removed, and so are the session fields it carried (`refreshAbsoluteExpiresAt`,
+  `refreshFamilyId`, `pendingRefreshAttemptId`, `authenticatedAt`, `assuranceLevel`). An app with its own record
+  format implements `TokenStore` or a `TokenCodec`.
+- **Breaking:** `refreshEndpoint: 'oauth'` (a rotating refresh with an `Idempotency-Key` recovery window) and the
+  `randomId` option are removed: the server no longer keeps such a window. Use `refreshEndpoint: 'token'` (the OAuth
+  refresh at `POST /token`); whether the token rotates is the client's setting on the server.
+- The hosted flow's code exchange sends no `Idempotency-Key` and no longer retries a lost answer (a code is single use).
+  `HostedResult.attemptId` is removed.
+- The README's native section is rewritten for any Expo app.
+
 ## 0.3.0
 
 ### `@lullaby/auth-client/native` (W3.2c)
 
-The Expo adapter, for example-mobile-legacy and example-health. It imports no React Native module: the app passes `expo-secure-store`, `react-native-passkeys`, `expo-crypto` and `expo-web-browser` in (all optional peer dependencies), so it fits the version each app has and tests with plain objects. The core entry is unchanged apart from the `X-Lullaby-Client` version (`0.3.0`) and an internal export (`typeErrors`).
+The Expo adapter. It imports no React Native module: the app passes `expo-secure-store`, `react-native-passkeys`, `expo-crypto` and `expo-web-browser` in (all optional peer dependencies), so it fits the version each app has and tests with plain objects. The core entry is unchanged apart from the `X-Lullaby-Client` version (`0.3.0`) and an internal export (`typeErrors`).
 
 - README Health recipe: the in-memory access token is tied to its refresh token (no cross-account mix when Health's coordinator replaces the record), and `unavailable`/`blocked` keychain reads throw instead of reading as signed out (the successor token is not dropped).
 - `createSecureTokenStore`, `createMemoryTokenStore`, `TokenStore`: the session in the keychain with one in-memory copy (one keychain read for a cold start's parallel reads; a stale read cannot overwrite a newer write; a failed write or clear forgets the copy). `persistAccessToken: false`, a `codec` option, and `legacySnakeCaseCodec` for example-mobile-legacy's existing `lullaby_tokens` value.
@@ -72,7 +88,7 @@ Hooks and unstyled React screens. They talk to the app's own BFF routes, never t
 - **Cookies.** The session cookie is `__Host-` prefixed where Secure (`hostPrefix: false` opts out), the old name is cleared on every write and read only inside a window (below). `create`, `clear`, `cookieFor` return `string[]`; `Resolved` has `setCookies: string[]` (was `setCookie`). A refresh that Lullaby refuses after the API refused the token clears the cookie (401 `session_ended`); an unreachable Lullaby is 503 `unavailable`, not a 401. `forceRefresh()` returns `'refreshed' | 'expired' | 'unavailable'`. A 401 `session_required` on step-up is 401 `unauthenticated`.
 - **Seal format.** A leading version byte and the purpose as AES-GCM additional data; `sealer.for(purpose)`. example-portal's unversioned cookies still open through the session sealer.
 - **UI.** `useSession` drops a stale answer after `signOut` or a newer ask; `useSecurity` clears loaded data when the session ended.
-- `hostPrefixSince` later than now is refused (construction) or ignored (function form); README says Clinic OS users sign in once on adoption.
+- `hostPrefixSince` later than now is refused (construction) or ignored (function form); README says people sign in once on adoption.
 - `legacyStartedAt` documented with the bundler's `define`; README notes mixing the ESM and CJS entries.
 
 ### Second review fixes (still 0.2.0, unpublished)

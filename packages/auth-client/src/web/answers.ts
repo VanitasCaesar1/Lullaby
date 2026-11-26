@@ -1,6 +1,6 @@
 /**
  * One way to ask Lullaby and one way to answer the browser. A route asks with `ask(...)`, which settles to
- * `{ ok, data }` or `{ ok: false, error }` (an `AuthApiError` whatever shape Lullaby's refusal had: health, coded,
+ * `{ ok, data }` or `{ ok: false, error }` (an `AuthApiError` whatever shape Lullaby's refusal had: nested, coded,
  * OAuth, plain, or no body at all), and answers the browser with `refusal(...)`: `{ error: string, code? }`, the status
  * Lullaby gave, and `Retry-After` when it sent one.
  */
@@ -41,13 +41,13 @@ export async function ask<T>(run: () => Promise<Settled<T>>): Promise<Answer<T>>
   }
 }
 
-/** The text of a refusal that has one (`health`, `coded`, `oauth`, `plain`); `undefined` for an empty or unknown body. */
+/** The text of a refusal that has one (`nested`, `coded`, `oauth`, `plain`); `undefined` for an empty or unknown body. */
 export function upstreamText(error: AuthApiError): string | undefined {
   if (error.kind === 'empty' || error.kind === 'unknown') return undefined;
   return error.message || undefined;
 }
 
-/** Whether Lullaby refused with this code (`code` of a coded, health or OAuth body, or the text of a plain one). */
+/** Whether Lullaby refused with this code (`code` of a coded, nested or OAuth body, or the text of a plain one). */
 export function refusedWith(error: AuthApiError, code: string): boolean {
   return error.code === code || (error.kind === 'plain' && error.message === code);
 }

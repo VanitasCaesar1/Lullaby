@@ -15,7 +15,7 @@ export interface SealerOptions {
   secret: string;
   /**
    * Keeps one app's cookies unreadable by another that shares the secret. Default `lullaby-web-session`.
-   * The clinic app sealed with `example-portal-session`; pass that to keep desks signed in on adoption.
+   * An app that sealed with its own salt before (`example-portal-session`, say) passes it to keep people signed in on adoption.
    */
   salt?: string;
 }

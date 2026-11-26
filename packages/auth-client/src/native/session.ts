@@ -1,6 +1,6 @@
 import { createClient, createConfig } from '../generated/client';
 import type { Client } from '../generated/client';
-import { oauthRevoke, oauthToken, refresh as refreshCall, revoke as revokeCall, token as tokenCall } from '../generated/sdk.gen';
+import { oauthRevoke, refresh as refreshCall, revoke as revokeCall, token as tokenCall } from '../generated/sdk.gen';
 import { typeErrors } from '../client';
 import { AuthApiError, errorFromResponse } from '../errors';
 import { singleFlight } from '../refresh';
@@ -33,7 +33,7 @@ export interface NativeAuthOptions {
   baseUrl: string;
   /** Where the session lives: `createSecureTokenStore({ secureStore: SecureStore })`, or your own over the app's storage. */
   store: TokenStore;
-  /** The app's OAuth client (`example-mobile`, `example-health`): sent with the public-client revoke. */
+  /** The app's OAuth client id: sent with the `'token'` refresh and the public-client revoke. */
   clientId?: string;
   /** Called after a refresh Lullaby refused (the session is over, the tokens are already cleared). */
   onSessionExpired?: (error: AuthApiError) => void;
@@ -49,23 +49,16 @@ export interface NativeAuthOptions {
   refreshTimeoutMs?: number;
   /** Give up on the revoke at sign-out after this many ms (default 4 000). */
   revokeTimeoutMs?: number;
-  /** `'token'` (default): `POST /token/revoke` (RFC 7009). `'oauth'`: `POST /oauth/revoke`, example-health's public-client one. Needs `clientId`. */
+  /** `'token'` (default): `POST /token/revoke` (RFC 7009). `'oauth'`: `POST /oauth/revoke`, with the public client's `client_id`. Needs `clientId`. */
   revokeEndpoint?: 'token' | 'oauth';
   /**
    * Which refresh the app's client uses.
    * - `'refresh'` (default): `POST /refresh` with a JSON body (no `client_id`).
-   * - `'token'`: `POST /token` as a form (`grant_type=refresh_token`, `client_id`, `refresh_token`), no `Idempotency-Key`.
-   *   **example-mobile-legacy's** (`example-mobile`), exactly what the app sends today. Lullaby decides from the request's
-   *   `client_id` whether to rotate: for `example-mobile` it keeps the refresh token (an Extended session) and the answer
-   *   has no `refresh_token`, so the one held is kept; an answer that carries one has it stored. A repeated refresh is
-   *   harmless. Needs `clientId`.
-   * - `'oauth'`: `POST /oauth/token` as a form (`grant_type=refresh_token`, `client_id`) with an `Idempotency-Key`.
-   *   example-health (`example-health`): every refresh rotates the token once; the key is written to the store before the
-   *   request and reused for one retry after a network error and for the next refresh if that fails too, so Lullaby
-   *   gives back the successor it already minted instead of revoking the family as a replay. The answer's
-   *   `refresh_absolute_expires_at` and `refresh_family_id` are stored. Needs `clientId`.
+   * - `'token'`: `POST /token` as a form (`grant_type=refresh_token`, `client_id`, `refresh_token`), the OAuth refresh.
+   *   Whether the refresh token rotates is the client's setting on the server (`rotate_refresh_tokens`): an answer with
+   *   a new `refresh_token` has it stored, an answer without one keeps the one held. Needs `clientId`.
    */
-  refreshEndpoint?: 'refresh' | 'token' | 'oauth';
+  refreshEndpoint?: 'refresh' | 'token';
   /**
    * Whether a response from the app's own backend (`authFetch`, any origin but `baseUrl`) refuses the access token, so
    * that the request is refreshed and replayed once. Called for 401 responses, with a clone you may read. Default: every
@@ -76,12 +69,9 @@ export interface NativeAuthOptions {
   /**
    * After a refresh that could not be told (outage, 429), no new refresh is tried for this long (default 30 000 ms, or the
    * answer's `Retry-After`): an access token that is still valid is used meanwhile, and an ended one (or none) rejects with
-   * `SessionRefreshUnavailableError` without a request. Capped at 60 s after a `refreshEndpoint: 'oauth'` attempt whose key
-   * was sent, because Lullaby keeps the answer for that key only 120 s. `auth.refresh()` always tries.
+   * `SessionRefreshUnavailableError` without a request. `auth.refresh()` always tries.
    */
   refreshCooldownMs?: number;
-  /** A fresh unguessable id of 22 to 200 printable ASCII characters (checked), for the `Idempotency-Key` (default `crypto.randomUUID()`; pass `Crypto.randomUUID` where Web Crypto is missing). */
-  randomId?: () => string | Promise<string>;
   /** The clock, in epoch ms. */
   now?: () => number;
 }
@@ -92,9 +82,6 @@ export interface TokenAnswer {
   refresh_token?: string | null;
   expires_in?: number | null;
   session_id?: string | null;
-  /** example-health's token answers only. */
-  refresh_absolute_expires_at?: string | null;
-  refresh_family_id?: string | null;
 }
 
 export interface NativeAuth {
@@ -130,7 +117,7 @@ export interface NativeAuth {
    */
   refresh: () => Promise<NativeTokens>;
   /** Stores the tokens of a sign-in answer. Rejects, storing nothing, when either token is missing. */
-  acceptTokens: (answer: TokenAnswer, extra?: { userId?: string; authenticatedAt?: string; assuranceLevel?: 'baseline' | 'strong' }) => Promise<NativeTokens>;
+  acceptTokens: (answer: TokenAnswer, extra?: { userId?: string }) => Promise<NativeTokens>;
   /**
    * Ends the session here and at Lullaby: waits for a refresh in flight, clears the tokens, then revokes the refresh
    * token (`token_type_hint: refresh_token`), best effort and time-boxed. The tokens are cleared whatever the revoke does.
@@ -162,23 +149,6 @@ function isDefinite(error: AuthApiError): boolean {
 
 /** The cooldown never outlasts this, whatever `Retry-After` says. */
 const MAX_COOLDOWN_MS = 5 * 60_000;
-/** Lullaby keeps a rotated answer for its `Idempotency-Key` for 120 s (`HEALTH_RECOVERY_WINDOW_SECS`); retry well inside it. */
-const MAX_PENDING_COOLDOWN_MS = 60_000;
-
-/** The server's `valid_idempotency_key`: 22 to 200 printable ASCII characters. */
-const isValidIdempotencyKey = (value: unknown): value is string => typeof value === 'string' && value.length >= 22 && value.length <= 200 && /^[\x21-\x7e]+$/.test(value);
-
-/** A refresh that found the session replaced (a new sign-in) before it could write: the newer session stands. */
-class Superseded {
-  constructor(readonly current: NativeTokens | null) {}
-}
-
-function defaultRandomId(): string {
-  const web = globalThis.crypto;
-  if (web?.randomUUID) return web.randomUUID();
-  if (web?.getRandomValues) return Array.from(web.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
-  throw new Error('No source of randomness: pass `randomId` (for example `Crypto.randomUUID` from expo-crypto).');
-}
 
 async function withTimeout(task: (signal: AbortSignal) => Promise<Response>, ms: number): Promise<Response> {
   const controller = new AbortController();
@@ -210,21 +180,11 @@ async function prepare(options: NativeAuthOptions, input: RequestInfo | URL, ini
 
 export function createNativeAuth(options: NativeAuthOptions): NativeAuth {
   if (options.revokeEndpoint === 'oauth' && !options.clientId) throw new Error("createNativeAuth: revokeEndpoint 'oauth' needs a clientId (it is sent as client_id).");
-  if ((options.refreshEndpoint === 'oauth' || options.refreshEndpoint === 'token') && !options.clientId) {
+  if (options.refreshEndpoint === 'token' && !options.clientId) {
     throw new Error(`createNativeAuth: refreshEndpoint '${options.refreshEndpoint}' needs a clientId (it is sent as client_id).`);
   }
   const store = options.store;
   const origin = new URL(options.baseUrl).origin;
-  /** An `Idempotency-Key`, checked: a key the server would refuse (400) must not be stored, and nothing is sent with it. */
-  const newId = async (): Promise<string> => {
-    const id = await (options.randomId ?? defaultRandomId)();
-    if (!isValidIdempotencyKey(id)) {
-      throw new Error(
-        `createNativeAuth: randomId must return 22 to 200 printable ASCII characters for the Idempotency-Key (it returned ${typeof id === 'string' ? `${(id as string).length} characters` : typeof id}).`,
-      );
-    }
-    return id;
-  };
   const now = options.now ?? Date.now;
   const skew = options.refreshSkewMs ?? 120_000;
   const base: Send = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
@@ -245,8 +205,6 @@ export function createNativeAuth(options: NativeAuthOptions): NativeAuth {
   };
   let cooldownUntil = 0;
   let cooldownStatus = 0;
-  /** Whether the last rotating attempt put its `Idempotency-Key` on the wire. */
-  let keySent = false;
 
   /** A refresh is not tried before `cooldownUntil`: the error to give instead, with what is left of the wait. */
   const cooldownError = (): SessionRefreshUnavailableError =>
@@ -259,48 +217,13 @@ export function createNativeAuth(options: NativeAuthOptions): NativeAuth {
 
   let inflight: Promise<NativeTokens> | undefined;
 
-  /** The rotating refresh (`refreshEndpoint: 'oauth'`): the attempt id is stored first and a lost answer is asked again once. */
-  const oauthRefresh = async (held: NativeTokens): Promise<TokenAnswer> => {
-    let attemptId = held.pendingRefreshAttemptId;
-    if (!isValidIdempotencyKey(attemptId)) {
-      // No attempt owed (or a stored one the server would refuse, which never reached it): make one, and store it first.
-      const fresh = await newId();
-      // The key took a moment: only the session that holds this refresh token may be written to.
-      const current = await store.read();
-      if (!current || current.refreshToken !== held.refreshToken) throw new Superseded(current);
-      await store.write({ ...current, pendingRefreshAttemptId: fresh });
-      attemptId = fresh;
-    }
-    const key = attemptId;
-    const call = () =>
-      oauthToken({
-        client: refreshClient,
-        body: { grant_type: 'refresh_token', client_id: options.clientId, refresh_token: held.refreshToken },
-        headers: { 'Idempotency-Key': key },
-        throwOnError: true,
-      });
-    keySent = true;
-    try {
-      return (await call()).data;
-    } catch (first) {
-      // An answer from Lullaby is final. No answer (a timeout, a dropped connection): the server may have rotated
-      // already and keeps the successor for this key for a short time, so ask once more now, with the same token and key.
-      if (first instanceof AuthApiError) throw first;
-      return (await call()).data;
-    }
-  };
-
   const run = singleFlight(async (): Promise<NativeTokens> => {
-    keySent = false;
     const held = await store.read();
     if (!held?.refreshToken) throw new AuthApiError({ status: 401, body: { error: 'Not signed in' } });
     const via = options.refreshEndpoint ?? 'refresh';
-    const rotating = via === 'oauth';
     let data: TokenAnswer;
     try {
-      if (via === 'oauth') {
-        data = await oauthRefresh(held);
-      } else if (via === 'token') {
+      if (via === 'token') {
         data = (
           await tokenCall({
             client: refreshClient,
@@ -312,10 +235,6 @@ export function createNativeAuth(options: NativeAuthOptions): NativeAuth {
         data = (await refreshCall({ client: refreshClient, body: { refresh_token: held.refreshToken }, throwOnError: true })).data;
       }
     } catch (error) {
-      if (error instanceof Superseded) {
-        if (!error.current) throw new AuthApiError({ status: 401, body: { error: 'Not signed in' } });
-        return error.current;
-      }
       if (error instanceof AuthApiError && isDefinite(error)) {
         // The call took a while: a sign-in or sign-out may have replaced the session. Only the session that sent
         // this refresh token may be ended by its refusal.
@@ -333,40 +252,20 @@ export function createNativeAuth(options: NativeAuthOptions): NativeAuth {
           cause: error,
         });
       }
-      // The key of this attempt (a bad `randomId`) is a bug in the app, not an outage: it reaches the caller as it is.
-      if (error instanceof Error && error.message.startsWith('createNativeAuth:')) throw error;
       throw new SessionRefreshUnavailableError({ status: 0, retryable: true, cause: error });
     }
-    // The key of the next attempt, made before the session is read: nothing may sit between the read that checks the
-    // session is still this one and the write. A key that cannot be made now must not lose the answer (Lullaby has
-    // already rotated); the next refresh makes its own, before anything is sent.
-    const nextAttempt = rotating ? await newId().catch(() => undefined) : undefined;
     const current = await store.read();
     if (!current) throw new AuthApiError({ status: 401, body: { error: 'Not signed in' } });
     if (current.refreshToken !== held.refreshToken) return current; // superseded; its tokens are newer than these
     if (!data.access_token) throw new SessionRefreshUnavailableError({ status: 200, retryable: true, message: 'The refresh answer held no access token.' });
-    if (rotating && !data.refresh_token?.trim()) {
-      throw new SessionRefreshUnavailableError({ status: 200, retryable: true, message: 'The refresh answer held no refresh token.' });
-    }
     const next: NativeTokens = {
       ...current,
       accessToken: data.access_token,
-      // `/refresh` and `/token` for a first-party client keep the refresh token; an answer without a new one leaves it valid
+      // A client that does not rotate keeps its refresh token: an answer without a new one leaves it valid
       refreshToken: data.refresh_token?.trim() ? data.refresh_token : current.refreshToken,
       expiresAt: now() + (data.expires_in ?? 3600) * 1000,
       ...(data.session_id ? { sessionId: data.session_id } : {}),
-      ...(rotating
-        ? {
-            ...(data.refresh_absolute_expires_at ? { refreshAbsoluteExpiresAt: data.refresh_absolute_expires_at } : {}),
-            ...(data.refresh_family_id ? { refreshFamilyId: data.refresh_family_id } : {}),
-          }
-        : {}),
     };
-    if (rotating) {
-      // this attempt is over: the next refresh has a key of its own (none stored if one could not be made)
-      if (nextAttempt) next.pendingRefreshAttemptId = nextAttempt;
-      else delete next.pendingRefreshAttemptId;
-    }
     await store.write(next);
     return next;
   });
@@ -381,8 +280,7 @@ export function createNativeAuth(options: NativeAuthOptions): NativeAuth {
       (error: unknown) => {
         if (error instanceof SessionRefreshUnavailableError) {
           const wait = error.retryAfterSeconds !== undefined ? error.retryAfterSeconds * 1000 : (options.refreshCooldownMs ?? 30_000);
-          // A key that reached the server is only good for its recovery window: come back inside it.
-          cooldownUntil = now() + Math.min(wait, keySent ? MAX_PENDING_COOLDOWN_MS : MAX_COOLDOWN_MS);
+          cooldownUntil = now() + Math.min(wait, MAX_COOLDOWN_MS);
           cooldownStatus = error.status;
         }
       },
@@ -475,10 +373,6 @@ export function createNativeAuth(options: NativeAuthOptions): NativeAuth {
       expiresAt: now() + (answer.expires_in ?? 3600) * 1000,
       ...(answer.session_id ? { sessionId: answer.session_id } : {}),
       ...(extra?.userId ? { userId: extra.userId } : {}),
-      ...(extra?.authenticatedAt ? { authenticatedAt: extra.authenticatedAt } : {}),
-      ...(extra?.assuranceLevel ? { assuranceLevel: extra.assuranceLevel } : {}),
-      ...(answer.refresh_absolute_expires_at ? { refreshAbsoluteExpiresAt: answer.refresh_absolute_expires_at } : {}),
-      ...(answer.refresh_family_id ? { refreshFamilyId: answer.refresh_family_id } : {}),
     };
     await store.write(tokens);
     cooldownUntil = 0;

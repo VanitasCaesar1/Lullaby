@@ -3,12 +3,12 @@ import { describe, expect, test } from 'vitest';
 import { AuthApiError, errorFromResponse } from '../src';
 
 describe('AuthApiError tells the four body shapes and the empty body apart', () => {
-  test('health: {"error": {code, message}}', () => {
+  test('nested: {"error": {code, message}}', () => {
     const e = new AuthApiError({
       status: 429,
       body: { error: { code: 'rate_limited', message: 'Slow down', retry_after_seconds: 30 } },
     });
-    expect(e.kind).toBe('health');
+    expect(e.kind).toBe('nested');
     expect(e.code).toBe('rate_limited');
     expect(e.message).toBe('Slow down');
     expect(e.retryAfterSeconds).toBe(30);

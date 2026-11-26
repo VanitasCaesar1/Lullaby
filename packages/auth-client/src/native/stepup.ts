@@ -17,9 +17,9 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 /**
  * The purpose a `step_up_required` refusal names, or `undefined` when the error is anything else (or names no purpose, or
  * an odd one). Reads `AuthApiError` and, by shape, the app's own error (`status`, `code`, `body.purpose` or `purpose`).
- * Both bodies are read: Lullaby's `{ error: 'step_up_required', purpose }` (403) and Health's nested
- * `{ error: { code: 'step_up_required', purpose } }` (example-health's backend answers it with 428, Lullaby's `/v1`
- * routes with 403).
+ * Both bodies are read: Lullaby's `{ error: 'step_up_required', purpose }` (403) and the nested
+ * `{ error: { code: 'step_up_required', purpose } }` (Lullaby's `/v1` routes answer it with 403; an app's own backend
+ * may answer it with 428).
  */
 export function stepUpPurposeOf(error: unknown): string | undefined {
   if (!isRecord(error) && !(error instanceof Error)) return undefined;

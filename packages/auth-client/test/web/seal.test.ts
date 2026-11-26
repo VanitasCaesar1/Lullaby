@@ -44,8 +44,8 @@ describe('sealing a session cookie', () => {
     expect(() => createSealer({ secret: '' })).toThrow();
   });
 
-  test('stays readable by the clinic cookie format (PBKDF2 100000 x SHA-256, AES-GCM, IV first)', async () => {
-    // The clinic app sealed with salt "example-portal-session"; adopting the package must not sign desks out.
+  test('stays readable by the unversioned cookie format (PBKDF2 100000 x SHA-256, AES-GCM, IV first)', async () => {
+    // An app that sealed with salt "example-portal-session" before adopting the package keeps its people signed in.
     const encoder = new TextEncoder();
     const keyMaterial = await crypto.subtle.importKey('raw', encoder.encode(SECRET), { name: 'PBKDF2' }, false, ['deriveKey']);
     const key = await crypto.subtle.deriveKey(

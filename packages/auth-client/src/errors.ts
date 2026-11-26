@@ -2,7 +2,7 @@
  * The service sends four error body shapes and, from the authentication and rate-limit layers,
  * sometimes no body at all. `AuthApiError` tells them apart by shape:
  *
- * - `health`: `{"error": {"code", "message", "retry_after_seconds"?}}` (the `/v1/*` routes)
+ * - `nested`: `{"error": {"code", "message", "retry_after_seconds"?}}` (the `/v1/security/*` routes)
  * - `coded`: `{"error": "<code>", "message": "<text>", ...more}` (clients branch on `code`)
  * - `oauth`: `{"error": "<code>", "error_description": "<text>"}` (RFC 6749; `/token`, `/authorize`)
  * - `plain`: `{"error": "<message>"}` (older routes; `message` is the text, there is no code)
@@ -12,7 +12,7 @@
  *
  * An OAuth error with no `error_description` has the plain shape and is reported as `plain`.
  */
-export type AuthErrorKind = 'health' | 'coded' | 'oauth' | 'plain' | 'empty' | 'unknown';
+export type AuthErrorKind = 'nested' | 'coded' | 'oauth' | 'plain' | 'empty' | 'unknown';
 
 export interface AuthErrorInit {
   status: number;
@@ -25,7 +25,7 @@ export interface AuthErrorInit {
 export class AuthApiError extends Error {
   readonly kind: AuthErrorKind;
   readonly status: number;
-  /** Machine-readable code: `health`, `coded` and `oauth` bodies have one. */
+  /** Machine-readable code: `nested`, `coded` and `oauth` bodies have one. */
   readonly code: string | undefined;
   /** `oauth` only: `error_description`. */
   readonly description: string | undefined;
@@ -89,7 +89,7 @@ function classify(body: unknown): Classified {
   const error = body.error;
   if (isRecord(error) && typeof error.code === 'string') {
     return {
-      kind: 'health',
+      kind: 'nested',
       code: error.code,
       message: typeof error.message === 'string' ? error.message : undefined,
       retryAfterSeconds:

@@ -1,12 +1,12 @@
 # @lullaby/auth-client
 
-The client library for Lullaby: a typed client generated from the service's OpenAPI document, a web adapter for apps with a server (the BFF pattern), a native adapter for the Expo apps, and unstyled React screens for the security centre.
+The client library for Lullaby: a typed client generated from the service's OpenAPI document, a web adapter for apps with a server (the BFF pattern), a native adapter for Expo apps, and unstyled React screens for the security centre.
 
 | Entry | What it is | Runs in |
 | --- | --- | --- |
 | `@lullaby/auth-client` | Generated calls, Zod schemas, typed errors, single-flight refresh, `token_stale` retry | anywhere with `fetch` (React Native too) |
 | `@lullaby/auth-client/web` | Cookie session, guards, security route handlers, passkey wrapper | your server (Web `Request`/`Response`); the passkey wrapper in the browser |
-| `@lullaby/auth-client/native` | Keychain token store, `createNativeAuth` (single-flight rotating refresh, token-refusal retry, revoke), passkey adapter, step-up proofs, hosted sign-in (PKCE) deep-link flow | Expo / React Native (no native module is imported: the app passes them in) |
+| `@lullaby/auth-client/native` | Keychain token store, `createNativeAuth` (single-flight refresh, token-refusal retry, revoke), passkey adapter, step-up proofs, hosted sign-in (PKCE) deep-link flow | Expo / React Native (no native module is imported: the app passes them in) |
 | `@lullaby/auth-client/ui` | `useSession`, `useSecurity`, `SessionList`, `SecurityCenter` | the browser (React 18 or 19) |
 
 Install from the GitHub Packages registry and pin the exact version.
@@ -104,7 +104,7 @@ Use `export const runtime = 'nodejs'` if you refresh on the server with a Node-o
 ### Cookies
 
 - **Name.** Where cookies are `Secure` (`secure`, default `NODE_ENV === 'production'`) the session cookie is `__Host-<cookieName>` (`Path=/`, no `Domain`: a sibling subdomain cannot set or replace it). `hostPrefix: false` opts out. `create`, `clear` and `cookieFor` therefore return arrays of `Set-Cookie` values (one in dev), and `resolve`'s `setCookies` is an array: append each.
-- **The old (unprefixed) name is a time-boxed migration, not a permanent fallback.** A sibling `*.example.com` page can set a cookie with `Domain=.example.com` under the old name, holding a valid session of its own; if the old name were always read, that session would be accepted after the person signs out, and `clear()` could not remove it. So the old name is read only for a session sealed before the switch: `hostPrefixSince` (a time, or a function; the time of the build that introduced the `__Host-` name, fixed by the bundler like `legacyStartedAt`, never computed at startup) is **required** in production, and a value under the old name is accepted only if its sealed `started_at` is before that moment and the clock is within 24 hours after it. A value with no `started_at`, one minted later, or any value after the 24 hours is refused: `resolve` answers `anonymous` with a clearing `Set-Cookie` for the old name, `read` gives `null`. An accepted one is rewritten under `__Host-` on that response (and the old name cleared), so it is used once. `legacyNameFallback: false` drops the fallback at once (nothing is read under the old name, no `hostPrefixSince` needed): set it after the 24 hours. Every write, `clear()` and every refusal clear the old name host-only; give `cookieParentDomain: '.example.com'` and they also clear it with `Domain=<that>`, which removes a planted cookie (a browser honours that on any host inside the domain). A cutoff later than now (wrong units, a typo) is refused when the session is created, and a function that returns one reads nothing under the old name. Not covered: a sibling that holds a still-valid pre-switch session can replay it inside the 24 hours. **Clinic OS adoption:** today's clinic cookie (`example_portal_session`, written before the caps) carries no `started_at`, so under the `__Host-` name in production it is refused and every clinic user signs in once more; `legacyStartedAt` only applies under the current name (`hostPrefix: false`, or dev).
+- **The old (unprefixed) name is a time-boxed migration, not a permanent fallback.** A sibling `*.example.com` page can set a cookie with `Domain=.example.com` under the old name, holding a valid session of its own; if the old name were always read, that session would be accepted after the person signs out, and `clear()` could not remove it. So the old name is read only for a session sealed before the switch: `hostPrefixSince` (a time, or a function; the time of the build that introduced the `__Host-` name, fixed by the bundler like `legacyStartedAt`, never computed at startup) is **required** in production, and a value under the old name is accepted only if its sealed `started_at` is before that moment and the clock is within 24 hours after it. A value with no `started_at`, one minted later, or any value after the 24 hours is refused: `resolve` answers `anonymous` with a clearing `Set-Cookie` for the old name, `read` gives `null`. An accepted one is rewritten under `__Host-` on that response (and the old name cleared), so it is used once. `legacyNameFallback: false` drops the fallback at once (nothing is read under the old name, no `hostPrefixSince` needed): set it after the 24 hours. Every write, `clear()` and every refusal clear the old name host-only; give `cookieParentDomain: '.example.com'` and they also clear it with `Domain=<that>`, which removes a planted cookie (a browser honours that on any host inside the domain). A cutoff later than now (wrong units, a typo) is refused when the session is created, and a function that returns one reads nothing under the old name. Not covered: a sibling that holds a still-valid pre-switch session can replay it inside the 24 hours. **Adopting it over an older cookie:** a cookie written before the caps carries no `started_at`, so under the `__Host-` name in production it is refused and every user signs in once more; `legacyStartedAt` only applies under the current name (`hostPrefix: false`, or dev).
 - **Seal format.** `base64url(0x01 || iv || ciphertext || tag)`, AES-256-GCM, with the use of the value (`session`, `passkey-mfa`…) as additional authenticated data: a value sealed for one use is refused by every other (`session.sealerFor(purpose)`, `createSealer(...).for(purpose)`; `session` and the empty name are refused, so a purpose sealer cannot stand in for the session one). `session.unseal` checks that the value is a session, as `read` does. The session sealer still opens the unversioned format example-portal wrote (keep `salt: 'example-portal-session'`); sealers for other purposes never do.
 - **`legacyStartedAt`.** A cookie written before the caps has no `started_at`; it is taken to have begun at `legacyStartedAt` (a time, or a function), never later, so replaying it does not restart its 24 hours. The default is when this process started, which gives such cookies a fresh 24 hours on every restart. Pass the time of the build that introduced the caps, fixed by the bundler: Vite `define: { __BUILD_TIME__: Date.now() }` (declare `const __BUILD_TIME__: number`) and `legacyStartedAt: __BUILD_TIME__`; Next.js `env`/`webpack.DefinePlugin` likewise. Once every cookie older than the caps has expired (24 hours after that deploy), the option no longer matters.
 - **A refresh that fails mid-request.** When Lullaby refuses a token and then refuses the refresh token, the answer is `401 session_ended` and the cookie is cleared; when Lullaby cannot be reached it is `503 unavailable` and the cookie is kept. `resolved.forceRefresh()` says which: `'refreshed' | 'expired' | 'unavailable'`.
@@ -164,7 +164,7 @@ Options: `accept(tokens)` for your seat check (a refusal, or a throw from `accep
 
 ## Expo apps: the native adapter
 
-The mobile apps (example-mobile-legacy, example-health) hold their tokens themselves. The `native` entry is the part every one of them wrote by hand: the keychain store, the refresh that rotates, the passkey sheet, the step-up proof and the browser round trip. It imports no React Native module: you pass `expo-secure-store`, `react-native-passkeys`, `expo-crypto` and `expo-web-browser` in, so it works with whichever version the app has (they are optional peer dependencies) and tests with plain objects.
+A mobile app holds its tokens itself. The `native` entry is the part every such app would write by hand: the keychain store, the refresh, the passkey sheet, the step-up proof and the browser round trip. It imports no React Native module: you pass `expo-secure-store`, `react-native-passkeys`, `expo-crypto` and `expo-web-browser` in, so it works with whichever version the app has (they are optional peer dependencies) and tests with plain objects.
 
 ```ts
 // lib/auth.ts
@@ -176,85 +176,48 @@ import {
 
 export const auth = createNativeAuth({
   baseUrl: process.env.EXPO_PUBLIC_AUTH_URL!,
-  clientId: 'example-mobile',
-  refreshEndpoint: 'token', // example-mobile-legacy's: POST /token, form, client_id=example-mobile. example-health sets
-  // clientId: 'example-health', refreshEndpoint: 'oauth' and revokeEndpoint: 'oauth' (see "Which app uses which refresh").
+  clientId: 'example-app',
+  refreshEndpoint: 'token', // POST /token, form, client_id=example-app (see "Refresh and revoke")
   store: createSecureTokenStore({
     secureStore: SecureStore,
     options: { keychainService: 'lullaby.auth', keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }, // on every get, set and delete
     // persistAccessToken: false, // keep only the refresh token in the keychain
   }),
   headers: async () => ({ 'X-Device-ID': await getDeviceId(), ...deviceHeaders() }),
-  fetch: nitroTransport, // the app's own transport, if it has one
+  fetch: appTransport, // the app's own transport, if it has one
   onSessionExpired: () => signedOut(),
 });
-export const passkeys = createNativePasskeys({ auth, passkeys: Passkeys, clientId: 'example-mobile', appSource: 'example-mobile' });
+export const passkeys = createNativePasskeys({ auth, passkeys: Passkeys, clientId: 'example-app', appSource: 'example-app' });
 ```
 
 ### Tokens and refresh
 
 - `auth.client` takes any generated call (`identify({ client: auth.client, ... })`). It sends the bearer, `X-Lullaby-Client` and your `headers`, and types every failure as `AuthApiError`.
 - `auth.authFetch` is the same bearer and refresh for the app's **own** backend (`api.example.com`): `await auth.authFetch(url, init)`. It resolves with the response (a 401 that stays after the replay included) and rejects when it cannot get one: with `AuthApiError` when the refresh it needed was refused (the session is over: tokens cleared, `onSessionExpired` has run), with `SessionRefreshUnavailableError` when that refresh could not be told (session kept, request not replayed), and with whatever `fetch` throws (`TypeError` offline, an abort) otherwise.
-- **Refresh on refusal only.** Lullaby's own origin: a 401 is a token refusal, so the request is refreshed once and replayed once, only when its body is empty, exactly `{"error":"Unauthorized"}`, or `token_stale` (`AuthApiError.isTokenRefusal`); any other 401 body (`invalid_code`, `Invalid credentials`) is an answer and is thrown as it is. **The app's own backend** (any other origin, through `authFetch`) answers its own way (backendgo's refused token is a coded `{"error":"invalid_credentials"}` 401), so there **every 401 is a token refusal** by default; pass `isRefusal(response)` (called with a clone of each 401) to narrow it. The replay is the last word, so a second refusal cannot loop. A request that carried no bearer is never replayed.
-- **One refresh at a time.** Ten calls that meet an expired token share one `/refresh`, and a request refused after another already refreshed is replayed with the stored token, not a second refresh. The access token is refreshed ahead of use when it ends within two minutes (`refreshSkewMs`, needs `expiresAt`) and on a cold start when only a refresh token was kept.
+- **Refresh on refusal only.** Lullaby's own origin: a 401 is a token refusal, so the request is refreshed once and replayed once, only when its body is empty, exactly `{"error":"Unauthorized"}`, or `token_stale` (`AuthApiError.isTokenRefusal`); any other 401 body (`invalid_code`, `Invalid credentials`) is an answer and is thrown as it is. **The app's own backend** (any other origin, through `authFetch`) answers its own way, so there **every 401 is a token refusal** by default; pass `isRefusal(response)` (called with a clone of each 401) to narrow it. The replay is the last word, so a second refusal cannot loop. A request that carried no bearer is never replayed.
+- **One refresh at a time.** Ten calls that meet an expired token share one refresh, and a request refused after another already refreshed is replayed with the stored token, not a second refresh. The access token is refreshed ahead of use when it ends within two minutes (`refreshSkewMs`, needs `expiresAt`) and on a cold start when only a refresh token was kept.
 - **A refresh that proves nothing keeps the session.** Only Lullaby's own refusals end it (tokens cleared, `onSessionExpired` once): `invalid_grant`, `session_ended`, `session_revoked`, `session_expired`, `account_suspended`, and `/refresh`'s plain `Invalid refresh token`, `Session has been revoked`, `Session expired`, `User not found`, `Account is unavailable`, as a 400, 401 or 403. Everything else rejects with `SessionRefreshUnavailableError` (`retryable`, `retryAfterSeconds`) and the session stays: an outage, a 429, a proxy or WAF page, a bare `{"error":"Forbidden"}` or `{"error":"Unauthorized"}` from a middleware layer, an `invalid_request`, an empty 401, a timeout (`refreshTimeoutMs`), a network failure. A refresh that finishes after a sign-out or a new sign-in does not write over it.
-- **An outage near the end of the access token does not stop calls.** When the token is inside the refresh skew but has not ended and the refresh cannot be told, `getAccessToken()` and `authFetch` use the token in hand and do not try again for `refreshCooldownMs` (30 s, or the answer's `Retry-After`). A token that has ended, or none (a cold start), rejects with `SessionRefreshUnavailableError` as well, **and so does every later call until the cooldown is over, without a request** (`retryAfterSeconds` says how long is left; `authFetch` and a 401 refresh behave the same). A cooldown after a `refreshEndpoint: 'oauth'` attempt whose key was sent is capped at 60 s whatever `Retry-After` says: Lullaby keeps the answer for that key for 120 s, so the next try must come inside it. `auth.refresh()` always tries, and a successful refresh or sign-in ends the cooldown.
+- **An outage near the end of the access token does not stop calls.** When the token is inside the refresh skew but has not ended and the refresh cannot be told, `getAccessToken()` and `authFetch` use the token in hand and do not try again for `refreshCooldownMs` (30 s, or the answer's `Retry-After`, at most 5 minutes). A token that has ended, or none (a cold start), rejects with `SessionRefreshUnavailableError` as well, **and so does every later call until the cooldown is over, without a request** (`retryAfterSeconds` says how long is left; `authFetch` and a 401 refresh behave the same). `auth.refresh()` always tries, and a successful refresh or sign-in ends the cooldown.
 - `auth.getAccessToken()` gives a token good for a call now (`null` when signed out), for code that builds its own requests.
-- `auth.acceptTokens(answer)` stores the tokens of a sign-in answer (password, OTP, hosted flow) with their expiry.
-- `auth.signOut()` waits for a refresh in flight, clears the tokens **first**, then revokes the refresh token with `token_type_hint: refresh_token` (time-boxed; a failed revoke never keeps anyone signed in). `revokeEndpoint: 'oauth'` uses example-health's `/oauth/revoke` with `client_id`.
+- `auth.acceptTokens(answer, { userId? })` stores the tokens of a sign-in answer (password, OTP, hosted flow) with their expiry.
+- `auth.signOut()` waits for a refresh in flight, clears the tokens **first**, then revokes the refresh token with `token_type_hint: refresh_token` (time-boxed; a failed revoke never keeps anyone signed in).
 
-### Which app uses which refresh
+### Refresh and revoke
 
-| | example-mobile-legacy (doctor) | example-health |
+| Option | Request | Use it for |
 |---|---|---|
-| `clientId` | `example-mobile` | `example-health` |
-| `refreshEndpoint` | `'token'`: `POST /token`, form `grant_type=refresh_token`, `client_id=example-mobile`, `refresh_token` (what m-new sends today: `${authUrl}/token`). The default, `'refresh'` (`POST /refresh`, JSON), is for other apps | `'oauth'`: `POST /oauth/token`, form `grant_type=refresh_token`, `client_id`, `refresh_token` |
-| Idempotency-Key | none | required by the server; one per refresh attempt |
-| What Lullaby does | Extended session, decided from the request's `client_id`: the refresh token does **not** rotate and the answer has no `refresh_token`, so the one held is kept (an answer that has one is stored); a repeated refresh is harmless | every refresh rotates the token once; a spent token replayed under another key revokes the whole family |
-| `revokeEndpoint` | `'token'` (default) | `'oauth'` |
-| Store | `createSecureTokenStore` with `legacySnakeCaseCodec` | a `TokenStore` over Health's `SecureCredentialStore`, mapped with `healthV1Codec` (see "Storage") |
+| `refreshEndpoint: 'refresh'` (default) | `POST /refresh`, JSON `{ refresh_token }` | a first-party app on Lullaby's own refresh route |
+| `refreshEndpoint: 'token'` | `POST /token`, form `grant_type=refresh_token`, `client_id`, `refresh_token` | the standard OAuth refresh; needs `clientId` |
+| `revokeEndpoint: 'token'` (default) | `POST /token/revoke` (RFC 7009) | any app |
+| `revokeEndpoint: 'oauth'` | `POST /oauth/revoke` with `client_id` | a public client; needs `clientId` |
 
-With `refreshEndpoint: 'oauth'` the adapter keeps Health's recovery contract (the same one `SessionCoordinator.refreshInner` has): the attempt id (`pendingRefreshAttemptId`) is written to the store **before** the request; after a network error or timeout (no answer) the request is sent once more with the same token and the same key, which Lullaby answers with the successor it already minted (it keeps it for 120 s); if that fails too the session is kept and the next refresh, even after a restart, still uses that key; after a success the next attempt gets a fresh key. The answer's `refresh_absolute_expires_at` and `refresh_family_id` are stored on the session (`refreshAbsoluteExpiresAt`, `refreshFamilyId`). The key comes from `crypto.randomUUID()`; where Web Crypto is missing pass `randomId: () => Crypto.randomUUID()`. A `randomId` result is checked when it is made against what Lullaby accepts (22 to 200 printable ASCII characters): anything else rejects the refresh with a plain `Error` naming the rule, before anything is stored or sent. Health's record wants at least 32 characters (the default is 36). While the session is being refreshed the store is written only if it still holds the refresh token that was sent, so a sign-in that lands meanwhile is never overwritten.
+Whether a refresh token rotates is the client's setting on the server (`rotate_refresh_tokens`, on by default). An answer that carries a new `refresh_token` has it stored; an answer without one keeps the token held. While the session is being refreshed the store is written only if it still holds the refresh token that was sent, so a sign-in that lands meanwhile is never overwritten.
 
 ### Storage
 
-`createSecureTokenStore({ secureStore, key?, options?, codec?, persistAccessToken? })` keeps one JSON value in the keychain and one in-memory copy (a cold start's parallel reads make one keychain read; a read that began before a write cannot restore the older value). `createMemoryTokenStore()` is for tests. A `TokenStore` is three methods (`read`, `write`, `clear`), so an app with its own record format implements it over its storage. `options` (`{ keychainService, keychainAccessible }`) goes to every `getItemAsync`, `setItemAsync` and `deleteItemAsync`: an item saved under a `keychainService` is found only with it. `legacySnakeCaseCodec` reads and writes example-mobile-legacy's existing `lullaby_tokens` value, so adopting does not sign doctors out, and every record it writes parses with m-new's own schema (a session with no access token, or no known expiry, is written as already expired and the old app refreshes it), so rolling back to a build without the package keeps them signed in.
+`createSecureTokenStore({ secureStore, key?, options?, codec?, persistAccessToken? })` keeps one JSON value in the keychain and one in-memory copy (a cold start's parallel reads make one keychain read; a read that began before a write cannot restore the older value). `createMemoryTokenStore()` is for tests. A `TokenStore` is three methods (`read`, `write`, `clear`), so an app with its own record format implements it over its storage. `options` (`{ keychainService, keychainAccessible }`) goes to every `getItemAsync`, `setItemAsync` and `deleteItemAsync`: an item saved under a `keychainService` is found only with it.
 
-`healthV1Codec` is example-health's `auth.session.v1` record (`SecureSessionRecordV1`) as a `TokenCodec`: `schemaVersion`, `refreshToken`, `sessionId`, `refreshFamilyId`, `refreshAbsoluteExpiresAt`, `authenticatedAt`, `assuranceLevel` and `pendingRefreshAttemptId` (or `null`), in Health's key order and no others (Health's schema is strict). A record Health wrote today decodes, and the same session encodes to the identical string (tested field for field). It never writes the access token, expiry or user id (Health holds the access token in memory only), so a decoded session has no access token and the first call refreshes. `decode` answers `null` for anything Health would call malformed; `encode` throws, naming the field, for a session without `sessionId`, `refreshFamilyId`, `refreshAbsoluteExpiresAt`, `authenticatedAt` or `assuranceLevel` (set the last two through `auth.acceptTokens(answer, { authenticatedAt, assuranceLevel })` or in your store's `write`), and writes an attempt id shorter than 32 characters as `null` (the default `randomId` makes 36 characters and Health's makes 64; a custom `randomId` must make at least 32 for Health, or a lost answer followed by a restart is replayed under a new key and the server revokes the family).
-
-The codec maps the value only. Health's record also has a reinstall check, the installation-epoch item (`auth.installation-epoch.v1`) beside the record, which `SecureCredentialStore` writes and reads and `createSecureTokenStore` does not. So Health keeps its `SecureCredentialStore` (key `auth.session.v1`, `keychainService: 'com.example.health.auth'`, `AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`, the epoch item) and implements `TokenStore` over it:
-
-```ts
-// Health never persists the access token. It is tied to the refresh token it came with, so a record Health's own
-// coordinator replaced (sign-out, another person's sign-in) never picks up the previous person's access token.
-let inMemory: Pick<NativeTokens, 'accessToken' | 'expiresAt' | 'refreshToken'> | undefined;
-
-const healthStore: TokenStore = {
-  async read() {
-    const result = await credentials.read(); // SecureCredentialStore: reinstall and blocked-restore checks stay Health's
-    // Only these mean "signed out". `unavailable` (keychain error, locked device) and `blocked` mean "unknown": throw,
-    // so the package keeps the session and retries inside the server's 120 s recovery window instead of dropping a
-    // successor token it was just given.
-    if (result.status === 'absent' || result.status === 'reinstall' || result.status === 'malformed') return null;
-    if (result.status !== 'valid') throw new Error(`Health credentials ${result.status}`);
-    const tokens = healthV1Codec.decode(JSON.stringify(result.record));
-    if (!tokens) return null;
-    return inMemory && inMemory.refreshToken === tokens.refreshToken
-      ? { ...tokens, accessToken: inMemory.accessToken, expiresAt: inMemory.expiresAt }
-      : tokens; // none after a cold start (or for a record someone else wrote): the first call refreshes
-  },
-  async write(tokens) {
-    await credentials.write(JSON.parse(healthV1Codec.encode(tokens, { persistAccessToken: false }))); // schema.parse, epoch item, hasLocalCredential
-    inMemory = { accessToken: tokens.accessToken, expiresAt: tokens.expiresAt, refreshToken: tokens.refreshToken };
-  },
-  async clear() {
-    inMemory = undefined;
-    await credentials.delete();
-  },
-};
-```
-
-Where an app has no epoch check, `createSecureTokenStore({ secureStore, key: 'auth.session.v1', options: { keychainService: 'com.example.health.auth', keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY }, codec: healthV1Codec })` reads and writes the same value.
+Codecs turn a session into the stored string and back. `defaultTokenCodec` writes `{ v: 1, accessToken?, refreshToken, expiresAt?, sessionId?, userId? }`. `legacySnakeCaseCodec` reads and writes a snake_case record (`access_token`, `refresh_token`, `expires_at`, `user_id`, `token_type`), for an app that stored its session that way before adopting the package, so nobody is signed out. Every record it writes has a non-empty `access_token` and a numeric `expires_at` (a session with no access token, or no known expiry, is written as already expired), so rolling back to a build without the package keeps people signed in. Write a `TokenCodec` of your own for any other format.
 
 ### Passkeys
 
@@ -279,7 +242,7 @@ await withStepUp(
 );
 ```
 
-On `step_up_required` naming a purpose (403, or example-health's 428), `withStepUp` mints for that purpose and runs the call **once more**; the second run is the answer, whatever it is. No purpose named, another 403 code, or a cancelled prompt: the original error (or the cancel) comes back and nothing is retried. It reads `AuthApiError` and, by shape (`status`, `code`, `body.purpose`), the app's own error class, and Health's nested `{ error: { code: 'step_up_required', purpose } }` body. `createStepUpProofs()` holds one proof for one purpose, once, until it expires.
+On `step_up_required` naming a purpose (403, or 428 from an app's own backend), `withStepUp` mints for that purpose and runs the call **once more**; the second run is the answer, whatever it is. No purpose named, another 403 code, or a cancelled prompt: the original error (or the cancel) comes back and nothing is retried. It reads `AuthApiError` and, by shape (`status`, `code`, `body.purpose`), the app's own error class, and the nested `{ error: { code: 'step_up_required', purpose } }` body. `createStepUpProofs()` holds one proof for one purpose, once, until it expires.
 
 ### Hosted sign-in and deep links
 
@@ -291,26 +254,22 @@ import * as Crypto from 'expo-crypto';
 import { createHostedFlow, createSecureKeyValue, expoCrypto, isRedirectTo } from '@lullaby/auth-client/native';
 
 const hosted = createHostedFlow({
-  auth, baseUrl: AUTH_URL, clientId: 'example-health', redirectUri: 'examplehealth://auth/callback',
+  auth, baseUrl: AUTH_URL, clientId: 'example-app', redirectUri: 'exampleapp://auth/callback',
   store: createSecureKeyValue({ secureStore: SecureStore }), // or createMemoryKeyValue()
   crypto: expoCrypto(Crypto), requireIssuer: true,
 });
 const result = await hosted.signIn({ openAuthSession: WebBrowser.openAuthSessionAsync, returnTo: { name: 'profileSecurity' } });
 ```
 
-`begin()` keeps a fresh verifier, state and exchange attempt id (5 minutes) and builds the `/oauth/authorize` URL with S256. `complete(url)` checks the deep link and spends the transaction **whatever the outcome**: a `state` that does not match, a named issuer that is not this Lullaby (or none, with `requireIssuer`), an expired transaction, `error=` (`access_denied` is `cancelled`) all throw `HostedFlowError` and exchange nothing; the real link cannot be replayed into a transaction a forged one spent. Two of the same return at once (Android can deliver an intent twice) get the same result, not a second exchange. `exchange()` trades the code and verifier at `/oauth/token` through the adapter's transport (`X-Lullaby-Client`, your `headers`, the timeout) with the transaction's `Idempotency-Key` (example-health's server requires one), retries a dropped connection once with the same key, and stores the tokens; `exchange(result)` again after a failure asks with the same key, and for a result already exchanged gives the same tokens. `peek()` answers `{ state, returnTo }` only: the verifier is never read out of the store except inside `complete`'s result. Keeping the transaction in the keychain lets a return survive the app being killed behind the browser (Android): `complete(url)` from a `Linking` listener (`isRedirectTo(url, redirectUri)`) finds it. `returnTo` is plain data (a route name and ids), never a URL that came from outside.
+`begin()` keeps a fresh verifier and state (5 minutes) and builds the `/oauth/authorize` URL with S256. `complete(url)` checks the deep link and spends the transaction **whatever the outcome**: a `state` that does not match, a named issuer that is not this Lullaby (or none, with `requireIssuer`), an expired transaction, `error=` (`access_denied` is `cancelled`) all throw `HostedFlowError` and exchange nothing; the real link cannot be replayed into a transaction a forged one spent. Two of the same return at once (Android can deliver an intent twice) get the same result, not a second exchange. `exchange()` trades the code and verifier at `/oauth/token` through the adapter's transport (`X-Lullaby-Client`, your `headers`, the timeout) and stores the tokens; for a result already exchanged it gives the same tokens. `peek()` answers `{ state, returnTo }` only: the verifier is never read out of the store except inside `complete`'s result. Keeping the transaction in the keychain lets a return survive the app being killed behind the browser (Android): `complete(url)` from a `Linking` listener (`isRedirectTo(url, redirectUri)`) finds it. `returnTo` is plain data (a route name and ids), never a URL that came from outside.
 
-### Migration
+### Adopting it in an existing app
 
-**example-mobile-legacy** (`src/lib/auth`, `src/lib/api/client.ts`):
-- `session.ts`: replace `readSession`/`saveSession`/`clearSession`/`refreshSession` and the `SecureStore` plumbing with `createSecureTokenStore({ secureStore: SecureStore, key: 'lullaby_tokens', options: KEYCHAIN_OPTIONS, codec: legacySnakeCaseCodec })` and `createNativeAuth({ store, clientId: 'example-mobile', refreshEndpoint: 'token', headers: deviceHeaders + X-Device-ID, fetch: nitroTransport })`. `refreshEndpoint: 'token'` is today's `refreshSession` exactly: `POST ${authUrl}/token` as a form with `client_id=example-mobile` (Lullaby keeps the refresh token for that client), no `Idempotency-Key`, and the old refresh token kept when the answer has none. Keep `getDeviceId`, the MMKV session id and `bumpAccountEpoch` in the app (call it from `onSessionExpired` and after `acceptTokens`). `SessionRefreshUnavailableError` moves to the package (same `retryable`, `retryAfterSeconds`).
-- `client.ts` `attempt`: the manual `readSession`/expiry check and the "any 401 refreshes" branch become `auth.authFetch`; the 401 refresh then happens only on a token refusal. The coalescing, timeouts, retries and `ApiError` mapping stay.
-- `passkey.ts`: `loginWithPasskey`, `loginWithPasskeyMfa`, `registerPasskey` become `passkeys.signIn`, `passkeys.verifyMfa`, `passkeys.register`; `isCancellation` becomes `error.code === 'cancelled'` and the "no passkey" case (`no_credentials`) gets its own message. `mfa-step.ts` is `signInStep` (`mfa_required`, `mfa_enrollment_required`).
-- Sign-out (`session-provider.tsx` `revoke`) is `auth.signOut()`. Step-up for passkey removal is `withStepUp` around the `DELETE` with `mintStepUpProof`.
-
-**example-health** (`src/lib/auth`, `src/lib/api/auth-api.ts`, `src/lib/storage/secure-store.ts`):
-- It keeps the access token in memory and a versioned record (`SecureSessionRecordV1`, refresh family, assurance level) in the keychain under `auth.session.v1`, with an installation-epoch item. Implement `TokenStore` over `SecureCredentialStore` (three methods) and map the record with `healthV1Codec` (the recipe is under "Storage"); do not use the default codec for it, which writes another format and would sign existing installs out. `ExpoAuthApi.refresh` and `revoke` become `auth.refresh()` and `auth.signOut()` with `clientId: 'example-health'`, `refreshEndpoint: 'oauth'` and `revokeEndpoint: 'oauth'`; the package then does what `ExpoAuthApi.refresh` and `SessionCoordinator.refreshInner` do for the `Idempotency-Key` (a persisted attempt id, one retry after a network error with the same key, a new key after each success). `SessionCoordinator` keeps its restore, onboarding and offline logic and calls `auth.getAccessToken()` and `auth.refresh()` instead of its own single flight. Its record's `refreshFamilyId`, `refreshAbsoluteExpiresAt`, `pendingRefreshAttemptId`, `authenticatedAt` and `assuranceLevel` are fields of `NativeTokens`, which `healthV1Codec` maps.
-- `oauth-transaction.ts` and the PKCE/state code in `step-up.ts` become `createHostedFlow` (`begin`, `complete`, `exchange`); `validateAuthorizationResult` is `complete`. Its transaction-based step-up (`/v1/security/step-up`) keeps its own calls but uses the same `StepUpProof` store and `withStepUp`. Native passkeys (W7.1) use `createNativePasskeys` rather than the hosted enrolment.
+- Replace the app's own session read, save, clear and refresh with `createSecureTokenStore` (with `legacySnakeCaseCodec`, or a codec for the app's own format, so existing installs stay signed in) and `createNativeAuth`. Keep device ids and other app state in the app; call your own hooks from `onSessionExpired` and after `acceptTokens`.
+- The manual expiry check and "any 401 refreshes" logic in the app's API client become `auth.authFetch`; the 401 refresh then happens only on a token refusal.
+- Passkey sign-in, MFA and enrolment become `passkeys.signIn`, `passkeys.verifyMfa` and `passkeys.register`; a cancellation is `error.code === 'cancelled'`.
+- Sign-out is `auth.signOut()`. Step-up for a gated call (removing a passkey, say) is `withStepUp` around it with `mintStepUpProof`.
+- An app's own OAuth transaction and PKCE code become `createHostedFlow` (`begin`, `complete`, `exchange`).
 
 ## Screens
 

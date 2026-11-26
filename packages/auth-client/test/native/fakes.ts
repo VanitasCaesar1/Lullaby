@@ -115,99 +115,6 @@ export function fakePasskeys(
 
 export const osError = (name: string, message = name) => Object.assign(new Error(message), { name });
 
-/**
- * Lullaby's `/oauth/token` for example-health, written from the server's own rules (lullaby
- * `handlers/token.rs` `handle_health_token`, `rotate_health_refresh`, `exchange_health_code`; storage
- * `health.rs` `rotate_refresh`, `refresh_recovery_matches`):
- * - an `Idempotency-Key` of 22 to 200 printable ASCII characters is required, else 400 `invalid_request`;
- * - a refresh token rotates once; the same key with the same predecessor inside 120 s gets the successor's answer
- *   again (a lost answer is recoverable); any other use of a spent token revokes the whole family;
- * - a client secret is refused (`invalid_client`); unknown or revoked tokens are 401 `invalid_grant`, whose body is
- *   the bare `{"error":"invalid_grant"}` (no description);
- * - an authorization code is spent by the first exchange; the same key recovers its answer.
- */
-export function fakeHealthServer(options: { now?: () => number; absoluteExpiresAt?: string } = {}) {
-  const now = options.now ?? Date.now;
-  const RECOVERY_MS = 120_000;
-  interface Refresh {
-    sessionId: string;
-    familyId: string;
-    spent?: { attempt: string; until: number; response: Record<string, unknown> };
-  }
-  const refreshTokens = new Map<string, Refresh>();
-  const revokedFamilies = new Set<string>();
-  const codes = new Map<string, { spent?: { attempt: string; response: Record<string, unknown> } }>();
-  const seen: { grant: string | null; key: string | null; token: string | null }[] = [];
-  let serial = 0;
-
-  const validKey = (key: string | null): key is string => key !== null && key.length >= 22 && key.length <= 200 && /^[\x21-\x7e]+$/.test(key);
-  const refuse = (status: number, error: string, description?: string) =>
-    json(status, description ? { error, error_description: description } : { error });
-  const answer = (token: Refresh): Record<string, unknown> => {
-    serial += 1;
-    const refreshToken = `health-r${serial}`;
-    refreshTokens.set(refreshToken, { sessionId: token.sessionId, familyId: token.familyId });
-    return {
-      access_token: `health-a${serial}`,
-      token_type: 'Bearer',
-      expires_in: 900,
-      refresh_token: refreshToken,
-      refresh_inactivity_expires_in: 2_592_000,
-      refresh_absolute_expires_at: options.absoluteExpiresAt ?? '2027-01-01T00:00:00Z',
-      scope: 'health.session',
-      session_id: token.sessionId,
-      refresh_family_id: token.familyId,
-    };
-  };
-
-  const handler = (call: Call): Reply => {
-    const grant = call.form.get('grant_type');
-    const key = call.headers.get('idempotency-key');
-    seen.push({ grant, key, token: call.form.get('refresh_token') });
-    if (grant === 'refresh_token' && call.form.get('client_id') !== 'example-health') return refuse(400, 'invalid_request', 'not the health client');
-    if (grant !== 'refresh_token' && grant !== 'authorization_code') return refuse(400, 'unsupported_grant_type');
-    if (!validKey(key)) return refuse(400, 'invalid_request', 'Idempotency-Key is required');
-    if (call.form.get('client_secret')) return refuse(401, 'invalid_client');
-    if (grant === 'authorization_code') {
-      const code = codes.get(call.form.get('code') ?? '');
-      if (!code || !call.form.get('code_verifier') || !call.form.get('redirect_uri') || call.form.get('client_id') !== 'example-health') {
-        return refuse(401, 'invalid_grant');
-      }
-      if (code.spent) return code.spent.attempt === key ? json(200, code.spent.response) : refuse(401, 'invalid_grant');
-      const response = answer({ sessionId: `health-s${serial + 1}`, familyId: `health-f${serial + 1}` });
-      code.spent = { attempt: key, response };
-      return json(200, response);
-    }
-    const presented = call.form.get('refresh_token') ?? '';
-    const token = refreshTokens.get(presented);
-    if (!token || revokedFamilies.has(token.familyId)) return refuse(401, 'invalid_grant');
-    if (token.spent) {
-      if (token.spent.attempt === key && token.spent.until > now()) return json(200, token.spent.response);
-      revokedFamilies.add(token.familyId); // a spent token replayed: the family is gone
-      return refuse(401, 'invalid_grant');
-    }
-    const response = answer(token);
-    token.spent = { attempt: key, until: now() + RECOVERY_MS, response };
-    return json(200, response);
-  };
-
-  return {
-    handler,
-    seen,
-    /** A signed-in session's refresh token, as a successful sign-in left it. */
-    seed(refreshToken = 'health-r0'): string {
-      refreshTokens.set(refreshToken, { sessionId: 'health-s0', familyId: 'health-f0' });
-      return refreshToken;
-    },
-    issueCode(code: string): void {
-      codes.set(code, {});
-    },
-    familyRevoked: (familyId: string) => revokedFamilies.has(familyId),
-    /** The successor of a refresh token, if it has been spent. */
-    successorOf: (refreshToken: string) => refreshTokens.get(refreshToken)?.spent?.response,
-  };
-}
-
 /** `real` answers, then the answer is lost on the way back: the server did the work, the phone saw a dropped connection. */
 export const loseAnswer = (real: Handler, times = 1): Handler => async (call, n) => {
   const reply = await real(call, n);
@@ -217,11 +124,11 @@ export const loseAnswer = (real: Handler, times = 1): Handler => async (call, n)
 
 /**
  * Lullaby's `POST /token` refresh grant, written from the server's own rules (lullaby `handlers/token.rs`
- * `handle_refresh_token`, `is_first_party_client_id`, `TokenResponse`):
+ * `handle_refresh_token`, `TokenResponse`):
  * - the form must carry `client_id` (400 `invalid_request` "client_id is required" otherwise);
  * - an unknown token is 400 `invalid_grant`;
- * - a first-party client (`example-mobile`) is decided from the request's `client_id`: the refresh token does not rotate
- *   and the answer has **no `refresh_token` key** at all (`skip_serializing_if`); any other client rotates and gets one;
+ * - a client whose `rotate_refresh_tokens` is off (`example-app` here) keeps its refresh token and the answer has
+ *   **no `refresh_token` key** at all (`skip_serializing_if`); any other client rotates and gets one;
  * - the answer carries `session_id`, `refresh_absolute_expires_at` and `refresh_inactivity_expires_in`.
  */
 export function fakeMobileTokenServer(options: { rotateFirstParty?: boolean } = {}) {
@@ -245,7 +152,7 @@ export function fakeMobileTokenServer(options: { rotateFirstParty?: boolean } = 
       refresh_absolute_expires_at: '2027-01-01T00:00:00Z',
       session_id: sessionId,
     };
-    const firstParty = clientId === 'example-mobile';
+    const firstParty = clientId === 'example-app';
     if (!firstParty || options.rotateFirstParty) {
       const next = `mobile-r${serial}`;
       sessions.delete(token ?? '');

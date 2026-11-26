@@ -1,7 +1,7 @@
 export { createNativeAuth, SessionRefreshUnavailableError } from './session';
 export type { NativeAuth, NativeAuthOptions, TokenAnswer } from './session';
 
-export { createMemoryTokenStore, createSecureTokenStore, defaultTokenCodec, healthV1Codec, legacySnakeCaseCodec } from './storage';
+export { createMemoryTokenStore, createSecureTokenStore, defaultTokenCodec, legacySnakeCaseCodec } from './storage';
 export type { NativeTokens, SecureStoreLike, SecureTokenStoreOptions, TokenCodec, TokenStore } from './storage';
 
 export { signInStep } from './signin';

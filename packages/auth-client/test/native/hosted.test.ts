@@ -13,10 +13,10 @@ import {
   isRedirectTo,
   webCrypto,
 } from '../../src/native';
-import { fakeHealthServer, fakeSecureStore, fakeServer, json, loseAnswer } from './fakes';
+import { fakeSecureStore, fakeServer, json } from './fakes';
 
 const BASE = 'https://auth.test';
-const REDIRECT = 'examplehealth://auth/callback';
+const REDIRECT = 'exampleapp://auth/callback';
 const sha256b64url = (s: string) => createHash('sha256').update(s).digest('base64url');
 
 function setup(
@@ -33,14 +33,14 @@ function setup(
   const flow = createHostedFlow({
     auth,
     baseUrl: BASE,
-    clientId: 'example-health',
+    clientId: 'example-app',
     redirectUri: REDIRECT,
     store: kv,
     crypto: webCrypto(),
     now: opts.now,
   });
   /** What the app's storage holds for the sign-in in progress (the verifier is only ever read here, by the test). */
-  const kept = async () => JSON.parse((await kv.get()) ?? 'null') as { verifier: string; state: string; attemptId?: string } | null;
+  const kept = async () => JSON.parse((await kv.get()) ?? 'null') as { verifier: string; state: string } | null;
   return { server, store, auth, flow, kv, kept };
 }
 
@@ -51,7 +51,7 @@ describe('begin', () => {
     const u = new URL(url);
     expect(u.origin + u.pathname).toBe(`${BASE}/oauth/authorize`);
     expect(u.searchParams.get('response_type')).toBe('code');
-    expect(u.searchParams.get('client_id')).toBe('example-health');
+    expect(u.searchParams.get('client_id')).toBe('example-app');
     expect(u.searchParams.get('redirect_uri')).toBe(REDIRECT);
     expect(u.searchParams.get('code_challenge_method')).toBe('S256');
     expect(u.searchParams.get('state')).toBe(state);
@@ -148,7 +148,7 @@ describe('complete (the deep link coming back)', () => {
   test('a link for another redirect is refused and leaves the transaction alone', async () => {
     const { flow } = setup();
     const { state } = await flow.begin();
-    await expect(flow.complete(`examplehealth://other?code=abc&state=${state}`)).rejects.toMatchObject({ code: 'wrong_redirect' });
+    await expect(flow.complete(`exampleapp://other?code=abc&state=${state}`)).rejects.toMatchObject({ code: 'wrong_redirect' });
     expect(await flow.peek()).not.toBeNull();
   });
 
@@ -184,7 +184,7 @@ describe('exchange and sign-in', () => {
       grant_type: 'authorization_code',
       code: 'abc',
       code_verifier: held?.verifier,
-      client_id: 'example-health',
+      client_id: 'example-app',
       redirect_uri: REDIRECT,
     });
   });
@@ -232,7 +232,7 @@ describe('isRedirectTo', () => {
   test('matches the scheme, host and path of the redirect, whatever the query', () => {
     expect(isRedirectTo(`${REDIRECT}?code=1&state=2`, REDIRECT)).toBe(true);
     expect(isRedirectTo(REDIRECT, REDIRECT)).toBe(true);
-    expect(isRedirectTo('examplehealth://auth/other?code=1', REDIRECT)).toBe(false);
+    expect(isRedirectTo('exampleapp://auth/other?code=1', REDIRECT)).toBe(false);
     expect(isRedirectTo('https://evil.example/auth/callback', REDIRECT)).toBe(false);
     expect(isRedirectTo('not a url', REDIRECT)).toBe(false);
   });
@@ -262,9 +262,10 @@ describe('a doubled deep link (Android can deliver the same intent twice)', () =
   };
 
   test('two returns at once give one result, and one exchange sends one request', async () => {
-    const health = fakeHealthServer();
-    health.issueCode('abc');
-    const { flow, server, store } = setup({ kv: slowKv(), routes: { 'POST /oauth/token': health.handler } });
+    const { flow, server, store } = setup({
+      kv: slowKv(),
+      routes: { 'POST /oauth/token': () => json(200, { access_token: 'a1', refresh_token: 'r1', token_type: 'Bearer', expires_in: 900 }) },
+    });
     const { state } = await flow.begin();
     const link = `${REDIRECT}?code=abc&state=${state}&iss=${encodeURIComponent(BASE)}`;
     const [a, b] = await Promise.all([flow.complete(link), flow.complete(link)]);
@@ -272,7 +273,7 @@ describe('a doubled deep link (Android can deliver the same intent twice)', () =
     const [x, y] = await Promise.all([flow.exchange(a), flow.exchange(b)]);
     expect(y).toEqual(x);
     expect(server.count('POST /oauth/token')).toBe(1);
-    expect(await store.read()).toMatchObject({ refreshToken: 'health-r1' });
+    expect(await store.read()).toMatchObject({ refreshToken: 'r1' });
   });
 
   test('the second of two returns that were forged is refused the same way, and neither exchanges', async () => {
@@ -293,52 +294,24 @@ describe('a doubled deep link (Android can deliver the same intent twice)', () =
   });
 });
 
-describe("example-health's code exchange carries an Idempotency-Key (the attempt id kept in the transaction)", () => {
-  test('exchange sends a valid key from the transaction, form fields as before', async () => {
-    const health = fakeHealthServer();
-    health.issueCode('abc');
-    const { flow, server, store, kept } = setup({ routes: { 'POST /oauth/token': health.handler } });
+describe('the code exchange', () => {
+  test('sends the code, verifier, client and redirect as a form, and no Idempotency-Key', async () => {
+    const { flow, server, store } = setup({
+      routes: { 'POST /oauth/token': () => json(200, { access_token: 'a1', refresh_token: 'r1', token_type: 'Bearer', expires_in: 900 }) },
+    });
     const { state } = await flow.begin();
-    const attempt = (await kept())?.attemptId;
-    expect(attempt?.length).toBeGreaterThanOrEqual(22);
     const result = await flow.complete(`${REDIRECT}?code=abc&state=${state}`);
-    expect(result.attemptId).toBe(attempt);
     await flow.exchange(result);
-    expect(server.to('POST /oauth/token')[0]?.headers.get('idempotency-key')).toBe(attempt);
-    expect(await store.read()).toMatchObject({ refreshToken: 'health-r1', sessionId: expect.any(String) });
-  });
-
-  test('every begin has a new attempt id', async () => {
-    const { flow, kept } = setup();
-    await flow.begin();
-    const a = (await kept())?.attemptId;
-    await flow.begin();
-    expect((await kept())?.attemptId).not.toBe(a);
-  });
-
-  test('a lost answer is retried once with the same key and recovers the tokens (the code is spent by the first try)', async () => {
-    const health = fakeHealthServer();
-    health.issueCode('abc');
-    const { flow, server, store } = setup({ routes: { 'POST /oauth/token': loseAnswer(health.handler, 1) } });
-    const { state } = await flow.begin();
-    const result = await flow.complete(`${REDIRECT}?code=abc&state=${state}`);
-    const tokens = await flow.exchange(result);
-    expect(tokens.refreshToken).toBe('health-r1');
-    const keys = server.to('POST /oauth/token').map((c) => c.headers.get('idempotency-key'));
-    expect(keys).toHaveLength(2);
-    expect(keys[0]).toBe(keys[1]);
-    expect(await store.read()).toMatchObject({ refreshToken: 'health-r1' });
-  });
-
-  test('the caller can retry exchange(result) after two lost answers: still the same key', async () => {
-    const health = fakeHealthServer();
-    health.issueCode('abc');
-    const { flow, server } = setup({ routes: { 'POST /oauth/token': loseAnswer(health.handler, 2) } });
-    const { state } = await flow.begin();
-    const result = await flow.complete(`${REDIRECT}?code=abc&state=${state}`);
-    await expect(flow.exchange(result)).rejects.toBeInstanceOf(TypeError);
-    await expect(flow.exchange(result)).resolves.toMatchObject({ refreshToken: 'health-r1' });
-    expect(new Set(server.to('POST /oauth/token').map((c) => c.headers.get('idempotency-key'))).size).toBe(1);
+    const call = server.to('POST /oauth/token')[0];
+    expect(call?.headers.get('idempotency-key')).toBeNull();
+    expect(Object.fromEntries(call?.form ?? [])).toMatchObject({
+      grant_type: 'authorization_code',
+      code: 'abc',
+      code_verifier: result.verifier,
+      client_id: 'example-app',
+      redirect_uri: REDIRECT,
+    });
+    expect(await store.read()).toMatchObject({ accessToken: 'a1', refreshToken: 'r1' });
   });
 });
 

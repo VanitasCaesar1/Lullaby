@@ -27,7 +27,7 @@ export interface PasskeysModule {
 export interface NativePasskeysOptions {
   auth: NativeAuth;
   passkeys: PasskeysModule;
-  /** Sent on the sign-in finish calls (`example-mobile`, `example-health`). */
+  /** The app's OAuth client id, sent on the sign-in finish calls. */
   clientId?: string;
   /** Sent as `app_source` on the sign-in finish calls. */
   appSource?: string;

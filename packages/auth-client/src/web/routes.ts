@@ -131,7 +131,7 @@ interface Spec<T> {
   ok: (data: T) => unknown;
   /** The sentence when Lullaby refused for a reason of its own. */
   fallback: string;
-  /** Say Lullaby's own sentence where it wrote one for people (coded, health and OAuth bodies). */
+  /** Say Lullaby's own sentence where it wrote one for people (coded, nested and OAuth bodies). */
   upstream?: boolean;
   /** A code per upstream status (checked before the refusal's own code). */
   codes?: Record<number, string>;

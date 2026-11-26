@@ -139,8 +139,8 @@ describe('proof header and cache', () => {
   });
 });
 
-describe("stepUpPurposeOf reads Health's nested shape", () => {
-  // example-health's own backend: {"error":{"code":"step_up_required","message":"…","purpose":"…"}}, status 428
+describe('stepUpPurposeOf reads the nested shape', () => {
+  // an app's own backend: {"error":{"code":"step_up_required","message":"…","purpose":"…"}}, status 428
   // (src/lib/api/http-client.ts); Lullaby's /v1 routes use the same envelope with 403.
   const nested = (status: number, purpose?: string) =>
     new AuthApiError({ status, body: { error: { code: 'step_up_required', message: 'Confirm it is you', ...(purpose ? { purpose } : {}) } } });

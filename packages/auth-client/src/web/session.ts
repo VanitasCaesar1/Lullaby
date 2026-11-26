@@ -3,7 +3,7 @@
  * page scripts. Framework-neutral (Web `Request` and `Response`), so one implementation serves TanStack Start server
  * routes and Next.js route handlers.
  *
- * Lifted from example-portal's `clinic-session.ts` (identity programme W3.4) with its tests. The rules:
+ * The rules:
  *
  * - Two caps (programme D5, `web` class): one hour without a request (idle), 24 hours from sign-in however busy
  *   (absolute). Lullaby applies the same two to the refresh token behind it; the cookie must not outlast either, or a
@@ -83,7 +83,7 @@ export interface WebSessionOptions {
    * honours a `Domain` clear only on a host inside that domain.
    */
   cookieParentDomain?: string;
-  /** Sealing salt (default `lullaby-web-session`; the clinic app's is `example-portal-session`). */
+  /** Sealing salt (default `lullaby-web-session`; an app adopting the package keeps its old salt). */
   salt?: string;
   /** Where Lullaby is and who this app is, for refresh and revoke. */
   auth: { baseUrl: string; clientId: string; clientSecret?: string; fetch?: typeof globalThis.fetch };
