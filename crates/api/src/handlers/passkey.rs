@@ -5,7 +5,7 @@ use axum::{
     http::StatusCode,
     Extension, Json,
 };
-use chrono::{DateTime, Utc};
+use chrono::Utc;
 use lullaby_core::{RegistrationState, StoredPasskey};
 use lullaby_storage::{NewPasskey, StoredPasskeyRow};
 use serde::{Deserialize, Serialize};
@@ -157,7 +157,10 @@ pub(crate) fn new_passkey_from_stored(
         backup_state,
         transports,
         platform,
-        created_at: DateTime::from_timestamp(stored.created_at, 0).unwrap_or_else(Utc::now),
+        // The database's clock at insert time, at full precision. `stored.created_at` is whole
+        // seconds: written as the enrolment time it would put a passkey enrolled in the same
+        // second as the organization's enterprise start before it, and so count it as anchored.
+        created_at: None,
         // The enrolling handler fills this in (`factor_anchor::enrolment_record`).
         enrolment: lullaby_common::factor::EnrolmentRecord::default(),
     })
@@ -719,7 +722,7 @@ mod tests {
             Some(serde_json::json!(["internal", "hybrid"]))
         );
         assert_eq!(row.platform.as_deref(), Some("ios"));
-        assert_eq!(row.created_at.timestamp(), 1_760_000_000);
+        assert_eq!(row.created_at, None, "the database stamps the enrolment");
 
         let plain = new_passkey_from_stored(&stored(PASSKEY_A, Uuid::new_v4(), "Key"), None)
             .expect("converts");
@@ -744,7 +747,7 @@ mod tests {
             backup_state: new.backup_state,
             transports: new.transports,
             platform: None,
-            created_at: new.created_at,
+            created_at: chrono::DateTime::from_timestamp(1_760_000_000, 0).unwrap(),
             last_used_at: None,
             enrolled_sso_org_id: None,
         };

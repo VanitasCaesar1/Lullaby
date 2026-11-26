@@ -66,7 +66,7 @@ fn new_passkey(passkey_json: &str, credential_id: &[u8], name: &str, age_secs: i
         passkey,
         aaguid: Some(vec![9; 16]),
         platform: Some("ios".to_string()),
-        created_at: Utc::now() - Duration::seconds(age_secs),
+        created_at: Some(Utc::now() - Duration::seconds(age_secs)),
         enrolment: Default::default(),
     }
 }

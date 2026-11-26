@@ -61,7 +61,7 @@ fn new_passkey(record: EnrolmentRecord) -> NewPasskey {
         backup_state: false,
         transports: Some(json!(["internal"])),
         platform: None,
-        created_at: Utc::now(),
+        created_at: Some(Utc::now()),
         enrolment: record,
     }
 }

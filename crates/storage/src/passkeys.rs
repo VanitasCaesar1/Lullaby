@@ -52,7 +52,11 @@ pub struct NewPasskey {
     pub backup_state: bool,
     pub transports: Option<serde_json::Value>,
     pub platform: Option<String>,
-    pub created_at: DateTime<Utc>,
+    /// When it was enrolled. `None` (every enrolment) is the database's `NOW()` at full
+    /// precision, the clock `organizations.enterprise_started_at` is written with, so the
+    /// anchoring rule "enrolled strictly before the enterprise start" compares like with like;
+    /// `Some` writes a known time (tests, fixtures).
+    pub created_at: Option<DateTime<Utc>>,
     /// How the passkey was enrolled, for the anchoring rules of design
     /// §A.9. `EnrolmentRecord::default()` records nothing: not anchored after the org's
     /// enterprise start.
@@ -144,7 +148,7 @@ impl PasskeyStore {
                  user_verified, backup_eligible, backup_state, transports, platform, \
                  created_at, last_used_at, enrolled_amr, enrolled_sso_org_id, \
                  enrolled_via_factor, enrolled_via_enrol_token) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULL, \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE($12, NOW()), NULL, \
                  $13, $14, $15, $16) \
              ON CONFLICT (credential_id) DO NOTHING",
         )

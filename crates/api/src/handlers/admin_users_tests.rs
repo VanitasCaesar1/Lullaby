@@ -844,7 +844,7 @@ async fn second_factors_are_listed_and_removed_by_an_admin() {
         backup_state: false,
         transports: None,
         platform: Some("platform".into()),
-        created_at: chrono::Utc::now(),
+        created_at: Some(chrono::Utc::now()),
         enrolment: Default::default(),
     };
     let mine = new_passkey("Laptop");

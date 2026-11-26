@@ -91,7 +91,7 @@ async fn analytics_count_real_rows_per_day() {
                 backup_state: false,
                 transports: None,
                 platform: None,
-                created_at: at(day(3), 8),
+                created_at: Some(at(day(3), 8)),
                 enrolment: Default::default(),
             },
         )

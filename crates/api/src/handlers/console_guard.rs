@@ -988,7 +988,7 @@ mod tests {
                     backup_state: false,
                     transports: None,
                     platform: None,
-                    created_at: Utc::now(),
+                    created_at: Some(Utc::now()),
                     enrolment: Default::default(),
                 },
             )
