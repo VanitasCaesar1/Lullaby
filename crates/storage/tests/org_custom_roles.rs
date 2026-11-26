@@ -3,19 +3,19 @@
 //! keeps a role inside its organization, deleting a held role, the cascade of an organization
 //! delete, and what a holder change does to the seat queue and `users.authz_version`.
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` names a database that
-//! starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` names a database that
+//! starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 
 mod support;
 
 use support::test_url;
 
-use sqlx::PgPool;
-use treato_common::{MemberRole, Organization, OrganizationKind, OrganizationMember};
-use treato_storage::org_custom_roles::{
+use lullaby_common::{MemberRole, Organization, OrganizationKind, OrganizationMember};
+use lullaby_storage::org_custom_roles::{
     CustomRole, NewCustomRole, RoleError, UpdateCustomRole, MAX_CUSTOM_ROLES_PER_ORG,
 };
-use treato_storage::Storage;
+use lullaby_storage::Storage;
+use sqlx::PgPool;
 use uuid::Uuid;
 
 struct Ctx {
@@ -25,7 +25,7 @@ struct Ctx {
 
 async fn ctx() -> Option<Ctx> {
     let url = test_url()?;
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = PgPool::connect(&url).await.unwrap();

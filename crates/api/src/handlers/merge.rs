@@ -16,7 +16,7 @@
 //! the survivor, which is a way to sign in to it, so a stolen survivor token must not be enough
 //! (an attacker could merge an account of their own into the victim's and sign in with it
 //! afterwards). `initiate` therefore spends a fresh `account_merge` step-up proof
-//! (`X-Treato-Step-Up`, minted by `POST /account/step-up`) bound to the survivor and to the
+//! (`X-Lullaby-Step-Up`, minted by `POST /account/step-up`) bound to the survivor and to the
 //! session of the token, before anything else happens. The proof may be a passkey, the
 //! authenticator app or a code to the survivor's own verified phone or email, as for an email
 //! change (not factor-only: the merge adds sign-in methods, it does not replace the factors, and
@@ -35,9 +35,9 @@ use axum::{
     Extension, Json,
 };
 use chrono::Utc;
+use lullaby_common::{CredentialType, OtpAction};
+use lullaby_core::{Claims, EmailOtpPurpose};
 use serde::{Deserialize, Serialize};
-use treato_auth_core::{Claims, EmailOtpPurpose};
-use treato_common::{CredentialType, OtpAction};
 use uuid::Uuid;
 
 use crate::AppState;
@@ -244,7 +244,7 @@ pub async fn initiate_merge(
     })?;
 
     // Validate identifier type
-    let cred_type: treato_common::CredentialType = req.identifier_type.parse().map_err(|_| {
+    let cred_type: lullaby_common::CredentialType = req.identifier_type.parse().map_err(|_| {
         (
             StatusCode::BAD_REQUEST,
             Json(ErrorResponse::plain(
@@ -255,7 +255,7 @@ pub async fn initiate_merge(
 
     if !matches!(
         cred_type,
-        treato_common::CredentialType::Phone | treato_common::CredentialType::Email
+        lullaby_common::CredentialType::Phone | lullaby_common::CredentialType::Email
     ) {
         return Err((
             StatusCode::BAD_REQUEST,
@@ -368,7 +368,7 @@ pub async fn initiate_merge(
     .await?;
 
     let now = Utc::now();
-    let merge = treato_common::AccountMerge {
+    let merge = lullaby_common::AccountMerge {
         id: merge_id,
         survivor_id,
         donor_id,
@@ -397,9 +397,9 @@ pub async fn initiate_merge(
         .map_err(|e| internal("commit merge proof", e))?;
 
     // Audit: account merge initiated
-    let audit = treato_common::AuditLog::new(
+    let audit = lullaby_common::AuditLog::new(
         survivor_id,
-        treato_common::AuditAction::AccountMergeInitiated,
+        lullaby_common::AuditAction::AccountMergeInitiated,
     )
     .with_details(&format!("merge_id={}, donor_id={}", merge.id, donor_id));
     let _ = state.storage.audit().record_audit(&audit).await;
@@ -593,7 +593,7 @@ pub async fn confirm_merge(
     }
 
     // Log the merge in credential_changes
-    let change = treato_common::CredentialChange {
+    let change = lullaby_common::CredentialChange {
         id: Uuid::new_v4(),
         user_id: survivor_id,
         credential_id: None,
@@ -612,9 +612,9 @@ pub async fn confirm_merge(
     let _ = state.storage.credentials().log_change(&change).await;
 
     // Audit: account merge completed
-    let audit = treato_common::AuditLog::new(
+    let audit = lullaby_common::AuditLog::new(
         survivor_id,
-        treato_common::AuditAction::AccountMergeCompleted,
+        lullaby_common::AuditAction::AccountMergeCompleted,
     )
     .with_details(&format!(
         "merge_id={}, donor_id={}, credentials_moved={}",
@@ -647,8 +647,8 @@ async fn end_donor_grants(state: &AppState, donor_id: Uuid) {
         let ended = super::grants::revoke_all_grants_in(state, &mut tx, donor_id).await?;
         tx.commit()
             .await
-            .map_err(|e| treato_common::Error::Storage(format!("commit: {e}")))?;
-        treato_common::Result::Ok(ended)
+            .map_err(|e| lullaby_common::Error::Storage(format!("commit: {e}")))?;
+        lullaby_common::Result::Ok(ended)
     }
     .await;
     if let Err(e) = ended {
@@ -719,7 +719,7 @@ async fn donor_destination(
             .map(|c| c.identifier.trim().to_string())
     };
     let email = verified(CredentialType::Email)
-        .filter(|e| !e.ends_with("@treato.local"))
+        .filter(|e| !e.ends_with("@lullaby.local"))
         .or_else(|| {
             (donor.email_verified && !donor.is_phone_only()).then(|| donor.email.trim().to_string())
         })
@@ -766,7 +766,7 @@ async fn send_donor_code(
     };
     binding.request_id = sent.map_err(|e| {
         tracing::error!(merge_id = %binding.merge_id, error = %e, "merge code send failed");
-        if e == treato_auth_core::email_otp::OTP_STORAGE_UNAVAILABLE {
+        if e == lullaby_core::email_otp::OTP_STORAGE_UNAVAILABLE {
             api_err(
                 StatusCode::SERVICE_UNAVAILABLE,
                 "Verification codes are temporarily unavailable. Try again shortly.",
@@ -795,7 +795,7 @@ async fn send_donor_code(
 /// foreign, wrong, expired or already used code.
 async fn verify_donor_code(
     state: &AppState,
-    merge: &treato_common::AccountMerge,
+    merge: &lullaby_common::AccountMerge,
     session_id: Option<Uuid>,
     otp: &str,
 ) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
@@ -863,9 +863,9 @@ async fn verify_donor_code(
     }
 }
 
-fn normalize_identifier(cred_type: treato_common::CredentialType, identifier: &str) -> String {
+fn normalize_identifier(cred_type: lullaby_common::CredentialType, identifier: &str) -> String {
     match cred_type {
-        treato_common::CredentialType::Email => identifier.trim().to_lowercase(),
+        lullaby_common::CredentialType::Email => identifier.trim().to_lowercase(),
         _ => identifier.trim().to_string(),
     }
 }

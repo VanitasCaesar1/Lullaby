@@ -3,7 +3,7 @@
 //! is caught up in order and exactly once, five failures in a row make a stream `failing` once,
 //! and a position behind the audit retention floor skips forward and says so.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`. A stream filters by
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`. A stream filters by
 //! the key `LogStream.Updated`, which only these tests write, and the assertions look at the
 //! events a test recorded itself, so rows of other tests do not matter.
 
@@ -13,13 +13,13 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use chrono::{Duration, Utc};
-use serde_json::json;
-use treato_auth_core::log_stream::{Sink, SinkError, SinkTarget};
-use treato_common::audit::{
+use lullaby_common::audit::{
     key, AuditActor, AuditActorType, AuditEvent, AuditTarget, StoredAuditEvent,
 };
-use treato_storage::audit::{decode_feed_cursor, AuditEventFilter};
-use treato_storage::log_streams::{LogStream, NewLogStream};
+use lullaby_core::log_stream::{Sink, SinkError, SinkTarget};
+use lullaby_storage::audit::{decode_feed_cursor, AuditEventFilter};
+use lullaby_storage::log_streams::{LogStream, NewLogStream};
+use serde_json::json;
 use uuid::Uuid;
 
 use crate::log_stream_worker::{run_due_among, run_stream, WorkerOptions};
@@ -521,7 +521,7 @@ async fn a_disabled_stream_is_not_sent() {
     // Its checkpoint cursor decodes as a feed position (sanity of the helper used above).
     let s = f.now().await;
     assert!(
-        decode_feed_cursor(&treato_storage::audit::encode_feed_cursor(
+        decode_feed_cursor(&lullaby_storage::audit::encode_feed_cursor(
             s.cursor_timestamp,
             s.cursor_id
         ))

@@ -7,8 +7,8 @@
 
 use super::*;
 
-use treato_auth_core::JwtService;
-use treato_storage::setup_links::SetupLink;
+use lullaby_core::JwtService;
+use lullaby_storage::setup_links::SetupLink;
 
 use crate::handlers::security_alert_tests::{mail_config, mail_stub, Mail};
 use crate::handlers::setup_portal_tests::{issue_link, COOKIE};
@@ -92,15 +92,19 @@ async fn link_saves(env: &Env, p: &Portal) -> i64 {
     res.json()["draft"]["version"].as_i64().expect("a version")
 }
 
-async fn draft_of(env: &Env, fx: &Fixture) -> Option<treato_storage::SsoDraft> {
+async fn draft_of(env: &Env, fx: &Fixture) -> Option<lullaby_storage::SsoDraft> {
     env.state.storage.sso_drafts().get(fx.org.id).await.unwrap()
 }
 
-async fn events(env: &Env, fx: &Fixture, key: &str) -> Vec<treato_common::audit::StoredAuditEvent> {
+async fn events(
+    env: &Env,
+    fx: &Fixture,
+    key: &str,
+) -> Vec<lullaby_common::audit::StoredAuditEvent> {
     env.state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             organization_id: Some(fx.org.id),
             key_prefix: Some(key.to_string()),
             limit: 100,
@@ -524,7 +528,7 @@ async fn the_state_lists_only_tests_this_link_started() {
         env.state
             .storage
             .sso_tests()
-            .insert(&treato_storage::NewSsoTestResult {
+            .insert(&lullaby_storage::NewSsoTestResult {
                 organization_id: fx.org.id,
                 target: "draft".into(),
                 version: 1,
@@ -1016,7 +1020,7 @@ async fn the_oidc_routes_reach_the_same_cores_under_the_links_budget() {
     // An issuer that cannot be reached: discovery fails, the budget is spent, nothing is saved.
     let body = json!({
         "issuer": "https://idp-nowhere.example.invalid",
-        "client_id": "treato",
+        "client_id": "lullaby",
         "client_secret": "s3cret-value",
     });
     let res = call(
@@ -1064,7 +1068,7 @@ async fn owner_call(
         .method(method)
         .uri(uri)
         .header(header::AUTHORIZATION, format!("Bearer {token}"))
-        .header("x-treato-step-up", proof);
+        .header("x-lullaby-step-up", proof);
     if let Some(v) = if_match {
         b = b.header(header::IF_MATCH, v);
     }
@@ -1167,7 +1171,7 @@ async fn a_full_setup_runs_end_to_end_in_process() {
             .to_string(),
     );
     env.probe.set_txt(
-        &format!("_treato-verification.{domain}"),
+        &format!("_lullaby-verification.{domain}"),
         Ok(vec![row_token]),
     );
     let v = call(

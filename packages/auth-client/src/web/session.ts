@@ -3,11 +3,11 @@
  * page scripts. Framework-neutral (Web `Request` and `Response`), so one implementation serves TanStack Start server
  * routes and Next.js route handlers.
  *
- * Lifted from treato-clinic's `clinic-session.ts` (identity programme W3.4) with its tests. The rules:
+ * Lifted from example-portal's `clinic-session.ts` (identity programme W3.4) with its tests. The rules:
  *
  * - Two caps (programme D5, `web` class): one hour without a request (idle), 24 hours from sign-in however busy
- *   (absolute). Treato ID applies the same two to the refresh token behind it; the cookie must not outlast either, or a
- *   stolen cookie would keep a desk open that Treato ID already closed. Activity is written to the cookie at most every
+ *   (absolute). Lullaby applies the same two to the refresh token behind it; the cookie must not outlast either, or a
+ *   stolen cookie would keep a desk open that Lullaby already closed. Activity is written to the cookie at most every
  *   five minutes (each write seals it again).
  * - Refresh tokens rotate. One refresh per refresh token, never one for the whole server (a shared promise handed one
  *   user's session to whoever else refreshed at that moment). Requests that already hold the old cookie are answered
@@ -34,7 +34,7 @@ export interface WebSessionData<User = Record<string, unknown>> {
   started_at?: number;
   /** The last request the cookie was written for (ms), at most `activityStepMs` behind the real one. */
   active_at?: number;
-  /** When Treato ID ends the refresh token whatever the activity (`refresh_absolute_expires_at` of its /token answer, ms). */
+  /** When Lullaby ends the refresh token whatever the activity (`refresh_absolute_expires_at` of its /token answer, ms). */
   refresh_expires_at?: number;
   /** A small stub of the person. Keep it small: browsers drop a Set-Cookie above ~4096 bytes. */
   user?: User;
@@ -44,7 +44,7 @@ export interface IssuedTokens {
   access_token: string;
   refresh_token: string;
   expires_in: number;
-  /** ISO time from Treato ID's `/token` answer. */
+  /** ISO time from Lullaby's `/token` answer. */
   refresh_absolute_expires_at?: string | null;
 }
 
@@ -52,7 +52,7 @@ export interface WebSessionOptions {
   /** The app's secret for sealing the cookie, at least 32 characters. */
   secret: string;
   /**
-   * Cookie name (default `treato_session`). Where the cookie is `Secure` (production) the name is `__Host-` prefixed
+   * Cookie name (default `lullaby_session`). Where the cookie is `Secure` (production) the name is `__Host-` prefixed
    * unless `hostPrefix` is false: a browser then refuses to let a sibling subdomain set or replace it. The unprefixed
    * name is cleared on every write, and read only for a while (`hostPrefixSince`, `legacyNameFallback`).
    */
@@ -68,7 +68,7 @@ export interface WebSessionOptions {
    * A session cookie under the OLD (unprefixed) name is accepted only if its sealed `started_at` is before this moment
    * and the clock is within 24 hours after it. Anything minted later is refused under the old name, and so is
    * everything after the 24 hours (the absolute cap: no older session can still be alive). Without this, a sibling
-   * `*.treatoapp.com` page could set its own valid session as the old name with `Domain=.treatoapp.com`, which the
+   * `*.lullaby.test` page could set its own valid session as the old name with `Domain=.lullaby.test`, which the
    * `__Host-` name exists to stop and which `clear()` could not remove. A refused value answers as signed out.
    */
   hostPrefixSince?: number | (() => number);
@@ -78,14 +78,14 @@ export interface WebSessionOptions {
    */
   legacyNameFallback?: boolean;
   /**
-   * The parent domain (`.treatoapp.com`) a sibling page could have set the OLD name on. When given, every clearing of the
+   * The parent domain (`.lullaby.test`) a sibling page could have set the OLD name on. When given, every clearing of the
    * old name is written twice, host-only and with `Domain=<this>`, so a planted cookie is removed too. A browser
    * honours a `Domain` clear only on a host inside that domain.
    */
   cookieParentDomain?: string;
-  /** Sealing salt (default `treato-web-session`; the clinic app's is `treato-clinic-session`). */
+  /** Sealing salt (default `lullaby-web-session`; the clinic app's is `example-portal-session`). */
   salt?: string;
-  /** Where Treato ID is and who this app is, for refresh and revoke. */
+  /** Where Lullaby is and who this app is, for refresh and revoke. */
   auth: { baseUrl: string; clientId: string; clientSecret?: string; fetch?: typeof globalThis.fetch };
   /** Idle cap in seconds (default 3600). */
   idleSeconds?: number;
@@ -126,11 +126,11 @@ export type Resolved =
 export interface ResolvedOk {
   status: 'ok';
   session: WebSessionData;
-  /** A bearer token Treato ID's API takes now. */
+  /** A bearer token Lullaby's API takes now. */
   accessToken: string;
   /**
-   * Renew the tokens now (the API refused this one). `expired`: Treato ID refused the refresh token, so the session is
-   * over (clear the cookie). `unavailable`: Treato ID did not answer (keep the cookie, say try again).
+   * Renew the tokens now (the API refused this one). `expired`: Lullaby refused the refresh token, so the session is
+   * over (clear the cookie). `unavailable`: Lullaby did not answer (keep the cookie, say try again).
    */
   forceRefresh: () => Promise<RefreshOutcome['kind']>;
   /**
@@ -150,7 +150,7 @@ export interface WebSession {
   readonly now: () => number;
   /** A sealer for another named use of the session secret (a value for one purpose is refused by every other). */
   sealerFor: (purpose: string) => Sealer;
-  /** The typed client for Treato ID (no stored tokens: pass `bearer(accessToken)` as `headers`). */
+  /** The typed client for Lullaby (no stored tokens: pass `bearer(accessToken)` as `headers`). */
   readonly client: Client;
   seal: (data: WebSessionData) => Promise<string>;
   /** Opens a sealed session value; throws `SealError` unless it is a session (as `read` refuses one that is not). */
@@ -169,7 +169,7 @@ export interface WebSession {
   cookieFor: (session: WebSessionData, now?: number) => Promise<string[]>;
   refresh: (session: WebSessionData, options?: { fresh?: boolean }) => Promise<RefreshOutcome>;
   resolve: (request: Request) => Promise<Resolved>;
-  /** End the session at Treato ID by its refresh token (RFC 7009), best effort: it never throws. */
+  /** End the session at Lullaby by its refresh token (RFC 7009), best effort: it never throws. */
   revoke: (target: string | WebSessionData | undefined) => Promise<void>;
 }
 
@@ -191,12 +191,12 @@ interface RefreshedTokens {
 
 type TokenOutcome = { kind: 'refreshed'; tokens: RefreshedTokens } | { kind: 'expired' } | { kind: 'unavailable' };
 
-/** Treato ID trouble, not a refusal: try again later and keep the session. */
+/** Lullaby trouble, not a refusal: try again later and keep the session. */
 const isTransientFailure = (status: number): boolean => status === 408 || status === 429 || status >= 500;
 
 export function createWebSession(options: WebSessionOptions): WebSession {
   const secure = options.secure ?? inProduction();
-  const baseName = options.cookieName ?? 'treato_session';
+  const baseName = options.cookieName ?? 'lullaby_session';
   const prefixed = secure && options.hostPrefix !== false && !baseName.startsWith('__Host-');
   const cookieName = prefixed ? `__Host-${baseName}` : baseName;
   /** The name before the prefix: cleared on every write, and read inside its window only. */
@@ -299,8 +299,8 @@ export function createWebSession(options: WebSessionOptions): WebSession {
       }),
     );
     if (!answer.ok) {
-      console.error('[treato-auth] refresh failed:', answer.error.status);
-      // An unreachable Treato ID is a 502 here: try again later, do not sign the person out.
+      console.error('[lullaby] refresh failed:', answer.error.status);
+      // An unreachable Lullaby is a 502 here: try again later, do not sign the person out.
       return isTransientFailure(answer.error.status) ? { kind: 'unavailable' } : { kind: 'expired' };
     }
     const data = answer.data;
@@ -431,7 +431,7 @@ export function createWebSession(options: WebSessionOptions): WebSession {
     const answer = await ask(() =>
       revokeCall({ client, body: { token: refreshToken, token_type_hint: 'refresh_token', client_id: options.auth.clientId } }),
     );
-    if (!answer.ok) console.error('[treato-auth] revoke failed:', answer.error.status);
+    if (!answer.ok) console.error('[lullaby] revoke failed:', answer.error.status);
   };
 
   return {
@@ -462,7 +462,7 @@ export function createWebSession(options: WebSessionOptions): WebSession {
       if (Number.isFinite(absolute)) session.refresh_expires_at = absolute;
       const sealed = await sealer.seal(session);
       if (sealed.length > 3800) {
-        console.error(`[treato-auth] Cookie value too large (${sealed.length} chars). Browsers drop Set-Cookie above ~4096.`);
+        console.error(`[lullaby] Cookie value too large (${sealed.length} chars). Browsers drop Set-Cookie above ~4096.`);
       }
       return cookie(sealed, maxAge(session, at));
     },

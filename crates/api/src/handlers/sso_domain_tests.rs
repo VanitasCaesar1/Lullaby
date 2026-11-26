@@ -2,8 +2,8 @@
 //!
 //! The network is faked: `test_support::FakeProbe` answers every DNS and HTTP lookup.
 //!
-//! Skipped (each test returns at once) without `TREATO_TEST_DATABASE_URL`. The tests that reach
-//! the 30-second rate limit also need Redis: `TREATO_TEST_REDIS_URL`, or a `redis-server` on
+//! Skipped (each test returns at once) without `LULLABY_TEST_DATABASE_URL`. The tests that reach
+//! the 30-second rate limit also need Redis: `LULLABY_TEST_REDIS_URL`, or a `redis-server` on
 //! `PATH` (`test_support::test_redis` starts one). Without either they are skipped too.
 //!
 //! Errors reach a client as `{"error": "<message>"}`, so the assertions compare messages.
@@ -11,11 +11,11 @@
 use std::sync::Arc;
 
 use axum::{http::Method, http::StatusCode, Router};
-use serde_json::json;
-use treato_auth_core::ProbeError;
-use treato_common::{
+use lullaby_common::{
     MemberRole, Organization, OrganizationMember, User, UserRole, VerificationMethod,
 };
+use lullaby_core::ProbeError;
+use serde_json::json;
 use uuid::Uuid;
 
 use crate::handlers::sign_in_experience::tests::{authed, user_with_token};
@@ -29,6 +29,8 @@ const MSG_NOT_ADMIN: &str = "Only owners and admins can manage domains";
 const MSG_NOT_MEMBER: &str = "Not a member of this organization";
 const MSG_CLAIMED: &str = "This domain is already verified by another organization";
 const MSG_RATE: &str = "This domain was checked a moment ago; wait 30 seconds and try again";
+/// The operator's CNAME zone (`[domain_verification] cname_zone`) in these tests.
+const CNAME_ZONE: &str = "verify.example.test";
 
 struct Env {
     state: AppState,
@@ -43,19 +45,22 @@ async fn env(with_cache: bool) -> Option<Env> {
     test_database_url()?;
     let (cache, redis) = if with_cache {
         let Some(redis) = test_redis().await else {
-            eprintln!("skipped: no Redis (TREATO_TEST_REDIS_URL or redis-server)");
+            eprintln!("skipped: no Redis (LULLABY_TEST_REDIS_URL or redis-server)");
             return None;
         };
         (redis.cache.clone(), Some(redis))
     } else {
-        let cache = treato_storage::CacheStore::connect(&treato_common::CacheConfig {
+        let cache = lullaby_storage::CacheStore::connect(&lullaby_common::CacheConfig {
             enabled: false,
-            ..treato_common::CacheConfig::default()
+            ..lullaby_common::CacheConfig::default()
         })
         .await;
         (cache, None)
     };
-    let mut state = test_state_with_cache(cache, |_| {}).await;
+    let mut state = test_state_with_cache(cache, |c| {
+        c.domain_verification.cname_zone = Some(CNAME_ZONE.to_string());
+    })
+    .await;
     let probe = Arc::new(FakeProbe::default());
     state.domain_probe = probe.clone();
     let app = app_for(state.clone()).await;
@@ -209,7 +214,7 @@ async fn row_verified(env: &Env, id: &str) -> bool {
 }
 
 /// The `Organization.Domain.Verified` events of an organization.
-async fn domain_events(env: &Env, org: &Org) -> Vec<treato_common::audit::StoredAuditEvent> {
+async fn domain_events(env: &Env, org: &Org) -> Vec<lullaby_common::audit::StoredAuditEvent> {
     events_with_prefix(env, org, "Organization.Domain.Verified").await
 }
 
@@ -217,11 +222,11 @@ async fn events_with_prefix(
     env: &Env,
     org: &Org,
     prefix: &str,
-) -> Vec<treato_common::audit::StoredAuditEvent> {
+) -> Vec<lullaby_common::audit::StoredAuditEvent> {
     env.state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             organization_id: Some(org.org.id),
             key_prefix: Some(prefix.to_string()),
             limit: 100,
@@ -233,7 +238,7 @@ async fn events_with_prefix(
 }
 
 fn txt_name(domain: &str) -> String {
-    format!("_treato-verification.{domain}")
+    format!("_lullaby-verification.{domain}")
 }
 
 // ── Who may do what ─────────────────────────────────────────────────────────────
@@ -284,7 +289,7 @@ async fn only_owners_and_admins_manage_domains() {
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
     assert_eq!(
         res.json()[0]["instructions"],
-        format!("Add TXT record: _treato-verification.{domain} = {token}")
+        format!("Add TXT record: _lullaby-verification.{domain} = {token}")
     );
     other.cleanup(&env).await;
     o.cleanup(&env).await;
@@ -297,7 +302,7 @@ async fn a_suspended_admin_may_not_verify() {
     let (id, _) = added(&env, &o, &o.domain("sus"), "dns_text").await;
     let admin = person(&env).await;
     let mut m = OrganizationMember::new(o.org.id, admin.user.id, MemberRole::Admin);
-    m.status = treato_common::MemberStatus::Suspended;
+    m.status = lullaby_common::MemberStatus::Suspended;
     env.state
         .storage
         .organizations()
@@ -480,7 +485,7 @@ async fn cname_method_happy_and_sad() {
     let (id, token) = added(&env, &o, &good, "dns_cname").await;
     env.probe.set_cname(
         &txt_name(&good),
-        Ok(Some(format!("{token}.verify.treatoapp.com."))),
+        Ok(Some(format!("{token}.verify.example.test."))),
     );
     let res = verify(&env, &o.owner, &o, &id).await;
     assert_eq!(res.json()["verified"], true, "{}", res.text());
@@ -490,7 +495,7 @@ async fn cname_method_happy_and_sad() {
     let (id, token) = added(&env, &o, &wrong, "dns_cname").await;
     env.probe.set_cname(
         &txt_name(&wrong),
-        Ok(Some(format!("{token}.verify.treatoapp.com.evil.test."))),
+        Ok(Some(format!("{token}.verify.example.test.evil.test."))),
     );
     assert_pending(&verify(&env, &o.owner, &o, &id).await, "cname_mismatch");
 
@@ -498,6 +503,56 @@ async fn cname_method_happy_and_sad() {
     let (id, _) = added(&env, &o, &absent, "dns_cname").await;
     env.probe.set_cname(&txt_name(&absent), Ok(None));
     assert_pending(&verify(&env, &o.owner, &o, &id).await, "cname_not_found");
+    o.cleanup(&env).await;
+}
+
+/// With no `cname_zone` configured the CNAME method is refused, and no row is written.
+#[tokio::test(flavor = "multi_thread")]
+async fn without_a_cname_zone_the_cname_method_is_refused() {
+    let Some(env) = env(false).await else { return };
+    let o = org(&env).await;
+    // The default test configuration has no zone.
+    let app = app_for(crate::test_support::test_state_with(|_| {}).await).await;
+    let domain = o.domain("cn-off");
+    let res = authed(
+        &app,
+        Method::POST,
+        &format!("/organizations/{}/domains", o.org.id),
+        &o.owner.token,
+        Some(&json!({ "domain": domain, "verification_method": "dns_cname" })),
+    )
+    .await;
+    assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
+    assert_eq!(
+        res.json()["error"],
+        "cname_verification_unavailable",
+        "{}",
+        res.text()
+    );
+    assert!(env
+        .state
+        .storage
+        .organizations()
+        .get_domain_verification_by_domain(o.org.id, &domain)
+        .await
+        .unwrap()
+        .is_none());
+    // The configured zone is what the instructions name.
+    let res = add(&env, &o.owner, &o, &o.domain("cn-on"), Some("dns_cname")).await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    let token = res.json()["verification_token"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(
+        res.json()["instructions"]
+            .as_str()
+            .unwrap()
+            .ends_with(&format!("-> {token}.{CNAME_ZONE}")),
+        "{}",
+        res.text()
+    );
+    assert_eq!(res.json()["cname_target"], format!("{token}.{CNAME_ZONE}"));
     o.cleanup(&env).await;
 }
 
@@ -782,7 +837,7 @@ async fn domain_event_actor(env: &Env, org: &Org, kind: &str, domain: &str) -> S
         .state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             organization_id: Some(org.org.id),
             key_prefix: Some(format!("Organization.Domain.{kind}")),
             limit: 100,

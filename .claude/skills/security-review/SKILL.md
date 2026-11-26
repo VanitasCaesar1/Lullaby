@@ -1,6 +1,6 @@
 ---
 name: security-review
-description: Checklist to run on any diff touching handlers, middleware, auth, storage or config in treato-auth before it is committed.
+description: Checklist to run on any diff touching handlers, middleware, auth, storage or config in lullaby before it is committed.
 ---
 
 # Security review checklist

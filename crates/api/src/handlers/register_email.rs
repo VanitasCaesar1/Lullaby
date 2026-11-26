@@ -20,10 +20,10 @@ use axum::{
     Json,
 };
 use chrono::{DateTime, Utc};
+use lullaby_common::{CredentialType, LoginMethod, User};
+use lullaby_core::{JwtService, PasswordService};
+use lullaby_storage::parse_user_agent;
 use serde::{Deserialize, Serialize};
-use treato_auth_core::{JwtService, PasswordService};
-use treato_common::{CredentialType, LoginMethod, User};
-use treato_storage::parse_user_agent;
 
 use super::org_sign_in::{require_org_sign_in_for_email, SignInError, SignInMethod};
 use super::register::ErrorResponse;
@@ -214,7 +214,7 @@ pub async fn register_email_start(
 
     let request_id = state
         .email_otp_service
-        .send_otp(&email, None, treato_auth_core::EmailOtpPurpose::SignUp)
+        .send_otp(&email, None, lullaby_core::EmailOtpPurpose::SignUp)
         .await
         .map_err(|e| {
             tracing::error!("register-email OTP send failed: {}", e);
@@ -320,7 +320,7 @@ async fn verify_emailed_code(
 ) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
     let otp = state
         .email_otp_service
-        .find_pending_by_email(email, treato_auth_core::EmailOtpPurpose::SignUp)
+        .find_pending_by_email(email, lullaby_core::EmailOtpPurpose::SignUp)
         .await
         .map_err(super::email_otp::map_verify_error)?
         .ok_or((
@@ -335,7 +335,7 @@ async fn verify_emailed_code(
             &otp.request_id.to_string(),
             email,
             code,
-            treato_auth_core::EmailOtpPurpose::SignUp,
+            lullaby_core::EmailOtpPurpose::SignUp,
         )
         .await
     {
@@ -526,7 +526,7 @@ async fn complete_registration(
 
     match state.storage.users().create(&user).await {
         Ok(()) => {}
-        Err(treato_common::Error::UserAlreadyExists) => {
+        Err(lullaby_common::Error::UserAlreadyExists) => {
             delete_pending(&state, &req.signup_token).await;
             return Err((
                 StatusCode::CONFLICT,
@@ -544,7 +544,7 @@ async fn complete_registration(
     // Consume the pending registration — signup is done.
     delete_pending(&state, &req.signup_token).await;
 
-    let audit = treato_common::AuditLog::new(user.id, treato_common::AuditAction::AccountCreated)
+    let audit = lullaby_common::AuditLog::new(user.id, lullaby_common::AuditAction::AccountCreated)
         .with_details("Registered via email-first signup");
     let _ = state.storage.audit().record_audit(&audit).await;
     super::phone::audit_registered(&state, user.id, "email").await;
@@ -559,8 +559,8 @@ async fn complete_registration(
         .unwrap_or("");
     let ip = super::login::extract_ip(&headers);
 
-    // Issue Treato tokens (mirrors the email-OTP verify path).
-    let treato_claims = super::claims::build_treato_claims_for_session(
+    // Issue Lullaby tokens (mirrors the email-OTP verify path).
+    let lullaby_claims = super::claims::build_lullaby_claims_for_session(
         &state,
         &crate::handlers::claims::ClaimsRequest::new(
             user.id,
@@ -579,7 +579,7 @@ async fn complete_registration(
             user.name.as_deref(),
             user.phone.as_deref(),
             Some(true),
-            treato_claims,
+            lullaby_claims,
             req.client_id.as_deref(),
             session_id,
         )
@@ -777,8 +777,8 @@ mod tests {
     use crate::test_support::{app_for, request_json, test_state_with_cache};
     use crate::AppState;
     use axum::http::{Method, StatusCode};
-    use treato_common::CacheConfig;
-    use treato_storage::CacheStore;
+    use lullaby_common::CacheConfig;
+    use lullaby_storage::CacheStore;
 
     /// Disconnected OTP cache (an outage) with the email provider configured.
     async fn outage_state() -> AppState {
@@ -811,7 +811,7 @@ mod tests {
         );
     }
 
-    /// Skipped (returns early) unless `TREATO_TEST_DATABASE_URL` is set: the
+    /// Skipped (returns early) unless `LULLABY_TEST_DATABASE_URL` is set: the
     /// start route checks the account and rate limit in Postgres first.
     #[tokio::test(flavor = "multi_thread")]
     async fn start_route_is_503_otp_unavailable_when_storage_is_down() {

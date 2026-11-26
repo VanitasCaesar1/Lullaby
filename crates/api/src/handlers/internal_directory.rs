@@ -44,11 +44,11 @@ use axum::{
     response::{IntoResponse, Response},
     Extension, Json,
 };
+use lullaby_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_common::{MemberRole, Organization, OrganizationKind, OrganizationStatus};
+use lullaby_storage::{GlobalRolesChange, SeatPut};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use treato_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
-use treato_common::{MemberRole, Organization, OrganizationKind, OrganizationStatus};
-use treato_storage::{GlobalRolesChange, SeatPut};
 use uuid::Uuid;
 
 use crate::middleware::ServiceClient;
@@ -129,7 +129,7 @@ impl IntoResponse for DirectoryError {
     }
 }
 
-pub(super) fn storage_error(what: &'static str, e: treato_common::Error) -> DirectoryError {
+pub(super) fn storage_error(what: &'static str, e: lullaby_common::Error) -> DirectoryError {
     tracing::error!(error = %e, step = what, "Internal directory call failed");
     DirectoryError::Internal
 }
@@ -291,7 +291,7 @@ pub async fn create_organization(
         // A unique violation: the id or the slug was taken meanwhile. Under a parent it can also
         // be the parent archived or the tree too deep meanwhile; both answer as a taken slug
         // would not, so they are told apart below.
-        Err(treato_common::Error::Validation(message)) => {
+        Err(lullaby_common::Error::Validation(message)) => {
             if let Some(found) = lookup()
                 .await
                 .map_err(|e| storage_error("read organization", e))?
@@ -722,15 +722,15 @@ pub async fn bulk_memberships(
 
 #[cfg(test)]
 mod tests {
-    //! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`.
+    //! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
     use axum::{
         body::Body,
         http::{header, Method, Request, StatusCode},
         Router,
     };
+    use lullaby_common::UserRole;
     use serde_json::{json, Value};
-    use treato_common::UserRole;
     use uuid::Uuid;
 
     use crate::handlers::sign_in_experience::tests::user_with_token;
@@ -1165,7 +1165,7 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(member.role, treato_common::MemberRole::Member);
+        assert_eq!(member.role, lullaby_common::MemberRole::Member);
         assert_eq!(member.roles, vec!["member".to_string()]);
 
         for (bad, code) in [
@@ -1411,7 +1411,7 @@ mod tests {
             .set_state_in(
                 &mut tx,
                 dir.id,
-                treato_storage::scim::DirectoryState::Authoritative,
+                lullaby_storage::scim::DirectoryState::Authoritative,
                 None,
                 user.id,
             )
@@ -1453,8 +1453,8 @@ mod tests {
             return;
         }
         let state = test_state().await;
-        let mut org = treato_common::Organization::new("Race Org".into(), slug(), Uuid::nil());
-        org.kind = treato_common::OrganizationKind::Organization;
+        let mut org = lullaby_common::Organization::new("Race Org".into(), slug(), Uuid::nil());
+        org.kind = lullaby_common::OrganizationKind::Organization;
         state
             .storage
             .organizations()
@@ -1474,7 +1474,7 @@ mod tests {
                 let names: Vec<String> = set.iter().map(|s| s.to_string()).collect();
                 let (org_id, user_id) = (org.id, user.id);
                 tokio::spawn(async move {
-                    dir.put_seat(org_id, user_id, treato_common::MemberRole::Member, &names)
+                    dir.put_seat(org_id, user_id, lullaby_common::MemberRole::Member, &names)
                         .await
                         .unwrap()
                 })
@@ -1514,7 +1514,7 @@ mod tests {
     const BULK_MEMBERSHIPS: &str = "/internal/users/memberships/bulk";
 
     async fn audit_count(state: &AppState, user_id: Uuid) -> usize {
-        let filter = treato_storage::audit::AuditEventFilter {
+        let filter = lullaby_storage::audit::AuditEventFilter {
             key_prefix: Some("User.Role.Updated".to_string()),
             target_id: Some(user_id.to_string()),
             limit: 50,

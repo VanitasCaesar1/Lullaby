@@ -1,15 +1,15 @@
 //! Regression test: the admin/metrics session queries must run against the
 //! real `sessions` schema (column `is_revoked`) and count only active rows.
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name
-//! starts with `treato_test_`; otherwise it is a no-op.
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name
+//! starts with `lullaby_test_`; otherwise it is a no-op.
 
 mod support;
 
 use chrono::{DateTime, Duration, Utc};
+use lullaby_common::{OAuthClient, Session};
+use lullaby_storage::{RefreshRotation, RefreshRotationOutcome, Storage};
 use sqlx::postgres::PgPoolOptions;
-use treato_common::{OAuthClient, Session};
-use treato_storage::{RefreshRotation, RefreshRotationOutcome, Storage};
 use uuid::Uuid;
 
 /// Both tests assert on global active-session counts, so they must not overlap.
@@ -23,7 +23,7 @@ async fn session_count_and_list_queries_use_is_revoked() {
     let _serial = SERIAL.lock().await;
 
     // Connecting through Storage runs the migrations.
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = PgPoolOptions::new()
@@ -255,9 +255,9 @@ fn full_session(user_id: Uuid, created_at: DateTime<Utc>) -> Session {
     s.app_source = Some(format!("rt-app-{id}"));
     s.client_id = Some(format!("rt-client-{id}"));
     s.absolute_expires_at = Some(micros(created_at + Duration::days(3)));
-    s.assurance = treato_common::SessionAssurance {
+    s.assurance = lullaby_common::SessionAssurance {
         amr: vec!["password".into(), "totp".into(), "mfa".into()],
-        acr: Some("urn:treato:mfa".into()),
+        acr: Some("urn:lullaby:mfa".into()),
         auth_time: Some(micros(created_at - Duration::minutes(1))),
     };
     s.sso_org_id = Some(Uuid::new_v4());
@@ -279,7 +279,7 @@ async fn session_round_trips_every_column_through_every_read_path() {
     };
     let _serial = SERIAL.lock().await;
 
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = PgPoolOptions::new()

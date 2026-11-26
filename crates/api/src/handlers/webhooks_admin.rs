@@ -2,7 +2,7 @@
 //! admin bearer.
 //!
 //! - `POST   /admin/webhooks`: create `{url, events?, include_pii?, enabled?, description?,
-//!   secret?}`. `events` are wire names from the catalogue (`treato_common::webhook::HookEvent`);
+//!   secret?}`. `events` are wire names from the catalogue (`lullaby_common::webhook::HookEvent`);
 //!   empty or absent means every event. The signing secret is generated (`whsec_...`) unless
 //!   the caller supplies one, and is returned in this response only.
 //! - `GET    /admin/webhooks`, `GET /admin/webhooks/:id`: subscriptions, never with a secret.
@@ -24,11 +24,11 @@ use axum::{
     http::{HeaderMap, StatusCode},
     Extension, Json,
 };
+use lullaby_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_common::webhook::HookEvent;
+use lullaby_core::webhook::{generate_secret, mask_webhook_url, validate_webhook_url_in};
+use lullaby_storage::webhooks::{NewWebhook, Webhook, WebhookDelivery, WebhookUpdate};
 use serde::{Deserialize, Serialize};
-use treato_auth_core::webhook::{generate_secret, mask_webhook_url, validate_webhook_url_in};
-use treato_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
-use treato_common::webhook::HookEvent;
-use treato_storage::webhooks::{NewWebhook, Webhook, WebhookDelivery, WebhookUpdate};
 use uuid::Uuid;
 
 use crate::error::ApiError;
@@ -145,7 +145,7 @@ async fn may_read_webhook_urls(state: &AppState, admin: Uuid) -> Result<bool, Ap
     let caller = super::admin_users::acting_admin(state, admin).await?;
     Ok(caller
         .console_role()
-        .is_some_and(|role| role >= treato_common::ConsoleRole::Admin))
+        .is_some_and(|role| role >= lullaby_common::ConsoleRole::Admin))
 }
 
 fn not_found() -> ApiError {
@@ -646,7 +646,7 @@ pub async fn replay_webhook_delivery(
 #[cfg(test)]
 mod tests {
     //! In-process tests with minted bearers and a local stub receiver. DB-backed tests return
-    //! at once when `TREATO_TEST_DATABASE_URL` is unset; the 401 test runs either way.
+    //! at once when `LULLABY_TEST_DATABASE_URL` is unset; the 401 test runs either way.
     //!
     //! The database is shared with other tests, so each test looks at its own webhook and at
     //! deliveries by `audit_id`, and every delivery pass is scoped to the test's webhook.
@@ -661,10 +661,10 @@ mod tests {
     use axum::routing::post;
     use axum::Router;
     use chrono::Utc;
+    use lullaby_common::UserRole;
+    use lullaby_core::webhook::{legacy_signature, verify_v1};
+    use lullaby_storage::audit::AuditEventFilter;
     use serde_json::{json, Value};
-    use treato_auth_core::webhook::{legacy_signature, verify_v1};
-    use treato_common::UserRole;
-    use treato_storage::audit::AuditEventFilter;
 
     use super::*;
     use crate::handlers::sign_in_experience::tests::{authed, user_with_token};
@@ -752,10 +752,10 @@ mod tests {
         assert!(!verify_v1(secret, "other-id", ts, &r.body, sig));
         // Deprecated headers, kept for one release.
         assert_eq!(
-            header(r, "x-treato-signature"),
+            header(r, "x-lullaby-signature"),
             legacy_signature(secret, &r.body).unwrap()
         );
-        assert_eq!(header(r, "x-treato-delivery"), delivery_id);
+        assert_eq!(header(r, "x-lullaby-delivery"), delivery_id);
         assert_eq!(header(r, "content-type"), "application/json");
         serde_json::from_slice(&r.body).unwrap()
     }
@@ -864,7 +864,7 @@ mod tests {
         assert!(
             items
                 .iter()
-                .all(|i| i["event"] != treato_common::webhook::TEST_EVENT),
+                .all(|i| i["event"] != lullaby_common::webhook::TEST_EVENT),
             "the synthetic Test event is not listed"
         );
 
@@ -960,7 +960,7 @@ mod tests {
         let (hook, secret, created) = create_hook(
             &app,
             &token,
-            "https://hooks.example.invalid/treato?token=abc",
+            "https://hooks.example.invalid/lullaby?token=abc",
             json!({"events": ["User.Created", "User.Created", "PostSignIn"]}),
         )
         .await;
@@ -1141,7 +1141,7 @@ mod tests {
         assert_eq!(got.len(), 1);
         let body = assert_signed(&got[0], &secret, &delivery_id);
         assert_eq!(body["event"], "Test");
-        assert_eq!(header(&got[0], "x-treato-event"), "Test");
+        assert_eq!(header(&got[0], "x-lullaby-event"), "Test");
         assert!(body["audit_id"].is_null());
 
         // After a rotation the same request is signed with the new secret only.
@@ -1207,7 +1207,7 @@ mod tests {
 
         let subject = Uuid::new_v4();
         let event = |k: &str| {
-            treato_common::audit::AuditEvent::new(k)
+            lullaby_common::audit::AuditEvent::new(k)
                 .actor(AuditActor::admin(admin.id).named("Dr Asha Rao"))
                 .target(AuditTarget::new("user", subject).named("Ravi Kumar"))
                 .context_from(Some("203.0.113.9"), Some("Mozilla/5.0"), Some("req-1"))

@@ -1,15 +1,15 @@
 //! Boot: register the OAuth clients declared in configuration (`[[clients]]`,
-//! `treato_common::bootstrap_client`) and build the JWT audience allow-list from every stored
+//! `lullaby_common::bootstrap_client`) and build the JWT audience allow-list from every stored
 //! client.
 //!
 //! No client is built in. With no `[[clients]]` the database is left as it is and the hosted
 //! sign-in and console pages still work: they sign in with no client at all
-//! (`treato_common::session::is_hosted_sign_in_client`).
+//! (`lullaby_common::session::is_hosted_sign_in_client`).
 
-use treato_auth_core::JwtService;
-use treato_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
-use treato_common::bootstrap_client::{resolve_all, BootstrapClient};
-use treato_storage::{DeclaredOutcome, Storage};
+use lullaby_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_common::bootstrap_client::{resolve_all, BootstrapClient};
+use lullaby_core::JwtService;
+use lullaby_storage::{DeclaredOutcome, Storage};
 
 /// Validate every entry (secrets read from `env`), then create or update each client. Nothing is
 /// written when any entry is invalid. Returns what happened to each client, in order.
@@ -69,7 +69,7 @@ pub(crate) async fn load_audiences(storage: &Storage, jwt: &JwtService) -> anyho
 mod tests {
     use super::*;
     use crate::test_support::{test_database_url, test_state};
-    use treato_common::ClientType;
+    use lullaby_common::ClientType;
     use uuid::Uuid;
 
     const SECRET: &str = "0123456789abcdef0123456789abcdef-test";

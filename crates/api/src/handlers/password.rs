@@ -7,9 +7,9 @@ use axum::{
     Json,
 };
 use chrono::Utc;
+use lullaby_common::{AuditAction, AuditLog, PasswordResetToken};
+use lullaby_core::PasswordService;
 use serde::{Deserialize, Serialize};
-use treato_auth_core::PasswordService;
-use treato_common::{AuditAction, AuditLog, PasswordResetToken};
 
 use crate::AppState;
 
@@ -136,7 +136,7 @@ async fn send_reset_if_active(state: AppState, email: String) {
     let Ok(Some(user)) = state.storage.users().get_by_email(&email).await else {
         return;
     };
-    if user.status != treato_common::UserStatus::Active {
+    if user.status != lullaby_common::UserStatus::Active {
         return;
     }
     if let Err(e) = state
@@ -403,14 +403,14 @@ pub async fn get_password_policy(State(state): State<AppState>) -> Json<Password
 mod tests {
     use super::*;
 
-    /// Needs `TREATO_TEST_DATABASE_URL`; skipped without it.
+    /// Needs `LULLABY_TEST_DATABASE_URL`; skipped without it.
     #[tokio::test]
     async fn email_reset_records_the_forgot_password_event() {
         if crate::test_support::test_database_url().is_none() {
             return;
         }
         let state = crate::test_support::test_state().await;
-        let user = treato_common::User::new(
+        let user = lullaby_common::User::new(
             format!("reset-hook-{}@example.invalid", uuid::Uuid::new_v4()),
             String::new(),
         );
@@ -454,7 +454,7 @@ mod tests {
         state.storage.users().delete(user.id).await.unwrap();
     }
 
-    /// Needs `TREATO_TEST_DATABASE_URL`; skipped without it. The reset link stores the new hash
+    /// Needs `LULLABY_TEST_DATABASE_URL`; skipped without it. The reset link stores the new hash
     /// (the password column has its own writer) and clears a stale lock and the reset flag.
     #[tokio::test]
     async fn email_reset_stores_the_new_hash_and_clears_the_lock() {
@@ -462,7 +462,7 @@ mod tests {
             return;
         }
         let state = crate::test_support::test_state().await;
-        let mut user = treato_common::User::new(
+        let mut user = lullaby_common::User::new(
             format!("reset-store-{}@example.invalid", uuid::Uuid::new_v4()),
             "hash-before".to_string(),
         );
@@ -490,7 +490,7 @@ mod tests {
 
         let stored = state.storage.users().get(user.id).await.unwrap().unwrap();
         assert_ne!(stored.password_hash, "hash-before");
-        assert!(treato_auth_core::PasswordService::verify(
+        assert!(lullaby_core::PasswordService::verify(
             "Correct-Horse-Battery-9",
             &stored.password_hash
         )

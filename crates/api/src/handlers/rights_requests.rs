@@ -25,12 +25,12 @@ use axum::{
     Extension, Json,
 };
 use chrono::{DateTime, Utc};
+use lullaby_common::audit::{key, now_micros, AuditActor, AuditEvent, AuditTarget};
+use lullaby_common::consent::{RightsKind, RightsRequest, RightsStatus};
+use lullaby_common::AuditAction;
+use lullaby_storage::{NewRightsRequest, TransitionOutcome};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use treato_common::audit::{key, now_micros, AuditActor, AuditEvent, AuditTarget};
-use treato_common::consent::{RightsKind, RightsRequest, RightsStatus};
-use treato_common::AuditAction;
-use treato_storage::{NewRightsRequest, TransitionOutcome};
 use uuid::Uuid;
 
 use super::account::{export_data, DataExportResponse};
@@ -380,12 +380,12 @@ pub async fn admin_update_rights_request(
 
 #[cfg(test)]
 mod tests {
-    //! In-process tests. DB-backed ones return at once when `TREATO_TEST_DATABASE_URL` is
+    //! In-process tests. DB-backed ones return at once when `LULLABY_TEST_DATABASE_URL` is
     //! unset; the 401 test runs either way.
 
     use axum::http::Method;
+    use lullaby_common::UserRole;
     use serde_json::{json, Value};
-    use treato_common::UserRole;
 
     use super::*;
     use crate::handlers::sign_in_experience::tests::{authed, user_with_token};
@@ -505,7 +505,7 @@ mod tests {
         let created = state
             .storage
             .audit()
-            .list_events(&treato_storage::audit::AuditEventFilter {
+            .list_events(&lullaby_storage::audit::AuditEventFilter {
                 key_prefix: Some(key::RIGHTS_REQUEST_CREATED.to_string()),
                 actor_id: Some(user.id.to_string()),
                 limit: 10,
@@ -542,7 +542,7 @@ mod tests {
         assert!(body.get("export").is_none() && body.get("export_audit_id").is_none());
         // The account is untouched.
         let still = state.storage.users().get(user.id).await.unwrap().unwrap();
-        assert_eq!(still.status, treato_common::UserStatus::Active);
+        assert_eq!(still.status, lullaby_common::UserStatus::Active);
         cleanup(&state, &[user.id]).await;
     }
 
@@ -712,7 +712,7 @@ mod tests {
         let updates = state
             .storage
             .audit()
-            .list_events(&treato_storage::audit::AuditEventFilter {
+            .list_events(&lullaby_storage::audit::AuditEventFilter {
                 key_prefix: Some(key::RIGHTS_REQUEST_UPDATED.to_string()),
                 target_id: Some(id.clone()),
                 limit: 10,

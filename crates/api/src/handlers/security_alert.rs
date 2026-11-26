@@ -26,9 +26,9 @@
 use axum::http::HeaderMap;
 use uuid::Uuid;
 
-use treato_auth_core::domain_verification::normalize_domain;
-use treato_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
-use treato_common::{MemberRole, MemberStatus, Organization, User};
+use lullaby_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_common::{MemberRole, MemberStatus, Organization, User};
+use lullaby_core::domain_verification::normalize_domain;
 
 use crate::AppState;
 
@@ -842,7 +842,7 @@ pub(crate) async fn send_account_text(state: &AppState, user: &User, headline: &
     };
     for to in addresses
         .into_iter()
-        .filter(|a| !treato_auth_core::email::is_placeholder_address(a))
+        .filter(|a| !lullaby_core::email::is_placeholder_address(a))
     {
         if let Err(e) = state
             .email_service
@@ -994,7 +994,7 @@ async fn send_notices(
 pub(crate) async fn org_domains(
     state: &AppState,
     org_id: Uuid,
-) -> treato_common::Result<Vec<String>> {
+) -> lullaby_common::Result<Vec<String>> {
     Ok(state
         .storage
         .organizations()
@@ -1012,7 +1012,7 @@ pub(crate) async fn org_domains(
 pub(crate) async fn approved_org_domains(
     state: &AppState,
     org_id: Uuid,
-) -> treato_common::Result<Vec<String>> {
+) -> lullaby_common::Result<Vec<String>> {
     state.storage.organizations().approved_domains(org_id).await
 }
 
@@ -1020,7 +1020,7 @@ pub(crate) async fn approved_org_domains(
 pub(crate) async fn owners(
     state: &AppState,
     org: &Organization,
-) -> treato_common::Result<Vec<Uuid>> {
+) -> lullaby_common::Result<Vec<Uuid>> {
     let mut owners = vec![org.owner_id];
     for member in state
         .storage
@@ -1045,7 +1045,7 @@ pub(crate) async fn own_addresses(
     state: &AppState,
     user: &User,
     org_domains: &[String],
-) -> treato_common::Result<Vec<String>> {
+) -> lullaby_common::Result<Vec<String>> {
     let mut candidates: Vec<String> = Vec::new();
     if user.email_verified {
         candidates.push(user.email.clone());
@@ -1054,7 +1054,7 @@ pub(crate) async fn own_addresses(
         candidates.extend(user.recovery_email.clone());
     }
     for credential in state.storage.credentials().list_by_user(user.id).await? {
-        if credential.credential_type == treato_common::CredentialType::Email
+        if credential.credential_type == lullaby_common::CredentialType::Email
             && credential.is_verified
         {
             candidates.push(credential.identifier);
@@ -1103,8 +1103,8 @@ mod tests {
         assert_eq!((keys.len(), names.len()), (6, 6));
         for kind in kinds {
             assert_eq!(
-                treato_common::webhook::HookEvent::for_audit_key(kind.audit_key()),
-                Some(treato_common::webhook::HookEvent::SecurityAlert)
+                lullaby_common::webhook::HookEvent::for_audit_key(kind.audit_key()),
+                Some(lullaby_common::webhook::HookEvent::SecurityAlert)
             );
             let (headline, detail) = kind.notice();
             assert!(!headline.is_empty() && !detail.is_empty());

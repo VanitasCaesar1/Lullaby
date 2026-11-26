@@ -9,8 +9,8 @@ use axum::{
     http::{HeaderMap, StatusCode},
     Extension, Json,
 };
+use lullaby_core::Claims;
 use serde::{Deserialize, Serialize};
-use treato_auth_core::Claims;
 use uuid::Uuid;
 
 use super::register::ErrorResponse;
@@ -77,7 +77,7 @@ async fn widen_session(
     session_id: Uuid,
     bound_org: Option<Uuid>,
 ) -> Result<String, (StatusCode, Json<ErrorResponse>)> {
-    let internal = |e: treato_common::Error| plain(crate::error::ApiError::from(e));
+    let internal = |e: lullaby_common::Error| plain(crate::error::ApiError::from(e));
     let mut tx = state.storage.begin().await.map_err(internal)?;
     let spent = super::step_up::spend_account_proof_in(
         state,
@@ -143,7 +143,7 @@ async fn widen_session(
 /// Returns a new access token with the org's role and permissions embedded.
 ///
 /// A session bound to an organization's IdP (design §A.5) stays in that organization. It enters
-/// another one only with `X-Treato-Step-Up` carrying a proof for `sso_session_widen`, which a
+/// another one only with `X-Lullaby-Step-Up` carrying a proof for `sso_session_widen`, which a
 /// passkey or the authenticator app anchored for the bound organization mints (never an IdP
 /// re-authentication: the IdP cannot vouch for the person outside its organization). Spending it
 /// widens the session in one transaction: the binding is cleared and the method joins the
@@ -281,7 +281,7 @@ pub async fn switch_org(
     // permissions). No active org means the membership is not active: refuse.
     // No client: this token is minted with no client binding (see below), so it carries no JWT
     // template claims; the app's next refresh does.
-    let treato_claims = super::claims::build_treato_claims_for_session(
+    let lullaby_claims = super::claims::build_lullaby_claims_for_session(
         &state,
         &crate::handlers::claims::ClaimsRequest::new(
             user_id,
@@ -290,7 +290,7 @@ pub async fn switch_org(
         .org(Some(org_id), None),
     )
     .await;
-    let active_org = treato_claims
+    let active_org = lullaby_claims
         .as_ref()
         .and_then(|c| c.active_org.clone())
         .ok_or_else(|| {
@@ -319,8 +319,9 @@ pub async fn switch_org(
                     }),
                 )
             })?;
-        let audit = treato_common::AuditLog::new(user_id, treato_common::AuditAction::OrgSwitched)
-            .with_details(&format!("org_id={}, role={}", org_id, active_org.role));
+        let audit =
+            lullaby_common::AuditLog::new(user_id, lullaby_common::AuditAction::OrgSwitched)
+                .with_details(&format!("org_id={}, role={}", org_id, active_org.role));
         let _ = state.storage.audit().record_audit(&audit).await;
         return Ok(Json(SwitchOrgResponse {
             access_token: None,
@@ -343,7 +344,7 @@ pub async fn switch_org(
             user.name.as_deref(),
             user.phone.as_deref(),
             Some(user.phone_verified),
-            treato_claims,
+            lullaby_claims,
             None, // switch-org reuses existing session, no new client binding
             session.id,
             claims.acr.as_deref(),
@@ -368,7 +369,7 @@ pub async fn switch_org(
     );
 
     // Audit: org switched
-    let audit = treato_common::AuditLog::new(user_id, treato_common::AuditAction::OrgSwitched)
+    let audit = lullaby_common::AuditLog::new(user_id, lullaby_common::AuditAction::OrgSwitched)
         .with_details(&format!("org_id={}, role={}", org_id, active_org.role));
     let _ = state.storage.audit().record_audit(&audit).await;
 
@@ -387,13 +388,13 @@ pub async fn switch_org(
 
 #[cfg(test)]
 mod tests {
-    //! DB-backed: returns at once when `TREATO_TEST_DATABASE_URL` is unset.
+    //! DB-backed: returns at once when `LULLABY_TEST_DATABASE_URL` is unset.
 
     use axum::http::{Method, StatusCode};
-    use serde_json::json;
-    use treato_common::{
+    use lullaby_common::{
         MemberRole, MemberStatus, Organization, OrganizationMember, Session, User,
     };
+    use serde_json::json;
 
     use super::*;
     use crate::handlers::sign_in_experience::tests::authed;
@@ -470,11 +471,11 @@ mod tests {
             .jwt_service
             .verify_access_token(json["access_token"].as_str().unwrap())
             .unwrap();
-        let treato = issued.treato.unwrap();
-        let active = treato.active_org.unwrap();
+        let lullaby = issued.lullaby.unwrap();
+        let active = lullaby.active_org.unwrap();
         assert_eq!(active.id, org.id.to_string());
         assert_eq!(json!(active.permissions), response_permissions);
-        let tenants = treato.tenants.unwrap();
+        let tenants = lullaby.tenants.unwrap();
         assert_eq!(tenants.len(), 1);
         assert_eq!(tenants[0].id, org.id.to_string());
         assert_eq!(tenants[0].roles, ["member"]);

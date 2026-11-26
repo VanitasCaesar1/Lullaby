@@ -7,7 +7,7 @@
 //! from `config.toml` or the environment). Every test has its own fake, hence its own issuer,
 //! so the crate's per-issuer discovery cache never leaks between tests.
 //!
-//! Skipped (each test returns at once) without `TREATO_TEST_DATABASE_URL`: the sign-in
+//! Skipped (each test returns at once) without `LULLABY_TEST_DATABASE_URL`: the sign-in
 //! experience gate in front of every route reads the database. Accounts are created with
 //! `*@example.invalid` addresses and removed at the end of the test. The new-account rate limit
 //! is keyed by IP, so every request carries its own random `X-Real-IP`.
@@ -24,9 +24,9 @@ use axum::{
     Router,
 };
 use chrono::Utc;
+use lullaby_common::{OAuthClient, SocialLoginState, SocialProvider, User};
+use lullaby_core::{backdate_cached_discovery, RsaKeyPair, UpstreamConfig};
 use serde_json::{json, Value};
-use treato_auth_core::{backdate_cached_discovery, RsaKeyPair, UpstreamConfig};
-use treato_common::{OAuthClient, SocialLoginState, SocialProvider, User};
 use uuid::Uuid;
 
 use crate::handlers::sign_in_experience::tests::ROW_LOCK;
@@ -85,7 +85,7 @@ struct Env {
 /// state is built.
 async fn env_with(
     provider: SocialProvider,
-    configure: impl FnOnce(&mut treato_common::config::SocialProviderConfig),
+    configure: impl FnOnce(&mut lullaby_common::config::SocialProviderConfig),
 ) -> Option<Env> {
     test_database_url()?;
     let key = Arc::new(RsaKeyPair::generate().expect("generate RSA key"));
@@ -187,7 +187,7 @@ impl Env {
         claims["aud"] = json!(aud);
         claims["iat"] = json!(now + iat_in);
         claims["exp"] = json!(now + exp_in);
-        treato_auth_core::keys::sign_claims(&self.stub.key, &claims).expect("sign test token")
+        lullaby_core::keys::sign_claims(&self.stub.key, &claims).expect("sign test token")
     }
 
     /// `POST /social/token` from a native app.

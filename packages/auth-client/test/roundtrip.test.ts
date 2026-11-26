@@ -1,5 +1,5 @@
-// Skipped unless AUTH_CLIENT_E2E_URL names a running treato-auth (scripts/e2e.sh starts one on a
-// throwaway treato_test_* database and sets it). The generated calls and Zod schemas meet the
+// Skipped unless AUTH_CLIENT_E2E_URL names a running lullaby (scripts/e2e.sh starts one on a
+// throwaway lullaby_test_* database and sets it). The generated calls and Zod schemas meet the
 // real server: identify, password sign-in, refresh, logout, and the OTP routes' refusals.
 import { randomUUID } from 'node:crypto';
 
@@ -21,9 +21,9 @@ import type { Tokens } from '../src';
 
 const baseUrl = process.env.AUTH_CLIENT_E2E_URL;
 // Common example passwords are in breach lists and refused at registration.
-const PASSWORD = 'Treato-e2e-Kx7!quartz-lantern-91';
+const PASSWORD = 'Lullaby-e2e-Kx7!quartz-lantern-91';
 
-describe.skipIf(!baseUrl)('round trip against a running treato-auth', () => {
+describe.skipIf(!baseUrl)('round trip against a running lullaby', () => {
   // A loopback caller may state its client address; one per run keeps the rate limits apart.
   const n = randomUUID().replaceAll('-', '');
   const realIp = `198.18.${parseInt(n.slice(0, 2), 16)}.${parseInt(n.slice(2, 4), 16)}`;

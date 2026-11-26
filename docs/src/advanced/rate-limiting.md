@@ -1,6 +1,6 @@
 # Rate Limiting
 
-Treato ID implements rate limiting to prevent abuse.
+Lullaby implements rate limiting to prevent abuse.
 
 ## Default Limits
 

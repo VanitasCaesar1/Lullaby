@@ -1,7 +1,7 @@
 //! IdP-initiated SAML single logout (enterprise SSO phase C, C7):
 //! `GET` and `POST /sso/saml/:org_slug/slo`.
 //!
-//! The request is verified (`treato_auth_core::saml_slo`: the IdP's signature over the exact
+//! The request is verified (`lullaby_core::saml_slo`: the IdP's signature over the exact
 //! octets or xmlsec's reduce, issuer, destination, freshness) **before** anything it names is
 //! looked at, and its id is claimed in the cache only after that, for ten minutes. Then every
 //! live session of the named person that is bound to this organization ends, in one transaction
@@ -10,8 +10,8 @@
 //!
 //! **Every refusal and every no-effect answer is the same neutral page** (`200`, "You can close
 //! this window"): an unknown organization, a connection with no SP key, a request that fails any
-//! check, a replay, an exceeded limit, a person Treato has no session for. A request that names
-//! nobody Treato knows is answered exactly as one that names somebody. Only a verified request
+//! check, a replay, an exceeded limit, a person Lullaby has no session for. A request that names
+//! nobody Lullaby knows is answered exactly as one that names somebody. Only a verified request
 //! gets the signed `LogoutResponse`, as a `303` to the IdP's stored logout URL (validated again
 //! here, never taken from the request); with no usable URL the sessions still end (the IdP signed
 //! the request) and the answer is the neutral page.
@@ -29,10 +29,10 @@ use axum::{
 use chrono::Utc;
 use serde::Deserialize;
 
-use treato_auth_core::saml::{self, sp_entity_id};
-use treato_auth_core::saml_slo::{self, Context, LogoutRequest, Refusal};
-use treato_common::audit::{key as audit_key, AuditEvent, AuditTarget};
-use treato_common::{Organization, SamlConfig, SsoConfig};
+use lullaby_common::audit::{key as audit_key, AuditEvent, AuditTarget};
+use lullaby_common::{Organization, SamlConfig, SsoConfig};
+use lullaby_core::saml::{self, sp_entity_id};
+use lullaby_core::saml_slo::{self, Context, LogoutRequest, Refusal};
 
 use super::sso::base_url;
 use crate::AppState;
@@ -299,7 +299,7 @@ async fn refused(state: &AppState, headers: &HeaderMap, org: &Organization, reas
 }
 
 /// End every session of the named person that is bound to this organization, and record it. A
-/// person Treato has no row for ends nothing, and is answered exactly the same way.
+/// person Lullaby has no row for ends nothing, and is answered exactly the same way.
 async fn end_sessions(
     state: &AppState,
     headers: &HeaderMap,
@@ -338,7 +338,7 @@ fn answer(
     state: &AppState,
     org: &Organization,
     config: &SamlConfig,
-    keys: &treato_auth_core::saml_keys::SpKeys,
+    keys: &lullaby_core::saml_keys::SpKeys,
     request: &LogoutRequest,
     relay_state: Option<&str>,
 ) -> Response {

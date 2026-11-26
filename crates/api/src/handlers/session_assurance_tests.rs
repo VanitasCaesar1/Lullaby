@@ -1,10 +1,10 @@
 //! Session assurance (enterprise SSO design §A.2, commit A4): how a session was signed in is
 //! recorded on the session, copied into the codes it mints and into the session `/token`
 //! creates, so a password plus authenticator sign-in keeps `["password","totp","mfa"]`,
-//! `urn:treato:mfa` and its `auth_time` through the code exchange, the ID token, the `/token`
+//! `urn:lullaby:mfa` and its `auth_time` through the code exchange, the ID token, the `/token`
 //! refresh grant and `POST /refresh`.
 //!
-//! DB-backed: returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::{
     body::Body,
@@ -12,10 +12,10 @@ use axum::{
     Router,
 };
 use base64::Engine;
+use lullaby_common::{OAuthClient, User, UserRole, UserStatus};
+use lullaby_core::PasswordService;
 use serde_json::{json, Value};
 use sha2::Digest;
-use treato_auth_core::PasswordService;
-use treato_common::{OAuthClient, User, UserRole, UserStatus};
 use uuid::Uuid;
 
 use crate::middleware::suspension_tests::make_user;
@@ -37,7 +37,7 @@ async fn user_with_password_and_totp(state: &AppState) -> User {
         .await
         .unwrap();
     user.email_verified = true;
-    user.totp_secret = Some(treato_auth_core::TotpService::generate_secret().unwrap());
+    user.totp_secret = Some(lullaby_core::TotpService::generate_secret().unwrap());
     user.totp_enabled = true;
     state.storage.users().update(&user).await.unwrap();
     state
@@ -105,7 +105,7 @@ fn payload(jwt: &str) -> Value {
 
 fn assert_assurance(case: &str, claims: &Value, auth_time: i64) {
     assert_eq!(claims["amr"], json!(WANT_AMR), "{case}: amr");
-    assert_eq!(claims["acr"], "urn:treato:mfa", "{case}: acr");
+    assert_eq!(claims["acr"], "urn:lullaby:mfa", "{case}: acr");
     assert_eq!(
         claims["auth_time"], auth_time,
         "{case}: auth_time is the sign-in's"
@@ -139,10 +139,10 @@ async fn password_and_totp_assurance_survives_the_code_the_id_token_and_both_ref
         .as_str()
         .expect("an authenticator account owes its code")
         .to_string();
-    let code = treato_auth_core::TotpService::generate_current(
+    let code = lullaby_core::TotpService::generate_current(
         user.totp_secret.as_deref().unwrap(),
         &user.email,
-        "Treato ID",
+        "Lullaby",
     )
     .unwrap();
     let res = request_json(
@@ -174,7 +174,7 @@ async fn password_and_totp_assurance_survives_the_code_the_id_token_and_both_ref
     assert_eq!(hosted_session.assurance.amr, want_amr());
     assert_eq!(
         hosted_session.assurance.acr.as_deref(),
-        Some("urn:treato:mfa")
+        Some("urn:lullaby:mfa")
     );
 
     // The hosted page resumes /oauth/authorize for the app with PKCE.
@@ -320,12 +320,12 @@ async fn a_code_borrows_nothing_from_another_users_or_a_revoked_session() {
     let other = make_user(&state, UserStatus::Active, UserRole::User).await;
     let org = Uuid::new_v4();
     let bound = |owner: Uuid| {
-        let mut session = treato_common::Session::new(
+        let mut session = lullaby_common::Session::new(
             owner,
             format!("hash-{}", Uuid::new_v4()),
             chrono::Utc::now() + chrono::Duration::hours(1),
         )
-        .with_assurance(treato_common::SessionAssurance::verified(
+        .with_assurance(lullaby_common::SessionAssurance::verified(
             Some(&want_amr()[..2]),
             chrono::Utc::now(),
         ));

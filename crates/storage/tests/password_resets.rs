@@ -1,21 +1,21 @@
 //! DB-backed tests for the `password_resets` table (migration 045) and the reset methods of
 //! `VerificationStore`: only a hash of the emailed token is stored.
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name starts with
-//! `treato_test_`; otherwise each test is a no-op.
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
+//! `lullaby_test_`; otherwise each test is a no-op.
 
 mod support;
 
+use lullaby_common::PasswordResetToken;
+use lullaby_storage::Storage;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
 use support::test_url;
-use treato_common::PasswordResetToken;
-use treato_storage::Storage;
 use uuid::Uuid;
 
 async fn connect(url: &str) -> (Storage, PgPool) {
     // Connecting through Storage runs the migrations.
-    let storage = Storage::connect(url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = PgPoolOptions::new()

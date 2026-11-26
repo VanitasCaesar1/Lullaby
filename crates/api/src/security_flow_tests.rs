@@ -5,13 +5,13 @@
 //! and several accepted any of two or three statuses. Each test here asserts one exact answer.
 //!
 //! Tests that need no database run everywhere. The rest are DB-backed: each returns at once
-//! without `TREATO_TEST_DATABASE_URL` and fails under `TREATO_REQUIRE_DB=1`. They sign in, so each
+//! without `LULLABY_TEST_DATABASE_URL` and fails under `LULLABY_REQUIRE_DB=1`. They sign in, so each
 //! holds the shared side of `ROW_LOCK` (the one global sign-in-experience row must be the default
 //! while they run). The triage of the old ignored tests is in `docs/SECURITY_TESTING_STANDARDS.md`.
 
 use axum::http::{header, Method, StatusCode};
+use lullaby_common::UserRole;
 use serde_json::{json, Value};
-use treato_common::UserRole;
 use uuid::Uuid;
 
 use crate::handlers::sign_in_experience::tests::{authed, ROW_LOCK};
@@ -25,7 +25,7 @@ use crate::test_support::{
 use crate::AppState;
 
 /// A password no breach list holds and the default policy accepts.
-const PASSWORD: &str = "Treato-sec-Wq4!copper-orchard-73";
+const PASSWORD: &str = "Lullaby-sec-Wq4!copper-orchard-73";
 
 fn test_email(tag: &str) -> String {
     format!("{tag}-{}@sec.invalid", Uuid::new_v4().simple())
@@ -562,7 +562,7 @@ async fn changing_a_password_needs_the_current_one_and_a_strong_new_one() {
             .await
         }
     };
-    const NEW: &str = "Treato-sec-Vn3!harbor-meadow-52";
+    const NEW: &str = "Lullaby-sec-Vn3!harbor-meadow-52";
 
     let res = change("TotallyWrongPassword!", NEW).await;
     assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());

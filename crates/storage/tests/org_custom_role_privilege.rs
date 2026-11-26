@@ -4,25 +4,25 @@
 //! auto-join), the link classes of an IdP key change, or the privileged count of a domain
 //! enforcement dialog.
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` names a database that
-//! starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` names a database that
+//! starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 
 mod support;
 
 use support::test_url;
 
 use chrono::Utc;
+use lullaby_common::{MemberRole, Organization, OrganizationMember};
+use lullaby_storage::org_custom_roles::{NewCustomRole, ADMIN_SCOPE_NAMES};
+use lullaby_storage::sso_links::{LinkedVia, SsoLink};
+use lullaby_storage::Storage;
 use sqlx::PgPool;
-use treato_common::{MemberRole, Organization, OrganizationMember};
-use treato_storage::org_custom_roles::{NewCustomRole, ADMIN_SCOPE_NAMES};
-use treato_storage::sso_links::{LinkedVia, SsoLink};
-use treato_storage::Storage;
 use uuid::Uuid;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_custom_admin_holder_is_privileged_for_sso_jit_and_link_classification() {
     let Some(url) = test_url() else { return };
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = PgPool::connect(&url).await.unwrap();

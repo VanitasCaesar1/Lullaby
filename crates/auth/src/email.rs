@@ -12,20 +12,20 @@ use std::time::Duration;
 use lettre::message::{Mailbox, MultiPart};
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
+use lullaby_common::email::{EmailProviderKind, SmtpSecurity};
+use lullaby_common::redact::redact;
+use lullaby_common::{EmailBrand, EmailConfig, EmailTemplate, Error, Result};
 use reqwest::Client;
 use serde::Serialize;
 use tracing::{debug, error, info, warn};
-use treato_common::email::{EmailProviderKind, SmtpSecurity};
-use treato_common::redact::redact;
-use treato_common::{EmailBrand, EmailConfig, EmailTemplate, Error, Result};
 
 /// How long one send may take.
 const SEND_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Domain of the placeholder address `User::new_with_phone` generates for an
-/// account that has no real email (`phone_<digits>@treato.local`). Nothing can
+/// account that has no real email (`phone_<digits>@lullaby.local`). Nothing can
 /// be delivered there.
-const PLACEHOLDER_EMAIL_DOMAIN: &str = "@treato.local";
+const PLACEHOLDER_EMAIL_DOMAIN: &str = "@lullaby.local";
 
 /// Whether `address` is a generated placeholder (case-insensitive, ignoring
 /// surrounding whitespace) rather than a deliverable mailbox.
@@ -564,7 +564,7 @@ impl EmailService {
         org_name: &str,
         expires_on: &str,
         days_left: Option<i64>,
-        kind: treato_common::email::CertificateKind,
+        kind: lullaby_common::email::CertificateKind,
     ) -> Result<()> {
         let template = EmailTemplate::SsoCertificateExpiring {
             user_name: user_name.map(String::from),
@@ -594,7 +594,7 @@ impl EmailService {
 #[cfg(test)]
 mod tests {
     use super::{is_placeholder_address, password_reset_url, EmailService};
-    use treato_common::{EmailConfig, EmailTemplate};
+    use lullaby_common::{EmailConfig, EmailTemplate};
 
     /// A service that is "configured" but whose provider is unreachable: a send that reaches
     /// the network fails, one that is skipped returns `Ok`.
@@ -611,10 +611,10 @@ mod tests {
 
     #[test]
     fn placeholder_addresses_are_recognised() {
-        assert!(is_placeholder_address("phone_919876543210@treato.local"));
-        assert!(is_placeholder_address("  Phone_1@TREATO.LOCAL "));
-        assert!(!is_placeholder_address("someone@treatoapp.com"));
-        assert!(!is_placeholder_address("a@treato.local.example.com"));
+        assert!(is_placeholder_address("phone_919876543210@lullaby.local"));
+        assert!(is_placeholder_address("  Phone_1@LULLABY.LOCAL "));
+        assert!(!is_placeholder_address("someone@lullaby.test"));
+        assert!(!is_placeholder_address("a@lullaby.local.example.com"));
     }
 
     #[tokio::test]
@@ -627,7 +627,7 @@ mod tests {
             .is_err());
         // Placeholder: skipped, Ok, no network.
         assert!(svc
-            .send_password_changed("phone_919876543210@treato.local", None)
+            .send_password_changed("phone_919876543210@lullaby.local", None)
             .await
             .is_ok());
     }
@@ -635,8 +635,8 @@ mod tests {
     #[test]
     fn password_reset_link_matches_the_spa_route() {
         assert_eq!(
-            password_reset_url("https://auth.treatoapp.com/", "abc123"),
-            "https://auth.treatoapp.com/password/reset/abc123",
+            password_reset_url("https://auth.lullaby.test/", "abc123"),
+            "https://auth.lullaby.test/password/reset/abc123",
         );
     }
 
@@ -648,7 +648,7 @@ mod tests {
             expires_in_hours: 24,
         };
 
-        let brand = treato_common::EmailBrand {
+        let brand = lullaby_common::EmailBrand {
             product_name: "Lullaby",
             base_url: "https://id.example.test",
         };
@@ -658,9 +658,9 @@ mod tests {
         assert!(template.render_text(&brand).contains("John"));
     }
 
+    use lullaby_common::email::{EmailProviderKind, SmtpConfig, SmtpSecurity};
     use std::sync::{Arc, Mutex};
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-    use treato_common::email::{EmailProviderKind, SmtpConfig, SmtpSecurity};
 
     /// A minimal SMTP server on 127.0.0.1 (no TLS, no auth) that keeps each message's DATA and
     /// refuses any recipient whose address contains `reject`, echoing the address as real
@@ -780,7 +780,7 @@ mod tests {
                 provider: Some(EmailProviderKind::Webhook),
                 from_email: "id@example.com".into(),
                 from_name: Some("Acme Accounts".into()),
-                webhook: treato_common::sms::MessageWebhookConfig {
+                webhook: lullaby_common::sms::MessageWebhookConfig {
                     url: format!("{base}/mail"),
                     secret: secret.clone(),
                 },

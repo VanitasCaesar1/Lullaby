@@ -3,7 +3,7 @@
 //! A one-time code (SMS, email, magic link) proves that the person holds an email
 //! address or a phone number. It does not prove they own whichever account first *typed* that
 //! identifier. Before this module, every code sign-in looked the identifier up with
-//! [`find_by_identifier`](treato_storage::CredentialStore::find_by_identifier), which returns any
+//! [`find_by_identifier`](lullaby_storage::CredentialStore::find_by_identifier), which returns any
 //! row, verified or not, in no fixed order, and then marked that row verified. So anyone could add
 //! a victim's address to their own account (`POST /credentials`, `POST /register`), wait for the
 //! victim to sign in with a code, and have the victim land in, and prove, the attacker's account.
@@ -15,7 +15,7 @@
 //! 2. Else the legacy `users.email` / `users.phone` column: an account that already proved it
 //!    owns it. An account that claims it unproven and has proved **nothing else** is taken over by
 //!    the code holder, the first person to prove anything about it, after
-//!    [`reset_unproven`](treato_storage::UserStore::reset_unproven) strips every way back in that its
+//!    [`reset_unproven`](lullaby_storage::UserStore::reset_unproven) strips every way back in that its
 //!    creator could have set. An account that proved something else (a phone, another address)
 //!    belongs to whoever proved that, so its unproven claim is detached instead and the code holder
 //!    gets no account here.
@@ -23,13 +23,13 @@
 //!    found by a later sign-in.
 //!
 //! After settling, handlers look the identifier up with
-//! [`find_verified`](treato_storage::CredentialStore::find_verified) only: an unverified row added
+//! [`find_verified`](lullaby_storage::CredentialStore::find_verified) only: an unverified row added
 //! between the settle and the lookup must not be found. Every reset, detach and release is an
 //! `Identifier.UnprovenClaim.Settled` audit event on the account it took the claim from.
 
 use axum::http::HeaderMap;
-use treato_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
-use treato_common::{CredentialType, Result, User};
+use lullaby_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_common::{CredentialType, Result, User};
 use uuid::Uuid;
 
 use crate::AppState;

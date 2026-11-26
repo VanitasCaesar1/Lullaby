@@ -242,7 +242,7 @@ function StepUpPrompt(props: { shared: Shared; onConfirmed: () => void }): React
 }
 
 /**
- * For an action Treato ID may gate behind a check: `offer(failure, retry)` opens the check when `failure` is a
+ * For an action Lullaby may gate behind a check: `offer(failure, retry)` opens the check when `failure` is a
  * `step_up_required` (true: nothing more to say) and runs `retry` once the person has confirmed. Cancelling drops it.
  */
 function useCheckThenRetry(shared: Shared): { offer: (failure: unknown, retry: () => void) => boolean; prompt: ReactNode } {

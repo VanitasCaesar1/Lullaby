@@ -1,6 +1,6 @@
 # OAuth 2.0
 
-Treato ID is a full OAuth 2.0 authorization server, allowing third-party applications to authenticate users.
+Lullaby is a full OAuth 2.0 authorization server, allowing third-party applications to authenticate users.
 
 ## Supported Flows
 
@@ -13,15 +13,15 @@ Treato ID is a full OAuth 2.0 authorization server, allowing third-party applica
 
 ```
 ┌──────────┐                               ┌─────────┐                              ┌─────────┐
-│  User    │                               │  App    │                              │  Treato ID │
+│  User    │                               │  App    │                              │  Lullaby │
 └────┬─────┘                               └────┬────┘                              └────┬────┘
-     │  1. Click "Login with Treato"            │                                        │
+     │  1. Click "Login with Lullaby"            │                                        │
      │─────────────────────────────────────────>│                                        │
      │                                          │                                        │
      │  2. Redirect to /authorize               │                                        │
      │<─────────────────────────────────────────│                                        │
      │                                          │                                        │
-     │  3. User logs in at Treato ID               │                                        │
+     │  3. User logs in at Lullaby               │                                        │
      │─────────────────────────────────────────────────────────────────────────────────>│
      │                                          │                                        │
      │  4. Redirect back with code              │                                        │
@@ -104,7 +104,7 @@ const codeChallenge = base64url(sha256(codeVerifier));
 
 ## Step 3: User Authentication
 
-Treato ID displays a login page. After successful login, the user is redirected:
+Lullaby displays a login page. After successful login, the user is redirected:
 
 ```
 https://myapp.com/callback?code=AUTH_CODE&state=random_state_string
@@ -170,11 +170,11 @@ curl -X POST http://localhost:3005/token/revoke \
 
 ## Pre-registered Clients
 
-The Treato ecosystem apps are pre-registered:
+The Lullaby ecosystem apps are pre-registered:
 
 | Client ID | Application |
 |-----------|-------------|
-| `treato-web` | Treato Web |
+| `example-web` | Lullaby Web |
 | `ripple-browser` | Ripple Browser |
 | `tide-mail` | Tide Mail |
 | `droplet-storage` | Droplet Storage |

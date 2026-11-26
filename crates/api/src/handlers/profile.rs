@@ -1,7 +1,7 @@
 use axum::{extract::State, http::StatusCode, Extension, Json};
+use lullaby_core::jwt::{LullabyActiveOrg, LullabyTenant};
+use lullaby_core::Claims;
 use serde::Serialize;
-use treato_auth_core::jwt::{TreatoActiveOrg, TreatoTenant};
-use treato_auth_core::Claims;
 use uuid::Uuid;
 
 use crate::middleware::Credential;
@@ -39,17 +39,17 @@ pub struct ProfileResponse {
     /// Linked social providers (Google / Apple), if any.
     pub linked_social: Vec<LinkedSocialSummary>,
     /// Active organization memberships (at most 20), the objects of the access token's
-    /// `treato.tenants`. Only on a browser-session request, which has no token to read them
+    /// `lullaby.tenants`. Only on a browser-session request, which has no token to read them
     /// from; absent otherwise and when the user has none.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub tenants: Option<Vec<TreatoTenant>>,
+    pub tenants: Option<Vec<LullabyTenant>>,
     /// True when `tenants` leaves memberships out. Browser-session requests only.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub tenants_truncated: bool,
     /// The organization the session switched to (`POST /switch-org`), if still a member of.
     /// Browser-session requests only.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub active_org: Option<TreatoActiveOrg>,
+    pub active_org: Option<LullabyActiveOrg>,
     /// The app an IdP-initiated sign-in belongs to ("Open <name>", design §A.1 step 6), on the
     /// profile of a session bound to an organization whose SAML connection names one.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -74,7 +74,7 @@ async fn sso_app(state: &AppState, org_id: Uuid) -> Option<SsoApp> {
         .get_organization(org_id)
         .await
         .ok()??;
-    let Some(treato_common::SsoConfig::Saml(config)) = &org.sso_config else {
+    let Some(lullaby_common::SsoConfig::Saml(config)) = &org.sso_config else {
         return None;
     };
     let client = state
@@ -169,7 +169,7 @@ pub async fn get_profile(
             .as_ref()
             .and_then(|Extension(c)| c.org_id.as_deref())
             .and_then(|id| Uuid::parse_str(id).ok());
-        match super::claims::build_treato_claims_for_session(
+        match super::claims::build_lullaby_claims_for_session(
             &state,
             &crate::handlers::claims::ClaimsRequest::new(user_id, &binding).org(org, None),
         )
@@ -263,8 +263,8 @@ mod tests {
     fn the_app_link_is_the_origin_of_an_http_or_https_address_and_nothing_else() {
         for (address, origin) in [
             (
-                "https://console.treatoapp.com/auth/callback?x=1#y",
-                "https://console.treatoapp.com",
+                "https://console.lullaby.test/auth/callback?x=1#y",
+                "https://console.lullaby.test",
             ),
             (
                 "https://app.example.test:8443/cb",
@@ -279,8 +279,8 @@ mod tests {
             "javascript:alert(1)",
             "data:text/html,x",
             "ftp://files.example/x",
-            "treato://open/cb",
-            "com.treato.app:/callback",
+            "exampleapp://open/cb",
+            "com.example.app:/callback",
             "/relative",
             "",
         ] {

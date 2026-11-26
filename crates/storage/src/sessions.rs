@@ -1,5 +1,5 @@
+use lullaby_common::{Error, Result, Session, SessionAssurance};
 use sqlx::{PgConnection, PgPool};
-use treato_common::{Error, Result, Session, SessionAssurance};
 use uuid::Uuid;
 
 pub struct SessionStore {
@@ -414,8 +414,8 @@ impl SessionStore {
     /// Of two concurrent exchanges of one token exactly one converts.
     ///
     /// Refused without any change ([`BrowserExchange::Invalid`]): an unknown token, a revoked or
-    /// ended session, a session not created by the hosted Treato ID sign-in
-    /// ([`treato_common::is_hosted_sign_in_client`]: an app's, a BFF's or a third-party client's
+    /// ended session, a session not created by the hosted Lullaby sign-in
+    /// ([`lullaby_common::is_hosted_sign_in_client`]: an app's, a BFF's or a third-party client's
     /// session, native or web), one that is already a browser session, or (when
     /// `expected_session_id` is set) a token that belongs to another session than the access
     /// token the caller presented with it.
@@ -456,7 +456,7 @@ impl SessionStore {
         if expected_session_id.is_some_and(|expected| expected != session.id) {
             return Ok(BrowserExchange::Invalid);
         }
-        if !treato_common::is_hosted_sign_in_client(session.client_id.as_deref()) {
+        if !lullaby_common::is_hosted_sign_in_client(session.client_id.as_deref()) {
             return Ok(BrowserExchange::Invalid);
         }
         if session.native {
@@ -1061,7 +1061,7 @@ async fn org_session_limits(
             .fetch_optional(&mut *conn)
             .await
             .map_err(|e| Error::Storage(format!("Failed to read the session limits: {}", e)))?;
-    let settings: treato_common::OrganizationSettings = settings
+    let settings: lullaby_common::OrganizationSettings = settings
         .and_then(|s| serde_json::from_value(s).ok())
         .unwrap_or_default();
     Ok((settings.session_cap(), settings.session_idle_secs()))

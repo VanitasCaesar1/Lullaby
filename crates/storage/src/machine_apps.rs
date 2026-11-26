@@ -7,8 +7,8 @@
 //! per-organization advisory lock.
 
 use chrono::{DateTime, Utc};
+use lullaby_common::Error;
 use sqlx::{PgConnection, PgPool};
-use treato_common::Error;
 use uuid::Uuid;
 
 /// Enabled machine apps an organization may hold.

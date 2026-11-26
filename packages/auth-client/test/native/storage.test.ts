@@ -37,20 +37,20 @@ describe('secure token store', () => {
   test('writes one JSON value under the key, with the keychain options, and reads it back after a restart', async () => {
     const secureStore = fakeSecureStore();
     const options = { keychainAccessible: 'WHEN_UNLOCKED_THIS_DEVICE_ONLY' };
-    const first = createSecureTokenStore({ secureStore, key: 'treato_tokens', options });
+    const first = createSecureTokenStore({ secureStore, key: 'lullaby_tokens', options });
     await first.write(tokens);
     const set = secureStore.log.filter((l) => l.op === 'set');
     expect(set).toHaveLength(1);
-    expect(set[0]?.key).toBe('treato_tokens');
+    expect(set[0]?.key).toBe('lullaby_tokens');
     expect(set[0]?.options).toEqual(options);
 
-    const second = createSecureTokenStore({ secureStore, key: 'treato_tokens', options });
+    const second = createSecureTokenStore({ secureStore, key: 'lullaby_tokens', options });
     expect(await second.read()).toEqual(tokens);
   });
 
   test('nothing in the store reads as signed out; garbage and a record with no refresh token read as signed out', async () => {
     for (const raw of [undefined, 'not json', '{}', '{"v":1,"accessToken":"x"}', '[]', '{"v":1,"refreshToken":""}']) {
-      const secureStore = fakeSecureStore(raw === undefined ? {} : { treato_tokens: raw });
+      const secureStore = fakeSecureStore(raw === undefined ? {} : { lullaby_tokens: raw });
       expect(await createSecureTokenStore({ secureStore }).read()).toBeNull();
     }
   });
@@ -59,7 +59,7 @@ describe('secure token store', () => {
     const secureStore = fakeSecureStore();
     const store = createSecureTokenStore({ secureStore, persistAccessToken: false });
     await store.write(tokens);
-    expect(secureStore.data.get('treato_tokens')).not.toContain('a1');
+    expect(secureStore.data.get('lullaby_tokens')).not.toContain('a1');
     expect((await store.read())?.accessToken).toBe('a1');
     // after a restart only the refresh token is there: the access token is empty, to be refreshed
     const restarted = createSecureTokenStore({ secureStore, persistAccessToken: false });
@@ -69,7 +69,7 @@ describe('secure token store', () => {
   });
 
   test('concurrent first reads go to the keychain once', async () => {
-    const secureStore = fakeSecureStore({ treato_tokens: JSON.stringify({ v: 1, ...tokens }) });
+    const secureStore = fakeSecureStore({ lullaby_tokens: JSON.stringify({ v: 1, ...tokens }) });
     const store = createSecureTokenStore({ secureStore });
     const reads = await Promise.all(Array.from({ length: 8 }, () => store.read()));
     expect(reads.every((r) => r?.refreshToken === 'r1')).toBe(true);
@@ -77,7 +77,7 @@ describe('secure token store', () => {
   });
 
   test('a read that began before a write cannot put the older value back', async () => {
-    const secureStore = fakeSecureStore({ treato_tokens: JSON.stringify({ v: 1, ...tokens }) });
+    const secureStore = fakeSecureStore({ lullaby_tokens: JSON.stringify({ v: 1, ...tokens }) });
     const store = createSecureTokenStore({ secureStore });
     let release!: () => void;
     secureStore.hold(new Promise<void>((r) => (release = r)));
@@ -93,7 +93,7 @@ describe('secure token store', () => {
     const store = createSecureTokenStore({ secureStore });
     await store.write(tokens);
     await store.clear();
-    expect(secureStore.data.has('treato_tokens')).toBe(false);
+    expect(secureStore.data.has('lullaby_tokens')).toBe(false);
     expect(await store.read()).toBeNull();
 
     await store.write(tokens);
@@ -116,7 +116,7 @@ describe('secure token store', () => {
     expect((await store.read())?.refreshToken).toBe('r1');
   });
 
-  test('the legacy snake_case codec reads treato-m-new\'s stored session and writes the same fields', async () => {
+  test('the legacy snake_case codec reads example-mobile-legacy\'s stored session and writes the same fields', async () => {
     const stored = JSON.stringify({
       access_token: 'a1',
       refresh_token: 'r1',
@@ -125,12 +125,12 @@ describe('secure token store', () => {
       user_id: 'u1',
       stored_at: 5,
     });
-    const secureStore = fakeSecureStore({ treato_tokens: stored });
+    const secureStore = fakeSecureStore({ lullaby_tokens: stored });
     const store = createSecureTokenStore({ secureStore, codec: legacySnakeCaseCodec });
     expect(await store.read()).toMatchObject({ accessToken: 'a1', refreshToken: 'r1', expiresAt: 1_000_000, userId: 'u1' });
 
     await store.write({ accessToken: 'a2', refreshToken: 'r2', expiresAt: 2_000_000, userId: 'u1' });
-    expect(JSON.parse(secureStore.data.get('treato_tokens') ?? '{}')).toMatchObject({
+    expect(JSON.parse(secureStore.data.get('lullaby_tokens') ?? '{}')).toMatchObject({
       access_token: 'a2',
       refresh_token: 'r2',
       expires_at: 2_000_000,
@@ -143,7 +143,7 @@ describe('secure token store', () => {
 describe('the keychain options go to every call, not only the write', () => {
   test('getItemAsync, setItemAsync and deleteItemAsync all get keychainService and keychainAccessible', async () => {
     const secureStore = fakeSecureStore();
-    const options = { keychainService: 'treato.health.auth', keychainAccessible: 'AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY' };
+    const options = { keychainService: 'example.health.auth', keychainAccessible: 'AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY' };
     const first = createSecureTokenStore({ secureStore, options });
     await first.write(tokens);
     await first.clear();
@@ -171,8 +171,8 @@ describe('the keychain options go to every call, not only the write', () => {
   });
 });
 
-describe("the legacy codec writes what treato-m-new's own schema accepts, so a rollback still signs in", () => {
-  // treato-m-new origin/main src/lib/auth/session.ts, tokenPairSchema
+describe("the legacy codec writes what example-mobile-legacy's own schema accepts, so a rollback still signs in", () => {
+  // example-mobile-legacy origin/main src/lib/auth/session.ts, tokenPairSchema
   const mNewSchema = z.object({
     access_token: z.string().min(1),
     refresh_token: z.string().min(1),
@@ -217,9 +217,9 @@ describe("the legacy codec writes what treato-m-new's own schema accepts, so a r
   });
 });
 
-describe("healthV1Codec round-trips treato-health's auth.session.v1 record field for field", () => {
-  // treato-health src/lib/auth/types.ts, secureSessionRecordV1Schema, and SecureCredentialStore.write:
-  // JSON.stringify(schema.parse(record)) under key `auth.session.v1`, keychainService com.treatoapp.health.auth
+describe("healthV1Codec round-trips example-health's auth.session.v1 record field for field", () => {
+  // example-health src/lib/auth/types.ts, secureSessionRecordV1Schema, and SecureCredentialStore.write:
+  // JSON.stringify(schema.parse(record)) under key `auth.session.v1`, keychainService com.example.health.auth
   const healthSchema = z
     .object({
       schemaVersion: z.literal(1),
@@ -299,13 +299,13 @@ describe("healthV1Codec round-trips treato-health's auth.session.v1 record field
   });
 
   test('through createSecureTokenStore it reads and writes the key and keychain service Health already uses', async () => {
-    const options = { keychainService: 'com.treatoapp.health.auth' };
+    const options = { keychainService: 'com.example.health.auth' };
     const secureStore = fakeSecureStore({ 'auth.session.v1': written(v1) });
     const store = createSecureTokenStore({ secureStore, key: 'auth.session.v1', options, codec: healthV1Codec });
     const read = await store.read();
     expect(read).toMatchObject({ refreshToken: 'health-r1', assuranceLevel: 'strong', authenticatedAt: '2026-11-01T09:30:00+05:30' });
     await store.write({ ...read!, refreshToken: 'health-r2', accessToken: 'a2', expiresAt: 1 });
     expect(secureStore.data.get('auth.session.v1')).toBe(written({ ...v1, refreshToken: 'health-r2' }));
-    expect(secureStore.log.every((entry) => (entry.options as { keychainService: string }).keychainService === 'com.treatoapp.health.auth')).toBe(true);
+    expect(secureStore.log.every((entry) => (entry.options as { keychainService: string }).keychainService === 'com.example.health.auth')).toBe(true);
   });
 });

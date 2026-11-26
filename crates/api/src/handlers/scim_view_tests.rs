@@ -7,9 +7,9 @@ use axum::{
     body::Body,
     http::{header, Method, Request, StatusCode},
 };
+use lullaby_common::{MemberRole, OrganizationMember, UserRole, UserStatus};
+use lullaby_storage::scim::NewScimUser;
 use serde_json::{json, Value};
-use treato_common::{MemberRole, OrganizationMember, UserRole, UserStatus};
-use treato_storage::scim::NewScimUser;
 use uuid::Uuid;
 
 use super::sso_approval_tests::{fx_with, Fx};
@@ -20,7 +20,7 @@ use crate::test_support::{
 
 struct View {
     fx: Fx,
-    dir: treato_storage::scim::ScimDirectory,
+    dir: lullaby_storage::scim::ScimDirectory,
     _redis: TestRedis,
 }
 
@@ -319,7 +319,7 @@ async fn with_no_directory_or_the_flag_off_the_view_is_404_or_409() {
     };
     let fx = fx_with(state).await;
     let v = View {
-        dir: treato_storage::scim::ScimDirectory {
+        dir: lullaby_storage::scim::ScimDirectory {
             id: Uuid::new_v4(),
             organization_id: fx.org.id,
             state: "observing".into(),

@@ -6,9 +6,9 @@
 //! `token.rs`.
 
 use axum::http::{header::AUTHORIZATION, HeaderMap};
+use lullaby_common::OAuthClient;
+use lullaby_core::JwtService;
 use subtle::ConstantTimeEq;
-use treato_auth_core::JwtService;
-use treato_common::OAuthClient;
 
 use crate::AppState;
 
@@ -46,7 +46,7 @@ fn basic_credentials(headers: &HeaderMap) -> Option<(String, Option<String>)> {
     let auth = headers.get(AUTHORIZATION)?.to_str().ok()?;
     let encoded = auth.strip_prefix("Basic ")?;
     // Accept padded and unpadded base64, as the token endpoint does.
-    let decoded = treato_common::b64::decode_standard_lenient(encoded).ok()?;
+    let decoded = lullaby_common::b64::decode_standard_lenient(encoded).ok()?;
     let decoded = String::from_utf8(decoded).ok()?;
     let (id, secret) = decoded.split_once(':')?;
     Some((id.to_string(), Some(secret.to_string())))

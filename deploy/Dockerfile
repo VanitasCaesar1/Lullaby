@@ -1,5 +1,5 @@
-# Treato ID Server
-# Build: docker build -f deploy/Dockerfile -t treato-id:latest .
+# Lullaby Server
+# Build: docker build -f deploy/Dockerfile -t lullaby:latest .
 
 # ── Stage 1: Build frontend ──
 FROM node:22-slim AS frontend

@@ -3,15 +3,15 @@
 //! that would then duplicate another of the organization (same subject, or same account) is
 //! deleted. The test runs the migration's `DO` block again over fresh rows.
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` points at a database
-//! whose name starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
+//! whose name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 
 mod support;
 
 use chrono::{Duration, Utc};
+use lullaby_common::{Organization, User};
+use lullaby_storage::{LinkedVia, SsoLink, Storage};
 use sqlx::PgPool;
-use treato_common::{Organization, User};
-use treato_storage::{LinkedVia, SsoLink, Storage};
 use uuid::Uuid;
 
 const MIGRATION: &str = include_str!("../../../migrations/075_sso_key_changes.sql");
@@ -26,7 +26,7 @@ async fn slashed_issuer_keys_are_rewritten_and_their_duplicates_dropped() {
     let Some(url) = support::test_url() else {
         return;
     };
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = PgPool::connect(&url).await.unwrap();

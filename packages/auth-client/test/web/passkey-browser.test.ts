@@ -59,7 +59,7 @@ describe('support', () => {
 });
 
 describe('signing in', () => {
-  const start = { body: { session_id: 'ws-1', challenge: { publicKey: { challenge: b64(1, 2), allowCredentials: [{ id: b64(3), type: 'public-key' }], rpId: 'treatoapp.com', timeout: 60000 } } } };
+  const start = { body: { session_id: 'ws-1', challenge: { publicKey: { challenge: b64(1, 2), allowCredentials: [{ id: b64(3), type: 'public-key' }], rpId: 'lullaby.test', timeout: 60000 } } } };
 
   test('asks the app for a challenge, decodes it for the browser, and sends the answer back as base64url', async () => {
     const credentials = browser({ get: assertion() });
@@ -71,7 +71,7 @@ describe('signing in', () => {
     const publicKey = (credentials.get.mock.calls[0] as any)[0].publicKey; // eslint-disable-line @typescript-eslint/no-explicit-any
     expect(new Uint8Array(publicKey.challenge)).toEqual(new Uint8Array([1, 2]));
     expect(new Uint8Array(publicKey.allowCredentials[0].id)).toEqual(new Uint8Array([3]));
-    expect(publicKey.rpId).toBe('treatoapp.com');
+    expect(publicKey.rpId).toBe('lullaby.test');
     expect(calls[1]!.body).toEqual({
       session_id: 'ws-1',
       credential: { id: 'cred-1', rawId: b64(1, 2, 3), type: 'public-key', response: { authenticatorData: b64(4), clientDataJSON: b64(5), signature: b64(6), userHandle: b64(7) } },
@@ -129,7 +129,7 @@ describe('adding a passkey to the signed-in account', () => {
   const start = {
     body: {
       session_id: 'ws-2',
-      challenge: { publicKey: { challenge: b64(1), user: { id: b64(2), name: 'asha', displayName: 'Asha' }, excludeCredentials: [{ id: b64(3), type: 'public-key' }], rp: { name: 'Treato' } } },
+      challenge: { publicKey: { challenge: b64(1), user: { id: b64(2), name: 'asha', displayName: 'Asha' }, excludeCredentials: [{ id: b64(3), type: 'public-key' }], rp: { name: 'Lullaby' } } },
     },
   };
 
@@ -141,7 +141,7 @@ describe('adding a passkey to the signed-in account', () => {
     });
     const out = await createPasskeyClient({ fetch }).register({ name: 'My laptop', stepUpProof: 'spt_abc' });
     expect(out).toEqual({ id: 'p-2', name: 'My laptop' });
-    expect(calls[0]!.headers['x-treato-step-up']).toBe('spt_abc');
+    expect(calls[0]!.headers['x-lullaby-step-up']).toBe('spt_abc');
     const publicKey = (credentials.create.mock.calls[0] as any)[0].publicKey; // eslint-disable-line @typescript-eslint/no-explicit-any
     expect(new Uint8Array(publicKey.user.id)).toEqual(new Uint8Array([2]));
     expect(new Uint8Array(publicKey.excludeCredentials[0].id)).toEqual(new Uint8Array([3]));
@@ -156,7 +156,7 @@ describe('adding a passkey to the signed-in account', () => {
     browser({ create: attestation() });
     const { fetch, calls } = api({ '/api/auth/security/passkeys/register/start': start, '/api/auth/security/passkeys/register/finish': { body: {} } });
     await createPasskeyClient({ fetch }).register({ name: 'x' });
-    expect(calls[0]!.headers['x-treato-step-up']).toBeUndefined();
+    expect(calls[0]!.headers['x-lullaby-step-up']).toBeUndefined();
   });
 
   test('a step-up requirement comes through as a code the screen can act on', async () => {

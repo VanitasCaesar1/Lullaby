@@ -50,7 +50,7 @@ export class AuthApiError extends Error {
 
   /**
    * Whether a 401 refuses the access token itself (refresh once and retry), rather than answering
-   * the request (a wrong password or code). Treato ID's middleware sends a bare 401, which its
+   * the request (a wrong password or code). Lullaby's middleware sends a bare 401, which its
    * outermost layer (`json_for_bare_errors`) fills with exactly `{"error":"Unauthorized"}`; an
    * empty body (a proxy) and `token_stale` count too. Any other body is an answer.
    */

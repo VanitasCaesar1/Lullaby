@@ -1,6 +1,6 @@
 /**
  * The JWT template editor of one application (Wave 4, T3): the claims that application's access tokens carry under
- * `treato.custom`. Opens from the Applications page. Every claim is a row (a name, then a source or a fixed value);
+ * `lullaby.custom`. Opens from the Applications page. Every claim is a row (a name, then a source or a fixed value);
  * the checks and the document live in `lib/jwtTemplate.ts`. Saving and deleting need a `console_client_change`
  * proof; the preview needs none, reads one person's public metadata and is audited by the server.
  */
@@ -135,7 +135,7 @@ export function JwtTemplateDialog({ client, onClose }: { client: OAuthClient | n
         onClose={onClose}
       >
         <p className="m-0 text-[14px] leading-5 text-[var(--soft-muted)]">
-          These claims go in this application's access tokens, under <code className="font-mono text-[13px]">treato.custom</code>, and in no
+          These claims go in this application's access tokens, under <code className="font-mono text-[13px]">lullaby.custom</code>, and in no
           other app's. Private metadata, email, phone and name cannot be read here.
         </p>
         {loading || !loaded ? (error ? null : <ListSkeleton rows={3} label="Loading claims" />) : (

@@ -3,7 +3,7 @@
 //! it cannot be posted to an address someone else typed. Children of `sso_oidc_tests` for its
 //! fixture and stub IdP.
 //!
-//! Skipped (each test returns at once) without `TREATO_TEST_DATABASE_URL`.
+//! Skipped (each test returns at once) without `LULLABY_TEST_DATABASE_URL`.
 
 use super::*;
 

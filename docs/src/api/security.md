@@ -124,8 +124,8 @@ Authorization: Bearer <access_token>
 {
   "apps": [
     {
-      "client_id": "treato-web",
-      "name": "Treato Web",
+      "client_id": "example-web",
+      "name": "Lullaby Web",
       "scopes": ["openid", "profile", "email"],
       "authorized_at": "2024-01-10T10:00:00Z",
       "last_used": "2024-01-20T15:00:00Z"

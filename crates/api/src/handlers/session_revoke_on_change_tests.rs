@@ -4,14 +4,14 @@
 //! user; the session the caller's token is bound to survives. `PUT /password` also caps wrong
 //! current-password tries (5 per user per 15 minutes) and refuses to run without a cache. The
 //! email-change link is single use under concurrency and belongs to the account that asked.
-//! DB-backed: every test returns at once when `TREATO_TEST_DATABASE_URL` is unset; the
-//! password tests also need Redis (`TREATO_TEST_REDIS_URL` or a `redis-server` binary).
+//! DB-backed: every test returns at once when `LULLABY_TEST_DATABASE_URL` is unset; the
+//! password tests also need Redis (`LULLABY_TEST_REDIS_URL` or a `redis-server` binary).
 
 use axum::{http::Method, http::StatusCode, Router};
 use chrono::Utc;
+use lullaby_common::{Credential, CredentialType, User, UserRole, UserStatus};
+use lullaby_core::PasswordService;
 use serde_json::json;
-use treato_auth_core::PasswordService;
-use treato_common::{Credential, CredentialType, User, UserRole, UserStatus};
 use uuid::Uuid;
 
 use crate::middleware::suspension_tests::{call, make_user, session_token};
@@ -40,7 +40,7 @@ async fn env(with_cache: bool) -> Option<Env> {
     test_database_url()?;
     let (state, redis) = if with_cache {
         let Some(redis) = test_redis().await else {
-            eprintln!("skipped: no Redis (TREATO_TEST_REDIS_URL or redis-server)");
+            eprintln!("skipped: no Redis (LULLABY_TEST_REDIS_URL or redis-server)");
             return None;
         };
         (

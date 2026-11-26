@@ -7,10 +7,12 @@
 //! An organization adds a domain and gets a random token. It then proves control by one of
 //! three methods (the strings below are also what `add_domain` tells the admin to publish):
 //!
-//! * `DnsText`: a TXT record at `_treato-verification.{domain}` whose value is the token.
-//! * `DnsCname`: a CNAME at `_treato-verification.{domain}` pointing to
-//!   `{token}.verify.treatoapp.com`.
-//! * `HttpFile`: `https://{domain}/.well-known/treato-verification.txt` whose body is the token.
+//! * `DnsText`: a TXT record at `_lullaby-verification.{domain}` whose value is the token.
+//! * `DnsCname`: a CNAME at `_lullaby-verification.{domain}` pointing to
+//!   `{token}.{zone}`, where the zone is the operator's `[domain_verification] cname_zone`. With
+//!   no zone configured the method is unavailable (the API refuses it, and a row that has it
+//!   never verifies).
+//! * `HttpFile`: `https://{domain}/.well-known/lullaby-verification.txt` whose body is the token.
 //!
 //! Lookups go through the [`DomainProbe`] trait so handler tests can fake the network.
 //! [`HickoryProbe`] is the real one. Its HTTP fetch follows the same SSRF rule as the SAML
@@ -24,17 +26,15 @@ use hickory_resolver::config::ResolveHosts;
 use hickory_resolver::net::NetError;
 use hickory_resolver::proto::rr::{RData, RecordType};
 use hickory_resolver::{Resolver, TokioResolver};
+use lullaby_common::{DomainVerification, VerificationMethod};
 use subtle::ConstantTimeEq;
-use treato_common::{DomainVerification, VerificationMethod};
 
 use crate::saml::{check_metadata_url, is_public_ip};
 
 /// Label under the domain where the TXT or CNAME record lives.
-pub const RECORD_LABEL: &str = "_treato-verification";
-/// Zone the CNAME target lives in: `{token}.verify.treatoapp.com`.
-pub const CNAME_ZONE: &str = "verify.treatoapp.com";
+pub const RECORD_LABEL: &str = "_lullaby-verification";
 /// Path of the verification file on the domain's own web server.
-pub const HTTP_FILE_PATH: &str = "/.well-known/treato-verification.txt";
+pub const HTTP_FILE_PATH: &str = "/.well-known/lullaby-verification.txt";
 
 /// One DNS lookup, all attempts included.
 const LOOKUP_TIMEOUT: Duration = Duration::from_secs(5);
@@ -79,7 +79,7 @@ pub enum ProbeError {
 }
 
 /// What `check` needs from the outside world. Names are fully formed by the caller
-/// (`_treato-verification.example.com`).
+/// (`_lullaby-verification.example.com`).
 #[async_trait::async_trait]
 pub trait DomainProbe: Send + Sync {
     /// Every TXT value at `name`, the character strings of one record joined. Empty when the
@@ -87,7 +87,7 @@ pub trait DomainProbe: Send + Sync {
     async fn txt(&self, name: &str) -> Result<Vec<String>, ProbeError>;
     /// The CNAME target at `name` (not followed), `None` when there is none.
     async fn cname(&self, name: &str) -> Result<Option<String>, ProbeError>;
-    /// The trimmed body of `https://{domain}/.well-known/treato-verification.txt`; `None` when
+    /// The trimmed body of `https://{domain}/.well-known/lullaby-verification.txt`; `None` when
     /// the server answers with anything but success (404, a redirect, ...).
     async fn http_file(&self, domain: &str) -> Result<Option<String>, ProbeError>;
 }
@@ -194,7 +194,7 @@ impl DomainProbe for HickoryProbe {
     }
 }
 
-/// `https://{domain}/.well-known/treato-verification.txt`, fetched the way metadata is: every
+/// `https://{domain}/.well-known/lullaby-verification.txt`, fetched the way metadata is: every
 /// address the host resolves to must be public, the request is pinned to one of them, no
 /// redirects, at most 4 KiB, 10 seconds. No proxy either: a proxy would reach what the pin
 /// forbids.
@@ -220,7 +220,7 @@ async fn fetch_file(domain: &str) -> Result<Option<String>, ProbeError> {
         .redirect(reqwest::redirect::Policy::none())
         .https_only(true)
         .no_proxy()
-        .user_agent("Treato-ID-DomainVerify/1")
+        .user_agent("Lullaby-DomainVerify/1")
         .resolve(&host, first)
         .build()
         .map_err(|_| ProbeError::Other)?;
@@ -278,32 +278,43 @@ pub enum Outcome {
     Mismatch,
 }
 
-/// `_treato-verification.{domain}`: where the TXT and CNAME records go.
+/// `_lullaby-verification.{domain}`: where the TXT and CNAME records go.
 pub fn record_name(domain: &str) -> String {
     format!("{RECORD_LABEL}.{domain}")
 }
 
-/// `{token}.verify.treatoapp.com`: the CNAME target.
-pub fn cname_target(token: &str) -> String {
-    format!("{token}.{CNAME_ZONE}")
+/// `{token}.{zone}`: the CNAME target.
+pub fn cname_target(token: &str, zone: &str) -> String {
+    format!("{token}.{zone}")
 }
 
-/// `https://{domain}/.well-known/treato-verification.txt`.
+/// `https://{domain}/.well-known/lullaby-verification.txt`.
 pub fn http_file_url(domain: &str) -> String {
     format!("https://{domain}{HTTP_FILE_PATH}")
 }
 
-/// The sentence shown to the admin: exactly what to publish.
-pub fn instructions(method: &VerificationMethod, domain: &str, token: &str) -> String {
+/// The sentence shown to the admin: exactly what to publish. `cname_zone` is the configured
+/// zone of CNAME targets (`None`: the CNAME method is unavailable).
+pub fn instructions(
+    method: &VerificationMethod,
+    domain: &str,
+    token: &str,
+    cname_zone: Option<&str>,
+) -> String {
     match method {
         VerificationMethod::DnsText => {
             format!("Add TXT record: {} = {}", record_name(domain), token)
         }
-        VerificationMethod::DnsCname => format!(
-            "Add CNAME: {} -> {}",
-            record_name(domain),
-            cname_target(token)
-        ),
+        VerificationMethod::DnsCname => match cname_zone {
+            Some(zone) => format!(
+                "Add CNAME: {} -> {}",
+                record_name(domain),
+                cname_target(token, zone)
+            ),
+            None => "CNAME verification is not available on this server: use a TXT record or a \
+                     file instead"
+                .to_string(),
+        },
         VerificationMethod::HttpFile => format!(
             "Create file: {} with content: {}",
             http_file_url(domain),
@@ -320,8 +331,13 @@ fn same(a: &str, b: &str) -> bool {
 /// Compare what is published with the token of `v`.
 ///
 /// `Err` is a probe that could not answer (timeout, resolver failure); a name that does not
-/// exist is an answer (`NotFound`).
-pub async fn check(probe: &dyn DomainProbe, v: &DomainVerification) -> Result<Outcome, ProbeError> {
+/// exist is an answer (`NotFound`). A CNAME row with no `cname_zone` configured is a `Mismatch`
+/// without a lookup: no target can be right.
+pub async fn check(
+    probe: &dyn DomainProbe,
+    v: &DomainVerification,
+    cname_zone: Option<&str>,
+) -> Result<Outcome, ProbeError> {
     let token = v.verification_token.as_str();
     match v.verification_method {
         VerificationMethod::DnsText => match probe.txt(&record_name(&v.domain)).await {
@@ -329,19 +345,22 @@ pub async fn check(probe: &dyn DomainProbe, v: &DomainVerification) -> Result<Ou
             Err(ProbeError::NxDomain) => Ok(Outcome::NotFound { found: 0 }),
             Err(e) => Err(e),
         },
-        VerificationMethod::DnsCname => match probe.cname(&record_name(&v.domain)).await {
-            Ok(Some(target)) => {
-                // DNS names are case-insensitive and carry a trailing dot.
-                let got = target.trim().trim_end_matches('.').to_ascii_lowercase();
-                let want = cname_target(token).to_ascii_lowercase();
-                Ok(if same(&got, &want) {
-                    Outcome::Verified
-                } else {
-                    Outcome::Mismatch
-                })
-            }
-            Ok(None) | Err(ProbeError::NxDomain) => Ok(Outcome::NotFound { found: 0 }),
-            Err(e) => Err(e),
+        VerificationMethod::DnsCname => match cname_zone {
+            None => Ok(Outcome::Mismatch),
+            Some(zone) => match probe.cname(&record_name(&v.domain)).await {
+                Ok(Some(target)) => {
+                    // DNS names are case-insensitive and carry a trailing dot.
+                    let got = target.trim().trim_end_matches('.').to_ascii_lowercase();
+                    let want = cname_target(token, zone).to_ascii_lowercase();
+                    Ok(if same(&got, &want) {
+                        Outcome::Verified
+                    } else {
+                        Outcome::Mismatch
+                    })
+                }
+                Ok(None) | Err(ProbeError::NxDomain) => Ok(Outcome::NotFound { found: 0 }),
+                Err(e) => Err(e),
+            },
         },
         VerificationMethod::HttpFile => match probe.http_file(&v.domain).await? {
             Some(body) if same(body.trim(), token) => Ok(Outcome::Verified),
@@ -432,6 +451,9 @@ mod tests {
     use std::sync::Mutex;
     use uuid::Uuid;
 
+    /// The operator's CNAME zone in these tests.
+    const ZONE: &str = "verify.example.test";
+
     /// Answers programmed per test; records the names it was asked.
     #[derive(Default)]
     struct Fake {
@@ -483,20 +505,26 @@ mod tests {
         let fake = Fake::default();
         *fake.txt.lock().unwrap() = Some(Ok(vec!["v=spf1 -all".into(), " Tok-en_123 ".into()]));
         let v = row(VerificationMethod::DnsText);
-        assert_eq!(check(&fake, &v).await, Ok(Outcome::Verified));
+        assert_eq!(check(&fake, &v, Some(ZONE)).await, Ok(Outcome::Verified));
         assert_eq!(
             fake.asked.lock().unwrap().as_slice(),
-            ["_treato-verification.corp.example.com"]
+            ["_lullaby-verification.corp.example.com"]
         );
 
         *fake.txt.lock().unwrap() = Some(Ok(vec!["tok-en_123".into()])); // token is case-sensitive
-        assert_eq!(check(&fake, &v).await, Ok(Outcome::Mismatch));
+        assert_eq!(check(&fake, &v, Some(ZONE)).await, Ok(Outcome::Mismatch));
         *fake.txt.lock().unwrap() = Some(Ok(vec![]));
-        assert_eq!(check(&fake, &v).await, Ok(Outcome::NotFound { found: 0 }));
+        assert_eq!(
+            check(&fake, &v, Some(ZONE)).await,
+            Ok(Outcome::NotFound { found: 0 })
+        );
         *fake.txt.lock().unwrap() = Some(Err(ProbeError::NxDomain));
-        assert_eq!(check(&fake, &v).await, Ok(Outcome::NotFound { found: 0 }));
+        assert_eq!(
+            check(&fake, &v, Some(ZONE)).await,
+            Ok(Outcome::NotFound { found: 0 })
+        );
         *fake.txt.lock().unwrap() = Some(Err(ProbeError::Timeout));
-        assert_eq!(check(&fake, &v).await, Err(ProbeError::Timeout));
+        assert_eq!(check(&fake, &v, Some(ZONE)).await, Err(ProbeError::Timeout));
     }
 
     #[tokio::test]
@@ -504,24 +532,48 @@ mod tests {
         let fake = Fake::default();
         let v = row(VerificationMethod::DnsCname);
         for good in [
-            "Tok-en_123.verify.treatoapp.com.",
-            "tok-en_123.VERIFY.treatoapp.com",
+            "Tok-en_123.verify.example.test.",
+            "tok-en_123.VERIFY.example.test",
         ] {
             *fake.cname.lock().unwrap() = Some(Ok(Some(good.into())));
-            assert_eq!(check(&fake, &v).await, Ok(Outcome::Verified), "{good}");
+            assert_eq!(
+                check(&fake, &v, Some(ZONE)).await,
+                Ok(Outcome::Verified),
+                "{good}"
+            );
         }
         for bad in [
-            "Tok-en_123.verify.treatoapp.com.evil.test.",
-            "other.verify.treatoapp.com.",
+            "Tok-en_123.verify.example.test.evil.test.",
+            "other.verify.example.test.",
             "Tok-en_123.verify.example.com.",
         ] {
             *fake.cname.lock().unwrap() = Some(Ok(Some(bad.into())));
-            assert_eq!(check(&fake, &v).await, Ok(Outcome::Mismatch), "{bad}");
+            assert_eq!(
+                check(&fake, &v, Some(ZONE)).await,
+                Ok(Outcome::Mismatch),
+                "{bad}"
+            );
         }
         *fake.cname.lock().unwrap() = Some(Ok(None));
-        assert_eq!(check(&fake, &v).await, Ok(Outcome::NotFound { found: 0 }));
+        assert_eq!(
+            check(&fake, &v, Some(ZONE)).await,
+            Ok(Outcome::NotFound { found: 0 })
+        );
         *fake.cname.lock().unwrap() = Some(Err(ProbeError::Other));
-        assert_eq!(check(&fake, &v).await, Err(ProbeError::Other));
+        assert_eq!(check(&fake, &v, Some(ZONE)).await, Err(ProbeError::Other));
+    }
+
+    #[tokio::test]
+    async fn with_no_zone_a_cname_row_never_verifies_and_nothing_is_looked_up() {
+        let fake = Fake::default();
+        let v = row(VerificationMethod::DnsCname);
+        *fake.cname.lock().unwrap() = Some(Ok(Some("Tok-en_123.verify.example.test.".into())));
+        assert_eq!(check(&fake, &v, None).await, Ok(Outcome::Mismatch));
+        assert!(fake.asked.lock().unwrap().is_empty());
+        assert_eq!(
+            instructions(&VerificationMethod::DnsCname, "a.example.com", "T", None),
+            "CNAME verification is not available on this server: use a TXT record or a file instead"
+        );
     }
 
     #[tokio::test]
@@ -529,29 +581,42 @@ mod tests {
         let fake = Fake::default();
         let v = row(VerificationMethod::HttpFile);
         *fake.http.lock().unwrap() = Some(Ok(Some("Tok-en_123".into())));
-        assert_eq!(check(&fake, &v).await, Ok(Outcome::Verified));
+        assert_eq!(check(&fake, &v, Some(ZONE)).await, Ok(Outcome::Verified));
         assert_eq!(fake.asked.lock().unwrap().as_slice(), ["corp.example.com"]);
         *fake.http.lock().unwrap() = Some(Ok(Some("Tok-en_123 and more".into())));
-        assert_eq!(check(&fake, &v).await, Ok(Outcome::Mismatch));
+        assert_eq!(check(&fake, &v, Some(ZONE)).await, Ok(Outcome::Mismatch));
         *fake.http.lock().unwrap() = Some(Ok(None));
-        assert_eq!(check(&fake, &v).await, Ok(Outcome::NotFound { found: 0 }));
+        assert_eq!(
+            check(&fake, &v, Some(ZONE)).await,
+            Ok(Outcome::NotFound { found: 0 })
+        );
         *fake.http.lock().unwrap() = Some(Err(ProbeError::Timeout));
-        assert_eq!(check(&fake, &v).await, Err(ProbeError::Timeout));
+        assert_eq!(check(&fake, &v, Some(ZONE)).await, Err(ProbeError::Timeout));
     }
 
     #[test]
     fn instructions_name_the_exact_record() {
         assert_eq!(
-            instructions(&VerificationMethod::DnsText, "a.example.com", "T"),
-            "Add TXT record: _treato-verification.a.example.com = T"
+            instructions(
+                &VerificationMethod::DnsText,
+                "a.example.com",
+                "T",
+                Some(ZONE)
+            ),
+            "Add TXT record: _lullaby-verification.a.example.com = T"
         );
         assert_eq!(
-            instructions(&VerificationMethod::DnsCname, "a.example.com", "T"),
-            "Add CNAME: _treato-verification.a.example.com -> T.verify.treatoapp.com"
+            instructions(
+                &VerificationMethod::DnsCname,
+                "a.example.com",
+                "T",
+                Some(ZONE)
+            ),
+            "Add CNAME: _lullaby-verification.a.example.com -> T.verify.example.test"
         );
         assert_eq!(
-            instructions(&VerificationMethod::HttpFile, "a.example.com", "T"),
-            "Create file: https://a.example.com/.well-known/treato-verification.txt with content: T"
+            instructions(&VerificationMethod::HttpFile, "a.example.com", "T", Some(ZONE)),
+            "Create file: https://a.example.com/.well-known/lullaby-verification.txt with content: T"
         );
     }
 
@@ -636,7 +701,7 @@ mod tests {
         assert_eq!(fetch_file("169.254.169.254").await, Err(ProbeError::Other));
     }
 
-    /// Live DNS through the system resolver. Run by hand: `cargo test -p treato-auth-core
+    /// Live DNS through the system resolver. Run by hand: `cargo test -p lullaby-core
     /// live_ -- --ignored`.
     #[tokio::test]
     #[ignore = "needs network"]
@@ -648,7 +713,7 @@ mod tests {
         assert!(cname.is_some(), "{cname:?}");
         assert_eq!(probe.cname("github.com").await, Ok(None));
         assert_eq!(
-            probe.txt("no-such-name-treato.invalid").await,
+            probe.txt("no-such-name-lullaby.invalid").await,
             Err(ProbeError::NxDomain)
         );
     }

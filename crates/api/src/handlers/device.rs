@@ -4,8 +4,8 @@ use axum::{
     Json,
 };
 use chrono::{Duration, Utc};
+use lullaby_common::oauth::DeviceCodeStatus;
 use serde::{Deserialize, Serialize};
-use treato_common::oauth::DeviceCodeStatus;
 
 use crate::AppState;
 
@@ -80,7 +80,7 @@ pub async fn device_code(
     let verification_uri = format!("{}/device", issuer);
     let verification_uri_complete = format!("{}/device?code={}", issuer, user_code);
 
-    let code = treato_common::DeviceCode {
+    let code = lullaby_common::DeviceCode {
         device_code: device_code.clone(),
         user_code: user_code.clone(),
         client_id: req.client_id.clone(),
@@ -259,7 +259,7 @@ pub(crate) async fn redeem_device_code(
             let phone_ref = user.phone.as_deref();
 
             // Resolve RBAC claims
-            let treato_claims = super::claims::build_treato_claims_for_session(
+            let lullaby_claims = super::claims::build_lullaby_claims_for_session(
                 state,
                 &crate::handlers::claims::ClaimsRequest::new(
                     user.id,
@@ -282,7 +282,7 @@ pub(crate) async fn redeem_device_code(
                     } else {
                         None
                     },
-                    treato_claims,
+                    lullaby_claims,
                     Some(&code.client_id),
                     None,
                     session_id,
@@ -293,10 +293,10 @@ pub(crate) async fn redeem_device_code(
 
             // Store token info
             let now = Utc::now();
-            let access_token_hash = treato_auth_core::JwtService::hash_refresh_token(&access_token);
-            let token_info = treato_common::TokenInfo {
+            let access_token_hash = lullaby_core::JwtService::hash_refresh_token(&access_token);
+            let token_info = lullaby_common::TokenInfo {
                 token_hash: access_token_hash,
-                token_type: treato_common::TokenType::Access,
+                token_type: lullaby_common::TokenType::Access,
                 client_id: code.client_id.clone(),
                 user_id: user.id,
                 scopes: code.scopes.clone(),
@@ -309,11 +309,11 @@ pub(crate) async fn redeem_device_code(
             // Generate refresh token if offline_access
             let refresh_token = if code
                 .scopes
-                .contains(&treato_common::oauth::scopes::OFFLINE_ACCESS.to_string())
+                .contains(&lullaby_common::oauth::scopes::OFFLINE_ACCESS.to_string())
             {
                 let token = state.jwt_service.create_refresh_token();
-                let token_hash = treato_auth_core::JwtService::hash_refresh_token(&token);
-                let mut session = treato_common::Session::new(
+                let token_hash = lullaby_core::JwtService::hash_refresh_token(&token);
+                let mut session = lullaby_common::Session::new(
                     user.id,
                     token_hash.clone(),
                     state.jwt_service.refresh_token_expiry(),
@@ -328,9 +328,9 @@ pub(crate) async fn redeem_device_code(
                         device_error(StatusCode::INTERNAL_SERVER_ERROR, "server_error", None)
                     })?;
 
-                let refresh_info = treato_common::TokenInfo {
+                let refresh_info = lullaby_common::TokenInfo {
                     token_hash,
-                    token_type: treato_common::TokenType::Refresh,
+                    token_type: lullaby_common::TokenType::Refresh,
                     client_id: code.client_id.clone(),
                     user_id: user.id,
                     scopes: code.scopes.clone(),
@@ -342,9 +342,9 @@ pub(crate) async fn redeem_device_code(
                 Some(token)
             } else {
                 let hidden_refresh = state.jwt_service.create_refresh_token();
-                let mut session = treato_common::Session::new(
+                let mut session = lullaby_common::Session::new(
                     user.id,
-                    treato_auth_core::JwtService::hash_refresh_token(&hidden_refresh),
+                    lullaby_core::JwtService::hash_refresh_token(&hidden_refresh),
                     Utc::now() + Duration::seconds(state.config.jwt.access_token_ttl_secs as i64),
                 );
                 session.id = session_id;
@@ -362,10 +362,10 @@ pub(crate) async fn redeem_device_code(
             // Generate ID token if openid scope
             let id_token = if code
                 .scopes
-                .contains(&treato_common::oauth::scopes::OPENID.to_string())
+                .contains(&lullaby_common::oauth::scopes::OPENID.to_string())
             {
-                let at_hash = treato_auth_core::keys::compute_at_hash(&access_token);
-                let claims = treato_common::IdTokenClaims {
+                let at_hash = lullaby_core::keys::compute_at_hash(&access_token);
+                let claims = lullaby_common::IdTokenClaims {
                     iss: state.config.jwt.issuer.clone(),
                     sub: user.id.to_string(),
                     aud: code.client_id.clone(),
@@ -379,7 +379,7 @@ pub(crate) async fn redeem_device_code(
                     at_hash: Some(at_hash),
                     name: if code
                         .scopes
-                        .contains(&treato_common::oauth::scopes::PROFILE.to_string())
+                        .contains(&lullaby_common::oauth::scopes::PROFILE.to_string())
                     {
                         user.name.clone()
                     } else {
@@ -387,7 +387,7 @@ pub(crate) async fn redeem_device_code(
                     },
                     picture: if code
                         .scopes
-                        .contains(&treato_common::oauth::scopes::PROFILE.to_string())
+                        .contains(&lullaby_common::oauth::scopes::PROFILE.to_string())
                     {
                         user.avatar_url.clone()
                     } else {
@@ -395,7 +395,7 @@ pub(crate) async fn redeem_device_code(
                     },
                     email: if code
                         .scopes
-                        .contains(&treato_common::oauth::scopes::EMAIL.to_string())
+                        .contains(&lullaby_common::oauth::scopes::EMAIL.to_string())
                     {
                         Some(user.email.clone())
                     } else {
@@ -403,7 +403,7 @@ pub(crate) async fn redeem_device_code(
                     },
                     email_verified: if code
                         .scopes
-                        .contains(&treato_common::oauth::scopes::EMAIL.to_string())
+                        .contains(&lullaby_common::oauth::scopes::EMAIL.to_string())
                     {
                         Some(user.email_verified)
                     } else {
@@ -430,7 +430,7 @@ pub(crate) async fn redeem_device_code(
 
             // Audit: token issued via device code
             let audit =
-                treato_common::AuditLog::new(user.id, treato_common::AuditAction::TokenIssued)
+                lullaby_common::AuditLog::new(user.id, lullaby_common::AuditAction::TokenIssued)
                     .with_details(&format!("grant=device_code, client_id={}", code.client_id));
             let _ = state.storage.audit().record_audit(&audit).await;
 
@@ -531,7 +531,7 @@ pub async fn device_authorize(
 
         // Audit: device authorized
         let audit =
-            treato_common::AuditLog::new(user_id, treato_common::AuditAction::DeviceAuthorized)
+            lullaby_common::AuditLog::new(user_id, lullaby_common::AuditAction::DeviceAuthorized)
                 .with_details(&format!(
                     "client_id={}, user_code={}",
                     code.client_id, req.user_code
@@ -775,7 +775,7 @@ fn device_error(
 mod tests {
     //! `POST /device/authorize` and the device-code poll refuse a machine token, a suspended
     //! user, and a session cookie whose session is not live. Every test needs a user, so each
-    //! returns at once when `TREATO_TEST_DATABASE_URL` is unset.
+    //! returns at once when `LULLABY_TEST_DATABASE_URL` is unset.
 
     use axum::{
         body::Body,
@@ -783,9 +783,9 @@ mod tests {
         Router,
     };
     use chrono::{Duration, Utc};
+    use lullaby_common::oauth::{DeviceCode, DeviceCodeStatus};
+    use lullaby_common::{Session, UserRole, UserStatus};
     use serde_json::json;
-    use treato_common::oauth::{DeviceCode, DeviceCodeStatus};
-    use treato_common::{Session, UserRole, UserStatus};
     use uuid::Uuid;
 
     use crate::handlers::subject_tests::machine_token;
@@ -799,7 +799,7 @@ mod tests {
         let code = DeviceCode {
             device_code: format!("dev-{}", Uuid::new_v4()),
             user_code: suffix[..8].to_string(),
-            client_id: "treato-web".to_string(),
+            client_id: "example-web".to_string(),
             scopes: vec!["openid".to_string()],
             created_at: now,
             expires_at: now + Duration::minutes(10),
@@ -837,7 +837,7 @@ mod tests {
         send(app, req).await
     }
 
-    async fn token_for_session(state: &AppState, user: &treato_common::User, sid: Uuid) -> String {
+    async fn token_for_session(state: &AppState, user: &lullaby_common::User, sid: Uuid) -> String {
         state
             .jwt_service
             .create_access_token_with_session(
@@ -976,7 +976,7 @@ mod tests {
             .storage
             .device_codes()
             .update_by_hash(
-                &treato_common::sha256_hex(&code.device_code),
+                &lullaby_common::sha256_hex(&code.device_code),
                 code.status,
                 code.user_id,
             )
@@ -984,7 +984,7 @@ mod tests {
             .unwrap();
 
         let form = format!(
-            "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code&device_code={}&client_id=treato-web",
+            "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code&device_code={}&client_id=example-web",
             code.device_code
         );
         let req = Request::builder()

@@ -27,9 +27,9 @@ use axum::{
     Extension, Json,
 };
 use chrono::{DateTime, Utc};
+use lullaby_common::audit::StoredAuditEvent;
+use lullaby_storage::audit::{AuditEventFilter, ChainReport, MAX_EXPORT};
 use serde::{Deserialize, Serialize};
-use treato_common::audit::StoredAuditEvent;
-use treato_storage::audit::{AuditEventFilter, ChainReport, MAX_EXPORT};
 use uuid::Uuid;
 
 use super::organizations::require_member;
@@ -423,12 +423,12 @@ pub async fn export_organization_audit(
 #[cfg(test)]
 mod tests {
     //! In-process tests with minted bearers. DB-backed tests return at once when
-    //! `TREATO_TEST_DATABASE_URL` is unset; the 401 test runs either way.
+    //! `LULLABY_TEST_DATABASE_URL` is unset; the 401 test runs either way.
 
     use axum::http::{Method, StatusCode};
+    use lullaby_common::audit::{key, AuditActor, AuditEvent};
+    use lullaby_common::{MemberRole, OrganizationMember, UserRole};
     use serde_json::{json, Value};
-    use treato_common::audit::{key, AuditActor, AuditEvent};
-    use treato_common::{MemberRole, OrganizationMember, UserRole};
 
     use super::*;
     use crate::handlers::sign_in_experience::tests::{authed, user_with_token};

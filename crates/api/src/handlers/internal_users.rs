@@ -62,11 +62,11 @@ pub async fn get_user(
 
 #[cfg(test)]
 mod tests {
-    //! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`.
+    //! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
     use axum::http::StatusCode;
+    use lullaby_common::UserRole;
     use serde_json::json;
-    use treato_common::UserRole;
     use uuid::Uuid;
 
     use crate::handlers::sign_in_experience::tests::user_with_token;

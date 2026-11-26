@@ -15,7 +15,7 @@ function setup(routes: Routes = {}, options: { sessionOptions?: Record<string, u
   const clock = { now: T0 + 60_000 };
   const session = createWebSession({
     secret: SECRET,
-    cookieName: 'treato_test_session',
+    cookieName: 'lullaby_test_session',
     secure: false,
     auth: { baseUrl: ID_URL, clientId: 'test-app', clientSecret: 'shh', fetch: id.fetch },
     now: () => clock.now,
@@ -37,7 +37,7 @@ function setup(routes: Routes = {}, options: { sessionOptions?: Record<string, u
     if (init.body !== undefined) headers['content-type'] = 'application/json';
     if (init.signedIn !== false) {
       const s = typeof init.signedIn === 'object' ? init.signedIn : data();
-      headers.cookie = `treato_test_session=${await session.seal(s)}`;
+      headers.cookie = `lullaby_test_session=${await session.seal(s)}`;
     }
     const request = new Request(`http://app.test/api/auth/security${path}`, { method, headers, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
     return security.handle(request);
@@ -58,7 +58,7 @@ describe('every answer', () => {
 });
 
 describe('routing', () => {
-  test('a path outside the base path, or unknown under it, is a 404 that does not call Treato ID', async () => {
+  test('a path outside the base path, or unknown under it, is a 404 that does not call Lullaby', async () => {
     const { security, call, id } = setup();
     expect((await security.handle(new Request('http://app.test/other/sessions'))).status).toBe(404);
     expect((await call('GET', '/nowhere')).status).toBe(404);
@@ -86,8 +86,8 @@ describe('routing', () => {
   test('works as a TanStack Start handler ({ request }) and a Next route handler (request, context)', async () => {
     const { security, session, data } = setup({ 'GET /sessions': { status: 200, body: { sessions: [] } } });
     const request = () =>
-      new Request('http://app.test/api/auth/security/sessions', { headers: { cookie: `treato_test_session=VALUE` } });
-    const cookie = `treato_test_session=${await session.seal(data())}`;
+      new Request('http://app.test/api/auth/security/sessions', { headers: { cookie: `lullaby_test_session=VALUE` } });
+    const cookie = `lullaby_test_session=${await session.seal(data())}`;
     const make = () => new Request('http://app.test/api/auth/security/sessions', { headers: { cookie } });
     expect((await security.handlers.GET({ request: make() })).status).toBe(200);
     expect((await security.handlers.GET(make(), { params: Promise.resolve({ path: ['sessions'] }) })).status).toBe(200);
@@ -97,7 +97,7 @@ describe('routing', () => {
 });
 
 describe('the guard', () => {
-  test('a state change from another site never reaches the session or Treato ID', async () => {
+  test('a state change from another site never reaches the session or Lullaby', async () => {
     const { call, id } = setup({ 'POST /sessions/revoke-all': { status: 200, body: { revoked_count: 1 } } });
     const res = await call('POST', '/sessions/revoke-others', { headers: { origin: 'https://evil.example' } });
     expect(res.status).toBe(403);
@@ -108,7 +108,7 @@ describe('the guard', () => {
 
   test('a body that is not JSON is a 415', async () => {
     const { security, session, data } = setup();
-    const cookie = `treato_test_session=${await session.seal(data())}`;
+    const cookie = `lullaby_test_session=${await session.seal(data())}`;
     const res = await security.handle(
       new Request('http://app.test/api/auth/security/password', { method: 'POST', headers: { origin: 'http://app.test', cookie, 'content-type': 'text/plain' }, body: '{}' }),
     );
@@ -117,7 +117,7 @@ describe('the guard', () => {
 
   test('a body that is not valid JSON, or not an object, is a 400', async () => {
     const { security, session, data } = setup();
-    const cookie = `treato_test_session=${await session.seal(data())}`;
+    const cookie = `lullaby_test_session=${await session.seal(data())}`;
     for (const body of ['{nope', '[1]', '"x"', 'null']) {
       const res = await security.handle(
         new Request('http://app.test/api/auth/security/password', { method: 'POST', headers: { origin: 'http://app.test', cookie, 'content-type': 'application/json' }, body }),
@@ -128,7 +128,7 @@ describe('the guard', () => {
 });
 
 describe('who is asking', () => {
-  test('no cookie: 401 unauthenticated, and Treato ID is not called', async () => {
+  test('no cookie: 401 unauthenticated, and Lullaby is not called', async () => {
     const { call, id } = setup();
     const res = await call('GET', '/sessions', { signedIn: false });
     expect(res.status).toBe(401);
@@ -145,7 +145,7 @@ describe('who is asking', () => {
     expect(res.headers.getSetCookie()).toEqual(session.clear());
   });
 
-  test('Treato ID down while refreshing: 503 and the cookie is kept', async () => {
+  test('Lullaby down while refreshing: 503 and the cookie is kept', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { call, data } = setup({ 'POST /token': { status: 503 } });
     const res = await call('GET', '/sessions', { signedIn: data({ expires_at: 0 }) });
@@ -206,7 +206,7 @@ describe('sessions', () => {
     expect(id.calls[0]!.path).toBe('/sessions/s-2');
   });
 
-  test('an id with odd characters is a 400 and never reaches Treato ID', async () => {
+  test('an id with odd characters is a 400 and never reaches Lullaby', async () => {
     const { call, id } = setup();
     for (const bad of ['..%2Fpassword', 'a%20b', 'x%2F..%2Fy']) {
       expect((await call('DELETE', `/sessions/${bad}`)).status, bad).toBe(400);
@@ -238,7 +238,7 @@ describe('password', () => {
     expect(id.calls[0]!.body).toEqual({ current_password: 'old', new_password: 'new-pass-9' });
   });
 
-  test('a missing or non-string field is a 400 that does not call Treato ID', async () => {
+  test('a missing or non-string field is a 400 that does not call Lullaby', async () => {
     const { call, id } = setup();
     expect((await call('POST', '/password', { body: { current_password: 'old' } })).status).toBe(400);
     expect((await call('POST', '/password', { body: { current_password: 1, new_password: 'x' } })).status).toBe(400);
@@ -254,7 +254,7 @@ describe('password', () => {
     expect(id.callsTo('POST /token')).toHaveLength(0);
   });
 
-  test('a policy refusal keeps Treato ID\'s sentence so the person can fix the password', async () => {
+  test('a policy refusal keeps Lullaby\'s sentence so the person can fix the password', async () => {
     const { call } = setup({ 'PUT /password': { status: 400, body: { error: 'password_policy', message: 'Use at least 12 characters.' } } });
     const res = await call('POST', '/password', { body: { current_password: 'x', new_password: 'short' } });
     expect(res.status).toBe(400);
@@ -275,19 +275,19 @@ describe('authenticator app and backup codes', () => {
     expect(await json(await call('GET', '/totp'))).toEqual({ enabled: true, has_backup_codes: true, backup_codes_remaining: 7 });
   });
 
-  test('POST /totp/setup returns the QR and secret; the step-up proof is forwarded as X-Treato-Step-Up', async () => {
+  test('POST /totp/setup returns the QR and secret; the step-up proof is forwarded as X-Lullaby-Step-Up', async () => {
     const { call, id } = setup({ 'POST /2fa/totp/setup': { status: 200, body: { qr_code: 'data:image/png;base64,AAA', qr_uri: 'otpauth://totp/x', secret: 'ABC' } } });
-    const res = await call('POST', '/totp/setup', { body: {}, headers: { 'x-treato-step-up': PROOF } });
+    const res = await call('POST', '/totp/setup', { body: {}, headers: { 'x-lullaby-step-up': PROOF } });
     expect(await json(res)).toEqual({ qr_code: 'data:image/png;base64,AAA', qr_uri: 'otpauth://totp/x', secret: 'ABC' });
-    expect(id.calls[0]!.headers['x-treato-step-up']).toBe(PROOF);
+    expect(id.calls[0]!.headers['x-lullaby-step-up']).toBe(PROOF);
   });
 
   test('a proof that does not look like one is not forwarded', async () => {
     const { call, id } = setup({ 'POST /2fa/totp/setup': { status: 200, body: { qr_code: '', qr_uri: '', secret: '' } } });
     for (const bad of ['x'.repeat(300), 'nope', 'spt_a b']) {
-      await call('POST', '/totp/setup', { body: {}, headers: { 'x-treato-step-up': bad } });
+      await call('POST', '/totp/setup', { body: {}, headers: { 'x-lullaby-step-up': bad } });
     }
-    expect(id.calls.every((c) => c.headers['x-treato-step-up'] === undefined)).toBe(true);
+    expect(id.calls.every((c) => c.headers['x-lullaby-step-up'] === undefined)).toBe(true);
   });
 
   test('setup while the app is already on needs the current code, which goes through', async () => {
@@ -355,9 +355,9 @@ describe('passkeys', () => {
     });
     expect((await json(await call('GET', '/passkeys'))).passkeys[0].id).toBe('p-1');
     expect(await json(await call('DELETE', '/passkeys/p-1'))).toEqual({ ok: true });
-    const start = await call('POST', '/passkeys/register/start', { body: {}, headers: { 'x-treato-step-up': PROOF } });
+    const start = await call('POST', '/passkeys/register/start', { body: {}, headers: { 'x-lullaby-step-up': PROOF } });
     expect(await json(start)).toEqual({ challenge: { publicKey: {} }, session_id: 'ws-1' });
-    expect(id.callsTo('POST /2fa/passkey/register/start')[0]!.headers['x-treato-step-up']).toBe(PROOF);
+    expect(id.callsTo('POST /2fa/passkey/register/start')[0]!.headers['x-lullaby-step-up']).toBe(PROOF);
     const finish = await call('POST', '/passkeys/register/finish', { body: { session_id: 'ws-1', name: 'Phone', credential: { id: 'c' } } });
     expect((await json(finish)).id).toBe('p-2');
     expect(id.callsTo('POST /2fa/passkey/register/finish')[0]!.body).toEqual({ session_id: 'ws-1', name: 'Phone', credential: { id: 'c' } });
@@ -419,7 +419,7 @@ describe('step-up', () => {
   });
 });
 
-describe('when Treato ID refuses the access token', () => {
+describe('when Lullaby refuses the access token', () => {
   test('an empty 401 refreshes once, retries with the new token, and writes the new cookie', async () => {
     const { call, id } = setup({
       'GET /sessions': (c) => (bearerOf(c) === 'Bearer access-new' ? { status: 200, body: { sessions: [] } } : { status: 401 }),
@@ -431,7 +431,7 @@ describe('when Treato ID refuses the access token', () => {
     expect(res.headers.getSetCookie()).toHaveLength(1);
   });
 
-  test('the 401 Treato ID really sends ({"error":"Unauthorized"}, its bare-error filler) refreshes once too', async () => {
+  test('the 401 Lullaby really sends ({"error":"Unauthorized"}, its bare-error filler) refreshes once too', async () => {
     const { call, id } = setup({
       'GET /sessions': (c) => (bearerOf(c) === 'Bearer access-new' ? { status: 200, body: { sessions: [] } } : { status: 401, body: { error: 'Unauthorized' } }),
       'POST /token': { status: 200, body: { access_token: 'access-new', refresh_token: 'refresh-new', expires_in: 900 } },
@@ -469,11 +469,11 @@ describe('when Treato ID refuses the access token', () => {
 });
 
 describe('failures', () => {
-  test('Treato ID unreachable is a 502 with a plain sentence, no stack, and the session is kept', async () => {
+  test('Lullaby unreachable is a 502 with a plain sentence, no stack, and the session is kept', async () => {
     const { session, security, data } = setup();
-    const down = createWebSession({ secret: SECRET, cookieName: 'treato_test_session', secure: false, auth: { baseUrl: ID_URL, clientId: 'a', fetch: async () => { throw new TypeError('connect ECONNREFUSED 10.0.0.1'); } }, now: () => T0 + 60_000, legacyStartedAt: T0 });
+    const down = createWebSession({ secret: SECRET, cookieName: 'lullaby_test_session', secure: false, auth: { baseUrl: ID_URL, clientId: 'a', fetch: async () => { throw new TypeError('connect ECONNREFUSED 10.0.0.1'); } }, now: () => T0 + 60_000, legacyStartedAt: T0 });
     const routes = createSecurityRoutes({ session: down });
-    const cookie = `treato_test_session=${await session.seal(data())}`;
+    const cookie = `lullaby_test_session=${await session.seal(data())}`;
     const res = await routes.handle(new Request('http://app.test/api/auth/security/sessions', { headers: { cookie } }));
     expect(res.status).toBe(502);
     const body = await json(res);
@@ -482,7 +482,7 @@ describe('failures', () => {
     void security;
   });
 
-  test('a Treato ID call that blows up is a 502, not a crash', async () => {
+  test('a Lullaby call that blows up is a 502, not a crash', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { call } = setup({ 'GET /sessions': () => { throw new Error('boom'); } });
     const res = await call('GET', '/sessions');
@@ -507,7 +507,7 @@ describe('what the browser never sees', () => {
 });
 
 describe('a refresh that fails after the API refused the token (Minor 3)', () => {
-  test('Treato ID refused the refresh token: 401 session_ended and the dead cookie is cleared', async () => {
+  test('Lullaby refused the refresh token: 401 session_ended and the dead cookie is cleared', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { call, session } = setup({
       'GET /sessions': { status: 401 },
@@ -519,7 +519,7 @@ describe('a refresh that fails after the API refused the token (Minor 3)', () =>
     expect(res.headers.getSetCookie()).toEqual(session.clear());
   });
 
-  test('Treato ID could not be reached to refresh: 503 unavailable, the cookie is kept', async () => {
+  test('Lullaby could not be reached to refresh: 503 unavailable, the cookie is kept', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { call } = setup({ 'GET /sessions': { status: 401 }, 'POST /token': { status: 503 } });
     const res = await call('GET', '/sessions');
@@ -539,12 +539,12 @@ describe('step-up proofs reach the routes that will need them (M2)', () => {
   ];
 
   for (const c of cases) {
-    test(`${c.name}: a well-formed X-Treato-Step-Up is forwarded, a malformed one is dropped`, async () => {
+    test(`${c.name}: a well-formed X-Lullaby-Step-Up is forwarded, a malformed one is dropped`, async () => {
       const { call, id } = setup({ [c.upstream]: c.ok });
-      await call(c.method, c.path, { body: c.body, headers: { 'x-treato-step-up': PROOF } });
-      expect(id.callsTo(c.upstream)[0]!.headers['x-treato-step-up']).toBe(PROOF);
-      await call(c.method, c.path, { body: c.body, headers: { 'x-treato-step-up': 'not a proof' } });
-      expect(id.callsTo(c.upstream)[1]!.headers['x-treato-step-up']).toBeUndefined();
+      await call(c.method, c.path, { body: c.body, headers: { 'x-lullaby-step-up': PROOF } });
+      expect(id.callsTo(c.upstream)[0]!.headers['x-lullaby-step-up']).toBe(PROOF);
+      await call(c.method, c.path, { body: c.body, headers: { 'x-lullaby-step-up': 'not a proof' } });
+      expect(id.callsTo(c.upstream)[1]!.headers['x-lullaby-step-up']).toBeUndefined();
     });
 
     test(`${c.name}: a 403 step_up_required carries its purpose through to the page`, async () => {
@@ -564,7 +564,7 @@ describe('step-up proofs reach the routes that will need them (M2)', () => {
     expect((await json(await other.call('POST', '/totp/disable', { body: { code: '1' } }))).purpose).toBeUndefined();
   });
 
-  test('a step_up_required with no purpose (an older Treato ID) says none', async () => {
+  test('a step_up_required with no purpose (an older Lullaby) says none', async () => {
     const { call } = setup({ 'DELETE /2fa/totp': { status: 403, body: { error: 'step_up_required', message: 'step_up_required' } } });
     const body = await json(await call('POST', '/totp/disable', { body: { code: '1' } }));
     expect(body.code).toBe('step_up_required');

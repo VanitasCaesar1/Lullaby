@@ -1,21 +1,21 @@
 //! DB-backed tests for `SessionStore::rotate_refresh` and the
 //! `session_refresh_spent` table (migration 023).
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name
-//! starts with `treato_test_`; otherwise every test returns early (no-op).
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name
+//! starts with `lullaby_test_`; otherwise every test returns early (no-op).
 
 mod support;
 
 use std::sync::Arc;
 
 use chrono::{DateTime, Duration, Utc};
+use lullaby_common::{OAuthClient, Session, SessionLifetime};
+use lullaby_storage::{
+    BrowserExchange, RefreshRotation, RefreshRotationOutcome, SessionStore, Storage,
+};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
 use tokio::sync::Barrier;
-use treato_common::{OAuthClient, Session, SessionLifetime};
-use treato_storage::{
-    BrowserExchange, RefreshRotation, RefreshRotationOutcome, SessionStore, Storage,
-};
 use uuid::Uuid;
 
 struct Harness {
@@ -33,12 +33,12 @@ struct Harness {
 }
 
 impl Harness {
-    /// Returns `None` (test is a no-op) when `TREATO_TEST_DATABASE_URL` is unset.
+    /// Returns `None` (test is a no-op) when `LULLABY_TEST_DATABASE_URL` is unset.
     async fn new() -> Option<Self> {
         let url = support::test_url()?;
 
         // Connecting through Storage runs the migrations.
-        let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+        let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
             .await
             .unwrap();
         let pool = PgPoolOptions::new()
@@ -94,7 +94,7 @@ impl Harness {
         s
     }
 
-    /// A session of the hosted Treato ID sign-in (no client): the only kind the browser
+    /// A session of the hosted Lullaby sign-in (no client): the only kind the browser
     /// exchange converts.
     fn hosted_session(&self, family_id: Option<Uuid>) -> Session {
         let mut s = self.session("unused", family_id);
@@ -518,10 +518,10 @@ async fn concurrent_presentations_rotate_exactly_once() {
     h.cleanup.run().await;
 }
 
-fn assurance() -> treato_common::SessionAssurance {
-    treato_common::SessionAssurance {
+fn assurance() -> lullaby_common::SessionAssurance {
+    lullaby_common::SessionAssurance {
         amr: vec!["pwd".into(), "otp".into()],
-        acr: Some("urn:treato:strong".into()),
+        acr: Some("urn:lullaby:strong".into()),
         auth_time: Some(Utc::now()),
     }
 }
@@ -571,7 +571,7 @@ async fn exchange_converts_once_and_the_cookie_finds_the_session() {
     assert_eq!(found.session.id, session.id);
     assert_eq!(
         found.session.assurance.acr.as_deref(),
-        Some("urn:treato:strong")
+        Some("urn:lullaby:strong")
     );
     assert_eq!(
         found.session.assurance.amr,

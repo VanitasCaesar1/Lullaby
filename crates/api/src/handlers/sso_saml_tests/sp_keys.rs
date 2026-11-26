@@ -4,9 +4,9 @@
 
 use super::*;
 
-use treato_common::config::DatabaseConfig;
-use treato_common::SecretBox;
-use treato_storage::Storage;
+use lullaby_common::config::DatabaseConfig;
+use lullaby_common::SecretBox;
+use lullaby_storage::Storage;
 
 fn unconfigured() -> OrgOpts {
     OrgOpts {
@@ -23,7 +23,7 @@ async fn without_master_keys(env: &mut Env) {
         .await
         .unwrap()
         .with_secret_box(std::sync::Arc::new(SecretBox::parse("").unwrap()));
-    env.state.saml_keys = treato_auth_core::SamlKeys::new(std::sync::Arc::new(storage));
+    env.state.saml_keys = lullaby_core::SamlKeys::new(std::sync::Arc::new(storage));
     env.app = app_for(env.state.clone()).await;
 }
 
@@ -120,7 +120,7 @@ async fn prepare_is_idempotent_and_owner_or_admin_only() {
         .state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             organization_id: Some(fx.org.id),
             key_prefix: Some("Organization.Sso.SpKeyCreated".to_string()),
             limit: 10,
@@ -321,7 +321,7 @@ async fn an_idp_slo_url_that_is_http_or_has_credentials_or_no_host_is_refused_at
         .unwrap()
         .unwrap();
     match org.sso_config {
-        Some(treato_common::SsoConfig::Saml(c)) => assert_eq!(c.idp_slo_url, None),
+        Some(lullaby_common::SsoConfig::Saml(c)) => assert_eq!(c.idp_slo_url, None),
         other => panic!("a SAML connection, got {other:?}"),
     }
     fx.cleanup(&env).await;

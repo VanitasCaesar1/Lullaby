@@ -6,12 +6,12 @@ import type { NativeTokens } from './storage';
 export type MfaMethod = 'totp' | 'backup' | 'passkey' | (string & {});
 
 /**
- * The second step of a sign-in, as the app sees it. Treato ID's `mfa_token` lives in a closure: it is not a property,
+ * The second step of a sign-in, as the app sees it. Lullaby's `mfa_token` lives in a closure: it is not a property,
  * not in `JSON.stringify`, not in `String()` and never written to storage. It dies with the step (`discard`, a finished
  * sign-in, or the app's process).
  */
 export interface MfaContinuation {
-  /** What the account can answer with, in the order Treato ID listed them. */
+  /** What the account can answer with, in the order Lullaby listed them. */
   readonly methods: MfaMethod[];
   /** Finishes with an authenticator or backup code. A wrong code rejects with `AuthApiError` and leaves the step open. */
   verify(input: { method: 'totp' | 'backup'; code: string; trustDevice?: boolean; deviceFingerprint?: string }): Promise<SignInStep>;

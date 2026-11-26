@@ -1,6 +1,6 @@
 use chrono::{DateTime, Utc};
+use lullaby_common::{Error, Result};
 use sqlx::PgPool;
-use treato_common::{Error, Result};
 use uuid::Uuid;
 
 const MAX_ATTEMPTS: i16 = 5;

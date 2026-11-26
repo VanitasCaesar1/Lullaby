@@ -3,15 +3,15 @@
 //! admins managing any organization; impersonation logs with emails; real stats, version and
 //! uptime; `PUT /clients/:id` and the actor on a client delete.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`. Rows carry a
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`. Rows carry a
 //! unique tag in the email so a search isolates them from whatever else is in the database.
 
 use axum::{http::Method, http::StatusCode, Router};
-use serde_json::{json, Value};
-use treato_common::{
+use lullaby_common::{
     AuditAction, AuditLog, ImpersonationLog, MemberRole, Organization, OrganizationMember, Session,
     User, UserRole, UserStatus,
 };
+use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::handlers::sign_in_experience::tests::{authed, user_with_token};
@@ -577,7 +577,7 @@ async fn platform_admins_manage_any_organizations_members_domains_and_sso() {
                 axum::http::header::AUTHORIZATION,
                 format!("Bearer {admin_token}"),
             )
-            .header("x-treato-step-up", proof)
+            .header("x-lullaby-step-up", proof)
             .body(axum::body::Body::empty())
             .expect("valid request"),
     )
@@ -589,7 +589,7 @@ async fn platform_admins_manage_any_organizations_members_domains_and_sso() {
         .state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             organization_id: Some(org),
             key_prefix: Some("Organization.Membership".into()),
             limit: 50,
@@ -722,7 +722,7 @@ async fn a_client_can_be_edited_and_its_delete_names_the_actor() {
         .state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             limit: 20,
             key_prefix: Some("Application.Updated".into()),
             target_id: Some(client_id.clone()),

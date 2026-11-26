@@ -9,9 +9,9 @@
 
 use axum::{extract::State, http::StatusCode, Json};
 use chrono::Utc;
+use lullaby_common::{AuditAction, AuditLog, OtpAction};
+use lullaby_core::PasswordService;
 use serde::{Deserialize, Serialize};
-use treato_auth_core::PasswordService;
-use treato_common::{AuditAction, AuditLog, OtpAction};
 
 use super::register::ErrorResponse;
 use crate::protection::{self, Ctx, Who};
@@ -389,7 +389,7 @@ mod tests {
         assert_eq!(res.status, StatusCode::TOO_MANY_REQUESTS);
     }
 
-    /// Needs `TREATO_TEST_DATABASE_URL` (the per-number counter is in Postgres); skipped without it.
+    /// Needs `LULLABY_TEST_DATABASE_URL` (the per-number counter is in Postgres); skipped without it.
     /// The budget is the one `/otp/send` uses (`otp::sms_budget_key`), 10 per 5 minutes.
     #[tokio::test]
     async fn initiate_has_a_per_number_sms_budget() {
@@ -428,7 +428,7 @@ mod tests {
         assert_eq!(res.status, StatusCode::TOO_MANY_REQUESTS, "{}", res.text());
     }
 
-    /// Needs `TREATO_TEST_DATABASE_URL`; skipped without it.
+    /// Needs `LULLABY_TEST_DATABASE_URL`; skipped without it.
     #[tokio::test]
     async fn email_reset_limit_holds_however_the_address_is_cased() {
         if test_database_url().is_none() {

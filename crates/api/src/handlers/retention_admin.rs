@@ -22,17 +22,17 @@ use axum::{
     Extension, Json,
 };
 use chrono::{DateTime, Utc};
-use serde::{Deserialize, Serialize};
-use serde_json::json;
-use treato_auth_core::EmailService;
-use treato_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
-use treato_common::config::RetentionConfig;
-use treato_common::EmailTemplate;
-use treato_storage::erasure::{self, ErasureJob, ExecuteOutcome, JobStatus};
-use treato_storage::retention::{
+use lullaby_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_common::config::RetentionConfig;
+use lullaby_common::EmailTemplate;
+use lullaby_core::EmailService;
+use lullaby_storage::erasure::{self, ErasureJob, ExecuteOutcome, JobStatus};
+use lullaby_storage::retention::{
     self, class, RetentionPolicy, RetentionSchedule, MIN_LOG_RETENTION_DAYS,
 };
-use treato_storage::Storage;
+use lullaby_storage::Storage;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
 use uuid::Uuid;
 
 use crate::error::ApiError;
@@ -417,7 +417,7 @@ pub async fn run_retention_cycle(
 /// Await a cleanup, log a failure, and count 0 for it.
 async fn step<T>(
     name: &'static str,
-    work: impl std::future::Future<Output = treato_common::Result<T>>,
+    work: impl std::future::Future<Output = lullaby_common::Result<T>>,
 ) -> T
 where
     T: Default,
@@ -553,7 +553,7 @@ async fn retry_unsent_notices(
         };
         let user = storage.users().get(job.user_id).await;
         let reachable = match &user {
-            Ok(Some(u)) => u.email_verified && u.status == treato_common::UserStatus::Active,
+            Ok(Some(u)) => u.email_verified && u.status == lullaby_common::UserStatus::Active,
             _ => false,
         };
         if reason.is_some() || (user.is_ok() && !reachable) {
@@ -661,9 +661,9 @@ async fn execute_due(storage: &Storage, now: DateTime<Utc>) -> u64 {
 /// the data.
 pub async fn run_contact_data_retention(
     storage: &Storage,
-    config: &treato_common::config::RetentionConfig,
+    config: &lullaby_common::config::RetentionConfig,
 ) {
-    use treato_storage::retention::class;
+    use lullaby_storage::retention::class;
     let schedule = match storage.retention().schedule(config).await {
         Ok(s) => s,
         Err(e) => {
@@ -672,8 +672,8 @@ pub async fn run_contact_data_retention(
         }
     };
     let now = chrono::Utc::now();
-    let cutoff = |days| treato_storage::RetentionSchedule::cutoff(now, days);
-    let report = |class: &str, result: treato_common::Result<u64>| match result {
+    let cutoff = |days| lullaby_storage::RetentionSchedule::cutoff(now, days);
+    let report = |class: &str, result: lullaby_common::Result<u64>| match result {
         Ok(0) => {}
         Ok(n) => tracing::info!(class, deleted = n, "Retention: pruned class"),
         Err(e) => tracing::error!(class, error = %e, "Retention: step failed"),
@@ -723,12 +723,12 @@ pub async fn run_contact_data_retention(
 #[cfg(test)]
 pub(crate) mod tests {
     //! Admin endpoint tests. The 401 test runs without a database; the others return at once
-    //! when `TREATO_TEST_DATABASE_URL` is unset. Policies are one global table, so every test
+    //! when `LULLABY_TEST_DATABASE_URL` is unset. Policies are one global table, so every test
     //! that changes one holds `POLICY_LOCK` and puts the value back before it releases it.
 
     use axum::http::{Method, StatusCode};
+    use lullaby_common::UserRole;
     use serde_json::json;
-    use treato_common::UserRole;
     use uuid::Uuid;
 
     use crate::handlers::sign_in_experience::tests::{authed, user_with_token};
@@ -895,7 +895,7 @@ pub(crate) mod tests {
         let events = state
             .storage
             .audit()
-            .list_events(&treato_storage::audit::AuditEventFilter {
+            .list_events(&lullaby_storage::audit::AuditEventFilter {
                 key_prefix: Some("Retention.".into()),
                 actor_id: Some(admin.id.to_string()),
                 ..Default::default()
@@ -969,7 +969,7 @@ pub(crate) mod tests {
         let events = state
             .storage
             .audit()
-            .list_events(&treato_storage::audit::AuditEventFilter {
+            .list_events(&lullaby_storage::audit::AuditEventFilter {
                 key_prefix: Some("Retention.Erasure".into()),
                 actor_id: Some(user.id.to_string()),
                 ..Default::default()
@@ -1071,7 +1071,7 @@ pub(crate) mod tests {
         let events = state
             .storage
             .audit()
-            .list_events(&treato_storage::audit::AuditEventFilter {
+            .list_events(&lullaby_storage::audit::AuditEventFilter {
                 key_prefix: Some("Retention.Erasure".into()),
                 actor_id: Some(admin.id.to_string()),
                 ..Default::default()

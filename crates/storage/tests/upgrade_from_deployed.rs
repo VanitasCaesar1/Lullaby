@@ -6,11 +6,11 @@
 //! the deployed databases have seen must keep its file byte for byte, and the
 //! new work must only ever add higher versions.
 //!
-//! This test builds an empty `treato_test_*` database, applies exactly the
+//! This test builds an empty `lullaby_test_*` database, applies exactly the
 //! deployed set (versions `<= DEPLOYED_MAX_VERSION`), then runs the full
 //! migrator twice: once to upgrade, once to prove it is a no-op afterwards.
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a `treato_test_*`
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a `lullaby_test_*`
 //! database; it creates and drops a sibling database on the same server.
 
 mod support;
@@ -21,7 +21,7 @@ use sqlx::{Connection, Executor, PgConnection, PgPool};
 use std::borrow::Cow;
 
 /// Highest migration version applied by the deployed builds (dev and prod).
-/// It was 22 until 5 Nov 2026; the 5 Nov deploy (treato-auth `b65a698`) applied
+/// It was 22 until 5 Nov 2026; the 5 Nov deploy (`b65a698`) applied
 /// 107 on DEV and production, so every later migration is now tested as an
 /// upgrade from that schema. Bump this only after a deploy has applied a higher
 /// version in both environments.
@@ -79,7 +79,7 @@ async fn deployed_schema_upgrades_cleanly_to_head() {
     let Some(url) = support::test_url() else {
         return;
     };
-    let name = "treato_test_upgrade_path";
+    let name = "lullaby_test_upgrade_path";
     let pool = fresh_database(&url, name).await;
 
     // The deployed set is a prefix of the full list; its files must be untouched.
@@ -134,7 +134,7 @@ async fn a_session_from_before_044_keeps_its_expiry() {
     let Some(url) = support::test_url() else {
         return;
     };
-    let name = "treato_test_upgrade_sessions";
+    let name = "lullaby_test_upgrade_sessions";
     let pool = fresh_database(&url, name).await;
 
     let before: Vec<_> = FULL.iter().filter(|m| m.version < 44).cloned().collect();
@@ -188,7 +188,7 @@ async fn a_reset_link_from_before_045_still_works() {
     let Some(url) = support::test_url() else {
         return;
     };
-    let name = "treato_test_upgrade_resets";
+    let name = "lullaby_test_upgrade_resets";
     let pool = fresh_database(&url, name).await;
 
     let before: Vec<_> = FULL.iter().filter(|m| m.version < 45).cloned().collect();
@@ -236,7 +236,7 @@ async fn sso_identities_become_links_except_privileged_and_old_issuer_ones() {
     let Some(url) = support::test_url() else {
         return;
     };
-    let name = "treato_test_upgrade_sso_links";
+    let name = "lullaby_test_upgrade_sso_links";
     let pool = fresh_database(&url, name).await;
 
     let before: Vec<_> = FULL.iter().filter(|m| m.version < 65).cloned().collect();
@@ -542,7 +542,7 @@ async fn the_old_sso_sessions_are_revoked_and_nobody_elses() {
     let Some(url) = support::test_url() else {
         return;
     };
-    let name = "treato_test_upgrade_sso_handoffs";
+    let name = "lullaby_test_upgrade_sso_handoffs";
     let pool = fresh_database(&url, name).await;
 
     let before: Vec<_> = FULL.iter().filter(|m| m.version < 66).cloned().collect();
@@ -611,7 +611,7 @@ async fn the_old_sso_sessions_are_revoked_and_nobody_elses() {
     // person who has signed in through an IdP.
     let (sso_client, sso_member, other) = (new_user().await, new_user().await, new_user().await);
     let hosted = new_session(sso_client, Some("treato-sso")).await;
-    let app_of_sso_member = new_session(sso_member, Some("treato-website")).await;
+    let app_of_sso_member = new_session(sso_member, Some("example-website")).await;
     let hosted_of_sso_member = new_session(sso_member, None).await;
     sqlx::query(
         "INSERT INTO organization_members(organization_id,user_id,role,last_sso_login) \
@@ -633,15 +633,18 @@ async fn the_old_sso_sessions_are_revoked_and_nobody_elses() {
     .await
     .unwrap();
     let (of_seat_only, of_other, other_app) = (
-        new_session(seat_only, Some("treato-website")).await,
+        new_session(seat_only, Some("example-website")).await,
         new_session(other, None).await,
-        new_session(other, Some("treato-mobile")).await,
+        new_session(other, Some("example-mobile")).await,
     );
 
     FULL.run(&pool).await.expect("066 applies");
 
     for (session, what) in [
-        (hosted, "a `treato-sso` session"),
+        (
+            hosted,
+            "a `treato-sso` session (the client id migration 066 matches)",
+        ),
         (
             app_of_sso_member,
             "an app session of a user with last_sso_login",
@@ -680,7 +683,7 @@ async fn migration_067_marks_existing_phones_legacy_and_backfills_the_enterprise
     let Some(url) = support::test_url() else {
         return;
     };
-    let name = "treato_test_upgrade_factor_provenance";
+    let name = "lullaby_test_upgrade_factor_provenance";
     let pool = fresh_database(&url, name).await;
 
     let before: Vec<_> = FULL.iter().filter(|m| m.version < 67).cloned().collect();
@@ -820,7 +823,7 @@ async fn migration_071_marks_existing_connections_approved_at_version_zero() {
     let Some(url) = support::test_url() else {
         return;
     };
-    let name = "treato_test_upgrade_sso_drafts";
+    let name = "lullaby_test_upgrade_sso_drafts";
     let pool = fresh_database(&url, name).await;
 
     let before: Vec<_> = FULL.iter().filter(|m| m.version < 71).cloned().collect();
@@ -922,7 +925,7 @@ async fn a_login_attempt_from_before_077_has_no_device_key() {
     let Some(url) = support::test_url() else {
         return;
     };
-    let name = "treato_test_upgrade_device_key";
+    let name = "lullaby_test_upgrade_device_key";
     let pool = fresh_database(&url, name).await;
 
     let before: Vec<_> = FULL.iter().filter(|m| m.version < 77).cloned().collect();
@@ -967,7 +970,7 @@ async fn migration_084_adds_setup_links_beside_existing_organizations() {
     let Some(url) = support::test_url() else {
         return;
     };
-    let name = "treato_test_upgrade_ssod_084";
+    let name = "lullaby_test_upgrade_ssod_084";
     let pool = fresh_database(&url, name).await;
 
     let before: Vec<_> = FULL.iter().filter(|m| m.version < 84).cloned().collect();
@@ -1034,7 +1037,7 @@ async fn a_domain_row_from_before_085_has_no_link() {
     let Some(url) = support::test_url() else {
         return;
     };
-    let name = "treato_test_upgrade_ssod_085";
+    let name = "lullaby_test_upgrade_ssod_085";
     let pool = fresh_database(&url, name).await;
     let before: Vec<_> = FULL.iter().filter(|m| m.version < 85).cloned().collect();
     Migrator {
@@ -1085,7 +1088,7 @@ async fn drafts_states_and_results_from_before_086_name_no_link() {
     let Some(url) = support::test_url() else {
         return;
     };
-    let name = "treato_test_upgrade_ssod_086";
+    let name = "lullaby_test_upgrade_ssod_086";
     let pool = fresh_database(&url, name).await;
     let before: Vec<_> = FULL.iter().filter(|m| m.version < 86).cloned().collect();
     Migrator {
@@ -1158,7 +1161,7 @@ async fn migration_087_seeds_the_setup_links_retention_class() {
     let Some(url) = support::test_url() else {
         return;
     };
-    let name = "treato_test_upgrade_ssod_087";
+    let name = "lullaby_test_upgrade_ssod_087";
     let pool = fresh_database(&url, name).await;
     let before: Vec<_> = FULL.iter().filter(|m| m.version < 87).cloned().collect();
     Migrator {
@@ -1196,7 +1199,7 @@ async fn tokens_from_before_097_name_no_setup_link() {
     let Some(url) = support::test_url() else {
         return;
     };
-    let name = "treato_test_upgrade_ssod_097";
+    let name = "lullaby_test_upgrade_ssod_097";
     let pool = fresh_database(&url, name).await;
     let before: Vec<_> = FULL.iter().filter(|m| m.version < 97).cloned().collect();
     Migrator {
@@ -1251,7 +1254,7 @@ async fn migration_088_adds_sp_keys_beside_existing_organizations() {
     let Some(url) = support::test_url() else {
         return;
     };
-    let name = "treato_test_upgrade_ssoc_088";
+    let name = "lullaby_test_upgrade_ssoc_088";
     let pool = fresh_database(&url, name).await;
     let before: Vec<_> = FULL.iter().filter(|m| m.version < 88).cloned().collect();
     Migrator {
@@ -1331,7 +1334,7 @@ async fn migration_089_adds_idp_sessions_with_no_link_to_sessions() {
     let Some(url) = support::test_url() else {
         return;
     };
-    let name = "treato_test_upgrade_ssoc_089";
+    let name = "lullaby_test_upgrade_ssoc_089";
     let pool = fresh_database(&url, name).await;
     let before: Vec<_> = FULL.iter().filter(|m| m.version < 89).cloned().collect();
     Migrator {
@@ -1424,7 +1427,7 @@ async fn migration_095_adds_custom_roles_beside_existing_members() {
     let Some(url) = support::test_url() else {
         return;
     };
-    let name = "treato_test_upgrade_croles_095";
+    let name = "lullaby_test_upgrade_croles_095";
     let pool = fresh_database(&url, name).await;
 
     let before: Vec<_> = FULL.iter().filter(|m| m.version < 95).cloned().collect();
@@ -1556,7 +1559,7 @@ async fn migration_096_adds_custom_roles_to_existing_invitations() {
     let Some(url) = support::test_url() else {
         return;
     };
-    let name = "treato_test_upgrade_croles_096";
+    let name = "lullaby_test_upgrade_croles_096";
     let pool = fresh_database(&url, name).await;
 
     let before: Vec<_> = FULL.iter().filter(|m| m.version < 96).cloned().collect();
@@ -1625,7 +1628,7 @@ async fn codes_issued_before_104_still_work_after_it() {
     let Some(url) = support::test_url() else {
         return;
     };
-    let name = "treato_test_upgrade_codes_104";
+    let name = "lullaby_test_upgrade_codes_104";
     let pool = fresh_database(&url, name).await;
 
     let before: Vec<_> = FULL.iter().filter(|m| m.version < 104).cloned().collect();
@@ -1706,20 +1709,20 @@ async fn codes_issued_before_104_still_work_after_it() {
     .expect("104 applies");
 
     // Each store finds the old row by the raw value a client holds.
-    let codes = treato_storage::CodeStore::new(pool.clone());
+    let codes = lullaby_storage::CodeStore::new(pool.clone());
     let issued = codes.consume("raw-auth-code").await.unwrap();
     assert_eq!(issued.map(|c| c.user_id), Some(user_id));
     assert!(codes.consume("raw-auth-code").await.unwrap().is_none());
-    let verification = treato_storage::VerificationStore::new(pool.clone());
+    let verification = lullaby_storage::VerificationStore::new(pool.clone());
     let verified = verification
         .use_email_verification("raw-verify-token")
         .await
         .unwrap();
     assert_eq!(verified.map(|v| v.user_id), Some(user_id));
-    let devices = treato_storage::DeviceCodeStore::new(pool.clone());
+    let devices = lullaby_storage::DeviceCodeStore::new(pool.clone());
     let device = devices.get_by_device_code("raw-device-code").await.unwrap();
     assert_eq!(device.map(|d| d.user_code), Some("ABCD-EFGH".to_string()));
-    let hashed = |value: &'static str| treato_common::sha256_hex(value);
+    let hashed = |value: &'static str| lullaby_common::sha256_hex(value);
     let stored: Option<String> = sqlx::query_scalar(
         "SELECT authorization_code FROM health_otp_challenges WHERE id = 'chal-done'",
     )
@@ -1758,7 +1761,7 @@ async fn codes_issued_before_104_still_work_after_it() {
     drop_database(&url, name).await;
 }
 
-/// Migration 113 drops the Treato Health tables and the code-exchange columns only Health used.
+/// Migration 113 drops the Health app tables and the code-exchange columns only Health used.
 /// A code issued before it still redeems, step-up proofs stay, and the two retention classes of
 /// the dropped tables go.
 #[tokio::test]
@@ -1766,7 +1769,7 @@ async fn migration_113_drops_the_health_tables_and_keeps_codes_and_step_up_proof
     let Some(url) = support::test_url() else {
         return;
     };
-    let name = "treato_test_upgrade_health_113";
+    let name = "lullaby_test_upgrade_health_113";
     let pool = fresh_database(&url, name).await;
 
     let before: Vec<_> = FULL.iter().filter(|m| m.version < 113).cloned().collect();
@@ -1785,7 +1788,7 @@ async fn migration_113_drops_the_health_tables_and_keeps_codes_and_step_up_proof
         "INSERT INTO authorization_codes (code, client_id, user_id, redirect_uri, expires_at) \
          VALUES ($1, 'app', $2, 'x://cb', NOW() + INTERVAL '2 minutes')",
     )
-    .bind(treato_common::sha256_hex("code-before-113"))
+    .bind(lullaby_common::sha256_hex("code-before-113"))
     .bind(user_id)
     .execute(&pool)
     .await
@@ -1836,7 +1839,7 @@ async fn migration_113_drops_the_health_tables_and_keeps_codes_and_step_up_proof
     .await
     .unwrap();
     assert_eq!(classes, 0);
-    let codes = treato_storage::CodeStore::new(pool.clone());
+    let codes = lullaby_storage::CodeStore::new(pool.clone());
     let issued = codes.consume("code-before-113").await.unwrap();
     assert_eq!(issued.map(|c| c.user_id), Some(user_id));
 
@@ -1852,7 +1855,7 @@ async fn a_forked_audit_chain_stops_migration_106_until_it_is_resolved() {
     let Some(url) = support::test_url() else {
         return;
     };
-    let name = "treato_test_upgrade_audit_106";
+    let name = "lullaby_test_upgrade_audit_106";
     let pool = fresh_database(&url, name).await;
 
     let before: Vec<_> = FULL.iter().filter(|m| m.version < 106).cloned().collect();
@@ -1953,7 +1956,7 @@ async fn migration_118_moves_seats_to_the_neutral_template_and_drops_the_domain_
     let Some(url) = support::test_url() else {
         return;
     };
-    let name = "treato_test_upgrade_neutral_118";
+    let name = "lullaby_test_upgrade_neutral_118";
     let pool = fresh_database(&url, name).await;
 
     let before: Vec<_> = FULL.iter().filter(|m| m.version < 118).cloned().collect();

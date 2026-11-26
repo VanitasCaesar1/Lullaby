@@ -3,19 +3,19 @@
 //! links by class; an owner carries chosen classes over, once; a later change supersedes an open
 //! one and removing the connection closes it.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::{
     body::Body,
     http::{header, Method, Request, StatusCode},
 };
 use chrono::Utc;
-use serde_json::{json, Value};
-use treato_common::{
+use lullaby_common::{
     DomainVerification, MemberRole, Organization, OrganizationMember, SsoIdentity, SsoProviderType,
     User, VerificationMethod,
 };
-use treato_storage::{Initiated, LinkedVia, SsoLink};
+use lullaby_storage::{Initiated, LinkedVia, SsoLink};
+use serde_json::{json, Value};
 use uuid::Uuid;
 
 use super::console_guard::STEP_UP_HEADER;
@@ -376,7 +376,7 @@ async fn the_same_key_records_nothing_and_a_later_change_or_removal_closes_an_op
     // The same client id (another secret, other scopes) is the same key: no change.
     let v = {
         let mut same = oidc("client-1");
-        if let treato_common::SsoConfig::Oidc(c) = &mut same {
+        if let lullaby_common::SsoConfig::Oidc(c) = &mut same {
             c.scopes = vec!["openid".into(), "email".into()];
         }
         fx.draft(None, &same, &fx.admin).await

@@ -35,9 +35,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use treato_auth_core::Claims;
-use treato_common::{Organization, SsoLoginState};
-use treato_storage::NewStepUpProof;
+use lullaby_common::{Organization, SsoLoginState};
+use lullaby_core::Claims;
+use lullaby_storage::NewStepUpProof;
 
 use super::security_alert::{self, Alert, AlertKind};
 use super::sso::{generate_token, normalize_email, require_enabled, Start};
@@ -377,7 +377,7 @@ pub async fn reauth_claim(
         .storage
         .step_up_proofs()
         .insert_step_up_proof_with(&NewStepUpProof {
-            token_hash: &treato_auth_core::JwtService::hash_refresh_token(&proof),
+            token_hash: &lullaby_core::JwtService::hash_refresh_token(&proof),
             user_id,
             session_id: claim_session,
             purpose,
@@ -476,7 +476,7 @@ mod tests {
             assert!(!IDP_REAUTH_PURPOSES.contains(&never), "{never}");
         }
         for purpose in IDP_REAUTH_PURPOSES {
-            assert!(treato_common::step_up::valid_step_up_purpose(purpose));
+            assert!(lullaby_common::step_up::valid_step_up_purpose(purpose));
         }
     }
 }

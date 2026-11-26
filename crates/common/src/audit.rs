@@ -1707,7 +1707,7 @@ mod v2_tests {
             .target(AuditTarget::new("user", user))
             .target(AuditTarget::new("organization", org))
             .context_from(Some("10.0.0.1"), Some(""), Some("req-1"))
-            .client_id("treato-web")
+            .client_id("example-web")
             .session_id("s-1")
             .org(org)
             .error("denied")
@@ -1721,7 +1721,7 @@ mod v2_tests {
         assert_eq!(e.context.ip.as_deref(), Some("10.0.0.1"));
         assert_eq!(e.context.user_agent, None, "empty string is unset");
         assert_eq!(e.context.request_id.as_deref(), Some("req-1"));
-        assert_eq!(e.context.client_id.as_deref(), Some("treato-web"));
+        assert_eq!(e.context.client_id.as_deref(), Some("example-web"));
         assert_eq!(e.context.session_id.as_deref(), Some("s-1"));
         assert_eq!(e.resolved_user_id(), user);
         let json = serde_json::to_value(&e.actor).unwrap();

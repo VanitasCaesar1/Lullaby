@@ -3,19 +3,19 @@
 //! keeps passkeys; the organization's owner signs in with an anchored passkey, or with the
 //! password followed by an anchored authenticator app, and that is audited and alerted.
 //!
-//! DB-backed: every test returns at once without `TREATO_TEST_DATABASE_URL`. The e-mail to the
+//! DB-backed: every test returns at once without `LULLABY_TEST_DATABASE_URL`. The e-mail to the
 //! owners is queued by `security_alert::raise` (the recipients are tested in that module); the
 //! audit row is what these tests read.
 
 use axum::http::{Method, StatusCode};
 use chrono::Utc;
-use serde_json::{json, Value};
-use treato_auth_core::{PasswordService, TotpService};
-use treato_common::factor::EnrolmentRecord;
-use treato_common::{
+use lullaby_common::factor::EnrolmentRecord;
+use lullaby_common::{
     DomainVerification, MemberRole, Organization, OrganizationMember, User, VerificationMethod,
 };
-use treato_storage::audit::AuditEventFilter;
+use lullaby_core::{PasswordService, TotpService};
+use lullaby_storage::audit::AuditEventFilter;
+use serde_json::{json, Value};
 use uuid::Uuid;
 
 use super::factor_anchor::{is_anchored_for_org, FactorId};
@@ -98,18 +98,20 @@ impl Fx {
     async fn go_live(&self) {
         let store = self.state.storage.organizations();
         let mut org = store.get_organization(self.org.id).await.unwrap().unwrap();
-        org.sso_config = Some(treato_common::SsoConfig::Oidc(treato_common::OidcConfig {
-            issuer: "https://idp.example.invalid".to_string(),
-            client_id: "x".to_string(),
-            client_secret: "not-a-secret".to_string(),
-            authorization_endpoint: None,
-            token_endpoint: None,
-            userinfo_endpoint: None,
-            jwks_uri: None,
-            scopes: vec!["openid".to_string()],
-            claim_mapping: Default::default(),
-            idp_enforces_mfa: false,
-        }));
+        org.sso_config = Some(lullaby_common::SsoConfig::Oidc(
+            lullaby_common::OidcConfig {
+                issuer: "https://idp.example.invalid".to_string(),
+                client_id: "x".to_string(),
+                client_secret: "not-a-secret".to_string(),
+                authorization_endpoint: None,
+                token_endpoint: None,
+                userinfo_endpoint: None,
+                jwks_uri: None,
+                scopes: vec!["openid".to_string()],
+                claim_mapping: Default::default(),
+                idp_enforces_mfa: false,
+            },
+        ));
         store.update_organization(&org).await.unwrap();
     }
 
@@ -152,7 +154,7 @@ impl Fx {
             .unwrap();
         u.totp_secret = Some(secret.clone());
         u.totp_enabled = true;
-        u.backup_codes = vec![treato_auth_core::hash_backup_code("backup-code-1")];
+        u.backup_codes = vec![lullaby_core::hash_backup_code("backup-code-1")];
         self.state.storage.users().update(&u).await.unwrap();
         self.state
             .storage
@@ -403,7 +405,7 @@ async fn an_owner_without_a_seat_signs_in_with_the_password_and_an_anchored_app(
     assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
 
     // The app does.
-    let code = TotpService::generate_current(&secret, &owner.email, "Treato ID").unwrap();
+    let code = TotpService::generate_current(&secret, &owner.email, "Lullaby").unwrap();
     let res = fx.mfa(&mfa_token, "totp", &code).await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
     assert!(res.json()["access_token"].is_string());

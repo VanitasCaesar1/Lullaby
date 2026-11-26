@@ -2,13 +2,13 @@
 //! claims are exactly what they were before templates existed, `iat`, `exp`, `jti` and the random
 //! session id aside. Written against HTTP so it runs unchanged on the commit before T2.
 //!
-//! DB-backed: returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::http::{Method, StatusCode};
 use base64::Engine;
+use lullaby_common::{MemberRole, OAuthClient, Organization, OrganizationMember, User};
+use lullaby_core::PasswordService;
 use serde_json::{json, Value};
-use treato_auth_core::PasswordService;
-use treato_common::{MemberRole, OAuthClient, Organization, OrganizationMember, User};
 use uuid::Uuid;
 
 use crate::test_support::{app_for, request_json, test_database_url, test_state};
@@ -102,7 +102,7 @@ async fn no_template_claims_unchanged() {
     let sid = signed_in["sid"].as_str().unwrap().to_string();
     assert!(Uuid::parse_str(&sid).is_ok());
     // The tenant's scopes are the role table's business, not this test's.
-    let scopes = signed_in["treato"]["tenants"][0]["scopes"].clone();
+    let scopes = signed_in["lullaby"]["tenants"][0]["scopes"].clone();
     assert!(scopes.as_array().is_some_and(|s| !s.is_empty()));
     let version = state
         .storage
@@ -119,7 +119,7 @@ async fn no_template_claims_unchanged() {
         "name": null,
         "sid": sid,
         "sub": user.id.to_string(),
-        "treato": {
+        "lullaby": {
             "authz_version": version,
             "global_roles": [crate::test_support::TEST_GLOBAL_ROLE],
             "mfa_enabled": false,
@@ -135,8 +135,8 @@ async fn no_template_claims_unchanged() {
     });
     assert_eq!(signed_in, expected);
     // No template means no `custom` and no `custom_truncated`, and nothing else is new.
-    assert!(signed_in["treato"].get("custom").is_none());
-    assert!(signed_in["treato"].get("custom_truncated").is_none());
+    assert!(signed_in["lullaby"].get("custom").is_none());
+    assert!(signed_in["lullaby"].get("custom_truncated").is_none());
 
     // A refresh mints the same claims for the same session.
     let res = request_json(

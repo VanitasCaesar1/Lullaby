@@ -3,23 +3,23 @@
 //! not be unable to take it away: in the same transaction it deletes the member's custom roles
 //! that hold an administrative scope, and leaves the other custom roles alone.
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` names a database that
-//! starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` names a database that
+//! starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 
 mod support;
 
 use support::test_url;
 
-use treato_common::{MemberRole, Organization, OrganizationMember};
-use treato_storage::org_custom_roles::NewCustomRole;
-use treato_storage::{SeatPut, Storage};
+use lullaby_common::{MemberRole, Organization, OrganizationMember};
+use lullaby_storage::org_custom_roles::NewCustomRole;
+use lullaby_storage::{SeatPut, Storage};
 use uuid::Uuid;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_directory_seat_write_deletes_the_members_administrative_custom_roles_and_keeps_the_rest()
 {
     let Some(url) = test_url() else { return };
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let orgs = storage.organizations();
@@ -136,7 +136,7 @@ async fn a_directory_seat_write_deletes_the_members_administrative_custom_roles_
 #[tokio::test(flavor = "multi_thread")]
 async fn a_directory_seat_write_removes_the_administrative_custom_role_of_a_seat_scim_manages() {
     let Some(url) = test_url() else { return };
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let orgs = storage.organizations();

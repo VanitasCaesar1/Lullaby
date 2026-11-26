@@ -233,7 +233,7 @@ export default function LogStreams() {
             {form.values.kind === 'splunk_hec' && (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label="Index (optional)"><Input aria-label="Index" maxLength={100} value={form.values.index} onChange={(e) => patch({ index: e.target.value })} /></Field>
-                <Field label="Sourcetype (optional)" hint="Default: treato:audit"><Input aria-label="Sourcetype" maxLength={100} value={form.values.sourcetype} onChange={(e) => patch({ sourcetype: e.target.value })} /></Field>
+                <Field label="Sourcetype (optional)" hint="Default: lullaby:audit"><Input aria-label="Sourcetype" maxLength={100} value={form.values.sourcetype} onChange={(e) => patch({ sourcetype: e.target.value })} /></Field>
               </div>
             )}
             <Field label="Only these events (optional)" hint="Key prefixes such as User. or Organization.Sso, separated by commas. Empty sends every event.">

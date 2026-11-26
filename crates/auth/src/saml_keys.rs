@@ -10,7 +10,7 @@
 //! rule are here: a row is used only if its blob is a sealed `v1.` blob that opens under its own
 //! organization and row (`aad_saml_sp_key`) **and** the certificate's public key equals the
 //! unsealed key's public half. Someone who can write the table can change a status but cannot
-//! publish a certificate for a key Treato does not hold, nor plant a plaintext key.
+//! publish a certificate for a key Lullaby does not hold, nor plant a plaintext key.
 //!
 //! **No master key, no key.** Without `SECRETS_MASTER_KEYS` a `SecretBox` would store the private
 //! half as plaintext, so [`SamlKeys::ensure_active`] answers [`SpKeyError::Unavailable`] and
@@ -26,14 +26,14 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
+use lullaby_common::SecretBox;
+use lullaby_storage::saml_sp_keys::{ChangeListener, NewSpKey, SpKeyRow, SpKeyStatus};
+use lullaby_storage::secrets::aad_saml_sp_key;
+use lullaby_storage::Storage;
 use openssl::pkey::{PKey, Private};
 use openssl::rsa::Rsa as OsslRsa;
 use openssl::x509::X509;
 use samael::idp::{CertificateParams, IdentityProvider, KeyType, Rsa};
-use treato_common::SecretBox;
-use treato_storage::saml_sp_keys::{ChangeListener, NewSpKey, SpKeyRow, SpKeyStatus};
-use treato_storage::secrets::aad_saml_sp_key;
-use treato_storage::Storage;
 use uuid::Uuid;
 
 use crate::key_ring::RefreshConfig;
@@ -62,7 +62,7 @@ pub enum SpKeyError {
     #[error("SP key generation failed")]
     Generation,
     #[error(transparent)]
-    Storage(#[from] treato_common::Error),
+    Storage(#[from] lullaby_common::Error),
 }
 
 /// Why a row was not trusted (logged as a counter, never with a value).
@@ -269,10 +269,10 @@ struct Generated {
     certificate_pem: String,
 }
 
-/// RSA-3072 and a self-signed SHA-256 certificate (`CN=Treato ID SAML SP <slug>`). CPU-bound:
+/// RSA-3072 and a self-signed SHA-256 certificate (`CN=Lullaby SAML SP <slug>`). CPU-bound:
 /// run under `spawn_blocking`.
 fn generate(org_slug: &str) -> Result<Generated, SpKeyError> {
-    let common_name: String = format!("Treato ID SAML SP {org_slug}")
+    let common_name: String = format!("Lullaby SAML SP {org_slug}")
         .chars()
         .filter(|c| !c.is_control())
         .take(64)
@@ -882,6 +882,6 @@ mod tests {
             .as_utf8()
             .unwrap()
             .to_string();
-        assert_eq!(cn, "Treato ID SAML SP timing");
+        assert_eq!(cn, "Lullaby SAML SP timing");
     }
 }

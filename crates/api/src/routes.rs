@@ -74,10 +74,10 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
         .post("/phone/otp/request", handlers::request_otp)
         .post("/phone/otp/verify", handlers::verify_otp)
         .post("/login/phone", handlers::login_phone_password)
-        // Unified OTP (v2 — used by treato-mobile)
+        // Unified OTP (v2 — used by example-mobile)
         .post("/otp/send", handlers::otp_send)
         .post("/otp/verify", handlers::otp_verify)
-        // Email OTP (used by treato-admin)
+        // Email OTP (used by example-admin)
         .post("/email/otp/send", handlers::email_otp_send)
         .post("/email/otp/verify", handlers::email_otp_verify)
         // Magic link: passwordless email sign-in (hosted page: /magic/:token)
@@ -217,7 +217,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             crate::ratelimit::public_rate_limit_middleware,
         ));
 
-    // The browser session of the Treato ID web app (docs/designs/console-access.md): the strict
+    // The browser session of the Lullaby web app (docs/designs/console-access.md): the strict
     // rate limit on top of the public one, and the same-origin check inside the handlers.
     let web_session_routes = ClassedRoutes::public()
         .post("/web/session", crate::web_session::create_web_session)
@@ -321,7 +321,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
         ));
 
     // SCIM 2.0 directory sync (`/scim/v2/:directory_id/*`, phase E2a). Class `Scim`: a directory
-    // token (`scim_middleware`) is the only credential, so no Treato session or JWT works here
+    // token (`scim_middleware`) is the only credential, so no Lullaby session or JWT works here
     // and no path is in `PROTECTED_ROUTES`. Outside `public_rate_limit_middleware`, which would put
     // it in the `general` tier: its limits are the failed-attempt limiter and the token and
     // directory budgets. With `SCIM_ENABLED` false every path answers a SCIM `404`.
@@ -1671,7 +1671,7 @@ pub async fn build_app(state: AppState, static_dir: &Path) -> Router {
                 HeaderName::from_static("x-request-id"),
                 HeaderName::from_static("idempotency-key"),
                 HeaderName::from_static("x-installation-id"),
-                HeaderName::from_static("x-treato-step-up"),
+                HeaderName::from_static("x-lullaby-step-up"),
                 HeaderName::from_static("x-device-name"),
                 HeaderName::from_static("x-device-os"),
             ])

@@ -1,8 +1,8 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Treato ID",
-    "description": "The sign-in, token and account API of Treato ID (treato-auth).",
+    "title": "Lullaby",
+    "description": "The sign-in, token and account API of Lullaby (lullaby).",
     "license": {
       "name": "Proprietary"
     },
@@ -61,7 +61,7 @@
           "Two-factor"
         ],
         "summary": "POST /2fa/backup/regenerate - Generate new backup codes (invalidates old ones)",
-        "description": "Needs re-authentication, or a stolen access token could replace the account's backup codes\nand keep a way in: an `mfa_change` step-up proof (`POST /account/step-up`, sent in\n`X-Treato-Step-Up`) or a current authenticator code / unused backup code in the body. A\nproof that is sent is the answer, even beside a code. Without either: `403 step_up_required`\nwith `purpose: mfa_change`; a wrong code is `401`.",
+        "description": "Needs re-authentication, or a stolen access token could replace the account's backup codes\nand keep a way in: an `mfa_change` step-up proof (`POST /account/step-up`, sent in\n`X-Lullaby-Step-Up`) or a current authenticator code / unused backup code in the body. A\nproof that is sent is the answer, even beside a code. Without either: `403 step_up_required`\nwith `purpose: mfa_change`; a wrong code is `401`.",
         "operationId": "backup_regenerate",
         "requestBody": {
           "content": {
@@ -370,7 +370,7 @@
           "Two-factor"
         ],
         "summary": "Delete a passkey",
-        "description": "Needs a `passkey_change` step-up proof (`POST /account/step-up`, sent in `X-Treato-Step-Up`):\na stolen access token alone cannot remove the account's passkeys. Without one: `403\nstep_up_required` with `purpose: passkey_change`.",
+        "description": "Needs a `passkey_change` step-up proof (`POST /account/step-up`, sent in `X-Lullaby-Step-Up`):\na stolen access token alone cannot remove the account's passkeys. Without one: `403\nstep_up_required` with `purpose: passkey_change`.",
         "operationId": "passkey_delete",
         "parameters": [
           {
@@ -390,7 +390,7 @@
             "$ref": "#/components/responses/EmptyRefusal"
           },
           "403": {
-            "description": "No `passkey_change` step-up proof in `X-Treato-Step-Up` (`error: step_up_required`, `purpose: passkey_change`)",
+            "description": "No `passkey_change` step-up proof in `X-Lullaby-Step-Up` (`error: step_up_required`, `purpose: passkey_change`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -423,7 +423,7 @@
           "Two-factor"
         ],
         "summary": "DELETE /2fa/totp - Disable TOTP",
-        "description": "Needs a current TOTP code or an unused backup code in the body, or an `mfa_change` step-up\nproof (`X-Treato-Step-Up`, no body or `{}`). Without either: `403 step_up_required` with\n`purpose: mfa_change`; a wrong code is `401`.",
+        "description": "Needs a current TOTP code or an unused backup code in the body, or an `mfa_change` step-up\nproof (`X-Lullaby-Step-Up`, no body or `{}`). Without either: `403 step_up_required` with\n`purpose: mfa_change`; a wrong code is `401`.",
         "operationId": "totp_disable",
         "requestBody": {
           "content": {
@@ -3012,7 +3012,7 @@
           "Sign in"
         ],
         "summary": "Authenticate a user against the configured LDAP directory.",
-        "description": "Flow:\n1. Bind to LDAP with service account, search for user, bind with user creds\n2. If user doesn't exist in treato-auth yet, auto-provision from LDAP attributes\n3. Issue normal treato-auth tokens (access + refresh)\n\nThis is used by treato-admin for internal staff login.",
+        "description": "Flow:\n1. Bind to LDAP with service account, search for user, bind with user creds\n2. If user doesn't exist in lullaby yet, auto-provision from LDAP attributes\n3. Issue normal lullaby tokens (access + refresh)\n\nThis is used by example-admin for internal staff login.",
         "operationId": "login_ldap",
         "requestBody": {
           "content": {
@@ -4514,7 +4514,7 @@
           "Account"
         ],
         "summary": "Set the first password of a passwordless account (requires auth).\nPOST /phone/password",
-        "description": "An account that already has a password is refused (`409`): replacing it needs the current\none and goes through `PUT /password`. Setting the first one needs a phone OTP from\n`POST /account/reauth/otp` or a `password_change` step-up proof (`X-Treato-Step-Up`), so a\nstolen bearer token alone cannot add a password login. On\nsuccess every other session of the account is revoked, the change is audited and the\naccount's deliverable address is told.",
+        "description": "An account that already has a password is refused (`409`): replacing it needs the current\none and goes through `PUT /password`. Setting the first one needs a phone OTP from\n`POST /account/reauth/otp` or a `password_change` step-up proof (`X-Lullaby-Step-Up`), so a\nstolen bearer token alone cannot add a password login. On\nsuccess every other session of the account is revoked, the change is audited and the\naccount's deliverable address is told.",
         "operationId": "set_phone_password",
         "requestBody": {
           "content": {
@@ -4541,7 +4541,7 @@
             "$ref": "#/components/responses/EmptyRefusal"
           },
           "403": {
-            "description": "An `X-Treato-Step-Up` proof was sent but cannot be spent: wrong, stale, spent or for another purpose (`error: step_up_required`, `purpose: password_change`)",
+            "description": "An `X-Lullaby-Step-Up` proof was sent but cannot be spent: wrong, stale, spent or for another purpose (`error: step_up_required`, `purpose: password_change`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -5611,7 +5611,7 @@
         "tags": [
           "Social sign-in"
         ],
-        "summary": "Verify a Google/Apple ID token from a native SDK and issue Treato tokens.",
+        "summary": "Verify a Google/Apple ID token from a native SDK and issue Lullaby tokens.",
         "description": "# Errors\n- `400` unsupported provider / provider returned no email for a new account\n- `401` ID token verification failed\n- `429` account-creation rate limit exceeded\n- `400` `social_provider_not_configured`: the provider has no client id on this server",
         "operationId": "social_token",
         "requestBody": {
@@ -6458,7 +6458,7 @@
       },
       "BackupRegenerateRequest": {
         "type": "object",
-        "description": "Body of `POST /2fa/backup/regenerate`: the current authenticator code or an unused backup\ncode, unless the request carries an `mfa_change` step-up proof (`X-Treato-Step-Up`). The body\nmay be left out when a proof is sent.",
+        "description": "Body of `POST /2fa/backup/regenerate`: the current authenticator code or an unused backup\ncode, unless the request carries an `mfa_change` step-up proof (`X-Lullaby-Step-Up`). The body\nmay be left out when a proof is sent.",
         "properties": {
           "code": {
             "type": [
@@ -7743,6 +7743,73 @@
           }
         }
       },
+      "LullabyActiveOrg": {
+        "type": "object",
+        "description": "Active organization context embedded in JWT",
+        "required": [
+          "id",
+          "org_type",
+          "role",
+          "permissions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "org_type": {
+            "type": "string",
+            "description": "The organization's kind: \"organization\", \"department\" or \"team\""
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Resolved permissions for this org context"
+          },
+          "role": {
+            "type": "string",
+            "description": "User's primary role within this org: \"owner\", \"admin\", \"member\" or another template role"
+          }
+        }
+      },
+      "LullabyTenant": {
+        "type": "object",
+        "description": "One active organization membership of the user, listed under `lullaby.tenants`.\n\nInformational for clients and gateways (what the user can switch to and roughly what they\nmay do there); organization endpoints still read scopes from the database per request.",
+        "required": [
+          "id",
+          "kind",
+          "slug",
+          "roles"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Organization id"
+          },
+          "kind": {
+            "type": "string",
+            "description": "Organization kind: \"organization\", \"department\" or \"team\""
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The user's organization role names here"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Scope names the user holds here, own and inherited from ancestor organizations.\nOmitted when the token would otherwise get too large (see `tenants_truncated`)."
+          },
+          "slug": {
+            "type": "string"
+          }
+        }
+      },
       "MessageResponse": {
         "type": "object",
         "description": "`{\"message\": \"...\", \"warnings\": [...]}` after a password change.",
@@ -8465,7 +8532,7 @@
                 "type": "null"
               },
               {
-                "$ref": "#/components/schemas/TreatoActiveOrg",
+                "$ref": "#/components/schemas/LullabyActiveOrg",
                 "description": "The organization the session switched to (`POST /switch-org`), if still a member of.\nBrowser-session requests only."
               }
             ]
@@ -8556,9 +8623,9 @@
               "null"
             ],
             "items": {
-              "$ref": "#/components/schemas/TreatoTenant"
+              "$ref": "#/components/schemas/LullabyTenant"
             },
-            "description": "Active organization memberships (at most 20), the objects of the access token's\n`treato.tenants`. Only on a browser-session request, which has no token to read them\nfrom; absent otherwise and when the user has none."
+            "description": "Active organization memberships (at most 20), the objects of the access token's\n`lullaby.tenants`. Only on a browser-session request, which has no token to read them\nfrom; absent otherwise and when the user has none."
           },
           "tenants_truncated": {
             "type": "boolean",
@@ -10124,7 +10191,7 @@
       },
       "TotpDisableRequest": {
         "type": "object",
-        "description": "Body of `DELETE /2fa/totp`: the current authenticator code or an unused backup code, unless\nthe request carries an `mfa_change` step-up proof (`X-Treato-Step-Up`), then no body at all.",
+        "description": "Body of `DELETE /2fa/totp`: the current authenticator code or an unused backup code, unless\nthe request carries an `mfa_change` step-up proof (`X-Lullaby-Step-Up`), then no body at all.",
         "properties": {
           "code": {
             "type": [
@@ -10213,73 +10280,6 @@
         ],
         "properties": {
           "code": {
-            "type": "string"
-          }
-        }
-      },
-      "TreatoActiveOrg": {
-        "type": "object",
-        "description": "Active organization context embedded in JWT",
-        "required": [
-          "id",
-          "org_type",
-          "role",
-          "permissions"
-        ],
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "org_type": {
-            "type": "string",
-            "description": "The organization's kind: \"organization\", \"department\" or \"team\""
-          },
-          "permissions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Resolved permissions for this org context"
-          },
-          "role": {
-            "type": "string",
-            "description": "User's primary role within this org: \"owner\", \"admin\", \"member\" or another template role"
-          }
-        }
-      },
-      "TreatoTenant": {
-        "type": "object",
-        "description": "One active organization membership of the user, listed under `treato.tenants`.\n\nInformational for clients and gateways (what the user can switch to and roughly what they\nmay do there); organization endpoints still read scopes from the database per request.",
-        "required": [
-          "id",
-          "kind",
-          "slug",
-          "roles"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Organization id"
-          },
-          "kind": {
-            "type": "string",
-            "description": "Organization kind: \"organization\", \"department\" or \"team\""
-          },
-          "roles": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "The user's organization role names here"
-          },
-          "scopes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Scope names the user holds here, own and inherited from ancestor organizations.\nOmitted when the token would otherwise get too large (see `tenants_truncated`)."
-          },
-          "slug": {
             "type": "string"
           }
         }

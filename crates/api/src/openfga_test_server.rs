@@ -4,7 +4,7 @@
 //! creates a store and writes the documented neutral model, so every tuple the mirror writes is
 //! validated by the server against that model, and every check is evaluated by it.
 //!
-//! The binary is `TREATO_TEST_OPENFGA_BIN`, else `openfga` on `PATH` (a release from
+//! The binary is `LULLABY_TEST_OPENFGA_BIN`, else `openfga` on `PATH` (a release from
 //! github.com/openfga/openfga; tested with v1.22.0). Without one, `test_openfga` returns
 //! `None` and the test returns, skipped, as the database tests do without a database.
 //!
@@ -68,7 +68,7 @@ fn free_port() -> Option<u16> {
 
 /// A server with `MODEL`, or `None` when no OpenFGA binary is available.
 pub async fn test_openfga() -> Option<TestFga> {
-    let bin = std::env::var("TREATO_TEST_OPENFGA_BIN")
+    let bin = std::env::var("LULLABY_TEST_OPENFGA_BIN")
         .ok()
         .filter(|b| !b.is_empty())
         .unwrap_or_else(|| "openfga".to_string());

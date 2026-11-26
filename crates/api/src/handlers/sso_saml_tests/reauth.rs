@@ -182,9 +182,7 @@ async fn a_fresh_authn_instant_leaves_a_claim_and_an_old_or_missing_one_does_not
         .storage
         .step_up_proofs()
         .consume_step_up_proof_spent(
-            &treato_auth_core::JwtService::hash_refresh_token(
-                res.json()["proof"].as_str().unwrap(),
-            ),
+            &lullaby_core::JwtService::hash_refresh_token(res.json()["proof"].as_str().unwrap()),
             user.id,
             sessions.bearer_session,
             "emergency_access",

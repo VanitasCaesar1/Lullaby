@@ -2,13 +2,13 @@
 //! (preferred) or phone, never to a "Google/Apple" dead end.
 //!
 //! DB-backed and Redis-backed: each test returns at once (and says so) without
-//! `TREATO_TEST_DATABASE_URL` or a Redis (`TREATO_TEST_REDIS_URL` or `redis-server`). Mail goes to
+//! `LULLABY_TEST_DATABASE_URL` or a Redis (`LULLABY_TEST_REDIS_URL` or `redis-server`). Mail goes to
 //! a local stand-in for the Resend API (`reauth::test_helpers::MailStub`).
 
 use axum::http::{Method, StatusCode};
+use lullaby_common::User;
+use lullaby_core::EmailOtpPurpose;
 use serde_json::json;
-use treato_auth_core::EmailOtpPurpose;
-use treato_common::User;
 use uuid::Uuid;
 
 use super::reauth::test_helpers::{mail_state, MailStub};
@@ -50,11 +50,11 @@ fn new_address() -> String {
 async fn a_passwordless_account_without_a_phone_changes_its_email_with_a_code_to_its_current_email()
 {
     if test_database_url().is_none() {
-        eprintln!("skipped: no TREATO_TEST_DATABASE_URL");
+        eprintln!("skipped: no LULLABY_TEST_DATABASE_URL");
         return;
     }
     let Some(redis) = test_redis().await else {
-        eprintln!("skipped: no Redis (TREATO_TEST_REDIS_URL or redis-server)");
+        eprintln!("skipped: no Redis (LULLABY_TEST_REDIS_URL or redis-server)");
         return;
     };
     let stub = MailStub::start().await;
@@ -121,11 +121,11 @@ async fn a_passwordless_account_without_a_phone_changes_its_email_with_a_code_to
 #[tokio::test(flavor = "multi_thread")]
 async fn a_sign_in_code_or_another_accounts_code_cannot_be_replayed_to_change_an_email() {
     if test_database_url().is_none() {
-        eprintln!("skipped: no TREATO_TEST_DATABASE_URL");
+        eprintln!("skipped: no LULLABY_TEST_DATABASE_URL");
         return;
     }
     let Some(redis) = test_redis().await else {
-        eprintln!("skipped: no Redis (TREATO_TEST_REDIS_URL or redis-server)");
+        eprintln!("skipped: no Redis (LULLABY_TEST_REDIS_URL or redis-server)");
         return;
     };
     let stub = MailStub::start().await;
@@ -173,11 +173,11 @@ async fn a_sign_in_code_or_another_accounts_code_cannot_be_replayed_to_change_an
 #[tokio::test(flavor = "multi_thread")]
 async fn an_account_with_both_a_verified_email_and_phone_gets_the_code_by_email() {
     if test_database_url().is_none() {
-        eprintln!("skipped: no TREATO_TEST_DATABASE_URL");
+        eprintln!("skipped: no LULLABY_TEST_DATABASE_URL");
         return;
     }
     let Some(redis) = test_redis().await else {
-        eprintln!("skipped: no Redis (TREATO_TEST_REDIS_URL or redis-server)");
+        eprintln!("skipped: no Redis (LULLABY_TEST_REDIS_URL or redis-server)");
         return;
     };
     let stub = MailStub::start().await;
@@ -198,11 +198,11 @@ async fn an_account_with_both_a_verified_email_and_phone_gets_the_code_by_email(
 #[tokio::test(flavor = "multi_thread")]
 async fn an_account_with_nothing_to_prove_with_is_told_what_to_do_without_naming_google_or_apple() {
     if test_database_url().is_none() {
-        eprintln!("skipped: no TREATO_TEST_DATABASE_URL");
+        eprintln!("skipped: no LULLABY_TEST_DATABASE_URL");
         return;
     }
     let Some(redis) = test_redis().await else {
-        eprintln!("skipped: no Redis (TREATO_TEST_REDIS_URL or redis-server)");
+        eprintln!("skipped: no Redis (LULLABY_TEST_REDIS_URL or redis-server)");
         return;
     };
     let stub = MailStub::start().await;

@@ -3,7 +3,7 @@
 //! the URL checks, the cap and the budget, another organization's ids, a platform administrator's
 //! narrow power, the one-time secret and the audit trail.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`. The step-up guard is
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`. The step-up guard is
 //! on in every state these tests build.
 
 use axum::{
@@ -11,10 +11,10 @@ use axum::{
     http::{header, Method, Request, StatusCode},
     Router,
 };
+use lullaby_common::audit::StoredAuditEvent;
+use lullaby_common::{MemberRole, Organization, OrganizationMember, User, UserRole, UserStatus};
+use lullaby_storage::audit::AuditEventFilter;
 use serde_json::{json, Value};
-use treato_common::audit::StoredAuditEvent;
-use treato_common::{MemberRole, Organization, OrganizationMember, User, UserRole, UserStatus};
-use treato_storage::audit::AuditEventFilter;
 use uuid::Uuid;
 
 use crate::handlers::console_guard::STEP_UP_HEADER;
@@ -1153,10 +1153,10 @@ async fn a_parents_hook_hears_the_childs_events_but_its_admin_cannot_manage_the_
     assert_eq!(res.status, StatusCode::CREATED, "{}", res.text());
     let parent_hook: Uuid = res.json()["id"].as_str().unwrap().parse().unwrap();
     // Its child's event reaches it, with the child's id.
-    let event = treato_common::audit::AuditEvent::new(
-        treato_common::audit::key::ORGANIZATION_MEMBERSHIP_UPDATED,
+    let event = lullaby_common::audit::AuditEvent::new(
+        lullaby_common::audit::key::ORGANIZATION_MEMBERSHIP_UPDATED,
     )
-    .actor(treato_common::audit::AuditActor::user(f.owner.user.id))
+    .actor(lullaby_common::audit::AuditActor::user(f.owner.user.id))
     .org(f.org);
     f.state.storage.audit().record_event(&event).await.unwrap();
     let page = f

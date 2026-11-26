@@ -1,4 +1,4 @@
-// A fake Treato ID behind a `fetch`, for the web adapter tests. The typed client sends a `Request`;
+// A fake Lullaby behind a `fetch`, for the web adapter tests. The typed client sends a `Request`;
 // `readCall` turns it into a plain record so a test says what the server received.
 
 export interface Call {

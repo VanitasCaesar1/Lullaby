@@ -2,28 +2,28 @@
 //! scope list of every owner's and admin's token, and those lists count against the 3,500-byte
 //! claims budget. These tests build real claims for owners and admins and measure.
 //!
-//! DB-backed: return at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: return at once without `LULLABY_TEST_DATABASE_URL`.
 
-use treato_common::{MemberRole, Organization, OrganizationMember, User};
+use lullaby_common::{MemberRole, Organization, OrganizationMember, User};
 use uuid::Uuid;
 
 use crate::handlers::claims::{
-    build_treato_claims_for_session, ClaimsRequest, MAX_ENCODED_CLAIMS_BYTES, MAX_TENANTS,
+    build_lullaby_claims_for_session, ClaimsRequest, MAX_ENCODED_CLAIMS_BYTES, MAX_TENANTS,
 };
 use crate::sso_binding::SessionBinding;
 use crate::test_support::{test_database_url, test_state};
 use crate::AppState;
 
 const SCOPE: &str = "org:credentials:write";
-/// Encoded bytes the claims outside `treato` use (the builder's own reserve).
+/// Encoded bytes the claims outside `lullaby` use (the builder's own reserve).
 const RESERVE: usize = 600;
 
-fn encoded_len(claims: &treato_auth_core::TreatoClaims) -> usize {
+fn encoded_len(claims: &lullaby_core::LullabyClaims) -> usize {
     (serde_json::to_vec(claims).unwrap().len() * 4).div_ceil(3)
 }
 
 /// The same claims as if the migration had never added the scope.
-fn without_scope(claims: &treato_auth_core::TreatoClaims) -> treato_auth_core::TreatoClaims {
+fn without_scope(claims: &lullaby_core::LullabyClaims) -> lullaby_core::LullabyClaims {
     let mut old = claims.clone();
     if let Some(active) = old.active_org.as_mut() {
         active.permissions.retain(|p| p != SCOPE);
@@ -82,7 +82,7 @@ async fn owner_token_with_new_scope_still_fits_claims_budget() {
     // room to spare.
     for role in [MemberRole::Owner, MemberRole::Admin] {
         let (user, orgs) = user_with_seats(&state, role, 3).await;
-        let claims = build_treato_claims_for_session(
+        let claims = build_lullaby_claims_for_session(
             &state,
             &ClaimsRequest::new(user.id, &binding).org(Some(orgs[0]), None),
         )
@@ -113,7 +113,7 @@ async fn owner_token_with_new_scope_still_fits_claims_budget() {
     // each count and require that the budget holds and the active organization stays.
     for seats in [4, 5, 6, 7, MAX_TENANTS] {
         let (user, orgs) = user_with_seats(&state, MemberRole::Owner, seats).await;
-        let claims = build_treato_claims_for_session(
+        let claims = build_lullaby_claims_for_session(
             &state,
             &ClaimsRequest::new(user.id, &binding).org(Some(orgs[0]), None),
         )

@@ -25,8 +25,8 @@
 
 use std::time::Duration;
 
-use treato_auth_core::BreachResult;
-use treato_common::{BreachCheckMode, User};
+use lullaby_common::{BreachCheckMode, User};
+use lullaby_core::BreachResult;
 use uuid::Uuid;
 
 use crate::AppState;

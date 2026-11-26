@@ -3,14 +3,14 @@
 //! and a bound cookie session; SSO sign-in does not set `sessions.sso_org_id` until phase A8,
 //! so the sessions are bound by hand.
 //!
-//! DB-backed: every test returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: every test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::http::{Method, StatusCode};
-use serde_json::{json, Value};
-use treato_common::{
+use lullaby_common::{
     InviteeKind, MemberRole, Organization, OrganizationMember, Session, User, UserRole, UserStatus,
 };
-use treato_storage::organizations::NewInvitation;
+use lullaby_storage::organizations::NewInvitation;
+use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::handlers::sso_binding_tests::{env, org_with};
@@ -371,7 +371,7 @@ impl People {
             .await
             .unwrap();
         match created {
-            treato_storage::organizations::InvitationCreate::Created(c) => c.invitation.id,
+            lullaby_storage::organizations::InvitationCreate::Created(c) => c.invitation.id,
             other => panic!("expected a created invitation, got {}", debug_kind(&other)),
         }
     }
@@ -389,10 +389,10 @@ impl People {
     }
 }
 
-fn debug_kind(c: &treato_storage::organizations::InvitationCreate) -> &'static str {
+fn debug_kind(c: &lullaby_storage::organizations::InvitationCreate) -> &'static str {
     match c {
-        treato_storage::organizations::InvitationCreate::Created(_) => "created",
-        treato_storage::organizations::InvitationCreate::AlreadyPending => "already pending",
+        lullaby_storage::organizations::InvitationCreate::Created(_) => "created",
+        lullaby_storage::organizations::InvitationCreate::AlreadyPending => "already pending",
     }
 }
 
@@ -782,7 +782,7 @@ async fn every_org_guard_refuses_another_org_to_a_bound_session() {
 /// authority but is not in `PRIVILEGED_SCOPES`, and stays as it is.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_bound_session_cannot_be_granted_a_custom_role_with_privileged_scopes() {
-    use treato_storage::org_custom_roles::NewCustomRole;
+    use lullaby_storage::org_custom_roles::NewCustomRole;
 
     if test_database_url().is_none() {
         return;

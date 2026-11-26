@@ -3,15 +3,15 @@
 //! `admin_staff`, and an account could hold any address unverified. The refresh grant at `/token`
 //! is the path every app takes.
 //!
-//! Needs `TREATO_TEST_DATABASE_URL`; skipped otherwise.
+//! Needs `LULLABY_TEST_DATABASE_URL`; skipped otherwise.
 
 use axum::{
     body::Body,
     http::{header, Method, Request, StatusCode},
 };
 use chrono::{Duration, Utc};
-use treato_auth_core::JwtService;
-use treato_common::{OAuthClient, Session, User};
+use lullaby_common::{OAuthClient, Session, User};
+use lullaby_core::JwtService;
 
 use crate::test_support::{app_for, send, test_database_url, test_state};
 

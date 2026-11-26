@@ -1,18 +1,18 @@
 //! DB-backed tests for `ClientStore::apply_declared`, the boot-time registration of the clients
 //! declared in configuration (`[[clients]]`).
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name starts with
-//! `treato_test_`; otherwise each DB test is a no-op. Every test uses its own client id.
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
+//! `lullaby_test_`; otherwise each DB test is a no-op. Every test uses its own client id.
 
 mod support;
 
+use lullaby_common::{ClientType, OAuthClient};
+use lullaby_storage::{DeclaredOutcome, Storage};
 use support::test_url;
-use treato_common::{ClientType, OAuthClient};
-use treato_storage::{DeclaredOutcome, Storage};
 use uuid::Uuid;
 
 async fn connect(url: &str) -> Storage {
-    Storage::connect(url, &treato_common::config::DatabaseConfig::default())
+    Storage::connect(url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap()
 }

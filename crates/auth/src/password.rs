@@ -4,8 +4,8 @@ use argon2::{
     password_hash::{rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
     Algorithm, Argon2, Params, Version,
 };
+use lullaby_common::{Error, Result};
 use tokio::sync::Semaphore;
-use treato_common::{Error, Result};
 
 /// Longest password (in bytes) we will hash or verify. Bounds the work an
 /// unauthenticated caller can make one request cost.

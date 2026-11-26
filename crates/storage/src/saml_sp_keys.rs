@@ -1,7 +1,7 @@
 //! SAML service-provider keys in the database (enterprise SSO phase C, C1; migration 088).
 //!
 //! The store holds and returns the sealed private half as the string it was given: it never
-//! opens it. `crates/storage` cannot depend on `treato-auth-core`, where the key is parsed, so
+//! opens it. `crates/storage` cannot depend on `lullaby-core`, where the key is parsed, so
 //! sealing and unsealing (with the trust rules: sealed, authenticated under the row's own
 //! organization and id, certificate equal to the key's) live there (`saml_keys`). It refuses to
 //! insert anything that is not a sealed `v1.` blob, so a master-key-less server can never write a
@@ -14,9 +14,9 @@
 //! notifies nothing.
 
 use chrono::{DateTime, Utc};
+use lullaby_common::{Error, Result, SecretBox};
 use sqlx::{PgConnection, PgPool};
 use std::time::Duration;
-use treato_common::{Error, Result, SecretBox};
 use uuid::Uuid;
 
 /// The channel every change notifies on.

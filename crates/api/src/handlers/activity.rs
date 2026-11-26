@@ -10,8 +10,8 @@ use axum::{
     Extension, Json,
 };
 use chrono::{DateTime, Utc};
+use lullaby_storage::parse_user_agent;
 use serde::{Deserialize, Serialize};
-use treato_storage::parse_user_agent;
 use uuid::Uuid;
 
 use crate::error::ApiError;
@@ -199,9 +199,9 @@ pub async fn get_account_activity(
 }
 
 fn describe_audit_action(
-    action: &treato_common::AuditAction,
+    action: &lullaby_common::AuditAction,
 ) -> (&'static str, &'static str, &'static str) {
-    use treato_common::AuditAction;
+    use lullaby_common::AuditAction;
     match action {
         AuditAction::Login => ("Signed in", "🔓", "info"),
         AuditAction::Logout => ("Signed out", "🔒", "info"),
@@ -285,8 +285,8 @@ mod tests {
     use std::sync::Arc;
 
     use axum::{http::Method, http::StatusCode, routing::get, Extension, Router};
-    use treato_common::config::DatabaseConfig;
-    use treato_storage::Storage;
+    use lullaby_common::config::DatabaseConfig;
+    use lullaby_storage::Storage;
     use uuid::Uuid;
 
     use super::get_account_activity;
@@ -294,7 +294,7 @@ mod tests {
 
     /// Mounts the handler directly (the auth middleware would itself fail on the
     /// unreachable database before the handler runs) and points storage at a
-    /// closed port, so this runs the same with or without TREATO_TEST_DATABASE_URL.
+    /// closed port, so this runs the same with or without LULLABY_TEST_DATABASE_URL.
     #[tokio::test]
     async fn storage_failure_is_a_redacted_500() {
         let mut state = test_state().await;
@@ -305,7 +305,7 @@ mod tests {
         };
         state.storage = Arc::new(
             Storage::connect_lazy(
-                "postgres://treato:s3cret@127.0.0.1:1/treato_test_none",
+                "postgres://lullaby:s3cret@127.0.0.1:1/lullaby_test_none",
                 &lazy,
             )
             .expect("lazy storage"),
@@ -328,7 +328,7 @@ mod tests {
             "connect",
             "127.0.0.1",
             "s3cret",
-            "treato_test",
+            "lullaby_test",
         ] {
             assert!(!text.contains(leak), "body leaked {leak:?}: {text}");
         }
@@ -337,11 +337,11 @@ mod tests {
 
 #[cfg(test)]
 mod paging_tests {
-    //! Paging is DB-backed (skipped without `TREATO_TEST_DATABASE_URL`).
+    //! Paging is DB-backed (skipped without `LULLABY_TEST_DATABASE_URL`).
 
     use axum::http::{Method, StatusCode};
     use chrono::Duration;
-    use treato_common::{AuditAction, AuditLog, LoginAttempt, UserRole, UserStatus};
+    use lullaby_common::{AuditAction, AuditLog, LoginAttempt, UserRole, UserStatus};
 
     use super::*;
     use crate::middleware::suspension_tests::{call, make_user, session_token};

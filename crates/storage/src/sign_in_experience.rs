@@ -17,9 +17,9 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use lullaby_common::{Error, Result, SignInExperience};
 use sqlx::PgPool;
 use tokio::sync::RwLock;
-use treato_common::{Error, Result, SignInExperience};
 use uuid::Uuid;
 
 /// How long a cached row is served before it is read again.

@@ -1,5 +1,5 @@
 ---
-description: Treato Auth repo, Rust and testing rules. Always apply.
+description: Lullaby repo, Rust and testing rules. Always apply.
 globs:
 alwaysApply: true
 ---

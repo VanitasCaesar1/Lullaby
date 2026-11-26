@@ -14,8 +14,8 @@ export interface SealerOptions {
   /** The app's secret, at least 32 characters. Rotating it signs everyone out. */
   secret: string;
   /**
-   * Keeps one app's cookies unreadable by another that shares the secret. Default `treato-web-session`.
-   * The clinic app sealed with `treato-clinic-session`; pass that to keep desks signed in on adoption.
+   * Keeps one app's cookies unreadable by another that shares the secret. Default `lullaby-web-session`.
+   * The clinic app sealed with `example-portal-session`; pass that to keep desks signed in on adoption.
    */
   salt?: string;
 }
@@ -35,12 +35,12 @@ export interface Sealer {
 const ITERATIONS = 100_000;
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
-/** The first byte of every value sealed now. Legacy (treato-clinic) values start with their random IV instead. */
+/** The first byte of every value sealed now. Legacy (example-portal) values start with their random IV instead. */
 const FORMAT_VERSION = 1;
 /** The purpose of the session cookie itself. */
 const SESSION_PURPOSE = 'session';
 
-const aad = (purpose: string): Uint8Array<ArrayBuffer> => new TextEncoder().encode(`treato-seal:v${FORMAT_VERSION}:${purpose}`);
+const aad = (purpose: string): Uint8Array<ArrayBuffer> => new TextEncoder().encode(`lullaby-seal:v${FORMAT_VERSION}:${purpose}`);
 
 /**
  * Seals a JSON payload with AES-256-GCM under a key derived from the app's secret (PBKDF2, SHA-256,
@@ -48,7 +48,7 @@ const aad = (purpose: string): Uint8Array<ArrayBuffer> => new TextEncoder().enco
  * as additional authenticated data. The key is derived once per sealer, not per request.
  *
  * Migration: the session sealer (the one `createSealer` returns, purpose `session`) still opens the unversioned
- * `base64url(iv || ciphertext || tag)` format treato-clinic's session cookie was sealed in, so adopting the package does
+ * `base64url(iv || ciphertext || tag)` format example-portal's session cookie was sealed in, so adopting the package does
  * not sign desks out; it never writes it. A value whose first byte is the version is tried as versioned first and as
  * legacy second (a legacy IV can begin with any byte). Sealers made with `for(purpose)` open versioned values only.
  */
@@ -56,7 +56,7 @@ export function createSealer(options: SealerOptions): Sealer {
   if (typeof options.secret !== 'string' || options.secret.length < MIN_SECRET_LENGTH) {
     throw new Error(`The session secret must be at least ${MIN_SECRET_LENGTH} characters.`);
   }
-  const salt = new TextEncoder().encode(options.salt ?? 'treato-web-session');
+  const salt = new TextEncoder().encode(options.salt ?? 'lullaby-web-session');
   let key: Promise<CryptoKey> | undefined;
   const getKey = (): Promise<CryptoKey> => {
     key ??= crypto.subtle

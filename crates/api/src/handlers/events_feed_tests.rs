@@ -2,7 +2,7 @@
 //! machine client (platform-wide) and `GET /developer/v1/events` for an organization's
 //! credential, both on `AuditStore::events_after`.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`. Every test reads with
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`. Every test reads with
 //! `range_start` a minute back and the organization it made, so rows of other tests do not matter.
 
 use std::sync::Arc;
@@ -13,13 +13,13 @@ use axum::{
     Router,
 };
 use chrono::{Duration, Utc};
+use lullaby_common::audit::key;
+use lullaby_common::audit::{AuditActor, AuditActorType, AuditEvent, AuditTarget};
+use lullaby_common::webhook::HookEvent;
+use lullaby_common::{Organization, UserRole, UserStatus};
+use lullaby_core::api_key::{self, SecretKind};
+use lullaby_storage::org_api_keys::NewOrgApiKey;
 use serde_json::json;
-use treato_auth_core::api_key::{self, SecretKind};
-use treato_common::audit::key;
-use treato_common::audit::{AuditActor, AuditActorType, AuditEvent, AuditTarget};
-use treato_common::webhook::HookEvent;
-use treato_common::{Organization, UserRole, UserStatus};
-use treato_storage::org_api_keys::NewOrgApiKey;
 use uuid::Uuid;
 
 use crate::middleware::suspension_tests::make_user;

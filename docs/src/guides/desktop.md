@@ -1,6 +1,6 @@
 # Desktop App Integration
 
-Integrate Treato IDentication into desktop applications (Electron, Tauri, native).
+Integrate Lullabyentication into desktop applications (Electron, Tauri, native).
 
 ## Overview
 
@@ -42,7 +42,7 @@ async function login() {
   
   // Open in system browser
   shell.openExternal(
-    `https://auth.treatoapp.com/authorize?${params}`
+    `https://auth.example.com/authorize?${params}`
   );
 }
 
@@ -75,7 +75,7 @@ function startCallbackServer(verifier) {
 }
 
 async function exchangeCode(code, verifier) {
-  const response = await fetch('https://auth.treatoapp.com/token', {
+  const response = await fetch('https://auth.example.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -104,7 +104,7 @@ async fn login(app: tauri::AppHandle) -> Result<(), String> {
     app.state::<AuthState>().set_verifier(pkce_verifier);
     
     let auth_url = format!(
-        "https://auth.treatoapp.com/authorize?\
+        "https://auth.example.com/authorize?\
          response_type=code&\
          client_id=your-tauri-app&\
          redirect_uri=yourapp://callback&\

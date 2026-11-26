@@ -252,7 +252,7 @@ describe('a token refusal refreshes once and replays; anything else is an answer
 });
 
 describe('headers', () => {
-  test('X-Treato-Client and the app\'s device headers go on every request; clientHeader: false drops the first only', async () => {
+  test('X-Lullaby-Client and the app\'s device headers go on every request; clientHeader: false drops the first only', async () => {
     const { server, auth } = setup({ 'GET /profile': () => json(200, { id: 'u1' }) }, { extra: { headers: async () => ({ 'X-Device-ID': 'dev-1' }) } });
     await getProfile({ client: auth.client, throwOnError: true });
     const call = server.to('GET /profile')[0];
@@ -286,10 +286,10 @@ describe('sign-out', () => {
   });
 
   test('the public-client endpoint adds client_id', async () => {
-    const { server, auth } = setup({ 'POST /oauth/revoke': { status: 200, body: {} } }, { extra: { revokeEndpoint: 'oauth', clientId: 'treato-health' } });
+    const { server, auth } = setup({ 'POST /oauth/revoke': { status: 200, body: {} } }, { extra: { revokeEndpoint: 'oauth', clientId: 'example-health' } });
     await auth.signOut();
     const form = server.to('POST /oauth/revoke')[0]?.form;
-    expect(form?.get('client_id')).toBe('treato-health');
+    expect(form?.get('client_id')).toBe('example-health');
     expect(form?.get('token_type_hint')).toBe('refresh_token');
   });
 
@@ -354,7 +354,7 @@ describe('acceptTokens', () => {
   });
 });
 
-describe('what ends a session: only the refusals Treato ID sends', () => {
+describe('what ends a session: only the refusals Lullaby sends', () => {
   test.each([
     ['invalid_grant, bare (the /oauth/token refusal)', 400, { error: 'invalid_grant' }],
     ['invalid_grant, bare, as a 401', 401, { error: 'invalid_grant' }],
@@ -389,7 +389,7 @@ describe('what ends a session: only the refusals Treato ID sends', () => {
   });
 });
 
-describe("treato-health's refresh: /oauth/token with an Idempotency-Key (refreshEndpoint: 'oauth')", () => {
+describe("example-health's refresh: /oauth/token with an Idempotency-Key (refreshEndpoint: 'oauth')", () => {
   const healthSetup = (overrides: { handler?: (h: ReturnType<typeof fakeHealthServer>) => Parameters<typeof fakeServer>[0][string]; now?: () => number } = {}) => {
     const health = fakeHealthServer(overrides.now ? { now: overrides.now } : {});
     const refreshToken = health.seed();
@@ -398,7 +398,7 @@ describe("treato-health's refresh: /oauth/token with an Idempotency-Key (refresh
     const mkAuth = (data = secure) =>
       createNativeAuth({
         baseUrl: BASE,
-        clientId: 'treato-health',
+        clientId: 'example-health',
         refreshEndpoint: 'oauth',
         revokeEndpoint: 'oauth',
         store: createSecureTokenStore({ secureStore: data, persistAccessToken: false }),
@@ -418,7 +418,7 @@ describe("treato-health's refresh: /oauth/token with an Idempotency-Key (refresh
     const tokens = await auth.refresh();
     expect(server.count('POST /refresh')).toBe(0);
     const call = server.to('POST /oauth/token')[0];
-    expect(Object.fromEntries(call?.form ?? [])).toEqual({ grant_type: 'refresh_token', client_id: 'treato-health', refresh_token: 'health-r0' });
+    expect(Object.fromEntries(call?.form ?? [])).toEqual({ grant_type: 'refresh_token', client_id: 'example-health', refresh_token: 'health-r0' });
     expect(call?.headers.get('content-type')).toContain('application/x-www-form-urlencoded');
     expect(call?.headers.get('idempotency-key')?.length).toBeGreaterThanOrEqual(22);
     expect(health.seen).toHaveLength(1);
@@ -452,7 +452,7 @@ describe("treato-health's refresh: /oauth/token with an Idempotency-Key (refresh
     expect(tokens.refreshToken).toBe(health.successorOf('health-r0')?.refresh_token);
     expect(health.familyRevoked('health-f0')).toBe(false);
     // success starts the next attempt with a key of its own, already stored
-    const stored = JSON.parse(secure.data.get('treato_tokens') ?? '{}') as { pendingRefreshAttemptId?: string };
+    const stored = JSON.parse(secure.data.get('lullaby_tokens') ?? '{}') as { pendingRefreshAttemptId?: string };
     expect(stored.pendingRefreshAttemptId).toBeTruthy();
     expect(stored.pendingRefreshAttemptId).not.toBe(first?.headers.get('idempotency-key'));
   });
@@ -464,7 +464,7 @@ describe("treato-health's refresh: /oauth/token with an Idempotency-Key (refresh
     const failed = await auth.refresh().catch((e: unknown) => e);
     expect(failed).toBeInstanceOf(SessionRefreshUnavailableError);
     expect(server.to('POST /oauth/token')).toHaveLength(2); // one retry, not a loop
-    expect(JSON.parse(secure.data.get('treato_tokens') ?? '{}')).toMatchObject({ refreshToken: 'health-r0' });
+    expect(JSON.parse(secure.data.get('lullaby_tokens') ?? '{}')).toMatchObject({ refreshToken: 'health-r0' });
 
     const restarted = mkAuth(secure); // a new process over the same keychain
     const tokens = await restarted.refresh();
@@ -505,7 +505,7 @@ describe("treato-health's refresh: /oauth/token with an Idempotency-Key (refresh
   });
 });
 
-describe("treato-m-new's refresh: POST /token as today (refreshEndpoint: 'token', treato-mobile does not rotate)", () => {
+describe("example-mobile-legacy's refresh: POST /token as today (refreshEndpoint: 'token', example-mobile does not rotate)", () => {
   const mobileSetup = (options: { rotateFirstParty?: boolean; extra?: Record<string, unknown> } = {}) => {
     const mobile = fakeMobileTokenServer(options.rotateFirstParty ? { rotateFirstParty: true } : {});
     const refreshToken = mobile.seed();
@@ -513,7 +513,7 @@ describe("treato-m-new's refresh: POST /token as today (refreshEndpoint: 'token'
     const store = createMemoryTokenStore({ accessToken: 'old', refreshToken, expiresAt: NOW - 1 });
     const auth = createNativeAuth({
       baseUrl: BASE,
-      clientId: 'treato-mobile',
+      clientId: 'example-mobile',
       refreshEndpoint: 'token',
       store,
       fetch: server.fetch,
@@ -524,13 +524,13 @@ describe("treato-m-new's refresh: POST /token as today (refreshEndpoint: 'token'
     return { mobile, server, store, auth, refreshToken };
   };
 
-  test('posts the form to /token with client_id=treato-mobile, the device header, and no Idempotency-Key', async () => {
+  test('posts the form to /token with client_id=example-mobile, the device header, and no Idempotency-Key', async () => {
     const { server, auth, mobile } = mobileSetup();
     await auth.refresh();
     expect(server.count('POST /refresh')).toBe(0);
     expect(server.count('POST /oauth/token')).toBe(0);
     const call = server.to('POST /token')[0];
-    expect(Object.fromEntries(call?.form ?? [])).toEqual({ grant_type: 'refresh_token', client_id: 'treato-mobile', refresh_token: 'mobile-r0' });
+    expect(Object.fromEntries(call?.form ?? [])).toEqual({ grant_type: 'refresh_token', client_id: 'example-mobile', refresh_token: 'mobile-r0' });
     expect(call?.headers.get('content-type')).toContain('application/x-www-form-urlencoded');
     expect(call?.headers.has('idempotency-key')).toBe(false);
     expect(call?.headers.get('x-device-id')).toBe('dev-1');
@@ -614,7 +614,7 @@ describe('authFetch: the app\'s own backend refuses with its own 401s', () => {
     expect(server.count('GET /api/me')).toBe(2);
   });
 
-  test("Treato ID's own origin keeps the strict rule: a coded 401 there is an answer", async () => {
+  test("Lullaby's own origin keeps the strict rule: a coded 401 there is an answer", async () => {
     const { server, auth } = setup({
       ...refreshRoutes,
       'POST /login': () => json(401, { error: 'invalid_credentials', message: 'Invalid credentials' }),
@@ -730,7 +730,7 @@ describe('a refresh never writes over a newer sign-in', () => {
     const healthStore = createMemoryTokenStore({ accessToken: '', refreshToken: healthRefresh, pendingRefreshAttemptId: 'k'.repeat(36) });
     auth = createNativeAuth({
       baseUrl: BASE,
-      clientId: 'treato-health',
+      clientId: 'example-health',
       refreshEndpoint: 'oauth',
       store: healthStore,
       fetch: healthServer.fetch,
@@ -755,7 +755,7 @@ describe('a refresh never writes over a newer sign-in', () => {
     const store = createMemoryTokenStore({ accessToken: '', refreshToken: healthRefresh });
     const auth: ReturnType<typeof createNativeAuth> = createNativeAuth({
       baseUrl: BASE,
-      clientId: 'treato-health',
+      clientId: 'example-health',
       refreshEndpoint: 'oauth',
       store,
       fetch: server.fetch,
@@ -778,7 +778,7 @@ describe("a lost rotating answer: the cooldown stays inside the server's recover
   const mk = (retryAfter: string | undefined, clock: () => number) => {
     const server = fakeServer({ 'POST /oauth/token': { status: 429, ...(retryAfter ? { headers: { 'retry-after': retryAfter } } : {}) } });
     const store = createMemoryTokenStore(near);
-    const auth = createNativeAuth({ baseUrl: BASE, clientId: 'treato-health', refreshEndpoint: 'oauth', store, fetch: server.fetch, now: clock });
+    const auth = createNativeAuth({ baseUrl: BASE, clientId: 'example-health', refreshEndpoint: 'oauth', store, fetch: server.fetch, now: clock });
     return { server, auth };
   };
 
@@ -797,7 +797,7 @@ describe("a lost rotating answer: the cooldown stays inside the server's recover
   test('refreshCooldownMs is capped the same way', async () => {
     let clock = NOW;
     const server = fakeServer({ 'POST /oauth/token': { status: 503 } });
-    const auth = createNativeAuth({ baseUrl: BASE, clientId: 'treato-health', refreshEndpoint: 'oauth', store: createMemoryTokenStore(near), fetch: server.fetch, now: () => clock, refreshCooldownMs: 300_000 });
+    const auth = createNativeAuth({ baseUrl: BASE, clientId: 'example-health', refreshEndpoint: 'oauth', store: createMemoryTokenStore(near), fetch: server.fetch, now: () => clock, refreshCooldownMs: 300_000 });
     await auth.getAccessToken();
     clock = NOW + 61_000;
     await auth.getAccessToken();
@@ -807,7 +807,7 @@ describe("a lost rotating answer: the cooldown stays inside the server's recover
   test('a non-rotating refresh keeps honouring a long Retry-After', async () => {
     let clock = NOW;
     const server = fakeServer({ 'POST /token': { status: 429, headers: { 'retry-after': '600' } } });
-    const auth = createNativeAuth({ baseUrl: BASE, clientId: 'treato-mobile', refreshEndpoint: 'token', store: createMemoryTokenStore({ ...near, pendingRefreshAttemptId: undefined }), fetch: server.fetch, now: () => clock });
+    const auth = createNativeAuth({ baseUrl: BASE, clientId: 'example-mobile', refreshEndpoint: 'token', store: createMemoryTokenStore({ ...near, pendingRefreshAttemptId: undefined }), fetch: server.fetch, now: () => clock });
     await auth.getAccessToken();
     clock = NOW + 61_000;
     await auth.getAccessToken();
@@ -821,7 +821,7 @@ describe('the Idempotency-Key from randomId is checked when it is made', () => {
     const refreshToken = health.seed();
     const server = fakeServer({ 'POST /oauth/token': health.handler });
     const store = createMemoryTokenStore({ accessToken: '', refreshToken });
-    const auth = createNativeAuth({ baseUrl: BASE, clientId: 'treato-health', refreshEndpoint: 'oauth', store, fetch: server.fetch, now: () => NOW, randomId });
+    const auth = createNativeAuth({ baseUrl: BASE, clientId: 'example-health', refreshEndpoint: 'oauth', store, fetch: server.fetch, now: () => NOW, randomId });
     return { server, store, auth, refreshToken };
   };
 

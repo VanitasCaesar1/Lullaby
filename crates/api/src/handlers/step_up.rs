@@ -15,7 +15,7 @@
 //!   `{purpose, method: "passkey", challenge_id, credential}`; answers
 //!   `{proof_token, purpose, expires_in}`.
 //!
-//! The `console_*` purposes are spent by Treato ID's own admin routes
+//! The `console_*` purposes are spent by Lullaby's own admin routes
 //! (`handlers::console_guard`); an administrator always has a TOTP app or a passkey, so the
 //! console asks for one of those.
 //!
@@ -29,10 +29,10 @@ use axum::{
     Extension, Json,
 };
 use chrono::{Duration, Utc};
+use lullaby_common::step_up::{ANCHORED_STEP_UP_PURPOSES, FACTOR_ONLY_STEP_UP_PURPOSES};
+use lullaby_core::{AuthenticationState, Claims, JwtService};
+use lullaby_storage::NewStepUpProof;
 use serde::{Deserialize, Serialize};
-use treato_auth_core::{AuthenticationState, Claims, JwtService};
-use treato_common::step_up::{ANCHORED_STEP_UP_PURPOSES, FACTOR_ONLY_STEP_UP_PURPOSES};
-use treato_storage::NewStepUpProof;
 use uuid::Uuid;
 
 use super::coded_error::opaque;
@@ -59,7 +59,7 @@ fn session_required() -> ApiError {
     ApiError::unauthorized("session_required", "Sign in again to continue.")
 }
 
-async fn active_user(state: &AppState, user_id: Uuid) -> Result<treato_common::User, ApiError> {
+async fn active_user(state: &AppState, user_id: Uuid) -> Result<lullaby_common::User, ApiError> {
     let user = state
         .storage
         .users()
@@ -210,7 +210,7 @@ pub struct StepUpResponse {
 /// row id when it can be read (the anchored purposes need to know which passkey proved).
 async fn verify_passkey(
     state: &AppState,
-    user: &treato_common::User,
+    user: &lullaby_common::User,
     challenge_id: Option<&str>,
     credential: Option<serde_json::Value>,
 ) -> Result<Option<Uuid>, ApiError> {
@@ -273,7 +273,7 @@ async fn verify_passkey(
 /// second proof within its window.
 async fn verify_totp(
     state: &AppState,
-    user: &treato_common::User,
+    user: &lullaby_common::User,
     code: Option<&str>,
 ) -> Result<(), ApiError> {
     let code = code
@@ -471,7 +471,7 @@ async fn anchor_org(state: &AppState, requested: Option<Uuid>) -> Result<Uuid, A
         .ok_or_else(|| ApiError::bad_request("organization_not_found", "Organization not found"))
 }
 
-/// The proof of the request in `headers` (`X-Treato-Step-Up`), spent for `purpose` on the
+/// The proof of the request in `headers` (`X-Lullaby-Step-Up`), spent for `purpose` on the
 /// caller's transaction (`conn`), bound to `user_id` and `session_id`. Unlike the console's
 /// `spend_proof` it never switches itself off (design §A.11). A proof of an anchored or
 /// factor-only purpose (`FACTOR_ONLY_STEP_UP_PURPOSES`) counts only when it records a passkey or
@@ -479,12 +479,12 @@ async fn anchor_org(state: &AppState, requested: Option<Uuid>) -> Result<Uuid, A
 /// refused). `403 step_up_required` otherwise.
 pub async fn spend_account_proof_in(
     state: &AppState,
-    conn: &mut treato_storage::PgConnection,
+    conn: &mut lullaby_storage::PgConnection,
     headers: &axum::http::HeaderMap,
     user_id: Uuid,
     session_id: Uuid,
     purpose: &str,
-) -> Result<treato_storage::SpentStepUpProof, ApiError> {
+) -> Result<lullaby_storage::SpentStepUpProof, ApiError> {
     let required =
         || ApiError::forbidden("step_up_required", super::console_guard::STEP_UP_REQUIRED);
     let proof = headers
@@ -523,13 +523,13 @@ pub async fn spend_account_proof_in(
 /// `403 step_up_required`; the caller's transaction is then dropped, so the proof is not spent.
 pub async fn spend_account_proof_for_org_in(
     state: &AppState,
-    conn: &mut treato_storage::PgConnection,
+    conn: &mut lullaby_storage::PgConnection,
     headers: &axum::http::HeaderMap,
     user_id: Uuid,
     session_id: Uuid,
     purpose: &str,
     org_id: Uuid,
-) -> Result<treato_storage::SpentStepUpProof, ApiError> {
+) -> Result<lullaby_storage::SpentStepUpProof, ApiError> {
     let spent = spend_account_proof_in(state, conn, headers, user_id, session_id, purpose).await?;
     if spent.anchor_org_id != Some(org_id) {
         tracing::warn!(user_id = %user_id, purpose, "step-up proof anchored for another organization refused");
@@ -590,7 +590,7 @@ pub async fn spend_account_proof(
     user_id: Uuid,
     session_id: Uuid,
     purpose: &str,
-) -> Result<treato_storage::SpentStepUpProof, ApiError> {
+) -> Result<lullaby_storage::SpentStepUpProof, ApiError> {
     let mut tx = state.storage.begin().await?;
     let spent =
         spend_account_proof_in(state, &mut tx, headers, user_id, session_id, purpose).await?;
@@ -698,14 +698,14 @@ pub async fn consume_step_up(
 
 #[cfg(test)]
 mod tests {
-    //! DB-backed: skipped without `TREATO_TEST_DATABASE_URL`. The SMS and email providers are
+    //! DB-backed: skipped without `LULLABY_TEST_DATABASE_URL`. The SMS and email providers are
     //! not reachable, so a code that verifies is covered by `reauth`'s tests; these cover the
     //! proof: purpose, session binding, one use, and the machine route.
 
     use axum::http::Method;
+    use lullaby_common::step_up::valid_step_up_purpose;
+    use lullaby_common::{UserRole, UserStatus};
     use serde_json::json;
-    use treato_common::step_up::valid_step_up_purpose;
-    use treato_common::{UserRole, UserStatus};
 
     use super::*;
     use crate::middleware::suspension_tests::{call, make_user, session_token};

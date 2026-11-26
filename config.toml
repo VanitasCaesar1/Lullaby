@@ -37,7 +37,7 @@ require_email_verification = false # Set true to require verified email for prot
 # sealed with the master key; once the table has rows an env or file key is ignored. With no key
 # anywhere, DEPLOYMENT_NAME=production refuses to start and any other deployment generates one and
 # stores it. An RSA_PRIVATE_KEY that does not decode refuses to boot on 0.0.0.0, whatever
-# TREATO_ALLOW_INSECURE says: a different key would change the kid every verifier has cached.
+# LULLABY_ALLOW_INSECURE says: a different key would change the kid every verifier has cached.
 # Instances learn of a change to `signing_keys` through Postgres LISTEN/NOTIFY (a direct
 # connection on DATABASE_URL, not a transaction-pooling proxy), backed by a 10-second epoch poll
 # and a rate-limited reload (one per 5 seconds) when a token names an unknown kid.
@@ -57,17 +57,17 @@ rsa_public_key_path = "keys/rsa_public.pem"
 # decrypt. To rotate: put the new key first, keep the old one listed, POST /admin/secrets/rotate,
 # check GET /admin/secrets/status shows no stragglers, then drop the old key. Generate a key with
 # `openssl rand -base64 32`. The service refuses to boot on 0.0.0.0 without it unless
-# TREATO_ALLOW_INSECURE=1.
+# LULLABY_ALLOW_INSECURE=1.
 
 # Protection key (env only): set PROTECTION_KEY in Dokploy to 32 or more random bytes
 # (`openssl rand -hex 32`). It keys the HMAC of every address, device and identifier the
 # credential-stuffing counters hold, so a stolen cache cannot be turned back into IP addresses or
-# phone numbers. The service refuses to boot on 0.0.0.0 without it unless TREATO_ALLOW_INSECURE=1;
+# phone numbers. The service refuses to boot on 0.0.0.0 without it unless LULLABY_ALLOW_INSECURE=1;
 # a loopback run (dev, tests) uses a random key per process. Changing it only resets the counters.
 
 # Deployment identity (env only): set DEPLOYMENT_NAME (`development` or `production`) and
 # PEER_CONSOLE_URL (an https URL: the other deployment's console) in Dokploy. The service refuses
-# to boot on 0.0.0.0 without both unless TREATO_ALLOW_INSECURE=1; the console shows the name and
+# to boot on 0.0.0.0 without both unless LULLABY_ALLOW_INSECURE=1; the console shows the name and
 # links to the peer, and production-only rules key on DEPLOYMENT_NAME=production.
 
 # Password policy — enforced on registration and password change
@@ -144,9 +144,9 @@ host = ""
 security = "starttls"         # "starttls" | "tls" | "none" (none only to a loopback host)
 username = ""
 
-# CORS — controls which origins can call Treato Auth APIs
+# CORS — controls which origins can call Lullaby APIs
 # Empty allowed_origins = allow all (development default), but the service refuses
-# to boot on 0.0.0.0 with an empty list or "*" unless TREATO_ALLOW_INSECURE=1.
+# to boot on 0.0.0.0 with an empty list or "*" unless LULLABY_ALLOW_INSECURE=1.
 # Set specific origins for production
 [cors]
 allowed_origins = []  # Set via CORS_ALLOWED_ORIGINS env var (comma-separated)
@@ -173,6 +173,13 @@ android_apk_key_hashes = []
 allow_subdomains = true
 # Reject passkey assertions made without biometric or PIN.
 require_user_verification = true
+
+# Organization domain verification. A TXT record at _lullaby-verification.<domain> or the file
+# https://<domain>/.well-known/lullaby-verification.txt need no setting. The CNAME method points
+# _lullaby-verification.<domain> at <token>.<cname_zone>, a zone you run; leave it unset and the
+# CNAME method is refused. Env: DOMAIN_VERIFICATION_CNAME_ZONE.
+[domain_verification]
+# cname_zone = "verify.example.com"
 
 # Cache — optional Dragonfly/Redis for rate limiting, temp data, session cache
 # When enabled = false, falls back to PostgreSQL temp_data table (default)
@@ -204,9 +211,9 @@ cleanup_interval_hours = 24
 webhook_delivery_days = 30
 
 # ─────────────────────────────────────────────────────────────────────────────
-# LDAP / IAM — Internal employee authentication for Treato staff
+# LDAP / IAM — Internal employee authentication for your staff
 #
-# Use this to let Treato employees log in to internal tools (treato-admin,
+# Use this to let your employees log in to internal tools (an admin console,
 # internal dashboards) using their corporate directory credentials.
 #
 # Supported backends:
@@ -216,12 +223,12 @@ webhook_delivery_days = 30
 #   - Any RFC 4511-compliant LDAP server
 #
 # How it works:
-#   1. Employee enters their corporate email on the treato-admin login page
-#   2. treato-auth binds to LDAP with the service account
+#   1. Employee enters their corporate email on the admin login page
+#   2. Lullaby binds to LDAP with the service account
 #   3. Searches for the user by email (or sAMAccountName)
 #   4. Performs a bind with the user's DN + password to verify credentials
-#   5. Fetches group memberships → maps to treato-auth roles
-#   6. Issues a normal treato-auth session/token
+#   5. Fetches group memberships → maps to Lullaby roles
+#   6. Issues a normal Lullaby session/token
 #
 # Set enabled = true and fill in your LDAP server details to activate.
 # ─────────────────────────────────────────────────────────────────────────────
@@ -230,51 +237,51 @@ enabled = false
 
 # LDAP server URL — use ldaps:// for TLS (strongly recommended in production)
 # Examples:
-#   ldap://dc.corp.treato.com:389
-#   ldaps://dc.corp.treato.com:636
+#   ldap://dc.corp.example.com:389
+#   ldaps://dc.corp.example.com:636
 #   ldap://openldap.internal:389
-url = "ldaps://ldap.treato.com:636"
+url = "ldaps://ldap.example.com:636"
 
 # Base DN — the root of your directory tree to search under
-# Active Directory example: "DC=corp,DC=treato,DC=com"
-# OpenLDAP example:         "dc=treato,dc=com"
-base_dn = "DC=corp,DC=treato,DC=com"
+# Active Directory example: "DC=corp,DC=example,DC=com"
+# OpenLDAP example:         "dc=example,dc=com"
+base_dn = "DC=corp,DC=example,DC=com"
 
 # Service account — used for the initial bind to search the directory
 # This account needs read access to users and groups
 # Active Directory: use a dedicated service account (not admin)
-# Format: "CN=svc-treato-auth,OU=ServiceAccounts,DC=corp,DC=treato,DC=com"
-bind_dn = "CN=svc-treato-auth,OU=ServiceAccounts,DC=corp,DC=treato,DC=com"
+# Format: "CN=svc-lullaby,OU=ServiceAccounts,DC=corp,DC=example,DC=com"
+bind_dn = "CN=svc-lullaby,OU=ServiceAccounts,DC=corp,DC=example,DC=com"
 bind_password = ""  # Set via LDAP_BIND_PASSWORD env var in production
 
 # User search — how to find a user by their login identifier
 # Filter uses {login} as a placeholder for the submitted username/email
 # Active Directory: "(|(sAMAccountName={login})(userPrincipalName={login}))"
 # OpenLDAP:         "(|(uid={login})(mail={login}))"
-user_search_base = "OU=Users,DC=corp,DC=treato,DC=com"
+user_search_base = "OU=Users,DC=corp,DC=example,DC=com"
 user_search_filter = "(|(sAMAccountName={login})(userPrincipalName={login}))"
 
-# Attribute mapping — which LDAP attributes map to treato-auth user fields
+# Attribute mapping — which LDAP attributes map to Lullaby user fields
 attr_email = "mail"              # or "userPrincipalName" for AD
 attr_display_name = "displayName"
 attr_first_name = "givenName"
 attr_last_name = "sn"
 attr_employee_id = "employeeID"  # Optional — stored as external_id
 
-# Group search — used to map LDAP groups to treato-auth roles
+# Group search — used to map LDAP groups to lullaby roles
 # Leave group_search_base empty to skip group sync
-group_search_base = "OU=Groups,DC=corp,DC=treato,DC=com"
+group_search_base = "OU=Groups,DC=corp,DC=example,DC=com"
 group_search_filter = "(member={user_dn})"  # {user_dn} = authenticated user's DN
 attr_group_name = "cn"
 
-# Role mapping — maps LDAP group names (cn) to treato-auth roles
-# Format: "LDAP Group Name" = "treato-auth-role"
+# Role mapping — maps LDAP group names (cn) to Lullaby roles
+# Format: "LDAP Group Name" = "role"
 # Roles: "admin", "support", "engineer", "viewer"
 [ldap.role_mappings]
-"Treato-Admins"    = "admin"
-"Treato-Engineers" = "engineer"
-"Treato-Support"   = "support"
-"Treato-Viewers"   = "viewer"
+"Staff-Admins"    = "admin"
+"Staff-Engineers" = "engineer"
+"Staff-Support"   = "support"
+"Staff-Viewers"   = "viewer"
 
 # Connection pool settings
 [ldap.pool]

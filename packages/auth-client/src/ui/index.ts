@@ -1,5 +1,5 @@
 /**
- * `@treato-private-limited/auth-client/ui`: hooks and unstyled screens for sign-in security. They talk to the app's own
+ * `@lullaby/auth-client/ui`: hooks and unstyled screens for sign-in security. They talk to the app's own
  * BFF routes (see `createSecurityRoutes` in `/web`), so tokens never reach the browser. React is a peer dependency;
  * no styling framework is imposed: pass `className`, `classNames` slots and `labels`.
  */

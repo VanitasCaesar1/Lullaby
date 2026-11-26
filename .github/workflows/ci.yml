@@ -39,7 +39,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo clippy --workspace --all-targets -- -D warnings
       # The optional OpenFGA mirror (cargo feature `openfga`).
-      - run: cargo clippy -p treato-api --all-targets --features openfga -- -D warnings
+      - run: cargo clippy -p lullaby-api --all-targets --features openfga -- -D warnings
 
   test:
     runs-on: ubuntu-latest
@@ -49,7 +49,7 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: treato_test_ci
+          POSTGRES_DB: lullaby_test_ci
         ports:
           - 5432:5432
         options: >-
@@ -57,7 +57,7 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-      # SAML replay-guard tests need a real cache (SET NX); they skip without TREATO_TEST_REDIS_URL.
+      # SAML replay-guard tests need a real cache (SET NX); they skip without LULLABY_TEST_REDIS_URL.
       redis:
         image: redis:7
         ports:
@@ -85,25 +85,25 @@ jobs:
           curl -fsSLO "https://github.com/openfga/openfga/releases/download/v$v/checksums.txt"
           grep " openfga_${v}_linux_amd64.tar.gz$" checksums.txt | sha256sum -c -
           mkdir -p "$HOME/.local/bin" && tar -xzf "openfga_${v}_linux_amd64.tar.gz" -C "$HOME/.local/bin" openfga
-          echo "TREATO_TEST_OPENFGA_BIN=$HOME/.local/bin/openfga" >> "$GITHUB_ENV"
-      # DB-backed tests only run when this is set; the name must start with treato_test_.
-      # TREATO_REQUIRE_DB=1 turns a DB-backed test that finds no database into a failure.
+          echo "LULLABY_TEST_OPENFGA_BIN=$HOME/.local/bin/openfga" >> "$GITHUB_ENV"
+      # DB-backed tests only run when this is set; the name must start with lullaby_test_.
+      # LULLABY_REQUIRE_DB=1 turns a DB-backed test that finds no database into a failure.
       - name: Test
         env:
-          TREATO_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/treato_test_ci
-          TREATO_REQUIRE_DB: "1"
-          TREATO_TEST_REDIS_URL: redis://127.0.0.1:6379
+          LULLABY_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/lullaby_test_ci
+          LULLABY_REQUIRE_DB: "1"
+          LULLABY_TEST_REDIS_URL: redis://127.0.0.1:6379
         run: cargo test --workspace
       - name: Test the OpenFGA mirror (feature openfga)
         env:
-          TREATO_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/treato_test_ci
-          TREATO_REQUIRE_DB: "1"
-          TREATO_TEST_REDIS_URL: redis://127.0.0.1:6379
-        run: cargo test -p treato-api --features openfga -- authz
+          LULLABY_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/lullaby_test_ci
+          LULLABY_REQUIRE_DB: "1"
+          LULLABY_TEST_REDIS_URL: redis://127.0.0.1:6379
+        run: cargo test -p lullaby-api --features openfga -- authz
 
   e2e:
     # Server-based tests (crates/api/tests, `#[ignore = "requires running server"]`)
-    # against a real treato-api process, a throwaway database and Redis.
+    # against a real lullaby server process, a throwaway database and Redis.
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -111,7 +111,7 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: treato_test_e2e
+          POSTGRES_DB: lullaby_test_e2e
         ports:
           - 5432:5432
         options: >-
@@ -136,13 +136,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: End-to-end
         env:
-          TREATO_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/treato_test_e2e
-          TREATO_REQUIRE_DB: "1"
-          TREATO_TEST_REDIS_URL: redis://127.0.0.1:6379
+          LULLABY_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/lullaby_test_e2e
+          LULLABY_REQUIRE_DB: "1"
+          LULLABY_TEST_REDIS_URL: redis://127.0.0.1:6379
         run: scripts/e2e.sh
       - name: Server log on failure
         if: failure()
-        run: tail -200 /tmp/treato-e2e-server.log
+        run: tail -200 /tmp/lullaby-e2e-server.log
 
   audit:
     runs-on: ubuntu-latest

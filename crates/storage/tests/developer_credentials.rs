@@ -1,12 +1,12 @@
 //! DB-backed tests for the developer scope registry, organization API keys, machine apps and
 //! machine-app credentials (Wave 4, M1; migrations 080 and 081): the registry is seeded with
-//! Treato ID's own scopes, the credential-admin scope reaches every owner and admin role, keys
+//! Lullaby's own scopes, the credential-admin scope reaches every owner and admin role, keys
 //! and credentials hold only a 32-byte digest, the limits (25 live keys, 10 apps, 2 live
 //! credentials) hold under concurrent writers, retired scopes are refused for new credentials,
 //! and the archive helpers disable everything in the caller's transaction.
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` names a database that
-//! starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails. Every test
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` names a database that
+//! starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails. Every test
 //! uses organizations of its own.
 
 mod support;
@@ -15,20 +15,20 @@ use std::sync::Arc;
 use support::test_url;
 
 use chrono::{Duration, Utc};
+use lullaby_common::{MemberRole, Organization, OrganizationMember};
+use lullaby_storage::developer_scopes::ScopeError;
+use lullaby_storage::machine_apps::{
+    AddCredentialError, CreateAppError, NewMachineApp, NewMachineCredential, UpdateAppError,
+};
+use lullaby_storage::org_api_keys::{CreateKeyError, NewOrgApiKey, RevokeOutcome};
+use lullaby_storage::Storage;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
 use tokio::sync::Barrier;
-use treato_common::{MemberRole, Organization, OrganizationMember};
-use treato_storage::developer_scopes::ScopeError;
-use treato_storage::machine_apps::{
-    AddCredentialError, CreateAppError, NewMachineApp, NewMachineCredential, UpdateAppError,
-};
-use treato_storage::org_api_keys::{CreateKeyError, NewOrgApiKey, RevokeOutcome};
-use treato_storage::Storage;
 use uuid::Uuid;
 
 async fn connect(url: &str) -> (Storage, PgPool) {
-    let storage = Storage::connect(url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = PgPoolOptions::new()
@@ -65,7 +65,7 @@ async fn new_key(
     org: Uuid,
     by: Uuid,
     expires_in_days: i64,
-) -> Result<treato_storage::org_api_keys::OrgApiKey, CreateKeyError> {
+) -> Result<lullaby_storage::org_api_keys::OrgApiKey, CreateKeyError> {
     let id = key_id();
     storage
         .org_api_keys()
@@ -99,11 +99,11 @@ async fn new_app(
     storage: &Storage,
     org: Uuid,
     by: Uuid,
-) -> Result<treato_storage::machine_apps::MachineApp, CreateAppError> {
+) -> Result<lullaby_storage::machine_apps::MachineApp, CreateAppError> {
     storage
         .machine_apps()
         .create_app(NewMachineApp {
-            client_id: &treato_test_client_id(),
+            client_id: &lullaby_test_client_id(),
             organization_id: org,
             name: "feed",
             scopes: &scopes(&["events:read", "org:members:read"]),
@@ -113,7 +113,7 @@ async fn new_app(
 }
 
 /// `m2m_` and 32 hex characters, as the table's check requires.
-fn treato_test_client_id() -> String {
+fn lullaby_test_client_id() -> String {
     format!("m2m_{}", Uuid::new_v4().simple())
 }
 
@@ -122,7 +122,7 @@ async fn add_cred(
     org: Uuid,
     client_id: &str,
     by: Uuid,
-) -> Result<treato_storage::machine_apps::MachineCredential, AddCredentialError> {
+) -> Result<lullaby_storage::machine_apps::MachineCredential, AddCredentialError> {
     let id = key_id();
     storage
         .machine_apps()
@@ -147,7 +147,7 @@ async fn cleanup(storage: &Storage, orgs: &[Uuid]) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn registry_is_seeded_with_treato_ids_own_scopes() {
+async fn registry_is_seeded_with_lullaby_ids_own_scopes() {
     let Some(url) = test_url() else { return };
     let (storage, _pool) = connect(&url).await;
     let active = storage.developer_scopes().list(false).await.unwrap();
@@ -169,8 +169,8 @@ async fn registry_is_seeded_with_treato_ids_own_scopes() {
         storage.developer_scopes().create(&name, "", admin).await,
         Err(ScopeError::Exists)
     ));
-    assert!(treato_storage::developer_scopes::is_valid_name(&name));
-    assert!(treato_storage::developer_scopes::is_valid_name("a:b:c:d"));
+    assert!(lullaby_storage::developer_scopes::is_valid_name(&name));
+    assert!(lullaby_storage::developer_scopes::is_valid_name("a:b:c:d"));
     for bad in [
         "",
         "Events:read",
@@ -182,7 +182,7 @@ async fn registry_is_seeded_with_treato_ids_own_scopes() {
     ] {
         // The helper agrees with the column's check.
         assert!(
-            !treato_storage::developer_scopes::is_valid_name(bad),
+            !lullaby_storage::developer_scopes::is_valid_name(bad),
             "{bad:?}"
         );
         assert!(
@@ -780,13 +780,13 @@ async fn archive_helpers_disable_everything_in_the_callers_transaction() {
     // Rolled back: nothing changed.
     let mut tx = storage.begin().await.unwrap();
     assert_eq!(
-        treato_storage::org_api_keys::revoke_all_for_org_in(&mut tx, org_id, owner)
+        lullaby_storage::org_api_keys::revoke_all_for_org_in(&mut tx, org_id, owner)
             .await
             .unwrap(),
         1
     );
     assert_eq!(
-        treato_storage::machine_apps::disable_all_for_org_in(&mut tx, org_id)
+        lullaby_storage::machine_apps::disable_all_for_org_in(&mut tx, org_id)
             .await
             .unwrap(),
         1
@@ -802,10 +802,10 @@ async fn archive_helpers_disable_everything_in_the_callers_transaction() {
         .is_none());
 
     let mut tx = storage.begin().await.unwrap();
-    treato_storage::org_api_keys::revoke_all_for_org_in(&mut tx, org_id, owner)
+    lullaby_storage::org_api_keys::revoke_all_for_org_in(&mut tx, org_id, owner)
         .await
         .unwrap();
-    treato_storage::machine_apps::disable_all_for_org_in(&mut tx, org_id)
+    lullaby_storage::machine_apps::disable_all_for_org_in(&mut tx, org_id)
         .await
         .unwrap();
     tx.commit().await.unwrap();

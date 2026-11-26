@@ -2,16 +2,16 @@
 //! recompute worker will do, including the accounts and seats of `pending_create` people (people
 //! the directory stored while it only observed, who hold no account yet).
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` points at a database
-//! whose name starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
+//! whose name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 
 mod support;
 
+use lullaby_common::{Organization, User};
+use lullaby_storage::scim::{NewScimUser, ScimDirectory, SeatRule};
+use lullaby_storage::Storage;
 use serde_json::json;
 use sqlx::PgPool;
-use treato_common::{Organization, User};
-use treato_storage::scim::{NewScimUser, ScimDirectory, SeatRule};
-use treato_storage::Storage;
 use uuid::Uuid;
 
 struct Env {
@@ -27,7 +27,7 @@ struct Env {
 
 async fn env() -> Option<Env> {
     let url = support::test_url()?;
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let raw = PgPool::connect(&url).await.unwrap();
@@ -136,7 +136,7 @@ impl Env {
         format!("{label}-{}@{}", Uuid::new_v4().simple(), self.domain)
     }
 
-    async fn dry_run(&self, rule: SeatRule) -> treato_storage::scim::DryRunReport {
+    async fn dry_run(&self, rule: SeatRule) -> lullaby_storage::scim::DryRunReport {
         self.storage
             .scim()
             .dry_run(self.org.id, self.dir.id, rule)

@@ -3,8 +3,8 @@
 //! token. Written after the change commits, except the deactivation and reactivation rows, which
 //! share their transaction (QE2; phase E6b).
 
+use lullaby_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
 use serde_json::{json, Value};
-use treato_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
 
 use crate::scim::middleware::ScimContext;
 use crate::AppState;

@@ -4,17 +4,17 @@
 //! to have a way back in; a default role never becomes owner or admin; a settings field the body
 //! leaves out keeps its stored value.
 //!
-//! DB-backed: every test returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: every test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::http::{Method, StatusCode};
+use lullaby_common::factor::EnrolmentRecord;
+use lullaby_common::{MemberRole, Organization, OrganizationMember, User, UserRole, UserStatus};
 use serde_json::{json, Value};
-use treato_common::factor::EnrolmentRecord;
-use treato_common::{MemberRole, Organization, OrganizationMember, User, UserRole, UserStatus};
 use uuid::Uuid;
 
 use axum::{body::Body, http::header, http::Request};
 use chrono::Utc;
-use treato_storage::{LinkedVia, SsoLink};
+use lullaby_storage::{LinkedVia, SsoLink};
 
 use super::console_guard::STEP_UP_HEADER;
 use crate::middleware::suspension_tests::{call, make_user, session_token};
@@ -146,7 +146,7 @@ impl Fx {
     /// what enforcing SSO needs before the owners are counted.
     async fn live_and_tested(&self, linked: &User) {
         let mut org = self.stored().await;
-        let config = treato_common::SsoConfig::Oidc(treato_common::OidcConfig {
+        let config = lullaby_common::SsoConfig::Oidc(lullaby_common::OidcConfig {
             issuer: "https://idp.example.test".into(),
             client_id: format!("c-{}", self.org.id.simple()),
             client_secret: "s".into(),
@@ -155,7 +155,7 @@ impl Fx {
             userinfo_endpoint: None,
             jwks_uri: None,
             scopes: vec!["openid".into()],
-            claim_mapping: treato_common::OidcClaimMapping::default(),
+            claim_mapping: lullaby_common::OidcClaimMapping::default(),
             idp_enforces_mfa: false,
         });
         org.sso_config = Some(config.clone());
@@ -170,7 +170,7 @@ impl Fx {
         self.state
             .storage
             .sso_tests()
-            .insert(&treato_storage::NewSsoTestResult {
+            .insert(&lullaby_storage::NewSsoTestResult {
                 organization_id: org.id,
                 target: "live".into(),
                 version,

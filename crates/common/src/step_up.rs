@@ -56,7 +56,7 @@ pub const ANCHORED_STEP_UP_PURPOSES: &[&str] = &[
     "scim_group_map",
     // Creating, changing, deleting, rotating, testing or replaying an organization's own webhook
     // (`docs/designs/org-webhooks.md`): a seat with `org:credentials:write`, with an anchored
-    // factor, spent before the change. A webhook sends the organization's events out of Treato
+    // factor, spent before the change. A webhook sends the organization's events out of Lullaby
     // ID, so a code to a phone or inbox is not enough.
     "org_webhook_change",
 ];
@@ -130,19 +130,19 @@ pub fn valid_step_up_purpose(value: &str) -> bool {
             | "billing_cancel"
             | "billing_refund"
             // Enrolling a new passkey or authenticator app on an account that already has a
-            // second factor (Treato ID spends it; minted only with a passkey or the app).
+            // second factor (Lullaby spends it; minted only with a passkey or the app).
             | "factor_enrol"
             // Signing other sessions out while a recovery hold is active; minted only with a
             // passkey or the authenticator app (`FACTOR_ONLY_STEP_UP_PURPOSES`).
             | "session_revoke_held"
             // Creating an organization API key, machine app or machine credential, or widening an
             // app's scopes (Wave 4 M2). Not anchored: a passkey, an authenticator code or a code
-            // to the person's own phone or inbox is enough, and it is spent by Treato ID itself.
+            // to the person's own phone or inbox is enough, and it is spent by Lullaby itself.
             | "org_credential_create"
             // Starting an account merge (`POST /merge/initiate`): the signed-in account (the
             // survivor) re-proves itself before another account's phone or email can move onto
             // it. Not factor-only: a passkey, the app or a code to the survivor's own verified
-            // phone or inbox is enough, as for an email change. Spent by Treato ID itself.
+            // phone or inbox is enough, as for an email change. Spent by Lullaby itself.
             | "account_merge"
             // Enterprise SSO (design §A.5, §A.17): minted only with a passkey or the
             // authenticator app that is anchored for the organization named in the request.
@@ -162,7 +162,7 @@ pub fn valid_step_up_purpose(value: &str) -> bool {
             // An organization's owner exports the records a relying party keeps for it; spent
             // by that relying party, never vouched for by the organization's IdP.
             | "org_records_export"
-            // Destructive admin-console actions, spent by Treato ID itself
+            // Destructive admin-console actions, spent by Lullaby itself
             // (`handlers::console_guard::ConsolePurpose`).
             | "console_user_delete"
             | "console_user_ban"

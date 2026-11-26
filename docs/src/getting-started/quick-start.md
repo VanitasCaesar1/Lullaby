@@ -1,6 +1,6 @@
 # Quick Start
 
-Get Treato ID running in 5 minutes.
+Get Lullaby running in 5 minutes.
 
 ## Prerequisites
 
@@ -14,14 +14,14 @@ Get Treato ID running in 5 minutes.
 
 ```bash
 # Clone the repository
-git clone https://github.com/treatosearch/treato-id.git
-cd treato-id
+git clone https://github.com/VanitasCaesar1/Lullaby.git
+cd Lullaby
 
 # Build (release mode recommended)
 cargo build --release
 
 # Run
-./target/release/treato-api
+./target/release/lullaby
 ```
 
 ### Windows OpenSSL Setup

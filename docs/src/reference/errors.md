@@ -1,6 +1,6 @@
 # Error Codes
 
-Treato ID returns consistent error responses across all endpoints.
+Lullaby returns consistent error responses across all endpoints.
 
 ## Error Response Format
 

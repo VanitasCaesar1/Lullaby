@@ -6,11 +6,11 @@ use axum::{
     http::{header, Method, Request, StatusCode},
 };
 use chrono::Utc;
-use serde_json::{json, Value};
-use treato_common::{
+use lullaby_common::{
     MemberRole, OrganizationMember, SsoIdentity, SsoProviderType, User, UserStatus,
 };
-use treato_storage::{Initiated, LinkedVia, SsoLink};
+use lullaby_storage::{Initiated, LinkedVia, SsoLink};
+use serde_json::{json, Value};
 use uuid::Uuid;
 
 use super::console_guard::STEP_UP_HEADER;
@@ -79,7 +79,7 @@ fn attempt(email: &str, subject: &str) -> Attempt {
 }
 
 impl E {
-    async fn org(&self) -> treato_common::Organization {
+    async fn org(&self) -> lullaby_common::Organization {
         self.fx
             .state
             .storage
@@ -134,7 +134,7 @@ impl E {
                 .scim()
                 .insert_user_in(
                     &mut tx,
-                    &treato_storage::scim::NewScimUser {
+                    &lullaby_storage::scim::NewScimUser {
                         directory_id: self.directory,
                         user_id: Some(user.id),
                         user_name: &user.email,

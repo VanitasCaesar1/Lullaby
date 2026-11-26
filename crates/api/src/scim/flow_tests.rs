@@ -327,10 +327,10 @@ async fn a_recorded_okta_provisioning_and_push_groups_cycle() {
 }
 
 /// The server `scim2-cli test` (and a hand-run authentik or validator) talks to: the full router on
-/// a loopback port over a `treato_test_*` database and Redis, one organization, one directory in
+/// a loopback port over a `lullaby_test_*` database and Redis, one organization, one directory in
 /// `observing` and one token. It prints the base URL and the token, then waits for the file named
 /// by `SCIM_HARNESS_STOP` to exist (default: ten minutes). Run it with
-/// `cargo test -p treato-api --bin treato-api scim_harness_server -- --ignored --nocapture`.
+/// `cargo test -p lullaby-api --bin lullaby scim_harness_server -- --ignored --nocapture`.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "starts a server and waits; run by hand for the conformance tools (docs/SCIM.md)"]
 async fn scim_harness_server() {

@@ -331,9 +331,9 @@ pub const APP_CALLED_PREFIXES: &[&str] = &[
         crate::handlers::events_feed::developer_events
     ),
     info(
-        title = "Treato ID",
+        title = "Lullaby",
         version = env!("CARGO_PKG_VERSION"),
-        description = "The sign-in, token and account API of Treato ID (treato-auth).",
+        description = "The sign-in, token and account API of Lullaby (lullaby).",
         license(name = "Proprietary")
     ),
     components(
@@ -410,7 +410,7 @@ pub fn oauth_authorize_login() {}
         crate::handlers::internal_api_keys::verify
     ),
     info(
-        title = "Treato ID internal",
+        title = "Lullaby internal",
         version = env!("CARGO_PKG_VERSION"),
         description = "Routes for machine clients, behind a client-credentials token with the route's scope.",
         license(name = "Proprietary")
@@ -503,12 +503,12 @@ mod tests {
                 continue;
             }
             let have = std::fs::read_to_string(&path).unwrap_or_else(|_| {
-                panic!("packages/auth-client/{file} is missing: run UPDATE_OPENAPI=1 cargo test -p treato-api openapi")
+                panic!("packages/auth-client/{file} is missing: run UPDATE_OPENAPI=1 cargo test -p lullaby-api openapi")
             });
             assert_eq!(
                 have.trim_end(),
                 want.trim_end(),
-                "{file} is stale: run UPDATE_OPENAPI=1 cargo test -p treato-api openapi"
+                "{file} is stale: run UPDATE_OPENAPI=1 cargo test -p lullaby-api openapi"
             );
         }
     }

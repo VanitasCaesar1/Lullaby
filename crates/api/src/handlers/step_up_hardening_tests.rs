@@ -1,5 +1,5 @@
 //! Review fixes on the step-up lane (3 Nov 2026, second round). DB-backed: each test returns at
-//! once without `TREATO_TEST_DATABASE_URL`.
+//! once without `LULLABY_TEST_DATABASE_URL`.
 //!
 //! - `factor_enrol` is spent through the always-on, method-checked proof (not the console guard).
 //! - The proof-attempt counter is atomic: a burst of guesses is counted exactly.
@@ -11,10 +11,10 @@ use axum::{
     Router,
 };
 use chrono::Duration;
+use lullaby_common::step_up::FACTOR_ONLY_STEP_UP_PURPOSES;
+use lullaby_common::{User, UserRole, UserStatus};
+use lullaby_core::TotpService;
 use serde_json::{json, Value};
-use treato_auth_core::TotpService;
-use treato_common::step_up::FACTOR_ONLY_STEP_UP_PURPOSES;
-use treato_common::{User, UserRole, UserStatus};
 use uuid::Uuid;
 
 use super::console_guard::STEP_UP_HEADER;

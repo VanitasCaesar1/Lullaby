@@ -5,7 +5,7 @@
 //! sign-in, a seat or a policy.
 
 use axum::http::StatusCode;
-use treato_storage::scim::DirectoryState;
+use lullaby_storage::scim::DirectoryState;
 use uuid::Uuid;
 
 use crate::error::ApiError;
@@ -56,11 +56,11 @@ use axum::{
     Extension, Json,
 };
 use chrono::Duration;
+use lullaby_common::audit::{key, AuditEvent, AuditTarget};
+use lullaby_core::Claims;
+use lullaby_storage::scim::{ScimDirectory, SeatRule};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use treato_auth_core::Claims;
-use treato_common::audit::{key, AuditEvent, AuditTarget};
-use treato_storage::scim::{ScimDirectory, SeatRule};
 
 use super::security_alert::{Alert, AlertKind, Scope};
 use super::sso_approval::{require_owner, session_of};
@@ -90,7 +90,7 @@ pub(crate) struct Moved {
 
 /// The dry run's answer as the owner reads it: counts, and the unknown seats with masked
 /// addresses.
-fn dry_run_body(report: &treato_storage::scim::DryRunReport, directory: &ScimDirectory) -> Value {
+fn dry_run_body(report: &lullaby_storage::scim::DryRunReport, directory: &ScimDirectory) -> Value {
     json!({
         "seat_rule": directory.seat_rule,
         "would_create_seat": report.would_create_seat,
@@ -121,9 +121,9 @@ fn dry_run_body(report: &treato_storage::scim::DryRunReport, directory: &ScimDir
 /// Changes no seat, account or session.
 pub(crate) async fn dry_run(
     state: &AppState,
-    conn: &mut treato_storage::PgConnection,
+    conn: &mut lullaby_storage::PgConnection,
     actor: MemberActor,
-    org: &treato_common::Organization,
+    org: &lullaby_common::Organization,
     directory: &ScimDirectory,
 ) -> Result<Value, ApiError> {
     let report = state
@@ -147,7 +147,7 @@ pub(crate) async fn dry_run(
 /// a link's mint also takes.
 async fn ensure_no_link_tokens(
     state: &AppState,
-    conn: &mut treato_storage::PgConnection,
+    conn: &mut lullaby_storage::PgConnection,
     directory: &ScimDirectory,
 ) -> Result<(), ApiError> {
     let live = state
@@ -169,8 +169,8 @@ async fn ensure_no_link_tokens(
 /// else grants seats (auto-provisioned accounts, auto-join by domain).
 async fn ensure_can_decide_seats(
     state: &AppState,
-    conn: &mut treato_storage::PgConnection,
-    org: &treato_common::Organization,
+    conn: &mut lullaby_storage::PgConnection,
+    org: &lullaby_common::Organization,
     rule: SeatRule,
 ) -> Result<(), ApiError> {
     let scim = state.storage.scim();
@@ -209,9 +209,9 @@ async fn ensure_can_decide_seats(
 /// same transaction, so a person with no group and every `pending_create` person reach the worker.
 pub(crate) async fn change_state(
     state: &AppState,
-    conn: &mut treato_storage::PgConnection,
+    conn: &mut lullaby_storage::PgConnection,
     actor: MemberActor,
-    org: &treato_common::Organization,
+    org: &lullaby_common::Organization,
     directory: &ScimDirectory,
     target: DirectoryState,
     seat_rule: Option<SeatRule>,
@@ -335,7 +335,7 @@ pub(crate) async fn change_state(
 async fn announce(
     state: &AppState,
     headers: &HeaderMap,
-    org: &treato_common::Organization,
+    org: &lullaby_common::Organization,
     actor: MemberActor,
     method: Option<&str>,
     moved: Moved,
@@ -369,7 +369,7 @@ async fn holds_administrative_power(
     if orgs
         .get_member(org_id, user_id)
         .await?
-        .is_some_and(|m| matches!(m.role, treato_common::MemberRole::Admin))
+        .is_some_and(|m| matches!(m.role, lullaby_common::MemberRole::Admin))
     {
         return Ok(true);
     }

@@ -2,7 +2,7 @@
 //! (minted with an existing passkey or authenticator app). A first factor needs none, and a
 //! sign-in's forced enrolment (enrolment token) still enrols a first factor.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::{
     body::Body,
@@ -10,9 +10,9 @@ use axum::{
     Router,
 };
 use chrono::{Duration, Utc};
+use lullaby_common::{User, UserRole, UserStatus};
+use lullaby_core::JwtService;
 use serde_json::{json, Value};
-use treato_auth_core::JwtService;
-use treato_common::{User, UserRole, UserStatus};
 use uuid::Uuid;
 
 use super::console_guard::{STEP_UP_HEADER, STEP_UP_REQUIRED};
@@ -32,7 +32,7 @@ async fn mint(state: &AppState, user: &User, session: Uuid) -> String {
     state
         .storage
         .step_up_proofs()
-        .insert_step_up_proof_with(&treato_storage::NewStepUpProof {
+        .insert_step_up_proof_with(&lullaby_storage::NewStepUpProof {
             token_hash: &JwtService::hash_refresh_token(&proof),
             user_id: user.id,
             session_id: session,
@@ -153,7 +153,7 @@ async fn with_an_app_a_passkey_needs_a_proof_and_a_new_app_needs_the_code() {
     }
     let (state, app) = guarded().await;
     let mut user = make_user(&state, UserStatus::Active, UserRole::User).await;
-    user.totp_secret = Some(treato_auth_core::TotpService::generate_secret().unwrap());
+    user.totp_secret = Some(lullaby_core::TotpService::generate_secret().unwrap());
     user.totp_enabled = true;
     state.storage.users().update(&user).await.unwrap();
     state
@@ -202,10 +202,10 @@ async fn a_first_factor_needs_no_proof() {
     }
     // Enable the app with its code: the enrolment time is recorded.
     let stored = state.storage.users().get(user.id).await.unwrap().unwrap();
-    let code = treato_auth_core::TotpService::generate_current(
+    let code = lullaby_core::TotpService::generate_current(
         stored.totp_secret.as_deref().unwrap(),
         &stored.email,
-        "Treato ID",
+        "Lullaby",
     )
     .unwrap();
     let res = post(

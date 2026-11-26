@@ -4,17 +4,17 @@
 //!
 //! The metadata tests are pure. The rest are DB-backed (they read the audit log and a user's
 //! addresses), and the de-duplication one also needs a real Redis: each returns at once without
-//! `TREATO_TEST_DATABASE_URL` (or `TREATO_TEST_REDIS_URL`/`redis-server`), and fails under
-//! `TREATO_REQUIRE_DB=1` / `TREATO_REQUIRE_REDIS=1`.
+//! `LULLABY_TEST_DATABASE_URL` (or `LULLABY_TEST_REDIS_URL`/`redis-server`), and fails under
+//! `LULLABY_REQUIRE_DB=1` / `LULLABY_REQUIRE_REDIS=1`.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use axum::http::HeaderMap;
 use axum::{extract::State, http::StatusCode, routing::post, Json, Router};
+use lullaby_common::User;
+use lullaby_storage::audit::AuditEventFilter;
 use serde_json::{json, Value};
-use treato_common::User;
-use treato_storage::audit::AuditEventFilter;
 use uuid::Uuid;
 
 use super::security_alert::{
@@ -72,7 +72,7 @@ fn security_alert_payload_has_only_allowed_metadata_keys() {
         Some(json!({"signal": "failures"})),
     );
     let value = Value::Object(metadata);
-    assert_eq!(treato_common::webhook::scrub_pii(&value), value);
+    assert_eq!(lullaby_common::webhook::scrub_pii(&value), value);
 }
 
 #[test]
@@ -138,7 +138,7 @@ impl Mail {
     }
 }
 
-pub(super) fn mail_config(base: String) -> impl FnOnce(&mut treato_common::Config) {
+pub(super) fn mail_config(base: String) -> impl FnOnce(&mut lullaby_common::Config) {
     move |c| {
         c.email.api_key = "test-key".into();
         c.email.api_base = base;
@@ -171,7 +171,7 @@ async fn events_for(
     state: &AppState,
     user: &User,
     key: &str,
-) -> Vec<treato_common::audit::StoredAuditEvent> {
+) -> Vec<lullaby_common::audit::StoredAuditEvent> {
     state
         .storage
         .audit()
@@ -273,7 +273,7 @@ async fn account_alert_event_carries_no_org_ip_or_extra() {
     let state = test_state_with(|_| {}).await;
     let user = user_with_email(&state).await;
     let mut headers = HeaderMap::new();
-    headers.insert("x-treato-client-ip", "203.0.113.9".parse().unwrap());
+    headers.insert("x-lullaby-client-ip", "203.0.113.9".parse().unwrap());
     headers.insert("user-agent", "Mozilla/5.0 test".parse().unwrap());
     raise(
         &state,
@@ -394,8 +394,8 @@ async fn operator_scope_emails_platform_address_and_skips_when_empty() {
 
 // ── Phase D, D3a: the alert actor and the owners-and-issuer audience ────────────
 
-use treato_common::audit::{AuditActor, AuditActorType};
-use treato_common::{
+use lullaby_common::audit::{AuditActor, AuditActorType};
+use lullaby_common::{
     DomainVerification, MemberRole, Organization, OrganizationMember, VerificationMethod,
 };
 
@@ -489,7 +489,7 @@ async fn org_events(
     state: &AppState,
     org: &Organization,
     key: &str,
-) -> Vec<treato_common::audit::StoredAuditEvent> {
+) -> Vec<lullaby_common::audit::StoredAuditEvent> {
     state
         .storage
         .audit()
@@ -606,9 +606,9 @@ async fn owners_and_issuer_without_an_issuer_mails_the_owners_only() {
 /// schedule is skipped by giving the delivery its last attempt.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_worker_suspends_an_organization_webhook_after_fifty_failures_and_tells_the_owners() {
-    use treato_common::webhook::HookEvent;
-    use treato_common::Organization;
-    use treato_storage::webhooks::{NewOrgWebhook, AUTO_SUSPEND_AFTER};
+    use lullaby_common::webhook::HookEvent;
+    use lullaby_common::Organization;
+    use lullaby_storage::webhooks::{NewOrgWebhook, AUTO_SUSPEND_AFTER};
 
     if test_database_url().is_none() {
         return;
@@ -673,7 +673,7 @@ async fn the_worker_suspends_an_organization_webhook_after_fifty_failures_and_te
         .unwrap();
     sqlx::query("UPDATE webhook_deliveries SET attempts = $2 WHERE id = $1")
         .bind(delivery)
-        .bind(treato_common::webhook::MAX_ATTEMPTS - 1)
+        .bind(lullaby_common::webhook::MAX_ATTEMPTS - 1)
         .execute(&pool)
         .await
         .unwrap();

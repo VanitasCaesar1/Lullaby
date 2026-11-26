@@ -5,15 +5,15 @@ use axum::{
     Extension,
 };
 use chrono::{Duration, Utc};
+use lullaby_common::{AuthorizationCode, OAuthClient, SessionAssurance, UserConsent};
 use serde::Deserialize;
-use treato_common::{AuthorizationCode, OAuthClient, SessionAssurance, UserConsent};
 use uuid::Uuid;
 
 use crate::error::ApiError;
 use crate::AppState;
 
 /// Shared light-theme CSS for server-rendered OAuth pages (login, consent).
-/// Matches the Treato ID web app's aurora-bg + glass-card design.
+/// Matches the Lullaby web app's aurora-bg + glass-card design.
 const LIGHT_THEME_CSS: &str = r#"
         :root { --surface: #f8f9fb; --surface-raised: #ffffff; --border: #e8ecf1; --text-primary: #1a1d26; --text-secondary: #5a6170; --text-muted: #8b93a1; }
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -23,9 +23,9 @@ const LIGHT_THEME_CSS: &str = r#"
         .container { position: relative; z-index: 1; background: #ffffff; padding: 40px; border-radius: 20px; width: 100%; max-width: 440px; box-shadow: 0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.02); border: 1px solid var(--border); }
         .header { text-align: center; margin-bottom: 28px; }
         h1 { font-size: 21px; font-weight: 600; color: var(--text-primary); margin-bottom: 4px; }
-        .treato-logo { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 20px; }
-        .treato-logo svg { width: 28px; height: 28px; }
-        .treato-logo span { font-size: 18px; font-weight: 600; color: var(--text-primary); }
+        .lullaby-logo { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 20px; }
+        .lullaby-logo svg { width: 28px; height: 28px; }
+        .lullaby-logo span { font-size: 18px; font-weight: 600; color: var(--text-primary); }
 "#;
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -70,7 +70,7 @@ pub async fn authorize(
     State(state): State<AppState>,
     Query(mut params): Query<AuthorizeRequest>,
     user_id: Option<Extension<Uuid>>,
-    claims: Option<Extension<treato_auth_core::Claims>>,
+    claims: Option<Extension<lullaby_core::Claims>>,
 ) -> Result<AuthorizeResponse, ApiError> {
     let claims = claims.map(|Extension(c)| c);
     // RFC 9126: If request_uri is present, resolve PAR data
@@ -142,7 +142,7 @@ pub async fn authorize(
     }
 
     // PKCE enforcement (RFC 7636): public clients MUST use PKCE
-    if client.client_type == treato_common::ClientType::Public && params.code_challenge.is_none() {
+    if client.client_type == lullaby_common::ClientType::Public && params.code_challenge.is_none() {
         return redirect_error(
             &params.redirect_uri,
             "invalid_request",
@@ -488,9 +488,9 @@ type ConsentError = (StatusCode, axum::Json<serde_json::Value>);
 /// claims; no claims or no session gives none.
 pub(super) async fn minting_assurance(
     state: &AppState,
-    claims: Option<&treato_auth_core::Claims>,
+    claims: Option<&lullaby_core::Claims>,
     user_id: Uuid,
-) -> treato_common::Result<(SessionAssurance, Option<Uuid>)> {
+) -> lullaby_common::Result<(SessionAssurance, Option<Uuid>)> {
     let Some(claims) = claims else {
         return Ok((SessionAssurance::default(), None));
     };
@@ -623,7 +623,7 @@ fn append_query(redirect_uri: &str, params: &[(&str, &str)]) -> String {
 pub async fn authorize_consent(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
-    claims: Option<Extension<treato_auth_core::Claims>>,
+    claims: Option<Extension<lullaby_core::Claims>>,
     req: axum::extract::Request,
 ) -> Result<axum::Json<serde_json::Value>, ConsentError> {
     let claims = claims.map(|Extension(c)| c);
@@ -762,7 +762,7 @@ pub async fn authorize_consent(
         .map_err(|_| consent_server_error())?;
 
     // Audit: consent granted (user and client only)
-    let audit = treato_common::AuditLog::new(user_id, treato_common::AuditAction::ConsentGranted)
+    let audit = lullaby_common::AuditLog::new(user_id, lullaby_common::AuditAction::ConsentGranted)
         .with_details(&format!(
             "client_id={}, scopes={}",
             client.id,
@@ -848,7 +848,7 @@ fn build_redirect(redirect_uri: &str, code: &str, state: Option<&str>) -> Redire
 async fn generate_auth_code(
     state: &AppState,
     user_id: Uuid,
-    claims: Option<&treato_auth_core::Claims>,
+    claims: Option<&lullaby_core::Claims>,
     params: &AuthorizeRequest,
 ) -> Result<AuthorizeResponse, ApiError> {
     let code = generate_code();
@@ -1146,8 +1146,8 @@ mod consent_tests {
         body::Body,
         http::{header, Method, Request, StatusCode},
     };
-    use treato_common::{OAuthClient, User};
-    use treato_storage::Storage;
+    use lullaby_common::{OAuthClient, User};
+    use lullaby_storage::Storage;
     use uuid::Uuid;
 
     use crate::test_support::{app_for, request_json, send, test_database_url, test_state};
@@ -1589,7 +1589,7 @@ mod consent_tests {
         let state = test_state().await;
         let fx_client = setup(&state, true).await;
         let hash =
-            treato_auth_core::PasswordService::hash("Sup3r-secret-pass!").expect("hash password");
+            lullaby_core::PasswordService::hash("Sup3r-secret-pass!").expect("hash password");
         let mut user = User::new(format!("legacy-{}@example.invalid", Uuid::new_v4()), hash);
         user.email_verified = true;
         state

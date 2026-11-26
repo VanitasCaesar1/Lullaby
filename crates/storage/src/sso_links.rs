@@ -2,8 +2,8 @@
 //! migration 065). Sign-in finds the account by link, not by address. A link implies no seat.
 
 use chrono::{DateTime, Utc};
+use lullaby_common::{Error, Result};
 use sqlx::{PgConnection, PgPool};
-use treato_common::{Error, Result};
 use uuid::Uuid;
 
 /// How a link came to exist (`sso_links.linked_via`).

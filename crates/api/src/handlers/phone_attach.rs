@@ -27,9 +27,9 @@
 
 use axum::{extract::State, Extension, Json};
 use chrono::Utc;
+use lullaby_common::factor::{AttachProof, PhoneAttachment};
+use lullaby_common::{AuditAction, AuditLog, Credential, CredentialType, OtpAction, User};
 use serde::{Deserialize, Serialize};
-use treato_common::factor::{AttachProof, PhoneAttachment};
-use treato_common::{AuditAction, AuditLog, Credential, CredentialType, OtpAction, User};
 use uuid::Uuid;
 
 use super::reauth::{can_reauth, require_reauth, ReauthMethod, ReauthProof};
@@ -353,7 +353,7 @@ pub struct PhoneAttachVerifyResponse {
 pub async fn phone_attach_verify(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
-    claims: Option<Extension<treato_auth_core::Claims>>,
+    claims: Option<Extension<lullaby_core::Claims>>,
     headers: axum::http::HeaderMap,
     Json(req): Json<PhoneAttachVerifyRequest>,
 ) -> Result<Json<PhoneAttachVerifyResponse>, ApiError> {

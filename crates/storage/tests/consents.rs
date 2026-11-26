@@ -1,8 +1,8 @@
 //! DB-backed tests for the DPDP consent and rights-request stores
 //! (`crates/storage/src/{consents,rights_requests}.rs`, migration 033).
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name starts with
-//! `treato_test_`; otherwise each test is a no-op.
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
+//! `lullaby_test_`; otherwise each test is a no-op.
 //!
 //! Every test uses its own purpose (`t_<random>`) and its own users, so the seeded notices and
 //! other tests' rows are never touched; `Cleanup` removes what a test made.
@@ -12,15 +12,15 @@ mod support;
 use std::sync::Arc;
 
 use chrono::Duration;
-use sqlx::postgres::PgPoolOptions;
-use sqlx::PgPool;
-use treato_common::config::DatabaseConfig;
-use treato_common::consent::{ConsentChannel, RightsKind, RightsStatus};
-use treato_common::{Error, User};
-use treato_storage::consents::{GUARDIAN_REQUIRED, NOTICE_NOT_CURRENT};
-use treato_storage::{
+use lullaby_common::config::DatabaseConfig;
+use lullaby_common::consent::{ConsentChannel, RightsKind, RightsStatus};
+use lullaby_common::{Error, User};
+use lullaby_storage::consents::{GUARDIAN_REQUIRED, NOTICE_NOT_CURRENT};
+use lullaby_storage::{
     GrantOutcome, NewConsent, NewNotice, NewRightsRequest, Storage, TransitionOutcome,
 };
+use sqlx::postgres::PgPoolOptions;
+use sqlx::PgPool;
 use uuid::Uuid;
 
 /// A `Storage` and a second pool for raw SQL; `None` (the test is a no-op) when the env var is
@@ -141,7 +141,7 @@ async fn seeded_notices_exist_for_account_and_marketing_only() {
         account
             .title
             .as_deref()
-            .is_some_and(|t| !t.contains("Treato")),
+            .is_some_and(|t| !t.contains("Lullaby")),
         "{:?}",
         account.title
     );

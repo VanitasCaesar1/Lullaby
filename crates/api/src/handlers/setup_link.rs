@@ -22,12 +22,12 @@ use axum::{
     Extension, Json,
 };
 use chrono::Utc;
-use serde::Deserialize;
-use serde_json::{json, Value};
-use treato_auth_core::{Claims, JwtService};
-use treato_storage::setup_links::{
+use lullaby_core::{Claims, JwtService};
+use lullaby_storage::setup_links::{
     IssueError, IssuedByPower, NewSetupLink, RevokeReason, SetupLink,
 };
+use serde::Deserialize;
+use serde_json::{json, Value};
 use uuid::Uuid;
 
 use super::security_alert::{Alert, AlertKind, Scope};
@@ -144,7 +144,7 @@ async fn count_issue(state: &AppState, kind: &str, id: Uuid, limit: u64) -> Resu
     }
 }
 
-async fn org_of(state: &AppState, org_id: Uuid) -> Result<treato_common::Organization, ApiError> {
+async fn org_of(state: &AppState, org_id: Uuid) -> Result<lullaby_common::Organization, ApiError> {
     state
         .storage
         .organizations()
@@ -153,7 +153,7 @@ async fn org_of(state: &AppState, org_id: Uuid) -> Result<treato_common::Organiz
         .ok_or_else(|| ApiError::not_found("organization_not_found", "Organization not found"))
 }
 
-fn actor_audit(member: MemberActor) -> treato_common::audit::AuditActor {
+fn actor_audit(member: MemberActor) -> lullaby_common::audit::AuditActor {
     super::sso_draft::Actor::from(member).audit()
 }
 
@@ -261,12 +261,12 @@ pub async fn issue_setup_link(
 
 async fn mail_invite(
     state: &AppState,
-    org: &treato_common::Organization,
+    org: &lullaby_common::Organization,
     link: &SetupLink,
     contact: &str,
     token: &str,
 ) {
-    let template = treato_common::EmailTemplate::SetupLinkInvite {
+    let template = lullaby_common::EmailTemplate::SetupLinkInvite {
         org_name: org.name.clone(),
         link_url: link_url(state, token),
         expires_on: link.expires_at.format("%-d %b %Y").to_string(),
@@ -433,13 +433,13 @@ pub async fn revoke_setup_link(
 pub async fn expire_due(state: &AppState) -> Result<usize, ApiError> {
     let expired = state.storage.setup_links().expire_due().await?;
     for link in &expired {
-        let event = treato_common::audit::AuditEvent::new(
-            treato_common::audit::key::ORGANIZATION_SETUP_LINK_EXPIRED,
+        let event = lullaby_common::audit::AuditEvent::new(
+            lullaby_common::audit::key::ORGANIZATION_SETUP_LINK_EXPIRED,
         )
-        .actor(treato_common::audit::AuditActor::system(
+        .actor(lullaby_common::audit::AuditActor::system(
             "setup_link_expiry",
         ))
-        .target(treato_common::audit::AuditTarget::new(
+        .target(lullaby_common::audit::AuditTarget::new(
             "organization",
             link.organization_id,
         ))
@@ -467,10 +467,10 @@ pub async fn scrub_contact(
 ) -> Result<Json<Value>, ApiError> {
     let email = super::admin_users::clean_email(&req.email)?;
     let rows = state.storage.setup_links().scrub_contact(&email).await?;
-    let event = treato_common::audit::AuditEvent::new(
-        treato_common::audit::key::SETUP_LINK_CONTACT_SCRUBBED,
+    let event = lullaby_common::audit::AuditEvent::new(
+        lullaby_common::audit::key::SETUP_LINK_CONTACT_SCRUBBED,
     )
-    .actor(treato_common::audit::AuditActor::admin(admin_id))
+    .actor(lullaby_common::audit::AuditActor::admin(admin_id))
     .metadata(json!({ "rows": rows }));
     super::consents::record_event(&state, super::console_audit::with_request(event, &headers))
         .await;

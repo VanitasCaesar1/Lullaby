@@ -108,8 +108,8 @@ mod tests {
         routing::get,
         Extension, Router,
     };
-    use treato_common::config::DatabaseConfig;
-    use treato_storage::Storage;
+    use lullaby_common::config::DatabaseConfig;
+    use lullaby_storage::Storage;
     use uuid::Uuid;
 
     use super::export_audit_logs;
@@ -125,7 +125,7 @@ mod tests {
         };
         Arc::new(
             Storage::connect_lazy(
-                "postgres://treato:s3cret@127.0.0.1:1/treato_test_none",
+                "postgres://lullaby:s3cret@127.0.0.1:1/lullaby_test_none",
                 &lazy,
             )
             .expect("lazy storage"),
@@ -143,7 +143,7 @@ mod tests {
             "connect",
             "127.0.0.1",
             "s3cret",
-            "treato_test",
+            "lullaby_test",
         ] {
             assert!(!text.contains(leak), "body leaked {leak:?}: {text}");
         }

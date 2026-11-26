@@ -3,7 +3,7 @@
 //! POST /otp/send  — Send OTP to phone via SMS
 //! POST /otp/verify — Verify OTP and return tokens
 //!
-//! These are the "v2" endpoints used by treato-mobile. The older
+//! These are the "v2" endpoints used by example-mobile. The older
 //! `/phone/otp/request` and `/phone/otp/verify` remain for backward
 //! compatibility (older native apps use them).
 
@@ -11,10 +11,10 @@ use super::org_sign_in::{require_org_sign_in_by_phone, SignInError};
 use axum::http::HeaderMap;
 use axum::{extract::State, http::StatusCode, Json};
 use chrono::Utc;
+use lullaby_common::OtpAction;
+use lullaby_core::JwtService;
+use lullaby_storage::device_info_from_headers;
 use serde::{Deserialize, Serialize};
-use treato_auth_core::JwtService;
-use treato_common::OtpAction;
-use treato_storage::device_info_from_headers;
 use uuid::Uuid;
 
 use super::adaptive_mfa::SignInContext;
@@ -175,7 +175,7 @@ pub async fn otp_send(
         // Send failures don't depend on whether an account exists, so the
         // real outcome is safe to return. Pretending success strands the
         // user on a code screen with nothing to verify.
-        Err(e) if e == treato_auth_core::sms::OTP_STORAGE_UNAVAILABLE => {
+        Err(e) if e == lullaby_core::sms::OTP_STORAGE_UNAVAILABLE => {
             tracing::error!(phone = %phone_tail(&phone), "OTP send aborted: pending-OTP storage unavailable");
             Err((
                 StatusCode::SERVICE_UNAVAILABLE,
@@ -312,7 +312,7 @@ pub(super) async fn sign_in_proven(
     let step = passwordless_second_factor(
         state,
         &user,
-        &SignInContext::from_headers(headers, treato_common::amr::method::SMS),
+        &SignInContext::from_headers(headers, lullaby_common::amr::method::SMS),
     )
     .await?;
     if let Some(challenge) = step.challenge {
@@ -329,7 +329,7 @@ pub(super) async fn sign_in_proven(
     let dos = headers.get("x-device-os").and_then(|v| v.to_str().ok());
 
     // Create tokens
-    let treato_claims = super::claims::build_treato_claims_for_session(
+    let lullaby_claims = super::claims::build_lullaby_claims_for_session(
         state,
         &crate::handlers::claims::ClaimsRequest::new(
             user.id,
@@ -348,7 +348,7 @@ pub(super) async fn sign_in_proven(
             user.name.as_deref(),
             Some(phone),
             Some(true),
-            treato_claims,
+            lullaby_claims,
             req.client_id.as_deref(),
             session_id,
         )
@@ -420,7 +420,7 @@ pub(super) async fn sign_in_proven(
         super::login::LoginEvent::new(
             &ip,
             ua,
-            treato_common::LoginMethod::PhoneOtp,
+            lullaby_common::LoginMethod::PhoneOtp,
             req.client_id.as_deref(),
             req.app_source.as_deref().or(req.client_id.as_deref()),
         )
@@ -519,13 +519,13 @@ async fn check_code(
         protection::code_failed(state, &ctx, Who::Identifier(phone)).await;
         let client_ip = super::login::extract_ip(headers);
         let user_agent = super::login::extract_ua(headers);
-        let attempt = treato_common::LoginAttempt::failure(
+        let attempt = lullaby_common::LoginAttempt::failure(
             phone,
-            treato_common::LoginFailureReason::InvalidCredentials,
+            lullaby_common::LoginFailureReason::InvalidCredentials,
             &client_ip,
             &user_agent,
         )
-        .with_login_method(treato_common::LoginMethod::PhoneOtp);
+        .with_login_method(lullaby_common::LoginMethod::PhoneOtp);
         let _ = state.storage.audit().record_login(&attempt).await;
 
         return Err(SignInError::from((
@@ -572,12 +572,12 @@ pub(super) async fn resolve_or_create_user(
     phone: &str,
     phone_normalized: &str,
     headers: &HeaderMap,
-) -> Result<(treato_common::User, bool), (StatusCode, Json<ErrorResponse>)> {
+) -> Result<(lullaby_common::User, bool), (StatusCode, Json<ErrorResponse>)> {
     // 0. Settle who owns the number before looking it up: no unproven claim may answer.
     super::proven_identifier::settle_proven(
         state,
         headers,
-        treato_common::CredentialType::Phone,
+        lullaby_common::CredentialType::Phone,
         phone,
         phone_normalized,
     )
@@ -596,7 +596,7 @@ pub(super) async fn resolve_or_create_user(
     match state
         .storage
         .credentials()
-        .find_verified(treato_common::CredentialType::Phone, phone_normalized)
+        .find_verified(lullaby_common::CredentialType::Phone, phone_normalized)
         .await
     {
         Ok(Some(cred)) => {
@@ -637,10 +637,10 @@ pub(super) async fn resolve_or_create_user(
         Ok(Some(user)) => {
             let mut user = refuse_inactive(user)?;
             // Migrate credential
-            let cred = treato_common::Credential {
+            let cred = lullaby_common::Credential {
                 id: Uuid::new_v4(),
                 user_id: user.id,
-                credential_type: treato_common::CredentialType::Phone,
+                credential_type: lullaby_common::CredentialType::Phone,
                 identifier: phone.to_string(),
                 identifier_normalized: phone_normalized.to_string(),
                 is_verified: true,
@@ -662,7 +662,7 @@ pub(super) async fn resolve_or_create_user(
             // 3. New user — rate limit account creation per IP.
             check_account_creation_limit(state, headers).await?;
 
-            let user = treato_common::User::new_with_phone(phone.to_string());
+            let user = lullaby_common::User::new_with_phone(phone.to_string());
             state.storage.users().create(&user).await.map_err(|e| {
                 tracing::error!("Failed to create user: {}", e);
                 (
@@ -673,10 +673,10 @@ pub(super) async fn resolve_or_create_user(
                 )
             })?;
 
-            let cred = treato_common::Credential {
+            let cred = lullaby_common::Credential {
                 id: Uuid::new_v4(),
                 user_id: user.id,
-                credential_type: treato_common::CredentialType::Phone,
+                credential_type: lullaby_common::CredentialType::Phone,
                 identifier: phone.to_string(),
                 identifier_normalized: phone_normalized.to_string(),
                 is_verified: true,
@@ -745,8 +745,8 @@ async fn check_account_creation_limit(
 /// Refuse a suspended (`403 account_suspended`) or deleted (`401`) account the way the auth
 /// middleware does, in the `{"error": ...}` shape these handlers answer with.
 pub(super) fn refuse_inactive(
-    user: treato_common::User,
-) -> Result<treato_common::User, (StatusCode, Json<ErrorResponse>)> {
+    user: lullaby_common::User,
+) -> Result<lullaby_common::User, (StatusCode, Json<ErrorResponse>)> {
     super::ensure_user_active(user).map_err(|e| {
         (
             e.status(),
@@ -791,17 +791,17 @@ pub(crate) fn phone_tail(phone: &str) -> &str {
 mod tests {
     use crate::test_support::{app_for, request_json, test_redis, test_state_with_cache};
     use axum::http::{Method, StatusCode};
-    use treato_common::{OtpAction, PendingOtp};
+    use lullaby_common::{OtpAction, PendingOtp};
 
     #[tokio::test(flavor = "multi_thread")]
     async fn a_code_sent_for_a_password_reset_does_not_sign_in() {
         let Some(redis) = test_redis().await else {
-            eprintln!("skipped: no Redis (TREATO_TEST_REDIS_URL or redis-server)");
+            eprintln!("skipped: no Redis (LULLABY_TEST_REDIS_URL or redis-server)");
             return;
         };
         let state = test_state_with_cache(redis.cache.clone(), |c| {
             c.sms.enabled = true;
-            c.sms.provider = Some(treato_common::SmsProviderKind::Log);
+            c.sms.provider = Some(lullaby_common::SmsProviderKind::Log);
         })
         .await;
         let app = app_for(state).await;
@@ -850,12 +850,12 @@ mod tests {
     #[tokio::test(flavor = "multi_thread")]
     async fn a_number_typed_with_spaces_is_the_same_number() {
         let Some(redis) = test_redis().await else {
-            eprintln!("skipped: no Redis (TREATO_TEST_REDIS_URL or redis-server)");
+            eprintln!("skipped: no Redis (LULLABY_TEST_REDIS_URL or redis-server)");
             return;
         };
         let state = test_state_with_cache(redis.cache.clone(), |c| {
             c.sms.enabled = true;
-            c.sms.provider = Some(treato_common::SmsProviderKind::Log);
+            c.sms.provider = Some(lullaby_common::SmsProviderKind::Log);
         })
         .await;
         let app = app_for(state).await;
@@ -959,10 +959,10 @@ mod tests {
 
 #[cfg(test)]
 mod hook_tests {
-    //! DB-backed: skipped (returns at once) without `TREATO_TEST_DATABASE_URL`.
+    //! DB-backed: skipped (returns at once) without `LULLABY_TEST_DATABASE_URL`.
 
     use axum::http::{HeaderMap, HeaderValue};
-    use treato_common::webhook::HookEvent;
+    use lullaby_common::webhook::HookEvent;
     use uuid::Uuid;
 
     use super::resolve_or_create_user;
@@ -996,7 +996,7 @@ mod hook_tests {
             let audit = state.storage.audit();
             async move {
                 audit
-                    .list_events(&treato_storage::audit::AuditEventFilter {
+                    .list_events(&lullaby_storage::audit::AuditEventFilter {
                         target_id: Some(user_id.to_string()),
                         key_prefix: Some("Interaction.Register".to_string()),
                         limit: 100,

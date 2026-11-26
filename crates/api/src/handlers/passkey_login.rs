@@ -13,11 +13,11 @@ use axum::{
     Json,
 };
 use chrono::Utc;
-use serde::{Deserialize, Serialize};
-use treato_auth_core::{
+use lullaby_common::{User, UserStatus};
+use lullaby_core::{
     AuthenticationOutcome, AuthenticationState, DiscoverableState, JwtService, StoredPasskey,
 };
-use treato_common::{User, UserStatus};
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::login::{extract_ip, extract_ua};
@@ -324,7 +324,7 @@ struct Matched {
     id: String,
     user_verified: bool,
     /// What the new session records as its `auth_factor_ref` (design §A.9).
-    factor: treato_common::factor::FactorRef,
+    factor: lullaby_common::factor::FactorRef,
 }
 
 /// Apply a verified assertion to the user's passkeys and save the new counter, backup state and
@@ -359,7 +359,7 @@ async fn persist_outcome(
     Ok(Matched {
         id: matched_id,
         user_verified,
-        factor: treato_common::factor::FactorRef::Passkey(hex::encode(credential_id)),
+        factor: lullaby_common::factor::FactorRef::Passkey(hex::encode(credential_id)),
     })
 }
 
@@ -620,8 +620,8 @@ pub async fn passkey_login_finish(
 /// `mfa_required` challenge, finished at `/login/mfa` (the passkey stays in the sign-in's `amr`).
 /// Every other flagged sign-in gets its tokens and the account holder an alert. A user-verified
 /// assertion (the server checked the UV flag) is recorded as `amr: ["passkey", "uv"]`: possession
-/// of the key plus the device's biometric or PIN, two factor classes (`treato_common::amr`), so
-/// the token carries `mfa` and `urn:treato:mfa` and the console's admin MFA rule and
+/// of the key plus the device's biometric or PIN, two factor classes (`lullaby_common::amr`), so
+/// the token carries `mfa` and `urn:lullaby:mfa` and the console's admin MFA rule and
 /// organization MFA count it (founder decision, 6 Nov 2026). One without user verification (only
 /// when `webauthn.require_user_verification` is off) records nothing.
 async fn complete_login(
@@ -660,7 +660,7 @@ async fn complete_login(
         &user,
         &super::adaptive_mfa::SignInContext::from_headers(
             headers,
-            treato_common::amr::method::PASSKEY,
+            lullaby_common::amr::method::PASSKEY,
         ),
     )
     .await;
@@ -670,7 +670,7 @@ async fn complete_login(
             state,
             &user,
             Some(reason),
-            treato_common::amr::method::PASSKEY,
+            lullaby_common::amr::method::PASSKEY,
         )
         .await?;
         return Ok(Json(SignInOutcome::MfaRequired(Box::new(challenge))));
@@ -686,7 +686,7 @@ async fn complete_login(
     let phone_ref = user.phone.as_deref();
 
     // Resolve RBAC claims for passkey login
-    let treato_claims = super::claims::build_treato_claims_for_session(
+    let lullaby_claims = super::claims::build_lullaby_claims_for_session(
         state,
         &crate::handlers::claims::ClaimsRequest::new(
             user.id,
@@ -700,7 +700,7 @@ async fn complete_login(
     let refresh_token_hash = JwtService::hash_refresh_token(&refresh_token);
 
     // Device info: the app's X-Device-Name / X-Device-OS when sent, else the User-Agent
-    let device = treato_storage::device_info_from_headers(
+    let device = lullaby_storage::device_info_from_headers(
         &user_agent,
         headers.get("x-device-name").and_then(|v| v.to_str().ok()),
         headers.get("x-device-os").and_then(|v| v.to_str().ok()),
@@ -741,7 +741,7 @@ async fn complete_login(
         .with_auth_factor_ref(Some(factor));
 
     let (access_token, expires_in) = {
-        let methods = treato_common::amr::passkey_methods(user_verified);
+        let methods = lullaby_common::amr::passkey_methods(user_verified);
         let access_token = state
             .jwt_service
             .create_access_token_with_rbac_for_session(
@@ -750,7 +750,7 @@ async fn complete_login(
                 user.name.as_deref(),
                 phone_ref,
                 Some(user.phone_verified),
-                treato_claims,
+                lullaby_claims,
                 client_id,
                 user_verified.then_some(&methods[..]),
                 session.id,
@@ -766,7 +766,7 @@ async fn complete_login(
             })?;
         // The session records the same assurance as the token.
         session.assurance =
-            treato_common::SessionAssurance::verified(user_verified.then_some(&methods[..]), now);
+            lullaby_common::SessionAssurance::verified(user_verified.then_some(&methods[..]), now);
         state
             .storage
             .sessions()
@@ -792,7 +792,7 @@ async fn complete_login(
         super::login::LoginEvent::new(
             &client_ip,
             &user_agent,
-            treato_common::LoginMethod::Passkey,
+            lullaby_common::LoginMethod::Passkey,
             client_id,
             app_source_hint,
         )
@@ -812,8 +812,8 @@ async fn complete_login(
 #[cfg(test)]
 mod tests {
     use axum::http::{Method, StatusCode};
+    use lullaby_core::WebAuthnService;
     use serde_json::json;
-    use treato_auth_core::WebAuthnService;
 
     use super::{
         parse_login_state, tagged_discoverable_state, LoginState, LoginTarget,
@@ -874,8 +874,8 @@ mod tests {
 
     #[test]
     fn stored_discoverable_state_is_tagged_and_round_trips() {
-        let service = WebAuthnService::new("localhost", "http://localhost:3005", "Treato ID")
-            .expect("service");
+        let service =
+            WebAuthnService::new("localhost", "http://localhost:3005", "Lullaby").expect("service");
         let (_challenge, discoverable) = service
             .start_discoverable_authentication()
             .expect("start discoverable");
@@ -896,7 +896,7 @@ mod tests {
     }
 
     /// Needs a database: ceremony state lives in `temp_data`. Skipped (returns early) when
-    /// `TREATO_TEST_DATABASE_URL` is unset.
+    /// `LULLABY_TEST_DATABASE_URL` is unset.
     #[tokio::test(flavor = "multi_thread")]
     async fn discoverable_start_returns_an_empty_allow_list_and_a_tagged_session() {
         let Some(_) = test_database_url() else {
@@ -967,7 +967,7 @@ mod tests {
         let state = test_state().await;
         state.jwt_service.add_expected_audience("test-native");
         let app = app_for(state.clone()).await;
-        let user = treato_common::User::new(
+        let user = lullaby_common::User::new(
             format!("passkey-book-{}@example.invalid", uuid::Uuid::new_v4()),
             String::new(),
         );
@@ -1065,7 +1065,7 @@ mod tests {
         // Boot registers every client's audience; the test state has none of them.
         state.jwt_service.add_expected_audience("test-native");
         let app = app_for(state.clone()).await;
-        let user = treato_common::User::new(
+        let user = lullaby_common::User::new(
             format!("passkey-login-{}@example.invalid", uuid::Uuid::new_v4()),
             String::new(),
         );
@@ -1165,7 +1165,7 @@ mod tests {
         let _ = state.storage.users().delete(user.id).await;
     }
 
-    /// Needs a database (state lookup). Skipped when `TREATO_TEST_DATABASE_URL` is unset.
+    /// Needs a database (state lookup). Skipped when `LULLABY_TEST_DATABASE_URL` is unset.
     #[tokio::test(flavor = "multi_thread")]
     async fn finish_with_an_unknown_session_is_401() {
         let Some(_) = test_database_url() else {

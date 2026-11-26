@@ -1,6 +1,6 @@
 //! Which address a request really came from.
 //!
-//! Treato ID runs behind a reverse proxy, and the apps' own
+//! Lullaby runs behind a reverse proxy, and the apps' own
 //! servers call it on behalf of their users. Every rate limit, alert
 //! and audit row keys on the client address, so it is resolved once per request
 //! here and nowhere else.
@@ -19,14 +19,14 @@
 //!    the client: a published container port reached through the Docker
 //!    gateway must not let a caller pick its address.
 //! 4. A BFF server that sends its forwarder key may name its own user with
-//!    `X-Treato-End-User-IP`. Without the key that header is ignored, so all of
+//!    `X-Lullaby-End-User-IP`. Without the key that header is ignored, so all of
 //!    a BFF's users would otherwise share the BFF's address.
 //!
-//! The result is written to the internal `x-treato-client-ip` header after any
+//! The result is written to the internal `x-lullaby-client-ip` header after any
 //! incoming copy is removed, and the forwarder headers are removed too, so
 //! handlers and logs never see a caller-chosen value.
 //!
-//! Beside it goes `x-treato-client-ip-source`, how much the address says about a person
+//! Beside it goes `x-lullaby-client-ip-source`, how much the address says about a person
 //! ([`IpSource`]). An address that names a server (a BFF on the internal network, a BFF with its
 //! key and no end-user address, a chain of our own proxies) must not become a protection counter
 //! key: every user of that server would share it (`docs/designs/protection-wave6.md`, D17).
@@ -42,14 +42,14 @@ use ipnet::IpNet;
 use subtle::ConstantTimeEq;
 
 /// Internal header holding the resolved client address. Never accepted from a caller.
-pub const CLIENT_IP_HEADER: &str = "x-treato-client-ip";
+pub const CLIENT_IP_HEADER: &str = "x-lullaby-client-ip";
 /// Internal header holding how the client address was derived ([`IpSource`]). Never accepted from
 /// a caller.
-pub const CLIENT_IP_SOURCE_HEADER: &str = "x-treato-client-ip-source";
+pub const CLIENT_IP_SOURCE_HEADER: &str = "x-lullaby-client-ip-source";
 /// Header a BFF server sends with its forwarder key.
-pub const FORWARDER_KEY_HEADER: &str = "x-treato-forwarder-key";
+pub const FORWARDER_KEY_HEADER: &str = "x-lullaby-forwarder-key";
 /// Header a BFF server uses to name its user's address.
-pub const END_USER_IP_HEADER: &str = "x-treato-end-user-ip";
+pub const END_USER_IP_HEADER: &str = "x-lullaby-end-user-ip";
 
 /// Cloudflare's published edge ranges (https://www.cloudflare.com/ips/, read
 /// 2026-10-27). `CLOUDFLARE_IP_RANGES` replaces the list when Cloudflare changes it.
@@ -370,7 +370,7 @@ mod tests {
     const KEY: &str = "website-forwarder-key-0123456789abcdef";
 
     fn policy() -> ClientIpPolicy {
-        ClientIpPolicy::new(None, None, Some(&format!("treato-website={KEY}")))
+        ClientIpPolicy::new(None, None, Some(&format!("example-website={KEY}")))
     }
 
     fn headers(pairs: &[(&str, &str)]) -> HeaderMap {
@@ -403,7 +403,7 @@ mod tests {
 
     #[test]
     fn cloudflare_through_the_proxy_uses_cf_connecting_ip() {
-        // Cloudflare edge -> Dokploy proxy (172.18.0.2) -> Treato ID.
+        // Cloudflare edge -> Dokploy proxy (172.18.0.2) -> Lullaby.
         let h = headers(&[
             ("x-forwarded-for", "104.23.1.9"),
             ("cf-connecting-ip", "49.36.10.20"),
@@ -486,7 +486,7 @@ mod tests {
 
     #[test]
     fn short_forwarder_keys_are_refused() {
-        let p = ClientIpPolicy::new(None, None, Some("treato-website=short"));
+        let p = ClientIpPolicy::new(None, None, Some("example-website=short"));
         let h = headers(&[
             (FORWARDER_KEY_HEADER, "short"),
             (END_USER_IP_HEADER, "49.36.10.22"),

@@ -3,8 +3,8 @@
 //! (IdP, encrypted responses, AES and OAEP) are the C0 spike's.
 
 use base64::Engine as _;
+use lullaby_common::{NameIdFormat, SamlAttributeMapping, SamlConfig};
 use openssl::x509::X509;
-use treato_common::{NameIdFormat, SamlAttributeMapping, SamlConfig};
 
 use crate::saml::{SamlError, SamlSp};
 use crate::saml_encryption::{check_encryption_policy, refused_algorithms, scan_encryption};

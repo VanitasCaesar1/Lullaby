@@ -1,10 +1,10 @@
 //! `developer_middleware` (Wave 4, E2a; design Item 3, "`developer_middleware`"): a bearer that
-//! starts `tsk_` is an API key and goes only to the key check, anything else goes only to the org
+//! starts `lsk_` is an API key and goes only to the key check, anything else goes only to the org
 //! M2M verifier, and neither falls back to the other; the scope, the app, the organization and the
 //! token record are all checked at use; the developer buckets are apart from the other buckets.
 //!
 //! The routes under `/developer/v1/_test/` exist in test builds only. DB-backed: each test returns
-//! at once without `TREATO_TEST_DATABASE_URL`.
+//! at once without `LULLABY_TEST_DATABASE_URL`.
 
 use std::sync::Arc;
 
@@ -14,12 +14,12 @@ use axum::{
     Router,
 };
 use chrono::{Duration, Utc};
+use lullaby_common::{Organization, UserRole, UserStatus};
+use lullaby_core::api_key::{self, NewSecret, SecretKind};
+use lullaby_core::JwtService;
+use lullaby_storage::machine_apps::{NewMachineApp, NewMachineCredential};
+use lullaby_storage::org_api_keys::NewOrgApiKey;
 use serde_json::{json, Value};
-use treato_auth_core::api_key::{self, NewSecret, SecretKind};
-use treato_auth_core::JwtService;
-use treato_common::{Organization, UserRole, UserStatus};
-use treato_storage::machine_apps::{NewMachineApp, NewMachineCredential};
-use treato_storage::org_api_keys::NewOrgApiKey;
 use uuid::Uuid;
 
 use crate::middleware::suspension_tests::{make_user, session_token};
@@ -175,19 +175,19 @@ fn unauthorized(res: &TestResponse) -> bool {
 
 #[test]
 fn a_bearer_is_a_key_only_by_its_tsk_prefix() {
-    assert_eq!(bearer_kind("tsk_dev_abc.def"), BearerKind::ApiKey);
-    assert_eq!(bearer_kind("tsk_"), BearerKind::ApiKey);
+    assert_eq!(bearer_kind("lsk_dev_abc.def"), BearerKind::ApiKey);
+    assert_eq!(bearer_kind("lsk_"), BearerKind::ApiKey);
     assert_eq!(bearer_kind("a.b.c"), BearerKind::Jwt);
     assert_eq!(bearer_kind(""), BearerKind::Jwt);
     // Nothing but the exact lowercase prefix at the start makes a key.
     assert_eq!(bearer_kind("TSK_dev_abc.def"), BearerKind::Jwt);
-    assert_eq!(bearer_kind(" tsk_dev_abc.def"), BearerKind::Jwt);
+    assert_eq!(bearer_kind(" lsk_dev_abc.def"), BearerKind::Jwt);
     assert_eq!(bearer_kind("xtsk_dev_abc.def"), BearerKind::Jwt);
-    assert_eq!(bearer_kind("tsm_dev_abc.def"), BearerKind::Jwt);
+    assert_eq!(bearer_kind("lsm_dev_abc.def"), BearerKind::Jwt);
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn tsk_bearer_is_never_tried_as_a_jwt() {
+async fn lsk_bearer_is_never_tried_as_a_jwt() {
     let Some(f) = fx().await else { return };
     let (_, key) = f.key(&["events:read"], 30).await;
     let ok = get(&f.app, EVENTS, Some(&key), "10.30.1.1").await;
@@ -196,9 +196,9 @@ async fn tsk_bearer_is_never_tried_as_a_jwt() {
     assert_eq!(body["organization_id"], json!(f.org.to_string()));
     assert_eq!(body["credential"], json!("api_key"));
 
-    // A valid org M2M token written behind the `tsk_` prefix is not rescued by the JWT check.
+    // A valid org M2M token written behind the `lsk_` prefix is not rescued by the JWT check.
     let token = f.m2m_token().await;
-    let disguised = format!("tsk_dev_{token}");
+    let disguised = format!("lsk_dev_{token}");
     assert!(unauthorized(
         &get(&f.app, EVENTS, Some(&disguised), "10.30.1.2").await
     ));

@@ -91,7 +91,7 @@ export function MetadataTab({ userId, readOnlyNote }: { userId: string; readOnly
     <div className="flex flex-col gap-4">
       {readOnlyNote && <Notice tone="info">{readOnlyNote}</Notice>}
       <div className="grid gap-4 lg:grid-cols-2">
-        {card('public_metadata', 'Public metadata', 'Apps can read it. It goes into tokens as treato.public_metadata.', data.max_public_bytes)}
+        {card('public_metadata', 'Public metadata', 'Apps can read it. It goes into tokens as lullaby.public_metadata.', data.max_public_bytes)}
         {card('private_metadata', 'Private metadata', 'Server only. Never in a token or a response to the person.', data.max_private_bytes)}
       </div>
       <ConfirmDialog

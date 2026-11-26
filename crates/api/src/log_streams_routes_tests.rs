@@ -2,7 +2,7 @@
 //! and a step-up proof for every write, `test` included; Admin may read), what a stream may be
 //! pointed at, that the secret never comes back, and that a new stream starts at the head.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`. Every stream a test
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`. Every stream a test
 //! makes is deleted at the end; streams are identified by their id.
 
 use std::sync::{Arc, Mutex};
@@ -14,12 +14,12 @@ use axum::{
     Router,
 };
 use chrono::{Duration, Utc};
+use lullaby_common::audit::{key, AuditActor, AuditActorType, AuditEvent, StoredAuditEvent};
+use lullaby_common::{User, UserRole, UserStatus};
+use lullaby_core::log_stream::{Sink, SinkError, SinkTarget};
+use lullaby_core::JwtService;
+use lullaby_storage::audit::AuditEventFilter;
 use serde_json::{json, Value};
-use treato_auth_core::log_stream::{Sink, SinkError, SinkTarget};
-use treato_auth_core::JwtService;
-use treato_common::audit::{key, AuditActor, AuditActorType, AuditEvent, StoredAuditEvent};
-use treato_common::{User, UserRole, UserStatus};
-use treato_storage::audit::AuditEventFilter;
 use uuid::Uuid;
 
 use crate::handlers::console_guard::{ConsolePurpose, STEP_UP_HEADER};
@@ -478,7 +478,7 @@ async fn secret_never_returned() {
         .create(json!({
             "kind": "splunk_hec", "name": "sp", "secret": "hec-token-9876",
             "endpoint": "https://splunk.example.org:8088/prefix?channel=very-secret-channel",
-            "settings": {"index": "audit", "sourcetype": "treato:audit"},
+            "settings": {"index": "audit", "sourcetype": "lullaby:audit"},
         }))
         .await;
     assert_eq!(splunk.status, StatusCode::CREATED, "{}", splunk.text());
@@ -496,7 +496,7 @@ async fn secret_never_returned() {
         .parse()
         .unwrap();
 
-    // An HTTPS stream: Treato ID makes the key, in the webhook secret format, and shows it once.
+    // An HTTPS stream: Lullaby makes the key, in the webhook secret format, and shows it once.
     let https = f
         .create(
             json!({"kind": "https", "name": "siem", "endpoint": "https://siem.example.org/ingest"}),

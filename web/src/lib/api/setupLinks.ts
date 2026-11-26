@@ -1,6 +1,6 @@
 /**
  * The owner's calls for the IT setup link (enterprise SSO phase D, D10): read, issue, revoke. Issue and revoke are
- * guarded by an anchored `setup_link_manage` proof, sent as `X-Treato-Step-Up` (`stepUpHeaders`). The answer never
+ * guarded by an anchored `setup_link_manage` proof, sent as `X-Lullaby-Step-Up` (`stepUpHeaders`). The answer never
  * carries the link: it is in the email to the contact and nowhere else.
  */
 import { authedFetch, errorFromResponse } from '@/lib/api'

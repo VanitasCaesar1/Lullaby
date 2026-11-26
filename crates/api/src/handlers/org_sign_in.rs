@@ -5,7 +5,7 @@
 //!
 //! The organization that has **verified the email domain** of the account
 //! (`domain_verifications.verified` and approved, the same owner `approved_domain_owner` finds for
-//! SSO discovery). Membership is not used: one Treato ID serves many seats, and a person who joins
+//! SSO discovery). Membership is not used: one Lullaby serves many seats, and a person who joins
 //! an organization as a member must not lose password or code sign-in to their own account. An
 //! address on a domain the organization has proven it owns is the organization's identity, as
 //! with Clerk and WorkOS domain-based enforcement.
@@ -49,10 +49,10 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
+use lullaby_common::{Organization, OrganizationStatus, User};
+use lullaby_core::domain_verification::normalize_domain;
+use lullaby_storage::organizations::DomainRow;
 use serde::Serialize;
-use treato_auth_core::domain_verification::normalize_domain;
-use treato_common::{Organization, OrganizationStatus, User};
-use treato_storage::organizations::DomainRow;
 
 use super::register::ErrorResponse;
 use crate::error::ApiError;
@@ -282,7 +282,7 @@ async fn governing_for_domain(
     state: &AppState,
     domain: &str,
 ) -> Result<Option<Governing>, ApiError> {
-    let unavailable = |e: treato_common::Error| {
+    let unavailable = |e: lullaby_common::Error| {
         tracing::error!(error = %e, "Organization sign-in policy lookup failed");
         ApiError::unavailable("org_policy_unavailable", "Service unavailable")
     };
@@ -516,7 +516,7 @@ async fn refuse_by_policy(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use treato_common::OrganizationSettings;
+    use lullaby_common::OrganizationSettings;
 
     fn org(enforce_sso: bool, allow_password_login: bool, sso: bool) -> Organization {
         let json = serde_json::json!({
@@ -536,18 +536,20 @@ mod tests {
         });
         let mut org: Organization = serde_json::from_value(json).expect("organization fixture");
         if sso {
-            org.sso_config = Some(treato_common::SsoConfig::Oidc(treato_common::OidcConfig {
-                issuer: "https://idp.example.invalid".to_string(),
-                client_id: "x".to_string(),
-                client_secret: "not-a-secret".to_string(),
-                authorization_endpoint: None,
-                token_endpoint: None,
-                userinfo_endpoint: None,
-                jwks_uri: None,
-                scopes: vec!["openid".to_string()],
-                claim_mapping: Default::default(),
-                idp_enforces_mfa: false,
-            }));
+            org.sso_config = Some(lullaby_common::SsoConfig::Oidc(
+                lullaby_common::OidcConfig {
+                    issuer: "https://idp.example.invalid".to_string(),
+                    client_id: "x".to_string(),
+                    client_secret: "not-a-secret".to_string(),
+                    authorization_endpoint: None,
+                    token_endpoint: None,
+                    userinfo_endpoint: None,
+                    jwks_uri: None,
+                    scopes: vec!["openid".to_string()],
+                    claim_mapping: Default::default(),
+                    idp_enforces_mfa: false,
+                },
+            ));
         }
         org
     }
@@ -672,7 +674,7 @@ mod tests {
 
     #[test]
     fn phone_only_accounts_have_no_domain() {
-        let user = User::new("+919999999999@treato.local".to_string(), String::new());
+        let user = User::new("+919999999999@lullaby.local".to_string(), String::new());
         assert!(email_domain(&user).is_none());
         let user = User::new("Dr.A@Apollo.Example".to_string(), String::new());
         assert_eq!(email_domain(&user).as_deref(), Some("apollo.example"));
@@ -698,14 +700,14 @@ mod tests {
 
     // ── DB-backed: through the real router ───────────────────────────────────────────────────
     //
-    // Each returns at once without `TREATO_TEST_DATABASE_URL`. They sign in at `/login`, the
+    // Each returns at once without `LULLABY_TEST_DATABASE_URL`. They sign in at `/login`, the
     // magic link and the browser social path, and hold `ROW_LOCK` because the first-factor
     // routes read the one global sign-in experience row.
 
     use axum::http::Method;
+    use lullaby_common::{DomainVerification, SignInExperience, VerificationMethod};
+    use lullaby_storage::{NewOneTimeToken, OneTimeTokenPurpose};
     use serde_json::{json, Value};
-    use treato_common::{DomainVerification, SignInExperience, VerificationMethod};
-    use treato_storage::{NewOneTimeToken, OneTimeTokenPurpose};
     use uuid::Uuid;
 
     use crate::handlers::sign_in_experience::tests::ROW_LOCK;
@@ -764,7 +766,7 @@ mod tests {
 
         /// A user with a password on `domain`.
         async fn user_on(&mut self, domain: &str) -> User {
-            let hash = treato_auth_core::PasswordService::hash_async(PASSWORD.to_string())
+            let hash = lullaby_core::PasswordService::hash_async(PASSWORD.to_string())
                 .await
                 .unwrap();
             let mut user = User::new(format!("u-{}@{domain}", Uuid::new_v4().simple()), hash);
@@ -807,7 +809,7 @@ mod tests {
         }
     }
 
-    fn org_sso() -> treato_common::SsoConfig {
+    fn org_sso() -> lullaby_common::SsoConfig {
         org(false, true, true).sso_config.unwrap()
     }
 

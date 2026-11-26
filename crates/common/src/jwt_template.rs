@@ -40,7 +40,7 @@ pub const MAX_PATH_SEGMENT_CHARS: usize = 32;
 pub const MAX_NAME_CHARS: usize = 32;
 /// A resolved value, compact JSON; a larger one leaves its claim out (T2).
 pub const MAX_RESOLVED_BYTES: usize = 256;
-/// The rendered `treato.custom`, compact JSON; the same cap as `public_metadata` (T2).
+/// The rendered `lullaby.custom`, compact JSON; the same cap as `public_metadata` (T2).
 pub const MAX_CUSTOM_BYTES: usize = 1024;
 
 const USER_PUBLIC_METADATA: &str = "user.public_metadata";

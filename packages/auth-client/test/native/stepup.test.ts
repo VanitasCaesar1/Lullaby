@@ -109,9 +109,9 @@ describe('stepUpPurposeOf', () => {
 });
 
 describe('proof header and cache', () => {
-  test('the header is X-Treato-Step-Up', () => {
-    expect(STEP_UP_HEADER).toBe('X-Treato-Step-Up');
-    expect(stepUpHeaders('P')).toEqual({ 'X-Treato-Step-Up': 'P' });
+  test('the header is X-Lullaby-Step-Up', () => {
+    expect(STEP_UP_HEADER).toBe('X-Lullaby-Step-Up');
+    expect(stepUpHeaders('P')).toEqual({ 'X-Lullaby-Step-Up': 'P' });
     expect(stepUpHeaders(undefined)).toEqual({});
   });
 
@@ -140,8 +140,8 @@ describe('proof header and cache', () => {
 });
 
 describe("stepUpPurposeOf reads Health's nested shape", () => {
-  // treato-health's own backend: {"error":{"code":"step_up_required","message":"…","purpose":"…"}}, status 428
-  // (src/lib/api/http-client.ts); Treato ID's /v1 routes use the same envelope with 403.
+  // example-health's own backend: {"error":{"code":"step_up_required","message":"…","purpose":"…"}}, status 428
+  // (src/lib/api/http-client.ts); Lullaby's /v1 routes use the same envelope with 403.
   const nested = (status: number, purpose?: string) =>
     new AuthApiError({ status, body: { error: { code: 'step_up_required', message: 'Confirm it is you', ...(purpose ? { purpose } : {}) } } });
 

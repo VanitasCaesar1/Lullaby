@@ -10,20 +10,20 @@ administrator (`PUT /admin/users/:id/metadata`).
 
 | Field | Size limit | Who can read it |
 | --- | --- | --- |
-| `public_metadata` | 1,024 bytes of compact JSON | Apps, through the access token claim `treato.public_metadata` |
+| `public_metadata` | 1,024 bytes of compact JSON | Apps, through the access token claim `lullaby.public_metadata` |
 | `private_metadata` | 4,096 bytes | Administrators only, through `GET /admin/users/:id/metadata` |
 
 Both must be JSON objects, at most six levels deep.
 
-**Token claim.** A token carries the user's public metadata as `treato.public_metadata` when the
+**Token claim.** A token carries the user's public metadata as `lullaby.public_metadata` when the
 user has any. The claims builder (`handlers/claims.rs`) adds it after the user's seats are fitted
 to the token budget, so metadata never displaces seats; if it does not fit it is left out and
-`treato.public_metadata_truncated` is `true`. A change shows in tokens issued after it (a refresh
+`lullaby.public_metadata_truncated` is `true`. A change shows in tokens issued after it (a refresh
 issues a new one). Tokens built outside the builder (impersonation, SSO callback) carry none.
 
 **Custom claims.** An application can also have a JWT template that builds claims of its own from
-this metadata (and from the organization's); they arrive in `treato.custom`, never in
-`treato.public_metadata`. See "Custom claims (JWT templates)" in
+this metadata (and from the organization's); they arrive in `lullaby.custom`, never in
+`lullaby.public_metadata`. See "Custom claims (JWT templates)" in
 [the developer guide](DEVELOPER_GUIDE.md#admin-admin-role-required) and Item 2 of
 [the Wave 4 design](designs/tokens-developers-wave4.md).
 

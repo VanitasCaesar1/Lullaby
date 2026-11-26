@@ -1,16 +1,16 @@
 //! The audit log is append-only apart from retention (migration 106, TRE-98 D6).
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a `treato_test_*` database; otherwise each
-//! test is a no-op (and fails when `TREATO_REQUIRE_DB=1`). `raw` is an ordinary pool, so the
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a `lullaby_test_*` database; otherwise each
+//! test is a no-op (and fails when `LULLABY_REQUIRE_DB=1`). `raw` is an ordinary pool, so the
 //! trigger applies to it; the cleanup of each test uses maintenance mode.
 
 mod support;
 
 use chrono::{DateTime, Duration, Utc};
+use lullaby_common::audit::{key, AuditActor, AuditActorType, AuditEvent, AuditTarget};
+use lullaby_storage::Storage;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
-use treato_common::audit::{key, AuditActor, AuditActorType, AuditEvent, AuditTarget};
-use treato_storage::Storage;
 use uuid::Uuid;
 
 struct Env {
@@ -23,7 +23,7 @@ struct Env {
 async fn setup() -> Option<Env> {
     let url = support::test_url()?;
     // Connecting through Storage runs the migrations.
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let raw = PgPoolOptions::new()
@@ -120,7 +120,7 @@ async fn a_recent_row_cannot_be_updated_or_deleted() {
 
     // Maintenance mode lifts the guard for the session that sets it, and only for it.
     let mut tx = env.raw.begin().await.unwrap();
-    sqlx::query("SET LOCAL treato_auth.audit_maintenance = 'on'")
+    sqlx::query("SET LOCAL lullaby.audit_maintenance = 'on'")
         .execute(&mut *tx)
         .await
         .unwrap();

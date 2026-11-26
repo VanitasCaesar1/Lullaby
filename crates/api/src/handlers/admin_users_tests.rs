@@ -2,17 +2,17 @@
 //! invite, profile edits, metadata, verification, second factors, ban with a reason, the
 //! per-user feeds and the CSV export.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`. Rows carry a unique
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`. Rows carry a unique
 //! tag in the email so searches and cleanup isolate them from whatever else is in the database.
 
 use std::sync::{Arc, Mutex};
 
 use axum::{http::Method, http::StatusCode, Router};
-use serde_json::{json, Value};
-use treato_common::{
+use lullaby_common::{
     LoginAttempt, MemberRole, Organization, OrganizationMember, Session, SocialAccount,
     SocialProvider, User, UserRole, UserStatus,
 };
+use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::handlers::sign_in_experience::tests::{authed, user_with_token};
@@ -223,7 +223,7 @@ async fn create_by_email_invites_with_a_one_time_link_that_sets_a_password() {
         .state
         .storage
         .credentials()
-        .find_by_identifier(treato_common::CredentialType::Email, &email)
+        .find_by_identifier(lullaby_common::CredentialType::Email, &email)
         .await
         .unwrap()
         .expect("email credential");
@@ -302,7 +302,7 @@ async fn create_by_phone_makes_a_phone_account_and_sends_nothing() {
         .state
         .storage
         .credentials()
-        .find_by_identifier(treato_common::CredentialType::Phone, &phone)
+        .find_by_identifier(lullaby_common::CredentialType::Phone, &phone)
         .await
         .unwrap()
         .expect("phone credential");
@@ -375,8 +375,8 @@ async fn private_metadata_never_reaches_a_token_and_public_metadata_does() {
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
     assert_eq!(res.json()["private_metadata"]["note"], json!(secret));
 
-    // Tokens: public rides under treato.public_metadata; the private marker appears nowhere.
-    let claims = crate::handlers::claims::build_treato_claims_for_session(
+    // Tokens: public rides under lullaby.public_metadata; the private marker appears nowhere.
+    let claims = crate::handlers::claims::build_lullaby_claims_for_session(
         &env.state,
         &crate::handlers::claims::ClaimsRequest::new(
             user.id,
@@ -384,7 +384,7 @@ async fn private_metadata_never_reaches_a_token_and_public_metadata_does() {
         ),
     )
     .await
-    .expect("metadata alone makes the treato block");
+    .expect("metadata alone makes the lullaby block");
     let text = serde_json::to_string(&claims).unwrap();
     assert!(
         !text.contains(&secret),
@@ -402,7 +402,7 @@ async fn private_metadata_never_reaches_a_token_and_public_metadata_does() {
         .unwrap();
     let verified = env.state.jwt_service.verify_access_token(&token).unwrap();
     assert_eq!(
-        verified.treato.unwrap().public_metadata,
+        verified.lullaby.unwrap().public_metadata,
         Some(json!({"plan": "pro", "beta": true}))
     );
 
@@ -513,7 +513,7 @@ async fn editing_the_profile_follows_the_verification_rules() {
     env.state
         .storage
         .user_admin()
-        .add_contact_credential(user.id, treato_storage::Contact::Email, &user.email, true)
+        .add_contact_credential(user.id, lullaby_storage::Contact::Email, &user.email, true)
         .await
         .unwrap();
     let session = Session::new(
@@ -577,12 +577,12 @@ async fn editing_the_profile_follows_the_verification_rules() {
     );
     let creds = env.state.storage.credentials();
     assert!(creds
-        .find_by_identifier(treato_common::CredentialType::Email, &user.email)
+        .find_by_identifier(lullaby_common::CredentialType::Email, &user.email)
         .await
         .unwrap()
         .is_none());
     let fresh = creds
-        .find_by_identifier(treato_common::CredentialType::Email, &new_email)
+        .find_by_identifier(lullaby_common::CredentialType::Email, &new_email)
         .await
         .unwrap()
         .expect("new credential");
@@ -614,7 +614,7 @@ async fn editing_the_profile_follows_the_verification_rules() {
         .await;
     assert_eq!(res.json()["phone"], Value::Null);
     assert!(creds
-        .find_by_identifier(treato_common::CredentialType::Phone, &new_phone)
+        .find_by_identifier(lullaby_common::CredentialType::Phone, &new_phone)
         .await
         .unwrap()
         .is_none());
@@ -649,11 +649,11 @@ async fn verification_can_be_set_and_cleared_on_the_user_and_its_credential() {
     let user = env.user("verify", |u| u.phone = Some(phone.clone())).await;
     let store = env.state.storage.user_admin();
     store
-        .add_contact_credential(user.id, treato_storage::Contact::Email, &user.email, false)
+        .add_contact_credential(user.id, lullaby_storage::Contact::Email, &user.email, false)
         .await
         .unwrap();
     store
-        .add_contact_credential(user.id, treato_storage::Contact::Phone, &phone, false)
+        .add_contact_credential(user.id, lullaby_storage::Contact::Phone, &phone, false)
         .await
         .unwrap();
     let uri = format!("/admin/users/{}/verification", user.id);
@@ -672,7 +672,7 @@ async fn verification_can_be_set_and_cleared_on_the_user_and_its_credential() {
     assert_eq!(res.json()["phone_verified"], json!(true));
     let creds = env.state.storage.credentials();
     let email_cred = creds
-        .find_by_identifier(treato_common::CredentialType::Email, &user.email)
+        .find_by_identifier(lullaby_common::CredentialType::Email, &user.email)
         .await
         .unwrap()
         .unwrap();
@@ -684,7 +684,7 @@ async fn verification_can_be_set_and_cleared_on_the_user_and_its_credential() {
     assert_eq!(res.json()["phone_verified"], json!(false));
     assert_eq!(res.json()["email_verified"], json!(true));
     let phone_cred = creds
-        .find_by_identifier(treato_common::CredentialType::Phone, &phone)
+        .find_by_identifier(lullaby_common::CredentialType::Phone, &phone)
         .await
         .unwrap()
         .unwrap();
@@ -706,7 +706,12 @@ async fn verification_can_be_set_and_cleared_on_the_user_and_its_credential() {
     env.state
         .storage
         .user_admin()
-        .add_contact_credential(thief.id, treato_storage::Contact::Email, &user.email, false)
+        .add_contact_credential(
+            thief.id,
+            lullaby_storage::Contact::Email,
+            &user.email,
+            false,
+        )
         .await
         .unwrap();
     let res = env
@@ -828,7 +833,7 @@ async fn second_factors_are_listed_and_removed_by_an_admin() {
         .await;
     let other = env.user("mfa-other", |_| {}).await;
     let passkeys = env.state.storage.passkeys();
-    let new_passkey = |name: &str| treato_storage::NewPasskey {
+    let new_passkey = |name: &str| lullaby_storage::NewPasskey {
         id: Uuid::new_v4(),
         credential_id: Uuid::new_v4().as_bytes().to_vec(),
         name: name.into(),
@@ -1163,7 +1168,7 @@ async fn the_user_page_feeds_are_scoped_to_that_user() {
     env.state
         .storage
         .user_admin()
-        .add_contact_credential(a.id, treato_storage::Contact::Email, &a.email, true)
+        .add_contact_credential(a.id, lullaby_storage::Contact::Email, &a.email, true)
         .await
         .unwrap();
     for (user, sub) in [(&a, "a"), (&b, "b")] {
@@ -1402,7 +1407,7 @@ async fn the_export_streams_csv_without_secrets_and_is_audited() {
         .to_str()
         .unwrap();
     assert!(
-        disposition.starts_with("attachment; filename=\"treato-users-"),
+        disposition.starts_with("attachment; filename=\"lullaby-users-"),
         "{disposition}"
     );
     assert!(res

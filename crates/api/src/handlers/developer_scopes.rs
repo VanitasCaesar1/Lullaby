@@ -19,12 +19,12 @@ use axum::{
     http::{HeaderMap, StatusCode},
     Extension, Json,
 };
-use serde::Deserialize;
-use serde_json::json;
-use treato_common::audit::{key as audit_key, AuditActor, AuditEvent, AuditTarget};
-use treato_storage::developer_scopes::{
+use lullaby_common::audit::{key as audit_key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_storage::developer_scopes::{
     is_valid_name, DeveloperScope, ScopeError, MAX_DESCRIPTION_CHARS,
 };
+use serde::Deserialize;
+use serde_json::json;
 use uuid::Uuid;
 
 use super::console_audit;

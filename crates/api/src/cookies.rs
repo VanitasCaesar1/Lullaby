@@ -11,12 +11,12 @@ use crate::error::ApiError;
 /// The browser-session cookie. The `__Host-` prefix makes a browser refuse it unless it is
 /// `Secure`, has `Path=/` and no `Domain`, so a sibling subdomain can neither plant nor
 /// overwrite it.
-pub const SESSION_COOKIE: &str = "__Host-treato_session";
+pub const SESSION_COOKIE: &str = "__Host-lullaby_session";
 
 /// The cookie of an enterprise SSO setup-link portal session (phase D). `__Host-` for the same
 /// reason as [`SESSION_COOKIE`]; it is a different name so neither can authenticate the other's
 /// routes, and no middleware but the portal's reads it.
-pub const SETUP_COOKIE: &str = "__Host-treato_setup";
+pub const SETUP_COOKIE: &str = "__Host-lullaby_setup";
 
 /// The value of the cookie `name` among the request's `Cookie` headers.
 pub fn cookie_value(headers: &HeaderMap, name: &str) -> Option<String> {
@@ -75,10 +75,10 @@ mod tests {
     fn the_setup_cookie_is_the_session_cookie_under_its_own_name() {
         assert_eq!(
             setup_cookie("abc", 600),
-            "__Host-treato_setup=abc; Max-Age=600; Path=/; HttpOnly; Secure; SameSite=Strict"
+            "__Host-lullaby_setup=abc; Max-Age=600; Path=/; HttpOnly; Secure; SameSite=Strict"
         );
         assert_ne!(SETUP_COOKIE, SESSION_COOKIE);
-        assert!(clear_setup_cookie().starts_with("__Host-treato_setup=;"));
+        assert!(clear_setup_cookie().starts_with("__Host-lullaby_setup=;"));
         assert!(clear_setup_cookie().contains("Max-Age=0"));
     }
 
@@ -87,7 +87,7 @@ mod tests {
         let c = session_cookie("abc", 3600);
         assert_eq!(
             c,
-            "__Host-treato_session=abc; Max-Age=3600; Path=/; HttpOnly; Secure; SameSite=Strict"
+            "__Host-lullaby_session=abc; Max-Age=3600; Path=/; HttpOnly; Secure; SameSite=Strict"
         );
         assert!(!c.contains("Domain"));
         assert!(clear_session_cookie().contains("Max-Age=0"));
@@ -100,7 +100,7 @@ mod tests {
         h.append(header::COOKIE, HeaderValue::from_static("a=1; b=2"));
         h.append(
             header::COOKIE,
-            HeaderValue::from_static("__Host-treato_session=s3"),
+            HeaderValue::from_static("__Host-lullaby_session=s3"),
         );
         assert_eq!(cookie_value(&h, "b").as_deref(), Some("2"));
         assert_eq!(cookie_value(&h, SESSION_COOKIE).as_deref(), Some("s3"));

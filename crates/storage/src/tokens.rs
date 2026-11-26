@@ -1,5 +1,5 @@
+use lullaby_common::{Error, Result, TokenInfo, TokenType};
 use sqlx::PgPool;
-use treato_common::{Error, Result, TokenInfo, TokenType};
 use uuid::Uuid;
 
 pub struct TokenStore {
@@ -56,7 +56,7 @@ impl TokenStore {
         .map_err(|e| Error::Storage(format!("Failed to revoke token: {}", e)))?;
         if result.rows_affected() > 0 {
             tracing::info!(
-                token_ref = %treato_common::redact::hash_prefix(token_hash),
+                token_ref = %lullaby_common::redact::hash_prefix(token_hash),
                 "Token revoked"
             );
             Ok(true)

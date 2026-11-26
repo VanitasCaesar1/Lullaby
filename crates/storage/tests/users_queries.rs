@@ -2,21 +2,21 @@
 //! matches what the store reads, and a user with every nullable column set reads back through
 //! every read path with each field intact.
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name starts with
-//! `treato_test_`; otherwise each test is a no-op.
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
+//! `lullaby_test_`; otherwise each test is a no-op.
 
 mod support;
 
 use std::sync::Arc;
 
 use chrono::{DateTime, Duration, Utc};
+use lullaby_common::config::DatabaseConfig;
+use lullaby_common::user::{SecurityAlerts, UserStatus, WebAuthnCredential};
+use lullaby_common::verification::UserRole;
+use lullaby_common::{SecretBox, User};
+use lullaby_storage::Storage;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
-use treato_common::config::DatabaseConfig;
-use treato_common::user::{SecurityAlerts, UserStatus, WebAuthnCredential};
-use treato_common::verification::UserRole;
-use treato_common::{SecretBox, User};
-use treato_storage::Storage;
 use uuid::Uuid;
 
 /// The fixed, public, test-only key the other storage test binaries use (`t1`).
@@ -83,7 +83,7 @@ const USER_TABLE_COLUMNS: [&str; 42] = [
 ];
 
 /// A `Storage` with the test key installed, and a second pool for raw SQL. `None` (the test is a
-/// no-op) when `TREATO_TEST_DATABASE_URL` is unset.
+/// no-op) when `LULLABY_TEST_DATABASE_URL` is unset.
 async fn setup() -> Option<(Storage, PgPool)> {
     let url = support::test_url()?;
     // Connecting through Storage runs the migrations.

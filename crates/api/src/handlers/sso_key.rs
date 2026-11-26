@@ -22,11 +22,11 @@ use axum::{
     http::{HeaderMap, StatusCode},
     Extension, Json,
 };
+use lullaby_common::{SamlConfig, SsoConfig};
+use lullaby_core::Claims;
+use lullaby_storage::{LinkClass, LinkClassCounts, SsoKeyChange};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use treato_auth_core::Claims;
-use treato_common::{SamlConfig, SsoConfig};
-use treato_storage::{LinkClass, LinkClassCounts, SsoKeyChange};
 use uuid::Uuid;
 
 use super::sso_approval::{require_owner, session_of};
@@ -129,7 +129,7 @@ pub struct CarryOverRequest {
 }
 
 /// `POST /organizations/:org_id/sso/key-change/carry-over {classes}` (owner or platform admin,
-/// `X-Treato-Step-Up` `sso_links_carry`): copy the links of the chosen classes from the old key to
+/// `X-Lullaby-Step-Up` `sso_links_carry`): copy the links of the chosen classes from the old key to
 /// the new one (`linked_via = 'carried'`, conflicts skipped), once. `200 {copied: {...}}`.
 ///
 /// `400 invalid_classes`; `403 owner_required`; `404 no_key_change`; `409 already_carried` (a
@@ -256,7 +256,7 @@ fn refuse_closed(change: &SsoKeyChange) -> Result<(), ApiError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use treato_common::{NameIdFormat, OidcClaimMapping, OidcConfig, SamlAttributeMapping};
+    use lullaby_common::{NameIdFormat, OidcClaimMapping, OidcConfig, SamlAttributeMapping};
 
     fn oidc(issuer: &str, client: &str) -> SsoConfig {
         SsoConfig::Oidc(OidcConfig {

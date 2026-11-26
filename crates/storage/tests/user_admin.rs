@@ -2,19 +2,19 @@
 //! to 051): metadata, suspension reason, invitations, contact changes, the export page and
 //! erasure of what these tables hold.
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name starts with
-//! `treato_test_`; otherwise each test is a no-op.
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
+//! `lullaby_test_`; otherwise each test is a no-op.
 
 mod support;
 
 use std::sync::Arc;
 
 use chrono::{DateTime, Duration, Utc};
+use lullaby_common::config::DatabaseConfig;
+use lullaby_common::{SecretBox, User};
+use lullaby_storage::erasure::{ErasureReason, RequestOutcome};
+use lullaby_storage::{Contact, Storage, UserFilter};
 use serde_json::json;
-use treato_common::config::DatabaseConfig;
-use treato_common::{SecretBox, User};
-use treato_storage::erasure::{ErasureReason, RequestOutcome};
-use treato_storage::{Contact, Storage, UserFilter};
 use uuid::Uuid;
 
 const T1: &str = "t1:dGVzdC1vbmx5LW1hc3Rlci1rZXktMDEyMzQ1Njc4OTA=";
@@ -148,7 +148,7 @@ async fn a_contact_change_is_atomic_and_refuses_a_taken_value() {
         .change_contact(a.id, Contact::Email, Some(&b.email.to_uppercase()))
         .await;
     assert!(
-        matches!(err, Err(treato_common::Error::UserAlreadyExists)),
+        matches!(err, Err(lullaby_common::Error::UserAlreadyExists)),
         "{err:?}"
     );
     let kept = storage.users().get(a.id).await.unwrap().unwrap();

@@ -1,7 +1,7 @@
-/** Treato ID's header for a step-up proof, on the route that asked for it. */
-export const STEP_UP_HEADER = 'X-Treato-Step-Up';
+/** Lullaby's header for a step-up proof, on the route that asked for it. */
+export const STEP_UP_HEADER = 'X-Lullaby-Step-Up';
 
-/** A proof Treato ID minted for one purpose. */
+/** A proof Lullaby minted for one purpose. */
 export interface StepUpProof {
   token: string;
   purpose: string;
@@ -17,8 +17,8 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 /**
  * The purpose a `step_up_required` refusal names, or `undefined` when the error is anything else (or names no purpose, or
  * an odd one). Reads `AuthApiError` and, by shape, the app's own error (`status`, `code`, `body.purpose` or `purpose`).
- * Both bodies are read: Treato ID's `{ error: 'step_up_required', purpose }` (403) and Health's nested
- * `{ error: { code: 'step_up_required', purpose } }` (treato-health's backend answers it with 428, Treato ID's `/v1`
+ * Both bodies are read: Lullaby's `{ error: 'step_up_required', purpose }` (403) and Health's nested
+ * `{ error: { code: 'step_up_required', purpose } }` (example-health's backend answers it with 428, Lullaby's `/v1`
  * routes with 403).
  */
 export function stepUpPurposeOf(error: unknown): string | undefined {
@@ -34,7 +34,7 @@ export function stepUpPurposeOf(error: unknown): string | undefined {
 }
 
 export interface WithStepUpOptions {
-  /** Mints a proof for the purpose Treato ID named (a passkey or authenticator prompt). Rejecting (a cancel) ends the call. */
+  /** Mints a proof for the purpose Lullaby named (a passkey or authenticator prompt). Rejecting (a cancel) ends the call. */
   getProof: (purpose: string) => Promise<string | StepUpProof>;
   /** A proof already held for this call: sent on the first try. */
   proof?: string;

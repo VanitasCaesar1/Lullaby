@@ -2,7 +2,7 @@
 //! refuses without a proof (`403 {"error":"step_up_required"}`) and lets the request through
 //! with a valid one. Where a route needs a proof only for some calls, both kinds are shown.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::{
     body::Body,
@@ -10,9 +10,9 @@ use axum::{
     Router,
 };
 use chrono::{Duration, Utc};
+use lullaby_common::{OAuthClient, OrganizationMember, User, UserRole, UserStatus};
+use lullaby_core::JwtService;
 use serde_json::{json, Value};
-use treato_auth_core::JwtService;
-use treato_common::{OAuthClient, OrganizationMember, User, UserRole, UserStatus};
 use uuid::Uuid;
 
 use super::console_guard::{ConsolePurpose, STEP_UP_HEADER, STEP_UP_REQUIRED};
@@ -279,7 +279,7 @@ async fn the_always_guarded_routes_refuse_without_a_proof_and_pass_with_one() {
         (
             Method::POST,
             "/admin/webhooks",
-            Some(json!({ "url": "https://hooks.example.com/treato-step-up-test" })),
+            Some(json!({ "url": "https://hooks.example.com/lullaby-step-up-test" })),
         ),
         ConsolePurpose::WebhookChange,
     )
@@ -350,7 +350,7 @@ async fn changing_a_users_email_or_phone_needs_a_proof_and_leaves_it_unverified(
     let cred = state
         .storage
         .credentials()
-        .find_by_identifier(treato_common::CredentialType::Email, &new_email)
+        .find_by_identifier(lullaby_common::CredentialType::Email, &new_email)
         .await
         .unwrap()
         .unwrap();
@@ -439,7 +439,7 @@ async fn first_party_clients_and_webhook_destinations_need_a_proof() {
         "/admin/webhooks",
         &admin,
         Some(&proof),
-        Some(json!({ "url": "https://hooks.example.com/treato-step-up-edit" })),
+        Some(json!({ "url": "https://hooks.example.com/lullaby-step-up-edit" })),
     )
     .await;
     assert_eq!(res.status, StatusCode::CREATED, "{}", res.text());
@@ -460,7 +460,7 @@ async fn first_party_clients_and_webhook_destinations_need_a_proof() {
         res.text()
     );
     for change in [
-        json!({ "url": "https://hooks.example.com/treato-step-up-moved" }),
+        json!({ "url": "https://hooks.example.com/lullaby-step-up-moved" }),
         json!({ "include_pii": true }),
     ] {
         refuses_then_passes(
@@ -510,7 +510,7 @@ async fn org_sso_by_platform_power_and_every_ownership_transfer_need_a_proof() {
         .add_member(&OrganizationMember::new(
             org,
             heir.id,
-            treato_common::MemberRole::Member,
+            lullaby_common::MemberRole::Member,
         ))
         .await
         .unwrap();

@@ -10,8 +10,8 @@ use super::*;
 
 use axum::body::Body;
 use chrono::Duration;
-use treato_auth_core::{email_otp_stored_code, PendingEmailOtp, TotpService};
-use treato_common::audit::StoredAuditEvent;
+use lullaby_common::audit::StoredAuditEvent;
+use lullaby_core::{email_otp_stored_code, PendingEmailOtp, TotpService};
 use webauthn_authenticator_rs::{softpasskey::SoftPasskey, WebauthnAuthenticator};
 
 use crate::handlers::sso_flow::handoff_hash;
@@ -132,7 +132,7 @@ async fn seed_email_code(env: &Env, pending: &FinishedSignIn, address: &str, pur
     assert!(stored);
 }
 
-async fn link_of(env: &Env, fx: &Fixture) -> Option<treato_storage::SsoLink> {
+async fn link_of(env: &Env, fx: &Fixture) -> Option<lullaby_storage::SsoLink> {
     env.state
         .storage
         .sso_links()
@@ -144,7 +144,7 @@ async fn link_of(env: &Env, fx: &Fixture) -> Option<treato_storage::SsoLink> {
 async fn pending_row(
     env: &Env,
     pending: &FinishedSignIn,
-) -> Option<treato_storage::SsoLinkPending> {
+) -> Option<lullaby_storage::SsoLinkPending> {
     env.state
         .storage
         .sso_link_pending()
@@ -158,7 +158,7 @@ async fn sso_events(env: &Env, fx: &Fixture) -> Vec<StoredAuditEvent> {
     env.state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             organization_id: Some(fx.org.id),
             key_prefix: Some("Organization.Sso.".to_string()),
             limit: 100,
@@ -377,7 +377,7 @@ async fn a_non_privileged_account_with_no_factor_links_by_email_code() {
         .get_all(header::SET_COOKIE)
         .iter()
         .filter_map(|v| v.to_str().ok())
-        .find(|v| v.starts_with("treato_sso_handoff=") && !v.starts_with("treato_sso_handoff=;"))
+        .find(|v| v.starts_with("lullaby_sso_handoff=") && !v.starts_with("lullaby_sso_handoff=;"))
         .expect("a fresh handoff cookie")
         .to_string();
     for attribute in ["HttpOnly", "SameSite=Lax", "Path=/sso/", "Max-Age=60"] {
@@ -394,7 +394,7 @@ async fn a_non_privileged_account_with_no_factor_links_by_email_code() {
     assert_eq!(session.user_id, user.id);
     assert_eq!(session.sso_org_id, Some(fx.org.id));
     assert_eq!(session.assurance.amr, ["sso"]);
-    assert_eq!(stored.initiated, treato_storage::Initiated::Sp);
+    assert_eq!(stored.initiated, lullaby_storage::Initiated::Sp);
 
     // The page spends the handoff like any other.
     let cookie_pair = cookie.split(';').next().unwrap().to_string();
@@ -435,7 +435,7 @@ async fn a_pending_link_answers_only_to_the_browser_the_idp_answered() {
     let body = verify_body(&pending, "email_code", json!(CODE));
     for (case, cookie) in [
         ("no cookie", None),
-        ("another token", Some("treato_sso_handoff=not-the-token")),
+        ("another token", Some("lullaby_sso_handoff=not-the-token")),
     ] {
         let res = post_json(&env, "/sso/link/verify", cookie, body.clone()).await;
         assert_eq!(res.status, StatusCode::GONE, "{case}: {}", res.text());
@@ -563,7 +563,7 @@ async fn an_anchored_authenticator_app_links_once_per_code() {
     // before an enterprise start set later.
     set_enterprise_start(fx.org.id, 3600).await;
 
-    let code = TotpService::generate_current(&secret, &user.email, "Treato ID").unwrap();
+    let code = TotpService::generate_current(&secret, &user.email, "Lullaby").unwrap();
     let pending = pending(&env, &fx).await;
     let res = verify(&env, &pending, "totp", json!("000000")).await;
     assert_eq!(res.json()["error"], "invalid_proof", "{}", res.text());
@@ -617,7 +617,7 @@ async fn ten_failures_lock_link_proofs_but_not_login() {
     };
     const PASSWORD: &str = "link-limits-Test-pass-5521";
     let mut user = holder(&env, &mut fx, MemberRole::Member).await;
-    user.password_hash = treato_auth_core::PasswordService::hash_async(PASSWORD.to_string())
+    user.password_hash = lullaby_core::PasswordService::hash_async(PASSWORD.to_string())
         .await
         .unwrap();
     env.state.storage.users().update(&user).await.unwrap();
@@ -717,7 +717,7 @@ async fn twenty_failures_in_thirty_days_stop_proofs_until_the_holder_allows_them
                 .uri("/account/sso-links/allow")
                 .header(header::AUTHORIZATION, format!("Bearer {token}"));
             if let Some(proof) = proof {
-                builder = builder.header("x-treato-step-up", proof);
+                builder = builder.header("x-lullaby-step-up", proof);
             }
             send(&app, builder.body(Body::empty()).unwrap()).await
         }
@@ -733,8 +733,8 @@ async fn twenty_failures_in_thirty_days_stop_proofs_until_the_holder_allows_them
             state
                 .storage
                 .step_up_proofs()
-                .insert_step_up_proof_with(&treato_storage::NewStepUpProof {
-                    token_hash: &treato_auth_core::JwtService::hash_refresh_token(&proof),
+                .insert_step_up_proof_with(&lullaby_storage::NewStepUpProof {
+                    token_hash: &lullaby_core::JwtService::hash_refresh_token(&proof),
                     user_id: user.id,
                     session_id: session,
                     purpose: &purpose,
@@ -941,9 +941,9 @@ async fn twenty_attempts_from_one_address_in_ten_minutes_are_the_limit() {
         .await
         .is_ok());
     // Without a cache nothing is counted, so nothing is allowed.
-    let no_cache = treato_storage::CacheStore::connect(&treato_common::CacheConfig {
+    let no_cache = lullaby_storage::CacheStore::connect(&lullaby_common::CacheConfig {
         enabled: false,
-        ..treato_common::CacheConfig::default()
+        ..lullaby_common::CacheConfig::default()
     })
     .await;
     let mut state = env.state.clone();

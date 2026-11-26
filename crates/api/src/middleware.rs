@@ -4,7 +4,7 @@ use axum::{
     middleware::Next,
     response::Response,
 };
-use treato_auth_core::JwtService;
+use lullaby_core::JwtService;
 use uuid::Uuid;
 
 use crate::sso_binding::SessionBinding;
@@ -51,7 +51,7 @@ impl RequestFacts {
 /// `500` when the lookup fails. Any other token passes.
 async fn require_live_impersonation(
     state: &AppState,
-    claims: &treato_auth_core::Claims,
+    claims: &lullaby_core::Claims,
 ) -> Result<(), StatusCode> {
     use crate::handlers::impersonate::{impersonation_is_live, is_impersonation};
     if !is_impersonation(claims) {
@@ -71,7 +71,7 @@ async fn require_live_impersonation(
 enum BearerGate {
     /// The user, and the binding of the session the token is bound to (none for a token with no
     /// session, such as an impersonation token).
-    Pass(Box<treato_common::User>, SessionBinding),
+    Pass(Box<lullaby_common::User>, SessionBinding),
     Respond(Response),
 }
 
@@ -88,7 +88,7 @@ enum BearerGate {
 async fn bearer_checks(
     state: &AppState,
     request: RequestFacts,
-    claims: &treato_auth_core::Claims,
+    claims: &lullaby_core::Claims,
     user_id: Uuid,
 ) -> Result<BearerGate, StatusCode> {
     // JWTs remain cryptographically valid until expiry. Consult the identity
@@ -127,7 +127,7 @@ async fn bearer_checks(
 
     // A suspended account is refused after the session check, so a session the suspension
     // revoked answers 401 and a token with no session answers 403.
-    if user.status == treato_common::UserStatus::Suspended {
+    if user.status == lullaby_common::UserStatus::Suspended {
         return Ok(BearerGate::Respond(account_suspended()));
     }
 
@@ -154,7 +154,7 @@ async fn bearer_checks(
 pub enum Credential {
     /// An access token in the `Authorization` header.
     Bearer,
-    /// The `__Host-treato_session` cookie (`web_session.rs`).
+    /// The `__Host-lullaby_session` cookie (`web_session.rs`).
     BrowserSession,
 }
 
@@ -195,7 +195,7 @@ fn browser_refusal(error: crate::web_session::BrowserAuthError) -> Result<Respon
 }
 
 /// Authenticate an account route: an access token when the request has an `Authorization`
-/// header, otherwise the browser-session cookie (the Treato ID web app).
+/// header, otherwise the browser-session cookie (the Lullaby web app).
 ///
 /// The cookie path runs the same checks as the bearer path (account exists and is not deleted,
 /// session live, not suspended, inactivity erasure cancelled, email verification, session
@@ -282,9 +282,9 @@ pub async fn auth_middleware(
                 .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
                 .ok_or(StatusCode::UNAUTHORIZED)?;
             match user.status {
-                treato_common::UserStatus::Active => {}
-                treato_common::UserStatus::Suspended => return Ok(account_suspended()),
-                treato_common::UserStatus::Deleted | treato_common::UserStatus::Merged => {
+                lullaby_common::UserStatus::Active => {}
+                lullaby_common::UserStatus::Suspended => return Ok(account_suspended()),
+                lullaby_common::UserStatus::Deleted | lullaby_common::UserStatus::Merged => {
                     return Err(StatusCode::UNAUTHORIZED)
                 }
             }
@@ -326,8 +326,8 @@ async fn finish_authenticated(
     state: &AppState,
     mut request: Request,
     next: Next,
-    user: Box<treato_common::User>,
-    claims: treato_auth_core::Claims,
+    user: Box<lullaby_common::User>,
+    claims: lullaby_core::Claims,
     credential: Credential,
     binding: SessionBinding,
 ) -> Result<Response, StatusCode> {
@@ -556,8 +556,8 @@ pub async fn setup_origin_layer(
 
 /// The portal-session middleware (`RouteClass::Setup`, past the two public sign-in routes).
 ///
-/// It reads only the `__Host-treato_setup` cookie and refuses any `Authorization` header
-/// (`401 setup_session_required`; a Treato token never opens a portal route, and the cookie never
+/// It reads only the `__Host-lullaby_setup` cookie and refuses any `Authorization` header
+/// (`401 setup_session_required`; a Lullaby token never opens a portal route, and the cookie never
 /// opens anything else, because no other middleware reads its name). It loads the session **and
 /// its link on every request**: a revoked, expired or completed link is `401
 /// setup_link_unavailable`; a lock does not end a session. It checks the route's intent against
@@ -675,9 +675,9 @@ pub async fn userinfo_middleware(
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::UNAUTHORIZED)?;
     match user.status {
-        treato_common::UserStatus::Active => {}
-        treato_common::UserStatus::Suspended => return Ok(account_suspended()),
-        treato_common::UserStatus::Deleted | treato_common::UserStatus::Merged => {
+        lullaby_common::UserStatus::Active => {}
+        lullaby_common::UserStatus::Suspended => return Ok(account_suspended()),
+        lullaby_common::UserStatus::Deleted | lullaby_common::UserStatus::Merged => {
             return Err(StatusCode::UNAUTHORIZED)
         }
     }
@@ -763,7 +763,7 @@ pub fn is_m2m_subject(sub: &str) -> bool {
 
 /// A machine client: first-party, confidential (it proves a secret) and with no redirect URI,
 /// so no person can ever sign in through it. Only such a client gets a service token.
-pub fn is_machine_client(client: &treato_common::OAuthClient) -> bool {
+pub fn is_machine_client(client: &lullaby_common::OAuthClient) -> bool {
     client.first_party && client.secret_hash.is_some() && client.redirect_uris.is_empty()
 }
 
@@ -845,7 +845,7 @@ pub async fn service_middleware(
         return Err(StatusCode::UNAUTHORIZED);
     }
 
-    let unavailable = |what: &str, e: treato_common::Error| {
+    let unavailable = |what: &str, e: lullaby_common::Error| {
         tracing::error!(error = %e, step = what, "Service authentication failed closed");
         StatusCode::SERVICE_UNAVAILABLE
     };
@@ -873,7 +873,7 @@ pub async fn service_middleware(
             record.scopes.iter().any(|s| s == scope) && client.scopes.iter().any(|s| s == scope)
         })
         .collect();
-    let allowed = record.token_type == treato_common::TokenType::Access
+    let allowed = record.token_type == lullaby_common::TokenType::Access
         && !record.revoked
         && record.expires_at > chrono::Utc::now()
         && record.user_id.is_nil()
@@ -899,17 +899,17 @@ mod developer {
     /// The credential a developer bearer is.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub enum BearerKind {
-        /// Starts `tsk_`: an organization API key. Only the key check ever sees it.
+        /// Starts `lsk_`: an organization API key. Only the key check ever sees it.
         ApiKey,
         /// Anything else: an organization M2M token. Only `verify_org_m2m_token` ever sees it.
         Jwt,
     }
 
     /// Which credential `token` is, by its first four bytes and nothing else. There is no fallback
-    /// from one kind to the other: a `tsk_` string that is not a good key is refused, never read as a
-    /// token, and a string that does not start `tsk_` is never looked up as a key.
+    /// from one kind to the other: a `lsk_` string that is not a good key is refused, never read as a
+    /// token, and a string that does not start `lsk_` is never looked up as a key.
     pub fn bearer_kind(token: &str) -> BearerKind {
-        if token.starts_with(treato_auth_core::api_key::API_KEY_PREFIX) {
+        if token.starts_with(lullaby_core::api_key::API_KEY_PREFIX) {
             BearerKind::ApiKey
         } else {
             BearerKind::Jwt
@@ -993,7 +993,7 @@ mod developer {
     /// `from_fn_with_state(DeveloperAuth::new(state, scope), developer_middleware)`, behind
     /// `ratelimit::developer_rate_limit_middleware` (the address limit, before authentication).
     ///
-    /// A bearer starting `tsk_` is an API key and goes only to the key check: the key's marker is this
+    /// A bearer starting `lsk_` is an API key and goes only to the key check: the key's marker is this
     /// deployment's, its id is known, its digest matches (constant time, a dummy digest for an unknown
     /// id), it is not revoked or expired, and its organization is `active`. Any other bearer goes only
     /// to `verify_org_m2m_token`: and the token's record is an unrevoked, unexpired access token of the
@@ -1055,7 +1055,7 @@ mod developer {
         state: &AppState,
         token: &str,
     ) -> Result<DeveloperCaller, crate::error::ApiError> {
-        use treato_auth_core::api_key::{self, SecretKind};
+        use lullaby_core::api_key::{self, SecretKind};
         let parsed = if token.chars().count() > MAX_DEVELOPER_KEY_CHARS {
             None
         } else {
@@ -1113,7 +1113,7 @@ mod developer {
             .await
             .map_err(|e| developer_unavailable("token lookup", e))?
             .ok_or_else(developer_unauthorized)?;
-        let live = record.token_type == treato_common::TokenType::Access
+        let live = record.token_type == lullaby_common::TokenType::Access
             && !record.revoked
             && record.expires_at > chrono::Utc::now()
             && record.user_id.is_nil()
@@ -1183,7 +1183,7 @@ pub(crate) mod suspension_tests {
     //! A suspended account's valid bearer is refused by `auth_middleware`, `userinfo_middleware`
     //! and `admin_middleware` with `403 {"error":"account_suspended"}`, and suspending through
     //! `PUT /admin/users/:id/status` revokes the account's sessions and tokens.
-    //! Every test here needs a user, so each returns at once when `TREATO_TEST_DATABASE_URL`
+    //! Every test here needs a user, so each returns at once when `LULLABY_TEST_DATABASE_URL`
     //! is unset.
 
     use axum::{
@@ -1191,8 +1191,8 @@ pub(crate) mod suspension_tests {
         http::{header, Method, Request, StatusCode},
         Router,
     };
+    use lullaby_common::{Session, TokenInfo, TokenType, User, UserRole, UserStatus};
     use serde_json::json;
-    use treato_common::{Session, TokenInfo, TokenType, User, UserRole, UserStatus};
     use uuid::Uuid;
 
     use crate::test_support::{app_for, send, test_database_url, test_state, TestResponse};
@@ -1358,7 +1358,7 @@ pub(crate) mod suspension_tests {
         let stored = TokenInfo {
             token_hash: format!("suspend-test-{}", Uuid::new_v4()),
             token_type: TokenType::Access,
-            client_id: "treato-web".to_string(),
+            client_id: "example-web".to_string(),
             user_id: target.id,
             scopes: vec!["openid".to_string()],
             created_at: chrono::Utc::now(),
@@ -1404,7 +1404,7 @@ pub(crate) mod suspension_tests {
         assert!(after.revoked, "stored token must be revoked");
 
         // One Session.Revoked event names the user and the administrator.
-        let filter = treato_storage::audit::AuditEventFilter {
+        let filter = lullaby_storage::audit::AuditEventFilter {
             key_prefix: Some("Session.Revoked".to_string()),
             target_id: Some(target.id.to_string()),
             limit: 10,
@@ -1420,12 +1420,12 @@ pub(crate) mod suspension_tests {
 #[cfg(test)]
 mod admin_gate_tests {
     //! `admin_middleware` runs the same session and impersonation checks as `auth_middleware`.
-    //! Every test here needs a user, so each returns at once when `TREATO_TEST_DATABASE_URL`
+    //! Every test here needs a user, so each returns at once when `LULLABY_TEST_DATABASE_URL`
     //! is unset.
 
     use axum::http::{Method, StatusCode};
+    use lullaby_common::{UserRole, UserStatus};
     use serde_json::json;
-    use treato_common::{UserRole, UserStatus};
     use uuid::Uuid;
 
     use super::suspension_tests::{call, make_user, session_token};

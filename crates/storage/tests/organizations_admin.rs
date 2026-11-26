@@ -2,8 +2,8 @@
 //! transfer, owner-safe removal, invitation resend, metadata, the platform list filters and
 //! the children check.
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name starts with
-//! `treato_test_`; otherwise each test is a no-op. Every test makes its own organizations
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
+//! `lullaby_test_`; otherwise each test is a no-op. Every test makes its own organizations
 //! with unique slugs and removes them at the end.
 
 mod support;
@@ -12,20 +12,20 @@ use std::sync::Arc;
 use support::test_url;
 
 use chrono::Duration;
+use lullaby_common::{InviteeKind, MemberRole, Organization, OrganizationKind, OrganizationMember};
+use lullaby_storage::organizations::{
+    InvitationCreate, NewInvitation, OrganizationSearch, OrganizationSort, RemoveOutcome,
+    RotateOutcome, TransferOutcome,
+};
+use lullaby_storage::{OrganizationStore, Storage};
 use serde_json::json;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
 use tokio::sync::Barrier;
-use treato_common::{InviteeKind, MemberRole, Organization, OrganizationKind, OrganizationMember};
-use treato_storage::organizations::{
-    InvitationCreate, NewInvitation, OrganizationSearch, OrganizationSort, RemoveOutcome,
-    RotateOutcome, TransferOutcome,
-};
-use treato_storage::{OrganizationStore, Storage};
 use uuid::Uuid;
 
 async fn connect(url: &str) -> (Storage, PgPool) {
-    let storage = Storage::connect(url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = PgPoolOptions::new()
@@ -345,7 +345,7 @@ async fn an_expired_invitation_is_revived_by_a_resend() {
     .unwrap();
     assert_eq!(
         store.list_invitations(org.id).await.unwrap()[0].status,
-        treato_common::InvitationStatus::Expired
+        lullaby_common::InvitationStatus::Expired
     );
     let RotateOutcome::Rotated(again) = store
         .rotate_invitation(org.id, c.invitation.id, Duration::days(1), 60)
@@ -356,7 +356,7 @@ async fn an_expired_invitation_is_revived_by_a_resend() {
     };
     assert_eq!(
         again.invitation.status,
-        treato_common::InvitationStatus::Pending
+        lullaby_common::InvitationStatus::Pending
     );
     cleanup(&pool, &[org.id]).await;
 }

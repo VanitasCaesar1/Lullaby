@@ -2,17 +2,17 @@
 //! proof, what is mailed and when, the limits, and that the token never leaves the mail.
 //!
 //! DB-backed with a real Redis (the issue limits and the alerts need a cache) and a stand-in for
-//! the mail provider; each test returns at once without `TREATO_TEST_DATABASE_URL`, or a
-//! `redis-server`, and fails under `TREATO_REQUIRE_DB=1` / `TREATO_REQUIRE_REDIS=1`.
+//! the mail provider; each test returns at once without `LULLABY_TEST_DATABASE_URL`, or a
+//! `redis-server`, and fails under `LULLABY_REQUIRE_DB=1` / `LULLABY_REQUIRE_REDIS=1`.
 
 use axum::{
     body::Body,
     http::{header, Method, Request, StatusCode},
     Router,
 };
+use lullaby_common::{MemberRole, Organization, OrganizationMember, User, UserRole};
+use lullaby_core::JwtService;
 use serde_json::{json, Value};
-use treato_auth_core::JwtService;
-use treato_common::{MemberRole, Organization, OrganizationMember, User, UserRole};
 use uuid::Uuid;
 
 use super::security_alert_tests::{mail_config, mail_stub, Mail};
@@ -164,7 +164,7 @@ impl Fx {
             .header(header::AUTHORIZATION, format!("Bearer {token}"))
             .header("x-real-ip", "49.36.10.40");
         if let Some(p) = proof {
-            b = b.header("x-treato-step-up", p);
+            b = b.header("x-lullaby-step-up", p);
         }
         let body = match body {
             Some(v) => {
@@ -182,7 +182,7 @@ impl Fx {
             .0
     }
 
-    async fn active(&self) -> Option<treato_storage::setup_links::SetupLink> {
+    async fn active(&self) -> Option<lullaby_storage::setup_links::SetupLink> {
         self.state
             .storage
             .setup_links()
@@ -191,11 +191,11 @@ impl Fx {
             .unwrap()
     }
 
-    async fn events(&self, key: &str) -> Vec<treato_common::audit::StoredAuditEvent> {
+    async fn events(&self, key: &str) -> Vec<lullaby_common::audit::StoredAuditEvent> {
         self.state
             .storage
             .audit()
-            .list_events(&treato_storage::audit::AuditEventFilter {
+            .list_events(&lullaby_storage::audit::AuditEventFilter {
                 organization_id: Some(self.org.id),
                 key_prefix: Some(key.to_string()),
                 limit: 50,
@@ -276,7 +276,7 @@ async fn an_owner_with_an_anchored_proof_issues_and_the_mail_is_sent_after_commi
             .await
             .unwrap();
         assert!(org.is_some());
-        let url = std::env::var("TREATO_TEST_DATABASE_URL").unwrap();
+        let url = std::env::var("LULLABY_TEST_DATABASE_URL").unwrap();
         let pool = sqlx::PgPool::connect(&url).await.unwrap();
         sqlx::query_scalar("SELECT enterprise_started_at FROM organizations WHERE id = $1")
             .bind(fx.org.id)
@@ -323,7 +323,7 @@ async fn the_issue_answer_never_contains_the_token() {
 /// A trigger that makes the next insert of a link for this organization lose the active-link
 /// index, as it would against an issue that committed first; dropped by `unbreak`.
 async fn break_insert(fx: &Fx) -> sqlx::PgPool {
-    let url = std::env::var("TREATO_TEST_DATABASE_URL").unwrap();
+    let url = std::env::var("LULLABY_TEST_DATABASE_URL").unwrap();
     let pool = sqlx::PgPool::connect(&url).await.unwrap();
     let name = format!("setup_conflict_{}", fx.org.id.simple());
     sqlx::query(&format!(
@@ -757,7 +757,7 @@ async fn the_sixth_issue_in_a_day_is_429() {
     let _ = proof;
     // Only the last link is active; each issue replaced the one before.
     let links: i64 = {
-        let url = std::env::var("TREATO_TEST_DATABASE_URL").unwrap();
+        let url = std::env::var("LULLABY_TEST_DATABASE_URL").unwrap();
         let pool = sqlx::PgPool::connect(&url).await.unwrap();
         sqlx::query_scalar(
             "SELECT COUNT(*) FROM setup_links WHERE organization_id = $1 AND revoked_at IS NULL",
@@ -789,7 +789,7 @@ async fn status_shows_a_masked_contact_and_the_expiry() {
     assert!(link["expires_at"].is_string() && link["intents"] == json!(["domain", "sso"]));
     assert!(!res.text().contains(&contact));
     // Locked and expired are told apart.
-    let url = std::env::var("TREATO_TEST_DATABASE_URL").unwrap();
+    let url = std::env::var("LULLABY_TEST_DATABASE_URL").unwrap();
     let pool = sqlx::PgPool::connect(&url).await.unwrap();
     sqlx::query("UPDATE setup_links SET locked_until = NOW() + INTERVAL '1 hour' WHERE organization_id = $1 AND revoked_at IS NULL")
         .bind(fx.org.id)
@@ -887,11 +887,11 @@ async fn status_shows_progress_domain_connection_directory() {
     );
     // Two domains the link added (one verified), one an owner added; a draft the link saved.
     let orgs = fx.state.storage.organizations();
-    let row = |name: &str, verified: bool| treato_common::DomainVerification {
+    let row = |name: &str, verified: bool| lullaby_common::DomainVerification {
         id: Uuid::new_v4(),
         organization_id: fx.org.id,
         domain: format!("{name}-{}.example.invalid", fx.org.slug),
-        verification_method: treato_common::VerificationMethod::DnsText,
+        verification_method: lullaby_common::VerificationMethod::DnsText,
         verification_token: "t".into(),
         verified,
         verified_at: verified.then(chrono::Utc::now),
@@ -907,7 +907,7 @@ async fn status_shows_progress_domain_connection_directory() {
     orgs.create_domain_verification(&row("owner", false))
         .await
         .unwrap();
-    let config = treato_common::SsoConfig::Oidc(treato_common::OidcConfig {
+    let config = lullaby_common::SsoConfig::Oidc(lullaby_common::OidcConfig {
         issuer: "https://idp.example.invalid".into(),
         client_id: "c".into(),
         client_secret: "s".into(),
@@ -934,7 +934,7 @@ async fn status_shows_progress_domain_connection_directory() {
     );
     assert_eq!(p["domains"]["verified"], 1);
     assert_eq!(p["connection"], "editing");
-    if let treato_storage::SaveOutcome::Saved(v) = saved {
+    if let lullaby_storage::SaveOutcome::Saved(v) = saved {
         fx.state
             .storage
             .sso_drafts()
@@ -979,7 +979,7 @@ async fn scrub_contact_nulls_every_row_with_that_address_and_audits_a_count_not_
         .state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             key_prefix: Some("SetupLink.ContactScrubbed".into()),
             actor_id: Some(admin.id.to_string()),
             limit: 10,
@@ -1056,7 +1056,7 @@ async fn scrub_contact_is_refused_for_a_non_admin() {
 #[tokio::test(flavor = "multi_thread")]
 async fn setup_link_manage_is_minted_only_by_an_anchored_factor_and_then_issues() {
     use axum::extract::State;
-    use treato_auth_core::TotpService;
+    use lullaby_core::TotpService;
 
     use crate::handlers::step_up::{complete_step_up, StepUpMethod, StepUpRequest};
     let Some(fx) = fx().await else { return };
@@ -1076,7 +1076,7 @@ async fn setup_link_manage_is_minted_only_by_an_anchored_factor_and_then_issues(
         otp: None,
         challenge_id: None,
         credential: None,
-        code: Some(TotpService::generate_current(&secret, &fx.owner.email, "Treato ID").unwrap()),
+        code: Some(TotpService::generate_current(&secret, &fx.owner.email, "Lullaby").unwrap()),
         organization_id: org,
     };
     let mint = |req: StepUpRequest| {

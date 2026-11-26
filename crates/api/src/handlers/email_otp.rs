@@ -7,12 +7,12 @@ use super::org_sign_in::{require_org_sign_in, SignInError, SignInMethod};
 use axum::http::HeaderMap;
 use axum::{extract::State, http::StatusCode, Json};
 use chrono::Utc;
+use lullaby_common::{CredentialType, User};
+use lullaby_core::email_otp::OTP_STORAGE_UNAVAILABLE;
+use lullaby_core::EmailOtpPurpose;
+use lullaby_core::JwtService;
+use lullaby_storage::parse_user_agent;
 use serde::{Deserialize, Serialize};
-use treato_auth_core::email_otp::OTP_STORAGE_UNAVAILABLE;
-use treato_auth_core::EmailOtpPurpose;
-use treato_auth_core::JwtService;
-use treato_common::{CredentialType, User};
-use treato_storage::parse_user_agent;
 
 use super::adaptive_mfa::SignInContext;
 use super::mfa_policy::{passwordless_second_factor, SignInOutcome};
@@ -326,13 +326,13 @@ pub async fn email_otp_verify(
         protection::code_failed(&state, &ctx, Who::Identifier(&email)).await;
         let client_ip = super::login::extract_ip(&headers);
         let user_agent = super::login::extract_ua(&headers);
-        let attempt = treato_common::LoginAttempt::failure(
+        let attempt = lullaby_common::LoginAttempt::failure(
             &email,
-            treato_common::LoginFailureReason::InvalidCredentials,
+            lullaby_common::LoginFailureReason::InvalidCredentials,
             &client_ip,
             &user_agent,
         )
-        .with_login_method(treato_common::LoginMethod::EmailOtp);
+        .with_login_method(lullaby_common::LoginMethod::EmailOtp);
         let _ = state.storage.audit().record_login(&attempt).await;
 
         return Err(SignInError::from((
@@ -449,10 +449,10 @@ impl EmailProof {
         }
     }
 
-    fn login_method(self) -> treato_common::LoginMethod {
+    fn login_method(self) -> lullaby_common::LoginMethod {
         match self {
-            Self::Code => treato_common::LoginMethod::EmailOtp,
-            Self::Link => treato_common::LoginMethod::MagicLink,
+            Self::Code => lullaby_common::LoginMethod::EmailOtp,
+            Self::Link => lullaby_common::LoginMethod::MagicLink,
         }
     }
 }
@@ -490,8 +490,8 @@ pub(super) async fn complete_email_login(
 
     // A second factor, when one is owed, comes before the sign-in is recorded.
     let first_factor = match proof {
-        EmailProof::Code => treato_common::amr::method::EMAIL_OTP,
-        EmailProof::Link => treato_common::amr::method::MAGIC_LINK,
+        EmailProof::Code => lullaby_common::amr::method::EMAIL_OTP,
+        EmailProof::Link => lullaby_common::amr::method::MAGIC_LINK,
     };
     let step = passwordless_second_factor(
         state,
@@ -531,7 +531,7 @@ pub(super) async fn complete_email_login(
     };
 
     // Create tokens with RBAC claims
-    let treato_claims = super::claims::build_treato_claims_for_session(
+    let lullaby_claims = super::claims::build_lullaby_claims_for_session(
         state,
         &crate::handlers::claims::ClaimsRequest::new(
             user.id,
@@ -550,7 +550,7 @@ pub(super) async fn complete_email_login(
             user.name.as_deref(),
             user.phone.as_deref(),
             Some(true), // email verified via OTP
-            treato_claims,
+            lullaby_claims,
             client_id,
             session_id,
         )
@@ -650,9 +650,9 @@ mod tests {
     use crate::test_support::{app_for, request_json, test_state_with_cache};
     use crate::AppState;
     use axum::http::{Method, StatusCode};
-    use treato_auth_core::email_otp::OTP_STORAGE_UNAVAILABLE;
-    use treato_common::{CacheConfig, User};
-    use treato_storage::CacheStore;
+    use lullaby_common::{CacheConfig, User};
+    use lullaby_core::email_otp::OTP_STORAGE_UNAVAILABLE;
+    use lullaby_storage::CacheStore;
 
     /// State whose OTP cache is disconnected (an outage) and whose email
     /// provider is configured, so routes reach the OTP service.
@@ -705,7 +705,7 @@ mod tests {
         assert_eq!(resp.json(), serde_json::json!({"error": "otp_unavailable"}));
     }
 
-    /// Skipped (returns early) unless `TREATO_TEST_DATABASE_URL` is set: the
+    /// Skipped (returns early) unless `LULLABY_TEST_DATABASE_URL` is set: the
     /// send route rate-limits and looks the account up in Postgres first.
     #[tokio::test(flavor = "multi_thread")]
     async fn send_route_is_503_otp_unavailable_when_storage_is_down() {

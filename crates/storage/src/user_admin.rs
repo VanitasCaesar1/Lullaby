@@ -9,9 +9,9 @@
 //! Token and userinfo code uses [`UserAdminStore::public_metadata`], which never selects it.
 
 use chrono::{DateTime, Utc};
+use lullaby_common::{Error, Result};
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
-use treato_common::{Error, Result};
 use uuid::Uuid;
 
 use crate::sso_links::SsoLinkStore;

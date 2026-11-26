@@ -1,4 +1,4 @@
-// The harness's fake of the cookie session (`__Host-treato_session`). The real cookie is HttpOnly and Secure, which a
+// The harness's fake of the cookie session (`__Host-lullaby_session`). The real cookie is HttpOnly and Secure, which a
 // page.route harness on http://127.0.0.1 cannot carry, so each browser context gets one of these instead:
 //   - a context starts signed in as a role (the token of fixtures.mjs) or signed out ('');
 //   - POST /web/session (the exchange after a sign-in) answers 204 and signs the context in, as the patient unless the

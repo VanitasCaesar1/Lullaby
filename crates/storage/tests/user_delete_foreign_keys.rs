@@ -2,21 +2,21 @@
 //! (migration 059). Before it, `impersonation_sessions` (and four more tables) refused the
 //! delete and `DELETE /admin/users/:id` answered 500.
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name starts with
-//! `treato_test_`; otherwise each test is a no-op.
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
+//! `lullaby_test_`; otherwise each test is a no-op.
 
 mod support;
 
 use chrono::{Duration, Utc};
+use lullaby_common::{ImpersonationLog, User};
+use lullaby_storage::Storage;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
 use support::test_url;
-use treato_common::{ImpersonationLog, User};
-use treato_storage::Storage;
 use uuid::Uuid;
 
 async fn connect(url: &str) -> (Storage, PgPool) {
-    let storage = Storage::connect(url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = PgPoolOptions::new()

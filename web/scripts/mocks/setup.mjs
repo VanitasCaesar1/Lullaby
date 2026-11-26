@@ -13,7 +13,7 @@ const state = {
     {
       id: 'd2', domain: 'apollo-labs.example', verification_method: 'dns_text', verified: false, approved: false, removable: true,
       verification_token: 'treato-verify-4f9c2d7a1b',
-      instructions: 'Add a TXT record named _treato-verification.apollo-labs.example with the value shown, then press Verify.',
+      instructions: 'Add a TXT record named _lullaby-verification.apollo-labs.example with the value shown, then press Verify.',
     },
   ],
   sso: {

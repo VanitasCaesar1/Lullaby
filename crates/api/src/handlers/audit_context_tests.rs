@@ -2,17 +2,17 @@
 //! spot-checked through the real router: a user edit, an organization edit by platform power
 //! and by the owner, a webhook test, and the user view (no email in the text).
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::{
     body::Body,
     http::{header, Method, Request, StatusCode},
     Router,
 };
+use lullaby_common::audit::{key, AuditActorType, StoredAuditEvent};
+use lullaby_common::{UserRole, UserStatus};
+use lullaby_storage::audit::AuditEventFilter;
 use serde_json::{json, Value};
-use treato_common::audit::{key, AuditActorType, StoredAuditEvent};
-use treato_common::{UserRole, UserStatus};
-use treato_storage::audit::AuditEventFilter;
 use uuid::Uuid;
 
 use crate::middleware::suspension_tests::{make_user, session_token};

@@ -2,7 +2,7 @@
 //! (Wave 4, M2; design Item 3): who may manage them, the step-up proof, the one-time secret,
 //! archive and suspension, the limits, and the audit trail.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`. The step-up guard is
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`. The step-up guard is
 //! on in every state these tests build.
 
 use axum::{
@@ -10,11 +10,11 @@ use axum::{
     http::{header, Method, Request, StatusCode},
     Router,
 };
+use lullaby_common::audit::StoredAuditEvent;
+use lullaby_common::{MemberRole, Organization, OrganizationMember, User, UserRole, UserStatus};
+use lullaby_core::api_key::{self, SecretKind};
+use lullaby_storage::audit::AuditEventFilter;
 use serde_json::{json, Value};
-use treato_auth_core::api_key::{self, SecretKind};
-use treato_common::audit::StoredAuditEvent;
-use treato_common::{MemberRole, Organization, OrganizationMember, User, UserRole, UserStatus};
-use treato_storage::audit::AuditEventFilter;
 use uuid::Uuid;
 
 use crate::handlers::console_guard::STEP_UP_HEADER;
@@ -471,7 +471,7 @@ async fn platform_admin_can_revoke_not_create() {
     assert_eq!(revoked.len(), 1);
     assert_eq!(
         revoked[0].actor.as_ref().unwrap().kind,
-        treato_common::audit::AuditActorType::Admin
+        lullaby_common::audit::AuditActorType::Admin
     );
     f.cleanup().await;
 }
@@ -742,7 +742,7 @@ async fn secret_shown_once_and_never_listed() {
     assert_eq!(
         item["display"],
         json!(format!(
-            "tsk_dev_{}…{}",
+            "lsk_dev_{}…{}",
             &id[..6],
             &secret[secret.len() - 4..]
         ))
@@ -877,7 +877,7 @@ async fn archive_disables_credentials() {
         .as_str()
         .unwrap()
         .to_string();
-    let usable = |k: &treato_storage::org_api_keys::KeyForVerify| k.is_usable(chrono::Utc::now());
+    let usable = |k: &lullaby_storage::org_api_keys::KeyForVerify| k.is_usable(chrono::Utc::now());
     assert!(usable(
         &f.state
             .storage
@@ -1056,7 +1056,7 @@ async fn limits_enforced() {
         f.state
             .storage
             .org_api_keys()
-            .create(treato_storage::org_api_keys::NewOrgApiKey {
+            .create(lullaby_storage::org_api_keys::NewOrgApiKey {
                 id: &format!("seed-{}", Uuid::new_v4().simple()),
                 organization_id: f.org,
                 name: "seed",
@@ -1687,7 +1687,7 @@ async fn a_create_refused_before_it_spends_leaves_the_proof_usable() {
         f.state
             .storage
             .org_api_keys()
-            .create(treato_storage::org_api_keys::NewOrgApiKey {
+            .create(lullaby_storage::org_api_keys::NewOrgApiKey {
                 id: &id,
                 organization_id: f.org,
                 name: "seed",
@@ -1759,11 +1759,11 @@ async fn a_create_refused_before_it_spends_leaves_the_proof_usable() {
     let proof = f.proof(&f.owner).await;
     let mut apps = Vec::new();
     for _ in 0..10 {
-        let id = treato_auth_core::api_key::new_machine_client_id();
+        let id = lullaby_core::api_key::new_machine_client_id();
         f.state
             .storage
             .machine_apps()
-            .create_app(treato_storage::machine_apps::NewMachineApp {
+            .create_app(lullaby_storage::machine_apps::NewMachineApp {
                 client_id: &id,
                 organization_id: f.org,
                 name: "seed",

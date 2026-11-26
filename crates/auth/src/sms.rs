@@ -15,12 +15,12 @@
 use crate::email_otp::stored_code;
 use crate::message_central::{McError, MessageCentralClient};
 use crate::sms_provider::{LogSender, SmsMessage, SmsSender, TwilioSender, WebhookSender};
+use lullaby_common::{OtpAction, PendingOtp, SmsConfig, SmsProviderKind};
+use lullaby_storage::CacheStore;
 use rand::Rng;
 use std::sync::Arc;
 use subtle::ConstantTimeEq;
 use tracing::{error, info, warn};
-use treato_common::{OtpAction, PendingOtp, SmsConfig, SmsProviderKind};
-use treato_storage::CacheStore;
 
 /// Redis key prefix for pending SMS OTPs
 const SMS_OTP_PREFIX: &str = "sms_otp:";
@@ -416,7 +416,7 @@ impl SmsService {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use treato_common::CacheConfig;
+    use lullaby_common::CacheConfig;
 
     #[test]
     fn codes_have_the_configured_length_and_keep_leading_zeros() {
@@ -433,7 +433,7 @@ mod tests {
     fn the_message_names_the_product_and_the_lifetime() {
         assert_eq!(
             render_message(
-                treato_common::sms::DEFAULT_SMS_MESSAGE,
+                lullaby_common::sms::DEFAULT_SMS_MESSAGE,
                 "012345",
                 "Acme",
                 300

@@ -1,15 +1,15 @@
 //! The gate every DB-backed test passes before it touches a database.
 //!
-//! Tests read `TREATO_TEST_DATABASE_URL` and `TREATO_REQUIRE_DB` themselves and hand the values
+//! Tests read `LULLABY_TEST_DATABASE_URL` and `LULLABY_REQUIRE_DB` themselves and hand the values
 //! to [`db_gate`], which is pure: it reads no environment and changes none, so it is tested with
-//! plain arguments. Without a URL a test is skipped, unless `TREATO_REQUIRE_DB=1` (CI and the
+//! plain arguments. Without a URL a test is skipped, unless `LULLABY_REQUIRE_DB=1` (CI and the
 //! local DB gate), where a missing database is a failure rather than a silent pass. A URL whose
-//! database name does not start with `treato_test_` always fails: tests once wiped real dev data.
+//! database name does not start with `lullaby_test_` always fails: tests once wiped real dev data.
 
 /// Environment variable naming the test database.
-pub const DATABASE_URL_ENV: &str = "TREATO_TEST_DATABASE_URL";
+pub const DATABASE_URL_ENV: &str = "LULLABY_TEST_DATABASE_URL";
 /// Environment variable that turns a missing test database into a failure (`1` or `true`).
-pub const REQUIRE_DB_ENV: &str = "TREATO_REQUIRE_DB";
+pub const REQUIRE_DB_ENV: &str = "LULLABY_REQUIRE_DB";
 
 /// What a DB-backed test does.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,11 +35,11 @@ pub fn db_gate(url: Option<&str>, require: Option<&str>) -> Gate {
         None => Gate::Skip,
         Some(url) => {
             let name = database_name(url);
-            if name.starts_with("treato_test_") {
+            if name.starts_with("lullaby_test_") {
                 Gate::Run(url.to_string())
             } else {
                 Gate::Fail(format!(
-                    "{DATABASE_URL_ENV} must point at a database named treato_test_*; refusing to use '{name}'"
+                    "{DATABASE_URL_ENV} must point at a database named lullaby_test_*; refusing to use '{name}'"
                 ))
             }
         }
@@ -135,7 +135,7 @@ pub async fn ensure_schema(url: &str, schema: &str) -> Result<(), sqlx::Error> {
 mod tests {
     use super::*;
 
-    const GOOD: &str = "postgres://u:p@db.example.invalid:5433/treato_test_dev1?sslmode=require";
+    const GOOD: &str = "postgres://u:p@db.example.invalid:5433/lullaby_test_dev1?sslmode=require";
 
     #[test]
     fn a_named_schema_on_a_lane_url_is_the_lanes_own() {
@@ -179,10 +179,10 @@ mod tests {
     }
 
     #[test]
-    fn a_database_not_named_treato_test_is_refused_always() {
+    fn a_database_not_named_lullaby_test_is_refused_always() {
         for url in [
-            "postgres://u@127.0.0.1:5432/treato",
-            "postgres://u@127.0.0.1:5432/treato_dev?x=treato_test_a",
+            "postgres://u@127.0.0.1:5432/lullaby",
+            "postgres://u@127.0.0.1:5432/lullaby_dev?x=lullaby_test_a",
             "postgres://u@127.0.0.1:5432/",
         ] {
             assert!(matches!(db_gate(Some(url), None), Gate::Fail(_)), "{url}");
@@ -196,14 +196,14 @@ mod tests {
     #[test]
     fn database_name_is_the_last_path_segment_without_the_query() {
         assert_eq!(
-            database_name("postgres://u@h:1/treato_test_a"),
-            "treato_test_a"
+            database_name("postgres://u@h:1/lullaby_test_a"),
+            "lullaby_test_a"
         );
         assert_eq!(
-            database_name("postgres://u@h:1/treato_test_a?sslmode=disable"),
-            "treato_test_a"
+            database_name("postgres://u@h:1/lullaby_test_a?sslmode=disable"),
+            "lullaby_test_a"
         );
-        assert_eq!(database_name("postgres://u@h:1/treato"), "treato");
+        assert_eq!(database_name("postgres://u@h:1/lullaby"), "lullaby");
     }
 
     #[test]
@@ -218,26 +218,26 @@ mod tests {
     #[test]
     fn a_url_is_pointed_at_a_schema_replacing_its_options() {
         assert_eq!(
-            url_in_schema("postgres://u@h:5433/treato_test_dev2?sslmode=disable", "own"),
-            "postgres://u@h:5433/treato_test_dev2?sslmode=disable&options=-c%20search_path%3Down,public"
+            url_in_schema("postgres://u@h:5433/lullaby_test_dev2?sslmode=disable", "own"),
+            "postgres://u@h:5433/lullaby_test_dev2?sslmode=disable&options=-c%20search_path%3Down,public"
         );
         assert_eq!(
             url_in_schema(
-                "postgres://u@h/treato_test_dev2?options=-c%20search_path%3Droles,public&sslmode=disable",
+                "postgres://u@h/lullaby_test_dev2?options=-c%20search_path%3Droles,public&sslmode=disable",
                 "own"
             ),
             // The URL named the `roles` lane, so the schema is that lane's own copy.
-            "postgres://u@h/treato_test_dev2?sslmode=disable&options=-c%20search_path%3Down_roles,public"
+            "postgres://u@h/lullaby_test_dev2?sslmode=disable&options=-c%20search_path%3Down_roles,public"
         );
         assert_eq!(
-            url_in_schema("postgres://u@h/treato_test_dev2", "own"),
-            "postgres://u@h/treato_test_dev2?options=-c%20search_path%3Down,public"
+            url_in_schema("postgres://u@h/lullaby_test_dev2", "own"),
+            "postgres://u@h/lullaby_test_dev2?options=-c%20search_path%3Down,public"
         );
     }
 
     #[test]
     #[should_panic(expected = "schema name")]
     fn a_schema_name_with_anything_but_lower_case_letters_digits_and_underscores_is_refused() {
-        url_in_schema("postgres://u@h/treato_test_dev2", "own; drop");
+        url_in_schema("postgres://u@h/lullaby_test_dev2", "own; drop");
     }
 }

@@ -431,7 +431,7 @@ mod tests {
             lookup,
             allow_loopback,
             Duration::from_secs(5),
-            "Treato-Test/1",
+            "Lullaby-Test/1",
         )
         .unwrap()
     }
@@ -869,7 +869,7 @@ mod tests {
             Arc::new(StubLookup::default()),
             false,
             Duration::from_secs(1),
-            "Treato-Test/1",
+            "Lullaby-Test/1",
         );
         assert!(built.is_ok());
         assert_eq!(

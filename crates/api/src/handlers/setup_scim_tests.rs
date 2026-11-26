@@ -7,9 +7,9 @@
 //! `setup_portal_tests`).
 
 use axum::http::{Method, StatusCode};
+use lullaby_core::JwtService;
+use lullaby_storage::scim::{NewRequestError, NewScimUser};
 use serde_json::{json, Value};
-use treato_auth_core::JwtService;
-use treato_storage::scim::{NewRequestError, NewScimUser};
 use uuid::Uuid;
 
 use super::security_alert_tests::{mail_config, mail_stub};
@@ -51,7 +51,7 @@ impl Fx {
         self.call(Method::POST, path, Some(cookie), body).await
     }
 
-    async fn tokens(&self) -> Vec<treato_storage::scim::ScimToken> {
+    async fn tokens(&self) -> Vec<lullaby_storage::scim::ScimToken> {
         let scim = self.state.storage.scim();
         match scim.directory_for_org(self.org.id).await.unwrap() {
             Some(d) => scim.tokens(d.id).await.unwrap(),
@@ -60,7 +60,7 @@ impl Fx {
     }
 
     /// The organization's directory made by someone other than the link, with one owner token.
-    async fn owners_directory(&self) -> (treato_storage::scim::ScimDirectory, Uuid) {
+    async fn owners_directory(&self) -> (lullaby_storage::scim::ScimDirectory, Uuid) {
         let scim = self.state.storage.scim();
         let mut tx = self.state.storage.begin().await.unwrap();
         let d = scim
@@ -443,9 +443,9 @@ impl Fx {
     /// Move the owners' directory (made by `owners_directory`) the way an owner's switch would.
     async fn move_directory(
         &self,
-        directory: &treato_storage::scim::ScimDirectory,
-        state: treato_storage::scim::DirectoryState,
-        resume: Option<treato_storage::scim::DirectoryState>,
+        directory: &lullaby_storage::scim::ScimDirectory,
+        state: lullaby_storage::scim::DirectoryState,
+        resume: Option<lullaby_storage::scim::DirectoryState>,
     ) {
         let mut tx = self.state.storage.begin().await.unwrap();
         self.state
@@ -463,7 +463,7 @@ impl Fx {
 /// not find an outsider's token able to create accounts and deactivate members.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_link_cannot_mint_a_token_for_an_authoritative_or_paused_directory() {
-    use treato_storage::scim::DirectoryState::{Authoritative, Observing, Paused};
+    use lullaby_storage::scim::DirectoryState::{Authoritative, Observing, Paused};
     let Some(fx) = fx(true, &["scim"]).await else {
         return;
     };
@@ -533,7 +533,7 @@ async fn a_link_revokes_only_the_tokens_it_created() {
         .await;
     assert_eq!(res.status, StatusCode::NOT_FOUND, "{}", res.text());
     assert_eq!(code(&res), "token_not_found");
-    let live = |tokens: &[treato_storage::scim::ScimToken]| {
+    let live = |tokens: &[lullaby_storage::scim::ScimToken]| {
         tokens.iter().filter(|t| t.revoked_at.is_none()).count()
     };
     assert_eq!(live(&fx.tokens().await), 2);
@@ -577,7 +577,7 @@ async fn a_link_makes_a_few_tokens_in_all() {
     };
     let cookie = fx.fresh_session().await;
     fx.scim_post(&cookie, "/setup/scim/directory", None).await;
-    for _ in 0..treato_storage::scim::LINK_TOKEN_CAP {
+    for _ in 0..lullaby_storage::scim::LINK_TOKEN_CAP {
         let made = fx.scim_post(&cookie, "/setup/scim/tokens", None).await;
         assert_eq!(made.status, StatusCode::CREATED, "{}", made.text());
         let id = made.json()["id"].as_str().unwrap().to_string();

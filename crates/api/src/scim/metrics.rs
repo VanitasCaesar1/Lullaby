@@ -3,11 +3,11 @@
 //!
 //! | Metric | Kind | Meaning |
 //! |---|---|---|
-//! | `treato_id_scim_requests_total{outcome}` | counter | SCIM requests by outcome: `ok`, `client_error`, `auth_failed` (401), `rate_limited` (429), `server_error` |
-//! | `treato_id_scim_queue_pending` | gauge | recompute rows waiting or running, all directories |
-//! | `treato_id_scim_queue_failed` | gauge | recompute rows that failed after every retry |
-//! | `treato_id_scim_queue_oldest_pending_seconds` | gauge | age of the oldest waiting row |
-//! | `treato_id_scim_deprovision_waiting_seconds` | gauge | how long the oldest deactivation has waited for its seat change |
+//! | `lullaby_scim_requests_total{outcome}` | counter | SCIM requests by outcome: `ok`, `client_error`, `auth_failed` (401), `rate_limited` (429), `server_error` |
+//! | `lullaby_scim_queue_pending` | gauge | recompute rows waiting or running, all directories |
+//! | `lullaby_scim_queue_failed` | gauge | recompute rows that failed after every retry |
+//! | `lullaby_scim_queue_oldest_pending_seconds` | gauge | age of the oldest waiting row |
+//! | `lullaby_scim_deprovision_waiting_seconds` | gauge | how long the oldest deactivation has waited for its seat change |
 //!
 //! Nothing here names an organization, a directory, a person or an address.
 
@@ -37,8 +37,8 @@ pub fn count(status: StatusCode) {
 
 /// The counters as Prometheus text (no database).
 pub fn render_counters(out: &mut String) {
-    out.push_str("# HELP treato_id_scim_requests_total SCIM requests by outcome\n");
-    out.push_str("# TYPE treato_id_scim_requests_total counter\n");
+    out.push_str("# HELP lullaby_scim_requests_total SCIM requests by outcome\n");
+    out.push_str("# TYPE lullaby_scim_requests_total counter\n");
     for (outcome, counter) in [
         ("ok", &OK),
         ("client_error", &CLIENT_ERROR),
@@ -47,7 +47,7 @@ pub fn render_counters(out: &mut String) {
         ("server_error", &SERVER_ERROR),
     ] {
         out.push_str(&format!(
-            "treato_id_scim_requests_total{{outcome=\"{outcome}\"}} {}\n",
+            "lullaby_scim_requests_total{{outcome=\"{outcome}\"}} {}\n",
             counter.load(Ordering::Relaxed)
         ));
     }
@@ -61,22 +61,22 @@ pub async fn render(state: &AppState, out: &mut String) {
         Ok(stats) => {
             for (name, help, value) in [
                 (
-                    "treato_id_scim_queue_pending",
+                    "lullaby_scim_queue_pending",
                     "Directory recompute rows waiting or running",
                     stats.pending,
                 ),
                 (
-                    "treato_id_scim_queue_failed",
+                    "lullaby_scim_queue_failed",
                     "Directory recompute rows that failed after every retry",
                     stats.failed,
                 ),
                 (
-                    "treato_id_scim_queue_oldest_pending_seconds",
+                    "lullaby_scim_queue_oldest_pending_seconds",
                     "Seconds the oldest waiting directory recompute row has waited",
                     stats.oldest_pending_secs,
                 ),
                 (
-                    "treato_id_scim_deprovision_waiting_seconds",
+                    "lullaby_scim_deprovision_waiting_seconds",
                     "Seconds the oldest directory deactivation has waited for its seat change",
                     stats.oldest_deactivation_waiting_secs,
                 ),
@@ -114,14 +114,14 @@ mod tests {
                 .lines()
                 .find(|l| {
                     l.starts_with(&format!(
-                        "treato_id_scim_requests_total{{outcome=\"{outcome}\"}}"
+                        "lullaby_scim_requests_total{{outcome=\"{outcome}\"}}"
                     ))
                 })
                 .unwrap_or_else(|| panic!("{outcome}: {out}"));
             let n: u64 = line.rsplit(' ').next().unwrap().parse().unwrap();
             assert!(n >= 1, "{line}");
         }
-        assert!(out.contains("# TYPE treato_id_scim_requests_total counter"));
+        assert!(out.contains("# TYPE lullaby_scim_requests_total counter"));
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -133,16 +133,16 @@ mod tests {
         }
         let state = test_state().await;
         let app = app_for(state.clone()).await;
-        let (admin, token) = user_with_token(&state, treato_common::UserRole::SuperAdmin).await;
+        let (admin, token) = user_with_token(&state, lullaby_common::UserRole::SuperAdmin).await;
         let res = authed(&app, axum::http::Method::GET, "/metrics", &token, None).await;
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
         let text = res.text();
         for line in [
-            "treato_id_scim_requests_total{outcome=\"ok\"}",
-            "treato_id_scim_queue_pending ",
-            "treato_id_scim_queue_failed ",
-            "treato_id_scim_queue_oldest_pending_seconds ",
-            "treato_id_scim_deprovision_waiting_seconds ",
+            "lullaby_scim_requests_total{outcome=\"ok\"}",
+            "lullaby_scim_queue_pending ",
+            "lullaby_scim_queue_failed ",
+            "lullaby_scim_queue_oldest_pending_seconds ",
+            "lullaby_scim_deprovision_waiting_seconds ",
         ] {
             assert!(text.contains(line), "{line} missing from the metrics");
         }

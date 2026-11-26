@@ -1,7 +1,7 @@
 use crate::sso_links::SsoLinkStore;
+use lullaby_common::factor::{AttachProof, PhoneAttachment, PhoneProvenance};
+use lullaby_common::{Credential, CredentialChange, CredentialType, Error, Result, UserStatus};
 use sqlx::{PgConnection, PgPool};
-use treato_common::factor::{AttachProof, PhoneAttachment, PhoneProvenance};
-use treato_common::{Credential, CredentialChange, CredentialType, Error, Result, UserStatus};
 use uuid::Uuid;
 
 /// An account that an e-mail address belongs to ([`CredentialStore::find_accounts_by_email`]).

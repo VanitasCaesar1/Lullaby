@@ -31,11 +31,11 @@ use axum::{
     Extension, Json,
 };
 use chrono::{Duration, Utc};
+use lullaby_common::{MemberRole, Organization, OrganizationSettings};
+use lullaby_core::Claims;
+use lullaby_storage::organizations::DomainRow;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use treato_auth_core::Claims;
-use treato_common::{MemberRole, Organization, OrganizationSettings};
-use treato_storage::organizations::DomainRow;
 use uuid::Uuid;
 
 use super::factor_anchor::{anchor_context, load_user_factors};
@@ -297,7 +297,7 @@ pub(crate) async fn check_policy_change(
                 report.blockers.push(ApiError::coded(
                     StatusCode::CONFLICT,
                     CONFIRM_STAFF,
-                    "A Treato staff account has an address on an enforced domain and would have \
+                    "A platform staff account has an address on an enforced domain and would have \
                      to sign in through your identity provider. Confirm to go on",
                 ));
             }
@@ -457,7 +457,7 @@ pub async fn get_policy(
     Ok(Json(Policy::of(&org, &domains).body(&org)))
 }
 
-/// `PUT /organizations/:org_id/policy` (owner or platform admin; `X-Treato-Step-Up`
+/// `PUT /organizations/:org_id/policy` (owner or platform admin; `X-Lullaby-Step-Up`
 /// `sso_policy_change` when a security field changes). `200` with the policy now stored; with
 /// `dry_run`, `200 {changes, blockers, warnings, governed_accounts, stranded_owners,
 /// stranded_staff}` and nothing written.

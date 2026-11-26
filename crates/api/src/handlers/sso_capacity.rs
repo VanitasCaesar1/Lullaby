@@ -8,7 +8,7 @@
 //!   eat the shared Postgres budget;
 //! * the **pending cap**: each start does `INCR sso_pending:<org>:<10-minute bucket>` in
 //!   Dragonfly (TTL 20 minutes, twice a login state's life). Above [`PENDING_CAP`] the start
-//!   answers `sso_busy`, counts `treato_id_sso_start_capped_total{org}` and, when
+//!   answers `sso_busy`, counts `lullaby_sso_start_capped_total{org}` and, when
 //!   `PLATFORM_ALERT_EMAIL` is set, e-mails the platform team (at most once an hour per
 //!   organization).
 //!
@@ -23,7 +23,7 @@ use axum::http::StatusCode;
 use chrono::Utc;
 use uuid::Uuid;
 
-use treato_common::Organization;
+use lullaby_common::Organization;
 
 use crate::error::ApiError;
 use crate::AppState;

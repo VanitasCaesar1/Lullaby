@@ -17,7 +17,7 @@ export class SecurityApiError extends Error {
   readonly status: number;
   readonly code: string | undefined;
   readonly retryAfterSeconds: number | undefined;
-  /** With `step_up_required`: the purpose Treato ID wants the proof minted for. */
+  /** With `step_up_required`: the purpose Lullaby wants the proof minted for. */
   readonly purpose: string | undefined;
 
   constructor(init: { status: number; message: string; code?: string; retryAfterSeconds?: number; purpose?: string }) {
@@ -48,13 +48,13 @@ interface Request {
   query?: Record<string, string | number | undefined>;
 }
 
-/** The step-up proof an action that Treato ID may gate takes (sent as `X-Treato-Step-Up`). */
+/** The step-up proof an action that Lullaby may gate takes (sent as `X-Lullaby-Step-Up`). */
 export interface ProofOptions {
   stepUpProof?: string;
 }
 
 const withProof = (options?: ProofOptions): Record<string, string> | undefined =>
-  options?.stepUpProof ? { 'x-treato-step-up': options.stepUpProof } : undefined;
+  options?.stepUpProof ? { 'x-lullaby-step-up': options.stepUpProof } : undefined;
 
 export interface SecurityApi {
   basePath: string;
@@ -144,7 +144,7 @@ export function createSecurityApi(options: SecurityApiOptions = {}): SecurityApi
     totpSetup: (input = {}) =>
       request<TotpSetup>('POST', 'totp/setup', {
         body: input.code ? { code: input.code } : {},
-        headers: input.stepUpProof ? { 'x-treato-step-up': input.stepUpProof } : undefined,
+        headers: input.stepUpProof ? { 'x-lullaby-step-up': input.stepUpProof } : undefined,
       }),
     async totpEnable(code) {
       return strings((await request<{ backup_codes?: unknown }>('POST', 'totp/enable', { body: { code } })).backup_codes);

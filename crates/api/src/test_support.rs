@@ -4,10 +4,10 @@
 //! and drive the real router through `tower::ServiceExt::oneshot`.
 //!
 //! * `test_state()` / `test_state_with(..)` build a complete `AppState` with no
-//!   network access. Without `TREATO_TEST_DATABASE_URL` the database pool is
+//!   network access. Without `LULLABY_TEST_DATABASE_URL` the database pool is
 //!   lazy and points at a closed port, so any query fails fast.
-//! * `TREATO_TEST_DATABASE_URL` must name a database starting with
-//!   `treato_test_`; anything else panics (tests once wiped real dev data).
+//! * `LULLABY_TEST_DATABASE_URL` must name a database starting with
+//!   `lullaby_test_`; anything else panics (tests once wiped real dev data).
 //! * Storage methods are async; tests that touch storage await them directly and
 //!   clean up with an explicit `async fn cleanup` at the end of the test.
 
@@ -20,30 +20,30 @@ use axum::{
     http::{header, HeaderMap, Method, Request, StatusCode},
     Router,
 };
-use tower::ServiceExt;
-use treato_auth_core::{
+use lullaby_common::{CacheConfig, ConditionalAccessPolicy, Config, PasswordPolicy};
+use lullaby_core::{
     DomainProbe, EmailOtpService, EmailService, JwtService, KeyRing, ProbeError, RsaKeyPair,
     SmsService, WebAuthnService, WebhookService,
 };
-use treato_common::{CacheConfig, ConditionalAccessPolicy, Config, PasswordPolicy};
-use treato_storage::{CacheStore, GeoIpResolver, Storage};
+use lullaby_storage::{CacheStore, GeoIpResolver, Storage};
+use tower::ServiceExt;
 
 use crate::{ratelimit, AppState};
 
-const TEST_JWT_SECRET: &[u8] = b"treato-test-only-hs256-secret-0123456789abcdef";
-const LAZY_DATABASE_URL: &str = "postgres://treato:treato@127.0.0.1:1/treato_test_none";
-const DB_ENV: &str = "TREATO_TEST_DATABASE_URL";
+const TEST_JWT_SECRET: &[u8] = b"lullaby-test-only-hs256-secret-0123456789abcdef";
+const LAZY_DATABASE_URL: &str = "postgres://lullaby:lullaby@127.0.0.1:1/lullaby_test_none";
+const DB_ENV: &str = "LULLABY_TEST_DATABASE_URL";
 /// Fixed, public, test-only master key list (`SECRETS_MASTER_KEYS` format) installed in every
 /// test `Storage`, so the stores encrypt secrets at rest exactly as in production. The storage
 /// crate's `secrets_at_rest` test uses the same key.
 pub const TEST_SECRET_KEYS: &str = "t1:dGVzdC1vbmx5LW1hc3Rlci1rZXktMDEyMzQ1Njc4OTA=";
 
-/// Database URL for DB-gated tests, or `None` when `TREATO_TEST_DATABASE_URL` is unset (the
-/// test is skipped). Panics, failing the test, when `TREATO_REQUIRE_DB=1` and no database is set,
-/// or when the database name does not start with `treato_test_`
-/// (`treato_storage::test_db::db_gate`).
+/// Database URL for DB-gated tests, or `None` when `LULLABY_TEST_DATABASE_URL` is unset (the
+/// test is skipped). Panics, failing the test, when `LULLABY_REQUIRE_DB=1` and no database is set,
+/// or when the database name does not start with `lullaby_test_`
+/// (`lullaby_storage::test_db::db_gate`).
 pub fn test_database_url() -> Option<String> {
-    use treato_storage::test_db::{db_gate, Gate, REQUIRE_DB_ENV};
+    use lullaby_storage::test_db::{db_gate, Gate, REQUIRE_DB_ENV};
     let url = std::env::var(DB_ENV).ok();
     let require = std::env::var(REQUIRE_DB_ENV).ok();
     match db_gate(url.as_deref(), require.as_deref()) {
@@ -56,7 +56,7 @@ pub fn test_database_url() -> Option<String> {
 /// Default test `Config`: no external services. The issuer is `http://localhost:3005`, so the
 /// browser-session origin is that.
 pub fn test_config() -> Config {
-    use treato_common::config::{
+    use lullaby_common::config::{
         CorsConfig, JwtConfig, SecurityConfig, ServerConfig, StorageConfig,
     };
     Config {
@@ -114,6 +114,7 @@ pub fn test_config() -> Config {
         clients: Vec::new(),
         step_up: Default::default(),
         openfga: None,
+        domain_verification: Default::default(),
         deployment: Default::default(),
     }
 }
@@ -130,8 +131,8 @@ pub const TEST_DB_WAIT_SECS: u64 = 30;
 
 /// The pool of every test state: a patient wait ([`TEST_DB_WAIT_SECS`]) and a size that leaves
 /// the server's 100 connections to the runs that share it (the default is 20 per test).
-fn test_database_config() -> treato_common::config::DatabaseConfig {
-    treato_common::config::DatabaseConfig {
+fn test_database_config() -> lullaby_common::config::DatabaseConfig {
+    lullaby_common::config::DatabaseConfig {
         max_connections: 8,
         acquire_timeout_secs: TEST_DB_WAIT_SECS,
         ..Default::default()
@@ -296,10 +297,10 @@ pub const OWNER_SCHEMA: &str = "console_owners_test";
 /// database (the test returns, skipped).
 pub async fn schema_url(schema: &str) -> Option<String> {
     let base = test_database_url()?;
-    treato_storage::test_db::ensure_schema(&base, schema)
+    lullaby_storage::test_db::ensure_schema(&base, schema)
         .await
         .expect("create the test schema");
-    Some(treato_storage::test_db::url_in_schema(&base, schema))
+    Some(lullaby_storage::test_db::url_in_schema(&base, schema))
 }
 
 /// Like [`test_state_with_cache`], with every table in `schema` (see [`schema_url`]): the
@@ -327,7 +328,7 @@ async fn build_test_state(
             .expect("connect test database"),
         None => {
             // No database: queries must fail fast instead of waiting on the pool.
-            let lazy = treato_common::config::DatabaseConfig {
+            let lazy = lullaby_common::config::DatabaseConfig {
                 max_connections: 5,
                 acquire_timeout_secs: 2,
                 ..Default::default()
@@ -339,7 +340,7 @@ async fn build_test_state(
     let storage = storage
         .with_audit_chain_lock_timeout_secs(TEST_DB_WAIT_SECS)
         .with_secret_box(Arc::new(
-            treato_common::SecretBox::parse(TEST_SECRET_KEYS).expect("test master keys parse"),
+            lullaby_common::SecretBox::parse(TEST_SECRET_KEYS).expect("test master keys parse"),
         ));
 
     let mut jwt_service = JwtService::with_secret(
@@ -372,7 +373,7 @@ async fn build_test_state(
     let conditional_access = config.conditional_access.clone();
 
     let storage = Arc::new(storage);
-    let saml_keys = treato_auth_core::SamlKeys::new(Arc::clone(&storage));
+    let saml_keys = lullaby_core::SamlKeys::new(Arc::clone(&storage));
     AppState {
         config: Arc::new(config),
         storage,
@@ -388,7 +389,7 @@ async fn build_test_state(
         email_otp_service: Arc::new(email_otp_service),
         password_policy: Arc::new(password_policy),
         // Never reach the network from tests; breach tests swap in a stub-backed checker.
-        breach_checker: Arc::new(treato_auth_core::BreachChecker::off()),
+        breach_checker: Arc::new(lullaby_core::BreachChecker::off()),
         // Never reach the network from tests; captcha tests swap in a stub-backed verifier.
         captcha_verifier: None,
         conditional_access: Arc::new(conditional_access),
@@ -425,20 +426,20 @@ async fn build_test_state(
 pub struct NoNetworkSink;
 
 #[async_trait::async_trait]
-impl treato_auth_core::log_stream::Sink for NoNetworkSink {
+impl lullaby_core::log_stream::Sink for NoNetworkSink {
     async fn send(
         &self,
-        _: &treato_auth_core::log_stream::SinkTarget,
-        _: &[treato_common::audit::StoredAuditEvent],
-    ) -> Result<(), treato_auth_core::log_stream::SinkError> {
-        Err(treato_auth_core::log_stream::SinkError(
+        _: &lullaby_core::log_stream::SinkTarget,
+        _: &[lullaby_common::audit::StoredAuditEvent],
+    ) -> Result<(), lullaby_core::log_stream::SinkError> {
+        Err(lullaby_core::log_stream::SinkError(
             "no network in tests".to_string(),
         ))
     }
 }
 
 /// Fixed, public, test-only protection key (32 bytes).
-pub const TEST_PROTECTION_KEY: &[u8; 32] = b"treato-test-only-protection-key!";
+pub const TEST_PROTECTION_KEY: &[u8; 32] = b"lullaby-test-only-protection-key";
 
 type Answer<T> = Result<T, ProbeError>;
 
@@ -453,7 +454,7 @@ pub struct FakeProbe {
 }
 
 impl FakeProbe {
-    /// TXT answer for `name` (`_treato-verification.example.com`).
+    /// TXT answer for `name` (`_lullaby-verification.example.com`).
     pub fn set_txt(&self, name: &str, answer: Answer<Vec<String>>) {
         lock(&self.txt).insert(name.to_string(), answer);
     }
@@ -503,7 +504,7 @@ impl DomainProbe for FakeProbe {
 
 /// A real Redis for tests that need `SET NX` (the SAML replay guard). `CacheStore` has no
 /// in-memory mode, so the cache is a `redis-server` on a free loopback port, started for the test
-/// and killed when this value drops, or the Redis named by `TREATO_TEST_REDIS_URL` (CI).
+/// and killed when this value drops, or the Redis named by `LULLABY_TEST_REDIS_URL` (CI).
 pub struct TestRedis {
     child: Option<std::process::Child>,
     pub cache: CacheStore,
@@ -519,15 +520,15 @@ impl Drop for TestRedis {
 }
 
 /// Environment variable that turns a missing test Redis into a failure (`1` or `true`), as
-/// `TREATO_REQUIRE_DB` does for the database.
-pub const REQUIRE_REDIS_ENV: &str = "TREATO_REQUIRE_REDIS";
+/// `LULLABY_REQUIRE_DB` does for the database.
+pub const REQUIRE_REDIS_ENV: &str = "LULLABY_REQUIRE_REDIS";
 
-/// Whether `TREATO_REQUIRE_REDIS` asks for a failure instead of a skip.
+/// Whether `LULLABY_REQUIRE_REDIS` asks for a failure instead of a skip.
 fn redis_required(value: Option<&str>) -> bool {
     matches!(value.map(str::trim), Some(v) if v == "1" || v.eq_ignore_ascii_case("true"))
 }
 
-/// A test Redis that cannot be had: skipped (`None`), or a failure under `TREATO_REQUIRE_REDIS=1`.
+/// A test Redis that cannot be had: skipped (`None`), or a failure under `LULLABY_REQUIRE_REDIS=1`.
 fn redis_unavailable(why: &str) -> Option<TestRedis> {
     let required = std::env::var(REQUIRE_REDIS_ENV).ok();
     assert!(
@@ -537,17 +538,17 @@ fn redis_unavailable(why: &str) -> Option<TestRedis> {
     None
 }
 
-/// `None` (the test returns, skipped) when neither `TREATO_TEST_REDIS_URL` nor a `redis-server`
-/// binary is available. With `TREATO_REQUIRE_REDIS=1` that panics instead.
+/// `None` (the test returns, skipped) when neither `LULLABY_TEST_REDIS_URL` nor a `redis-server`
+/// binary is available. With `LULLABY_REQUIRE_REDIS=1` that panics instead.
 pub async fn test_redis() -> Option<TestRedis> {
-    let (url, child) = match std::env::var("TREATO_TEST_REDIS_URL")
+    let (url, child) = match std::env::var("LULLABY_TEST_REDIS_URL")
         .ok()
         .filter(|u| !u.is_empty())
     {
         Some(url) => {
             assert!(
                 url.contains("127.0.0.1") || url.contains("localhost"),
-                "TREATO_TEST_REDIS_URL must be a local Redis; refusing '{url}'"
+                "LULLABY_TEST_REDIS_URL must be a local Redis; refusing '{url}'"
             );
             (url, None)
         }
@@ -736,7 +737,7 @@ async fn shim_secret_for(state: &AppState, token: &str) -> Option<String> {
         None => {
             let user_id = uuid::Uuid::parse_str(&claims.sub).ok()?;
             state.storage.users().get(user_id).await.ok()??;
-            let session = treato_common::Session::new(
+            let session = lullaby_common::Session::new(
                 user_id,
                 format!("hash-{}", uuid::Uuid::new_v4()),
                 chrono::Utc::now() + chrono::Duration::hours(1),
@@ -746,7 +747,7 @@ async fn shim_secret_for(state: &AppState, token: &str) -> Option<String> {
         }
     };
     let secret = format!("shim-{}", uuid::Uuid::new_v4());
-    let assurance = treato_common::SessionAssurance {
+    let assurance = lullaby_common::SessionAssurance {
         amr: claims.amr.clone(),
         acr: claims.acr.clone(),
         auth_time: claims
@@ -766,7 +767,7 @@ async fn shim_secret_for(state: &AppState, token: &str) -> Option<String> {
         .await
         .ok()?;
     match outcome {
-        treato_storage::BrowserExchange::Converted(_) => {
+        lullaby_storage::BrowserExchange::Converted(_) => {
             shim_secrets().lock().unwrap().insert(key, secret.clone());
             Some(secret)
         }
@@ -777,7 +778,10 @@ async fn shim_secret_for(state: &AppState, token: &str) -> Option<String> {
 /// A live browser session for `user`, as the exchange leaves it: the cookie secret and the
 /// session id. For tests of the cookie path itself. Its stored `amr` is empty (a sign-in by code,
 /// link or SSO); see [`browser_session_signed_in_with`].
-pub async fn browser_session(state: &AppState, user: &treato_common::User) -> (String, uuid::Uuid) {
+pub async fn browser_session(
+    state: &AppState,
+    user: &lullaby_common::User,
+) -> (String, uuid::Uuid) {
     browser_session_signed_in_with(state, user, &[]).await
 }
 
@@ -787,15 +791,15 @@ pub const AMR_PASSWORD_TOTP: &[&str] = &["password", "totp", "mfa"];
 /// [`browser_session`] whose sign-in recorded `amr` (empty: none recorded).
 pub async fn browser_session_signed_in_with(
     state: &AppState,
-    user: &treato_common::User,
+    user: &lullaby_common::User,
     amr: &[&str],
 ) -> (String, uuid::Uuid) {
-    let assurance = treato_common::SessionAssurance {
+    let assurance = lullaby_common::SessionAssurance {
         amr: amr.iter().map(|m| m.to_string()).collect(),
-        acr: (!amr.is_empty()).then(|| "urn:treato:mfa".to_string()),
+        acr: (!amr.is_empty()).then(|| "urn:lullaby:mfa".to_string()),
         auth_time: (!amr.is_empty()).then(chrono::Utc::now),
     };
-    let session = treato_common::Session::new(
+    let session = lullaby_common::Session::new(
         user.id,
         format!("hash-{}", uuid::Uuid::new_v4()),
         chrono::Utc::now() + chrono::Duration::hours(1),
@@ -816,7 +820,7 @@ pub async fn browser_session_signed_in_with(
         .unwrap();
     assert!(matches!(
         outcome,
-        treato_storage::BrowserExchange::Converted(_)
+        lullaby_storage::BrowserExchange::Converted(_)
     ));
     (secret, session.id)
 }
@@ -837,7 +841,7 @@ pub async fn bind_session(session_id: uuid::Uuid, org_id: uuid::Uuid) {
 }
 
 /// Two SSO-bound sessions of one user, bound to `org_id`: one reached by a bearer access token
-/// (as the apps use it) and one by a browser cookie (as the Treato ID web app uses it).
+/// (as the apps use it) and one by a browser cookie (as the Lullaby web app uses it).
 pub struct BoundSessions {
     pub bearer: String,
     pub bearer_session: uuid::Uuid,
@@ -846,10 +850,10 @@ pub struct BoundSessions {
 }
 
 /// A bearer session and a cookie session of `user`, both with `sso_org_id = org_id`. The
-/// bearer's access token is built through the claims wrapper, so it carries `treato.sso_org`.
+/// bearer's access token is built through the claims wrapper, so it carries `lullaby.sso_org`.
 pub async fn bound_sessions(
     state: &AppState,
-    user: &treato_common::User,
+    user: &lullaby_common::User,
     org_id: uuid::Uuid,
 ) -> BoundSessions {
     bound_sessions_signed_in_with(state, user, org_id, &[]).await
@@ -859,17 +863,17 @@ pub async fn bound_sessions(
 /// cookie session).
 pub async fn bound_sessions_signed_in_with(
     state: &AppState,
-    user: &treato_common::User,
+    user: &lullaby_common::User,
     org_id: uuid::Uuid,
     amr: &[&str],
 ) -> BoundSessions {
-    let assurance = treato_common::SessionAssurance::verified(
+    let assurance = lullaby_common::SessionAssurance::verified(
         (!amr.is_empty())
             .then(|| amr.iter().map(|m| m.to_string()).collect::<Vec<_>>())
             .as_deref(),
         chrono::Utc::now(),
     );
-    let mut session = treato_common::Session::new(
+    let mut session = lullaby_common::Session::new(
         user.id,
         format!("hash-{}", uuid::Uuid::new_v4()),
         chrono::Utc::now() + chrono::Duration::hours(1),
@@ -878,7 +882,7 @@ pub async fn bound_sessions_signed_in_with(
     session.sso_org_id = Some(org_id);
     state.storage.sessions().create(&session).await.unwrap();
     let binding = crate::sso_binding::SessionBinding::of_session(&session);
-    let claims = crate::handlers::claims::build_treato_claims_for_session(
+    let claims = crate::handlers::claims::build_lullaby_claims_for_session(
         state,
         &crate::handlers::claims::ClaimsRequest::new(user.id, &binding),
     )
@@ -1026,7 +1030,7 @@ pub fn set_cookie_pair(res: &TestResponse) -> Option<String> {
     value.split(';').next().map(str::to_string)
 }
 
-/// `POST /sso/handoff {handoff, use}` with the browser's `treato_sso_handoff=<token>` cookie pair
+/// `POST /sso/handoff {handoff, use}` with the browser's `lullaby_sso_handoff=<token>` cookie pair
 /// when it has one (enterprise SSO design §A.1).
 pub fn handoff_request(secret: &str, use_: &str, cookie: Option<&str>) -> Request<Body> {
     let mut builder = Request::builder()
@@ -1082,8 +1086,8 @@ pub async fn mint_step_up_proof(
     state
         .storage
         .step_up_proofs()
-        .insert_step_up_proof_with(&treato_storage::NewStepUpProof {
-            token_hash: &treato_auth_core::JwtService::hash_refresh_token(&proof),
+        .insert_step_up_proof_with(&lullaby_storage::NewStepUpProof {
+            token_hash: &lullaby_core::JwtService::hash_refresh_token(&proof),
             user_id,
             session_id: session,
             purpose,
@@ -1152,7 +1156,7 @@ pub async fn post_handoff(
 pub async fn handoff_session(
     state: &AppState,
     secret: &str,
-) -> (treato_storage::SsoHandoff, treato_common::Session) {
+) -> (lullaby_storage::SsoHandoff, lullaby_common::Session) {
     use sha2::Digest;
     let hash = hex::encode(sha2::Sha256::digest(secret.as_bytes()));
     let handoff = state
@@ -1182,7 +1186,7 @@ pub async fn audit_organizations(
     let page = state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             key_prefix: Some(key.to_string()),
             actor_id: Some(actor.to_string()),
             limit: 50,
@@ -1294,7 +1298,7 @@ mod tests {
     /// DB-backed; takes about 8 s.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_busy_audit_chain_head_is_waited_for_by_test_states() {
-        use treato_common::audit::{key, AuditActor, AuditEvent};
+        use lullaby_common::audit::{key, AuditActor, AuditEvent};
         let Some(url) = test_database_url() else {
             return;
         };
@@ -1556,7 +1560,7 @@ impl Stub {
         claims["aud"] = serde_json::json!(aud);
         claims["iat"] = serde_json::json!(now);
         claims["exp"] = serde_json::json!(now + exp_in);
-        treato_auth_core::keys::sign_claims(key, &claims).expect("sign test token")
+        lullaby_core::keys::sign_claims(key, &claims).expect("sign test token")
     }
 }
 
@@ -1676,7 +1680,7 @@ pub async fn spawn_stub(key: Arc<RsaKeyPair>) -> Stub {
 #[cfg(test)]
 mod redis_tests {
     use super::*;
-    use treato_storage::cache::DISTINCT_ADD_SCRIPT;
+    use lullaby_storage::cache::DISTINCT_ADD_SCRIPT;
 
     const TTL: u64 = 600;
 

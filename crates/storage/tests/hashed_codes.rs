@@ -1,8 +1,8 @@
 //! One-time codes are stored as SHA-256 hashes (migration 104, TRE-98 D6):
 //! `authorization_codes.code`, `email_verifications.token` and `device_codes.device_code`.
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a `treato_test_*` database; otherwise each
-//! test is a no-op (and fails when `TREATO_REQUIRE_DB=1`). Every test uses random codes and
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a `lullaby_test_*` database; otherwise each
+//! test is a no-op (and fails when `LULLABY_REQUIRE_DB=1`). Every test uses random codes and
 //! removes its rows.
 
 mod support;
@@ -10,13 +10,13 @@ mod support;
 use std::sync::Arc;
 
 use chrono::{Duration, Utc};
-use sqlx::postgres::PgPoolOptions;
-use sqlx::PgPool;
-use treato_common::config::DatabaseConfig;
-use treato_common::{
+use lullaby_common::config::DatabaseConfig;
+use lullaby_common::{
     sha256_hex, AuthorizationCode, DeviceCode, DeviceCodeStatus, EmailVerificationToken, SecretBox,
 };
-use treato_storage::Storage;
+use lullaby_storage::Storage;
+use sqlx::postgres::PgPoolOptions;
+use sqlx::PgPool;
 use uuid::Uuid;
 
 /// Fixed, public, test-only key, the one the other test binaries seal under, so a row left behind

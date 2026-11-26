@@ -3,10 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ApiKeyRow, CreatedApiKey } from '@/lib/developerCredentials'
 
-const SECRET = 'tsk_dev_QQQQQQQQQQQQQQQQQQQQQQ.ONETIMESECRETONETIMESECRETONETIMESECRET0123'
+const SECRET = 'lsk_dev_QQQQQQQQQQQQQQQQQQQQQQ.ONETIMESECRETONETIMESECRETONETIMESECRET0123'
 
 const row: ApiKeyRow = {
-  id: 'QQQQQQQQQQQQQQQQQQQQQQ', display: 'tsk_dev_QQQQQQ…0123', name: 'Billing sync', scopes: ['events:read'], status: 'active',
+  id: 'QQQQQQQQQQQQQQQQQQQQQQ', display: 'lsk_dev_QQQQQQ…0123', name: 'Billing sync', scopes: ['events:read'], status: 'active',
   created_by: 'u1', created_at: '2026-11-01T00:00:00Z', expires_at: '2027-01-30T00:00:00Z', last_used_at: null, revoked_at: null, revoked_by: null,
 }
 
@@ -72,7 +72,7 @@ describe('the one-time secret dialog', () => {
     expect(occurrences(SECRET)).toBe(1)
     expect(document.body.textContent).toMatch(/only time it is shown/)
     // The list behind it has the key by its display, never by its secret.
-    expect(document.body.textContent).toContain('tsk_dev_QQQQQQ…0123')
+    expect(document.body.textContent).toContain('lsk_dev_QQQQQQ…0123')
 
     // Dismissed: the secret is nowhere on the page, and the key stays listed.
     fireEvent.click(screen.getByRole('button', { name: 'I have copied it' }))

@@ -6,8 +6,8 @@ use axum::{
     Extension, Json,
 };
 use chrono::Utc;
+use lullaby_common::{AuditAction, AuditLog, EmailVerificationToken};
 use serde::{Deserialize, Serialize};
-use treato_common::{AuditAction, AuditLog, EmailVerificationToken};
 use uuid::Uuid;
 
 use crate::AppState;
@@ -216,7 +216,7 @@ async fn verify_credential_row(
     state: &AppState,
     user_id: Uuid,
     address: &str,
-) -> treato_common::Result<bool> {
+) -> lullaby_common::Result<bool> {
     let wanted = address.trim().to_lowercase();
     let credentials = state.storage.credentials();
     let own = credentials
@@ -224,7 +224,7 @@ async fn verify_credential_row(
         .await?
         .into_iter()
         .find(|c| {
-            c.credential_type == treato_common::CredentialType::Email
+            c.credential_type == lullaby_common::CredentialType::Email
                 && c.identifier_normalized == wanted
         });
     match own {
@@ -243,12 +243,12 @@ async fn verify_credential_row(
 async fn verify_added_email(
     state: &AppState,
     headers: &axum::http::HeaderMap,
-    user: &treato_common::User,
+    user: &lullaby_common::User,
     address: &str,
 ) -> Result<Json<VerifyEmailResponse>, (StatusCode, Json<serde_json::Value>)> {
     let invalid = || email_err(StatusCode::BAD_REQUEST, VERIFY_LINK_INVALID);
     let normalized = address.trim().to_lowercase();
-    let internal = |e: treato_common::Error| {
+    let internal = |e: lullaby_common::Error| {
         tracing::error!(user_id = %user.id, error = %e, "Failed to verify an added email credential");
         email_err(StatusCode::INTERNAL_SERVER_ERROR, "Internal error")
     };
@@ -261,7 +261,7 @@ async fn verify_added_email(
         .map_err(internal)?
         .into_iter()
         .any(|c| {
-            c.credential_type == treato_common::CredentialType::Email
+            c.credential_type == lullaby_common::CredentialType::Email
                 && c.identifier_normalized == normalized
         });
     if !held {
@@ -271,7 +271,7 @@ async fn verify_added_email(
     if let Some(proved) = state
         .storage
         .credentials()
-        .find_verified(treato_common::CredentialType::Email, &normalized)
+        .find_verified(lullaby_common::CredentialType::Email, &normalized)
         .await
         .map_err(internal)?
     {
@@ -288,7 +288,7 @@ async fn verify_added_email(
     super::proven_identifier::release_unproven_claims(
         state,
         headers,
-        treato_common::CredentialType::Email,
+        lullaby_common::CredentialType::Email,
         &normalized,
         user.id,
     )

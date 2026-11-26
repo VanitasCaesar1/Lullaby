@@ -3,17 +3,17 @@
 //! account lists, sign-in policy) and a platform admin restores it with its members and roles
 //! as they were.
 //!
-//! DB-backed: each test returns at once when `TREATO_TEST_DATABASE_URL` is unset.
+//! DB-backed: each test returns at once when `LULLABY_TEST_DATABASE_URL` is unset.
 
 use axum::http::{Method, StatusCode};
-use serde_json::{json, Value};
-use treato_common::audit::StoredAuditEvent;
-use treato_common::{
+use lullaby_common::audit::StoredAuditEvent;
+use lullaby_common::{
     InviteeKind, MemberRole, Organization, OrganizationKind, OrganizationMember,
     OrganizationSettings, OrganizationStatus, User, UserRole,
 };
-use treato_storage::audit::AuditEventFilter;
-use treato_storage::organizations::{InvitationCreate, NewInvitation};
+use lullaby_storage::audit::AuditEventFilter;
+use lullaby_storage::organizations::{InvitationCreate, NewInvitation};
+use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::handlers::sign_in_experience::tests::{authed, user_with_token};
@@ -197,7 +197,7 @@ async fn an_archived_organization_is_not_a_membership_and_gives_no_token_context
         .call(Method::POST, "/switch-org", &f.member, Some(switch.clone()))
         .await;
     assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
-    let claims = crate::handlers::claims::build_treato_claims_for_session(
+    let claims = crate::handlers::claims::build_lullaby_claims_for_session(
         &f.state,
         &crate::handlers::claims::ClaimsRequest::new(
             f.member.user.id,
@@ -220,7 +220,7 @@ async fn an_archived_organization_is_not_a_membership_and_gives_no_token_context
     assert_eq!(res.status, StatusCode::FORBIDDEN, "{}", res.text());
     // No organization claims: neither the seat nor an active context, even for a session that
     // was already switched into it.
-    let claims = crate::handlers::claims::build_treato_claims_for_session(
+    let claims = crate::handlers::claims::build_lullaby_claims_for_session(
         &f.state,
         &crate::handlers::claims::ClaimsRequest::new(
             f.member.user.id,
@@ -500,7 +500,7 @@ async fn a_platform_admin_restores_with_members_and_roles_as_they_were() {
     // The member has the organization back in the account list and in the token.
     let res = f.call(Method::GET, "/organizations", &f.member, None).await;
     assert_eq!(res.json().as_array().unwrap().len(), 1);
-    let claims = crate::handlers::claims::build_treato_claims_for_session(
+    let claims = crate::handlers::claims::build_lullaby_claims_for_session(
         &f.state,
         &crate::handlers::claims::ClaimsRequest::new(
             f.member.user.id,

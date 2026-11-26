@@ -8,9 +8,9 @@ use axum::{
     Json,
 };
 use base64::Engine;
+use lullaby_common::step_up::valid_idempotency_key;
 use rand::{rngs::OsRng, RngCore};
 use serde::Serialize;
-use treato_common::step_up::valid_idempotency_key;
 
 #[derive(Debug, Serialize)]
 pub struct CodedErrorBody {

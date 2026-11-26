@@ -1,6 +1,6 @@
 # Two-Factor Authentication
 
-Treato ID supports multiple 2FA methods for enhanced security.
+Lullaby supports multiple 2FA methods for enhanced security.
 
 ## Available Methods
 

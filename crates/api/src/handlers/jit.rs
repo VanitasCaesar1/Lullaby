@@ -6,8 +6,8 @@
 //! email sign-up completion, a user's first email-code login, and social sign-in with a
 //! provider-verified email. It never runs for phone-only accounts or unverified emails.
 
-use treato_common::audit::AuditEvent;
-use treato_common::{AuditAction, AuditLog, User, UserStatus};
+use lullaby_common::audit::AuditEvent;
+use lullaby_common::{AuditAction, AuditLog, User, UserStatus};
 use uuid::Uuid;
 
 use super::organizations::ADMIN_SCOPES;
@@ -72,9 +72,9 @@ pub async fn apply_jit_membership(state: &AppState, user: &User) -> Option<Uuid>
 
 #[cfg(test)]
 mod tests {
-    //! DB-backed: each test returns at once when `TREATO_TEST_DATABASE_URL` is unset.
+    //! DB-backed: each test returns at once when `LULLABY_TEST_DATABASE_URL` is unset.
 
-    use treato_common::{
+    use lullaby_common::{
         AuditAction, DomainVerification, MemberStatus, Organization, OrganizationKind,
         OrganizationRole, User, VerificationMethod,
     };
@@ -145,10 +145,10 @@ mod tests {
             return;
         }
         let state = test_state().await;
-        // A phone-only account's placeholder address is on `treato.local`; even a verified
+        // A phone-only account's placeholder address is on `lullaby.local`; even a verified
         // auto-join domain by that name must not pull it in.
         let org = org(&state).await;
-        enable_jit(&state, &org, "treato.local", "member").await;
+        enable_jit(&state, &org, "lullaby.local", "member").await;
         let mut phone_only = User::new_with_phone(format!(
             "+91{:010}",
             Uuid::new_v4().as_u128() % 10_000_000_000

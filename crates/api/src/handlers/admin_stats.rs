@@ -1,7 +1,7 @@
 //! Enhanced admin statistics and dashboard endpoints.
 //!
 //! Provides real-time stats, session management, and security event
-//! feeds for the Treato ID admin dashboard.
+//! feeds for the Lullaby admin dashboard.
 
 use axum::{
     extract::{Path, Query, State},
@@ -10,7 +10,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use treato_storage::organizations::{OrganizationListing, OrganizationSearch, OrganizationSort};
+use lullaby_storage::organizations::{OrganizationListing, OrganizationSearch, OrganizationSort};
 
 use crate::error::ApiError;
 use crate::AppState;
@@ -238,13 +238,13 @@ pub async fn admin_revoke_session(
         super::console_audit::admin_event(
             admin_id,
             &headers,
-            treato_common::AuditAction::SessionRevoked,
+            lullaby_common::AuditAction::SessionRevoked,
         )
-        .target(treato_common::audit::AuditTarget::new(
+        .target(lullaby_common::audit::AuditTarget::new(
             "session",
             session_uuid,
         ))
-        .target(treato_common::audit::AuditTarget::new(
+        .target(lullaby_common::audit::AuditTarget::new(
             "user",
             session.user_id,
         ))
@@ -406,7 +406,7 @@ pub async fn list_all_organizations(
     }
     let kind =
         match query.kind.as_deref().filter(|k| !k.is_empty()) {
-            Some(k) => Some(treato_common::OrganizationKind::parse(k).ok_or_else(|| {
+            Some(k) => Some(lullaby_common::OrganizationKind::parse(k).ok_or_else(|| {
                 ApiError::bad_request("invalid_filter", "Unknown organization kind")
             })?),
             None => None,

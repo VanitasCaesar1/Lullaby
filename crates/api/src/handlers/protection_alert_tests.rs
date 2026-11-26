@@ -2,17 +2,17 @@
 //! (row 6.14): a lockout, failures from several addresses, a sign-in that follows them.
 //!
 //! DB-backed, and Redis where the signal is a counter: each returns at once without
-//! `TREATO_TEST_DATABASE_URL` (or a Redis), and fails under `TREATO_REQUIRE_DB=1` /
-//! `TREATO_REQUIRE_REDIS=1`. The mail provider is a local stub of Resend.
+//! `LULLABY_TEST_DATABASE_URL` (or a Redis), and fails under `LULLABY_REQUIRE_DB=1` /
+//! `LULLABY_REQUIRE_REDIS=1`. The mail provider is a local stub of Resend.
 
 use std::time::Duration;
 
 use axum::http::{Method, StatusCode};
+use lullaby_common::audit::StoredAuditEvent;
+use lullaby_common::User;
+use lullaby_core::PasswordService;
+use lullaby_storage::audit::AuditEventFilter;
 use serde_json::json;
-use treato_auth_core::PasswordService;
-use treato_common::audit::StoredAuditEvent;
-use treato_common::User;
-use treato_storage::audit::AuditEventFilter;
 use uuid::Uuid;
 
 use super::security_alert_tests::{mail_config, mail_stub};
@@ -52,7 +52,7 @@ async fn password_user(state: &AppState, phone_only: bool) -> User {
         u.email_verified = true;
         u
     };
-    user.status = treato_common::UserStatus::Active;
+    user.status = lullaby_common::UserStatus::Active;
     state.storage.users().create(&user).await.unwrap();
     user
 }

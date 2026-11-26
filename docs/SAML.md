@@ -1,4 +1,4 @@
-# SAML in Treato ID
+# SAML in Lullaby
 
 What the SAML service provider does today, how its parts fit, and which test covers which promise. Design:
 `docs/designs/enterprise-sso-phase-c.md` (rev 2, approved for build 31 Oct 2026); the earlier phases are
@@ -28,7 +28,7 @@ Migration numbers are those at build time (088, 089); renumber on rebase if anot
 
 ## The SP key
 
-One RSA-3072 key and one self-signed certificate (`CN=Treato ID SAML SP <slug>`, five years) per organization, created
+One RSA-3072 key and one self-signed certificate (`CN=Lullaby SAML SP <slug>`, five years) per organization, created
 the first time an owner, an admin or a setup link saves a SAML draft or presses **Prepare**
 (`POST /organizations/:org_id/sso/saml/prepare`, `POST /setup/sso/saml/prepare`). Never by an anonymous request: the
 public metadata only reads. There is no backfill at deploy: a connection that exists today gets a key when an owner
@@ -36,7 +36,7 @@ presses "Turn on signed requests and single logout" (Q4).
 
 * **At rest** a `v1.` SecretBox blob of the PKCS#8 PEM under `SECRETS_MASTER_KEYS`, associated data
   `saml_sp_key:<org>:<id>`. A row is used only if it opens under its own org and row **and** the certificate's public key
-  is the key's (`SpKey::open`): someone who can write the table cannot publish a certificate for a key Treato does not hold.
+  is the key's (`SpKey::open`): someone who can write the table cannot publish a certificate for a key Lullaby does not hold.
   Master-key rotation reseals it (`rotate_saml_sp_keys`) and never seals a plaintext value.
 * **No master key, no key.** `ensure_active` answers `Unavailable` and writes nothing; a save stores the connection
   without a key, `prepare` answers `409 secrets_master_key_required`.
@@ -126,10 +126,10 @@ Response signature is checked, so an identifier is anyone's input: one that is n
 
 ### What an IdP must be set to
 
-Treato accepts exactly one combination family: key transport **RSA-OAEP with the MGF1P identifier and SHA-1** (`rsa-oaep-mgf1p`
+Lullaby accepts exactly one combination family: key transport **RSA-OAEP with the MGF1P identifier and SHA-1** (`rsa-oaep-mgf1p`
 with a SHA-1 `DigestMethod`, or none written), and data cipher **AES-128-GCM** or AES-128-CBC. Live check against Keycloak 26.4.7:
 
-| Keycloak setting | Algorithms on the wire | Treato |
+| Keycloak setting | Algorithms on the wire | Lullaby |
 |---|---|---|
 | Encryption algorithm `aes128-gcm`, key algorithm `rsa-oaep-mgf1p`, digest `sha1` | `xmlenc11#aes128-gcm`, `xmlenc#rsa-oaep-mgf1p`, SHA-1 | **works** (signed in) |
 | 26.4 default: `aes256-gcm`, key algorithm `rsa-oaep` | `xmlenc11#aes256-gcm`, `xmlenc11#rsa-oaep` | refused: `rsa-oaep-xmlenc11` (by the order of the checks the key transport is named first; the AES-256 data cipher is refused too) |
@@ -144,7 +144,7 @@ them was considered. samael 0.0.22 (`src/crypto/xmlsec/mod.rs`) cannot do either
 `PKCS1_OAEP` padding, which is SHA-1 with MGF1-SHA-1, and ignores the `DigestMethod` and `MGF` elements; `decrypt_assertion_value_info`
 knows only `aes128-cbc` and `aes128-gcm` and returns `EncryptedAssertionValueMethodUnsupported` for anything else. Letting the
 identifiers through anyway would have samael unwrap the key with the wrong digest and fail opaquely, which is what the scan exists
-to prevent. The only way to accept them is Treato code that unwraps the
+to prevent. The only way to accept them is Lullaby code that unwraps the
 key and decrypts the data itself, which `docs/RUST_RULES.md` rule 6 forbids (parent Alternative J); the route is a samael release
 that supports them (none newer than 0.0.22 on 1 Nov 2026) or a different SAML stack, each its own decision. Until then
 RSA 1.5 stays refused, and nothing new is accepted: no other key transport, no AES-192/256, no 3DES, no new CBC mode. The accepted set is not weak in
@@ -161,7 +161,7 @@ the raw octets in the binding's order, any parameter order, no repeats; POST: xm
 semantics (issuer, destination, freshness 5 minutes, id charset), **then** claim the request id in the cache for ten
 minutes (a cache that cannot be reached refuses), then end every session of the person bound to this organization and
 delete the IdP-session rows, in one transaction. `SessionIndex` is read and ignored (Q3). Every refusal, replay, unknown
-organization and no-effect case is the same neutral `200` page; a person Treato has no row for is answered like a known one.
+organization and no-effect case is the same neutral `200` page; a person Lullaby has no row for is answered like a known one.
 A verified request gets a `303` with a signed `LogoutResponse` to the stored IdP logout URL (validated again at use);
 with no usable URL the sessions still end and the page is neutral (Q5). Access tokens already issued last until they expire.
 
@@ -169,7 +169,7 @@ with no usable URL the sessions still end and the page is neutral (Q5). Access t
 foreign key to `sessions`**: the hosted session is deleted after a day while the app sessions made from it live 90 days.
 A first-link sign-in records its row after the proof (the hash rides in the pending row). Rotating or losing
 `PROTECTION_KEY` orphans every row: a logout then ends nothing for older sessions and logs `sso_slo_no_identity`.
-SP-initiated logout (Treato sign-out ends the IdP session) is **not built** (Q1, waits for Wave 5).
+SP-initiated logout (Lullaby sign-out ends the IdP session) is **not built** (Q1, waits for Wave 5).
 
 ## Rollout and rollback
 

@@ -1,9 +1,9 @@
-//! The one place that builds the `treato` block of an access token.
+//! The one place that builds the `lullaby` block of an access token.
 //!
-//! Every login, refresh and token-exchange path calls [`build_treato_claims_for_session`] so the global
+//! Every login, refresh and token-exchange path calls [`build_lullaby_claims_for_session`] so the global
 //! roles, the active organization and the `tenants` list cannot drift between them.
 //!
-//! `treato.tenants` lists the user's active organization memberships (at most
+//! `lullaby.tenants` lists the user's active organization memberships (at most
 //! [`MAX_TENANTS`], first by join date) with their role names and effective scopes (own and
 //! inherited from ancestor organizations). It is a convenience for clients and gateways; the
 //! organization endpoints in this service still read scopes from the database per request.
@@ -13,22 +13,22 @@
 //! toward the first and only as many as needed (roles stay), then tenants from the end of the
 //! list; either way `tenants_truncated` is set.
 
-use treato_auth_core::jwt::TreatoTenant;
-use treato_auth_core::{TreatoActiveOrg, TreatoClaims};
-use treato_common::jwt_template::{JwtTemplate, RenderInput, MAX_CUSTOM_BYTES};
-use treato_common::MemberStatus;
-use treato_storage::organizations::UserTenant;
+use lullaby_common::jwt_template::{JwtTemplate, RenderInput, MAX_CUSTOM_BYTES};
+use lullaby_common::MemberStatus;
+use lullaby_core::jwt::LullabyTenant;
+use lullaby_core::{LullabyActiveOrg, LullabyClaims};
+use lullaby_storage::organizations::UserTenant;
 use uuid::Uuid;
 
 use crate::sso_binding::SessionBinding;
 use crate::AppState;
 
-/// Memberships listed in `treato.tenants`.
+/// Memberships listed in `lullaby.tenants`.
 pub const MAX_TENANTS: usize = 20;
 /// Budget for the base64url-encoded claims segment of the token. With the JWT header and an
 /// RS256 signature (about 500 characters) the token stays under 4096 bytes.
 pub const MAX_ENCODED_CLAIMS_BYTES: usize = 3500;
-/// Encoded bytes kept free for the claims outside `treato` (sub, email, name, phone, iss, aud,
+/// Encoded bytes kept free for the claims outside `lullaby` (sub, email, name, phone, iss, aud,
 /// amr, sid, ...).
 const OTHER_CLAIMS_RESERVE_BYTES: usize = 600;
 
@@ -45,7 +45,7 @@ pub struct ClaimsRequest<'a> {
     /// member's role).
     pub org_type_hint: Option<&'a str>,
     /// The client the access token is minted for, when it is minted for one. A client with a JWT
-    /// template gets `treato.custom`; `None` (impersonation, hosted-page sessions, a token that
+    /// template gets `lullaby.custom`; `None` (impersonation, hosted-page sessions, a token that
     /// is not bound to a client, a read that is not a mint) never does.
     pub client_id: Option<&'a str>,
 }
@@ -82,7 +82,7 @@ enum TemplateSource<'a> {
     Given(&'a JwtTemplate),
 }
 
-/// Build the `treato` claims for the session a token is minted for: the only public claim
+/// Build the `lullaby` claims for the session a token is minted for: the only public claim
 /// builder (enterprise SSO design §A.5), so a minter cannot forget the binding.
 ///
 /// Not bound: global roles, every active membership as `tenants`, and, when `active_org` is set
@@ -94,26 +94,26 @@ enum TemplateSource<'a> {
 /// active), `active_org` O or none (another organization is dropped), `mfa_enabled` false, and
 /// `sso_org = O`. The block is always present, so a gateway can see the binding.
 ///
-/// With a `client_id` that has a JWT template, `treato.custom` carries the template's claims
-/// (module [`treato_common::jwt_template`]). They read the person's public metadata and the
+/// With a `client_id` that has a JWT template, `lullaby.custom` carries the template's claims
+/// (module [`lullaby_common::jwt_template`]). They read the person's public metadata and the
 /// session's *active* organization as this function resolved it, so a bound session reads only
 /// its bound organization; private metadata is not reachable. They are placed after the public
 /// metadata, so they never displace it.
 ///
 /// `None` when the user has no global roles, no tenants and no active organization and is not
-/// bound, so a plain user's token has no `treato` block, as before. Storage failures are logged
+/// bound, so a plain user's token has no `lullaby` block, as before. Storage failures are logged
 /// and leave the affected part out; they never fail a sign-in.
-pub async fn build_treato_claims_for_session(
+pub async fn build_lullaby_claims_for_session(
     state: &AppState,
     req: &ClaimsRequest<'_>,
-) -> Option<TreatoClaims> {
+) -> Option<LullabyClaims> {
     match req.binding.sso_org_id {
         None => build_unbound(state, req, TemplateSource::Stored).await,
         Some(org_id) => Some(build_bound(state, req, org_id).await),
     }
 }
 
-/// What the console's preview shows: the `treato.custom` block a person would get from
+/// What the console's preview shows: the `lullaby.custom` block a person would get from
 /// `template`, as an unbound sign-in with `org_id` active would build it, the size rules
 /// included. Nothing is saved and no token is made.
 pub(crate) struct Preview {
@@ -150,7 +150,7 @@ async fn build_unbound(
     state: &AppState,
     req: &ClaimsRequest<'_>,
     source: TemplateSource<'_>,
-) -> Option<TreatoClaims> {
+) -> Option<LullabyClaims> {
     let user_id = req.user_id;
     // Global roles from `user_global_roles`. See AppState::resolve_global_roles.
     let global_roles = state.resolve_global_roles(user_id).await;
@@ -176,7 +176,7 @@ async fn build_unbound(
 /// has more seats than [`MAX_TENANTS`].
 const BOUND_TENANT_SCAN: usize = 1000;
 
-async fn build_bound(state: &AppState, req: &ClaimsRequest<'_>, sso_org_id: Uuid) -> TreatoClaims {
+async fn build_bound(state: &AppState, req: &ClaimsRequest<'_>, sso_org_id: Uuid) -> LullabyClaims {
     let user_id = req.user_id;
     let (tenants, _) = load_tenants(state, user_id, BOUND_TENANT_SCAN).await;
     let tenants: Vec<UserTenant> = tenants
@@ -229,8 +229,8 @@ async fn load_tenants(state: &AppState, user_id: Uuid, limit: usize) -> (Vec<Use
 async fn with_user_extras(
     state: &AppState,
     user_id: Uuid,
-    claims: Option<TreatoClaims>,
-) -> (Option<TreatoClaims>, Option<serde_json::Value>) {
+    claims: Option<LullabyClaims>,
+) -> (Option<LullabyClaims>, Option<serde_json::Value>) {
     let version = match state.storage.authz_outbox().authz_version(user_id).await {
         Ok(v) => v,
         Err(e) => {
@@ -250,7 +250,7 @@ async fn with_user_extras(
 }
 
 /// Render the JWT template of the client the token is minted for, if it has one, into
-/// `treato.custom`. One primary-key read per mint with a client id (no cache), and the database
+/// `lullaby.custom`. One primary-key read per mint with a client id (no cache), and the database
 /// is asked for the organization only when the template names it. A read failure, or a stored
 /// template that no longer validates (the row was written around the model), leaves the claims
 /// as they were and is logged: a mint never fails because of a template.
@@ -258,10 +258,10 @@ async fn with_template(
     state: &AppState,
     req: &ClaimsRequest<'_>,
     source: TemplateSource<'_>,
-    claims: Option<TreatoClaims>,
+    claims: Option<LullabyClaims>,
     user_metadata: Option<&serde_json::Value>,
-    active: Option<&TreatoActiveOrg>,
-) -> Option<TreatoClaims> {
+    active: Option<&LullabyActiveOrg>,
+) -> Option<LullabyClaims> {
     let loaded;
     let template = match source {
         TemplateSource::Given(template) => template,
@@ -317,16 +317,17 @@ async fn with_template(
         None => None,
     };
     let kind = record.as_ref().map(|o| o.kind.as_str());
-    let render_org = active
-        .zip(org_id)
-        .map(|(active, _)| treato_common::jwt_template::RenderOrg {
-            id: active.id.as_str(),
-            slug: record.as_ref().map(|o| o.slug.as_str()),
-            kind,
-            public_metadata: org_metadata.as_ref(),
-            role: Some(active.role.as_str()),
-            roles: roles.as_deref(),
-        });
+    let render_org =
+        active
+            .zip(org_id)
+            .map(|(active, _)| lullaby_common::jwt_template::RenderOrg {
+                id: active.id.as_str(),
+                slug: record.as_ref().map(|o| o.slug.as_str()),
+                kind,
+                public_metadata: org_metadata.as_ref(),
+                role: Some(active.role.as_str()),
+                roles: roles.as_deref(),
+            });
     let custom = template.render(&RenderInput {
         user_public_metadata: user_metadata,
         org: render_org,
@@ -340,9 +341,9 @@ async fn with_template(
 /// `custom_truncated` says so, and what the token already carried (metadata, seats) is untouched.
 /// Nothing rendered changes nothing.
 pub(crate) fn with_custom_claims(
-    claims: Option<TreatoClaims>,
+    claims: Option<LullabyClaims>,
     custom: serde_json::Map<String, serde_json::Value>,
-) -> Option<TreatoClaims> {
+) -> Option<LullabyClaims> {
     if custom.is_empty() {
         return claims;
     }
@@ -364,9 +365,9 @@ pub(crate) fn with_custom_claims(
 /// tenants were already fitted without it, so metadata never displaces seats. When it does not
 /// fit it is left out and `public_metadata_truncated` says so. `None` metadata changes nothing.
 pub(crate) fn with_public_metadata(
-    claims: Option<TreatoClaims>,
+    claims: Option<LullabyClaims>,
     metadata: Option<serde_json::Value>,
-) -> Option<TreatoClaims> {
+) -> Option<LullabyClaims> {
     let Some(metadata) = metadata else {
         return claims;
     };
@@ -382,9 +383,9 @@ pub(crate) fn with_public_metadata(
 /// Carry `version` when there is one to carry; a user who never had a seat change keeps the
 /// token shape they had.
 pub(crate) fn with_authz_version(
-    claims: Option<TreatoClaims>,
+    claims: Option<LullabyClaims>,
     version: i64,
-) -> Option<TreatoClaims> {
+) -> Option<LullabyClaims> {
     if version <= 0 {
         return claims;
     }
@@ -394,7 +395,7 @@ pub(crate) fn with_authz_version(
 }
 
 /// Mark the claims as belonging to a user with MFA enrolled, creating them if needed.
-pub fn with_mfa_enabled(claims: Option<TreatoClaims>, enrolled: bool) -> Option<TreatoClaims> {
+pub fn with_mfa_enabled(claims: Option<LullabyClaims>, enrolled: bool) -> Option<LullabyClaims> {
     // A bound session carries only what its IdP proved: never an enrolment flag.
     if !enrolled || claims.as_ref().is_some_and(|c| c.sso_org.is_some()) {
         return claims;
@@ -409,7 +410,7 @@ async fn resolve_active_org(
     user_id: Uuid,
     org_id: Uuid,
     org_type_hint: Option<&str>,
-) -> Option<TreatoActiveOrg> {
+) -> Option<LullabyActiveOrg> {
     let orgs = state.storage.organizations();
     // Only an active member gets an organization context; a suspended or invited one does not.
     match orgs.get_member(org_id, user_id).await {
@@ -429,7 +430,7 @@ async fn resolve_active_org(
     );
     permissions.sort();
     permissions.dedup();
-    Some(TreatoActiveOrg {
+    Some(LullabyActiveOrg {
         id: org_id.to_string(),
         org_type: org_type_hint
             .map(str::to_string)
@@ -444,15 +445,15 @@ pub(crate) fn assemble(
     global_roles: Vec<String>,
     tenants: Vec<UserTenant>,
     more_than_cap: bool,
-    active_org: Option<TreatoActiveOrg>,
-) -> Option<TreatoClaims> {
+    active_org: Option<LullabyActiveOrg>,
+) -> Option<LullabyClaims> {
     if global_roles.is_empty() && tenants.is_empty() && active_org.is_none() {
         return None;
     }
-    let listed: Vec<TreatoTenant> = tenants
+    let listed: Vec<LullabyTenant> = tenants
         .into_iter()
         .take(MAX_TENANTS)
-        .map(|t| TreatoTenant {
+        .map(|t| LullabyTenant {
             id: t.organization_id.to_string(),
             kind: t.kind.as_str().to_string(),
             slug: t.slug,
@@ -460,7 +461,7 @@ pub(crate) fn assemble(
             scopes: t.scopes,
         })
         .collect();
-    let mut claims = TreatoClaims {
+    let mut claims = LullabyClaims {
         mfa_enabled: false,
         global_roles,
         active_org,
@@ -481,13 +482,13 @@ pub(crate) fn assemble(
     Some(claims)
 }
 
-fn encoded_len(claims: &TreatoClaims) -> usize {
+fn encoded_len(claims: &LullabyClaims) -> usize {
     serde_json::to_vec(claims)
         .map(|json| (json.len() * 4).div_ceil(3))
         .unwrap_or(usize::MAX)
 }
 
-fn fits(claims: &TreatoClaims) -> bool {
+fn fits(claims: &LullabyClaims) -> bool {
     encoded_len(claims).saturating_add(OTHER_CLAIMS_RESERVE_BYTES) <= MAX_ENCODED_CLAIMS_BYTES
 }
 
@@ -499,7 +500,7 @@ fn fits(claims: &TreatoClaims) -> bool {
 /// `tenants_truncated` when anything was trimmed or dropped (no other flag: a tenant with an
 /// empty `scopes` list in a truncated token may have had some). Anything that needs exact scopes
 /// reads the database (`require_manage`) or `active_org`, never this list.
-pub(crate) fn fit_to_budget(claims: &mut TreatoClaims) {
+pub(crate) fn fit_to_budget(claims: &mut LullabyClaims) {
     if fits(claims) {
         return;
     }
@@ -537,12 +538,12 @@ pub(crate) fn fit_to_budget(claims: &mut TreatoClaims) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use lullaby_common::OrganizationKind;
+    use lullaby_core::JwtService;
     use serde_json::Value;
-    use treato_auth_core::JwtService;
-    use treato_common::OrganizationKind;
 
     #[test]
-    fn public_metadata_rides_in_the_treato_block_and_nothing_else_does() {
+    fn public_metadata_rides_in_the_lullaby_block_and_nothing_else_does() {
         let meta = serde_json::json!({"plan": "pro", "beta": true});
         // A user with no roles still gets the block when there is metadata.
         let claims = with_public_metadata(None, Some(meta.clone())).unwrap();
@@ -577,7 +578,7 @@ mod tests {
         let json = serde_json::to_value(&claims).unwrap();
         assert_eq!(json["authz_version"], 3);
         let unchanged =
-            serde_json::to_value(with_authz_version(Some(TreatoClaims::default()), 0).unwrap())
+            serde_json::to_value(with_authz_version(Some(LullabyClaims::default()), 0).unwrap())
                 .unwrap();
         assert!(unchanged.get("authz_version").is_none());
     }
@@ -603,7 +604,7 @@ mod tests {
 
     #[test]
     fn custom_cannot_shadow_roles() {
-        // Names that are registered claims or Treato's own: they are plain keys of `custom`.
+        // Names that are registered claims or Lullaby's own: they are plain keys of `custom`.
         let custom = custom_of(serde_json::json!({
             "roles": {"literal": "shadow"},
             "org_id": {"literal": "shadow"},
@@ -855,11 +856,11 @@ mod tests {
                 })
                 .collect()
         };
-        let as_claims = |tenants: Vec<UserTenant>| TreatoClaims {
+        let as_claims = |tenants: Vec<UserTenant>| LullabyClaims {
             tenants: Some(
                 tenants
                     .into_iter()
-                    .map(|t| TreatoTenant {
+                    .map(|t| LullabyTenant {
                         id: t.organization_id.to_string(),
                         kind: t.kind.as_str().to_string(),
                         slug: t.slug,
@@ -910,14 +911,14 @@ mod tests {
     fn worst_case_token_stays_under_4k() {
         let svc = JwtService::with_secret(
             b"test-secret-key-at-least-32-bytes".to_vec(),
-            "https://test.treato.com".to_string(),
+            "https://test.lullaby.test".to_string(),
             900,
             3600,
             3600,
         );
         svc.add_expected_audience("test-native");
         let heavy: Vec<UserTenant> = (0..20).map(|n| tenant(n, 40)).collect();
-        let active = TreatoActiveOrg {
+        let active = LullabyActiveOrg {
             id: Uuid::new_v4().to_string(),
             org_type: "organization".into(),
             role: "admin".into(),
@@ -945,7 +946,7 @@ mod tests {
         // HS256 here; RS256 adds about 300 characters of signature, still under 4096.
         assert!(token.len() + 300 < 4096, "token is {} bytes", token.len());
         let back = svc.verify_access_token(&token).unwrap();
-        assert!(back.treato.unwrap().tenants_truncated);
+        assert!(back.lullaby.unwrap().tenants_truncated);
     }
 
     #[test]
@@ -959,11 +960,11 @@ mod tests {
         assert_eq!(kept.global_roles, ["user"]);
     }
 
-    /// DB-backed: returns at once when `TREATO_TEST_DATABASE_URL` is unset.
+    /// DB-backed: returns at once when `LULLABY_TEST_DATABASE_URL` is unset.
     #[tokio::test(flavor = "multi_thread")]
     async fn builder_reads_memberships_roles_and_the_active_org_from_the_database() {
         use crate::test_support::{test_database_url, test_state};
-        use treato_common::{MemberRole, MemberStatus, Organization, OrganizationMember};
+        use lullaby_common::{MemberRole, MemberStatus, Organization, OrganizationMember};
 
         if test_database_url().is_none() {
             return;
@@ -1002,7 +1003,7 @@ mod tests {
             .unwrap();
 
         // No active org: tenants only; the child is not a membership, so it is not listed.
-        let claims = build_treato_claims_for_session(
+        let claims = build_lullaby_claims_for_session(
             &state,
             &ClaimsRequest::new(user, &crate::sso_binding::SessionBinding::none()),
         )
@@ -1022,7 +1023,7 @@ mod tests {
             .contains(&"org:credentials:write".to_string()));
 
         // Active org: its permissions come from effective scopes (a superset of the old set).
-        let claims = build_treato_claims_for_session(
+        let claims = build_lullaby_claims_for_session(
             &state,
             &ClaimsRequest::new(user, &crate::sso_binding::SessionBinding::none())
                 .org(Some(parent.id), None),
@@ -1038,7 +1039,7 @@ mod tests {
             .permissions
             .contains(&"org:members:write".to_string()));
         // The org type a session carries wins over the kind read now.
-        let claims = build_treato_claims_for_session(
+        let claims = build_lullaby_claims_for_session(
             &state,
             &ClaimsRequest::new(user, &crate::sso_binding::SessionBinding::none())
                 .org(Some(parent.id), Some("team")),
@@ -1049,7 +1050,7 @@ mod tests {
 
         // An organization the user does not belong to, or a suspended membership, gives no
         // active org (the tenants list is unaffected).
-        let claims = build_treato_claims_for_session(
+        let claims = build_lullaby_claims_for_session(
             &state,
             &ClaimsRequest::new(user, &crate::sso_binding::SessionBinding::none())
                 .org(Some(child.id), None),
@@ -1061,7 +1062,7 @@ mod tests {
         let mut suspended = OrganizationMember::new(parent.id, other, MemberRole::Admin);
         suspended.status = MemberStatus::Suspended;
         store.add_member(&suspended).await.unwrap();
-        let claims = build_treato_claims_for_session(
+        let claims = build_lullaby_claims_for_session(
             &state,
             &ClaimsRequest::new(other, &crate::sso_binding::SessionBinding::none())
                 .org(Some(parent.id), None),
@@ -1070,7 +1071,7 @@ mod tests {
         assert!(claims.map(|c| c.active_org.is_none()).unwrap_or(true));
 
         // The token round-trips the new claims.
-        let claims = build_treato_claims_for_session(
+        let claims = build_lullaby_claims_for_session(
             &state,
             &ClaimsRequest::new(user, &crate::sso_binding::SessionBinding::none())
                 .org(Some(parent.id), None),
@@ -1089,23 +1090,23 @@ mod tests {
             )
             .unwrap();
         let back = state.jwt_service.verify_access_token(&token).unwrap();
-        let treato = back.treato.unwrap();
-        assert_eq!(treato.tenants.unwrap()[0].id, parent.id.to_string());
-        assert!(!treato.tenants_truncated);
+        let lullaby = back.lullaby.unwrap();
+        assert_eq!(lullaby.tenants.unwrap()[0].id, parent.id.to_string());
+        assert!(!lullaby.tenants_truncated);
 
         for id in [child.id, parent.id] {
             let _ = store.delete_organization(id).await;
         }
     }
 
-    /// DB-backed: returns at once when `TREATO_TEST_DATABASE_URL` is unset. A custom role adds
+    /// DB-backed: returns at once when `LULLABY_TEST_DATABASE_URL` is unset. A custom role adds
     /// scopes to the token (the tenant's list and the active organization's permissions) and
     /// nothing else: no name in `roles`, no `role` text.
     #[tokio::test(flavor = "multi_thread")]
     async fn active_org_permissions_include_custom_scopes() {
         use crate::test_support::{test_database_url, test_state};
-        use treato_common::{MemberRole, Organization, OrganizationMember};
-        use treato_storage::org_custom_roles::NewCustomRole;
+        use lullaby_common::{MemberRole, Organization, OrganizationMember};
+        use lullaby_storage::org_custom_roles::NewCustomRole;
 
         if test_database_url().is_none() {
             return;
@@ -1153,7 +1154,7 @@ mod tests {
             .await
             .unwrap();
 
-        let claims = build_treato_claims_for_session(
+        let claims = build_lullaby_claims_for_session(
             &state,
             &ClaimsRequest::new(user, &crate::sso_binding::SessionBinding::none())
                 .org(Some(org.id), None),

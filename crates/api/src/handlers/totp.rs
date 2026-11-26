@@ -1,6 +1,6 @@
 use axum::{extract::State, http::StatusCode, Extension, Json};
+use lullaby_core::{generate_backup_codes, hash_backup_code, TotpService};
 use serde::{Deserialize, Serialize};
-use treato_auth_core::{generate_backup_codes, hash_backup_code, TotpService};
 use uuid::Uuid;
 
 use crate::{error::ApiError, AppState};
@@ -21,7 +21,7 @@ pub struct TotpVerifyRequest {
 }
 
 /// Body of `DELETE /2fa/totp`: the current authenticator code or an unused backup code, unless
-/// the request carries an `mfa_change` step-up proof (`X-Treato-Step-Up`), then no body at all.
+/// the request carries an `mfa_change` step-up proof (`X-Lullaby-Step-Up`), then no body at all.
 #[derive(Debug, Default, Deserialize, utoipa::ToSchema)]
 pub struct TotpDisableRequest {
     /// A current TOTP code or an unused backup code.
@@ -60,10 +60,10 @@ const SETUP_REQUIRES_CODE: &str =
 /// section 5.2). Every place that takes an authenticator code goes through here.
 pub(crate) async fn accept_totp_code(
     state: &AppState,
-    user: &treato_common::User,
+    user: &lullaby_common::User,
     secret: &str,
     code: &str,
-) -> treato_common::Result<bool> {
+) -> lullaby_common::Result<bool> {
     let Some(step) = TotpService::matching_step(
         secret,
         code,
@@ -74,7 +74,7 @@ pub(crate) async fn accept_totp_code(
         return Ok(false);
     };
     let step = i64::try_from(step)
-        .map_err(|_| treato_common::Error::Internal("TOTP step out of range".to_string()))?;
+        .map_err(|_| lullaby_common::Error::Internal("TOTP step out of range".to_string()))?;
     let fresh = state.storage.users().claim_totp_step(user.id, step).await?;
     if !fresh {
         tracing::warn!(user_id = %user.id, "authenticator code refused: already used");
@@ -90,12 +90,12 @@ pub(crate) async fn accept_totp_code(
 /// one locked rewrite) and dropped from `user.backup_codes`, so it works once too, even when two
 /// requests present it at the same moment.
 ///
-/// [`UserStore::consume_backup_code`]: treato_storage::UserStore::consume_backup_code
+/// [`UserStore::consume_backup_code`]: lullaby_storage::UserStore::consume_backup_code
 pub(crate) async fn consume_second_factor(
     state: &AppState,
-    user: &mut treato_common::User,
+    user: &mut lullaby_common::User,
     code: &str,
-) -> treato_common::Result<bool> {
+) -> lullaby_common::Result<bool> {
     if code.is_empty() {
         return Ok(false);
     }
@@ -104,7 +104,7 @@ pub(crate) async fn consume_second_factor(
             return Ok(true);
         }
     }
-    if let Some(idx) = treato_auth_core::verify_backup_code(code, &user.backup_codes) {
+    if let Some(idx) = lullaby_core::verify_backup_code(code, &user.backup_codes) {
         let stored_hash = user.backup_codes.remove(idx);
         return state
             .storage
@@ -119,7 +119,7 @@ pub(crate) async fn consume_second_factor(
 /// caller needs more than a bearer token, or a stolen access token could replace the backup
 /// codes or switch the app off and keep the account.
 ///
-/// - A step-up proof in `X-Treato-Step-Up` for `mfa_change` (minted with a passkey or the app;
+/// - A step-up proof in `X-Lullaby-Step-Up` for `mfa_change` (minted with a passkey or the app;
 ///   a code to the account's phone or inbox never mints it), spent here. Sent, it is the answer: a stale one is
 ///   refused even beside a valid code.
 /// - Otherwise a current authenticator code or an unused backup code in `code`, counted against
@@ -130,8 +130,8 @@ pub(crate) async fn consume_second_factor(
 pub(crate) async fn require_mfa_change(
     state: &AppState,
     headers: &axum::http::HeaderMap,
-    claims: Option<&treato_auth_core::Claims>,
-    user: &mut treato_common::User,
+    claims: Option<&lullaby_core::Claims>,
+    user: &mut lullaby_common::User,
     code: Option<&str>,
 ) -> Result<(), ApiError> {
     const PURPOSE: &str = "mfa_change";
@@ -157,7 +157,7 @@ pub(crate) async fn require_mfa_change(
     }
 }
 
-fn internal_error(e: treato_common::Error) -> (StatusCode, Json<ErrorResponse>) {
+fn internal_error(e: lullaby_common::Error) -> (StatusCode, Json<ErrorResponse>) {
     tracing::error!("TOTP verification error: {}", e);
     (
         StatusCode::INTERNAL_SERVER_ERROR,
@@ -173,7 +173,7 @@ fn internal_error(e: treato_common::Error) -> (StatusCode, Json<ErrorResponse>) 
 async fn record_enrolment(
     state: &AppState,
     user_id: Uuid,
-    claims: Option<&treato_auth_core::Claims>,
+    claims: Option<&lullaby_core::Claims>,
     scope: Option<&super::sso_enrol::EnrolmentScope>,
 ) {
     let record = match scope {
@@ -218,7 +218,7 @@ pub async fn totp_setup(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
     headers: axum::http::HeaderMap,
-    claims: Option<Extension<treato_auth_core::Claims>>,
+    claims: Option<Extension<lullaby_core::Claims>>,
     // An enrolment-only token (design §A.13) only reads here; `totp_enable` spends it.
     _scope: Option<Extension<super::sso_enrol::EnrolmentScope>>,
     body: Option<Json<TotpSetupRequest>>,
@@ -308,8 +308,9 @@ pub async fn totp_setup(
 
     // An enabled factor was actually replaced: audit it and tell the owner.
     if was_enabled {
-        let audit = treato_common::AuditLog::new(user_id, treato_common::AuditAction::TotpEnabled)
-            .with_details("TOTP secret re-set up");
+        let audit =
+            lullaby_common::AuditLog::new(user_id, lullaby_common::AuditAction::TotpEnabled)
+                .with_details("TOTP secret re-set up");
         let _ = state.storage.audit().record_audit(&audit).await;
         if user.security_alerts.two_factor_changed {
             let es = state.email_service.clone();
@@ -352,7 +353,7 @@ pub async fn totp_enable(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
     headers: axum::http::HeaderMap,
-    claims: Option<Extension<treato_auth_core::Claims>>,
+    claims: Option<Extension<lullaby_core::Claims>>,
     scope: Option<Extension<super::sso_enrol::EnrolmentScope>>,
     Json(req): Json<TotpVerifyRequest>,
 ) -> Result<Json<TotpEnableResponse>, ApiError> {
@@ -370,9 +371,9 @@ pub async fn totp_enable(
 /// enable runs (a passkey added since) is decided again under the row lock by the storage call.
 pub(super) async fn enable_for(
     state: &AppState,
-    user: treato_common::User,
+    user: lullaby_common::User,
     headers: &axum::http::HeaderMap,
-    claims: Option<&Extension<treato_auth_core::Claims>>,
+    claims: Option<&Extension<lullaby_core::Claims>>,
     scope: Option<&Extension<super::sso_enrol::EnrolmentScope>>,
     req: TotpVerifyRequest,
 ) -> Result<Json<TotpEnableResponse>, ApiError> {
@@ -425,7 +426,7 @@ pub(super) async fn enable_for(
         .enable_totp(user_id, secret, &hashed_codes, false)
         .await
         .map_err(ApiError::internal_from)?;
-    if outcome == treato_storage::TotpEnable::NeedsProof {
+    if outcome == lullaby_storage::TotpEnable::NeedsProof {
         // The locked row has a factor. If the read above did not (a passkey added in between),
         // there was nothing to spend a proof against: that is no proof, so sign in with the
         // factor first.
@@ -445,8 +446,8 @@ pub(super) async fn enable_for(
             .map_err(ApiError::internal_from)?;
     }
     match outcome {
-        treato_storage::TotpEnable::Enabled => {}
-        treato_storage::TotpEnable::Expired => {
+        lullaby_storage::TotpEnable::Enabled => {}
+        lullaby_storage::TotpEnable::Expired => {
             return Err(ApiError::bad_request(
                 "totp_setup_expired",
                 "The authenticator setup expired. Start the setup again",
@@ -470,7 +471,7 @@ pub(super) async fn enable_for(
     .await;
 
     // Audit row (fires the `User.Mfa.Updated` hook) and notification email (async, non-blocking)
-    let audit = treato_common::AuditLog::new(user_id, treato_common::AuditAction::TotpEnabled);
+    let audit = lullaby_common::AuditLog::new(user_id, lullaby_common::AuditAction::TotpEnabled);
     let _ = state.storage.audit().record_audit(&audit).await;
     {
         let es = state.email_service.clone();
@@ -573,7 +574,7 @@ pub async fn totp_verify(
 /// DELETE /2fa/totp - Disable TOTP
 ///
 /// Needs a current TOTP code or an unused backup code in the body, or an `mfa_change` step-up
-/// proof (`X-Treato-Step-Up`, no body or `{}`). Without either: `403 step_up_required` with
+/// proof (`X-Lullaby-Step-Up`, no body or `{}`). Without either: `403 step_up_required` with
 /// `purpose: mfa_change`; a wrong code is `401`.
 #[utoipa::path(
     delete,
@@ -596,7 +597,7 @@ pub async fn totp_disable(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
     headers: axum::http::HeaderMap,
-    claims: Option<Extension<treato_auth_core::Claims>>,
+    claims: Option<Extension<lullaby_core::Claims>>,
     // Optional: a call that holds an `mfa_change` proof sends no body at all.
     body: Option<Json<TotpDisableRequest>>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
@@ -637,7 +638,7 @@ pub async fn totp_disable(
     tracing::info!(user_id = %user_id, "TOTP disabled");
 
     // Audit row (fires the `User.Mfa.Updated` hook) and notification email (async, non-blocking)
-    let audit = treato_common::AuditLog::new(user_id, treato_common::AuditAction::TotpDisabled);
+    let audit = lullaby_common::AuditLog::new(user_id, lullaby_common::AuditAction::TotpDisabled);
     let _ = state.storage.audit().record_audit(&audit).await;
     {
         let es = state.email_service.clone();

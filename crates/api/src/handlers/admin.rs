@@ -6,10 +6,10 @@ use axum::{
     Extension, Json,
 };
 use chrono::Utc;
+use lullaby_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_common::{AuditAction, AuditLog, ConsoleRole, UserRole, UserStatus};
+use lullaby_storage::{GuardedWrite, UserFilter, UserSort};
 use serde::{Deserialize, Serialize};
-use treato_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
-use treato_common::{AuditAction, AuditLog, ConsoleRole, UserRole, UserStatus};
-use treato_storage::{GuardedWrite, UserFilter, UserSort};
 use uuid::Uuid;
 
 use crate::error::ApiError;
@@ -171,7 +171,7 @@ pub struct SystemStatsResponse {
 /// The console's lock fields from the lockout book, the only one `/login` writes: the number of
 /// failures on record, when the current lock ends (`None` before the first lock), and whether it
 /// is in force now. Same names and types as when they came from the `users` columns.
-fn lock_fields(lockout: Option<&treato_common::AccountLockout>) -> (u32, Option<String>, bool) {
+fn lock_fields(lockout: Option<&lullaby_common::AccountLockout>) -> (u32, Option<String>, bool) {
     let Some(l) = lockout else {
         return (0, None, false);
     };
@@ -187,8 +187,8 @@ fn lock_fields(lockout: Option<&treato_common::AccountLockout>) -> (u32, Option<
 }
 
 pub(super) fn user_to_view(
-    u: &treato_common::User,
-    lockout: Option<&treato_common::AccountLockout>,
+    u: &lullaby_common::User,
+    lockout: Option<&lullaby_common::AccountLockout>,
 ) -> AdminUserView {
     let (failed_login_attempts, locked_until, locked) = lock_fields(lockout);
     AdminUserView {
@@ -580,7 +580,7 @@ async fn store_user_status(
     state: &AppState,
     headers: &axum::http::HeaderMap,
     admin_id: Uuid,
-    user: treato_common::User,
+    user: lullaby_common::User,
     new_status: UserStatus,
     reason: Option<&str>,
 ) -> Result<(), StatusFailure> {
@@ -691,7 +691,7 @@ async fn revoke_all_grants(
     admin_id: Uuid,
     user_id: Uuid,
 ) -> Result<(), StatusCode> {
-    let fail = |step: &str, e: treato_common::Error| {
+    let fail = |step: &str, e: lullaby_common::Error| {
         tracing::error!(user_id = %user_id, step, error = %e, "Revoking a suspended account's grants failed");
         StatusCode::INTERNAL_SERVER_ERROR
     };
@@ -702,7 +702,7 @@ async fn revoke_all_grants(
         .map_err(|e| fail("revoke grants", e))?;
     tx.commit()
         .await
-        .map_err(|e| fail("commit", treato_common::Error::Storage(e.to_string())))?;
+        .map_err(|e| fail("commit", lullaby_common::Error::Storage(e.to_string())))?;
     let revoked_tokens = revoked.tokens_revoked;
     tracing::info!(
         user_id = %user_id,
@@ -736,7 +736,7 @@ pub struct RoleChangeResponse {
 /// team; demoting to `user` is never refused.
 async fn console_role_ineligibility(
     state: &AppState,
-    user: &treato_common::User,
+    user: &lullaby_common::User,
 ) -> Result<Option<&'static str>, ApiError> {
     let managed = state
         .storage
@@ -744,7 +744,7 @@ async fn console_role_ineligibility(
         .managed_by_org(user.id)
         .await?
         .is_some();
-    Ok(treato_storage::console_role_ineligibility(
+    Ok(lullaby_storage::console_role_ineligibility(
         &user.email,
         user.status,
         user.email_verified,

@@ -2,21 +2,21 @@
 //! password change made after the caller loaded the user (a sign-in loads the user, spends
 //! hundreds of milliseconds in Argon2, then writes the whole row back).
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name starts with
-//! `treato_test_`; otherwise each test is a no-op.
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
+//! `lullaby_test_`; otherwise each test is a no-op.
 
 mod support;
 
 use std::sync::Arc;
 
 use chrono::{DateTime, Duration, Utc};
+use lullaby_common::config::DatabaseConfig;
+use lullaby_common::user::UserStatus;
+use lullaby_common::verification::UserRole;
+use lullaby_common::{SecretBox, User};
+use lullaby_storage::{Storage, TotpEnable};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
-use treato_common::config::DatabaseConfig;
-use treato_common::user::UserStatus;
-use treato_common::verification::UserRole;
-use treato_common::{SecretBox, User};
-use treato_storage::{Storage, TotpEnable};
 use uuid::Uuid;
 
 const T1: &str = "t1:dGVzdC1vbmx5LW1hc3Rlci1rZXktMDEyMzQ1Njc4OTA=";

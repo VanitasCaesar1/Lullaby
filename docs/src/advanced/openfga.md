@@ -58,7 +58,7 @@ role = "global_role"
 The mirror is a cargo feature, off by default. Build with it:
 
 ```bash
-cargo build --release --bin treato-api --features openfga
+cargo build --release --bin lullaby --features openfga
 # or, with the Dockerfile:
 docker build --build-arg CARGO_FEATURES=openfga .
 ```

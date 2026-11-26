@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 pub const MACHINE_APP_CLIENT_PREFIX: &str = "m2m_";
 
 /// The audience of an organization M2M token, and so a reserved client id.
-pub const ORG_M2M_AUDIENCE: &str = "treato-api";
+pub const ORG_M2M_AUDIENCE: &str = "lullaby-api";
 
 /// True for a client id nobody may register: the machine-app prefix (any letter case) and the
 /// M2M audience.
@@ -374,7 +374,7 @@ mod assurance_tests {
 
     #[test]
     fn machine_app_ids_and_the_m2m_audience_are_reserved() {
-        for id in ["m2m_abc", "M2M_ABC", " m2m_x", "treato-api", "Treato-API"] {
+        for id in ["m2m_abc", "M2M_ABC", " m2m_x", "lullaby-api", "Lullaby-API"] {
             assert!(crate::oauth::is_reserved_client_id(id), "{id}");
         }
         for id in [
@@ -382,7 +382,7 @@ mod assurance_tests {
             "machine-client",
             "dyn_m2m_x",
             "m2m",
-            "treato-apis",
+            "lullaby-apis",
             "",
         ] {
             assert!(!crate::oauth::is_reserved_client_id(id), "{id}");

@@ -32,9 +32,9 @@
 
 use axum::{extract::State, http::HeaderMap, http::StatusCode, Json};
 use chrono::{Duration, Utc};
+use lullaby_common::{AuditAction, AuditLog, CredentialType, OtpAction, User};
+use lullaby_core::{verify_backup_code, PasswordService};
 use serde::{Deserialize, Serialize};
-use treato_auth_core::{verify_backup_code, PasswordService};
-use treato_common::{AuditAction, AuditLog, CredentialType, OtpAction, User};
 use uuid::Uuid;
 
 use crate::protection::{self, Ctx, Who};
@@ -232,7 +232,7 @@ async fn rungs_for(state: &AppState, user: &User) -> Rungs {
             (!has_kind(CredentialType::Email) && user.email_verified && user.created_at <= cutoff)
                 .then(|| user.email.to_lowercase())
         })
-        .filter(|e| !e.is_empty() && !e.ends_with("@treato.local"));
+        .filter(|e| !e.is_empty() && !e.ends_with("@lullaby.local"));
 
     let backup_codes = !user.backup_codes.is_empty() && {
         let logs = state
@@ -313,7 +313,7 @@ async fn find_account(state: &AppState, identifier: &str) -> Option<User> {
 async fn open_attempt(
     state: &AppState,
     attempt_id: &str,
-) -> Option<(treato_storage::LadderAttempt, User)> {
+) -> Option<(lullaby_storage::LadderAttempt, User)> {
     let id = Uuid::parse_str(attempt_id).ok()?;
     let attempt = state.storage.recovery().open_ladder(id).await.ok()??;
     let user = state.storage.users().get(attempt.user_id).await.ok()??;
@@ -459,7 +459,7 @@ async fn send_recovery_code_checked(
             .send_otp(
                 email,
                 user.name.as_deref(),
-                treato_auth_core::EmailOtpPurpose::Recovery,
+                lullaby_core::EmailOtpPurpose::Recovery,
             )
             .await
             .map(|id| id.to_string())
@@ -520,7 +520,7 @@ pub async fn verify_recovery(
                     request_id,
                     rungs.email.as_deref().unwrap_or_default(),
                     code,
-                    treato_auth_core::EmailOtpPurpose::Recovery,
+                    lullaby_core::EmailOtpPurpose::Recovery,
                 )
                 .await
                 .unwrap_or(false),
@@ -758,9 +758,9 @@ mod tests {
     use axum::http::{Method, StatusCode};
     use axum::Router;
     use chrono::{Duration, Utc};
+    use lullaby_common::{Credential, CredentialType, Session, User};
+    use lullaby_core::{generate_backup_codes, hash_backup_code, PasswordService};
     use serde_json::{json, Value};
-    use treato_auth_core::{generate_backup_codes, hash_backup_code, PasswordService};
-    use treato_common::{Credential, CredentialType, Session, User};
     use uuid::Uuid;
 
     use super::{BACKUP_CODE, EMAIL_CODE};
@@ -841,10 +841,10 @@ mod tests {
     /// stores it.
     async fn email_code_sent(h: &Harness, attempt_id: &str, email: &str, code: &str) {
         let request_id = Uuid::new_v4();
-        let pending = treato_auth_core::PendingEmailOtp {
+        let pending = lullaby_core::PendingEmailOtp {
             request_id,
             email: email.to_string(),
-            code: treato_auth_core::email_otp_stored_code(request_id, code),
+            code: lullaby_core::email_otp_stored_code(request_id, code),
             attempts: 0,
             created_at: Utc::now(),
             expires_at: Utc::now() + Duration::minutes(10),
@@ -1046,7 +1046,7 @@ mod tests {
         body
     }
 
-    async fn audit_actions(h: &Harness, user: &User) -> Vec<treato_common::AuditAction> {
+    async fn audit_actions(h: &Harness, user: &User) -> Vec<lullaby_common::AuditAction> {
         h.state
             .storage
             .audit()
@@ -1113,10 +1113,10 @@ mod tests {
         );
         let actions = audit_actions(&h, &user).await;
         assert!(
-            actions.contains(&treato_common::AuditAction::PasskeyRemoved),
+            actions.contains(&lullaby_common::AuditAction::PasskeyRemoved),
             "{actions:?}"
         );
-        assert!(!actions.contains(&treato_common::AuditAction::TotpDisabled));
+        assert!(!actions.contains(&lullaby_common::AuditAction::TotpDisabled));
         // The password is the new one.
         assert!(PasswordService::verify(NEW_PASSWORD, &stored.password_hash).unwrap());
         let _ = h.state.storage.users().delete(user.id).await;
@@ -1157,8 +1157,8 @@ mod tests {
         let stored = h.state.storage.users().get(user.id).await.unwrap().unwrap();
         assert!(!stored.has_passkeys() && !stored.totp_enabled && stored.totp_secret.is_none());
         let actions = audit_actions(&h, &user).await;
-        assert!(actions.contains(&treato_common::AuditAction::PasskeyRemoved));
-        assert!(actions.contains(&treato_common::AuditAction::TotpDisabled));
+        assert!(actions.contains(&lullaby_common::AuditAction::PasskeyRemoved));
+        assert!(actions.contains(&lullaby_common::AuditAction::TotpDisabled));
         let _ = h.state.storage.users().delete(user.id).await;
     }
 

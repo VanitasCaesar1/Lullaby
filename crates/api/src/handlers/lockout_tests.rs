@@ -1,15 +1,15 @@
 //! The progressive lockout, end to end in process (Wave 6, item 2).
 //!
 //! The pure gate tests need nothing. The rest are DB-backed: each returns at once when
-//! `TREATO_TEST_DATABASE_URL` is unset, and fails under `TREATO_REQUIRE_DB=1`. They replace the
+//! `LULLABY_TEST_DATABASE_URL` is unset, and fails under `LULLABY_REQUIRE_DB=1`. They replace the
 //! ignored brute-force tests in `crates/api/tests/security_tests.rs`, which needed a running
 //! server.
 
 use axum::http::{header, Method, StatusCode};
 use chrono::{Duration, Utc};
+use lullaby_common::{AccountLockout, User};
+use lullaby_core::PasswordService;
 use serde_json::json;
-use treato_auth_core::PasswordService;
-use treato_common::{AccountLockout, User};
 use uuid::Uuid;
 
 use super::login::{gate_from, GateRoute};
@@ -65,7 +65,7 @@ async fn lock(state: &AppState, user: &User) {
 
 #[test]
 fn gate_from_read_error_is_503() {
-    let err = || Err(treato_common::Error::Storage("boom".into()));
+    let err = || Err(lullaby_common::Error::Storage("boom".into()));
     let refusal = gate_from(err(), true, GateRoute::Password).unwrap_err();
     assert_eq!(refusal.status, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(refusal.error, "Service unavailable");
@@ -112,7 +112,7 @@ fn gate_off_allows_a_locked_row() {
     assert!(gate_from(Ok(Some(locked_row(3, 0))), false, GateRoute::Password).is_ok());
     assert!(gate_from(Ok(Some(locked_row(3, 0))), false, GateRoute::Phone).is_ok());
     // Off refuses nothing, not even when the book cannot be read.
-    let err = Err(treato_common::Error::Storage("boom".into()));
+    let err = Err(lullaby_common::Error::Storage("boom".into()));
     assert!(gate_from(err, false, GateRoute::Password).is_ok());
 }
 
@@ -275,7 +275,7 @@ async fn lockout_events(state: &AppState, user: &User) -> usize {
     state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             key_prefix: Some("Identifier.Lockout".to_string()),
             target_id: Some(user.id.to_string()),
             limit: 100,
@@ -439,7 +439,7 @@ async fn a_completed_password_sign_in_clears_the_book() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn email_reset_clears_the_lockout_book() {
-    use treato_common::PasswordResetToken;
+    use lullaby_common::PasswordResetToken;
     if test_database_url().is_none() {
         return;
     }
@@ -474,7 +474,7 @@ async fn email_reset_clears_the_lockout_book() {
 async fn make_totp_user(state: &AppState) -> User {
     let mut user = make_user(state).await;
     user.totp_enabled = true;
-    user.totp_secret = Some(treato_auth_core::TotpService::generate_secret().unwrap());
+    user.totp_secret = Some(lullaby_core::TotpService::generate_secret().unwrap());
     state.storage.users().update(&user).await.unwrap();
     state
         .storage
@@ -930,7 +930,7 @@ async fn mfa_completion_clears_the_lockout_book() {
         .totp_secret
         .unwrap();
     let code =
-        treato_auth_core::TotpService::generate_current(&secret, &user.email, "Treato ID").unwrap();
+        lullaby_core::TotpService::generate_current(&secret, &user.email, "Lullaby").unwrap();
     let res = request_json_with(
         &app,
         Method::POST,

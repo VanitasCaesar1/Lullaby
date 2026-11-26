@@ -67,7 +67,7 @@ export function createMemoryKeyValue(): KeyValue {
 
 /** `options` (`{ keychainService, keychainAccessible }`) goes to every get, set and delete. */
 export function createSecureKeyValue(config: { secureStore: SecureStoreLike; key?: string; options?: unknown }): KeyValue {
-  const key = config.key ?? 'treato_oauth_transaction';
+  const key = config.key ?? 'lullaby_oauth_transaction';
   return {
     get: () => config.secureStore.getItemAsync(key, config.options),
     set: (value) => config.secureStore.setItemAsync(key, value, config.options),
@@ -82,9 +82,9 @@ export type HostedFlowErrorCode =
   | 'issuer_mismatch'
   | 'wrong_redirect'
   | 'missing_code'
-  /** The person said no at Treato ID's page (`access_denied`). */
+  /** The person said no at Lullaby's page (`access_denied`). */
   | 'cancelled'
-  /** Treato ID's own `error` parameter, carried through (`server_error`, `login_required`…). */
+  /** Lullaby's own `error` parameter, carried through (`server_error`, `login_required`…). */
   | (string & {});
 
 /** The browser came back with something that cannot be trusted or did not succeed. Nothing was exchanged or stored. */
@@ -116,7 +116,7 @@ export interface HostedResult {
   redirectUri: string;
   returnTo: ReturnTo | null;
   /**
-   * This sign-in's `Idempotency-Key` for the code exchange, made by `begin`. treato-health's token endpoint requires one
+   * This sign-in's `Idempotency-Key` for the code exchange, made by `begin`. example-health's token endpoint requires one
    * and, given the same key again, returns the tokens it already minted (a lost answer is recoverable). Pass the same
    * result to `exchange` again to retry.
    */
@@ -136,10 +136,10 @@ interface Transaction {
 
 export interface HostedFlowOptions {
   auth: NativeAuth;
-  /** Treato ID's origin (also the `iss` Treato ID sends back). */
+  /** Lullaby's origin (also the `iss` Lullaby sends back). */
   baseUrl: string;
   clientId: string;
-  /** The deep link Treato ID returns to (`treatohealth://auth/callback`, or the app's universal link). */
+  /** The deep link Lullaby returns to (`examplehealth://auth/callback`, or the app's universal link). */
   redirectUri: string;
   /** `createMemoryKeyValue()` or `createSecureKeyValue({ secureStore })`. */
   store: KeyValue;
@@ -208,7 +208,7 @@ export function createHostedFlow(config: HostedFlowOptions): HostedFlow {
   const now = config.now ?? Date.now;
   const ttl = config.ttlMs ?? 5 * 60_000;
   const issuer = config.baseUrl.replace(/\/+$/, '');
-  // through the adapter's transport: `X-Treato-Client`, the app's device headers, the timeout
+  // through the adapter's transport: `X-Lullaby-Client`, the app's device headers, the timeout
   const tokenClient = createClient(createConfig({ baseUrl: issuer, throwOnError: true, fetch: config.auth.rawFetch }));
   typeErrors(tokenClient);
 
@@ -262,12 +262,12 @@ export function createHostedFlow(config: HostedFlowOptions): HostedFlow {
     const params = new URL(link).searchParams;
     const returned = params.get('state') ?? '';
     if (!returned || !sameString(returned, transaction.state)) {
-      throw new HostedFlowError('state_mismatch', 'The sign-in did not come back from Treato.');
+      throw new HostedFlowError('state_mismatch', 'The sign-in did not come back from Lullaby.');
     }
     if (transaction.expiresAt <= now()) throw new HostedFlowError('expired', 'The sign-in took too long. Start it again.');
     const iss = params.get('iss');
     if ((iss === null && config.requireIssuer) || (iss !== null && iss.replace(/\/+$/, '') !== transaction.issuer)) {
-      throw new HostedFlowError('issuer_mismatch', 'The sign-in did not come from Treato.');
+      throw new HostedFlowError('issuer_mismatch', 'The sign-in did not come from Lullaby.');
     }
     const error = params.get('error');
     if (error) {
@@ -335,7 +335,7 @@ export function createHostedFlow(config: HostedFlowOptions): HostedFlow {
     try {
       ({ data } = await call());
     } catch (first) {
-      // No answer from Treato ID: the code may be spent already. The same key gets the tokens it minted back.
+      // No answer from Lullaby: the code may be spent already. The same key gets the tokens it minted back.
       if (first instanceof AuthApiError) throw first;
       ({ data } = await call());
     }

@@ -13,7 +13,7 @@ function setup(routes: Routes = {}, routeOptions: Record<string, unknown> = {}, 
   const clock = { now: T0 };
   const session = createWebSession({
     secret: SECRET,
-    cookieName: 'treato_test_session',
+    cookieName: 'lullaby_test_session',
     secure: false,
     auth: { baseUrl: ID_URL, clientId: 'test-app', clientSecret: 'shh', fetch: id.fetch },
     now: () => clock.now,
@@ -36,7 +36,7 @@ const tokens = { access_token: ACCESS, refresh_token: 'r-secret', expires_in: 90
 const json = async (res: Response) => res.json() as Promise<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 describe('passkey sign-in start', () => {
-  test('asks Treato ID for a challenge and hands it to the browser', async () => {
+  test('asks Lullaby for a challenge and hands it to the browser', async () => {
     const { post, id } = setup({ 'POST /login/passkey/start': { status: 200, body: { challenge: { publicKey: { challenge: 'abc' } }, session_id: 'ws-1' } } });
     const res = await post('/start', { identifier: 'asha@example.com' });
     expect(await json(res)).toEqual({ challenge: { publicKey: { challenge: 'abc' } }, session_id: 'ws-1' });
@@ -52,10 +52,10 @@ describe('passkey sign-in start', () => {
   test('the visitor headers the app computes go on the call', async () => {
     const { post, id } = setup(
       { 'POST /login/passkey/start': { status: 200, body: { challenge: {}, session_id: 'ws-1' } } },
-      { requestHeaders: (request: Request) => ({ 'x-treato-end-user-ip': request.headers.get('x-real-ip') ?? '' }) },
+      { requestHeaders: (request: Request) => ({ 'x-lullaby-end-user-ip': request.headers.get('x-real-ip') ?? '' }) },
     );
     await post('/start', {}, { 'x-real-ip': '203.0.113.9' });
-    expect(id.calls[0]!.headers['x-treato-end-user-ip']).toBe('203.0.113.9');
+    expect(id.calls[0]!.headers['x-lullaby-end-user-ip']).toBe('203.0.113.9');
   });
 });
 
@@ -75,7 +75,7 @@ describe('passkey sign-in finish', () => {
     expect(sealed).toMatchObject({ access_token: ACCESS, refresh_token: 'r-secret', user: { id: 'u-1', name: 'Asha' } });
   });
 
-  test('the app builds the user stub and can refuse the sign-in (a seat check); a refusal revokes the session at Treato ID', async () => {
+  test('the app builds the user stub and can refuse the sign-in (a seat check); a refusal revokes the session at Lullaby', async () => {
     const accept = vi.fn(async () => ({ ok: false as const, status: 403, error: 'This login has no seat here.', code: 'no_seat' }));
     const { post, id } = setup(
       { 'POST /login/passkey/finish': { status: 200, body: tokens }, 'POST /token/revoke': { status: 200 } },
@@ -96,7 +96,7 @@ describe('passkey sign-in finish', () => {
     expect(sealed.user).toEqual({ id: 'custom', hasToken: true });
   });
 
-  test('a refused passkey keeps Treato ID\'s status and says one plain sentence', async () => {
+  test('a refused passkey keeps Lullaby\'s status and says one plain sentence', async () => {
     const { post } = setup({ 'POST /login/passkey/finish': { status: 401, body: { error: 'Authentication failed' } } });
     const res = await post('/finish', { session_id: 'ws-1', credential: {} });
     expect(res.status).toBe(401);
@@ -113,7 +113,7 @@ describe('passkey sign-in finish', () => {
 });
 
 describe('the guard applies here too', () => {
-  test('a sign-in started from another site never reaches Treato ID (login CSRF)', async () => {
+  test('a sign-in started from another site never reaches Lullaby (login CSRF)', async () => {
     const { post, id } = setup();
     const res = await post('/finish', { session_id: 'x', credential: {} }, { origin: 'https://evil.example' });
     expect(res.status).toBe(403);
@@ -131,7 +131,7 @@ describe('the guard applies here too', () => {
 
 const cookieValue = (setCookie: string) => setCookie.split(';')[0]!.split('=').slice(1).join('=');
 const cookieNamed = (res: Response, name: string) => res.headers.getSetCookie().find((c) => c.startsWith(`${name}=`));
-const MFA_COOKIE = 'treato_passkey_mfa';
+const MFA_COOKIE = 'lullaby_passkey_mfa';
 const mfaChallenge = { requires_mfa: true, mfa_token: 'mfa-secret-1', mfa_methods: ['totp', 'backup'], mfa_prompt: 'Enter the code from your app.', reason: 'new_country', access_token: null, refresh_token: null };
 const mfaCookieHeader = async (value: Record<string, unknown>) => `${MFA_COOKIE}=${await createSealer({ secret: SECRET }).for('passkey-mfa').seal(value)}`;
 
@@ -151,19 +151,19 @@ describe('a second factor owed after the passkey (M1)', () => {
     const res = await post('/finish', { session_id: 'ws-1', credential: {} });
     const set = res.headers.getSetCookie();
     expect(set).toHaveLength(1);
-    expect(set[0]).toMatch(/^treato_passkey_mfa=[A-Za-z0-9_-]+; HttpOnly; SameSite=Lax; Path=\/api\/auth\/passkey; Max-Age=300$/);
+    expect(set[0]).toMatch(/^lullaby_passkey_mfa=[A-Za-z0-9_-]+; HttpOnly; SameSite=Lax; Path=\/api\/auth\/passkey; Max-Age=300$/);
     const sealed = await createSealer({ secret: SECRET }).for('passkey-mfa').unseal<Record<string, unknown>>(cookieValue(set[0]!));
     expect(sealed).toMatchObject({ mfa_token: 'mfa-secret-1' });
     // not readable as a session cookie, and no session cookie was written
     await expect(session.unseal(cookieValue(set[0]!))).rejects.toThrow();
-    expect(cookieNamed(res, 'treato_test_session')).toBeUndefined();
+    expect(cookieNamed(res, 'lullaby_test_session')).toBeUndefined();
   });
 
   test('in production the cookie is __Host- prefixed (Secure, Path=/, no Domain)', async () => {
     const { post } = setup({ 'POST /login/passkey/finish': { status: 200, body: mfaChallenge } }, {}, { secure: true, hostPrefixSince: T0 });
     const res = await post('/finish', { session_id: 'ws-1', credential: {} });
     const set = res.headers.getSetCookie();
-    expect(set[0]).toMatch(/^__Host-treato_passkey_mfa=[A-Za-z0-9_-]+; HttpOnly; Secure; SameSite=Lax; Path=\/; Max-Age=300$/);
+    expect(set[0]).toMatch(/^__Host-lullaby_passkey_mfa=[A-Za-z0-9_-]+; HttpOnly; Secure; SameSite=Lax; Path=\/; Max-Age=300$/);
     expect(set[0]).not.toMatch(/Domain=/i);
   });
 
@@ -191,25 +191,25 @@ describe('a second factor owed after the passkey (M1)', () => {
       expect(JSON.stringify(body)).not.toContain('r-secret');
       expect(id.callsTo('POST /login/mfa')[0]!.body).toMatchObject({ mfa_token: 'mfa-secret-1', code: '123456', method: 'totp', trust_device: true, client_id: 'test-app' });
       const set = res.headers.getSetCookie();
-      const sessionCookie = cookieNamed(res, 'treato_test_session')!;
+      const sessionCookie = cookieNamed(res, 'lullaby_test_session')!;
       expect(await session.unseal(cookieValue(sessionCookie))).toMatchObject({ access_token: ACCESS, refresh_token: 'r-secret', user: { id: 'u-1' } });
       // the challenge cookie is spent
       expect(set.find((c) => c.startsWith(`${MFA_COOKIE}=`))).toMatch(/Max-Age=0$/);
     });
 
-    test('goes through accept: a refusal revokes the session at Treato ID, writes no session and clears the challenge', async () => {
+    test('goes through accept: a refusal revokes the session at Lullaby, writes no session and clears the challenge', async () => {
       const accept = vi.fn(async () => ({ ok: false as const, status: 403, error: 'No seat.', code: 'no_seat' }));
       const { post, id } = setup(mfaRoutes({ 'POST /token/revoke': { status: 200 } }), { accept });
       const res = await post('/mfa', { code: '123456' }, await withCookie());
       expect(res.status).toBe(403);
       expect(await json(res)).toEqual({ error: 'No seat.', code: 'no_seat' });
-      expect(cookieNamed(res, 'treato_test_session')).toBeUndefined();
+      expect(cookieNamed(res, 'lullaby_test_session')).toBeUndefined();
       expect(cookieNamed(res, MFA_COOKIE)).toMatch(/Max-Age=0$/);
       expect(accept).toHaveBeenCalledOnce();
       expect(id.callsTo('POST /token/revoke')[0]!.body).toMatchObject({ token: 'r-secret' });
     });
 
-    test('with no challenge cookie it is 401 mfa_expired and Treato ID is not called', async () => {
+    test('with no challenge cookie it is 401 mfa_expired and Lullaby is not called', async () => {
       const { post, id } = setup(mfaRoutes());
       const res = await post('/mfa', { code: '123456' });
       expect(res.status).toBe(401);
@@ -313,8 +313,8 @@ describe('a second factor owed after the passkey (M1)', () => {
 
 // ── Minor 1 and 2 ───────────────────────────────────────────────────────────────────────────────────────────────
 
-describe('sign-in that fails after Treato ID said yes (Minor 1)', () => {
-  test('accept() throwing revokes the session at Treato ID, writes no cookie and says one plain sentence', async () => {
+describe('sign-in that fails after Lullaby said yes (Minor 1)', () => {
+  test('accept() throwing revokes the session at Lullaby, writes no cookie and says one plain sentence', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { post, id } = setup(
       { 'POST /login/passkey/finish': { status: 200, body: tokens }, 'POST /token/revoke': { status: 200 } },
@@ -341,11 +341,11 @@ describe('sign-in that fails after Treato ID said yes (Minor 1)', () => {
 });
 
 describe('the refresh limit reaches the cookie (Minor 2)', () => {
-  test('refresh_absolute_expires_at from Treato ID becomes refresh_expires_at in the session', async () => {
+  test('refresh_absolute_expires_at from Lullaby becomes refresh_expires_at in the session', async () => {
     const limit = new Date(T0 + 2 * 3_600_000).toISOString();
     const { post, session } = setup({ 'POST /login/passkey/finish': { status: 200, body: { ...tokens, refresh_absolute_expires_at: limit } } });
     const res = await post('/finish', { session_id: 'ws-1', credential: {} });
-    const sealed = await session.unseal(cookieValue(cookieNamed(res, 'treato_test_session')!));
+    const sealed = await session.unseal(cookieValue(cookieNamed(res, 'lullaby_test_session')!));
     expect(sealed.refresh_expires_at).toBe(T0 + 2 * 3_600_000);
   });
 
@@ -353,7 +353,7 @@ describe('the refresh limit reaches the cookie (Minor 2)', () => {
     const accept = vi.fn(async () => ({ ok: true as const }));
     const { post, session } = setup({ 'POST /login/passkey/finish': { status: 200, body: tokens } }, { accept });
     const res = await post('/finish', { session_id: 'ws-1', credential: {} });
-    expect((await session.unseal(cookieValue(cookieNamed(res, 'treato_test_session')!))).refresh_expires_at).toBeUndefined();
+    expect((await session.unseal(cookieValue(cookieNamed(res, 'lullaby_test_session')!))).refresh_expires_at).toBeUndefined();
     expect(accept).toHaveBeenCalledOnce();
   });
 });

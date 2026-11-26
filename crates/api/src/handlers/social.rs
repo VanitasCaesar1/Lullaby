@@ -2,7 +2,7 @@
 //!
 //! Phase A: native mobile flow only. The client's native SDK obtains a signed
 //! ID token from Google/Apple and posts it to `POST /social/token`; we verify
-//! it, find-or-create the Treato account, and issue Treato tokens.
+//! it, find-or-create the Lullaby account, and issue Lullaby tokens.
 //!
 //! Account linking (never creates a duplicate account):
 //!   1. `(provider, sub)` already linked   -> log in as that user
@@ -35,13 +35,13 @@ use axum::{
     Extension, Json,
 };
 use chrono::{Duration, Utc};
-use serde::{Deserialize, Serialize};
-use treato_auth_core::{
+use lullaby_common::{SocialAccount, SocialLoginState, SocialProvider, User};
+use lullaby_core::{
     all_claims, JwtService, ProviderQuirks, UpstreamConfig, UpstreamError, UpstreamIdentity,
     UpstreamOidc, VerifiedClaims, MALFORMED_ID_TOKEN,
 };
-use treato_common::{SocialAccount, SocialLoginState, SocialProvider, User};
-use treato_storage::{device_info_from_headers, CreateLink};
+use lullaby_storage::{device_info_from_headers, CreateLink};
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::mfa_policy::SignInOutcome;
@@ -123,7 +123,7 @@ struct VerifiedIdentity {
 // POST /social/token
 // ============================================================================
 
-/// Verify a Google/Apple ID token from a native SDK and issue Treato tokens.
+/// Verify a Google/Apple ID token from a native SDK and issue Lullaby tokens.
 ///
 /// # Errors
 /// - `400` unsupported provider / provider returned no email for a new account
@@ -187,7 +187,7 @@ pub async fn social_token(
         }
     }
 
-    // 2. Find or create the Treato account.
+    // 2. Find or create the Lullaby account.
     let (user, is_new) = find_or_create_social_user(&state, provider, &identity, &headers).await?;
 
     if user.status.is_retired() {
@@ -208,7 +208,7 @@ pub async fn social_token(
         &user,
         &super::adaptive_mfa::SignInContext::from_headers(
             &headers,
-            treato_common::amr::method::FEDERATED,
+            lullaby_common::amr::method::FEDERATED,
         ),
     )
     .await?;
@@ -216,7 +216,7 @@ pub async fn social_token(
         return Ok(Json(SignInOutcome::MfaRequired(Box::new(challenge))));
     }
 
-    // 5. Issue Treato tokens (mirrors otp.rs verify path).
+    // 5. Issue Lullaby tokens (mirrors otp.rs verify path).
     let issued = issue_social_session(
         &state,
         &headers,
@@ -235,7 +235,7 @@ pub async fn social_token(
         super::login::LoginEvent::new(
             &issued.ip,
             &issued.user_agent,
-            treato_common::LoginMethod::Sso,
+            lullaby_common::LoginMethod::Sso,
             req.client_id.as_deref(),
             Some(issued.app_source.as_str()),
         )
@@ -268,7 +268,7 @@ pub(crate) async fn issue_social_session(
     app_source: Option<&str>,
     is_new: bool,
 ) -> Result<IssuedSocialSession, (StatusCode, Json<ErrorResponse>)> {
-    let treato_claims = super::claims::build_treato_claims_for_session(
+    let lullaby_claims = super::claims::build_lullaby_claims_for_session(
         state,
         &crate::handlers::claims::ClaimsRequest::new(
             user.id,
@@ -287,7 +287,7 @@ pub(crate) async fn issue_social_session(
             user.name.as_deref(),
             user.phone.as_deref(),
             Some(user.phone_verified),
-            treato_claims,
+            lullaby_claims,
             client_id,
             session_id,
         )
@@ -414,7 +414,7 @@ async fn find_or_create_social_user(
             super::proven_identifier::settle_proven(
                 state,
                 headers,
-                treato_common::CredentialType::Email,
+                lullaby_common::CredentialType::Email,
                 &normalized,
                 &normalized,
             )
@@ -1084,7 +1084,7 @@ async fn social_callback(
         .oauth_params
         .get("client_id")
         .and_then(|v| v.as_str())
-        .unwrap_or("treato-web")
+        .unwrap_or("example-web")
         .to_string();
     // The state may predate the check at the authorize step: look again before anything is
     // exchanged or any code is issued.
@@ -1289,7 +1289,7 @@ pub(crate) async fn complete_social_web_login(
         user,
         &super::adaptive_mfa::SignInContext::from_headers(
             headers,
-            treato_common::amr::method::FEDERATED,
+            lullaby_common::amr::method::FEDERATED,
         ),
     )
     .await?;
@@ -1314,7 +1314,7 @@ pub(crate) async fn complete_social_web_login(
 
     let code = generate_token();
     let now = Utc::now();
-    let auth_code = treato_common::AuthorizationCode {
+    let auth_code = lullaby_common::AuthorizationCode {
         code: code.clone(),
         client_id: client_id.to_string(),
         user_id: user.id,
@@ -1435,13 +1435,13 @@ fn env_var(key: &str) -> Result<String, String> {
 }
 
 /// The public base URL of this auth service (used to build provider callbacks).
-/// Reads `JWT_ISSUER` (prod: `https://auth.treatoapp.com`, dev: localhost).
+/// Reads `JWT_ISSUER` (default `http://localhost:3005`, the development issuer).
 fn auth_base_url() -> String {
     std::env::var("JWT_ISSUER")
         .ok()
         .map(|v| v.trim().to_string())
         .filter(|v| !v.is_empty())
-        .unwrap_or_else(|| "https://auth.treatoapp.com".to_string())
+        .unwrap_or_else(|| "http://localhost:3005".to_string())
 }
 
 /// Parse Apple's `user` form field (JSON, first login only) into a display name.

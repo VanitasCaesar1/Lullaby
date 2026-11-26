@@ -21,51 +21,32 @@ pub struct DeviceInfo {
 /// Parse a User-Agent string into structured device info.
 ///
 /// Handles three categories:
-/// 1. Treato mobile apps (Expo/React Native) — custom UA format
-/// 2. Standard browsers — parsed by woothee
-/// 3. Unknown — graceful fallback
+/// 1. Native app HTTP clients (okhttp, Expo Go, iOS CFNetwork) that woothee cannot parse
+/// 2. Standard browsers, parsed by woothee
+/// 3. Unknown: graceful fallback
 ///
-/// Also accepts optional X-Device-Name and X-Device-OS headers
-/// for richer mobile app identification.
+/// An app that wants its own name on the session sends `X-Device-Name` and `X-Device-OS`
+/// ([`device_info_from_headers`]).
 pub fn parse_user_agent(ua: &str) -> DeviceInfo {
-    // ── 1. Treato mobile app detection ──
-    // React Native/Expo sends UAs like:
-    //   "Treato/1.0 (com.treato.app; build:42; iOS 18.0) Expo/54"
-    //   "okhttp/4.12.0" (Android default)
-    // woothee can't parse these, so we handle them first.
+    // ── 1. Native app HTTP clients ──
+    // woothee can't parse these, so they are handled first.
     let ua_lower = ua.to_lowercase();
 
-    // Expo Go names the bundle too ("Expo/54.0.0 (com.treato.app; iOS 18.0)"),
-    // so it must be told apart before the bundle id match below.
-    let is_expo_go = ua_lower.starts_with("expo/") || ua_lower.contains("exponent");
-
-    if ua_lower.starts_with("treato/") || (ua_lower.contains("com.treato.app") && !is_expo_go) {
-        let os = extract_os_from_ua(ua)
-            .or_else(|| ios_from_darwin(&ua_lower))
-            .unwrap_or_else(|| "Mobile".to_string());
-        return DeviceInfo {
-            device_name: format!("Treato Mobile · {}", os),
-            device_type: "mobile".to_string(),
-            os,
-            browser: "Treato Mobile".to_string(),
-        };
-    }
-
-    // okhttp is Android's default HTTP client (used by React Native on Android)
+    // okhttp is Android's default HTTP client (used by React Native on Android).
     if ua_lower.starts_with("okhttp/") {
         return DeviceInfo {
-            device_name: "Treato Mobile · Android".to_string(),
+            device_name: "Android app · Android".to_string(),
             device_type: "mobile".to_string(),
             os: "Android".to_string(),
-            browser: "Treato Mobile".to_string(),
+            browser: "Android app".to_string(),
         };
     }
 
-    // Expo Go sends its own UA during development
-    if is_expo_go || ua_lower.contains("expo/") {
+    // Expo Go sends its own UA during development.
+    if ua_lower.starts_with("expo/") || ua_lower.contains("exponent") {
         let os = extract_os_from_ua(ua).unwrap_or_else(|| "Mobile".to_string());
         return DeviceInfo {
-            device_name: format!("Treato (Dev) · {}", os),
+            device_name: format!("Expo Go · {}", os),
             device_type: "mobile".to_string(),
             os,
             browser: "Expo Go".to_string(),
@@ -226,7 +207,7 @@ pub fn device_info_from_headers(
     parse_user_agent(ua)
 }
 
-/// Extract OS name from a Treato-style User-Agent string.
+/// Extract the OS name from a native app's User-Agent string.
 /// Looks for patterns like "iOS 18.0", "Android 14", etc.
 fn extract_os_from_ua(ua: &str) -> Option<String> {
     // Match "iOS X.Y" or "iPhone OS X_Y"
@@ -280,13 +261,10 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_treato_mobile_ios() {
-        let ua = "Treato/1.0 (com.treato.app; build:42; iOS 18.0) Expo/54";
-        let info = parse_user_agent(ua);
-        assert_eq!(info.device_type, "mobile");
-        assert_eq!(info.browser, "Treato Mobile");
-        assert!(info.os.contains("iOS"));
-        assert!(info.device_name.contains("Treato Mobile"));
+    fn an_app_ua_names_no_product_of_its_own() {
+        // A custom app UA woothee cannot read is not credited to any particular app.
+        let info = parse_user_agent("AcmeApp/1.0 (com.example.app; build:42; iOS 18.0)");
+        assert!(!info.browser.contains("AcmeApp"), "{info:?}");
     }
 
     #[test]
@@ -299,10 +277,10 @@ mod tests {
 
     #[test]
     fn test_parse_expo_go() {
-        let ua = "Expo/54.0.0 (com.treato.app; iOS 18.0)";
+        let ua = "Expo/54.0.0 (com.example.app; iOS 18.0)";
         let info = parse_user_agent(ua);
         assert_eq!(info.device_type, "mobile");
-        assert!(info.device_name.contains("Dev"));
+        assert_eq!(info.device_name, "Expo Go · iOS 18.0");
     }
 
     #[test]
@@ -311,9 +289,9 @@ mod tests {
         assert_eq!(info.device_type, "mobile");
         assert_eq!(info.os, "iOS 26");
         assert_eq!(info.device_name, "AcmeApp · iOS 26");
-        // A Treato app UA keeps its app name and gains the iOS version.
-        let treato = parse_user_agent("Treato/1 CFNetwork/1568 Darwin/24.1.0");
-        assert_eq!(treato.device_name, "Treato Mobile · iOS 18");
+        // Any app's UA keeps its app name and gains the iOS version.
+        let app = parse_user_agent("Acme-App/1 CFNetwork/1568 Darwin/24.1.0");
+        assert_eq!(app.device_name, "Acme App · iOS 18");
     }
 
     #[test]
@@ -333,9 +311,9 @@ mod tests {
 
     #[test]
     fn test_device_info_from_headers_fallback() {
-        let ua = "Treato/1.0 (com.treato.app; iOS 18.0)";
+        let ua = "okhttp/4.12.0";
         let info = device_info_from_headers(ua, None, None);
-        assert_eq!(info.browser, "Treato Mobile");
+        assert_eq!(info.browser, "Android app");
     }
 
     #[test]
@@ -359,7 +337,7 @@ mod tests {
             "python-requests/2.31.0",
             "",
             "Mozilla/5.0",
-            "okhttp/4.12.0", // Android default (should be caught by Treato detection)
+            "okhttp/4.12.0", // Android default (caught by the okhttp branch)
         ];
 
         for ua in junk_uas {
@@ -382,15 +360,15 @@ mod tests {
 
     #[test]
     fn test_junk_header_values_fall_back_to_ua() {
-        let ua = "Treato/1.0 (com.treato.app; iOS 18.0)";
+        let ua = "okhttp/4.12.0";
         // "device" and "unknown" should be rejected as junk
         let info = device_info_from_headers(ua, Some("device"), Some("device"));
-        assert_eq!(info.browser, "Treato Mobile");
+        assert_eq!(info.browser, "Android app");
 
         let info2 = device_info_from_headers(ua, Some("unknown"), Some("unknown"));
-        assert_eq!(info2.browser, "Treato Mobile");
+        assert_eq!(info2.browser, "Android app");
 
         let info3 = device_info_from_headers(ua, Some(""), Some("iOS 18"));
-        assert_eq!(info3.browser, "Treato Mobile");
+        assert_eq!(info3.browser, "Android app");
     }
 }

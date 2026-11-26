@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::AppState;
-use treato_common::RecoveryContact;
+use lullaby_common::RecoveryContact;
 
 // ── Request/Response types ──
 
@@ -118,7 +118,7 @@ pub async fn add_recovery_contact(
         .storage
         .credentials()
         .find_by_identifier(
-            treato_common::CredentialType::Phone,
+            lullaby_common::CredentialType::Phone,
             req.contact_phone.trim(),
         )
         .await

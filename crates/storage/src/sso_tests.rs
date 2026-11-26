@@ -8,8 +8,8 @@
 //! organization keeps its 20 newest results; the oldest go when a new one is stored.
 
 use chrono::{DateTime, Utc};
+use lullaby_common::{Error, Result};
 use sqlx::PgPool;
-use treato_common::{Error, Result};
 use uuid::Uuid;
 
 /// Results kept per organization.

@@ -16,9 +16,9 @@
 use std::sync::Arc;
 
 use chrono::{DateTime, Duration, Utc};
+use lullaby_common::audit::key as audit_key;
+use lullaby_common::{Error, Result, SecretBox};
 use sqlx::PgPool;
-use treato_common::audit::key as audit_key;
-use treato_common::{Error, Result, SecretBox};
 use uuid::Uuid;
 
 use crate::secrets::{aad_log_stream_secret, crypto_err};
@@ -477,7 +477,7 @@ impl LogStreamStore {
         .bind(id)
         .bind(&text)
         .bind(retry_in.num_milliseconds() as f64 / 1000.0)
-        .bind(treato_common::webhook::STREAM_FAILING_AFTER)
+        .bind(lullaby_common::webhook::STREAM_FAILING_AFTER)
         .bind(lease_token)
         .fetch_optional(&self.pool)
         .await

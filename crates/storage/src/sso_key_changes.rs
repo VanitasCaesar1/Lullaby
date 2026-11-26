@@ -8,9 +8,9 @@
 //! (`{"closed": "removed"}`). At most one row per organization is open (a unique partial index).
 
 use chrono::{DateTime, Utc};
+use lullaby_common::{Error, Result};
 use serde_json::{json, Value};
 use sqlx::{PgConnection, PgPool};
-use treato_common::{Error, Result};
 use uuid::Uuid;
 
 /// One `sso_key_changes` row.

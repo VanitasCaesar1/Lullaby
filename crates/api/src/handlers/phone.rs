@@ -10,11 +10,11 @@ use super::org_sign_in::{
 use axum::http::HeaderMap;
 use axum::{extract::State, http::StatusCode, Extension, Json};
 use chrono::Utc;
+use lullaby_common::audit::{key as audit_key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_common::{AuditAction, AuditLog, OtpAction, User};
+use lullaby_core::JwtService;
+use lullaby_storage::device_info_from_headers;
 use serde::{Deserialize, Serialize};
-use treato_auth_core::JwtService;
-use treato_common::audit::{key as audit_key, AuditActor, AuditEvent, AuditTarget};
-use treato_common::{AuditAction, AuditLog, OtpAction, User};
-use treato_storage::device_info_from_headers;
 use uuid::Uuid;
 
 use super::adaptive_mfa::SignInContext;
@@ -23,7 +23,7 @@ use super::register::ErrorResponse;
 use crate::error::ApiError;
 use crate::protection::{self, Ctx, Who};
 use crate::AppState;
-use treato_common::protection::Surface;
+use lullaby_common::protection::Surface;
 
 // ============================================================================
 // Hook events shared by the sign-up and OTP handlers
@@ -159,7 +159,7 @@ pub async fn request_otp(
             })?;
 
         if !allowed {
-            tracing::warn!(phone = %treato_common::redact::redact(&req.phone), "Per-phone OTP rate limit exceeded");
+            tracing::warn!(phone = %lullaby_common::redact::redact(&req.phone), "Per-phone OTP rate limit exceeded");
             audit_message_rate_limited(&state, "sms").await;
             return Err((
                 StatusCode::TOO_MANY_REQUESTS,
@@ -202,7 +202,7 @@ pub async fn request_otp(
         Err(e) => {
             // Log the real error but return a generic success-like response
             // to prevent enumeration via error differentiation.
-            tracing::error!(phone = %treato_common::redact::redact(&req.phone), "Failed to send OTP: {}", e);
+            tracing::error!(phone = %lullaby_common::redact::redact(&req.phone), "Failed to send OTP: {}", e);
             Ok(Json(RequestOtpResponse {
                 request_id: Uuid::new_v4().to_string(),
                 message: "If this phone number is valid, an OTP has been sent.".to_string(),
@@ -267,7 +267,7 @@ pub(crate) async fn resolve_phone_user(
     super::proven_identifier::settle_proven(
         state,
         headers,
-        treato_common::CredentialType::Phone,
+        lullaby_common::CredentialType::Phone,
         phone,
         &phone_normalized,
     )
@@ -284,7 +284,7 @@ pub(crate) async fn resolve_phone_user(
     match state
         .storage
         .credentials()
-        .find_verified(treato_common::CredentialType::Phone, &phone_normalized)
+        .find_verified(lullaby_common::CredentialType::Phone, &phone_normalized)
         .await
     {
         Ok(Some(cred)) => {
@@ -316,10 +316,10 @@ pub(crate) async fn resolve_phone_user(
                 Ok(Some(user)) => {
                     let mut user = super::otp::refuse_inactive(user)?;
                     // Migrate: create credential for existing user
-                    let cred = treato_common::Credential {
+                    let cred = lullaby_common::Credential {
                         id: Uuid::new_v4(),
                         user_id: user.id,
-                        credential_type: treato_common::CredentialType::Phone,
+                        credential_type: lullaby_common::CredentialType::Phone,
                         identifier: phone.to_string(),
                         identifier_normalized: phone_normalized.clone(),
                         is_verified: true,
@@ -385,10 +385,10 @@ pub(crate) async fn resolve_phone_user(
                         )
                     })?;
                     // Create phone credential
-                    let cred = treato_common::Credential {
+                    let cred = lullaby_common::Credential {
                         id: Uuid::new_v4(),
                         user_id: user.id,
-                        credential_type: treato_common::CredentialType::Phone,
+                        credential_type: lullaby_common::CredentialType::Phone,
                         identifier: phone.to_string(),
                         identifier_normalized: phone_normalized.clone(),
                         is_verified: true,
@@ -485,13 +485,13 @@ pub async fn verify_otp(
         let client_ip = super::login::extract_ip(&headers);
         let user_agent = super::login::extract_ua(&headers);
         // Record OTP failure (no user_id since we don't know who yet)
-        let attempt = treato_common::LoginAttempt::failure(
+        let attempt = lullaby_common::LoginAttempt::failure(
             &req.phone,
-            treato_common::LoginFailureReason::InvalidCredentials,
+            lullaby_common::LoginFailureReason::InvalidCredentials,
             &client_ip,
             &user_agent,
         )
-        .with_login_method(treato_common::LoginMethod::PhoneOtp);
+        .with_login_method(lullaby_common::LoginMethod::PhoneOtp);
         let _ = state.storage.audit().record_login(&attempt).await;
 
         return Err(SignInError::from((
@@ -507,7 +507,7 @@ pub async fn verify_otp(
     let step = passwordless_second_factor(
         &state,
         &user,
-        &SignInContext::from_headers(&headers, treato_common::amr::method::SMS),
+        &SignInContext::from_headers(&headers, lullaby_common::amr::method::SMS),
     )
     .await?;
     if let Some(challenge) = step.challenge {
@@ -518,7 +518,7 @@ pub async fn verify_otp(
     // Create tokens with full claims (phone, roles)
 
     // Resolve RBAC claims for direct login (no org context initially)
-    let treato_claims = super::claims::build_treato_claims_for_session(
+    let lullaby_claims = super::claims::build_lullaby_claims_for_session(
         &state,
         &crate::handlers::claims::ClaimsRequest::new(
             user.id,
@@ -537,7 +537,7 @@ pub async fn verify_otp(
             user.name.as_deref(),
             Some(&req.phone),
             Some(true), // phone verified via OTP
-            treato_claims,
+            lullaby_claims,
             req.client_id.as_deref(),
             session_id,
         )
@@ -620,7 +620,7 @@ pub async fn verify_otp(
         super::login::LoginEvent::new(
             &ip,
             ua,
-            treato_common::LoginMethod::PhoneOtp,
+            lullaby_common::LoginMethod::PhoneOtp,
             req.client_id.as_deref(),
             req.app_source.as_deref(),
         )
@@ -769,7 +769,7 @@ pub async fn login_phone_password(
     super::login::lockout_gate(&state, user.id, super::login::GateRoute::Phone).await?;
 
     // Verify password
-    let valid = treato_auth_core::PasswordService::verify_async(
+    let valid = lullaby_core::PasswordService::verify_async(
         req.password.clone(),
         password_hash.to_string(),
     )
@@ -801,10 +801,10 @@ pub async fn login_phone_password(
             &state,
             &req.phone,
             Some(user.id),
-            treato_common::LoginFailureReason::InvalidCredentials,
+            lullaby_common::LoginFailureReason::InvalidCredentials,
             &client_ip,
             &user_agent,
-            treato_common::LoginMethod::Password,
+            lullaby_common::LoginMethod::Password,
             req.client_id.as_deref(),
             req.app_source.as_deref(),
             ctx.device_key(),
@@ -829,7 +829,7 @@ pub async fn login_phone_password(
     // A suspended account gets no tokens: a fresh access token would be accepted by any service
     // that checks tokens against the JWKS alone until it expires. Checked after the password, so
     // the status tells nothing to someone without it.
-    if user.status == treato_common::UserStatus::Suspended {
+    if user.status == lullaby_common::UserStatus::Suspended {
         return Err(SignInError::from((
             StatusCode::FORBIDDEN,
             Json(ErrorResponse {
@@ -894,7 +894,7 @@ pub async fn login_phone_password(
                 &state,
                 &user,
                 adaptive,
-                treato_common::amr::method::PASSWORD,
+                lullaby_common::amr::method::PASSWORD,
             )
             .await?;
             // Only a caller that can show the step gets it, after the second factor.
@@ -923,7 +923,7 @@ pub async fn login_phone_password(
         return super::mfa_policy::create_enrollment_challenge(
             &state,
             &user,
-            treato_common::amr::method::PASSWORD,
+            lullaby_common::amr::method::PASSWORD,
         )
         .await
         .map(PhonePasswordLoginResponse::Mfa)
@@ -937,7 +937,7 @@ pub async fn login_phone_password(
     // Create tokens with full claims (phone, roles)
 
     // Resolve RBAC claims for direct login
-    let treato_claims = super::claims::build_treato_claims_for_session(
+    let lullaby_claims = super::claims::build_lullaby_claims_for_session(
         &state,
         &crate::handlers::claims::ClaimsRequest::new(
             user.id,
@@ -956,7 +956,7 @@ pub async fn login_phone_password(
             user.name.as_deref(),
             Some(&req.phone),
             Some(true), // phone verified (user has password set for this phone)
-            treato_claims,
+            lullaby_claims,
             req.client_id.as_deref(),
             session_id,
         )
@@ -1036,7 +1036,7 @@ pub async fn login_phone_password(
         super::login::LoginEvent {
             ip,
             ua,
-            method: treato_common::LoginMethod::Password,
+            method: lullaby_common::LoginMethod::Password,
             client_id: req.client_id.as_deref(),
             app_source: req.app_source.as_deref(),
             metadata: None,
@@ -1094,7 +1094,7 @@ pub(crate) const PASSWORD_ALREADY_SET: &str =
 ///
 /// An account that already has a password is refused (`409`): replacing it needs the current
 /// one and goes through `PUT /password`. Setting the first one needs a phone OTP from
-/// `POST /account/reauth/otp` or a `password_change` step-up proof (`X-Treato-Step-Up`), so a
+/// `POST /account/reauth/otp` or a `password_change` step-up proof (`X-Lullaby-Step-Up`), so a
 /// stolen bearer token alone cannot add a password login. On
 /// success every other session of the account is revoked, the change is audited and the
 /// account's deliverable address is told.
@@ -1106,7 +1106,7 @@ pub(crate) const PASSWORD_ALREADY_SET: &str =
     request_body = SetPasswordRequest,
     responses(
         (status = 200, description = "Success", body = SetPasswordResponse),
-        (status = 403, description = "An `X-Treato-Step-Up` proof was sent but cannot be spent: wrong, stale, spent or for another purpose (`error: step_up_required`, `purpose: password_change`)", body = crate::openapi::ApiErrorPlain),
+        (status = 403, description = "An `X-Lullaby-Step-Up` proof was sent but cannot be spent: wrong, stale, spent or for another purpose (`error: step_up_required`, `purpose: password_change`)", body = crate::openapi::ApiErrorPlain),
         (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
         (status = 409, description = "Conflict", body = crate::openapi::ApiErrorPlain),
         (status = 401, response = crate::openapi::EmptyRefusal)
@@ -1116,7 +1116,7 @@ pub(crate) const PASSWORD_ALREADY_SET: &str =
 pub async fn set_phone_password(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
-    claims: Option<Extension<treato_auth_core::Claims>>,
+    claims: Option<Extension<lullaby_core::Claims>>,
     headers: axum::http::HeaderMap,
     Json(req): Json<SetPasswordRequest>,
 ) -> Result<Json<SetPasswordResponse>, ApiError> {
@@ -1191,7 +1191,7 @@ pub(crate) async fn commit_first_password(
     // Known-breach check (after the policy, before hashing)
     let breach_warning = super::check_breach(state, password).await?;
 
-    let password_hash = treato_auth_core::PasswordService::hash_async(password.to_string())
+    let password_hash = lullaby_core::PasswordService::hash_async(password.to_string())
         .await
         .map_err(ApiError::internal_from)?;
 
@@ -1263,11 +1263,11 @@ fn is_valid_phone(phone: &str) -> bool {
 pub(crate) mod hook_tests {
     //! Helpers for the tests that check which hook deliveries a handler queued, and the
     //! `Message.RateLimited` test. DB-backed tests return at once when
-    //! `TREATO_TEST_DATABASE_URL` is unset.
+    //! `LULLABY_TEST_DATABASE_URL` is unset.
 
     use axum::http::{Method, StatusCode};
-    use treato_common::webhook::HookEvent;
-    use treato_storage::webhooks::{NewWebhook, WebhookDelivery};
+    use lullaby_common::webhook::HookEvent;
+    use lullaby_storage::webhooks::{NewWebhook, WebhookDelivery};
     use uuid::Uuid;
 
     use crate::test_support::{app_for, request_json, test_database_url, test_state_with};
@@ -1282,7 +1282,7 @@ pub(crate) mod hook_tests {
             .webhooks()
             .create_hook(&NewWebhook {
                 id,
-                url: "https://hooks.example.invalid/treato",
+                url: "https://hooks.example.invalid/lullaby",
                 secret: "whsec_dGVzdC1zZWNyZXQtdGVzdC1zZWNyZXQtMDEyMzQ1",
                 events,
                 include_pii: false,
@@ -1318,7 +1318,7 @@ pub(crate) mod hook_tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn a_rate_limited_otp_send_queues_message_rate_limited() {
-        // DB-backed: skipped without TREATO_TEST_DATABASE_URL.
+        // DB-backed: skipped without LULLABY_TEST_DATABASE_URL.
         if test_database_url().is_none() {
             return;
         }
@@ -1352,7 +1352,7 @@ pub(crate) mod hook_tests {
         let page = state
             .storage
             .audit()
-            .list_events(&treato_storage::audit::AuditEventFilter {
+            .list_events(&lullaby_storage::audit::AuditEventFilter {
                 key_prefix: Some("Message.RateLimited".to_string()),
                 limit: 100,
                 ..Default::default()
@@ -1379,9 +1379,9 @@ pub(crate) mod hook_tests {
 
 #[cfg(test)]
 mod first_password_tests {
-    //! DB-backed: returns at once when `TREATO_TEST_DATABASE_URL` is unset.
+    //! DB-backed: returns at once when `LULLABY_TEST_DATABASE_URL` is unset.
 
-    use treato_common::User;
+    use lullaby_common::User;
     use uuid::Uuid;
 
     use crate::test_support::{test_database_url, test_state};
@@ -1410,7 +1410,7 @@ mod first_password_tests {
 
         let stored = state.storage.users().get(user.id).await.unwrap().unwrap();
         assert!(stored.has_password());
-        assert!(treato_auth_core::PasswordService::verify(
+        assert!(lullaby_core::PasswordService::verify(
             "Correct-Horse-Battery-9",
             &stored.password_hash
         )

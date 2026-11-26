@@ -132,11 +132,11 @@ use sqlx::postgres::{PgPool, PgPoolOptions};
 pub use sqlx::PgConnection;
 /// The transaction [`Storage::begin`] returns, for a function that hands one back.
 pub type Tx = sqlx::Transaction<'static, sqlx::Postgres>;
+use lullaby_common::config::DatabaseConfig;
+use lullaby_common::SecretBox;
+use lullaby_common::{Error, Result};
 use std::sync::Arc;
 use std::time::Duration;
-use treato_common::config::DatabaseConfig;
-use treato_common::SecretBox;
-use treato_common::{Error, Result};
 
 /// Translate pool settings into sqlx options. A zero idle or lifetime timeout
 /// means no limit.
@@ -303,7 +303,7 @@ impl Storage {
         self.pool
             .begin()
             .await
-            .map_err(|e| treato_common::Error::Storage(format!("begin transaction: {e}")))
+            .map_err(|e| lullaby_common::Error::Storage(format!("begin transaction: {e}")))
     }
 
     pub fn users(&self) -> UserStore {

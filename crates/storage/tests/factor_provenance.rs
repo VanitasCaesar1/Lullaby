@@ -2,25 +2,25 @@
 //! passkey, the authenticator app and a phone were enrolled, the session's `auth_factor_ref`, and
 //! `organizations.enterprise_started_at`.
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a `treato_test_*` database; otherwise each
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a `lullaby_test_*` database; otherwise each
 //! test is a no-op.
 
 mod support;
 
 use chrono::Utc;
+use lullaby_common::factor::{AttachProof, EnrolmentRecord, PhoneAttachment};
+use lullaby_common::{Credential, CredentialType, OidcConfig, Organization, SsoConfig};
+use lullaby_storage::{NewPasskey, Storage};
 use serde_json::{json, Value};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
 use support::test_url;
-use treato_common::factor::{AttachProof, EnrolmentRecord, PhoneAttachment};
-use treato_common::{Credential, CredentialType, OidcConfig, Organization, SsoConfig};
-use treato_storage::{NewPasskey, Storage};
 use uuid::Uuid;
 
 const PASSKEY: &str = r#"{"cred":{"cred_id":"AQIDBAUGBwgJCgsMDQ4PEA","cred":{"type_":"ES256","key":{"EC_EC2":{"curve":"SECP256R1","x":"AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA","y":"ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8"}}},"counter":0,"transports":null,"user_verified":true,"backup_eligible":false,"backup_state":false,"registration_policy":"preferred","extensions":{"cred_protect":"Ignored","hmac_create_secret":"NotRequested","appid":"NotRequested","cred_props":"Ignored"},"attestation":{"data":"None","metadata":"None"},"attestation_format":"none"}}"#;
 
 async fn connect(url: &str) -> (Storage, PgPool) {
-    let storage = Storage::connect(url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = PgPoolOptions::new()
@@ -250,14 +250,14 @@ async fn the_console_sets_a_phone_with_the_proof_none_and_an_email_with_none_at_
     let number = format!("+9198{:08}", Uuid::new_v4().as_u128() % 100_000_000);
     storage
         .user_admin()
-        .add_contact_credential(user, treato_storage::Contact::Phone, &number, true)
+        .add_contact_credential(user, lullaby_storage::Contact::Phone, &number, true)
         .await
         .unwrap();
     storage
         .user_admin()
         .add_contact_credential(
             user,
-            treato_storage::Contact::Email,
+            lullaby_storage::Contact::Email,
             &format!("c-{user}@example.invalid"),
             true,
         )

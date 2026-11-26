@@ -121,7 +121,7 @@ describe('password', () => {
 });
 
 describe('authenticator app', () => {
-  const setupRoute = { body: { qr_code: 'data:image/png;base64,AAA', qr_uri: 'otpauth://totp/Treato:a', secret: 'JBSWY3DPEHPK3PXP' } };
+  const setupRoute = { body: { qr_code: 'data:image/png;base64,AAA', qr_uri: 'otpauth://totp/Lullaby:a', secret: 'JBSWY3DPEHPK3PXP' } };
 
   test('set up: shows the QR and the secret, takes the code, then shows the backup codes once', async () => {
     const { bff, user } = await open({
@@ -188,7 +188,7 @@ describe('authenticator app', () => {
     const { bff, user } = await open({
       'GET /passkeys': { body: { passkeys: [{ id: 'p-1', name: 'Mac', created_at: 1, last_used_at: null }] } },
       'GET /totp': { body: totpOff },
-      'POST /totp/setup': (call: { headers: Record<string, string> }) => (call.headers['x-treato-step-up'] ? setupRoute : { status: 403, body: { error: 'Confirm it is you first.', code: 'step_up_required' } }),
+      'POST /totp/setup': (call: { headers: Record<string, string> }) => (call.headers['x-lullaby-step-up'] ? setupRoute : { status: 403, body: { error: 'Confirm it is you first.', code: 'step_up_required' } }),
       'POST /step-up': { body: { proof: 'spt_proof', expires_in: 300, purpose: 'factor_enrol' } },
     }, { passkey: { isSupported: () => true, stepUp: vi.fn(async () => ({ proof: 'spt_pk', expires_in: 300, purpose: 'factor_enrol' })), register: vi.fn(), signIn: vi.fn() } });
     await screen.findByText('Mac');
@@ -196,7 +196,7 @@ describe('authenticator app', () => {
     expect(await screen.findByRole('heading', { name: 'Confirm it is you' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Use a passkey' }));
     expect(await screen.findByRole('img', { name: /QR code/ })).toBeTruthy();
-    expect(bff.callsTo('POST /totp/setup')[1]!.headers['x-treato-step-up']).toBe('spt_pk');
+    expect(bff.callsTo('POST /totp/setup')[1]!.headers['x-lullaby-step-up']).toBe('spt_pk');
   });
 });
 
@@ -249,9 +249,9 @@ describe('the session ending under the person', () => {
   });
 });
 
-describe('actions that Treato ID gates behind a check (M2)', () => {
+describe('actions that Lullaby gates behind a check (M2)', () => {
   const gated = (purpose: string, ok: unknown) => (call: { headers: Record<string, string> }) =>
-    call.headers['x-treato-step-up'] ? { body: ok } : { status: 403, body: { error: 'Confirm it is you first.', code: 'step_up_required', purpose } };
+    call.headers['x-lullaby-step-up'] ? { body: ok } : { status: 403, body: { error: 'Confirm it is you first.', code: 'step_up_required', purpose } };
   const stepUp = (purpose: string) => ({ 'POST /step-up': { body: { proof: 'spt_proof', expires_in: 300, purpose } } });
   const confirmWithCode = async (user: ReturnType<typeof userEvent.setup>) => {
     expect(await screen.findByRole('heading', { name: 'Confirm it is you' })).toBeTruthy();
@@ -270,7 +270,7 @@ describe('actions that Treato ID gates behind a check (M2)', () => {
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(bff.callsTo('POST /totp/disable')).toHaveLength(2));
     expect(bff.callsTo('POST /step-up')[0]!.body).toMatchObject({ purpose: 'mfa_change' });
-    expect(bff.callsTo('POST /totp/disable')[1]!.headers['x-treato-step-up']).toBe('spt_proof');
+    expect(bff.callsTo('POST /totp/disable')[1]!.headers['x-lullaby-step-up']).toBe('spt_proof');
   });
 
   test('new backup codes, removing a passkey, signing the other devices out and changing the password do the same', async () => {

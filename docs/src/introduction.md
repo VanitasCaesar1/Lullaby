@@ -1,12 +1,12 @@
-# Treato ID
+# Lullaby
 
-**Treato ID** is a Rust-native authentication and identity service for the Treato ecosystem. One account, everywhere.
+**Lullaby** is a Rust-native authentication and identity service for the Lullaby ecosystem. One account, everywhere.
 
-## What is Treato ID?
+## What is Lullaby?
 
-Treato ID is what Google Account is to Google - the unified identity layer that connects all Treato services:
+Lullaby is what Google Account is to Google - the unified identity layer that connects all Lullaby services:
 
-- **Treato Web** - Web search engine
+- **Lullaby Web** - Web search engine
 - **Ripple Browser** - Privacy-focused browser
 - **Tide Mail** - Email service
 - **Droplet** - Cloud storage
@@ -47,7 +47,7 @@ Treato ID is what Google Account is to Google - the unified identity layer that 
 
 ## Why Rust?
 
-Treato ID is built entirely in Rust for:
+Lullaby is built entirely in Rust for:
 
 - **Memory safety** - No buffer overflows or data races
 - **Performance** - Fast startup, low memory usage
@@ -70,6 +70,6 @@ curl -X POST http://localhost:3005/login \
 
 ## Next Steps
 
-- [Quick Start](./getting-started/quick-start.md) - Get Treato ID running in 5 minutes
+- [Quick Start](./getting-started/quick-start.md) - Get Lullaby running in 5 minutes
 - [API Reference](./api/authentication.md) - Explore all endpoints
-- [Integration Guides](./guides/web-apps.md) - Add Treato ID to your app
+- [Integration Guides](./guides/web-apps.md) - Add Lullaby to your app

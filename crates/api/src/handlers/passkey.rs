@@ -6,9 +6,9 @@ use axum::{
     Extension, Json,
 };
 use chrono::{DateTime, Utc};
+use lullaby_core::{RegistrationState, StoredPasskey};
+use lullaby_storage::{NewPasskey, StoredPasskeyRow};
 use serde::{Deserialize, Serialize};
-use treato_auth_core::{RegistrationState, StoredPasskey};
-use treato_storage::{NewPasskey, StoredPasskeyRow};
 use uuid::Uuid;
 
 use crate::error::ApiError;
@@ -68,7 +68,7 @@ pub struct PasskeyListResponse {
 
 // ── Passkey store <-> StoredPasskey ─────────────────────────────────
 //
-// `treato-storage` does not know webauthn-rs, so the store keeps the serialized
+// `lullaby-storage` does not know webauthn-rs, so the store keeps the serialized
 // `Passkey` as JSON. These helpers convert at the handler boundary.
 
 /// Rebuild the `StoredPasskey` the WebAuthn service works with from a table row.
@@ -95,7 +95,7 @@ pub(crate) fn stored_from_row(row: &StoredPasskeyRow) -> Option<StoredPasskey> {
 pub(crate) async fn load_stored_passkeys(
     state: &AppState,
     user_id: Uuid,
-) -> Result<Vec<StoredPasskey>, treato_common::Error> {
+) -> Result<Vec<StoredPasskey>, lullaby_common::Error> {
     let rows = state.storage.passkeys().list_for_user(user_id).await?;
     Ok(rows.iter().filter_map(stored_from_row).collect())
 }
@@ -106,7 +106,7 @@ pub(crate) async fn load_stored_passkeys(
 pub(crate) async fn load_sign_in_passkeys(
     state: &AppState,
     user_id: Uuid,
-) -> Result<Vec<StoredPasskey>, treato_common::Error> {
+) -> Result<Vec<StoredPasskey>, lullaby_common::Error> {
     let rows = state.storage.passkeys().list_for_user(user_id).await?;
     Ok(rows
         .iter()
@@ -136,9 +136,9 @@ fn passkey_flags(passkey: &serde_json::Value) -> (bool, bool, bool) {
 pub(crate) fn new_passkey_from_stored(
     stored: &StoredPasskey,
     platform: Option<String>,
-) -> Result<NewPasskey, treato_common::Error> {
+) -> Result<NewPasskey, lullaby_common::Error> {
     let id = Uuid::parse_str(&stored.id)
-        .map_err(|e| treato_common::Error::Internal(format!("Passkey id is not a UUID: {e}")))?;
+        .map_err(|e| lullaby_common::Error::Internal(format!("Passkey id is not a UUID: {e}")))?;
     let passkey = serde_json::to_value(&stored.credential)?;
     let (user_verified, backup_eligible, backup_state) = passkey_flags(&passkey);
     let transports = passkey
@@ -159,7 +159,7 @@ pub(crate) fn new_passkey_from_stored(
         platform,
         created_at: DateTime::from_timestamp(stored.created_at, 0).unwrap_or_else(Utc::now),
         // The enrolling handler fills this in (`factor_anchor::enrolment_record`).
-        enrolment: treato_common::factor::EnrolmentRecord::default(),
+        enrolment: lullaby_common::factor::EnrolmentRecord::default(),
     })
 }
 
@@ -168,9 +168,9 @@ pub(crate) fn new_passkey_from_stored(
 pub(crate) async fn persist_authenticated_passkey(
     state: &AppState,
     stored: &StoredPasskey,
-) -> Result<(), treato_common::Error> {
+) -> Result<(), lullaby_common::Error> {
     let id = Uuid::parse_str(&stored.id)
-        .map_err(|e| treato_common::Error::Internal(format!("Passkey id is not a UUID: {e}")))?;
+        .map_err(|e| lullaby_common::Error::Internal(format!("Passkey id is not a UUID: {e}")))?;
     let passkey = serde_json::to_value(&stored.credential)?;
     let (_, backup_eligible, backup_state) = passkey_flags(&passkey);
     let found = state
@@ -179,7 +179,7 @@ pub(crate) async fn persist_authenticated_passkey(
         .update_after_auth(id, &passkey, backup_eligible, backup_state, Utc::now())
         .await?;
     if !found {
-        return Err(treato_common::Error::Internal(
+        return Err(lullaby_common::Error::Internal(
             "Authenticated passkey no longer exists".to_string(),
         ));
     }
@@ -208,7 +208,7 @@ pub(crate) fn existing_factor_sign_in_required() -> ApiError {
 }
 
 /// Enrolling a new second factor (a passkey, or an authenticator app) on an account that
-/// already has one needs a `factor_enrol` step-up proof (`X-Treato-Step-Up`), minted with an
+/// already has one needs a `factor_enrol` step-up proof (`X-Lullaby-Step-Up`), minted with an
 /// existing passkey or the app (`POST /account/step-up` refuses a code for this purpose).
 /// Otherwise a session from a weaker sign-in (an email code on a passkey-only account) could
 /// add its own factor and then pass every step-up. A first factor needs none.
@@ -227,8 +227,8 @@ pub(crate) fn existing_factor_sign_in_required() -> ApiError {
 pub(crate) async fn require_enrol_proof(
     state: &AppState,
     headers: &axum::http::HeaderMap,
-    user: &treato_common::User,
-    claims: Option<&treato_auth_core::Claims>,
+    user: &lullaby_common::User,
+    claims: Option<&lullaby_core::Claims>,
 ) -> Result<bool, ApiError> {
     if !(user.has_passkeys() || user.has_totp()) {
         return Ok(false);
@@ -268,7 +268,7 @@ pub async fn passkey_register_start(
     State(state): State<AppState>,
     Extension(user_uuid): Extension<Uuid>,
     headers: axum::http::HeaderMap,
-    claims: Option<Extension<treato_auth_core::Claims>>,
+    claims: Option<Extension<lullaby_core::Claims>>,
     // An enrolment-only token (design §A.13) only reads here; the finish spends it.
     _scope: Option<Extension<super::sso_enrol::EnrolmentScope>>,
 ) -> Result<Json<PasskeyStartResponse>, ApiError> {
@@ -351,7 +351,7 @@ pub async fn passkey_register_start(
 pub async fn passkey_register_finish(
     State(state): State<AppState>,
     Extension(user_uuid): Extension<Uuid>,
-    claims: Option<Extension<treato_auth_core::Claims>>,
+    claims: Option<Extension<lullaby_core::Claims>>,
     scope: Option<Extension<super::sso_enrol::EnrolmentScope>>,
     Json(req): Json<PasskeyFinishRequest>,
 ) -> Result<Json<PasskeyInfo>, ApiError> {
@@ -430,14 +430,14 @@ pub async fn passkey_register_finish(
         .insert_checked(user_uuid, &new_passkey, proof_spent)
         .await?
     {
-        treato_storage::PasskeyInsert::Added => {}
-        treato_storage::PasskeyInsert::Duplicate => {
+        lullaby_storage::PasskeyInsert::Added => {}
+        lullaby_storage::PasskeyInsert::Duplicate => {
             return Err(ApiError::conflict(
                 "passkey_already_registered",
                 "This passkey is already registered",
             ));
         }
-        treato_storage::PasskeyInsert::FactorAppeared => {
+        lullaby_storage::PasskeyInsert::FactorAppeared => {
             return Err(existing_factor_sign_in_required());
         }
     }
@@ -449,7 +449,7 @@ pub async fn passkey_register_finish(
         .sessions()
         .delete_temp(&format!("{WEBAUTHN_REG_PROVEN_PREFIX}{}", req.session_id))
         .await;
-    audit_passkey(&state, user_uuid, treato_common::AuditAction::PasskeyAdded).await;
+    audit_passkey(&state, user_uuid, lullaby_common::AuditAction::PasskeyAdded).await;
 
     Ok(Json(PasskeyInfo {
         id: stored_passkey.id,
@@ -470,9 +470,9 @@ pub async fn passkey_register_finish(
 pub(crate) async fn audit_passkey(
     state: &AppState,
     user_id: Uuid,
-    action: treato_common::AuditAction,
+    action: lullaby_common::AuditAction,
 ) {
-    let audit = treato_common::AuditLog::new(user_id, action);
+    let audit = lullaby_common::AuditLog::new(user_id, action);
     if let Err(e) = state.storage.audit().record_audit(&audit).await {
         tracing::error!(user_id = %user_id, error = %e, "Passkey audit write failed");
     }
@@ -503,7 +503,7 @@ pub async fn passkey_list(
 
 /// Delete a passkey
 ///
-/// Needs a `passkey_change` step-up proof (`POST /account/step-up`, sent in `X-Treato-Step-Up`):
+/// Needs a `passkey_change` step-up proof (`POST /account/step-up`, sent in `X-Lullaby-Step-Up`):
 /// a stolen access token alone cannot remove the account's passkeys. Without one: `403
 /// step_up_required` with `purpose: passkey_change`.
 #[utoipa::path(
@@ -514,7 +514,7 @@ pub async fn passkey_list(
     params(("id" = String, Path)),
     responses(
         (status = 204, description = "Success"),
-        (status = 403, description = "No `passkey_change` step-up proof in `X-Treato-Step-Up` (`error: step_up_required`, `purpose: passkey_change`)", body = crate::openapi::ApiErrorPlain),
+        (status = 403, description = "No `passkey_change` step-up proof in `X-Lullaby-Step-Up` (`error: step_up_required`, `purpose: passkey_change`)", body = crate::openapi::ApiErrorPlain),
         (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
         (status = 401, response = crate::openapi::EmptyRefusal)
     ),
@@ -523,7 +523,7 @@ pub async fn passkey_list(
 pub async fn passkey_delete(
     State(state): State<AppState>,
     Extension(user_uuid): Extension<Uuid>,
-    claims: Option<Extension<treato_auth_core::Claims>>,
+    claims: Option<Extension<lullaby_core::Claims>>,
     headers: axum::http::HeaderMap,
     Path(passkey_id): Path<String>,
 ) -> Result<StatusCode, ApiError> {
@@ -561,7 +561,7 @@ async fn remove_passkey(
             "Passkey not found",
         ));
     }
-    audit_passkey(state, user_id, treato_common::AuditAction::PasskeyRemoved).await;
+    audit_passkey(state, user_id, lullaby_common::AuditAction::PasskeyRemoved).await;
 
     Ok(StatusCode::NO_CONTENT)
 }
@@ -584,7 +584,7 @@ mod tests {
     async fn the_existing_factor_refusal_is_coded() {
         use axum::response::IntoResponse;
         let state = crate::test_support::test_state().await;
-        let mut user = treato_common::User::new("factor@example.invalid".into(), String::new());
+        let mut user = lullaby_common::User::new("factor@example.invalid".into(), String::new());
         user.totp_enabled = true;
         user.totp_secret = Some("enc:test".into());
         let err = require_enrol_proof(&state, &axum::http::HeaderMap::new(), &user, None)
@@ -615,7 +615,7 @@ mod tests {
         }
     }
 
-    /// Needs `TREATO_TEST_DATABASE_URL`; skipped without it. Registers a soft passkey through the
+    /// Needs `LULLABY_TEST_DATABASE_URL`; skipped without it. Registers a soft passkey through the
     /// real handlers, removes it, and checks each step left its audit row.
     #[tokio::test]
     async fn adding_and_removing_a_passkey_is_audited() {
@@ -624,7 +624,7 @@ mod tests {
             return;
         }
         let state = crate::test_support::test_state().await;
-        let user = treato_common::User::new(
+        let user = lullaby_common::User::new(
             format!("passkey-audit-{}@example.invalid", Uuid::new_v4()),
             String::new(),
         );
@@ -667,7 +667,7 @@ mod tests {
             .unwrap();
         assert_eq!(status, StatusCode::NO_CONTENT);
 
-        let actions: Vec<treato_common::AuditAction> = state
+        let actions: Vec<lullaby_common::AuditAction> = state
             .storage
             .audit()
             .get_user_audit_logs(user.id, 20)
@@ -677,11 +677,11 @@ mod tests {
             .map(|log| log.action)
             .collect();
         assert!(
-            actions.contains(&treato_common::AuditAction::PasskeyAdded),
+            actions.contains(&lullaby_common::AuditAction::PasskeyAdded),
             "{actions:?}"
         );
         assert!(
-            actions.contains(&treato_common::AuditAction::PasskeyRemoved),
+            actions.contains(&lullaby_common::AuditAction::PasskeyRemoved),
             "{actions:?}"
         );
 

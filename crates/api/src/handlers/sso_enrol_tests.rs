@@ -1,7 +1,7 @@
 //! The enrolment-only token of a refused SSO phone-code sign-in (enterprise SSO design §A.13,
 //! commit A14): who gets one, what it opens, and that it is spent once.
 //!
-//! DB-backed: every test returns at once without `TREATO_TEST_DATABASE_URL`. The code check of a
+//! DB-backed: every test returns at once without `LULLABY_TEST_DATABASE_URL`. The code check of a
 //! phone-code sign-in calls the SMS provider, so these tests drive what both phone routes call
 //! after it (`org_sign_in::require_org_sign_in_by_phone`) and then the real router.
 
@@ -10,13 +10,13 @@ use axum::{
     http::{header, Method, Request, StatusCode},
 };
 use chrono::Utc;
-use serde_json::{json, Value};
-use treato_auth_core::TotpService;
-use treato_common::factor::{AttachProof, PhoneAttachment};
-use treato_common::{
+use lullaby_common::factor::{AttachProof, PhoneAttachment};
+use lullaby_common::{
     Credential, CredentialType, DomainVerification, Organization, SsoConfig, User,
     VerificationMethod,
 };
+use lullaby_core::TotpService;
+use serde_json::{json, Value};
 use uuid::Uuid;
 use webauthn_authenticator_rs::{softpasskey::SoftPasskey, WebauthnAuthenticator};
 
@@ -45,7 +45,7 @@ impl Fx {
         let mut org = Organization::new(format!("Enrol {tag}"), format!("enrol-{tag}"), owner.id);
         org.settings.enforce_sso = true;
         org.settings.allow_password_login = false;
-        org.sso_config = Some(SsoConfig::Oidc(treato_common::OidcConfig {
+        org.sso_config = Some(SsoConfig::Oidc(lullaby_common::OidcConfig {
             issuer: "https://idp.example.invalid".to_string(),
             client_id: "x".to_string(),
             client_secret: "not-a-secret".to_string(),
@@ -278,7 +278,7 @@ async fn the_token_is_refused_everywhere_else_and_spent_once() {
     let res = call(&fx.app, Method::POST, "/2fa/totp/setup", &token, json!({})).await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
     let secret = res.json()["secret"].as_str().unwrap().to_string();
-    let code = TotpService::generate_current(&secret, &user.email, "Treato ID").unwrap();
+    let code = TotpService::generate_current(&secret, &user.email, "Lullaby").unwrap();
 
     // A wrong code does not burn it.
     let res = call(

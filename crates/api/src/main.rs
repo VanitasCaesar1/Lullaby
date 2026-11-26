@@ -51,14 +51,14 @@ mod web_session;
 #[cfg(test)]
 mod web_session_tests;
 
-use std::sync::Arc;
-use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
-use treato_auth_core::{
+use lullaby_common::config::{WebauthnConfig, DEFAULT_WEBAUTHN_ORIGIN, DEFAULT_WEBAUTHN_RP_ID};
+use lullaby_common::{ConditionalAccessPolicy, Config, PasswordPolicy};
+use lullaby_core::{
     EmailOtpService, EmailService, JwtService, SmsService, WebAuthnService, WebhookService,
 };
-use treato_common::config::{WebauthnConfig, DEFAULT_WEBAUTHN_ORIGIN, DEFAULT_WEBAUTHN_RP_ID};
-use treato_common::{ConditionalAccessPolicy, Config, PasswordPolicy};
-use treato_storage::{CacheStore, GeoIpResolver, Storage};
+use lullaby_storage::{CacheStore, GeoIpResolver, Storage};
+use std::sync::Arc;
+use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -69,20 +69,20 @@ pub struct AppState {
     pub jwt_service: Arc<JwtService>,
     /// The signing keys: the active key signs ID tokens and access tokens, every published key
     /// verifies, and the JWKS served at `/.well-known/jwks.json` comes from it. Swapped as a whole
-    /// when the `signing_keys` table changes (`treato_auth_core::key_ring`).
-    pub key_ring: Arc<treato_auth_core::KeyRing>,
+    /// when the `signing_keys` table changes (`lullaby_core::key_ring`).
+    pub key_ring: Arc<lullaby_core::KeyRing>,
     /// Every organization's SAML service-provider key (phase C): opened keys cached per
     /// organization, emptied by a notification when `saml_sp_keys` changes.
-    pub saml_keys: Arc<treato_auth_core::SamlKeys>,
+    pub saml_keys: Arc<lullaby_core::SamlKeys>,
     pub webauthn: Arc<WebAuthnService>,
     pub email_service: Arc<EmailService>,
     pub webhook_service: Arc<WebhookService>,
     pub sms_service: Arc<SmsService>,
     pub email_otp_service: Arc<EmailOtpService>,
     pub password_policy: Arc<PasswordPolicy>,
-    pub breach_checker: Arc<treato_auth_core::BreachChecker>,
+    pub breach_checker: Arc<lullaby_core::BreachChecker>,
     /// Turnstile verifier; `None` when `TURNSTILE_SECRET` is unset (captcha then fails closed).
-    pub captcha_verifier: Option<Arc<treato_auth_core::TurnstileVerifier>>,
+    pub captcha_verifier: Option<Arc<lullaby_core::TurnstileVerifier>>,
     pub conditional_access: Arc<ConditionalAccessPolicy>,
     pub admin_rate_limiter: Arc<ratelimit::AdminRateLimiter>,
     /// `POST /internal/api-keys/verify`: 600 a minute per address, counted apart from the strict
@@ -104,12 +104,12 @@ pub struct AppState {
     pub public_rate_limiter: Arc<ratelimit::PublicRateLimiter>,
     /// Sends batches of audit events to a log stream's receiver: the log-stream worker and the
     /// console's `test` route share it (a stub in tests).
-    pub log_stream_sink: Arc<dyn treato_auth_core::log_stream::Sink>,
+    pub log_stream_sink: Arc<dyn lullaby_core::log_stream::Sink>,
     /// The optional OpenFGA mirror's settings (`[openfga]`); `None` when it is not configured,
     /// and then nothing is mirrored and the console's permissions sync page is hidden.
-    pub openfga: Option<Arc<treato_common::openfga::OpenFgaSettings>>,
+    pub openfga: Option<Arc<lullaby_common::openfga::OpenFgaSettings>>,
     /// DNS and HTTP lookups for organization domain verification (a fake in tests).
-    pub domain_probe: Arc<dyn treato_auth_core::DomainProbe>,
+    pub domain_probe: Arc<dyn lullaby_core::DomainProbe>,
     /// Keys the HMAC of every address, device and identifier the protection counters hold
     /// (`PROTECTION_KEY`; random per process on a run without it).
     pub protection_key: Arc<protection::ProtectionKey>,
@@ -121,12 +121,9 @@ impl AppState {
     /// (at most one reload every 5 seconds per instance, however many such tokens arrive) and the
     /// check is retried once. Every request-path caller uses this; `verify_access_token` stays the
     /// synchronous check over the current snapshot.
-    pub async fn verify_bearer(
-        &self,
-        token: &str,
-    ) -> treato_common::Result<treato_auth_core::Claims> {
+    pub async fn verify_bearer(&self, token: &str) -> lullaby_common::Result<lullaby_core::Claims> {
         match self.jwt_service.verify_access_token(token) {
-            Err(treato_common::Error::UnknownKid(_)) => {
+            Err(lullaby_common::Error::UnknownKid(_)) => {
                 self.key_ring.reload_rate_limited().await;
                 self.jwt_service.verify_access_token(token)
             }
@@ -140,9 +137,9 @@ impl AppState {
     pub async fn verify_org_m2m_bearer(
         &self,
         token: &str,
-    ) -> treato_common::Result<treato_auth_core::OrgM2mClaims> {
+    ) -> lullaby_common::Result<lullaby_core::OrgM2mClaims> {
         match self.jwt_service.verify_org_m2m_token(token) {
-            Err(treato_common::Error::UnknownKid(_)) => {
+            Err(lullaby_common::Error::UnknownKid(_)) => {
                 self.key_ring.reload_rate_limited().await;
                 self.jwt_service.verify_org_m2m_token(token)
             }
@@ -171,7 +168,7 @@ impl AppState {
     }
 }
 
-/// `treato-api --healthcheck`: GET /health on loopback and exit 0 on 200, 1
+/// `lullaby --healthcheck`: GET /health on loopback and exit 0 on 200, 1
 /// otherwise. Used by the Docker HEALTHCHECK so the image needs no curl.
 async fn healthcheck() -> i32 {
     let port = std::env::var("PORT")
@@ -221,7 +218,7 @@ async fn main() -> anyhow::Result<()> {
         Err(_) => std::env::var_os("PORT").is_some(),
     };
     let env_filter = tracing_subscriber::EnvFilter::new(
-        std::env::var("RUST_LOG").unwrap_or_else(|_| "info,treato_api=debug".into()),
+        std::env::var("RUST_LOG").unwrap_or_else(|_| "info,lullaby=debug".into()),
     );
     if json_logs {
         tracing_subscriber::registry()
@@ -245,7 +242,7 @@ async fn main() -> anyhow::Result<()> {
     let mut config = Config::load("config.toml")?;
     tracing::info!("Loaded configuration");
 
-    // Override key paths from env (persistent volume: /treato/auth-data/keys/)
+    // Override key paths from env (persistent volume: /lullaby/auth-data/keys/)
     if let Ok(keys_dir) = std::env::var("KEYS_PATH") {
         tracing::info!(path = %keys_dir, "Overriding key paths from KEYS_PATH env");
         config.keys.hs256_secret_path = format!("{}/hs256.key", keys_dir);
@@ -264,15 +261,15 @@ async fn main() -> anyhow::Result<()> {
     });
 
     // Fail closed: a service on a public interface must not boot with open CORS,
-    // a missing cache or a localhost issuer. TREATO_ALLOW_INSECURE=1 downgrades
+    // a missing cache or a localhost issuer. LULLABY_ALLOW_INSECURE=1 downgrades
     // the error to warnings for local Docker runs.
     if Config::allow_insecure_from_env() {
         tracing::error!(
-            "TREATO_ALLOW_INSECURE is set: production safety checks are downgraded to warnings. \
+            "LULLABY_ALLOW_INSECURE is set: production safety checks are downgraded to warnings. \
              Never set this in production."
         );
         for problem in config.production_problems(&host) {
-            tracing::warn!(%problem, "insecure configuration allowed by TREATO_ALLOW_INSECURE");
+            tracing::warn!(%problem, "insecure configuration allowed by LULLABY_ALLOW_INSECURE");
         }
     }
     if let Err(msg) = config.validate_for_production(&host) {
@@ -301,8 +298,8 @@ async fn main() -> anyhow::Result<()> {
         std::env::var("DATABASE_URL").unwrap_or_else(|_| config.storage.database_url.clone());
     // The one place the master keys are read: SECRETS_MASTER_KEYS (first entry active). Unset
     // means values are stored as they are (production validation above already refused that
-    // unless TREATO_ALLOW_INSECURE=1); a malformed list is always fatal, never a silent downgrade.
-    let secret_box = treato_common::SecretBox::from_env()
+    // unless LULLABY_ALLOW_INSECURE=1); a malformed list is always fatal, never a silent downgrade.
+    let secret_box = lullaby_common::SecretBox::from_env()
         .map_err(|e| anyhow::anyhow!("SECRETS_MASTER_KEYS is invalid: {e}"))?;
     if secret_box.is_enabled() {
         tracing::info!(
@@ -316,7 +313,7 @@ async fn main() -> anyhow::Result<()> {
     // PROTECTION_KEY keys the protection counters. Production validation above refused a missing
     // or short one on a public bind; a short key is fatal anywhere, as a malformed master key is.
     let protection_key =
-        match treato_common::config::protection_key_from_env().map_err(|e| anyhow::anyhow!(e))? {
+        match lullaby_common::config::protection_key_from_env().map_err(|e| anyhow::anyhow!(e))? {
             Some(bytes) => {
                 protection::ProtectionKey::from_bytes(bytes).map_err(|e| anyhow::anyhow!(e))?
             }
@@ -374,11 +371,11 @@ async fn main() -> anyhow::Result<()> {
     // Initialize the signing key (Wave 4, K1). With SECRETS_MASTER_KEYS the signing_keys table is
     // the source of truth: an empty one imports today's key (RSA_PRIVATE_KEY, else the key file)
     // under its existing kid, and once it has rows an old env key is ignored. Without master keys
-    // the process keeps the single key and stores nothing. See `treato_auth_core::keys`.
+    // the process keeps the single key and stores nothing. See `lullaby_core::keys`.
     let public_bind = matches!(host.trim(), "0.0.0.0" | "::" | "[::]");
-    let boot_keys = treato_auth_core::keys::boot_signing_keys(
+    let boot_keys = lullaby_core::keys::boot_signing_keys(
         &storage,
-        &treato_auth_core::keys::BootParams {
+        &lullaby_core::keys::BootParams {
             seed_env: std::env::var("RSA_PRIVATE_KEY").ok(),
             key_path: config.keys.rsa_private_key_path.clone(),
             public_key_path: config.keys.rsa_public_key_path.clone(),
@@ -395,12 +392,12 @@ async fn main() -> anyhow::Result<()> {
     );
     // Table mode reloads from `signing_keys` (the refresh tasks are started below); single-key
     // mode (no master keys) holds one static key.
-    let ring_storage = if boot_keys.source == treato_auth_core::keys::BootSource::SingleKey {
+    let ring_storage = if boot_keys.source == lullaby_core::keys::BootSource::SingleKey {
         None
     } else {
         Some(Arc::new(storage.clone()))
     };
-    let key_ring = treato_auth_core::KeyRing::from_boot(ring_storage, &boot_keys);
+    let key_ring = lullaby_core::KeyRing::from_boot(ring_storage, &boot_keys);
 
     // Compute port early — needed for WebAuthn base_url and server bind
     let port = std::env::var("PORT")
@@ -409,8 +406,8 @@ async fn main() -> anyhow::Result<()> {
         .unwrap_or(config.server.port);
 
     // Initialize WebAuthn service
-    // RP ID must be the root domain (treatoapp.com) so passkeys work across
-    // all subdomains (auth.treatoapp.com, api.treatoapp.com), the web apps and the
+    // RP ID must be the root domain (example.com) so passkeys work across
+    // all subdomains (auth.example.com, api.example.com), the web apps and the
     // native apps. Settings come from [webauthn] and WEBAUTHN_* env vars; the legacy
     // WEBAUTHN_RP_ORIGIN and BASE_URL names still work as fallbacks.
     let webauthn_config =
@@ -558,11 +555,11 @@ async fn main() -> anyhow::Result<()> {
 
     // The log-stream sink (Wave 4, E3c). A client that cannot be built (no readable DNS
     // configuration) is a boot failure: the address filter must never be silently dropped.
-    let log_stream_sink = treato_auth_core::log_stream::HttpSink::production(
+    let log_stream_sink = lullaby_core::log_stream::HttpSink::production(
         config.deployment.effective_name().as_str(),
     )?;
     let storage = Arc::new(storage);
-    let saml_keys = treato_auth_core::SamlKeys::new(Arc::clone(&storage));
+    let saml_keys = lullaby_core::SamlKeys::new(Arc::clone(&storage));
     let state = AppState {
         config: Arc::new(config),
         storage,
@@ -577,9 +574,9 @@ async fn main() -> anyhow::Result<()> {
         sms_service: Arc::new(sms_service),
         email_otp_service: Arc::new(email_otp_service),
         password_policy: Arc::new(password_policy),
-        breach_checker: Arc::new(treato_auth_core::BreachChecker::from_env()),
-        captcha_verifier: treato_common::config::turnstile_secret_from_env()
-            .map(|secret| Arc::new(treato_auth_core::TurnstileVerifier::new(secret))),
+        breach_checker: Arc::new(lullaby_core::BreachChecker::from_env()),
+        captcha_verifier: lullaby_common::config::turnstile_secret_from_env()
+            .map(|secret| Arc::new(lullaby_core::TurnstileVerifier::new(secret))),
         conditional_access: Arc::new(conditional_access),
         admin_rate_limiter: Arc::new(ratelimit::AdminRateLimiter::new(30, 60)),
         api_key_rate_limiter: Arc::new(ratelimit::AdminRateLimiter::named("apikeys", 600, 60)),
@@ -598,7 +595,7 @@ async fn main() -> anyhow::Result<()> {
         public_rate_limiter: Arc::new(ratelimit::PublicRateLimiter::new()),
         log_stream_sink: Arc::new(log_stream_sink),
         openfga: openfga.clone(),
-        domain_probe: Arc::new(treato_auth_core::HickoryProbe::from_system()),
+        domain_probe: Arc::new(lullaby_core::HickoryProbe::from_system()),
         protection_key: Arc::new(protection_key),
     };
     ratelimit::spawn_fallback_cleanup(
@@ -776,14 +773,14 @@ async fn main() -> anyhow::Result<()> {
     // worker's shutdown signal.
     let key_ring_tasks = state.key_ring.spawn_refresh(
         database_url.clone(),
-        treato_auth_core::key_ring::RefreshConfig::default(),
+        lullaby_core::key_ring::RefreshConfig::default(),
         webhook_shutdown_rx.clone(),
     );
     // SAML SP keys (phase C, C2): the same pair of tasks empties the opened-key cache when
     // `saml_sp_keys` changes, so a revoke takes effect on every instance within a notification.
     let saml_key_tasks = state.saml_keys.spawn_refresh(
         database_url.clone(),
-        treato_auth_core::key_ring::RefreshConfig::default(),
+        lullaby_core::key_ring::RefreshConfig::default(),
         webhook_shutdown_rx,
     );
 
@@ -791,10 +788,10 @@ async fn main() -> anyhow::Result<()> {
     // is over, retire the old signer for the longest token life plus 15 minutes, and expire what
     // has run out. Nothing to do in single-key mode, where the table is not used.
     let key_promotion = if state.storage.secret_box().is_enabled() {
-        Some(treato_auth_core::key_lifecycle::spawn(
+        Some(lullaby_core::key_lifecycle::spawn(
             Arc::clone(&state.storage),
             Arc::clone(&state.key_ring),
-            treato_auth_core::key_lifecycle::retire_window(
+            lullaby_core::key_lifecycle::retire_window(
                 state.config.jwt.access_token_ttl_secs,
                 state.config.security.impersonation_ttl_secs,
             ),
@@ -815,7 +812,7 @@ async fn main() -> anyhow::Result<()> {
 
     let addr = format!("{}:{}", host, port);
     let listener = tokio::net::TcpListener::bind(&addr).await?;
-    tracing::info!("Treato ID server listening on {}", addr);
+    tracing::info!("Lullaby server listening on {}", addr);
 
     // L6: Graceful shutdown — listen for SIGTERM/SIGINT and drain in-flight requests
     // The peer address feeds client_ip::client_ip_middleware.
@@ -954,19 +951,19 @@ mod tests {
     #[test]
     fn webauthn_legacy_base_url_is_first_origin_and_rp_id_source() {
         let base = WebauthnConfig::default();
-        let env = env_of(&[("BASE_URL", "https://auth.treatoapp.com/")]);
+        let env = env_of(&[("BASE_URL", "https://auth.lullaby.test/")]);
         let cfg = resolve_webauthn_config(&base, 3005, &env);
-        assert_eq!(cfg.rp_id, "auth.treatoapp.com");
-        assert_eq!(cfg.origins, vec!["https://auth.treatoapp.com".to_string()]);
+        assert_eq!(cfg.rp_id, "auth.lullaby.test");
+        assert_eq!(cfg.origins, vec!["https://auth.lullaby.test".to_string()]);
     }
 
     #[test]
     fn webauthn_explicit_rp_id_and_origins_win_over_legacy() {
         let base = WebauthnConfig {
-            rp_id: "treatoapp.com".into(),
+            rp_id: "lullaby.test".into(),
             origins: vec![
-                "https://treatoapp.com".into(),
-                "https://auth.treatoapp.com".into(),
+                "https://lullaby.test".into(),
+                "https://auth.lullaby.test".into(),
             ],
             ..Default::default()
         };
@@ -975,28 +972,28 @@ mod tests {
         let env = env_of(&[
             ("BASE_URL", "https://other.example"),
             ("WEBAUTHN_RP_ORIGINS", "x"),
-            ("WEBAUTHN_RP_ID", "treatoapp.com"),
+            ("WEBAUTHN_RP_ID", "lullaby.test"),
         ]);
         let cfg = resolve_webauthn_config(&base, 3005, &env);
-        assert_eq!(cfg.rp_id, "treatoapp.com");
+        assert_eq!(cfg.rp_id, "lullaby.test");
         assert_eq!(cfg.origins, base.origins);
     }
 
     #[test]
     fn webauthn_legacy_origin_keeps_configured_extras() {
         let base = WebauthnConfig {
-            rp_id: "treatoapp.com".into(),
-            origins: vec!["https://treatoapp.com".into()],
+            rp_id: "lullaby.test".into(),
+            origins: vec!["https://lullaby.test".into()],
             ..Default::default()
         };
-        let env = env_of(&[("BASE_URL", "https://auth.treatoapp.com")]);
+        let env = env_of(&[("BASE_URL", "https://auth.lullaby.test")]);
         let cfg = resolve_webauthn_config(&base, 3005, &env);
-        assert_eq!(cfg.rp_id, "treatoapp.com");
+        assert_eq!(cfg.rp_id, "lullaby.test");
         assert_eq!(
             cfg.origins,
             vec![
-                "https://auth.treatoapp.com".to_string(),
-                "https://treatoapp.com".to_string()
+                "https://auth.lullaby.test".to_string(),
+                "https://lullaby.test".to_string()
             ]
         );
     }
@@ -1022,5 +1019,5 @@ mod tests {
     }
 
     use super::{resolve_webauthn_config, url_host};
-    use treato_common::config::WebauthnConfig;
+    use lullaby_common::config::WebauthnConfig;
 }

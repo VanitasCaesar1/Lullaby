@@ -1,6 +1,6 @@
 ---
 name: rust-rules
-description: The Rust coding rules for treato-auth (no panics in request paths, typed errors, async only, atomic DB consumes, no hand-rolled crypto, no PII in logs). Load before writing or reviewing Rust here.
+description: The Rust coding rules for lullaby (no panics in request paths, typed errors, async only, atomic DB consumes, no hand-rolled crypto, no PII in logs). Load before writing or reviewing Rust here.
 ---
 
 # Rust rules

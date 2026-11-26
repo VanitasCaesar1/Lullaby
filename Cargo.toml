@@ -15,9 +15,9 @@ license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
 # Internal
-treato-common = { path = "crates/common" }
-treato-auth-core = { path = "crates/auth" }
-treato-storage = { path = "crates/storage" }
+lullaby-common = { path = "crates/common" }
+lullaby-core = { path = "crates/auth" }
+lullaby-storage = { path = "crates/storage" }
 
 # Async
 tokio = { version = "1.0", features = ["full"] }

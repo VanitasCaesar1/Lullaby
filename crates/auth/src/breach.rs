@@ -15,8 +15,8 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use lullaby_common::BreachCheckMode;
 use sha1::{Digest, Sha1};
-use treato_common::BreachCheckMode;
 
 /// Production endpoint of the HIBP range API.
 pub const HIBP_BASE_URL: &str = "https://api.pwnedpasswords.com";
@@ -214,7 +214,7 @@ impl std::fmt::Debug for BreachChecker {
 fn build_client(timeout: Duration) -> reqwest::Client {
     reqwest::Client::builder()
         .timeout(timeout)
-        .user_agent("treato-auth")
+        .user_agent("lullaby")
         .build()
         .unwrap_or_else(|_| reqwest::Client::new())
 }

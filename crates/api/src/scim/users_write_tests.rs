@@ -4,8 +4,8 @@
 
 use axum::body::Body;
 use axum::http::{header, Method, Request, StatusCode};
+use lullaby_common::{User, UserStatus};
 use serde_json::{json, Value};
-use treato_common::{User, UserStatus};
 use uuid::Uuid;
 
 use super::middleware_tests::{assert_scim_error, fx, get, ip, Fx};
@@ -85,7 +85,7 @@ impl Fx {
             .unwrap()
     }
 
-    pub(super) async fn row(&self, id: &str) -> treato_storage::scim::ScimUser {
+    pub(super) async fn row(&self, id: &str) -> lullaby_storage::scim::ScimUser {
         self.state
             .storage
             .scim()
@@ -499,7 +499,7 @@ async fn a_user_is_audited_without_its_name_or_address() {
         .state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             organization_id: Some(f.org.id),
             key_prefix: Some("Directory.User.Created".into()),
             limit: 10,
@@ -523,7 +523,7 @@ async fn created_rows(f: &Fx) -> Vec<String> {
     f.state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             organization_id: Some(f.org.id),
             key_prefix: Some("Directory.User.Created".into()),
             limit: 20,
@@ -623,14 +623,14 @@ pub(super) async fn sso_link(f: &Fx, org_id: Uuid, user_id: Uuid) {
         .sso_links()
         .insert_in(
             &mut tx,
-            &treato_storage::SsoLink {
+            &lullaby_storage::SsoLink {
                 organization_id: org_id,
                 idp_key: "oidc|https://idp.example.test|client-1".into(),
                 subject: format!("sub-{}", Uuid::new_v4().simple()),
                 name_id_format: None,
                 user_id,
                 linked_at: chrono::Utc::now(),
-                linked_via: treato_storage::LinkedVia::Proof,
+                linked_via: lullaby_storage::LinkedVia::Proof,
             },
         )
         .await
@@ -676,7 +676,7 @@ async fn a_person_sso_linked_here_before_the_directory_existed_is_linked_and_get
         .await
         .unwrap()
         .expect("the worker made the seat");
-    assert_eq!(seat.status, treato_common::MemberStatus::Active);
+    assert_eq!(seat.status, lullaby_common::MemberStatus::Active);
     f.done().await;
 }
 
@@ -740,7 +740,7 @@ async fn a_person_linked_in_another_organization_or_holding_the_address_unverifi
     let elsewhere = f.account(&f.email("elsewhere"), true).await;
     let other = {
         let tag = Uuid::new_v4().simple().to_string();
-        let org = treato_common::Organization::new(
+        let org = lullaby_common::Organization::new(
             format!("Other {tag}"),
             format!("other-{tag}"),
             Uuid::new_v4(),

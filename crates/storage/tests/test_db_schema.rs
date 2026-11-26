@@ -1,10 +1,10 @@
 //! DB-backed test of the test harness itself: `ensure_schema` is called by many tests at once
 //! on a schema that does not exist yet (a fresh work tree's first run), and every call must
-//! succeed. Skipped unless `TREATO_TEST_DATABASE_URL` points at a `treato_test_*` database.
+//! succeed. Skipped unless `LULLABY_TEST_DATABASE_URL` points at a `lullaby_test_*` database.
 
 mod support;
 
-use treato_storage::test_db::ensure_schema;
+use lullaby_storage::test_db::ensure_schema;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 8)]
 async fn concurrent_creates_of_a_new_schema_all_succeed() {

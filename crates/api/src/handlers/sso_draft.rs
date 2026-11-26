@@ -29,10 +29,12 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use treato_common::audit::{key as audit_key, AuditActor, AuditActorType, AuditEvent, AuditTarget};
-use treato_common::crypto::SSO_SECRET_KEYS;
-use treato_common::{MemberRole, MemberStatus, SsoConfig};
-use treato_storage::{DiscardOutcome, SaveOutcome, SsoDraft, SubmitOutcome};
+use lullaby_common::audit::{
+    key as audit_key, AuditActor, AuditActorType, AuditEvent, AuditTarget,
+};
+use lullaby_common::crypto::SSO_SECRET_KEYS;
+use lullaby_common::{MemberRole, MemberStatus, SsoConfig};
+use lullaby_storage::{DiscardOutcome, SaveOutcome, SsoDraft, SubmitOutcome};
 
 use crate::error::ApiError;
 use crate::AppState;
@@ -328,7 +330,7 @@ pub enum OwnerMail {
 /// the owners were mailed.
 pub async fn submit(
     state: &AppState,
-    org: &treato_common::Organization,
+    org: &lullaby_common::Organization,
     actor: Actor,
     expected: i64,
     owner_mail: OwnerMail,
@@ -611,7 +613,7 @@ pub fn change_class(old: Option<&SsoConfig>, new: &SsoConfig) -> ChangeClass {
 
 pub(super) fn config_body(
     state: &AppState,
-    org: &treato_common::Organization,
+    org: &lullaby_common::Organization,
     config: &SsoConfig,
 ) -> Value {
     match config {
@@ -624,7 +626,7 @@ pub(super) fn config_body(
 /// connection and whether a test sign-in of this version verified (`tested: {at}`, else null).
 pub(super) fn draft_body(
     state: &AppState,
-    org: &treato_common::Organization,
+    org: &lullaby_common::Organization,
     draft: &SsoDraft,
     tested: Option<Value>,
 ) -> Value {
@@ -734,7 +736,7 @@ pub async fn submit_draft(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use treato_common::{
+    use lullaby_common::{
         NameIdFormat, OidcClaimMapping, OidcConfig, SamlAttributeMapping, SamlConfig,
     };
 

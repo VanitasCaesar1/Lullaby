@@ -1,16 +1,16 @@
-# Treato ID — Compliance & Production Readiness Roadmap
+# Lullaby — Compliance & Production Readiness Roadmap
 
 **Date:** February 9, 2026
-**Scope:** Treato ID auth service (Rust) + Treato platform (Go backend, Next.js web, Expo mobile)
+**Scope:** Lullaby auth service (Rust) + Lullaby platform (Go backend, Next.js web, Expo mobile)
 **Goal:** Phase 1 compliance (GDPR, OWASP Top 10, security hardening) — zero cost, just engineering discipline
 
 ---
 
 ## Current State Summary
 
-### Treato ID (Rust Auth Service)
+### Lullaby (Rust Auth Service)
 
-Treato ID is in strong shape for an early-stage identity service. Here's what's already built:
+Lullaby is in strong shape for an early-stage identity service. Here's what's already built:
 
 | Area | Status | Notes |
 |------|--------|-------|
@@ -72,11 +72,11 @@ Treato ID is in strong shape for an early-stage identity service. Here's what's 
 
 These are security issues that should be fixed before anything else.
 
-### 0.1 — Fix Treato ID Docker Build
+### 0.1 — Fix Lullaby Docker Build
 
 The Docker build fails because `libclang` is missing for the `bindgen` crate (used by `zstd-sys` via RocksDB).
 
-**File:** `treato-id/deploy/Dockerfile`
+**File:** `lullaby/deploy/Dockerfile`
 
 ```dockerfile
 FROM rust:1.75-bookworm AS builder
@@ -107,9 +107,9 @@ All mutations (`resetPassword`, `create`, `update`, `remove`) need to verify the
 
 ---
 
-## Phase 1: Security Hardening — Treato ID
+## Phase 1: Security Hardening — Lullaby
 
-Treato ID already has most of the security infrastructure. These items close the remaining gaps.
+Lullaby already has most of the security infrastructure. These items close the remaining gaps.
 
 ### 1.1 — Input Sanitization Layer
 
@@ -129,7 +129,7 @@ pub fn sanitize_input(input: &str) -> String {
 
 ### 1.2 — CORS Configuration
 
-Treato ID currently doesn't have explicit CORS middleware visible in the routes. Add configurable CORS:
+Lullaby currently doesn't have explicit CORS middleware visible in the routes. Add configurable CORS:
 
 **Where:** `crates/api/src/main.rs` (tower-http CorsLayer is already a dependency)
 
@@ -202,7 +202,7 @@ Require acceptance during registration.
 
 ### 1.7 — Email Verification Enforcement
 
-Treato ID has email verification endpoints but doesn't enforce it. Add a config option:
+Lullaby has email verification endpoints but doesn't enforce it. Add a config option:
 
 ```toml
 [security]
@@ -481,7 +481,7 @@ For high-security deployments, pin the server's TLS certificate:
 
 ## Phase 5: Testing & CI/CD
 
-### 5.1 — Treato ID
+### 5.1 — Lullaby
 
 - [ ] Add security-focused tests: brute force lockout, rate limit enforcement, token expiry
 - [ ] Add GDPR tests: data export completeness, account deletion cascades
@@ -535,14 +535,14 @@ Cover:
 
 ### 6.3 — Security Documentation
 
-For Treato ID specifically (since it's an auth service others will use):
+For Lullaby specifically (since it's an auth service others will use):
 - Security whitepaper: algorithms used, key management, token lifecycle
 - Incident response plan: what happens if there's a breach
 - Responsible disclosure policy: how security researchers can report issues
 
 ### 6.4 — API Documentation
 
-- Treato ID: mdBook docs already exist, keep them updated
+- Lullaby: mdBook docs already exist, keep them updated
 - Cotecna: Add Swagger/OpenAPI via swaggo (already planned)
 
 ---
@@ -569,7 +569,7 @@ These items aren't needed now but will be required for SOC 2 Type I:
 
 ### 7.4 — Backup & Recovery
 - [ ] Automated database backups (Railway provides this)
-- [ ] RocksDB backup strategy for Treato ID
+- [ ] RocksDB backup strategy for Lullaby
 - [ ] Documented recovery procedures
 - [ ] Test restore from backup quarterly
 
@@ -590,4 +590,4 @@ These items aren't needed now but will be required for SOC 2 Type I:
 | P3 (This Month) | Token expiry (mobile), session timeout, testing, CI/CD, documentation | 2 weeks | $0 |
 | P4 (When Revenue) | SOC 2 prep, monitoring, RBAC, backup procedures | Ongoing | $10K+ for audit |
 
-Everything through P3 is free — just engineering time. Treato ID is already ahead of most startups at this stage. The Treato platform needs the most work on the Go backend and mobile app security.
+Everything through P3 is free — just engineering time. Lullaby is already ahead of most startups at this stage. The Lullaby platform needs the most work on the Go backend and mobile app security.

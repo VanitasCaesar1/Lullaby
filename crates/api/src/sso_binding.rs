@@ -4,7 +4,7 @@
 //! IdP proved. [`SessionBinding`] is how a request, a minter or a claim builder knows which
 //! session it is working for and whether that session is bound.
 
-use treato_common::{MemberRole, Organization, OrganizationRole, Session};
+use lullaby_common::{MemberRole, Organization, OrganizationRole, Session};
 use uuid::Uuid;
 
 use crate::error::ApiError;

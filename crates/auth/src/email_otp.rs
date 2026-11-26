@@ -9,10 +9,10 @@
 //! answers as if it did not exist and is not counted, as the SMS service does.
 
 use crate::EmailService;
+use lullaby_common::EmailTemplate;
+use lullaby_storage::CacheStore;
 use std::sync::Arc;
 use tracing::{error, info, warn};
-use treato_common::EmailTemplate;
-use treato_storage::CacheStore;
 use uuid::Uuid;
 
 /// Redis key prefix for pending email OTPs
@@ -386,7 +386,7 @@ impl EmailOtpService {
     ) -> Result<Option<PendingEmailOtp>, String> {
         let email_key = pointer_key(purpose, email);
         let cache = self.usable_cache().await?;
-        let read = |e: treato_common::Error| {
+        let read = |e: lullaby_common::Error| {
             error!("OTP cache read failed: {e}");
             OTP_STORAGE_UNAVAILABLE.to_string()
         };
@@ -440,7 +440,7 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use treato_common::{CacheConfig, EmailConfig};
+    use lullaby_common::{CacheConfig, EmailConfig};
 
     /// An *enabled* email service (non-empty key) pointed at a closed local
     /// port, so a regression that sends before storing fails with the email
@@ -573,22 +573,22 @@ mod tests {
     }
 
     /// Real cache for the tests below. They are skipped (return early) unless
-    /// `TREATO_TEST_REDIS_URL` names a local Redis/Dragonfly, e.g.
+    /// `LULLABY_TEST_REDIS_URL` names a local Redis/Dragonfly, e.g.
     /// `redis://127.0.0.1:6390`. `CacheStore::connect` prefers
     /// `DRAGONFLY_URL`/`REDIS_URL`, so refuse to run if those point elsewhere.
     async fn test_redis() -> Option<Arc<CacheStore>> {
-        let url = std::env::var("TREATO_TEST_REDIS_URL")
+        let url = std::env::var("LULLABY_TEST_REDIS_URL")
             .ok()
             .filter(|u| !u.is_empty())?;
         assert!(
             url.contains("127.0.0.1") || url.contains("localhost"),
-            "TREATO_TEST_REDIS_URL must be a local Redis; refusing '{url}'"
+            "LULLABY_TEST_REDIS_URL must be a local Redis; refusing '{url}'"
         );
         for var in ["DRAGONFLY_URL", "REDIS_URL"] {
             if let Ok(other) = std::env::var(var) {
                 assert!(
                     other.is_empty() || other == url,
-                    "{var} is set and would override TREATO_TEST_REDIS_URL; unset it"
+                    "{var} is set and would override LULLABY_TEST_REDIS_URL; unset it"
                 );
             }
         }
@@ -638,7 +638,7 @@ mod tests {
     #[tokio::test]
     async fn a_code_stored_before_hashing_still_verifies_once() {
         let Some(cache) = test_redis().await else {
-            return; // skipped: TREATO_TEST_REDIS_URL unset
+            return; // skipped: LULLABY_TEST_REDIS_URL unset
         };
         let svc = EmailOtpService::new(enabled_email_service(), 600).with_cache(cache.clone());
         let email = format!("legacy-{}@example.invalid", Uuid::new_v4());
@@ -671,7 +671,7 @@ mod tests {
     #[tokio::test]
     async fn redis_five_wrong_guesses_then_the_code_is_burned() {
         let Some(cache) = test_redis().await else {
-            return; // skipped: TREATO_TEST_REDIS_URL unset
+            return; // skipped: LULLABY_TEST_REDIS_URL unset
         };
         let svc = EmailOtpService::new(enabled_email_service(), 600).with_cache(cache.clone());
         let email = format!("burn-{}@example.invalid", Uuid::new_v4());
@@ -701,7 +701,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn redis_concurrent_wrong_guesses_cannot_exceed_the_limit() {
         let Some(cache) = test_redis().await else {
-            return; // skipped: TREATO_TEST_REDIS_URL unset
+            return; // skipped: LULLABY_TEST_REDIS_URL unset
         };
         let svc =
             Arc::new(EmailOtpService::new(enabled_email_service(), 600).with_cache(cache.clone()));
@@ -758,7 +758,7 @@ mod tests {
     /// Only the sign-in mail is the "login code" mail; the SSO link code has its own.
     #[test]
     fn the_sso_link_code_has_its_own_mail() {
-        let brand = treato_common::EmailBrand {
+        let brand = lullaby_common::EmailBrand {
             product_name: "Lullaby",
             base_url: "https://id.example.test",
         };
@@ -776,11 +776,11 @@ mod tests {
 
     /// A code verifies only for its purpose. A code of another purpose answers as if it did not
     /// exist, is not counted against the guess limit, and is not consumed: the right purpose
-    /// still verifies it afterwards. Skipped unless `TREATO_TEST_REDIS_URL` names a local Redis.
+    /// still verifies it afterwards. Skipped unless `LULLABY_TEST_REDIS_URL` names a local Redis.
     #[tokio::test]
     async fn redis_a_code_verifies_only_for_its_purpose() {
         let Some(cache) = test_redis().await else {
-            return; // skipped: TREATO_TEST_REDIS_URL unset
+            return; // skipped: LULLABY_TEST_REDIS_URL unset
         };
         let svc = EmailOtpService::new(enabled_email_service(), 600).with_cache(cache.clone());
         let email = format!("purpose-{}@example.invalid", Uuid::new_v4());
@@ -817,7 +817,7 @@ mod tests {
     #[tokio::test]
     async fn redis_a_code_with_no_purpose_verifies_for_none() {
         let Some(cache) = test_redis().await else {
-            return; // skipped: TREATO_TEST_REDIS_URL unset
+            return; // skipped: LULLABY_TEST_REDIS_URL unset
         };
         let svc = EmailOtpService::new(enabled_email_service(), 600).with_cache(cache.clone());
         let email = format!("nopurpose-{}@example.invalid", Uuid::new_v4());
@@ -848,7 +848,7 @@ mod tests {
     #[tokio::test]
     async fn redis_find_pending_is_per_purpose() {
         let Some(cache) = test_redis().await else {
-            return; // skipped: TREATO_TEST_REDIS_URL unset
+            return; // skipped: LULLABY_TEST_REDIS_URL unset
         };
         let svc = EmailOtpService::new(enabled_email_service(), 600).with_cache(cache.clone());
         let email = format!("find-{}@example.invalid", Uuid::new_v4());

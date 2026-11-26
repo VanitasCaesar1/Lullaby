@@ -6,8 +6,8 @@ use crate::email::EmailConfig;
 use crate::password_policy::PasswordPolicy;
 use crate::sms::SmsConfig;
 
-// Re-export LdapConfig from treato-auth-core so Config can embed it without a circular dep.
-// We define a mirror here to avoid pulling treato-auth-core into treato-common.
+// Re-export LdapConfig from lullaby-core so Config can embed it without a circular dep.
+// We define a mirror here to avoid pulling lullaby-core into lullaby-common.
 pub use self::ldap_config::{LdapConfig as LdapConfigEmbed, LdapPoolConfig, LdapTlsConfig};
 
 mod ldap_config {
@@ -167,13 +167,16 @@ pub struct Config {
     /// mirrored). See [`crate::openfga`].
     #[serde(default)]
     pub openfga: Option<crate::openfga::OpenFgaConfig>,
+    /// Organization domain verification (`[domain_verification]`).
+    #[serde(default)]
+    pub domain_verification: DomainVerificationConfig,
     /// Which deployment this process is (`DEPLOYMENT_NAME`, `PEER_CONSOLE_URL`). Environment
     /// only; `config.toml` cannot set it.
     #[serde(skip)]
     pub deployment: DeploymentConfig,
 }
 
-/// The two Treato ID deployments. Each has its own database; nothing is shared between them.
+/// The two deployments an operator runs (development and production). Each has its own database; nothing is shared between them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeploymentName {
     Development,
@@ -250,7 +253,7 @@ impl DeploymentConfig {
         self.name.unwrap_or(DeploymentName::Development)
     }
 
-    /// The marker API keys carry (`tsk_<marker>_...`): `live` on production, `dev` anywhere
+    /// The marker API keys carry (`lsk_<marker>_...`): `live` on production, `dev` anywhere
     /// else, including an unset name.
     pub fn key_marker(&self) -> &'static str {
         match self.name {
@@ -421,6 +424,36 @@ pub const DEFAULT_WEBAUTHN_RP_ID: &str = "localhost";
 /// Default WebAuthn origin (local development).
 pub const DEFAULT_WEBAUTHN_ORIGIN: &str = "http://localhost:3005";
 
+/// Organization domain verification (`[domain_verification]`).
+///
+/// The TXT record and the well-known file need no setting. The CNAME method points
+/// `_lullaby-verification.{domain}` at `{token}.{cname_zone}`, a zone the operator runs; with no
+/// zone set the server refuses that method.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct DomainVerificationConfig {
+    /// Zone of the CNAME targets, e.g. `verify.example.com` (env
+    /// `DOMAIN_VERIFICATION_CNAME_ZONE`). Unset: the CNAME method is unavailable.
+    #[serde(default)]
+    pub cname_zone: Option<String>,
+}
+
+impl DomainVerificationConfig {
+    /// `DOMAIN_VERIFICATION_CNAME_ZONE` overrides the file.
+    pub fn apply_env(&mut self, env: &dyn Fn(&str) -> Option<String>) {
+        if let Some(zone) = env("DOMAIN_VERIFICATION_CNAME_ZONE") {
+            self.cname_zone = Some(zone);
+        }
+    }
+
+    /// The zone, lower-cased and without surrounding dots; `None` when unset or blank.
+    pub fn zone(&self) -> Option<String> {
+        self.cname_zone
+            .as_deref()
+            .map(|z| z.trim().trim_matches('.').to_ascii_lowercase())
+            .filter(|z| !z.is_empty())
+    }
+}
+
 /// WebAuthn / passkey relying-party settings.
 ///
 /// One RP ID serves web and native clients. Browsers and iOS send an
@@ -429,7 +462,7 @@ pub const DEFAULT_WEBAUTHN_ORIGIN: &str = "http://localhost:3005";
 /// service from `android_apk_key_hashes`.
 #[derive(Debug, Clone, Deserialize)]
 pub struct WebauthnConfig {
-    /// Relying-party ID: the registrable domain shared by every client (e.g. `treatoapp.com`).
+    /// Relying-party ID: the registrable domain shared by every client (e.g. `example.com`).
     #[serde(default = "default_webauthn_rp_id")]
     pub rp_id: String,
     /// Relying-party display name shown by authenticators. Unset: `[branding] product_name`.
@@ -577,7 +610,7 @@ pub struct SecurityConfig {
     #[serde(default)]
     pub test_account_register: bool,
     /// Destructive console actions (delete a user or client, suspend, rotate a secret, end an
-    /// impersonation) need a step-up proof in `X-Treato-Step-Up`. Env
+    /// impersonation) need a step-up proof in `X-Lullaby-Step-Up`. Env
     /// `CONSOLE_STEP_UP_REQUIRED=false` turns it off.
     #[serde(default = "default_true")]
     pub console_step_up_required: bool,
@@ -586,7 +619,7 @@ pub struct SecurityConfig {
     /// OIDC callback answer `sso_unavailable`. Env `ENTERPRISE_SSO_ENABLED`; the default is
     /// **false** (production), so DEV and local development set it to `true`. The founder turns
     /// it on in production only after backendgo authorizes org actions from the token's
-    /// tenants, refuses a token whose `treato.sso_org` names another org, and refuses an
+    /// tenants, refuses a token whose `lullaby.sso_org` names another org, and refuses an
     /// org-scoped step-up proof whose `sso_org_id` is another org.
     #[serde(default)]
     pub enterprise_sso_enabled: bool,
@@ -749,6 +782,9 @@ impl Config {
         config.database.apply_env(&|k| std::env::var(k).ok())?;
         config.webauthn.apply_env(&|k| std::env::var(k).ok());
         config.social.apply_env(&|k| std::env::var(k).ok());
+        config
+            .domain_verification
+            .apply_env(&|k| std::env::var(k).ok());
         // LDAP bind password from env
         if let Ok(pw) = std::env::var("LDAP_BIND_PASSWORD") {
             if let Some(ref mut ldap) = config.ldap {
@@ -798,7 +834,7 @@ impl Config {
         problems
     }
 
-    /// True when `TREATO_ALLOW_INSECURE` is set to `1` or `true`. Local Docker runs
+    /// True when `LULLABY_ALLOW_INSECURE` is set to `1` or `true`. Local Docker runs
     /// use it to downgrade production-readiness errors to warnings.
     pub fn allow_insecure_from_env() -> bool {
         allow_insecure(&|k| std::env::var(k).ok())
@@ -809,7 +845,7 @@ impl Config {
     /// Returns `Err` with one line per problem when `host` is `0.0.0.0` and the
     /// CORS list is empty or contains `*`, the cache is enabled without a URL
     /// (config or `DRAGONFLY_URL`/`REDIS_URL`), or the JWT issuer is still
-    /// `http://localhost...`. `TREATO_ALLOW_INSECURE=1` downgrades the error to
+    /// `http://localhost...`. `LULLABY_ALLOW_INSECURE=1` downgrades the error to
     /// `Ok`; callers should log [`Config::production_problems`] as warnings then.
     pub fn validate_for_production(&self, host: &str) -> Result<(), String> {
         self.validate_with_env(host, &|k| std::env::var(k).ok())
@@ -831,7 +867,7 @@ impl Config {
         }
         Err(format!(
             "refusing to start on {host} with an insecure configuration: {}. \
-             Fix the settings, or set TREATO_ALLOW_INSECURE=1 for a local run only.",
+             Fix the settings, or set LULLABY_ALLOW_INSECURE=1 for a local run only.",
             problems.join("; ")
         ))
     }
@@ -902,15 +938,15 @@ impl Config {
         {
             problems.push(
                 "DEPLOYMENT_NAME is not set to `development` or `production` (set it in the app's \
-                 environment: `production` on auth.treatoapp.com, `development` on \
-                 devauth.treatoapp.com)"
+                 environment: `production` on auth.example.com, `development` on \
+                 devauth.example.com)"
                     .to_string(),
             );
         }
         if !env("PEER_CONSOLE_URL").is_some_and(|v| is_https_url(v.trim())) {
             problems.push(
                 "PEER_CONSOLE_URL is not set to an https URL (the other deployment's console, \
-                 e.g. https://devauth.treatoapp.com on production)"
+                 e.g. https://devauth.example.com on production)"
                     .to_string(),
             );
         }
@@ -942,7 +978,7 @@ impl Config {
 }
 
 fn allow_insecure(env: &dyn Fn(&str) -> Option<String>) -> bool {
-    env("TREATO_ALLOW_INSECURE").is_some_and(|v| matches!(v.trim(), "1" | "true"))
+    env("LULLABY_ALLOW_INSECURE").is_some_and(|v| matches!(v.trim(), "1" | "true"))
 }
 
 /// PostgreSQL pool settings. Each field can be overridden by `DATABASE_<FIELD>`
@@ -1051,7 +1087,7 @@ impl DatabaseConfig {
     }
 }
 
-/// CORS configuration — controls which origins can call Treato ID APIs
+/// CORS configuration — controls which origins can call Lullaby APIs
 #[derive(Debug, Clone, Deserialize)]
 pub struct CorsConfig {
     /// Allowed origins. Empty = allow all. Use ["*"] for wildcard.
@@ -1343,7 +1379,7 @@ lockout_duration_secs = 900
         c.social.google.web_client_id = None;
         assert_eq!(c.validate_with_env("127.0.0.1", &no_env), Ok(()));
         // The insecure override downgrades it like the other checks.
-        let allow = env_of(&[("TREATO_ALLOW_INSECURE", "1")]);
+        let allow = env_of(&[("LULLABY_ALLOW_INSECURE", "1")]);
         assert_eq!(c.validate_with_env("0.0.0.0", &allow), Ok(()));
         assert!(c
             .problems_with_env("0.0.0.0", &no_env)
@@ -1469,9 +1505,9 @@ lockout_duration_secs = 900
         assert!(err.contains("SECRETS_MASTER_KEYS is not set"), "{err}");
         let blank = env_of(&[("SECRETS_MASTER_KEYS", "  ")]);
         assert!(c.validate_with_env("0.0.0.0", &blank).is_err());
-        // A loopback run is not checked, and TREATO_ALLOW_INSECURE downgrades it.
+        // A loopback run is not checked, and LULLABY_ALLOW_INSECURE downgrades it.
         assert_eq!(c.validate_with_env("127.0.0.1", &none), Ok(()));
-        let allowed = |k: &str| (k == "TREATO_ALLOW_INSECURE").then(|| "1".to_string());
+        let allowed = |k: &str| (k == "LULLABY_ALLOW_INSECURE").then(|| "1".to_string());
         assert_eq!(c.validate_with_env("0.0.0.0", &allowed), Ok(()));
         // Four are missing in `allowed`: SECRETS_MASTER_KEYS, PROTECTION_KEY, DEPLOYMENT_NAME and
         // PEER_CONSOLE_URL.
@@ -1600,10 +1636,10 @@ lockout_duration_secs = 900
             ]);
             assert_eq!(c.validate_with_env("0.0.0.0", &env), Ok(()), "{name}");
         }
-        // A loopback run is not checked, and TREATO_ALLOW_INSECURE downgrades the refusal.
+        // A loopback run is not checked, and LULLABY_ALLOW_INSECURE downgrades the refusal.
         assert_eq!(c.validate_with_env("127.0.0.1", &neither), Ok(()));
         let allow = |k: &str| {
-            (k == "TREATO_ALLOW_INSECURE")
+            (k == "LULLABY_ALLOW_INSECURE")
                 .then(|| "1".to_string())
                 .or_else(|| neither(k))
         };
@@ -1691,7 +1727,7 @@ lockout_duration_secs = 900
     fn allow_insecure_downgrades_error() {
         let mut c = prod_config();
         c.cors.allowed_origins.clear();
-        let env = env_of(&[("TREATO_ALLOW_INSECURE", "1")]);
+        let env = env_of(&[("LULLABY_ALLOW_INSECURE", "1")]);
         assert_eq!(c.validate_with_env("0.0.0.0", &env), Ok(()));
         assert_eq!(c.problems_with_env("0.0.0.0", &env).len(), 1);
         assert!(allow_insecure(&env));
@@ -1702,7 +1738,7 @@ lockout_duration_secs = 900
         let mut c = prod_config();
         c.cors.allowed_origins.clear();
         for v in ["0", "", "yes", "false"] {
-            let env = env_of(&[("TREATO_ALLOW_INSECURE", v)]);
+            let env = env_of(&[("LULLABY_ALLOW_INSECURE", v)]);
             assert!(c.validate_with_env("0.0.0.0", &env).is_err(), "{v:?}");
         }
     }
@@ -1785,15 +1821,12 @@ lockout_duration_secs = 900
     #[test]
     fn webauthn_section_parses() {
         let toml_src = format!(
-            "{BASE}\n[webauthn]\nrp_id = \"treatoapp.com\"\norigins = [\"https://treatoapp.com\"]\n\
+            "{BASE}\n[webauthn]\nrp_id = \"lullaby.test\"\norigins = [\"https://lullaby.test\"]\n\
              android_apk_key_hashes = [\"AA:BB\"]\nallow_subdomains = false\n"
         );
         let c: Config = toml::from_str(&toml_src).expect("config parses");
-        assert_eq!(c.webauthn.rp_id, "treatoapp.com");
-        assert_eq!(
-            c.webauthn.origins,
-            vec!["https://treatoapp.com".to_string()]
-        );
+        assert_eq!(c.webauthn.rp_id, "lullaby.test");
+        assert_eq!(c.webauthn.origins, vec!["https://lullaby.test".to_string()]);
         assert_eq!(c.webauthn.android_apk_key_hashes, vec!["AA:BB".to_string()]);
         assert!(!c.webauthn.allow_subdomains);
         assert!(c.webauthn.require_user_verification);
@@ -1803,22 +1836,22 @@ lockout_duration_secs = 900
     fn webauthn_env_overrides() {
         let mut w = WebauthnConfig::default();
         w.apply_env(&env_of(&[
-            ("WEBAUTHN_RP_ID", "treatoapp.com"),
-            ("WEBAUTHN_RP_NAME", "Treato"),
+            ("WEBAUTHN_RP_ID", "lullaby.test"),
+            ("WEBAUTHN_RP_NAME", "Lullaby"),
             (
                 "WEBAUTHN_RP_ORIGINS",
-                "https://treatoapp.com, https://auth.treatoapp.com,",
+                "https://lullaby.test, https://auth.lullaby.test,",
             ),
             ("WEBAUTHN_ANDROID_APK_KEY_HASHES", "AA:BB,CC:DD"),
             ("WEBAUTHN_ALLOW_SUBDOMAINS", "false"),
         ]));
-        assert_eq!(w.rp_id, "treatoapp.com");
-        assert_eq!(w.rp_name.as_deref(), Some("Treato"));
+        assert_eq!(w.rp_id, "lullaby.test");
+        assert_eq!(w.rp_name.as_deref(), Some("Lullaby"));
         assert_eq!(
             w.origins,
             vec![
-                "https://treatoapp.com".to_string(),
-                "https://auth.treatoapp.com".to_string()
+                "https://lullaby.test".to_string(),
+                "https://auth.lullaby.test".to_string()
             ]
         );
         assert_eq!(w.android_apk_key_hashes.len(), 2);

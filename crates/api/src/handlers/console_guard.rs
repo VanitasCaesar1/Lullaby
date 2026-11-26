@@ -18,7 +18,7 @@
 //! # Step-up before a destructive console action
 //! The console's confirm dialog gets a proof from `POST /account/step-up` (a TOTP code, a
 //! passkey, or a code sent to the verified phone or email) for one of [`ConsolePurpose`], and
-//! sends it as `X-Treato-Step-Up`. The server spends it once, bound to the admin, the session of
+//! sends it as `X-Lullaby-Step-Up`. The server spends it once, bound to the admin, the session of
 //! the token and the purpose. Two ways to require it on a route:
 //!
 //! 1. A layer, for a route whose every call is destructive (`routes.rs`):
@@ -44,14 +44,14 @@ use axum::{
     middleware::Next,
     response::{IntoResponse, Response},
 };
-use treato_auth_core::{Claims, JwtService};
-use treato_common::{ConsoleRole, User};
+use lullaby_common::{ConsoleRole, User};
+use lullaby_core::{Claims, JwtService};
 use uuid::Uuid;
 
 use crate::{error::ApiError, AppState};
 
 /// The header that carries the proof.
-pub const STEP_UP_HEADER: &str = "x-treato-step-up";
+pub const STEP_UP_HEADER: &str = "x-lullaby-step-up";
 /// Body text of the `403` for an administrator with no second factor.
 pub const ADMIN_MFA_REQUIRED: &str = "admin_mfa_required";
 /// Body text of the `403` for a missing or unusable proof.
@@ -70,7 +70,7 @@ pub fn has_second_factor(user: &User) -> bool {
 }
 
 /// Whether a session's recorded sign-in (`amr`, stored on the browser session at the exchange)
-/// verified two factor classes (`treato_common::amr::is_multi_factor`; the `mfa` marker counts
+/// verified two factor classes (`lullaby_common::amr::is_multi_factor`; the `mfa` marker counts
 /// for nothing). A passkey sign-in the authenticator user-verified (`passkey` + `uv`) is two
 /// classes and passes (founder, 6 Nov 2026). One factor (a code, a link, SSO, a passkey without
 /// `uv`) and an empty `amr` (a trusted device, a session from before the cookie) are `false`.
@@ -402,7 +402,7 @@ pub fn admin_mfa_sign_in_required_response() -> Response {
 }
 
 /// The destructive console actions that need a proof. Each is one step-up purpose
-/// (`treato_common::step_up::valid_step_up_purpose` lists the same strings).
+/// (`lullaby_common::step_up::valid_step_up_purpose` lists the same strings).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConsolePurpose {
     UserDelete,
@@ -620,7 +620,7 @@ pub async fn peek_purpose(
         .ok_or_else(step_up_required)
 }
 
-/// Spend the proof in `headers` for `purpose` (any step-up purpose Treato ID spends itself),
+/// Spend the proof in `headers` for `purpose` (any step-up purpose Lullaby spends itself),
 /// bound to `user_id` and the session of `claims`. A no-op when the guard is off
 /// (`console_step_up_required = false`, the one step-up switch).
 pub async fn spend_purpose(
@@ -703,8 +703,8 @@ pub struct TransactionProof {
 }
 
 impl TransactionProof {
-    pub fn as_spend(&self) -> treato_storage::org_custom_roles::ProofSpend<'_> {
-        treato_storage::org_custom_roles::ProofSpend {
+    pub fn as_spend(&self) -> lullaby_storage::org_custom_roles::ProofSpend<'_> {
+        lullaby_storage::org_custom_roles::ProofSpend {
             required: self.required,
             token_hash: self.token_hash.as_deref(),
             user_id: self.user_id,
@@ -806,7 +806,7 @@ pub(crate) use step_up_layer;
 
 #[cfg(test)]
 mod tests {
-    //! Unit tests, and DB-backed ones that return at once without `TREATO_TEST_DATABASE_URL`.
+    //! Unit tests, and DB-backed ones that return at once without `LULLABY_TEST_DATABASE_URL`.
     //! The two guards are off in the default test config; each test switches on what it tests.
 
     use axum::{
@@ -815,10 +815,10 @@ mod tests {
         Router,
     };
     use chrono::{Duration, Utc};
+    use lullaby_common::step_up::valid_step_up_purpose;
+    use lullaby_common::{UserRole, UserStatus};
+    use lullaby_core::TotpService;
     use serde_json::{json, Value};
-    use treato_auth_core::TotpService;
-    use treato_common::step_up::valid_step_up_purpose;
-    use treato_common::{UserRole, UserStatus};
 
     use super::*;
     use crate::middleware::suspension_tests::{call, make_user, mfa_session_token, session_token};
@@ -849,12 +849,11 @@ mod tests {
         );
         assert!(ConsolePurpose::ALL.contains(&ConsolePurpose::OrgRoleChange));
         assert!(valid_step_up_purpose("console_org_role_change"));
-        assert!(
-            !treato_common::step_up::ANCHORED_STEP_UP_PURPOSES.contains(&"console_org_role_change")
-        );
+        assert!(!lullaby_common::step_up::ANCHORED_STEP_UP_PURPOSES
+            .contains(&"console_org_role_change"));
     }
 
-    /// `call` with an `X-Treato-Step-Up` header.
+    /// `call` with an `X-Lullaby-Step-Up` header.
     async fn call_with_proof(
         app: &Router,
         method: Method,
@@ -978,7 +977,7 @@ mod tests {
             .passkeys()
             .insert(
                 other.id,
-                &treato_storage::NewPasskey {
+                &lullaby_storage::NewPasskey {
                     id: Uuid::new_v4(),
                     credential_id: Uuid::new_v4().as_bytes().to_vec(),
                     name: "Key".into(),
@@ -1588,7 +1587,7 @@ mod tests {
             )
             .await
             .unwrap();
-        let code = TotpService::generate_current(&secret, &admin.email, "Treato ID").unwrap();
+        let code = TotpService::generate_current(&secret, &admin.email, "Lullaby").unwrap();
         let wrong = if code == "000000" { "000001" } else { "000000" };
         let res = call(
             &app,

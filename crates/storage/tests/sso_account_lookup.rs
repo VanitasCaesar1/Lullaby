@@ -1,8 +1,8 @@
 //! DB-backed tests for the account lookup and the `_in` store variants the SSO sign-in commit
 //! uses (enterprise SSO design §A.3, §A.4; commit A3).
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` points at a database
-//! whose name starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
+//! whose name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 //! Every row uses a fresh `@example.invalid` address and is deleted at the end.
 
 mod support;
@@ -10,11 +10,11 @@ mod support;
 use std::sync::Arc;
 
 use chrono::{Duration, Utc};
-use treato_common::{
+use lullaby_common::{
     AuthorizationCode, Credential, CredentialType, MemberRole, Organization, OrganizationMember,
     SecretBox, Session, User, UserStatus,
 };
-use treato_storage::{AccountMatch, Storage};
+use lullaby_storage::{AccountMatch, Storage};
 use uuid::Uuid;
 
 const T1: &str = "t1:dGVzdC1vbmx5LW1hc3Rlci1rZXktMDEyMzQ1Njc4OTA=";
@@ -22,7 +22,7 @@ const T1: &str = "t1:dGVzdC1vbmx5LW1hc3Rlci1rZXktMDEyMzQ1Njc4OTA=";
 async fn storage() -> Option<Storage> {
     let url = support::test_url()?;
     Some(
-        Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+        Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
             .await
             .unwrap()
             .with_secret_box(Arc::new(SecretBox::parse(T1).unwrap())),
@@ -181,7 +181,7 @@ async fn the_in_variants_commit_or_roll_back_with_the_callers_transaction() {
         let now = Utc::now();
         let code = AuthorizationCode {
             code: format!("in-{}", Uuid::new_v4()),
-            client_id: "treato-test-in".into(),
+            client_id: "lullaby-test-in".into(),
             user_id: person.id,
             redirect_uri: "https://app.example.invalid/cb".into(),
             scopes: vec!["openid".into()],

@@ -7,11 +7,11 @@ use std::sync::{Arc, Mutex};
 
 use axum::http::{Method, StatusCode};
 use chrono::{DateTime, Utc};
+use lullaby_common::audit::AuditEvent;
+use lullaby_common::webhook::HookEvent;
+use lullaby_common::{MemberRole, OrganizationMember, UserStatus};
+use lullaby_storage::webhooks::HookDispatcher;
 use serde_json::{json, Value};
-use treato_common::audit::AuditEvent;
-use treato_common::webhook::HookEvent;
-use treato_common::{MemberRole, OrganizationMember, UserStatus};
-use treato_storage::webhooks::HookDispatcher;
 use uuid::Uuid;
 
 use super::middleware_tests::{fx, Fx};
@@ -134,7 +134,7 @@ async fn events(f: &Fx, key: &str) -> usize {
     f.state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             organization_id: Some(f.org.id),
             key_prefix: Some(key.to_string()),
             limit: 50,
@@ -259,7 +259,7 @@ async fn each_miss_of_the_account_rule_keeps_the_account_active_and_the_seat_sus
     f.set_state("authoritative").await;
     let other_org = {
         let tag = Uuid::new_v4().simple().to_string();
-        let o = treato_common::Organization::new(
+        let o = lullaby_common::Organization::new(
             format!("O {tag}"),
             format!("o-{tag}"),
             Uuid::new_v4(),
@@ -400,7 +400,7 @@ async fn a_member_whose_only_power_is_an_administrative_custom_role_is_deactivat
         .state
         .storage
         .custom_roles()
-        .create(&treato_storage::org_custom_roles::NewCustomRole {
+        .create(&lullaby_storage::org_custom_roles::NewCustomRole {
             organization_id: f.org.id,
             slug: "ops",
             display_name: "Ops",

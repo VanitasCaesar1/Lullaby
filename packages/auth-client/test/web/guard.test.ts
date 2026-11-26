@@ -37,9 +37,9 @@ describe('same-origin guard', () => {
   test('compares with the public host a proxy forwards, not the server\'s own address', () => {
     const request = new Request('http://10.0.0.5:3000/x', {
       method: 'POST',
-      headers: { origin: 'https://app.treatoapp.com', 'x-forwarded-host': 'app.treatoapp.com' },
+      headers: { origin: 'https://app.lullaby.test', 'x-forwarded-host': 'app.lullaby.test' },
     });
-    expect(publicHost(request)).toBe('app.treatoapp.com');
+    expect(publicHost(request)).toBe('app.lullaby.test');
     expect(isSameOrigin(request)).toBe(true);
   });
 

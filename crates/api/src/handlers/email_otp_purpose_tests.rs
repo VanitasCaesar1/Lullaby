@@ -2,12 +2,12 @@
 //! what it was sent for, and each of the four handlers that send one says what that is.
 //!
 //! DB-backed, with a local Redis for the codes and a stand-in for the mail provider: every test
-//! returns at once without `TREATO_TEST_DATABASE_URL` or without a `redis-server`.
+//! returns at once without `LULLABY_TEST_DATABASE_URL` or without a `redis-server`.
 
 use axum::http::{Method, StatusCode};
+use lullaby_common::{User, UserRole, UserStatus};
+use lullaby_core::EmailOtpPurpose;
 use serde_json::{json, Value};
-use treato_auth_core::EmailOtpPurpose;
-use treato_common::{User, UserRole, UserStatus};
 use uuid::Uuid;
 
 use super::reauth::test_helpers::{mail_state, MailStub};
@@ -213,10 +213,10 @@ async fn each_of_the_four_senders_sends_its_own_purpose() {
     h.state
         .storage
         .credentials()
-        .create(&treato_common::Credential {
+        .create(&lullaby_common::Credential {
             id: Uuid::new_v4(),
             user_id: user.id,
-            credential_type: treato_common::CredentialType::Email,
+            credential_type: lullaby_common::CredentialType::Email,
             identifier: address.clone(),
             identifier_normalized: address.clone(),
             is_verified: true,

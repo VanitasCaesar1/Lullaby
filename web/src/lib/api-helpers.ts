@@ -946,7 +946,7 @@ export const deleteUpstreamProvider = (id: string, proof?: string) =>
 
 // ── Admin: webhooks v2 ──────────────────────────────────────────────
 
-/** The hook event catalogue (`treato_common::webhook::HookEvent::ALL`); the server has no endpoint for it. */
+/** The hook event catalogue (`lullaby_common::webhook::HookEvent::ALL`); the server has no endpoint for it. */
 export const HOOK_EVENTS = [
   'PostRegister', 'PostSignIn', 'PostResetPassword',
   'User.Created', 'User.Deleted', 'User.Data.Updated', 'User.SuspensionStatus.Updated',
@@ -1033,7 +1033,7 @@ export const suspendOrgHook = (id: string, suspended: boolean, proof?: string) =
 export const deleteHook = (id: string, proof?: string) => adminJson<void>('DELETE', `/admin/webhooks/${id}`, undefined, stepUpHeaders(proof))
 /** Needs a `console_secret_rotate` step-up proof (`stepUpHeaders`). */
 export const rotateHookSecret = (id: string, proof?: string) =>
-  adminJson<{ id: string; secret: string }>('POST', `/admin/webhooks/${id}/rotate-secret`, undefined, proof ? { 'X-Treato-Step-Up': proof } : undefined)
+  adminJson<{ id: string; secret: string }>('POST', `/admin/webhooks/${id}/rotate-secret`, undefined, proof ? { 'X-Lullaby-Step-Up': proof } : undefined)
 export const testHook = (id: string) =>
   adminJson<{ status: string; delivery: HookDelivery }>('POST', `/admin/webhooks/${id}/test`)
 export const listHookDeliveries = (id: string, cursor?: string | null, limit = 25) =>
@@ -1159,7 +1159,7 @@ export const getEnvironment = () => adminJson<EnvironmentInfo>('GET', '/admin/en
 export const getSecretsStatus = () => adminJson<SecretsStatusRow>('GET', '/admin/secrets/status')
 /** Needs a `console_secret_rotate` step-up proof. */
 export const rotateSecrets = (proof?: string) =>
-  adminJson<SecretsRotationRow>('POST', '/admin/secrets/rotate', undefined, proof ? { 'X-Treato-Step-Up': proof } : undefined)
+  adminJson<SecretsRotationRow>('POST', '/admin/secrets/rotate', undefined, proof ? { 'X-Lullaby-Step-Up': proof } : undefined)
 
 // ── Admin: signing keys (Wave 4, K4) ────────────────────────────────
 
@@ -1348,7 +1348,7 @@ export interface AccountOrgAuditPage {
   next_cursor: string | null
 }
 
-/** One entry of `treato.tenants` (the access token's claim, and `tenants` of `GET /profile`). */
+/** One entry of `lullaby.tenants` (the access token's claim, and `tenants` of `GET /profile`). */
 export interface AccountTenant {
   id: string
   kind: string

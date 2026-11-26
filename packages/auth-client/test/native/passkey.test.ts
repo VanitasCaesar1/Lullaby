@@ -11,7 +11,7 @@ import {
 import { fakePasskeys, fakeSecureStore, fakeServer, json, osError, tokenReply } from './fakes';
 
 const BASE = 'https://auth.test';
-const challenge = { publicKey: { challenge: 'Y2hhbGw', rpId: 'treatoapp.com' } };
+const challenge = { publicKey: { challenge: 'Y2hhbGw', rpId: 'lullaby.test' } };
 const signedIn = { access_token: 'a', refresh_token: 'r', token_type: 'Bearer', expires_in: 900, session_id: 's' };
 
 function setup(routes: Parameters<typeof fakeServer>[0], passkeyBehaviour: Parameters<typeof fakePasskeys>[0] = {}, signedInBefore = false) {
@@ -19,7 +19,7 @@ function setup(routes: Parameters<typeof fakeServer>[0], passkeyBehaviour: Param
   const store = createMemoryTokenStore(signedInBefore ? { accessToken: 'old', refreshToken: 'r1', expiresAt: Date.now() + 600_000 } : undefined);
   const auth = createNativeAuth({ baseUrl: BASE, store, fetch: server.fetch });
   const rn = fakePasskeys(passkeyBehaviour);
-  const passkeys = createNativePasskeys({ auth, passkeys: rn, clientId: 'treato-mobile', appSource: 'treato-mobile' });
+  const passkeys = createNativePasskeys({ auth, passkeys: rn, clientId: 'example-mobile', appSource: 'example-mobile' });
   return { server, store, auth, rn, passkeys };
 }
 
@@ -58,8 +58,8 @@ describe('passkey sign-in', () => {
     expect(server.to('POST /login/passkey/finish')[0]?.json).toEqual({
       credential: { id: 'cred-get', type: 'public-key' },
       session_id: 'ps-1',
-      client_id: 'treato-mobile',
-      app_source: 'treato-mobile',
+      client_id: 'example-mobile',
+      app_source: 'example-mobile',
     });
   });
 
@@ -149,7 +149,7 @@ describe('second factor after a passkey (or any first factor)', () => {
     if (step.status !== 'mfa_required') throw new Error('expected mfa_required');
     const done = await step.mfa.verify({ method: 'totp', code: '123456' });
     expect(done.status).toBe('signed_in');
-    expect(server.to('POST /login/mfa')[0]?.json).toMatchObject({ mfa_token: 'MFA-SECRET', code: '123456', method: 'totp', client_id: 'treato-mobile' });
+    expect(server.to('POST /login/mfa')[0]?.json).toMatchObject({ mfa_token: 'MFA-SECRET', code: '123456', method: 'totp', client_id: 'example-mobile' });
     expect(await store.read()).toMatchObject({ refreshToken: 'r' });
   });
 
@@ -240,7 +240,7 @@ describe('registering a passkey', () => {
     expect(server.to('POST /2fa/passkey/register/start')[0]?.headers.has(STEP_UP_HEADER)).toBe(false);
   });
 
-  test('when Treato ID asks for a factor_enrol proof, the app mints it and the start is retried once with it', async () => {
+  test('when Lullaby asks for a factor_enrol proof, the app mints it and the start is retried once with it', async () => {
     const { server, passkeys } = setup(
       {
         'POST /2fa/passkey/register/start': (call) =>

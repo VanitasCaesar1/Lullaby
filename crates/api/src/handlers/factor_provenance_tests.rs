@@ -3,7 +3,7 @@
 //! factor came from, and `passkey_login` refuses a passkey enrolled in an SSO-bound session. The
 //! rules that read the records are tested in `factor_anchor`.
 //!
-//! DB-backed: every test returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: every test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::{
     body::Body,
@@ -12,10 +12,10 @@ use axum::{
     Extension, Json,
 };
 use chrono::{Duration, Utc};
+use lullaby_common::factor::{AttachProof, EnrolmentRecord, FactorRef};
+use lullaby_common::{Session, SessionAssurance, User, UserRole, UserStatus};
+use lullaby_core::{Claims, PasswordService};
 use serde_json::{json, Value};
-use treato_auth_core::{Claims, PasswordService};
-use treato_common::factor::{AttachProof, EnrolmentRecord, FactorRef};
-use treato_common::{Session, SessionAssurance, User, UserRole, UserStatus};
 use uuid::Uuid;
 use webauthn_authenticator_rs::{softpasskey::SoftPasskey, WebauthnAuthenticator};
 
@@ -163,10 +163,10 @@ async fn enabling_the_authenticator_app_records_the_session() {
     let res = post(&app, "/2fa/totp/setup", &token, json!({})).await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
     let stored = state.storage.users().get(user.id).await.unwrap().unwrap();
-    let code = treato_auth_core::TotpService::generate_current(
+    let code = lullaby_core::TotpService::generate_current(
         stored.totp_secret.as_deref().unwrap(),
         &stored.email,
-        "Treato ID",
+        "Lullaby",
     )
     .unwrap();
     let res = post(&app, "/2fa/totp/enable", &token, json!({ "code": code })).await;
@@ -400,9 +400,9 @@ async fn a_totp_second_factor_is_the_sessions_factor_and_a_backup_code_is_not() 
         .await
         .unwrap();
     user.email_verified = true;
-    user.totp_secret = Some(treato_auth_core::TotpService::generate_secret().unwrap());
+    user.totp_secret = Some(lullaby_core::TotpService::generate_secret().unwrap());
     user.totp_enabled = true;
-    user.backup_codes = vec![treato_auth_core::hash_backup_code("backup-code-1")];
+    user.backup_codes = vec![lullaby_core::hash_backup_code("backup-code-1")];
     state.storage.users().update(&user).await.unwrap();
     state
         .storage
@@ -433,10 +433,10 @@ async fn a_totp_second_factor_is_the_sessions_factor_and_a_backup_code_is_not() 
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
         let mfa_token = res.json()["mfa_token"].as_str().unwrap().to_string();
         let code = if method == "totp" {
-            treato_auth_core::TotpService::generate_current(
+            lullaby_core::TotpService::generate_current(
                 user.totp_secret.as_deref().unwrap(),
                 &user.email,
-                "Treato ID",
+                "Lullaby",
             )
             .unwrap()
         } else {

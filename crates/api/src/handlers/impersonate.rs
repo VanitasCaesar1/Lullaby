@@ -17,9 +17,9 @@ use axum::{
     Extension, Json,
 };
 use chrono::Utc;
+use lullaby_common::audit::AuditTarget;
+use lullaby_common::{AuditAction, ImpersonationLog};
 use serde::{Deserialize, Serialize};
-use treato_common::audit::AuditTarget;
-use treato_common::{AuditAction, ImpersonationLog};
 use uuid::Uuid;
 
 use super::login::{extract_ip, extract_ua};
@@ -117,8 +117,8 @@ fn role_lookup_unavailable() -> (StatusCode, Json<ErrorResponse>) {
 /// (fail closed: an unreadable role store must not read as "no roles"). On success returns the
 /// target's global roles, for the token's claims.
 pub(crate) fn refuse_admin_class_target(
-    target: &treato_common::User,
-    roles: treato_common::Result<Vec<String>>,
+    target: &lullaby_common::User,
+    roles: lullaby_common::Result<Vec<String>>,
 ) -> Result<Vec<String>, (StatusCode, Json<ErrorResponse>)> {
     if target.console_role().is_some() {
         return Err((
@@ -144,7 +144,7 @@ pub(crate) fn refuse_admin_class_target(
 }
 
 /// Whether the token carries impersonation claims (`act` or the legacy `impersonator_id`).
-pub(crate) fn is_impersonation(claims: &treato_auth_core::Claims) -> bool {
+pub(crate) fn is_impersonation(claims: &lullaby_core::Claims) -> bool {
     claims.act.is_some() || claims.impersonator_id.is_some()
 }
 
@@ -152,14 +152,14 @@ pub(crate) fn is_impersonation(claims: &treato_auth_core::Claims) -> bool {
 /// exists, names the same administrator, target and token id (`jti`), has not been ended or
 /// revoked (`ended_at`) and has not expired. Ending or revoking a session sets `ended_at`, so
 /// this is what makes `DELETE /admin/impersonate/sessions/:id` and the emergency revoke take
-/// effect at once in treato-auth; the cache blocklist key is kept for other consumers.
+/// effect at once in lullaby; the cache blocklist key is kept for other consumers.
 ///
 /// A token without `act`, or whose `act.session_id` or `jti` does not parse, is not live. The
 /// lookup error is returned so callers fail closed.
 pub(crate) async fn impersonation_is_live(
     state: &AppState,
-    claims: &treato_auth_core::Claims,
-) -> treato_common::Result<bool> {
+    claims: &lullaby_core::Claims,
+) -> lullaby_common::Result<bool> {
     let Some(act) = claims.act.as_ref() else {
         return Ok(false);
     };
@@ -264,7 +264,7 @@ pub async fn impersonate_user(
                 error: "Admin not found".to_string(),
             }),
         ))?;
-    if admin_user.console_role() < Some(treato_common::ConsoleRole::Owner) {
+    if admin_user.console_role() < Some(lullaby_common::ConsoleRole::Owner) {
         return Err((
             StatusCode::FORBIDDEN,
             Json(ErrorResponse {
@@ -327,7 +327,7 @@ pub async fn impersonate_user(
     // Build target user's RBAC claims from the guard's lookup (privilege ceiling: the guard
     // already refused any admin role, so none can be in here).
 
-    let treato_claims = Some(treato_auth_core::TreatoClaims {
+    let lullaby_claims = Some(lullaby_core::LullabyClaims {
         mfa_enabled: false,
         global_roles: target_global_roles,
         active_org: None, // No org context during impersonation
@@ -347,7 +347,7 @@ pub async fn impersonate_user(
             admin_user.name.as_deref(),
             session_id,
             ttl_secs,
-            treato_claims,
+            lullaby_claims,
         )
         .map_err(|e| {
             tracing::error!("Failed to create impersonation token: {}", e);
@@ -534,7 +534,7 @@ pub async fn end_impersonation(
         super::console_audit::admin_event(
             admin_id,
             &headers,
-            treato_common::AuditAction::AdminImpersonation,
+            lullaby_common::AuditAction::AdminImpersonation,
         )
         .target(AuditTarget::new("impersonation_session", session_uuid))
         .target(AuditTarget::new("user", session.target_user_id))
@@ -676,7 +676,7 @@ pub async fn revoke_impersonation(
         super::console_audit::admin_event(
             admin_id,
             &headers,
-            treato_common::AuditAction::AdminImpersonation,
+            lullaby_common::AuditAction::AdminImpersonation,
         )
         .target(AuditTarget::new("impersonation_session", session_uuid))
         .target(AuditTarget::new("user", session.target_user_id))
@@ -707,12 +707,12 @@ pub async fn revoke_impersonation(
 pub(crate) mod tests {
     //! The impersonation guards: who may be impersonated, fail-closed role lookups, and that an
     //! ended or revoked session's token stops working at once. Tests marked DB-backed return at
-    //! once when `TREATO_TEST_DATABASE_URL` is unset; the others run everywhere.
+    //! once when `LULLABY_TEST_DATABASE_URL` is unset; the others run everywhere.
 
     use axum::http::{Method, StatusCode};
     use axum::Router;
+    use lullaby_common::{User, UserRole, UserStatus};
     use serde_json::json;
-    use treato_common::{User, UserRole, UserStatus};
     use uuid::Uuid;
 
     use super::*;
@@ -779,7 +779,7 @@ pub(crate) mod tests {
         // The lookup failing is not "no roles".
         let err = refuse_admin_class_target(
             &user_with_role(UserRole::User),
-            Err(treato_common::Error::Storage("down".to_string())),
+            Err(lullaby_common::Error::Storage("down".to_string())),
         )
         .unwrap_err();
         assert_eq!(err.0, StatusCode::SERVICE_UNAVAILABLE);
@@ -802,7 +802,7 @@ pub(crate) mod tests {
                 .unwrap();
             let mut claims = state.jwt_service.verify_access_token(&token).unwrap();
             if act {
-                claims.act = Some(treato_auth_core::jwt::ActorClaim {
+                claims.act = Some(lullaby_core::jwt::ActorClaim {
                     sub: Uuid::new_v4().to_string(),
                     email: None,
                     name: None,

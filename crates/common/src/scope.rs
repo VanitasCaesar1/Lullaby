@@ -16,7 +16,7 @@ pub enum ScopeCategory {
     Api,
 }
 
-/// All available scopes in Treato ID
+/// All available scopes in Lullaby
 pub fn all_scopes() -> Vec<ScopeDefinition> {
     vec![
         ScopeDefinition {

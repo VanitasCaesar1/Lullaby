@@ -1,6 +1,6 @@
 /**
  * The browser half of passkeys: a thin wrapper over `navigator.credentials` that speaks to the app's own BFF routes
- * (`createPasskeyLoginRoutes`, `createSecurityRoutes`), which in turn call Treato ID's WebAuthn begin and finish
+ * (`createPasskeyLoginRoutes`, `createSecurityRoutes`), which in turn call Lullaby's WebAuthn begin and finish
  * routes. Tokens never pass through here: sign-in ends with the server writing the session cookie.
  *
  * Browser-only code in a module that is safe to import on the server (nothing runs until a method is called).
@@ -111,7 +111,7 @@ export interface PasskeyClient {
   completePasswordChange: (options: { newPassword: string }) => Promise<Record<string, unknown>>;
   /** Add a passkey to the signed-in account. Pass the step-up proof when the account already has a factor. */
   register: (options: { name: string; stepUpProof?: string }) => Promise<Record<string, unknown>>;
-  /** Prove it is you with a passkey, for one purpose; resolves with the proof to send as `X-Treato-Step-Up`. */
+  /** Prove it is you with a passkey, for one purpose; resolves with the proof to send as `X-Lullaby-Step-Up`. */
   stepUp: (options: { purpose: string }) => Promise<{ proof: string; expires_in: number; purpose: string }>;
 }
 
@@ -182,7 +182,7 @@ export function createPasskeyClient(options: PasskeyClientOptions = {}): Passkey
       const start = await post<{ session_id: string; challenge: unknown }>(
         `${securityPath}/passkeys/register/start`,
         {},
-        stepUpProof ? { 'x-treato-step-up': stepUpProof } : {},
+        stepUpProof ? { 'x-lullaby-step-up': stepUpProof } : {},
       );
       const credential = await browserCall(() => navigator.credentials.create({ publicKey: decodeCreationOptions(start.challenge) }));
       return post<Record<string, unknown>>(`${securityPath}/passkeys/register/finish`, {

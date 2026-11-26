@@ -3,7 +3,7 @@
 //! (the cap of the client's bucket) and `rotate_refresh_tokens` (whether `/token` rotates the
 //! refresh token).
 //!
-//! DB-backed: returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::{
     body::Body,
@@ -11,9 +11,9 @@ use axum::{
     Router,
 };
 use chrono::{Duration, Utc};
+use lullaby_common::{AuthorizationCode, OAuthClient, Session, SessionLifetime, User, UserStatus};
+use lullaby_core::PasswordService;
 use serde_json::{json, Value};
-use treato_auth_core::PasswordService;
-use treato_common::{AuthorizationCode, OAuthClient, Session, SessionLifetime, User, UserStatus};
 use uuid::Uuid;
 
 use crate::test_support::{

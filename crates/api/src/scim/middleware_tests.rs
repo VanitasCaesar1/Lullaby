@@ -1,6 +1,6 @@
-//! E2a: the SCIM router's gate, in process. Every test needs a database (`TREATO_TEST_DATABASE_URL`)
-//! and a Redis (`redis-server` on `PATH`, or `TREATO_TEST_REDIS_URL`) and returns at once without
-//! them, as the other handler tests do; `TREATO_REQUIRE_DB=1` and `TREATO_REQUIRE_REDIS=1` turn a
+//! E2a: the SCIM router's gate, in process. Every test needs a database (`LULLABY_TEST_DATABASE_URL`)
+//! and a Redis (`redis-server` on `PATH`, or `LULLABY_TEST_REDIS_URL`) and returns at once without
+//! them, as the other handler tests do; `LULLABY_REQUIRE_DB=1` and `LULLABY_REQUIRE_REDIS=1` turn a
 //! skip into a failure.
 
 use std::sync::Arc;
@@ -8,9 +8,9 @@ use std::sync::Arc;
 use axum::body::Body;
 use axum::http::{header, Method, Request, StatusCode};
 use axum::Router;
-use treato_common::{Organization, UserRole, UserStatus};
-use treato_storage::scim::ScimDirectory;
-use treato_storage::Storage;
+use lullaby_common::{Organization, UserRole, UserStatus};
+use lullaby_storage::scim::ScimDirectory;
+use lullaby_storage::Storage;
 use uuid::Uuid;
 
 use crate::handlers::coded_error::opaque;
@@ -57,7 +57,7 @@ pub(super) async fn directory_in(state: &AppState) -> (Organization, ScimDirecto
         .create_token_in(
             &mut tx,
             dir.id,
-            &treato_auth_core::JwtService::hash_refresh_token(&token),
+            &lullaby_core::JwtService::hash_refresh_token(&token),
             Some("test"),
             None,
         )
@@ -99,8 +99,8 @@ pub(super) fn without_database(state: &AppState) -> AppState {
     let mut dead = state.clone();
     dead.storage = Arc::new(
         Storage::connect_lazy(
-            "postgres://nobody:nothing@127.0.0.1:1/treato_test_unreachable",
-            &treato_common::config::DatabaseConfig {
+            "postgres://nobody:nothing@127.0.0.1:1/lullaby_test_unreachable",
+            &lullaby_common::config::DatabaseConfig {
                 max_connections: 1,
                 acquire_timeout_secs: 1,
                 ..Default::default()
@@ -203,7 +203,7 @@ async fn a_request_with_no_valid_directory_token_is_401_with_www_authenticate() 
         .create_token_in(
             &mut tx,
             f.dir.id,
-            &treato_auth_core::JwtService::hash_refresh_token(&revoked),
+            &lullaby_core::JwtService::hash_refresh_token(&revoked),
             None,
             None,
         )
@@ -221,7 +221,7 @@ async fn a_request_with_no_valid_directory_token_is_401_with_www_authenticate() 
     let unknown = opaque("tscim_");
     for (label, token) in [
         ("no token", None),
-        ("a Treato JWT", Some(jwt.as_str())),
+        ("a Lullaby JWT", Some(jwt.as_str())),
         ("a revoked token", Some(revoked.as_str())),
         ("an unknown token", Some(unknown.as_str())),
         ("another directory's token", Some(other_token.as_str())),
@@ -411,7 +411,7 @@ async fn the_601st_request_of_a_token_in_a_minute_is_429() {
         .state
         .storage
         .scim()
-        .find_live_token(&treato_auth_core::JwtService::hash_refresh_token(&f.token))
+        .find_live_token(&lullaby_core::JwtService::hash_refresh_token(&f.token))
         .await
         .unwrap()
         .unwrap()

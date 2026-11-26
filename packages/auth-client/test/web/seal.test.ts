@@ -45,11 +45,11 @@ describe('sealing a session cookie', () => {
   });
 
   test('stays readable by the clinic cookie format (PBKDF2 100000 x SHA-256, AES-GCM, IV first)', async () => {
-    // The clinic app sealed with salt "treato-clinic-session"; adopting the package must not sign desks out.
+    // The clinic app sealed with salt "example-portal-session"; adopting the package must not sign desks out.
     const encoder = new TextEncoder();
     const keyMaterial = await crypto.subtle.importKey('raw', encoder.encode(SECRET), { name: 'PBKDF2' }, false, ['deriveKey']);
     const key = await crypto.subtle.deriveKey(
-      { name: 'PBKDF2', salt: encoder.encode('treato-clinic-session'), iterations: 100000, hash: 'SHA-256' },
+      { name: 'PBKDF2', salt: encoder.encode('example-portal-session'), iterations: 100000, hash: 'SHA-256' },
       keyMaterial,
       { name: 'AES-GCM', length: 256 },
       false,
@@ -61,14 +61,14 @@ describe('sealing a session cookie', () => {
     combined.set(iv);
     combined.set(data, 12);
     const legacy = Buffer.from(combined).toString('base64url');
-    expect(await createSealer({ secret: SECRET, salt: 'treato-clinic-session' }).unseal(legacy)).toEqual({ legacy: true });
+    expect(await createSealer({ secret: SECRET, salt: 'example-portal-session' }).unseal(legacy)).toEqual({ legacy: true });
   });
 
   async function legacyValue(payload: object, firstIvByte?: number): Promise<string> {
     const encoder = new TextEncoder();
     const keyMaterial = await crypto.subtle.importKey('raw', encoder.encode(SECRET), { name: 'PBKDF2' }, false, ['deriveKey']);
     const key = await crypto.subtle.deriveKey(
-      { name: 'PBKDF2', salt: encoder.encode('treato-clinic-session'), iterations: 100000, hash: 'SHA-256' },
+      { name: 'PBKDF2', salt: encoder.encode('example-portal-session'), iterations: 100000, hash: 'SHA-256' },
       keyMaterial,
       { name: 'AES-GCM', length: 256 },
       false,
@@ -90,7 +90,7 @@ describe('sealing a session cookie', () => {
 
   test('a legacy value whose first IV byte happens to equal the version byte still opens', async () => {
     const legacy = await legacyValue({ legacy: true }, 1);
-    expect(await createSealer({ secret: SECRET, salt: 'treato-clinic-session' }).unseal(legacy)).toEqual({ legacy: true });
+    expect(await createSealer({ secret: SECRET, salt: 'example-portal-session' }).unseal(legacy)).toEqual({ legacy: true });
   });
 
   test('a value sealed for one purpose is refused by another purpose and by the session sealer', async () => {
@@ -107,7 +107,7 @@ describe('sealing a session cookie', () => {
 
   test('a purpose sealer never opens the unversioned legacy format', async () => {
     const legacy = await legacyValue({ legacy: true });
-    const sealer = createSealer({ secret: SECRET, salt: 'treato-clinic-session' });
+    const sealer = createSealer({ secret: SECRET, salt: 'example-portal-session' });
     await expect(sealer.for('passkey-mfa').unseal(legacy)).rejects.toBeInstanceOf(SealError);
     expect(await sealer.unseal(legacy)).toEqual({ legacy: true });
   });

@@ -7,8 +7,8 @@ use axum::{
     body::Body,
     http::{header, Method, Request, StatusCode},
 };
+use lullaby_storage::scim::NewScimUser;
 use serde_json::{json, Value};
-use treato_storage::scim::NewScimUser;
 use uuid::Uuid;
 
 use super::console_guard::STEP_UP_HEADER;
@@ -19,7 +19,7 @@ use crate::test_support::{
 
 struct A {
     fx: Fx,
-    dir: treato_storage::scim::ScimDirectory,
+    dir: lullaby_storage::scim::ScimDirectory,
     _redis: TestRedis,
 }
 
@@ -138,7 +138,7 @@ impl A {
         .await
     }
 
-    async fn directory(&self) -> treato_storage::scim::ScimDirectory {
+    async fn directory(&self) -> lullaby_storage::scim::ScimDirectory {
         self.fx
             .state
             .storage
@@ -251,7 +251,7 @@ async fn the_switch_needs_a_fresh_dry_run_and_the_anchored_proof_and_queues_ever
         a.fx.state
             .storage
             .audit()
-            .list_events(&treato_storage::audit::AuditEventFilter {
+            .list_events(&lullaby_storage::audit::AuditEventFilter {
                 organization_id: Some(a.fx.org.id),
                 key_prefix: Some("Directory.State.Changed".into()),
                 limit: 10,
@@ -693,16 +693,16 @@ async fn the_dry_run_changes_nothing_and_lists_who_would_change_and_the_unknown_
     // only the owner is exempt, so the administrator is counted among those it would suspend.
     let mut accounts = Vec::new();
     for (name, active, seat, role) in [
-        ("keeps", true, true, treato_common::MemberRole::Member),
-        ("new", true, false, treato_common::MemberRole::Member),
-        ("off", false, true, treato_common::MemberRole::Member),
-        ("off-admin", false, true, treato_common::MemberRole::Admin),
-        ("off-owner", false, true, treato_common::MemberRole::Owner),
+        ("keeps", true, true, lullaby_common::MemberRole::Member),
+        ("new", true, false, lullaby_common::MemberRole::Member),
+        ("off", false, true, lullaby_common::MemberRole::Member),
+        ("off-admin", false, true, lullaby_common::MemberRole::Admin),
+        ("off-owner", false, true, lullaby_common::MemberRole::Owner),
     ] {
         let u = crate::middleware::suspension_tests::make_user(
             &a.fx.state,
-            treato_common::UserStatus::Active,
-            treato_common::UserRole::User,
+            lullaby_common::UserStatus::Active,
+            lullaby_common::UserRole::User,
         )
         .await;
         let resource = json!({"userName": name});
@@ -731,7 +731,7 @@ async fn the_dry_run_changes_nothing_and_lists_who_would_change_and_the_unknown_
             a.fx.state
                 .storage
                 .organizations()
-                .add_member(&treato_common::OrganizationMember::new(
+                .add_member(&lullaby_common::OrganizationMember::new(
                     a.fx.org.id,
                     u.id,
                     role,
@@ -1108,16 +1108,16 @@ async fn a_member_with_an_administrative_custom_role_gets_directory_admin_cannot
     let store = a.fx.state.storage.clone();
     let user = crate::middleware::suspension_tests::make_user(
         &a.fx.state,
-        treato_common::UserStatus::Active,
-        treato_common::UserRole::User,
+        lullaby_common::UserStatus::Active,
+        lullaby_common::UserRole::User,
     )
     .await;
     store
         .organizations()
-        .add_member(&treato_common::OrganizationMember::new(
+        .add_member(&lullaby_common::OrganizationMember::new(
             a.fx.org.id,
             user.id,
-            treato_common::MemberRole::Member,
+            lullaby_common::MemberRole::Member,
         ))
         .await
         .unwrap();
@@ -1137,7 +1137,7 @@ async fn a_member_with_an_administrative_custom_role_gets_directory_admin_cannot
 
     let role = store
         .custom_roles()
-        .create(&treato_storage::org_custom_roles::NewCustomRole {
+        .create(&lullaby_storage::org_custom_roles::NewCustomRole {
             organization_id: a.fx.org.id,
             slug: "ops",
             display_name: "Ops",

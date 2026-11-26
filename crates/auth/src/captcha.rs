@@ -71,7 +71,7 @@ impl std::fmt::Debug for TurnstileVerifier {
 fn build_client(timeout: Duration) -> reqwest::Client {
     reqwest::Client::builder()
         .timeout(timeout)
-        .user_agent("treato-auth")
+        .user_agent("lullaby")
         .build()
         .unwrap_or_else(|_| reqwest::Client::new())
 }

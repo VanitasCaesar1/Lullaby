@@ -2,27 +2,27 @@
 //! deleted, members and roles survive, seats are re-marked, the parent and children rules hold
 //! and an archived organization is inert for invitations, memberships and lists.
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name starts with
-//! `treato_test_`; otherwise each test is a no-op.
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
+//! `lullaby_test_`; otherwise each test is a no-op.
 
 mod support;
 
 use chrono::Duration;
-use sqlx::postgres::PgPoolOptions;
-use sqlx::PgPool;
-use support::test_url;
-use treato_common::{
+use lullaby_common::{
     InviteeKind, MemberRole, Organization, OrganizationMember, OrganizationStatus,
 };
-use treato_storage::organizations::{
+use lullaby_storage::organizations::{
     AcceptOutcome, ArchiveOutcome, InvitationCreate, NewInvitation, OrganizationListing,
     OrganizationSearch, RestoreOutcome,
 };
-use treato_storage::{OrganizationStore, Storage};
+use lullaby_storage::{OrganizationStore, Storage};
+use sqlx::postgres::PgPoolOptions;
+use sqlx::PgPool;
+use support::test_url;
 use uuid::Uuid;
 
 async fn connect(url: &str) -> (Storage, PgPool) {
-    let storage = Storage::connect(url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = PgPoolOptions::new()

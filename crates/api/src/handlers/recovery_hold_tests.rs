@@ -1,6 +1,6 @@
 //! The 72-hour hold on removing second factors after a recovery that proved no backup code
 //! (review N2, 3 Nov 2026). DB-backed and Redis-backed: each test returns at once without
-//! `TREATO_TEST_DATABASE_URL` and a Redis (`TREATO_TEST_REDIS_URL` or a `redis-server`).
+//! `LULLABY_TEST_DATABASE_URL` and a Redis (`LULLABY_TEST_REDIS_URL` or a `redis-server`).
 //!
 //! The phone rung calls the SMS provider, so the tests that need "a code to the phone and a code
 //! to the inbox" record both rungs as proven on the attempt (the storage call the verify route
@@ -8,10 +8,10 @@
 
 use axum::{http::Method, http::StatusCode, Router};
 use chrono::{Duration, Utc};
+use lullaby_common::{AuditAction, Credential, CredentialType, Session, User};
+use lullaby_core::{generate_backup_codes, hash_backup_code, PasswordService, TotpService};
+use lullaby_storage::audit::AuditEventFilter;
 use serde_json::{json, Value};
-use treato_auth_core::{generate_backup_codes, hash_backup_code, PasswordService, TotpService};
-use treato_common::{AuditAction, Credential, CredentialType, Session, User};
-use treato_storage::audit::AuditEventFilter;
 use uuid::Uuid;
 use webauthn_authenticator_rs::{softpasskey::SoftPasskey, WebauthnAuthenticator};
 
@@ -489,7 +489,7 @@ async fn an_authenticator_code_cancels_the_hold() {
     assert!(active_hold(&h, &user).await);
 
     let current = stored(&h, &user).await;
-    let code = TotpService::generate_current(&secret, &current.email, "Treato ID").unwrap();
+    let code = TotpService::generate_current(&secret, &current.email, "Lullaby").unwrap();
     assert!(
         super::totp::accept_totp_code(&h.state, &current, &secret, &code)
             .await
@@ -589,10 +589,10 @@ async fn the_cancel_link_and_the_cancel_action_cancel_the_hold() {
 /// stores it.
 async fn email_code_sent(h: &H, attempt_id: &str, email: &str, code: &str) {
     let request_id = Uuid::new_v4();
-    let pending = treato_auth_core::PendingEmailOtp {
+    let pending = lullaby_core::PendingEmailOtp {
         request_id,
         email: email.to_string(),
-        code: treato_auth_core::email_otp_stored_code(request_id, code),
+        code: lullaby_core::email_otp_stored_code(request_id, code),
         attempts: 0,
         created_at: Utc::now(),
         expires_at: Utc::now() + Duration::minutes(10),
@@ -946,9 +946,9 @@ async fn without_a_cache_the_start_notices_are_skipped_and_the_hold_notice_is_no
     let Some(h) = harness().await else { return };
     let (user, _, _) = account(&h).await;
     let (base, mail) = mail_stub().await;
-    let none = treato_storage::CacheStore::connect(&treato_common::CacheConfig {
+    let none = lullaby_storage::CacheStore::connect(&lullaby_common::CacheConfig {
         enabled: false,
-        ..treato_common::CacheConfig::default()
+        ..lullaby_common::CacheConfig::default()
     })
     .await;
     let state = crate::test_support::test_state_with_cache(none, mail_config(base)).await;

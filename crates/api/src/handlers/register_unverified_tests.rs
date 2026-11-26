@@ -3,12 +3,12 @@
 //! hold someone else's address. Now the route is closed unless the server opens it for test
 //! accounts on `.invalid`, and a password signs in by an address only once the account proved it.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::http::{Method, StatusCode};
+use lullaby_common::{User, UserRole, UserStatus};
+use lullaby_core::PasswordService;
 use serde_json::json;
-use treato_auth_core::PasswordService;
-use treato_common::{User, UserRole, UserStatus};
 
 use crate::middleware::suspension_tests::make_user;
 use crate::test_support::{app_for, request_json, test_database_url, test_state, test_state_with};
@@ -96,7 +96,7 @@ async fn a_password_never_signs_in_by_an_unproven_address() {
         .storage
         .credentials()
         .find_by_identifier(
-            treato_common::CredentialType::Email,
+            lullaby_common::CredentialType::Email,
             &squatted.email.to_lowercase(),
         )
         .await
@@ -143,7 +143,7 @@ async fn an_opened_route_creates_only_dot_invalid_test_accounts_that_can_sign_in
         .unwrap()
         .is_none());
 
-    let test = format!("e2e-dr-{}@treato.invalid", uuid::Uuid::new_v4().simple());
+    let test = format!("e2e-dr-{}@lullaby.invalid", uuid::Uuid::new_v4().simple());
     let res = request_json(
         &app,
         Method::POST,

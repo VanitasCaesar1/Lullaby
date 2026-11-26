@@ -1,7 +1,7 @@
 //! DB-backed tests for migration 029 (`one_time_tokens`) and `OneTimeTokenStore`.
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name starts with
-//! `treato_test_`; otherwise each test is a no-op.
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
+//! `lullaby_test_`; otherwise each test is a no-op.
 //!
 //! Each test uses its own unique `*@example.invalid` address and removes its rows with a
 //! cleanup call at the end, so tests can run in parallel.
@@ -12,14 +12,14 @@ use std::sync::Arc;
 use std::time::Duration;
 use support::test_url;
 
+use lullaby_storage::{NewOneTimeToken, OneTimeTokenPurpose, Storage};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
-use treato_storage::{NewOneTimeToken, OneTimeTokenPurpose, Storage};
 use uuid::Uuid;
 
 async fn connect(url: &str) -> (Storage, PgPool) {
     // Connecting through Storage runs the migrations.
-    let storage = Storage::connect(url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = PgPoolOptions::new()
@@ -34,7 +34,7 @@ fn new_token<'a>(email: &'a str, ttl: Duration) -> NewOneTimeToken<'a> {
     NewOneTimeToken {
         email,
         purpose: OneTimeTokenPurpose::SignIn,
-        client_id: Some("treato-test-client"),
+        client_id: Some("lullaby-test-client"),
         app_source: Some("web"),
         request_ip: Some("203.0.113.9"),
         ttl,
@@ -115,7 +115,7 @@ async fn consume_returns_the_row_once_and_unknown_tokens_get_none() {
     let row = store.consume(&token).await.unwrap().unwrap();
     assert_eq!(row.email, email);
     assert_eq!(row.purpose, OneTimeTokenPurpose::SignUp);
-    assert_eq!(row.client_id.as_deref(), Some("treato-test-client"));
+    assert_eq!(row.client_id.as_deref(), Some("lullaby-test-client"));
     assert_eq!(row.app_source.as_deref(), Some("web"));
     assert!(row.consumed_at.is_some());
 

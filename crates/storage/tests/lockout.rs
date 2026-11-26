@@ -1,24 +1,24 @@
 //! DB-backed: `LockoutStore::record_failure` is one atomic statement and failures decay
 //! (Wave 6, item 2; decisions D2 and D3).
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name starts with
-//! `treato_test_`; otherwise each test is a no-op (and fails under `TREATO_REQUIRE_DB=1`).
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
+//! `lullaby_test_`; otherwise each test is a no-op (and fails under `LULLABY_REQUIRE_DB=1`).
 //! Each test makes its own user and deletes it (the lockout row goes with it).
 
 mod support;
 
 use chrono::{DateTime, Duration, Utc};
+use lullaby_common::{AccountLockout, User};
+use lullaby_storage::Storage;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
 use support::test_url;
-use treato_common::{AccountLockout, User};
-use treato_storage::Storage;
 use uuid::Uuid;
 
 const MAX: u32 = 5;
 
 async fn connect(url: &str) -> (Storage, PgPool) {
-    let storage = Storage::connect(url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = PgPoolOptions::new()

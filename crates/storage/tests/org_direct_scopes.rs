@@ -3,21 +3,21 @@
 //! API keys and machine apps is checked with it, so a parent organization's admin cannot create or
 //! see a child's credentials.
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` names a database that
-//! starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` names a database that
+//! starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 
 mod support;
 
 use support::test_url;
 
-use treato_common::{MemberRole, MemberStatus, Organization, OrganizationMember};
-use treato_storage::Storage;
+use lullaby_common::{MemberRole, MemberStatus, Organization, OrganizationMember};
+use lullaby_storage::Storage;
 use uuid::Uuid;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn direct_scopes_come_from_the_users_own_active_seat_only() {
     let Some(url) = test_url() else { return };
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let orgs = storage.organizations();

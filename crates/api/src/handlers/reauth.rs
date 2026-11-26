@@ -13,9 +13,9 @@
 //! account (information the caller already has) and never anything about another account.
 
 use axum::{extract::State, http::StatusCode, Extension, Json};
+use lullaby_common::{OtpAction, User};
+use lullaby_core::PasswordService;
 use serde::{Deserialize, Serialize};
-use treato_auth_core::PasswordService;
-use treato_common::{OtpAction, User};
 use uuid::Uuid;
 
 use crate::{error::ApiError, AppState};
@@ -287,7 +287,7 @@ pub(crate) async fn verify_code(
                     request_id,
                     &destination,
                     otp,
-                    treato_auth_core::EmailOtpPurpose::Reauth,
+                    lullaby_core::EmailOtpPurpose::Reauth,
                 )
                 .await
         }
@@ -445,7 +445,7 @@ async fn send_code_to(
 
     let send_failed = |e: String| {
         tracing::error!(user_id = %user_id, error = %e, "re-auth OTP send failed");
-        if e == treato_auth_core::email_otp::OTP_STORAGE_UNAVAILABLE {
+        if e == lullaby_core::email_otp::OTP_STORAGE_UNAVAILABLE {
             channel_down()
         } else {
             ApiError::bad_gateway(
@@ -473,7 +473,7 @@ async fn send_code_to(
                 .send_otp(
                     &destination,
                     user.name.as_deref(),
-                    treato_auth_core::EmailOtpPurpose::Reauth,
+                    lullaby_core::EmailOtpPurpose::Reauth,
                 )
                 .await
                 .map_err(send_failed)?;
@@ -509,12 +509,12 @@ async fn send_code_to(
 
 #[cfg(test)]
 mod tests {
-    //! DB-backed (skipped without `TREATO_TEST_DATABASE_URL`). The SMS provider is not
+    //! DB-backed (skipped without `LULLABY_TEST_DATABASE_URL`). The SMS provider is not
     //! reachable from tests, so a code that verifies is covered by the checks that run before
     //! the provider is called (binding, owner, phone) and by the handler tests that use this.
 
     use axum::{body::Body, http::Request, routing::post, Router};
-    use treato_common::User;
+    use lullaby_common::User;
     use uuid::Uuid;
 
     use super::*;
@@ -768,7 +768,7 @@ mod tests {
             return;
         }
         let Some(redis) = test_redis().await else {
-            eprintln!("skipped: no Redis (TREATO_TEST_REDIS_URL or redis-server)");
+            eprintln!("skipped: no Redis (LULLABY_TEST_REDIS_URL or redis-server)");
             return;
         };
         let stub = test_helpers::MailStub::start().await;
@@ -817,7 +817,7 @@ mod tests {
             return;
         }
         let Some(redis) = test_redis().await else {
-            eprintln!("skipped: no Redis (TREATO_TEST_REDIS_URL or redis-server)");
+            eprintln!("skipped: no Redis (LULLABY_TEST_REDIS_URL or redis-server)");
             return;
         };
         let stub = test_helpers::MailStub::start().await;

@@ -1,14 +1,14 @@
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
+use lullaby_common::factor::{EnrolmentRecord, TotpProvenance};
+use lullaby_common::{Error, Result, SecretBox, User, UserStatus};
 use sqlx::{PgConnection, PgPool};
-use treato_common::factor::{EnrolmentRecord, TotpProvenance};
-use treato_common::{Error, Result, SecretBox, User, UserStatus};
 use uuid::Uuid;
 
 use crate::secrets::{aad_backup_codes, aad_totp_secret, crypto_err};
 
-use treato_common::verification::UserRole;
+use lullaby_common::verification::UserRole;
 
 /// Passkey summary for `User::webauthn_credentials`, read from the `passkeys`
 /// table (the JSONB column of the same name is no longer read). Only metadata
@@ -175,7 +175,7 @@ pub enum TotpEnable {
 }
 
 /// Users. `totp_secret` and `backup_codes` are encrypted with the store's [`SecretBox`] on
-/// write and decrypted on read (see `treato_common::crypto`); callers only ever see plaintext
+/// write and decrypted on read (see `lullaby_common::crypto`); callers only ever see plaintext
 /// values. Rows written before secrets at rest hold plaintext and still read.
 pub struct UserStore {
     pool: PgPool,
@@ -1395,7 +1395,7 @@ pub fn console_role_ineligibility(
     if status != UserStatus::Active {
         return Some("The account is not active");
     }
-    if email.ends_with("@treato.local") {
+    if email.ends_with("@lullaby.local") {
         return Some("The account has no email address, only a phone number");
     }
     if !email_verified {
@@ -1520,7 +1520,7 @@ mod role_string_tests {
             UserRole::Admin,
             UserRole::SuperAdmin,
         ] {
-            let mut u = treato_common::User::new("a@example.invalid".to_string(), String::new());
+            let mut u = lullaby_common::User::new("a@example.invalid".to_string(), String::new());
             u.role = role;
             assert_eq!(
                 listed.contains(&role_to_str(role)),

@@ -1,11 +1,11 @@
-//! The browser session of the Treato ID web app (docs/designs/console-access.md).
+//! The browser session of the Lullaby web app (docs/designs/console-access.md).
 //!
 //! The web app holds no token. After sign-in it sends the token pair it just received to
 //! `POST /web/session` once; the server turns that session into a *browser session*: a random
 //! secret, kept by the browser only as an `HttpOnly` `__Host-` cookie and by the server only as a
 //! SHA-256 hash on the existing `sessions` row. Every request that carries the cookie must pass
 //! the same-origin check ([`origin_allows`]); `SameSite=Strict` alone would not stop a script on a
-//! sibling `treatoapp.com` subdomain.
+//! sibling subdomain.
 //!
 //! - [`resolve_browser_session`]: cookie, origin check, live session, account, request `Claims`.
 //! - [`create_web_session`] / [`end_web_session`]: `POST` and `DELETE /web/session`.
@@ -18,13 +18,13 @@ use axum::{
 };
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use chrono::{DateTime, Utc};
+use lullaby_common::audit::{key as audit_key, AuditActor, AuditEvent};
+use lullaby_common::SessionAssurance;
+use lullaby_common::{Session, User, UserStatus};
+use lullaby_core::{Claims, JwtService};
+use lullaby_storage::BrowserExchange;
 use rand::{rngs::OsRng, RngCore};
 use serde::Deserialize;
-use treato_auth_core::{Claims, JwtService};
-use treato_common::audit::{key as audit_key, AuditActor, AuditEvent};
-use treato_common::SessionAssurance;
-use treato_common::{Session, User, UserStatus};
-use treato_storage::BrowserExchange;
 use uuid::Uuid;
 
 use crate::cookies::{
@@ -189,7 +189,7 @@ pub enum BrowserAuthError {
 /// Never signed, never sent anywhere. `amr`, `acr` and `auth_time` are what the exchange stored;
 /// a session without them (a migrated one) has an empty `amr` and no `acr` or `auth_time`, so
 /// every consumer fails closed. `roles`, `scope`, `jti`, `act` and `impersonator_id` are
-/// always empty, and `treato` is empty except `sso_org` on a bound session: a browser session is never an impersonation and carries no RBAC claims.
+/// always empty, and `lullaby` is empty except `sso_org` on a bound session: a browser session is never an impersonation and carries no RBAC claims.
 pub fn request_claims(
     state: &AppState,
     session: &Session,
@@ -214,12 +214,10 @@ pub fn request_claims(
         impersonator_id: None,
         // A bound session's claims say so and nothing else (no roles, no tenants): the cookie
         // path never carried RBAC claims, so there is nothing for the claims wrapper to narrow.
-        treato: session
-            .sso_org_id
-            .map(|org| treato_auth_core::TreatoClaims {
-                sso_org: Some(org.to_string()),
-                ..Default::default()
-            }),
+        lullaby: session.sso_org_id.map(|org| lullaby_core::LullabyClaims {
+            sso_org: Some(org.to_string()),
+            ..Default::default()
+        }),
         act: None,
         jti: None,
         sid: Some(session.id.to_string()),
@@ -230,7 +228,7 @@ pub fn request_claims(
     }
 }
 
-/// The account of the live browser session the request's `__Host-treato_session` cookie names,
+/// The account of the live browser session the request's `__Host-lullaby_session` cookie names,
 /// if there is one: the session exists, is not revoked and has not passed its idle or absolute
 /// deadline. Reads only: nothing moves the session's deadline and no origin check applies, so it
 /// is for telling the person what a new sign-in would replace, never for authenticating.
@@ -250,7 +248,7 @@ pub async fn live_browser_user(state: &AppState, headers: &HeaderMap) -> Option<
         .map(|_| session.user_id)
 }
 
-/// Authenticate a request by its `__Host-treato_session` cookie.
+/// Authenticate a request by its `__Host-lullaby_session` cookie.
 ///
 /// In order: the cookie is present (else `NoCookie`); the request passes [`origin_allows`]; the
 /// secret's hash names a session that is not revoked and has not passed its idle or absolute
@@ -352,9 +350,9 @@ fn random_secret() -> String {
 /// `SessionStore::convert_to_browser`.
 ///
 /// `204` and `Set-Cookie`; `401 invalid_session` for an unknown, spent (that revokes the
-/// session), revoked or ended refresh token, a session not created by the hosted Treato ID
+/// session), revoked or ended refresh token, a session not created by the hosted Lullaby
 /// sign-in (any `client_id` but none; see
-/// `treato_common::is_hosted_sign_in_client`), or an access token that is missing, does not
+/// `lullaby_common::is_hosted_sign_in_client`), or an access token that is missing, does not
 /// verify, is an impersonation token or does not belong to the same session;
 /// `403 origin_refused`.
 pub async fn create_web_session(
@@ -499,12 +497,9 @@ mod tests {
     #[test]
     fn origins_normalise_to_scheme_host_and_a_non_default_port() {
         let ok = [
-            ("https://auth.treatoapp.com", "https://auth.treatoapp.com"),
-            ("https://Auth.TreatoApp.com/", "https://auth.treatoapp.com"),
-            (
-                "HTTPS://auth.treatoapp.com:443",
-                "https://auth.treatoapp.com",
-            ),
+            ("https://auth.lullaby.test", "https://auth.lullaby.test"),
+            ("https://Auth.Lullaby.test/", "https://auth.lullaby.test"),
+            ("HTTPS://auth.lullaby.test:443", "https://auth.lullaby.test"),
             ("http://localhost:80", "http://localhost"),
             ("http://localhost:3005", "http://localhost:3005"),
             ("https://[::1]:8443", "https://[::1]:8443"),
@@ -514,14 +509,14 @@ mod tests {
         }
         let bad = [
             "",
-            "auth.treatoapp.com",
-            "ftp://auth.treatoapp.com",
-            "https://auth.treatoapp.com/path",
-            "https://auth.treatoapp.com/?x=1",
-            "https://user@auth.treatoapp.com",
-            "https://auth.treatoapp.com:0",
-            "https://auth.treatoapp.com:99999",
-            "https://auth.treatoapp.com:abc",
+            "auth.lullaby.test",
+            "ftp://auth.lullaby.test",
+            "https://auth.lullaby.test/path",
+            "https://auth.lullaby.test/?x=1",
+            "https://user@auth.lullaby.test",
+            "https://auth.lullaby.test:0",
+            "https://auth.lullaby.test:99999",
+            "https://auth.lullaby.test:abc",
             "https://",
             "https://-bad.example",
             "null",
@@ -530,7 +525,7 @@ mod tests {
             assert_eq!(normalize_origin(raw), None, "{raw}");
         }
         assert!(issuer_origin("not a url").is_err());
-        assert!(issuer_origin("https://auth.treatoapp.com/oauth").is_err());
+        assert!(issuer_origin("https://auth.lullaby.test/oauth").is_err());
     }
 
     fn hdrs(pairs: &[(&'static str, &'static str)]) -> HeaderMap {
@@ -543,9 +538,9 @@ mod tests {
 
     #[test]
     fn the_origin_table() {
-        const ISSUER: &str = "https://auth.treatoapp.com";
-        const OK: &str = "https://auth.treatoapp.com";
-        const OTHER: &str = "https://treatoapp.com";
+        const ISSUER: &str = "https://auth.lullaby.test";
+        const OK: &str = "https://auth.lullaby.test";
+        const OTHER: &str = "https://lullaby.test";
         type Case = (Method, Vec<(&'static str, &'static str)>, bool);
         let cases: [Case; 16] = [
             (Method::GET, vec![("origin", OK)], true),
@@ -595,7 +590,7 @@ mod tests {
         // A sibling subdomain of the issuer is another origin.
         assert!(!origin_allows(
             &Method::GET,
-            &hdrs(&[("origin", "https://devauth.treatoapp.com")]),
+            &hdrs(&[("origin", "https://devauth.lullaby.test")]),
             ISSUER
         ));
     }

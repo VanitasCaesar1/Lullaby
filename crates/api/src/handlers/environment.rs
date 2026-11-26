@@ -3,7 +3,7 @@
 //!
 //! The two deployments are separate processes with separate databases; nothing here switches
 //! between them. The name and the peer come from `DEPLOYMENT_NAME` and `PEER_CONSOLE_URL`
-//! (`treato_common::config::DeploymentConfig`), never from the database.
+//! (`lullaby_common::config::DeploymentConfig`), never from the database.
 
 use axum::{extract::State, Extension, Json};
 use serde::Serialize;
@@ -54,9 +54,9 @@ pub async fn environment(
 #[cfg(test)]
 mod tests {
     use axum::http::{Method, StatusCode};
+    use lullaby_common::config::{DeploymentConfig, DeploymentName};
+    use lullaby_common::UserRole;
     use serde_json::json;
-    use treato_common::config::{DeploymentConfig, DeploymentName};
-    use treato_common::UserRole;
 
     use crate::handlers::sign_in_experience::tests::{authed, user_with_token};
     use crate::test_support::{app_for, request, test_database_url, test_state_with};

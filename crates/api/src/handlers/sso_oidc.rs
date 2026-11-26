@@ -1,5 +1,5 @@
 //! OpenID Connect single sign-on for organizations (Phase 4 item 7), on the `openidconnect`
-//! crate through `treato_auth_core::UpstreamOidc`, the same type the upstream-provider sign-in
+//! crate through `lullaby_core::UpstreamOidc`, the same type the upstream-provider sign-in
 //! uses. Nothing here parses a JWT, builds an authorize URL or talks to the IdP by hand.
 //!
 //! - `POST /organizations/:org_id/sso/oidc` (`configure_oidc`): owner or admin. The issuer must
@@ -53,17 +53,17 @@ use chrono::{Duration, Utc};
 use serde::Deserialize;
 use uuid::Uuid;
 
-use treato_auth_core::{
-    claim_value, is_https_issuer, is_microsoft_multi_tenant, ManualEndpoints, PkceCodes,
-    UpstreamConfig, UpstreamError, UpstreamIdentity, UpstreamOidc, VerifiedClaims,
-};
-use treato_common::audit::{key as audit_key, AuditEvent, AuditTarget};
-use treato_common::{
+use lullaby_common::audit::{key as audit_key, AuditEvent, AuditTarget};
+use lullaby_common::{
     OidcClaimMapping, OidcConfig, Organization, SsoConfig, SsoIdentity, SsoLoginState,
     SsoProviderType,
 };
+use lullaby_core::{
+    claim_value, is_https_issuer, is_microsoft_multi_tenant, ManualEndpoints, PkceCodes,
+    UpstreamConfig, UpstreamError, UpstreamIdentity, UpstreamOidc, VerifiedClaims,
+};
 
-use treato_storage::{Initiated, SsoDraft};
+use lullaby_storage::{Initiated, SsoDraft};
 
 use super::sso::{
     base_url, browser_matches, claim_fetch, clear_bind_cookie, generate_token, handoff_redirect,
@@ -788,7 +788,7 @@ fn map_identity(
     Some((sso, email_verified))
 }
 
-/// `GET /sso/oidc/:org_slug/callback`. The browser must hold the `treato_sso_bind` cookie set
+/// `GET /sso/oidc/:org_slug/callback`. The browser must hold the `lullaby_sso_bind` cookie set
 /// when the sign-in started; whatever the answer is, the cookie is cleared with it.
 pub async fn oidc_callback(
     State(state): State<AppState>,
@@ -1121,7 +1121,7 @@ async fn callback(
 /// The names of the claims in the verified ID token (and the userinfo document the crate merged
 /// in): what a test result shows, never a value.
 fn claim_names(claims: &VerifiedClaims) -> Vec<String> {
-    match treato_auth_core::all_claims(claims) {
+    match lullaby_core::all_claims(claims) {
         serde_json::Value::Object(map) => map.keys().cloned().collect(),
         _ => Vec::new(),
     }

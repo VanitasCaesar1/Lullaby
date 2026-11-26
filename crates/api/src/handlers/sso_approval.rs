@@ -21,10 +21,10 @@ use axum::{
     http::HeaderMap,
     Extension, Json,
 };
+use lullaby_common::Organization;
+use lullaby_core::Claims;
+use lullaby_storage::DraftStatus;
 use serde_json::{json, Value};
-use treato_auth_core::Claims;
-use treato_common::Organization;
-use treato_storage::DraftStatus;
 use uuid::Uuid;
 
 use super::factor_anchor::{anchor_context, is_anchored, load_user_factors, FactorId};
@@ -111,7 +111,7 @@ pub(super) async fn mail_owners_the_request(
     }
 }
 
-/// `POST /organizations/:org_id/sso/draft/approve` (`If-Match`, `X-Treato-Step-Up`
+/// `POST /organizations/:org_id/sso/draft/approve` (`If-Match`, `X-Lullaby-Step-Up`
 /// `sso_config_approve`): an owner or platform admin makes the submitted draft live. `200
 /// {version}`.
 ///

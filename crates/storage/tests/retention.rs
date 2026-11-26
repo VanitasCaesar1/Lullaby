@@ -1,8 +1,8 @@
 //! DB-backed tests for the retention schedule and erasure jobs (migration 034):
 //! `crates/storage/src/retention.rs` and `crates/storage/src/erasure.rs`.
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` points at a database
-//! whose name starts with `treato_test_`. Every test creates its own users with unique
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
+//! whose name starts with `lullaby_test_`. Every test creates its own users with unique
 //! `@example.invalid` emails and removes them (and their jobs) at the end; counts are checked
 //! as membership, never as absolute numbers, because the database is shared with other tests.
 //! Policies are one shared table: tests that change one hold `POLICY_LOCK` and put it back.
@@ -12,15 +12,15 @@ mod support;
 use std::sync::Arc;
 
 use chrono::{DateTime, Duration, Utc};
+use lullaby_common::config::{DatabaseConfig, RetentionConfig};
+use lullaby_common::user::UserStatus;
+use lullaby_common::verification::UserRole;
+use lullaby_common::{AccountMerge, Organization, SecretBox, User};
+use lullaby_storage::erasure::{ExecuteOutcome, JobStatus};
+use lullaby_storage::retention::class;
+use lullaby_storage::Storage;
 use serde_json::Value;
 use sqlx::PgPool;
-use treato_common::config::{DatabaseConfig, RetentionConfig};
-use treato_common::user::UserStatus;
-use treato_common::verification::UserRole;
-use treato_common::{AccountMerge, Organization, SecretBox, User};
-use treato_storage::erasure::{ExecuteOutcome, JobStatus};
-use treato_storage::retention::class;
-use treato_storage::Storage;
 use uuid::Uuid;
 
 const T1: &str = "t1:dGVzdC1vbmx5LW1hc3Rlci1rZXktMDEyMzQ1Njc4OTA=";
@@ -182,7 +182,7 @@ async fn set_and_get_round_trip_and_the_log_floor_holds() {
         for days in [1, 90, 364] {
             let err = store.set(c, days, "x", None, None).await.unwrap_err();
             assert!(
-                matches!(err, treato_common::Error::Validation(_)),
+                matches!(err, lullaby_common::Error::Validation(_)),
                 "{c} {days}: {err}"
             );
         }
@@ -398,7 +398,7 @@ async fn create_execute_stores_a_verifiable_proof_and_a_tombstone() {
     let mut body = proof.clone();
     body.as_object_mut().unwrap().remove("hash");
     let (expected,): (String,) = sqlx::query_as("SELECT encode(sha256($1::bytea), 'hex')")
-        .bind(treato_storage::erasure::canonical_json(&body).as_bytes())
+        .bind(lullaby_storage::erasure::canonical_json(&body).as_bytes())
         .fetch_one(&env.pool)
         .await
         .unwrap();
@@ -842,7 +842,7 @@ async fn legacy_audit_details_are_redacted_once_and_chained_rows_are_left_alone(
     let Some(env) = setup().await else { return };
     let _lock = LEGACY_LOCK.lock().await;
     let audit = env.storage.audit();
-    let run = treato_storage::audit::REDACT_LEGACY_DETAILS_RUN;
+    let run = lullaby_storage::audit::REDACT_LEGACY_DETAILS_RUN;
     sqlx::query("DELETE FROM maintenance_runs WHERE name = $1")
         .bind(run)
         .execute(&env.pool)
@@ -865,7 +865,7 @@ async fn legacy_audit_details_are_redacted_once_and_chained_rows_are_left_alone(
     let chained_details = format!("chained-{tag}@example.invalid");
     audit
         .record_event(
-            &treato_common::audit::AuditEvent::new("Test.LegacyRedaction")
+            &lullaby_common::audit::AuditEvent::new("Test.LegacyRedaction")
                 .details(&chained_details),
         )
         .await
@@ -951,7 +951,7 @@ async fn the_setup_links_class_is_seeded_at_thirty_days_and_is_in_the_schedule()
     assert_eq!(schedule.days(class::SETUP_LINKS), Some(30));
     assert_eq!(schedule.setup_links, 30);
     // The class is overridable like the other contact-data classes (the guard allows 0 and 7).
-    treato_storage::retention::validate_days(class::SETUP_LINKS, 7).unwrap();
+    lullaby_storage::retention::validate_days(class::SETUP_LINKS, 7).unwrap();
     assert!(store
         .get_all()
         .await

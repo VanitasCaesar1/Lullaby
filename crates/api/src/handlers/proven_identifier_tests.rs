@@ -3,11 +3,11 @@
 //! before the fix: the squatter's account was found, its row marked verified, and the code holder
 //! signed into it.
 //!
-//! DB-backed: every test returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: every test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::http::HeaderMap;
 use chrono::{Duration, Utc};
-use treato_common::{Credential, CredentialType, Session, User};
+use lullaby_common::{Credential, CredentialType, Session, User};
 use uuid::Uuid;
 
 use super::proven_identifier::settle_proven;
@@ -50,7 +50,7 @@ async fn proven_account(state: &AppState) -> User {
 
 /// What `POST /register` made before it closed: an address nobody proved, and a password.
 async fn squatted_account(state: &AppState, email: &str) -> User {
-    let hash = treato_auth_core::PasswordService::hash("squatter-Pass-8812").unwrap();
+    let hash = lullaby_core::PasswordService::hash("squatter-Pass-8812").unwrap();
     let user = User::new(email.to_string(), hash);
     state.storage.users().create(&user).await.unwrap();
     user
@@ -269,8 +269,8 @@ async fn settled_ops(state: &AppState, user_id: Uuid) -> Vec<String> {
     let page = state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
-            key_prefix: Some(treato_common::audit::key::IDENTIFIER_UNPROVEN_CLAIM_SETTLED.into()),
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
+            key_prefix: Some(lullaby_common::audit::key::IDENTIFIER_UNPROVEN_CLAIM_SETTLED.into()),
             target_id: Some(user_id.to_string()),
             ..Default::default()
         })

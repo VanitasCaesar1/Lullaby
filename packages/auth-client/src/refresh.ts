@@ -53,7 +53,7 @@ export async function isTokenStale(response: Response): Promise<boolean> {
 /**
  * A `fetch` that answers a `401 token_stale` with one refresh and one retry.
  *
- * The server sends `token_stale` only to requests that carry `X-Treato-Client`, and this retries
+ * The server sends `token_stale` only to requests that carry `X-Lullaby-Client`, and this retries
  * only such requests: a request without the header gets whatever the server answers, untouched.
  * The retry is the last word: its response, whatever it is, goes back to the caller (so a second
  * refusal cannot loop). If the refresh fails, its error is thrown.

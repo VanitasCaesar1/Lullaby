@@ -18,8 +18,8 @@
 //! Put ids in `details` and `metadata`, never an email, a phone number or a name.
 
 use axum::http::{header, HeaderMap};
-use treato_common::audit::{AuditActor, AuditActorType, AuditEvent};
-use treato_common::{AuditAction, AuditLog};
+use lullaby_common::audit::{AuditActor, AuditActorType, AuditEvent};
+use lullaby_common::{AuditAction, AuditLog};
 use uuid::Uuid;
 
 use crate::AppState;
@@ -89,17 +89,17 @@ pub async fn record(state: &AppState, event: AuditEvent) {
 mod tests {
     //! `every_console_write_is_audited_with_its_actor_and_target` is the sweep: it drives the
     //! admin write routes through the real router and reads the audit log back. DB-backed; it
-    //! returns at once without `TREATO_TEST_DATABASE_URL`. A route that writes without an
+    //! returns at once without `LULLABY_TEST_DATABASE_URL`. A route that writes without an
     //! `admin` actor and a target fails here.
 
     use axum::{
         body::Body,
         http::{HeaderValue, Method, Request, StatusCode},
     };
+    use lullaby_common::audit::AuditActorType;
+    use lullaby_common::{UserRole, UserStatus};
+    use lullaby_storage::audit::AuditEventFilter;
     use serde_json::{json, Value};
-    use treato_common::audit::AuditActorType;
-    use treato_common::{UserRole, UserStatus};
-    use treato_storage::audit::AuditEventFilter;
 
     use super::*;
     use crate::middleware::suspension_tests::{make_user, session_token};
@@ -500,7 +500,7 @@ mod tests {
         // Authz outbox retry: a failed row for a user, put back in the queue.
         let outbox = state.storage.authz_outbox();
         outbox
-            .enqueue_keys(&[treato_storage::authz_outbox::DirtyKey::GlobalRoles {
+            .enqueue_keys(&[lullaby_storage::authz_outbox::DirtyKey::GlobalRoles {
                 user_id: minor.id,
             }])
             .await
@@ -643,7 +643,7 @@ mod tests {
             "/admin/webhooks".into(),
             tk.clone(),
             Some(
-                json!({"url": "https://hooks.example.invalid/treato", "events": ["User.Created"]}),
+                json!({"url": "https://hooks.example.invalid/lullaby", "events": ["User.Created"]}),
             ),
         )
         .await;
@@ -701,7 +701,7 @@ mod tests {
         state
             .storage
             .upstream_providers()
-            .upsert(&treato_storage::upstream_providers::UpstreamProvider {
+            .upsert(&lullaby_storage::upstream_providers::UpstreamProvider {
                 id: provider_id.clone(),
                 display_name: "Sweep".into(),
                 kind: "oidc".into(),

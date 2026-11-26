@@ -2,18 +2,18 @@
 //! active link per organization, the progressive lock with its single-statement counter, the
 //! portal sessions, and the table's checks.
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` points at a database
-//! whose name starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
+//! whose name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 
 mod support;
 
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
+use lullaby_common::Organization;
+use lullaby_storage::setup_links::{IssueError, IssuedByPower, NewSetupLink, RevokeReason};
+use lullaby_storage::Storage;
 use tokio::sync::Barrier;
-use treato_common::Organization;
-use treato_storage::setup_links::{IssueError, IssuedByPower, NewSetupLink, RevokeReason};
-use treato_storage::Storage;
 use uuid::Uuid;
 
 struct Env {
@@ -23,7 +23,7 @@ struct Env {
 
 async fn env() -> Option<Env> {
     let url = support::test_url()?;
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let raw = sqlx::PgPool::connect(&url).await.unwrap();
@@ -69,7 +69,11 @@ fn hash() -> String {
     format!("h{}", Uuid::new_v4().simple())
 }
 
-async fn issue(env: &Env, org: &Organization, days: i32) -> treato_storage::setup_links::SetupLink {
+async fn issue(
+    env: &Env,
+    org: &Organization,
+    days: i32,
+) -> lullaby_storage::setup_links::SetupLink {
     let h = hash();
     let mut tx = env.storage.begin().await.unwrap();
     let link = env
@@ -233,7 +237,7 @@ async fn the_failure_statement_runs_and_assigns_each_column_once() {
     drop_org(&env, &org).await;
 }
 
-async fn ten_wrong_codes(env: &Env, link: Uuid) -> treato_storage::setup_links::WrongCode {
+async fn ten_wrong_codes(env: &Env, link: Uuid) -> lullaby_storage::setup_links::WrongCode {
     let mut last = None;
     for _ in 0..10 {
         last = wrong_code(&env.storage, link).await;
@@ -244,9 +248,9 @@ async fn ten_wrong_codes(env: &Env, link: Uuid) -> treato_storage::setup_links::
 /// What the portal does for a wrong code: count the guess, then lock if the guesses are spent.
 /// `None`: nothing was locked by this call (not spent yet, or the guess was not admitted).
 async fn wrong_code(
-    storage: &treato_storage::Storage,
+    storage: &lullaby_storage::Storage,
     link: Uuid,
-) -> Option<treato_storage::setup_links::WrongCode> {
+) -> Option<lullaby_storage::setup_links::WrongCode> {
     if !storage.setup_links().count_guess(link).await.unwrap() {
         return None;
     }
@@ -659,12 +663,16 @@ async fn intents_outside_the_known_four_are_refused_and_each_known_one_is_accept
 
 // ── Domain rows added through a link (D6, migration 085) ────────────────────────
 
-fn domain_row(org: &Organization, name: &str, verified: bool) -> treato_common::DomainVerification {
-    treato_common::DomainVerification {
+fn domain_row(
+    org: &Organization,
+    name: &str,
+    verified: bool,
+) -> lullaby_common::DomainVerification {
+    lullaby_common::DomainVerification {
         id: Uuid::new_v4(),
         organization_id: org.id,
         domain: format!("{name}-{}.example.invalid", org.slug),
-        verification_method: treato_common::VerificationMethod::DnsText,
+        verification_method: lullaby_common::VerificationMethod::DnsText,
         verification_token: "token".into(),
         verified,
         verified_at: verified.then(Utc::now),
@@ -901,10 +909,10 @@ async fn scrub_contact_nulls_every_row_with_that_address_in_any_case() {
 async fn account_erasure_leaves_link_rows_to_the_retention_scrub() {
     let Some(env) = env().await else { return };
     let org = org(&env).await;
-    // A contact who also has a Treato account under that very address.
+    // A contact who also has a Lullaby account under that very address.
     let tag = Uuid::new_v4().simple().to_string();
     let email = format!("both-{tag}@vendor.example.invalid");
-    let mut user = treato_common::User::new(email.clone(), String::new());
+    let mut user = lullaby_common::User::new(email.clone(), String::new());
     user.email_verified = true;
     env.storage.users().create(&user).await.unwrap();
     let h = hash();
@@ -921,8 +929,8 @@ async fn account_erasure_leaves_link_rows_to_the_retention_scrub() {
     // The erased tables name no setup link table: erasure is per account and a link has none.
     let erased = format!(
         "{:?} {:?}",
-        treato_storage::erasure::ERASED_TABLES,
-        treato_storage::erasure::ERASURE_EXTRA_TABLES
+        lullaby_storage::erasure::ERASED_TABLES,
+        lullaby_storage::erasure::ERASURE_EXTRA_TABLES
     );
     assert!(!erased.contains("setup_link"), "{erased}");
     // Deleting the account leaves the row with its address for the retention scrub.

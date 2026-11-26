@@ -3,8 +3,8 @@
 //! Accounts are keyed on `(provider, provider_user_id)` — the provider's stable
 //! `sub` claim. See migration `015_social_accounts.sql`.
 
+use lullaby_common::{Error, Result, SocialAccount, SocialProvider};
 use sqlx::PgPool;
-use treato_common::{Error, Result, SocialAccount, SocialProvider};
 use uuid::Uuid;
 
 /// The unique index over `(user_id, provider)` for Google and Apple (migration 041).
@@ -117,7 +117,7 @@ impl SocialStore {
     ///
     /// # Errors
     /// Returns an error if the insert fails.
-    pub async fn save_state(&self, s: &treato_common::SocialLoginState) -> Result<()> {
+    pub async fn save_state(&self, s: &lullaby_common::SocialLoginState) -> Result<()> {
         sqlx::query(
             "INSERT INTO social_login_states (id, provider, oauth_params, nonce, created_at, expires_at) \
                  VALUES ($1,$2,$3,$4,$5,$6)",
@@ -139,7 +139,10 @@ impl SocialStore {
     ///
     /// # Errors
     /// Returns an error if the query fails or the stored provider is unknown.
-    pub async fn consume_state(&self, id: &str) -> Result<Option<treato_common::SocialLoginState>> {
+    pub async fn consume_state(
+        &self,
+        id: &str,
+    ) -> Result<Option<lullaby_common::SocialLoginState>> {
         let row = sqlx::query_as::<_, SocialStateRow>(
             "DELETE FROM social_login_states WHERE id = $1 RETURNING *",
         )
@@ -232,11 +235,11 @@ struct SocialStateRow {
 }
 
 impl SocialStateRow {
-    fn into_state(self) -> Result<treato_common::SocialLoginState> {
+    fn into_state(self) -> Result<lullaby_common::SocialLoginState> {
         let provider = self.provider.parse::<SocialProvider>().map_err(|()| {
             Error::Storage(format!("Unknown social provider in DB: {}", self.provider))
         })?;
-        Ok(treato_common::SocialLoginState {
+        Ok(lullaby_common::SocialLoginState {
             id: self.id,
             provider,
             oauth_params: self.oauth_params,

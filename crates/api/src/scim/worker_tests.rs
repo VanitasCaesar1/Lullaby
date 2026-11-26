@@ -4,9 +4,9 @@
 
 use axum::http::{Method, StatusCode};
 use chrono::{Duration, Utc};
+use lullaby_common::{MemberRole, OrganizationMember};
+use lullaby_storage::scim::DirectoryState;
 use serde_json::{json, Value};
-use treato_common::{MemberRole, OrganizationMember};
-use treato_storage::scim::DirectoryState;
 use uuid::Uuid;
 
 use super::middleware_tests::{fx, Fx};
@@ -225,7 +225,7 @@ async fn a_manual_admin_and_an_administrative_custom_role_holder_lose_the_seat_t
         .state
         .storage
         .custom_roles()
-        .create(&treato_storage::org_custom_roles::NewCustomRole {
+        .create(&lullaby_storage::org_custom_roles::NewCustomRole {
             organization_id: f.org.id,
             slug: "ops",
             display_name: "Ops",
@@ -324,7 +324,7 @@ async fn a_failure_retries_on_the_schedule_fails_after_the_last_attempt_alerts_a
     sqlx::query(&format!("CREATE TRIGGER {trigger} BEFORE INSERT ON organization_members FOR EACH ROW WHEN (NEW.organization_id = '{}') EXECUTE FUNCTION scim_seat_fail()", f.org.id)).execute(&pool().await).await.unwrap();
 
     let mut now = Utc::now() + Duration::seconds(1);
-    let delays = treato_common::webhook::RETRY_DELAYS_SECS;
+    let delays = lullaby_common::webhook::RETRY_DELAYS_SECS;
     for (n, delay) in delays.iter().enumerate() {
         let t = run_once(&f.state, now, Some(f.dir.id)).await;
         assert_eq!(
@@ -357,7 +357,7 @@ async fn a_failure_retries_on_the_schedule_fails_after_the_last_attempt_alerts_a
         .state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             organization_id: Some(f.org.id),
             key_prefix: Some("Directory.Sync.Failed".into()),
             limit: 10,
@@ -681,7 +681,7 @@ async fn a_one_person_deactivation_sends_the_payload_the_worker_sends_for_a_grou
     assert_eq!(from_worker.targets[0].id, a.to_string());
     assert_eq!(from_request.targets[0].id, b.to_string());
     // Equal field by field once the ids and times are set aside.
-    let normal = |e: &treato_common::audit::AuditEvent| {
+    let normal = |e: &lullaby_common::audit::AuditEvent| {
         let mut v = serde_json::to_value(e).unwrap();
         let o = v.as_object_mut().unwrap();
         for k in ["id", "timestamp", "user_id"] {
@@ -752,7 +752,7 @@ async fn a_former_owner_the_directory_deactivated_loses_the_seat_after_a_transfe
         .unwrap();
     assert_eq!(
         out,
-        treato_storage::organizations::TransferOutcome::Transferred
+        lullaby_storage::organizations::TransferOutcome::Transferred
     );
     let t = tick(&f).await;
     assert!(t.claimed >= 1 && t.failed == 0, "{t:?}");
@@ -786,7 +786,7 @@ async fn a_co_owner_demoted_by_a_seat_write_is_recomputed() {
         .await
         .unwrap();
     assert!(
-        matches!(out, treato_storage::SeatPut::Applied { changed: true }),
+        matches!(out, lullaby_storage::SeatPut::Applied { changed: true }),
         "{out:?}"
     );
     tick(&f).await;
@@ -889,7 +889,7 @@ async fn a_co_owner_demoted_in_the_console_is_recomputed() {
             &[viewer],
             &[],
             None,
-            treato_storage::org_custom_roles::AdminRoles::Refuse,
+            lullaby_storage::org_custom_roles::AdminRoles::Refuse,
         )
         .await
         .unwrap();
@@ -932,7 +932,7 @@ async fn live_sessions_of(account: Uuid) -> i64 {
         .unwrap()
 }
 
-async fn account_status(f: &Fx, account: Uuid) -> treato_common::UserStatus {
+async fn account_status(f: &Fx, account: Uuid) -> lullaby_common::UserStatus {
     f.state
         .storage
         .users()
@@ -947,7 +947,7 @@ async fn deactivated_rows(f: &Fx) -> usize {
     f.state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             organization_id: Some(f.org.id),
             key_prefix: Some("Directory.User.Deactivated".to_string()),
             limit: 50,
@@ -1011,7 +1011,7 @@ async fn the_worker_deactivates_a_former_owner_as_the_request_path_does() {
     );
     assert_eq!(
         account_status(&f, co).await,
-        treato_common::UserStatus::Suspended,
+        lullaby_common::UserStatus::Suspended,
         "managed here, no other door (Q1)"
     );
     assert_eq!(deactivated_rows(&f).await, 1);
@@ -1058,7 +1058,7 @@ async fn the_worker_ends_the_sessions_of_a_former_owner_the_directory_deleted() 
     assert_eq!(live_sessions_of(co).await, 0);
     assert_eq!(
         account_status(&f, co).await,
-        treato_common::UserStatus::Suspended
+        lullaby_common::UserStatus::Suspended
     );
     f.done().await;
 }
@@ -1099,7 +1099,7 @@ async fn the_dry_run_counts_what_the_worker_then_creates() {
         .dry_run(
             f.org.id,
             f.dir.id,
-            treato_storage::scim::SeatRule::MappedGroups,
+            lullaby_storage::scim::SeatRule::MappedGroups,
         )
         .await
         .unwrap();

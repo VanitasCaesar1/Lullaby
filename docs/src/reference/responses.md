@@ -1,6 +1,6 @@
 # API Response Formats
 
-Standard response formats used across Treato ID API.
+Standard response formats used across Lullaby API.
 
 ## Success Responses
 

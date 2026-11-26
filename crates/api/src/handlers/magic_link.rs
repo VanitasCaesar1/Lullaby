@@ -28,9 +28,9 @@ use std::time::Duration;
 
 use axum::http::HeaderMap;
 use axum::{extract::State, http::StatusCode, Json};
+use lullaby_common::{CredentialType, EmailTemplate, SignInExperience, User, UserStatus};
+use lullaby_storage::{NewOneTimeToken, OneTimeTokenPurpose};
 use serde::{Deserialize, Serialize};
-use treato_common::{CredentialType, EmailTemplate, SignInExperience, User, UserStatus};
-use treato_storage::{NewOneTimeToken, OneTimeTokenPurpose};
 
 use super::email_otp::{complete_email_login, EmailOtpVerifyResponse, EmailProof};
 use super::mfa_policy::SignInOutcome;
@@ -110,7 +110,7 @@ fn is_valid_email(email: &str) -> bool {
 /// `users.email` column (an unverified row never answers: `proven_identifier`). A storage failure is an error, never "no account", so an outage cannot turn an
 /// existing user into a sign-up.
 async fn find_user_by_email(state: &AppState, email: &str) -> Result<Option<User>, HandlerError> {
-    let db_error = |e: treato_common::Error| {
+    let db_error = |e: lullaby_common::Error| {
         tracing::error!(error = %e, "magic link user lookup failed");
         internal()
     };
@@ -483,12 +483,12 @@ async fn create_account(state: &AppState, email: &str) -> Result<(User, bool), H
     match state.storage.users().create(&user).await {
         Ok(()) => {
             let audit =
-                treato_common::AuditLog::new(user.id, treato_common::AuditAction::AccountCreated)
+                lullaby_common::AuditLog::new(user.id, lullaby_common::AuditAction::AccountCreated)
                     .with_details("Registered via magic link");
             let _ = state.storage.audit().record_audit(&audit).await;
             Ok((user, true))
         }
-        Err(treato_common::Error::UserAlreadyExists) => find_user_by_email(state, email)
+        Err(lullaby_common::Error::UserAlreadyExists) => find_user_by_email(state, email)
             .await?
             .map(|u| (u, false))
             .ok_or_else(internal),
@@ -587,7 +587,7 @@ pub async fn magic_link_verify(
 #[cfg(test)]
 mod tests {
     //! Handler tests. Those marked "DB-backed" return at once without
-    //! `TREATO_TEST_DATABASE_URL`. The sign-in experience row is global, so they hold
+    //! `LULLABY_TEST_DATABASE_URL`. The sign-in experience row is global, so they hold
     //! `ROW_LOCK` and put the original row back before releasing it (also when an assertion
     //! fails: the scenario runs in its own task).
 
@@ -595,9 +595,9 @@ mod tests {
     use std::sync::{Arc, Mutex};
 
     use axum::{extract::State as AxState, http::Method as HttpMethod, routing::post, Router};
+    use lullaby_common::{SignInExperience, User, UserStatus};
+    use lullaby_storage::{NewOneTimeToken, OneTimeTokenPurpose};
     use serde_json::{json, Value};
-    use treato_common::{SignInExperience, User, UserStatus};
-    use treato_storage::{NewOneTimeToken, OneTimeTokenPurpose};
     use uuid::Uuid;
 
     use super::*;
@@ -605,8 +605,8 @@ mod tests {
     use crate::middleware::{SCOPE_INTERNAL_READ, SCOPE_SIGN_IN_LINKS_SEND};
     use crate::test_http::TEST_MACHINE_CLIENT;
     use crate::test_support::{app_for, request_json, send, test_database_url, test_state_with};
-    use treato_common::audit::{key as audit_key, AuditActorType};
-    use treato_common::UserRole;
+    use lullaby_common::audit::{key as audit_key, AuditActorType};
+    use lullaby_common::UserRole;
 
     type Mails = Arc<Mutex<Vec<Value>>>;
 
@@ -815,7 +815,7 @@ mod tests {
         };
         let app = app_for(state.clone()).await;
         let email = unique_email("totp");
-        let secret = treato_auth_core::TotpService::generate_secret().unwrap();
+        let secret = lullaby_core::TotpService::generate_secret().unwrap();
         let mut user = User::new(email.clone(), "not-a-real-hash".to_string());
         // An account that set up an authenticator app proved its address; one that proved
         // nothing is taken over and stripped by the link (`proven_identifier`).
@@ -841,7 +841,7 @@ mod tests {
 
             // `/login/mfa` finishes it, as after a password.
             let code =
-                treato_auth_core::TotpService::generate_current(&secret, &e2, "Treato ID").unwrap();
+                lullaby_core::TotpService::generate_current(&secret, &e2, "Lullaby").unwrap();
             let res = call(
                 &app,
                 "/login/mfa",
@@ -903,7 +903,7 @@ mod tests {
                 .unwrap();
             assert!(log
                 .iter()
-                .any(|l| l.action == treato_common::AuditAction::Login));
+                .any(|l| l.action == lullaby_common::AuditAction::Login));
             let reloaded = st.storage.users().get(uid).await.unwrap().unwrap();
             assert!(reloaded.email_verified);
 
@@ -919,12 +919,12 @@ mod tests {
             assert!(history[0].success);
             assert_eq!(
                 history[0].login_method,
-                Some(treato_common::LoginMethod::MagicLink)
+                Some(lullaby_common::LoginMethod::MagicLink)
             );
             let events = st
                 .storage
                 .audit()
-                .list_events(&treato_storage::audit::AuditEventFilter {
+                .list_events(&lullaby_storage::audit::AuditEventFilter {
                     key_prefix: Some("Interaction.SignIn.Submit".to_string()),
                     actor_id: Some(uid.to_string()),
                     limit: 50,
@@ -1035,7 +1035,7 @@ mod tests {
                 .unwrap();
             assert!(log
                 .iter()
-                .any(|l| l.action == treato_common::AuditAction::AccountCreated));
+                .any(|l| l.action == lullaby_common::AuditAction::AccountCreated));
             let _ = st.storage.users().delete(user.id).await;
 
             let res = call(&app, "/magic-link/verify", json!({"token": token})).await;
@@ -1079,11 +1079,11 @@ mod tests {
     async fn sent_events(
         state: &AppState,
         user: Uuid,
-    ) -> Vec<treato_common::audit::StoredAuditEvent> {
+    ) -> Vec<lullaby_common::audit::StoredAuditEvent> {
         state
             .storage
             .audit()
-            .list_events(&treato_storage::audit::AuditEventFilter {
+            .list_events(&lullaby_storage::audit::AuditEventFilter {
                 key_prefix: Some(audit_key::USER_SIGN_IN_LINK_SENT.to_string()),
                 target_id: Some(user.to_string()),
                 limit: 50,
@@ -1325,7 +1325,7 @@ mod tests {
             let res = internal_send(
                 &app,
                 &good,
-                json!({"user_id": uid, "client_id": "test-web", "app_source": "treato-web"}),
+                json!({"user_id": uid, "client_id": "test-web", "app_source": "example-web"}),
             )
             .await;
             assert_eq!(res.status, StatusCode::OK, "{}", res.text());
@@ -1343,7 +1343,7 @@ mod tests {
                 .unwrap()
                 .expect("the token row");
             assert_eq!(row.client_id.as_deref(), Some("test-web"));
-            assert_eq!(row.app_source.as_deref(), Some("treato-web"));
+            assert_eq!(row.app_source.as_deref(), Some("example-web"));
             assert_eq!(row.purpose, OneTimeTokenPurpose::SignIn);
 
             // The audit row names the machine client and holds no address.
@@ -1435,7 +1435,7 @@ mod tests {
         };
         let app = app_for(state.clone()).await;
         let email = unique_email("method");
-        let secret = treato_auth_core::TotpService::generate_secret().unwrap();
+        let secret = lullaby_core::TotpService::generate_secret().unwrap();
         let mut user = User::new(email.clone(), "not-a-real-hash".to_string());
         user.email_verified = true;
         user.totp_secret = Some(secret.clone());
@@ -1453,7 +1453,7 @@ mod tests {
             assert_eq!(body["requires_mfa"], json!(true), "{body}");
 
             let code =
-                treato_auth_core::TotpService::generate_current(&secret, &e2, "Treato ID").unwrap();
+                lullaby_core::TotpService::generate_current(&secret, &e2, "Lullaby").unwrap();
             let res = call(
                 &app,
                 "/login/mfa",
@@ -1472,7 +1472,7 @@ mod tests {
             assert!(history[0].success);
             assert_eq!(
                 history[0].login_method,
-                Some(treato_common::LoginMethod::MagicLink),
+                Some(lullaby_common::LoginMethod::MagicLink),
                 "recorded as the first factor that was used, not as a password"
             );
         })

@@ -3,8 +3,8 @@
 //! fragment, the browser token in an `HttpOnly` cookie.
 
 use chrono::{DateTime, Utc};
+use lullaby_common::{Error, Result};
 use sqlx::{PgConnection, PgPool};
-use treato_common::{Error, Result};
 use uuid::Uuid;
 
 /// Who began the sign-in (`sso_handoffs.initiated`).
@@ -39,7 +39,7 @@ impl Initiated {
 pub struct SsoHandoff {
     /// SHA-256 (hex) of the secret in the URL fragment.
     pub handoff_hash: String,
-    /// SHA-256 (hex) of the token in the `treato_sso_handoff` cookie.
+    /// SHA-256 (hex) of the token in the `lullaby_sso_handoff` cookie.
     pub browser_hash: String,
     /// The session the sign-in made (bound to the organization).
     pub session_id: Uuid,

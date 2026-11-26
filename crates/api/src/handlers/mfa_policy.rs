@@ -41,8 +41,8 @@
 //! `403 {"error":"mfa_required_for_organization"}`. The base login is never blocked.
 
 use axum::{http::Method, http::StatusCode, Json};
+use lullaby_common::MfaPolicy;
 use serde::Serialize;
-use treato_common::MfaPolicy;
 use uuid::Uuid;
 
 use super::adaptive_mfa::{AdaptiveReason, SignInContext};
@@ -77,7 +77,7 @@ pub(crate) enum FirstFactorMfa {
 /// must not turn off when the database blips.
 pub(crate) async fn first_factor_policy(
     state: &AppState,
-    user: &treato_common::User,
+    user: &lullaby_common::User,
 ) -> Result<FirstFactorMfa, ApiError> {
     if user.has_2fa_enabled() {
         return Ok(FirstFactorMfa::None);
@@ -108,7 +108,7 @@ pub(crate) async fn first_factor_policy(
 /// The `mfa_required` response for a user who must enroll a factor, with an enrollment token.
 pub(crate) async fn create_enrollment_challenge(
     state: &AppState,
-    user: &treato_common::User,
+    user: &lullaby_common::User,
     first_factor: &str,
 ) -> Result<LoginResponse, (StatusCode, Json<ErrorResponse>)> {
     let token = Uuid::new_v4().to_string();
@@ -183,7 +183,7 @@ pub(crate) struct SecondFactorStep {
 ///   event (and, in a later commit, the alert).
 pub(crate) async fn passwordless_second_factor(
     state: &AppState,
-    user: &treato_common::User,
+    user: &lullaby_common::User,
     ctx: &SignInContext<'_>,
 ) -> Result<SecondFactorStep, (StatusCode, Json<ErrorResponse>)> {
     let adaptive = super::adaptive_mfa::adaptive_reason(state, user, ctx).await;
@@ -228,7 +228,7 @@ pub(crate) async fn passwordless_second_factor(
 /// have no page to ask for a step: one that owes it goes back with `interaction_required`.
 pub(crate) async fn owes_second_factor(
     state: &AppState,
-    user: &treato_common::User,
+    user: &lullaby_common::User,
     ctx: &SignInContext<'_>,
 ) -> Result<Owes, ApiError> {
     let adaptive = super::adaptive_mfa::adaptive_reason(state, user, ctx).await;
@@ -255,7 +255,7 @@ enum Owed {
 
 async fn owed_after_passwordless(
     state: &AppState,
-    user: &treato_common::User,
+    user: &lullaby_common::User,
 ) -> Result<Option<Owed>, ApiError> {
     if user.has_totp() {
         return Ok(Some(Owed::Code));
@@ -350,11 +350,11 @@ pub(crate) async fn resolve_enrollment_token(
 }
 
 /// Whether `amr` records a second factor: two verified factor classes
-/// (`treato_common::amr::is_multi_factor`). The `mfa` marker counts for nothing, so a single
+/// (`lullaby_common::amr::is_multi_factor`). The `mfa` marker counts for nothing, so a single
 /// factor (an email or phone code, a link, a federated sign-in, a passkey without `uv`) never
 /// passes; a passkey the authenticator user-verified (`passkey` + `uv`) does.
 pub(crate) fn has_second_factor(amr: &[String]) -> bool {
-    treato_common::amr::is_multi_factor(amr)
+    lullaby_common::amr::is_multi_factor(amr)
 }
 
 /// The `amr` value that says the organization's IdP used more than one factor.
@@ -370,7 +370,7 @@ fn idp_mfa_for(amr: &[String], sso_org_id: Option<Uuid>, org_id: Uuid) -> bool {
 /// requirement, a second factor, or (bound to `org` only) the IdP's `idp_mfa` or the connection's
 /// attestation (B6).
 fn org_mfa_satisfied(
-    org: &treato_common::Organization,
+    org: &lullaby_common::Organization,
     amr: &[String],
     sso_org_id: Option<Uuid>,
 ) -> bool {
@@ -410,9 +410,9 @@ pub(crate) async fn remember_first_factor(
 /// magic-link or e-mail-code sign-in that owed an authenticator code is not logged as a password
 /// one. `None` (a challenge older than the kept factor, or a lost write) and any value this
 /// table does not know stay `Password`, as every such sign-in was recorded before.
-pub(crate) fn login_method_of(first_factor: Option<&str>) -> treato_common::LoginMethod {
-    use treato_common::amr::method;
-    use treato_common::LoginMethod;
+pub(crate) fn login_method_of(first_factor: Option<&str>) -> lullaby_common::LoginMethod {
+    use lullaby_common::amr::method;
+    use lullaby_common::LoginMethod;
     match first_factor {
         Some(method::EMAIL_OTP) => LoginMethod::EmailOtp,
         Some(method::MAGIC_LINK) => LoginMethod::MagicLink,
@@ -486,15 +486,15 @@ pub(crate) async fn require_org_mfa(
 
 #[cfg(test)]
 mod tests {
-    //! The tests marked "DB-backed" return at once when `TREATO_TEST_DATABASE_URL` is unset.
+    //! The tests marked "DB-backed" return at once when `LULLABY_TEST_DATABASE_URL` is unset.
     //! They change the one global sign-in experience row, so each holds `ROW_LOCK` and puts the
     //! original row back before it releases it.
 
     use axum::{http::StatusCode, Router};
-    use serde_json::{json, Value};
-    use treato_common::{
+    use lullaby_common::{
         MemberRole, Organization, OrganizationMember, Session, SignInExperience, User, UserRole,
     };
+    use serde_json::{json, Value};
 
     use super::*;
 
@@ -503,26 +503,28 @@ mod tests {
 
     #[test]
     fn the_attestation_counts_only_for_a_session_bound_to_that_organization() {
-        let mut org = treato_common::Organization::new("A".into(), "a".into(), Uuid::new_v4());
+        let mut org = lullaby_common::Organization::new("A".into(), "a".into(), Uuid::new_v4());
         org.is_mfa_required = true;
-        org.sso_config = Some(treato_common::SsoConfig::Oidc(treato_common::OidcConfig {
-            issuer: "https://idp.example.test".into(),
-            client_id: "c".into(),
-            client_secret: "s".into(),
-            authorization_endpoint: None,
-            token_endpoint: None,
-            userinfo_endpoint: None,
-            jwks_uri: None,
-            scopes: vec!["openid".into()],
-            claim_mapping: treato_common::OidcClaimMapping::default(),
-            idp_enforces_mfa: false,
-        }));
+        org.sso_config = Some(lullaby_common::SsoConfig::Oidc(
+            lullaby_common::OidcConfig {
+                issuer: "https://idp.example.test".into(),
+                client_id: "c".into(),
+                client_secret: "s".into(),
+                authorization_endpoint: None,
+                token_endpoint: None,
+                userinfo_endpoint: None,
+                jwks_uri: None,
+                scopes: vec!["openid".into()],
+                claim_mapping: lullaby_common::OidcClaimMapping::default(),
+                idp_enforces_mfa: false,
+            },
+        ));
         let sso = amr(&["sso"]);
         assert!(
             !org_mfa_satisfied(&org, &sso, Some(org.id)),
             "no signal, no attestation"
         );
-        if let Some(treato_common::SsoConfig::Oidc(c)) = &mut org.sso_config {
+        if let Some(lullaby_common::SsoConfig::Oidc(c)) = &mut org.sso_config {
             c.idp_enforces_mfa = true;
         }
         assert!(org_mfa_satisfied(&org, &sso, Some(org.id)));
@@ -546,7 +548,7 @@ mod tests {
     const PASSWORD: &str = "Str0ng-Passw0rd";
 
     async fn user_with_password(state: &AppState) -> User {
-        let hash = treato_auth_core::PasswordService::hash_async(PASSWORD.to_string())
+        let hash = lullaby_core::PasswordService::hash_async(PASSWORD.to_string())
             .await
             .unwrap();
         let mut user = User::new(format!("mfa-{}@example.invalid", Uuid::new_v4()), hash);
@@ -582,7 +584,7 @@ mod tests {
 
     fn with_passkey(mut user: User) -> User {
         user.webauthn_credentials
-            .push(treato_common::user::WebAuthnCredential {
+            .push(lullaby_common::user::WebAuthnCredential {
                 id: "cred-1".into(),
                 name: "Phone".into(),
                 credential_data: "{}".into(),
@@ -598,7 +600,7 @@ mod tests {
     }
 
     fn with_totp(mut user: User) -> User {
-        user.totp_secret = Some(treato_auth_core::TotpService::generate_secret().unwrap());
+        user.totp_secret = Some(lullaby_core::TotpService::generate_secret().unwrap());
         user.totp_enabled = true;
         user
     }
@@ -852,8 +854,7 @@ mod tests {
 
         // The existing /login/mfa cannot finish before a factor is enabled.
         let code =
-            treato_auth_core::TotpService::generate_current(&secret, &user.email, "Treato ID")
-                .unwrap();
+            lullaby_core::TotpService::generate_current(&secret, &user.email, "Lullaby").unwrap();
         let res = request_json(
             &app,
             Method::POST,
@@ -879,8 +880,7 @@ mod tests {
 
         // Now /login/mfa with the same token completes the login, with a second factor in amr.
         let code =
-            treato_auth_core::TotpService::generate_current(&secret, &user.email, "Treato ID")
-                .unwrap();
+            lullaby_core::TotpService::generate_current(&secret, &user.email, "Lullaby").unwrap();
         let res = request_json(
             &app,
             Method::POST,
@@ -1179,7 +1179,7 @@ mod tests {
 
     #[test]
     fn a_challenge_is_recorded_under_the_first_factor_it_followed() {
-        use treato_common::LoginMethod as M;
+        use lullaby_common::LoginMethod as M;
         for (first, want) in [
             (Some("password"), M::Password),
             (Some("magic_link"), M::MagicLink),

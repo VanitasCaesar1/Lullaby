@@ -20,8 +20,8 @@
 //! [`take_state`]: UpstreamProviderStore::take_state
 
 use chrono::{DateTime, Utc};
+use lullaby_common::{Error, Result};
 use sqlx::PgPool;
-use treato_common::{Error, Result};
 use uuid::Uuid;
 
 /// Environment variable names a `client_secret_ref` may name.

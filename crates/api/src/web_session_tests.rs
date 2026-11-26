@@ -1,5 +1,5 @@
 //! The browser session end to end through the real router (docs/designs/console-access.md).
-//! DB-backed: every test returns at once when `TREATO_TEST_DATABASE_URL` is unset.
+//! DB-backed: every test returns at once when `LULLABY_TEST_DATABASE_URL` is unset.
 //!
 //! Requests here go through `test_support::cookie_request` or carry `x-test-raw`, so the
 //! test router's bearer-to-cookie shim never rewrites them.
@@ -9,11 +9,11 @@ use axum::{
     http::{header, Method, Request, StatusCode},
     Router,
 };
-use serde_json::{json, Value};
-use treato_auth_core::JwtService;
-use treato_common::{
+use lullaby_common::{
     MemberRole, Organization, OrganizationMember, Session, User, UserRole, UserStatus,
 };
+use lullaby_core::JwtService;
+use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::cookies::SESSION_COOKIE;
@@ -271,7 +271,7 @@ async fn a_foreign_or_missing_origin_cannot_use_the_cookie() {
         assert_eq!(res.json(), json!({ "error": "origin_refused" }), "{what}");
     };
     for origin in [
-        "https://treatoapp.com",
+        "https://lullaby.test",
         "https://evil.example",
         "null",
         "http://localhost:3006",
@@ -370,7 +370,7 @@ async fn a_foreign_or_missing_origin_cannot_use_the_cookie() {
         "/profile",
         &[
             bearer(&token),
-            ("origin", "https://treatoapp.com".to_string()),
+            ("origin", "https://lullaby.test".to_string()),
         ],
         None,
     )
@@ -482,7 +482,7 @@ async fn the_exchange_refuses_what_it_must() {
     // Origin: foreign and missing are refused, and nothing is spent.
     let (refresh, access, sid) = fresh_sign_in(&state, &user, None).await;
     let body = json!({ "refresh_token": refresh, "access_token": access });
-    for origin in [Some("https://treatoapp.com"), None] {
+    for origin in [Some("https://lullaby.test"), None] {
         let res = exchange(&app, origin, body.clone()).await;
         assert_eq!(res.status, StatusCode::FORBIDDEN, "{origin:?}");
         assert_eq!(res.json(), json!({ "error": "origin_refused" }));
@@ -542,9 +542,9 @@ async fn the_exchange_refuses_what_it_must() {
     assert!(set_cookie(&res).is_empty());
 }
 
-/// Only a session the hosted Treato ID sign-in created (no client; the hosted SSO sign-in makes
+/// Only a session the hosted Lullaby sign-in created (no client; the hosted SSO sign-in makes
 /// one too) becomes a cookie. A website-BFF session, a desktop-app session, a third-party client's
-/// session and one of the retired `treato-sso` client are refused, and nothing about them changes.
+/// session and one of the retired `legacy-sso` client are refused, and nothing about them changes.
 #[tokio::test(flavor = "multi_thread")]
 async fn only_a_hosted_sign_in_session_becomes_a_cookie() {
     if test_database_url().is_none() {
@@ -554,7 +554,7 @@ async fn only_a_hosted_sign_in_session_becomes_a_cookie() {
     let app = app_for(state.clone()).await;
     let user = make_user(&state, UserStatus::Active, UserRole::Admin).await;
     let third_party = format!("partner-{}", Uuid::new_v4());
-    for client in ["test-web", "test-web-2", "treato-sso", third_party.as_str()] {
+    for client in ["test-web", "test-web-2", "legacy-sso", third_party.as_str()] {
         // The access token verifies: the refusal is the session's client, not the token.
         state.jwt_service.add_expected_audience(client);
         let (refresh, access, sid) = fresh_sign_in(&state, &user, Some(client)).await;
@@ -722,7 +722,7 @@ async fn the_console_role_and_step_up_and_mfa_hold_under_the_cookie() {
     // not use it is told to sign in again; one whose sign-in used it opens the console.
     let res = cookie_request(&app, Method::GET, "/admin/stats", &secret, None, None).await;
     assert_eq!(res.json(), json!({ "error": "admin_mfa_required" }));
-    admin.totp_secret = Some(treato_auth_core::TotpService::generate_secret().unwrap());
+    admin.totp_secret = Some(lullaby_core::TotpService::generate_secret().unwrap());
     admin.totp_enabled = true;
     state.storage.users().update(&admin).await.unwrap();
     state
@@ -767,7 +767,7 @@ async fn the_console_role_and_step_up_and_mfa_hold_under_the_cookie() {
             .header(RAW_REQUEST_HEADER, "1")
             .header(header::COOKIE, format!("{SESSION_COOKIE}={secret}"))
             .header(header::ORIGIN, ORIGIN)
-            .header("x-treato-step-up", proof.to_string())
+            .header("x-lullaby-step-up", proof.to_string())
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(json!({ "role": "admin" }).to_string()))
             .unwrap();
@@ -791,7 +791,7 @@ async fn the_console_role_and_step_up_and_mfa_hold_under_the_cookie() {
     // only. Another session's proof is not accepted.
     let owner = make_user(&state, UserStatus::Active, UserRole::SuperAdmin).await;
     let mut owner_row = state.storage.users().get(owner.id).await.unwrap().unwrap();
-    owner_row.totp_secret = Some(treato_auth_core::TotpService::generate_secret().unwrap());
+    owner_row.totp_secret = Some(lullaby_core::TotpService::generate_secret().unwrap());
     owner_row.totp_enabled = true;
     state.storage.users().update(&owner_row).await.unwrap();
     state
@@ -974,9 +974,9 @@ async fn the_request_claims_of_a_cookie_are_the_documented_mapping() {
     );
     session.org_id = Some(org);
     let now = chrono::Utc::now();
-    session.assurance = treato_common::SessionAssurance {
+    session.assurance = lullaby_common::SessionAssurance {
         amr: vec!["pwd".into(), "otp".into()],
-        acr: Some("urn:treato:strong".into()),
+        acr: Some("urn:lullaby:strong".into()),
         auth_time: Some(now),
     };
     let c = crate::web_session::request_claims(&state, &session, &user, now);
@@ -995,12 +995,12 @@ async fn the_request_claims_of_a_cookie_are_the_documented_mapping() {
     assert_eq!(c.exp, session.expires_at.timestamp());
     assert_eq!(c.org_id, Some(org.to_string()));
     assert_eq!(c.amr, vec!["pwd".to_string(), "otp".to_string()]);
-    assert_eq!(c.acr.as_deref(), Some("urn:treato:strong"));
+    assert_eq!(c.acr.as_deref(), Some("urn:lullaby:strong"));
     assert_eq!(c.auth_time, Some(now.timestamp()));
     assert!(c.act.is_none() && c.impersonator_id.is_none());
-    assert!(c.roles.is_none() && c.treato.is_none() && c.scope.is_none() && c.jti.is_none());
+    assert!(c.roles.is_none() && c.lullaby.is_none() && c.scope.is_none() && c.jti.is_none());
     // A migrated session has no assurance: empty amr, no acr, no auth_time (fail closed).
-    session.assurance = treato_common::SessionAssurance::default();
+    session.assurance = lullaby_common::SessionAssurance::default();
     let c = crate::web_session::request_claims(&state, &session, &user, now);
     assert!(c.amr.is_empty() && c.acr.is_none() && c.auth_time.is_none());
 }

@@ -1,12 +1,12 @@
 //! The actor types of phase D, D2: a setup-link actor audits as `setup_link` with no name, has no
 //! user id, and cannot become the member actor the owner-only operations take.
 //!
-//! The DB-backed test is skipped without `TREATO_TEST_DATABASE_URL`; the others run anywhere.
+//! The DB-backed test is skipped without `LULLABY_TEST_DATABASE_URL`; the others run anywhere.
 
 use axum::http::{Method, StatusCode};
+use lullaby_common::audit::{AuditActor, AuditEvent};
+use lullaby_common::UserRole;
 use serde_json::Value;
-use treato_common::audit::{AuditActor, AuditEvent};
-use treato_common::UserRole;
 use uuid::Uuid;
 
 use super::sso_draft::{Actor, MemberActor};
@@ -159,7 +159,7 @@ async fn events_api_returns_actor_type_setup_link_and_filters_by_the_link_id() {
     for _ in 0..2 {
         let event = AuditEvent::new("Organization.Domain.Added")
             .actor(Actor::SetupLink(link).audit())
-            .target(treato_common::audit::AuditTarget::new("organization", org));
+            .target(lullaby_common::audit::AuditTarget::new("organization", org));
         state.storage.audit().record_event(&event).await.unwrap();
     }
     // Another actor's row does not show under the link's id.

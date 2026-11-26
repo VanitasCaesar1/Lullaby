@@ -1,4 +1,4 @@
-# Rust rules for treato-auth
+# Rust rules for Lullaby
 
 These are enforced by CI where a tool can enforce them and by review where it cannot. If a rule blocks you, change the rule in a commit of its own, not the code.
 
@@ -6,7 +6,7 @@ These are enforced by CI where a tool can enforce them and by review where it ca
 
 - `cargo fmt --all --check`
 - `cargo clippy --workspace --all-targets -- -D warnings`
-- `cargo test --workspace` against a throwaway Postgres named `treato_test_*`
+- `cargo test --workspace` against a throwaway Postgres named `lullaby_test_*`
 - `cargo audit`
 - `cd web && npm ci && npm run build`
 
@@ -31,7 +31,7 @@ These are enforced by CI where a tool can enforce them and by review where it ca
 
 - Every bug fix ships with a test that failed before the fix.
 - Handler tests use the in-process harness in `crates/api/src/test_support.rs` (`test_app`, `send`, `request_json`). Do not start a server.
-- Database-backed tests read `TREATO_TEST_DATABASE_URL` and refuse any database whose name does not start with `treato_test_`. Never point tests at `.env`.
+- Database-backed tests read `LULLABY_TEST_DATABASE_URL` and refuse any database whose name does not start with `lullaby_test_`. Never point tests at `.env`.
 - Concurrency-sensitive code (consume, rotate, lockout) gets a test that races two callers and asserts exactly one wins.
 - Ceremony code (WebAuthn) is tested with `webauthn-authenticator-rs` soft tokens, not mocked responses.
 

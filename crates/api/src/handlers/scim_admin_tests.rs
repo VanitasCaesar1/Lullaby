@@ -3,8 +3,8 @@
 //! shown once and stored only as a hash, the cap of two live tokens, the bound-session rule, and
 //! `409 scim_unavailable` while `SCIM_ENABLED` is off.
 //!
-//! DB-backed with a real Redis; each test returns at once without `TREATO_TEST_DATABASE_URL` or
-//! a `redis-server`, and fails under `TREATO_REQUIRE_DB=1` / `TREATO_REQUIRE_REDIS=1`.
+//! DB-backed with a real Redis; each test returns at once without `LULLABY_TEST_DATABASE_URL` or
+//! a `redis-server`, and fails under `LULLABY_REQUIRE_DB=1` / `LULLABY_REQUIRE_REDIS=1`.
 
 use axum::{
     body::Body,
@@ -12,9 +12,9 @@ use axum::{
     http::{header, Method, Request, StatusCode},
     Extension, Json,
 };
+use lullaby_common::{MemberRole, OrganizationMember, UserRole, UserStatus};
+use lullaby_core::{JwtService, TotpService};
 use serde_json::{json, Value};
-use treato_auth_core::{JwtService, TotpService};
-use treato_common::{MemberRole, OrganizationMember, UserRole, UserStatus};
 use uuid::Uuid;
 
 use super::console_guard::STEP_UP_HEADER;
@@ -107,12 +107,12 @@ impl Scim {
         .await
     }
 
-    async fn events(&self, key: &str) -> Vec<treato_common::audit::StoredAuditEvent> {
+    async fn events(&self, key: &str) -> Vec<lullaby_common::audit::StoredAuditEvent> {
         self.fx
             .state
             .storage
             .audit()
-            .list_events(&treato_storage::audit::AuditEventFilter {
+            .list_events(&lullaby_storage::audit::AuditEventFilter {
                 organization_id: Some(self.fx.org.id),
                 key_prefix: Some(key.to_string()),
                 limit: 50,
@@ -488,7 +488,7 @@ async fn the_directory_proofs_are_minted_only_by_an_anchored_factor() {
         .await
         .unwrap()
     {
-        treato_storage::SaveOutcome::Saved(_) => {}
+        lullaby_storage::SaveOutcome::Saved(_) => {}
         other => panic!("{other:?}"),
     }
     let pool = sqlx::PgPool::connect(&test_database_url().unwrap())
@@ -539,12 +539,8 @@ async fn the_directory_proofs_are_minted_only_by_an_anchored_factor() {
                     challenge_id: None,
                     credential: None,
                     code: Some(
-                        TotpService::generate_current(
-                            &fx.owner_secret,
-                            &fx.owner.email,
-                            "Treato ID",
-                        )
-                        .unwrap(),
+                        TotpService::generate_current(&fx.owner_secret, &fx.owner.email, "Lullaby")
+                            .unwrap(),
                     ),
                     organization_id: Some(fx.org.id),
                 }),

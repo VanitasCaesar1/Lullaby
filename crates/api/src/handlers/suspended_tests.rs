@@ -2,14 +2,14 @@
 //! `/phone/otp/verify`) or from `/refresh`: the same `403 account_suspended` the auth
 //! middleware answers with.
 //!
-//! DB-backed: every test returns at once when `TREATO_TEST_DATABASE_URL` is unset. The OTP
+//! DB-backed: every test returns at once when `LULLABY_TEST_DATABASE_URL` is unset. The OTP
 //! routes need the SMS provider to accept a code, so their account resolution (which decides
 //! who is signed in) is tested directly.
 
 use axum::http::{HeaderMap, Method, StatusCode};
+use lullaby_common::{Credential, CredentialType, Session, User, UserStatus};
+use lullaby_core::JwtService;
 use serde_json::json;
-use treato_auth_core::JwtService;
-use treato_common::{Credential, CredentialType, Session, User, UserStatus};
 use uuid::Uuid;
 
 use super::{otp::resolve_or_create_user, phone::resolve_phone_user, ACCOUNT_SUSPENDED};

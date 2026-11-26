@@ -4,8 +4,8 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
+use lullaby_core::JwtService;
 use serde::{Deserialize, Serialize};
-use treato_auth_core::JwtService;
 
 use super::client_auth::{authenticate_confidential_client, ClientAuthError};
 use crate::AppState;
@@ -67,7 +67,7 @@ fn inactive() -> Json<IntrospectResponse> {
 fn invalid_client() -> Response {
     (
         StatusCode::UNAUTHORIZED,
-        [(header::WWW_AUTHENTICATE, "Basic realm=\"treato\"")],
+        [(header::WWW_AUTHENTICATE, "Basic realm=\"lullaby\"")],
         Json(serde_json::json!({ "error": "invalid_client" })),
     )
         .into_response()
@@ -141,7 +141,7 @@ pub async fn introspect(
     // it carries (design D10), not the nil UUID and the plain issuer a machine client has.
     if token_info
         .client_id
-        .starts_with(treato_common::oauth::MACHINE_APP_CLIENT_PREFIX)
+        .starts_with(lullaby_common::oauth::MACHINE_APP_CLIENT_PREFIX)
     {
         // The record alone is not enough: the app must still be enabled and its organization
         // active. Disabling an app also revokes its tokens, but a suspended organization changes
@@ -168,16 +168,16 @@ pub async fn introspect(
             exp: Some(token_info.expires_at.timestamp()),
             iat: Some(token_info.created_at.timestamp()),
             sub: Some(format!("m2m:{}", token_info.client_id)),
-            aud: Some(treato_auth_core::jwt::M2M_AUDIENCE.to_string()),
-            iss: Some(treato_auth_core::jwt::m2m_issuer(&state.config.jwt.issuer)),
+            aud: Some(lullaby_core::jwt::M2M_AUDIENCE.to_string()),
+            iss: Some(lullaby_core::jwt::m2m_issuer(&state.config.jwt.issuer)),
             email: None,
             name: None,
         }));
     }
 
     let token_type_str = match token_info.token_type {
-        treato_common::TokenType::Access => "access_token",
-        treato_common::TokenType::Refresh => "refresh_token",
+        lullaby_common::TokenType::Access => "access_token",
+        lullaby_common::TokenType::Refresh => "refresh_token",
     };
 
     Ok(Json(IntrospectResponse {
@@ -203,8 +203,8 @@ mod tests {
         http::{header, Method, Request, StatusCode},
     };
     use base64::Engine;
-    use treato_auth_core::JwtService;
-    use treato_common::{ClientType, OAuthClient};
+    use lullaby_common::{ClientType, OAuthClient};
+    use lullaby_core::JwtService;
     use uuid::Uuid;
 
     use crate::test_support::{app_for, send, test_database_url, test_state, TestResponse};
@@ -234,7 +234,7 @@ mod tests {
             resp.headers
                 .get(header::WWW_AUTHENTICATE)
                 .and_then(|v| v.to_str().ok()),
-            Some("Basic realm=\"treato\"")
+            Some("Basic realm=\"lullaby\"")
         );
         assert!(resp.content_type().starts_with("application/json"));
         assert_eq!(

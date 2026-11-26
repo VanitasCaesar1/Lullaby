@@ -8,9 +8,9 @@
 //! caller's connection (`*_in`). A token is stored only as the SHA-256 hex of the `tscim_` secret.
 
 use chrono::{DateTime, Utc};
+use lullaby_common::Error;
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
-use treato_common::Error;
 use uuid::Uuid;
 
 /// Live (not revoked) tokens one directory may hold, so a secret can be rotated without a gap.
@@ -142,7 +142,7 @@ const USER_COLUMNS: &str =
 pub struct ScimUser {
     pub id: Uuid,
     pub directory_id: Uuid,
-    /// The Treato account this directory user is linked to or created for.
+    /// The Lullaby account this directory user is linked to or created for.
     pub user_id: Option<Uuid>,
     pub user_name: String,
     pub external_id: Option<String>,
@@ -453,7 +453,7 @@ pub enum UserWriteError {
     UserNameTaken,
     #[error("another live directory user has this externalId")]
     ExternalIdTaken,
-    /// Another live directory user of the directory already holds this Treato account.
+    /// Another live directory user of the directory already holds this Lullaby account.
     #[error("another live directory user already holds this account")]
     AccountTaken,
     #[error("no such directory")]

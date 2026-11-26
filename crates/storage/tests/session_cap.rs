@@ -2,14 +2,14 @@
 //! store stamps it at creation from the organization a session acts in, keeps the stricter one on
 //! an organization switch, never loses it to `update`, and a restamp ends an over-cap session.
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` points at a database
-//! whose name starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
+//! whose name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 
 mod support;
 
 use chrono::{DateTime, Duration, Utc};
-use treato_common::{Organization, Session, User};
-use treato_storage::{RefreshRotation, RefreshRotationOutcome, Storage};
+use lullaby_common::{Organization, Session, User};
+use lullaby_storage::{RefreshRotation, RefreshRotationOutcome, Storage};
 use uuid::Uuid;
 
 fn micros(t: DateTime<Utc>) -> DateTime<Utc> {
@@ -54,7 +54,7 @@ async fn the_cap_is_stamped_kept_and_restamped() {
     let Some(url) = support::test_url() else {
         return;
     };
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let sessions = storage.sessions();

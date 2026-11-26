@@ -3,24 +3,24 @@
 //! is set by the first write, publishing is all-or-nothing, removal keeps the versions, and the
 //! narrow profile writer neither undoes an approval nor changes a locked slug.
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` points at a database
-//! whose name starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
+//! whose name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 
 mod support;
 
 use std::sync::Arc;
 
 use chrono::Utc;
+use lullaby_common::{OidcClaimMapping, OidcConfig, Organization, OrganizationSettings, SsoConfig};
+use lullaby_storage::organizations::ProfileUpdate;
+use lullaby_storage::{DiscardOutcome, DraftStatus, SaveOutcome, Storage, SubmitOutcome};
 use tokio::sync::Barrier;
-use treato_common::{OidcClaimMapping, OidcConfig, Organization, OrganizationSettings, SsoConfig};
-use treato_storage::organizations::ProfileUpdate;
-use treato_storage::{DiscardOutcome, DraftStatus, SaveOutcome, Storage, SubmitOutcome};
 use uuid::Uuid;
 
 async fn storage() -> Option<Storage> {
     let url = support::test_url()?;
     Some(
-        Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+        Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
             .await
             .unwrap(),
     )

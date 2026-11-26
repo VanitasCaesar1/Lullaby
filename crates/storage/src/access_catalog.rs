@@ -30,8 +30,8 @@
 //! `users.authz_version` of every holder in the same transaction.
 
 use chrono::{DateTime, Utc};
+use lullaby_common::Error;
 use sqlx::{PgConnection, PgPool};
-use treato_common::Error;
 use uuid::Uuid;
 
 use crate::org_custom_roles::ADMIN_SCOPE_NAMES;

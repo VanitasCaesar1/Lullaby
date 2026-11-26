@@ -32,6 +32,7 @@ use std::time::Duration as StdDuration;
 
 use base64::Engine as _;
 use chrono::{DateTime, Duration, Utc};
+use lullaby_common::{NameIdFormat, SamlConfig};
 use openssl::asn1::Asn1Time;
 use openssl::pkey::{PKey, Private};
 use openssl::x509::X509;
@@ -43,7 +44,6 @@ use samael::metadata::{
 };
 use samael::service_provider::{ServiceProvider, ServiceProviderBuilder};
 use samael::traits::ToXml;
-use treato_common::{NameIdFormat, SamlConfig};
 use url::Url;
 use uuid::Uuid;
 
@@ -57,7 +57,7 @@ pub const MAX_METADATA_BYTES: usize = 1024 * 1024;
 /// Whole-request timeout of a metadata fetch.
 pub const METADATA_FETCH_TIMEOUT: StdDuration = StdDuration::from_secs(10);
 
-/// The XML signature algorithms Treato ID accepts from an IdP, for responses and logout requests
+/// The XML signature algorithms Lullaby accepts from an IdP, for responses and logout requests
 /// alike: RSA-SHA256/384/512 and ECDSA-SHA256/384. Never SHA-1.
 pub(crate) fn allowed_signature_algorithms() -> Vec<AllowedSignatureAlgorithm> {
     vec![
@@ -100,7 +100,7 @@ pub enum SamlError {
     /// samael (or our own checks on what it returned) rejected the response.
     #[error("SAML response rejected: {0}")]
     Verification(String),
-    /// The assertion is encrypted in a way Treato ID does not decrypt. The text is a fixed name
+    /// The assertion is encrypted in a way Lullaby does not decrypt. The text is a fixed name
     /// (`aes256-cbc`, `rsa-1_5`, `oaep-sha256`, ...), never input.
     #[error("assertion encryption is not supported: {0}")]
     EncryptionUnsupported(&'static str),
@@ -147,9 +147,9 @@ pub struct IdpMetadata {
     pub entity_id: String,
     /// `SingleSignOnService` with the HTTP-Redirect binding.
     pub sso_redirect_url: String,
-    /// Where Treato ID sends `LogoutResponse`s: the HTTP-Redirect `SingleLogoutService`'s
+    /// Where Lullaby sends `LogoutResponse`s: the HTTP-Redirect `SingleLogoutService`'s
     /// `ResponseLocation`, else its `Location`. A POST-only logout endpoint yields `None`
-    /// (Treato ID never sends the IdP a `LogoutRequest`, so only the response matters).
+    /// (Lullaby never sends the IdP a `LogoutRequest`, so only the response matters).
     pub slo_url: Option<String>,
     /// `IDPSSODescriptor/@WantAuthnRequestsSigned`, when the IdP says.
     pub want_authn_requests_signed: Option<bool>,
@@ -186,7 +186,7 @@ pub struct MetadataOptions {
     pub encryption: bool,
 }
 
-/// What Treato ID decrypts: the `EncryptionMethod`s the encryption descriptor lists, and nothing
+/// What Lullaby decrypts: the `EncryptionMethod`s the encryption descriptor lists, and nothing
 /// else (samael's own metadata would also advertise AES-192 and AES-256, which it cannot decrypt).
 pub const ENCRYPTION_METHODS: [&str; 3] = [
     "http://www.w3.org/2009/xmlenc11#aes128-gcm",
@@ -212,7 +212,7 @@ pub fn sp_slo_url(base_url: &str, org_slug: &str) -> String {
     )
 }
 
-/// An endpoint URL Treato ID will send a browser to: it parses, is `https`, has a host and no
+/// An endpoint URL Lullaby will send a browser to: it parses, is `https`, has a host and no
 /// credentials or fragment, and is at most 2,048 bytes. The same check runs when the URL is
 /// stored and again when it is used.
 pub fn validate_https_endpoint(raw: &str) -> Result<Url, SamlError> {
@@ -1130,7 +1130,7 @@ pub async fn fetch_metadata(raw_url: &str) -> Result<String, SamlError> {
     let mut builder = reqwest::Client::builder()
         .timeout(METADATA_FETCH_TIMEOUT)
         .redirect(reqwest::redirect::Policy::none())
-        .user_agent("Treato-ID-SAML/1");
+        .user_agent("Lullaby-SAML/1");
     if let Some(url::Host::Domain(host)) = url.host() {
         let addrs: Vec<SocketAddr> = tokio::time::timeout(
             METADATA_FETCH_TIMEOUT,
@@ -1188,8 +1188,8 @@ pub async fn fetch_metadata(raw_url: &str) -> Result<String, SamlError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use lullaby_common::SamlAttributeMapping;
     use samael::crypto::CertificateDer;
-    use treato_common::SamlAttributeMapping;
 
     fn self_signed_pem(cn: &str, days: u32) -> String {
         use samael::idp::{CertificateParams, Elliptic, IdentityProvider, KeyType};

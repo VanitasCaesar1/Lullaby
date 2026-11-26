@@ -15,8 +15,8 @@
 //! caller. A custom role is a bundle of scopes and nothing else: it is never a seat.
 
 use chrono::{DateTime, Utc};
+use lullaby_common::Error;
 use sqlx::{PgConnection, PgPool};
-use treato_common::Error;
 use uuid::Uuid;
 
 use crate::organizations::ORG_TEMPLATE_SQL;

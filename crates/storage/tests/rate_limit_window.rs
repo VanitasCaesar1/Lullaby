@@ -2,18 +2,18 @@
 //! allows exactly `max_attempts` per window and keeps only the newest `max_attempts` timestamps,
 //! so a caller that keeps guessing cannot grow the row without bound (review N5, 3 Nov 2026).
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name starts with
-//! `treato_test_`; otherwise the test is a no-op.
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
+//! `lullaby_test_`; otherwise the test is a no-op.
 
 mod support;
 
+use lullaby_storage::Storage;
 use support::test_url;
-use treato_storage::Storage;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_window_keeps_only_the_newest_max_attempts_timestamps() {
     let Some(url) = test_url() else { return };
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = sqlx::PgPool::connect(&url).await.unwrap();

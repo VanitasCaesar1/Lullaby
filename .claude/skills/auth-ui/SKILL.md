@@ -1,19 +1,19 @@
 ---
 name: auth-ui
 description: >
-  Treato ID web UI. Soft UI on the website tokens, shadcn on Base UI, the soft kit. Sign-in is trust, the console
-  is a tool. Use before any UI, layout, styling, or screen work in treato-auth/web.
+  Lullaby web UI. Soft UI on the website tokens, shadcn on Base UI, the soft kit. Sign-in is trust, the console
+  is a tool. Use before any UI, layout, styling, or screen work in lullaby/web.
 ---
 
 # Auth UI
 
-Treato ID. Two registers on one site. Load global `high-grade-ui` first, then this file, then `web/SOFT_UI.md`
+Lullaby. Two registers on one site. Load global `high-grade-ui` first, then this file, then `web/SOFT_UI.md`
 (the rules, the HeroUI -> replacement table, how to check a screen). Founder, 28 Oct 2026: "Follow our soft UI from
 other sites." Console motion: none decorative; state change under 250ms. The sign-in frame is the exception below.
 
 ## Kit (all under `web/src/`)
 
-- **Tokens:** the website's (`treato-website/app/tokens.css`), generated into `styles/website-tokens.css` with
+- **Tokens:** the website's (`example-website/app/tokens.css`), generated into `styles/website-tokens.css` with
   `npm run design:sync` (check: `design:sync:check`). Never edit that file. Never a hex, never a second palette.
   Signal Blue `--primary-fill` is the one primary action and the selection; blue as text is `--primary-text`.
   Light and dark both work (`<html data-theme>`, `lib/color-mode.ts`).
@@ -26,16 +26,16 @@ other sites." Console motion: none decorative; state change under 250ms. The sig
 - **Shell:** `components/shell/AppShell.tsx` (`ConsoleLayout`, `AccountLayout`), sidebar, top bar. Pages render
   `SoftPage` + `SoftPageHeader`; do not rebuild chrome in a page.
 - **Sign-in frame:** `components/auth/SignInFrame.tsx` + `styles/signin-frame.css`. Every hosted page (login,
-  consent, device, OTP, recovery, link and status pages) sits in it. It is treato-clinic's founder-approved sign-in
+  consent, device, OTP, recovery, link and status pages) sits in it. It is example-portal's founder-approved sign-in
   (28 Oct 2026, "this is really good we keep it"): one raised card on the home page's grained sky, a pixel clinic
   across its top (`PixelOpd`), Maya on its edge (`components/maya/`, `lib/signin-maya.ts` picks her pose from the
-  step), India in dots behind (`IndiaMap`). Clinic clients (`isClinicClient`: `treato-clinic`,
-  `treato-clinic-desktop`) also get `AuthPitch` beside the card from 880px: a greeting for the time of day over a
+  step), India in dots behind (`IndiaMap`). Clinic clients (`isClinicClient`: `example-portal`,
+  `example-desktop`) also get `AuthPitch` beside the card from 880px: a greeting for the time of day over a
   clinic's day arriving as notifications. Every other app gets the card centred on the sky with no pitch, and no
   patient copy is invented for it. The page is light whatever the theme: the frame root carries `website-light`
   (generated into `website-tokens.css`, with the `--soft-*` aliases repeated in `soft-kit.css`). No framer-motion:
   motion is CSS and `lib/use-reduced-motion.ts`. Maya's engine, the pixel art and `maya.css` are copied from
-  treato-clinic; change them there first. The form inside takes treato-website's `/login` look (56px field shell,
+  example-portal; change them there first. The form inside takes example-website's `/login` look (56px field shell,
   pill buttons, soft tiles for the other ways in), set in `signin-frame.css`, not in the shared shadcn parts.
 - **App name:** show the app's display name, never the client id (`lib/app-name.ts`: static config, else
   `GET /clients/:id/branding`, which answers `name`). "Corporate Directory" (LDAP) shows only for a client whose
@@ -70,7 +70,7 @@ other sites." Console motion: none decorative; state change under 250ms. The sig
 
 ## Finish
 
-- `cd web && npm run typecheck`, and a build to a temp dir (`npx vite build --outDir /tmp/treato-auth-dist
+- `cd web && npm run typecheck`, and a build to a temp dir (`npx vite build --outDir /tmp/lullaby-dist
   --emptyOutDir`; `../static` is tracked build output, do not build into it).
 - Look at the screen: `node scripts/shots.mjs --name <you> <routes>` (WebKit headless, mocked API, no backend) at
   1280 and 768, light and dark; read every PNG. See global `finish-gate.md`.

@@ -1,7 +1,7 @@
 //! The setup-link portal (enterprise SSO phase D): what an organization's IT contact reaches with an
-//! emailed link and no Treato account. This file is the front door (D5): `POST /setup/open` sends
+//! emailed link and no Lullaby account. This file is the front door (D5): `POST /setup/open` sends
 //! a code to the link's contact, `POST /setup/verify` turns the code into a portal session (the
-//! `__Host-treato_setup` cookie), and the session routes read `SetupContext`, which
+//! `__Host-lullaby_setup` cookie), and the session routes read `SetupContext`, which
 //! [`setup_middleware`](crate::middleware::setup_middleware) puts there on every request.
 //!
 //! The rules, with the design's reasons (`docs/designs/enterprise-sso-phase-d.md`, D.2):
@@ -28,12 +28,12 @@ use axum::{
     Extension, Json,
 };
 use chrono::{DateTime, Utc};
+use lullaby_common::audit::{key as audit_key, AuditEvent, AuditTarget};
+use lullaby_common::{Organization, VerificationMethod};
+use lullaby_core::{email_otp::OTP_STORAGE_UNAVAILABLE, EmailOtpPurpose, JwtService};
+use lullaby_storage::setup_links::SetupLink;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use treato_auth_core::{email_otp::OTP_STORAGE_UNAVAILABLE, EmailOtpPurpose, JwtService};
-use treato_common::audit::{key as audit_key, AuditEvent, AuditTarget};
-use treato_common::{Organization, VerificationMethod};
-use treato_storage::setup_links::SetupLink;
 use uuid::Uuid;
 
 use super::security_alert::{Alert, AlertKind, Scope};
@@ -626,6 +626,7 @@ async fn domains_body(state: &AppState, ctx: &SetupContext) -> Result<Value, Api
     let orgs = state.storage.organizations();
     let rows = orgs.list_domain_rows(ctx.org_id).await?;
     let links = orgs.domain_links(ctx.org_id).await?;
+    let cname_zone = state.config.domain_verification.zone();
     let rows: Vec<Value> = rows
         .into_iter()
         .map(|row| {
@@ -641,10 +642,11 @@ async fn domains_body(state: &AppState, ctx: &SetupContext) -> Result<Value, Api
             });
             if !v.verified {
                 item["verification_token"] = json!(v.verification_token);
-                item["instructions"] = json!(treato_auth_core::domain_verification::instructions(
+                item["instructions"] = json!(lullaby_core::domain_verification::instructions(
                     &v.verification_method,
                     &v.domain,
-                    &v.verification_token
+                    &v.verification_token,
+                    cname_zone.as_deref(),
                 ));
             }
             item
@@ -752,7 +754,7 @@ async fn load_org(state: &AppState, org_id: Uuid) -> Result<Organization, ApiErr
 /// names of the attributes the IdP sent and whether it said more than one factor was used. **Not
 /// the verdict** (`would_sign_in` and the rest), which tells whether an account exists for the
 /// asserting address: an outsider does not learn that.
-fn reduced_result(r: &treato_storage::SsoTestResult) -> Value {
+fn reduced_result(r: &lullaby_storage::SsoTestResult) -> Value {
     json!({
         "id": r.id,
         "status": r.status,
@@ -801,8 +803,8 @@ async fn sso_body(
     Ok(json!({
         // What the IdP's administrator is told to enter: the service provider's side.
         "sp": {
-            "saml_entity_id": treato_auth_core::saml::sp_entity_id(base, &org.slug),
-            "saml_acs_url": treato_auth_core::saml::sp_acs_url(base, &org.slug),
+            "saml_entity_id": lullaby_core::saml::sp_entity_id(base, &org.slug),
+            "saml_acs_url": lullaby_core::saml::sp_acs_url(base, &org.slug),
             "saml_metadata_url": format!("{base}/sso/saml/{}/metadata", org.slug),
             "oidc_callback_url": super::sso_oidc::callback_url(state, org),
             // The SP key's public side (fingerprint, expiry) or why there is none; the wizard
@@ -856,7 +858,7 @@ pub async fn setup_refresh_saml(
 
 /// `POST /setup/sso/saml/prepare`: make sure the organization has its SAML service-provider key,
 /// so the metadata the IT contact imports carries the certificate. The route a setup-link holder
-/// can reach in place of `POST /organizations/:org_id/sso/saml/prepare`, which needs a Treato
+/// can reach in place of `POST /organizations/:org_id/sso/saml/prepare`, which needs a Lullaby
 /// session. Idempotent; the key is created for the link's organization only and its creator is
 /// recorded as none (a link id is never written to a user column).
 pub async fn setup_prepare_saml(

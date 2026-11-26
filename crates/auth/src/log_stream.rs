@@ -1,5 +1,5 @@
 //! What a log stream sends to (Wave 4, E3a and E3c; design Item 4, "Log streams"): the [`Sink`]
-//! trait the worker (`treato-api`'s `log_stream_worker`) calls with a batch of audit events, and
+//! trait the worker (`lullaby-api`'s `log_stream_worker`) calls with a batch of audit events, and
 //! [`HttpSink`], the three real sinks behind it (Datadog, Splunk HEC, HTTPS). Tests use a stub.
 //!
 //! A sink returns `Ok` only when the receiver accepted the batch (2xx). Every failure is a
@@ -11,11 +11,11 @@
 //! - `datadog`: `endpoint` is the site (`datadoghq.com`, `datadoghq.eu`, `us3.datadoghq.com`,
 //!   `us5.datadoghq.com`, `ap1.datadoghq.com`, `ddog-gov.com`; nothing else). `POST
 //!   https://http-intake.logs.<site>/api/v2/logs` with `DD-API-KEY: <secret>` and a JSON array of
-//!   `{"ddsource":"treato-id","ddtags":"env:<deployment>","service":"treato-id","message":
+//!   `{"ddsource":"lullaby","ddtags":"env:<deployment>","service":"lullaby","message":
 //!   "<the event JSON as a string>"}`.
 //! - `splunk_hec`: `POST <endpoint>/services/collector/event` with `Authorization: Splunk
-//!   <secret>` and one JSON object per event, concatenated: `{"time", "source":"treato-id",
-//!   "sourcetype" (settings, default `treato:audit`), "index" (settings, omitted if unset),
+//!   <secret>` and one JSON object per event, concatenated: `{"time", "source":"lullaby",
+//!   "sourcetype" (settings, default `lullaby:audit`), "index" (settings, omitted if unset),
 //!   "event": <the event JSON plus `env`>}`.
 //! - `https`: `POST <endpoint>` with an NDJSON body (`application/x-ndjson`), signed like a
 //!   webhook (`webhook-id`, `webhook-timestamp`, `webhook-signature`, `sign_v1`) with the stream's
@@ -32,8 +32,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use lullaby_common::audit::StoredAuditEvent;
 use serde_json::{json, Value};
-use treato_common::audit::StoredAuditEvent;
 use uuid::Uuid;
 
 use crate::net_guard::{validate_stream_url, GuardedClient, NetGuardError};
@@ -52,7 +52,7 @@ pub const DATADOG_SITES: [&str; 6] = [
     "ddog-gov.com",
 ];
 /// The `sourcetype` of a Splunk stream that sets none.
-pub const DEFAULT_SOURCETYPE: &str = "treato:audit";
+pub const DEFAULT_SOURCETYPE: &str = "lullaby:audit";
 /// Per-request timeout of the sinks.
 pub const SEND_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -168,7 +168,7 @@ impl HttpSink {
     /// The production sink: a guarded client (no loopback) with the 10-second timeout. An error
     /// means no client could be built, which is fatal for log streams.
     pub fn production(env: impl Into<String>) -> Result<Self, NetGuardError> {
-        let client = GuardedClient::new(false, SEND_TIMEOUT, "Treato-LogStreams/1")?;
+        let client = GuardedClient::new(false, SEND_TIMEOUT, "Lullaby-LogStreams/1")?;
         Ok(Self::new(Arc::new(GuardedTransport(client)), env))
     }
 
@@ -227,9 +227,9 @@ pub fn prepare(
                 let message = String::from_utf8(encode(&event_json(event)?)?)
                     .map_err(|_| SinkError("event could not be encoded".to_string()))?;
                 logs.push(json!({
-                    "ddsource": "treato-id",
+                    "ddsource": "lullaby",
                     "ddtags": format!("env:{env}"),
-                    "service": "treato-id",
+                    "service": "lullaby",
                     "message": message,
                 }));
             }
@@ -263,7 +263,7 @@ pub fn prepare(
                 }
                 let mut record = json!({
                     "time": event.timestamp.timestamp_micros() as f64 / 1_000_000.0,
-                    "source": "treato-id",
+                    "source": "lullaby",
                     "sourcetype": sourcetype,
                     "event": inner,
                 });
@@ -317,8 +317,8 @@ pub fn prepare(
 mod tests {
     use super::*;
     use crate::webhook::verify_v1;
+    use lullaby_common::audit::{AuditActor, AuditActorType, AuditContext, AuditTarget};
     use std::sync::Mutex;
-    use treato_common::audit::{AuditActor, AuditActorType, AuditContext, AuditTarget};
 
     const SECRET: &str = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw";
 
@@ -391,8 +391,8 @@ mod tests {
             let mut keys: Vec<&String> = log.as_object().unwrap().keys().collect();
             keys.sort();
             assert_eq!(keys, ["ddsource", "ddtags", "message", "service"]);
-            assert_eq!(log["ddsource"], "treato-id");
-            assert_eq!(log["service"], "treato-id");
+            assert_eq!(log["ddsource"], "lullaby");
+            assert_eq!(log["service"], "lullaby");
             assert_eq!(log["ddtags"], "env:development");
             // The message is the event JSON as a string, the same as the console export.
             let message: Value = serde_json::from_str(log["message"].as_str().unwrap()).unwrap();
@@ -462,7 +462,7 @@ mod tests {
         let t = target(
             "splunk_hec",
             "https://splunk.example.org:8088/",
-            json!({"index": "audit_prod", "sourcetype": "treato:custom"}),
+            json!({"index": "audit_prod", "sourcetype": "lullaby:custom"}),
         );
         let r = prepare(&t, &events, "production", at(5)).unwrap();
         assert_eq!(
@@ -477,9 +477,9 @@ mod tests {
         let records = json_stream(&r.body);
         assert_eq!(records.len(), 3);
         for (rec, e) in records.iter().zip(&events) {
-            assert_eq!(rec["source"], "treato-id");
+            assert_eq!(rec["source"], "lullaby");
             assert_eq!(
-                rec["sourcetype"], "treato:custom",
+                rec["sourcetype"], "lullaby:custom",
                 "settings.sourcetype is honoured"
             );
             assert_eq!(rec["index"], "audit_prod", "settings.index is honoured");
@@ -492,7 +492,7 @@ mod tests {
                 .insert("env".into(), json!("production"));
             assert_eq!(rec["event"], want);
         }
-        // Defaults: `treato:audit`, and no index key at all when none is set.
+        // Defaults: `lullaby:audit`, and no index key at all when none is set.
         let plain = prepare(
             &target("splunk_hec", "https://splunk.example.org/base", json!({})),
             &[event(1)],
@@ -745,7 +745,7 @@ mod tests {
         });
         // Loopback allowed only so the test can reach a local server; the stream client in
         // production never allows it.
-        let client = GuardedClient::new(true, Duration::from_secs(5), "Treato-Test/1").unwrap();
+        let client = GuardedClient::new(true, Duration::from_secs(5), "Lullaby-Test/1").unwrap();
         let transport = GuardedTransport(client);
         let request = OutRequest {
             url: format!("http://127.0.0.1:{port}/api/v2/logs"),
@@ -760,7 +760,7 @@ mod tests {
         assert!(wire.starts_with("post /api/v2/logs "), "{wire}");
         assert!(wire.contains("dd-api-key: key-123"), "{wire}");
         assert!(wire.contains("content-type: application/json"), "{wire}");
-        assert!(wire.contains("user-agent: treato-test/1"), "{wire}");
+        assert!(wire.contains("user-agent: lullaby-test/1"), "{wire}");
         assert_eq!(hits.load(Ordering::SeqCst), 1);
         // A private literal never connects, and the error names nothing.
         let refused = OutRequest {

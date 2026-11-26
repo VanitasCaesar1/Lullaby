@@ -10,9 +10,9 @@
 //! corrected by sending the right one. `detected_at` is fixed when the record is created.
 
 use chrono::{DateTime, Utc};
+use lullaby_common::{Error, Result};
 use serde::Serialize;
 use sqlx::PgPool;
-use treato_common::{Error, Result};
 use uuid::Uuid;
 
 /// The severities a row may hold (the CHECK constraint in migration 035 lists the same).

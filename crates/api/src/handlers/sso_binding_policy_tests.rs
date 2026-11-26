@@ -4,7 +4,7 @@
 //! with no declaration is refused. Bound sessions are bound by hand (SSO sign-in does not set
 //! `sessions.sso_org_id` until A8); each runs with a bearer and a cookie session.
 //!
-//! DB-backed except the pure checks: DB tests return at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed except the pure checks: DB tests return at once without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::http::{Method, StatusCode};
 use serde_json::{json, Value};
@@ -539,6 +539,6 @@ async fn every_refused_by_name_route_is_refused() {
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(org.status, treato_common::OrganizationStatus::Active);
+    assert_eq!(org.status, lullaby_common::OrganizationStatus::Active);
     e.cleanup().await;
 }

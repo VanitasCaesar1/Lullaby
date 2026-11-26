@@ -1,22 +1,22 @@
 //! The key ring, Wave 4 commit K2 (`docs/designs/tokens-developers-wave4.md`, Item 1: "Key ring",
 //! "Cross-instance refresh", "Verify", "Unknown-`kid` retry", "No usable signer").
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`. The `signing_keys`
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`. The `signing_keys`
 //! table is global, so these tests hold one lock (shared with `signing_keys_tests`) and empty the
 //! table first. Rows are seeded with raw SQL, as a rotation (K3) will one day do through the store:
 //! insert a sealed row with a given status, bump the epoch, `pg_notify`.
 
 use chrono::{DateTime, Duration, Utc};
+use lullaby_common::{Error, SecretBox};
+use lullaby_core::key_ring::{KeyRing, RefreshConfig, ReloadOutcome};
+use lullaby_core::keys::{boot_signing_keys, BootParams};
+use lullaby_core::{JwtService, RsaKeyPair};
+use lullaby_storage::audit::AuditEventFilter;
+use lullaby_storage::signing_keys::NOTIFY_CHANNEL;
+use lullaby_storage::Storage;
 use sqlx::PgPool;
 use std::sync::Arc;
 use std::time::Duration as StdDuration;
-use treato_auth_core::key_ring::{KeyRing, RefreshConfig, ReloadOutcome};
-use treato_auth_core::keys::{boot_signing_keys, BootParams};
-use treato_auth_core::{JwtService, RsaKeyPair};
-use treato_common::{Error, SecretBox};
-use treato_storage::audit::AuditEventFilter;
-use treato_storage::signing_keys::NOTIFY_CHANNEL;
-use treato_storage::Storage;
 use uuid::Uuid;
 
 use crate::signing_keys_tests::{SEED_PEM, TABLE};
@@ -118,10 +118,13 @@ impl Harness {
 
     async fn storage(&self) -> Arc<Storage> {
         Arc::new(
-            Storage::connect(&self.url, &treato_common::config::DatabaseConfig::default())
-                .await
-                .expect("connect")
-                .with_secret_box(Arc::clone(&self.secret_box)),
+            Storage::connect(
+                &self.url,
+                &lullaby_common::config::DatabaseConfig::default(),
+            )
+            .await
+            .expect("connect")
+            .with_secret_box(Arc::clone(&self.secret_box)),
         )
     }
 
@@ -319,8 +322,8 @@ async fn failed_reload_keeps_ring() {
     // 1. The table cannot be read: a storage handle pointing nowhere.
     let dead = Arc::new(
         Storage::connect_lazy(
-            "postgres://nobody@127.0.0.1:1/treato_test_nowhere?sslmode=disable",
-            &treato_common::config::DatabaseConfig {
+            "postgres://nobody@127.0.0.1:1/lullaby_test_nowhere?sslmode=disable",
+            &lullaby_common::config::DatabaseConfig {
                 acquire_timeout_secs: 1,
                 ..Default::default()
             },

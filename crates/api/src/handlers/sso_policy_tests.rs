@@ -1,16 +1,16 @@
 //! The policy route (enterprise SSO design, Phase B, commit B5a): every refusal with its trigger
 //! and none outside it, the proof only for a security field, the dry run, and `enforced_domains`.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::{
     body::Body,
     http::{header, Method, Request, StatusCode},
 };
 use chrono::Utc;
+use lullaby_common::{DomainVerification, UserRole, VerificationMethod};
+use lullaby_storage::{LinkedVia, SsoLink};
 use serde_json::{json, Value};
-use treato_common::{DomainVerification, UserRole, VerificationMethod};
-use treato_storage::{LinkedVia, SsoLink};
 use uuid::Uuid;
 
 use super::console_guard::STEP_UP_HEADER;
@@ -254,7 +254,7 @@ async fn enforcing_sso_is_refused_by_each_check_in_turn_then_allowed() {
 
     // Linked; a platform staff account has an address on the domain.
     link_owner(&fx).await;
-    let mut staff = treato_common::User::new(format!("staff@{approved}"), "x".into());
+    let mut staff = lullaby_common::User::new(format!("staff@{approved}"), "x".into());
     staff.role = UserRole::Admin;
     fx.state.storage.users().create(&staff).await.unwrap();
     let res = put(&fx, &fx.owner_token, enforce.clone(), Some(&p)).await;
@@ -330,7 +330,7 @@ async fn enforcing_sso_is_refused_by_each_check_in_turn_then_allowed() {
 async fn tightening_the_session_cap_ends_an_over_cap_session_at_once() {
     let Some(fx) = fx().await else { return };
     // A session of the owner in this organization, signed in two hours ago.
-    let mut session = treato_common::Session::new(
+    let mut session = lullaby_common::Session::new(
         fx.owner.id,
         format!("cap-{}", Uuid::new_v4()),
         Utc::now() + chrono::Duration::days(1),

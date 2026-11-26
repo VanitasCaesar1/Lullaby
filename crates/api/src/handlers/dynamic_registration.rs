@@ -3,9 +3,9 @@
 
 use axum::{extract::State, http::StatusCode, Json};
 use chrono::Utc;
+use lullaby_common::{ClientType, OAuthClient};
+use lullaby_core::JwtService;
 use serde::{Deserialize, Serialize};
-use treato_auth_core::JwtService;
-use treato_common::{ClientType, OAuthClient};
 
 use crate::error::ApiError;
 use crate::AppState;
@@ -137,9 +137,9 @@ pub async fn dynamic_register_client(
         super::console_audit::admin_event(
             admin_id,
             &headers,
-            treato_common::AuditAction::OAuthClientDynamicRegistered,
+            lullaby_common::AuditAction::OAuthClientDynamicRegistered,
         )
-        .target(treato_common::audit::AuditTarget::new(
+        .target(lullaby_common::audit::AuditTarget::new(
             "application",
             &client_id,
         ))
@@ -190,8 +190,8 @@ mod tests {
         routing::post,
         Router,
     };
-    use treato_common::config::DatabaseConfig;
-    use treato_storage::Storage;
+    use lullaby_common::config::DatabaseConfig;
+    use lullaby_storage::Storage;
 
     use super::dynamic_register_client;
     use crate::test_support::{request_json, test_state, TestResponse};
@@ -206,7 +206,7 @@ mod tests {
         };
         Arc::new(
             Storage::connect_lazy(
-                "postgres://treato:s3cret@127.0.0.1:1/treato_test_none",
+                "postgres://lullaby:s3cret@127.0.0.1:1/lullaby_test_none",
                 &lazy,
             )
             .expect("lazy storage"),
@@ -224,7 +224,7 @@ mod tests {
             "connect",
             "127.0.0.1",
             "s3cret",
-            "treato_test",
+            "lullaby_test",
         ] {
             assert!(!text.contains(leak), "body leaked {leak:?}: {text}");
         }

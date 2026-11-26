@@ -14,7 +14,7 @@
 //! - The answer says who is signing in, for the page's "Continue as <email_masked> from
 //!   <org_name>?" (`account`: the address masked, the organization's name), and whether
 //!   continuing would end the browser's own session of someone else (`replaces_other_account`:
-//!   the request carries a live `__Host-treato_session` cookie of a different user). An
+//!   the request carries a live `__Host-lullaby_session` cookie of a different user). An
 //!   IdP-initiated sign-in is spent only after the person clicks.
 //! - `use = "auto"` (design Phase B, B0a): the page cannot know `initiated` before the handoff is
 //!   spent, so the server chooses on the row it just took, before any rotation, with the optional
@@ -35,9 +35,9 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 
-use treato_auth_core::JwtService;
-use treato_common::UserStatus;
-use treato_storage::Initiated;
+use lullaby_common::UserStatus;
+use lullaby_core::JwtService;
+use lullaby_storage::Initiated;
 
 use super::sso::{handoff_cookie, HANDOFF_COOKIE};
 use super::sso_flow::handoff_hash;
@@ -243,7 +243,7 @@ async fn consume(
 
     // The token acts in the organization whose IdP signed the person in, and in no other
     // (design §A.5): claims come from the session's binding.
-    let claims = super::claims::build_treato_claims_for_session(
+    let claims = super::claims::build_lullaby_claims_for_session(
         state,
         &crate::handlers::claims::ClaimsRequest::new(
             user.id,

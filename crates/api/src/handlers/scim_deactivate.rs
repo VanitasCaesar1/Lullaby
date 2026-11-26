@@ -20,10 +20,10 @@
 //! deactivation reaches the apps that act on seat events the same way. Nothing is recorded when no seat
 //! changed. The hook is dispatched by the caller after the commit (QE2).
 
+use lullaby_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_storage::scim::{ReachFacts, SeatRule};
+use lullaby_storage::{PendingHook, PgConnection};
 use serde_json::json;
-use treato_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
-use treato_storage::scim::{ReachFacts, SeatRule};
-use treato_storage::{PendingHook, PgConnection};
 use uuid::Uuid;
 
 use crate::error::ApiError;

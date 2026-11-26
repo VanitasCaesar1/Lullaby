@@ -4,7 +4,7 @@
 
 ## Overview
 
-Webhooks notify your application of events in Treato ID:
+Webhooks notify your application of events in Lullaby:
 - User registration
 - Login events
 - Password changes
@@ -50,7 +50,7 @@ Webhooks notify your application of events in Treato ID:
 ```http
 POST /webhooks
 {
-  "url": "https://yourapp.com/webhooks/treato-id",
+  "url": "https://yourapp.com/webhooks/lullaby",
   "events": ["user.created", "user.login"],
   "secret": "your_webhook_secret"
 }

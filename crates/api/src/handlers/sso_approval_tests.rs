@@ -2,7 +2,7 @@
 //! owner-only `approve` with the anchored step-up, removal under the same rule, `409 sso_enforced`,
 //! `409 draft_not_tested`, the status route and the owners' mail.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use std::sync::{Arc, Mutex};
 
@@ -13,12 +13,12 @@ use axum::{
     Extension, Json, Router,
 };
 use chrono::Utc;
-use serde_json::{json, Value};
-use treato_auth_core::{JwtService, TotpService};
-use treato_common::{
+use lullaby_common::{
     MemberRole, Organization, OrganizationMember, OrganizationSettings, SsoConfig, User, UserRole,
     UserStatus,
 };
+use lullaby_core::{JwtService, TotpService};
+use serde_json::{json, Value};
 use uuid::Uuid;
 
 use super::console_guard::STEP_UP_HEADER;
@@ -32,7 +32,7 @@ use crate::AppState;
 const SECRET: &str = "client-secret-never-in-a-mail";
 
 pub(super) fn oidc(client_id: &str) -> SsoConfig {
-    SsoConfig::Oidc(treato_common::OidcConfig {
+    SsoConfig::Oidc(lullaby_common::OidcConfig {
         issuer: "https://idp.example.test".into(),
         client_id: client_id.into(),
         client_secret: SECRET.into(),
@@ -41,7 +41,7 @@ pub(super) fn oidc(client_id: &str) -> SsoConfig {
         userinfo_endpoint: None,
         jwks_uri: None,
         scopes: vec!["openid".into()],
-        claim_mapping: treato_common::OidcClaimMapping::default(),
+        claim_mapping: lullaby_common::OidcClaimMapping::default(),
         idp_enforces_mfa: false,
     })
 }
@@ -153,7 +153,7 @@ impl Fx {
             .await
             .unwrap()
         {
-            treato_storage::SaveOutcome::Saved(v) => v,
+            lullaby_storage::SaveOutcome::Saved(v) => v,
             other => panic!("{other:?}"),
         }
     }
@@ -229,11 +229,11 @@ impl Fx {
                 .unwrap()
                 .is_empty()
         {
-            let row = treato_common::DomainVerification {
+            let row = lullaby_common::DomainVerification {
                 id: uuid::Uuid::new_v4(),
                 organization_id: self.org.id,
                 domain: format!("enf-{}.example.invalid", self.org.id.simple()),
-                verification_method: treato_common::VerificationMethod::DnsText,
+                verification_method: lullaby_common::VerificationMethod::DnsText,
                 verification_token: "t".to_string(),
                 verified: true,
                 verified_at: Some(Utc::now()),
@@ -248,7 +248,7 @@ impl Fx {
         self.state
             .storage
             .sso_tests()
-            .insert(&treato_storage::NewSsoTestResult {
+            .insert(&lullaby_storage::NewSsoTestResult {
                 organization_id: self.org.id,
                 target: "draft".into(),
                 version,
@@ -598,7 +598,7 @@ async fn the_approval_proof_is_minted_only_by_an_anchored_passkey_or_app() {
             otp: None,
             challenge_id: None,
             credential: None,
-            code: Some(TotpService::generate_current(secret, &user.email, "Treato ID").unwrap()),
+            code: Some(TotpService::generate_current(secret, &user.email, "Lullaby").unwrap()),
             organization_id: org,
         };
     let mint = |req: StepUpRequest| {
@@ -768,7 +768,7 @@ async fn an_owner_who_signed_up_by_phone_and_enrolled_an_app_after_the_first_dra
             otp: None,
             challenge_id: None,
             credential: None,
-            code: Some(TotpService::generate_current(&secret, &phoned.email, "Treato ID").unwrap()),
+            code: Some(TotpService::generate_current(&secret, &phoned.email, "Lullaby").unwrap()),
             organization_id: Some(fx.org.id),
         }),
     )
@@ -1104,7 +1104,7 @@ async fn approval_and_removal_raise_alerts_and_a_submit_is_event_only() {
             state
                 .storage
                 .audit()
-                .list_events(&treato_storage::audit::AuditEventFilter {
+                .list_events(&lullaby_storage::audit::AuditEventFilter {
                     organization_id: Some(org),
                     key_prefix: Some(key),
                     limit: 50,
@@ -1127,12 +1127,12 @@ async fn approval_and_removal_raise_alerts_and_a_submit_is_event_only() {
     let submitted = events("Organization.Sso.ChangeSubmitted").await;
     assert_eq!(submitted.len(), 1, "{submitted:?}");
     assert!(
-        treato_common::webhook::HookEvent::for_audit_key("Organization.Sso.ChangeSubmitted")
+        lullaby_common::webhook::HookEvent::for_audit_key("Organization.Sso.ChangeSubmitted")
             .is_none()
     );
     assert_eq!(
-        treato_common::webhook::HookEvent::for_audit_key("Organization.Sso.ChangeApproved"),
-        Some(treato_common::webhook::HookEvent::SecurityAlert)
+        lullaby_common::webhook::HookEvent::for_audit_key("Organization.Sso.ChangeApproved"),
+        Some(lullaby_common::webhook::HookEvent::SecurityAlert)
     );
     fx.cleanup().await;
 }

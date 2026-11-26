@@ -24,9 +24,9 @@ use axum::{
     Json,
 };
 use chrono::Utc;
+use lullaby_core::api_key::{self, SecretKind};
 use serde::Deserialize;
 use serde_json::json;
-use treato_auth_core::api_key::{self, SecretKind};
 
 use crate::error::ApiError;
 use crate::AppState;
@@ -37,7 +37,7 @@ const MAX_KEY_CHARS: usize = 200;
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct VerifyRequest {
-    /// The whole key, as the organization holds it (`tsk_<live|dev>_<id>.<secret>`).
+    /// The whole key, as the organization holds it (`lsk_<live|dev>_<id>.<secret>`).
     pub key: String,
 }
 

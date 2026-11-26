@@ -6,7 +6,7 @@
 //! - `GET    /admin/log-streams`: every stream's state, never its secret.
 //! - `POST   /admin/log-streams` `{kind, name, endpoint, secret?, settings?, key_prefixes?}`: a
 //!   Datadog stream names a site from the allowlist and brings an API key, a Splunk stream a URL
-//!   and a HEC token, an HTTPS stream a URL and no key: Treato ID makes the HMAC key (webhook
+//!   and a HEC token, an HTTPS stream a URL and no key: Lullaby makes the HMAC key (webhook
 //!   secret format) and shows it once, in this answer. The stream starts at the audit head.
 //! - `PATCH  /admin/log-streams/:id`: name, endpoint, secret (not for HTTPS), `rotate_secret`
 //!   (HTTPS only, shown once), settings, key prefixes, `status` (`active` or `disabled`). A new
@@ -29,15 +29,15 @@ use axum::{
     Extension, Json,
 };
 use chrono::{DateTime, Utc};
-use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
-use treato_auth_core::log_stream::{SinkTarget, DATADOG_SITES};
-use treato_auth_core::net_guard::validate_stream_url;
-use treato_auth_core::webhook::generate_secret;
-use treato_common::audit::{
+use lullaby_common::audit::{
     key as audit_key, AuditActor, AuditEvent, AuditTarget, StoredAuditEvent,
 };
-use treato_storage::log_streams::{LogStream, NewLogStream, UpdateLogStream};
+use lullaby_core::log_stream::{SinkTarget, DATADOG_SITES};
+use lullaby_core::net_guard::validate_stream_url;
+use lullaby_core::webhook::generate_secret;
+use lullaby_storage::log_streams::{LogStream, NewLogStream, UpdateLogStream};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
 use uuid::Uuid;
 
 use super::console_audit;
@@ -91,7 +91,7 @@ fn display_endpoint(kind: &str, endpoint: &str) -> (String, bool) {
         return (endpoint.to_string(), false);
     }
     // Stored values are validated on write; one that is not a URL shows nothing of itself.
-    treato_auth_core::net_guard::without_query(endpoint).unwrap_or_default()
+    lullaby_core::net_guard::without_query(endpoint).unwrap_or_default()
 }
 
 impl StreamView {
@@ -134,7 +134,7 @@ pub async fn list_log_streams(
     }))
 }
 
-/// A stream's answer to a write. `secret` is present only when Treato ID just made an HTTPS
+/// A stream's answer to a write. `secret` is present only when Lullaby just made an HTTPS
 /// stream's key: it is shown this once.
 #[derive(Debug, Serialize)]
 pub struct WriteResponse {
@@ -247,9 +247,9 @@ fn check_secret(secret: &str) -> Result<(), ApiError> {
     Ok(())
 }
 
-fn store_error(e: treato_common::Error) -> ApiError {
+fn store_error(e: lullaby_common::Error) -> ApiError {
     match e {
-        treato_common::Error::Validation(message) => invalid("invalid_request", &message),
+        lullaby_common::Error::Validation(message) => invalid("invalid_request", &message),
         other => ApiError::from(other),
     }
 }
@@ -276,14 +276,14 @@ pub async fn create_log_stream(
     check_endpoint(&body.kind, &body.endpoint)?;
     let settings = body.settings.unwrap_or_else(|| json!({}));
     check_settings(&body.kind, &settings)?;
-    // An HTTPS stream's key is the HMAC key that Treato ID makes; the other two kinds need the
+    // An HTTPS stream's key is the HMAC key that Lullaby makes; the other two kinds need the
     // receiver's own key.
     let (secret, shown_once) = match (body.kind.as_str(), body.secret) {
         ("https", None) => (generate_secret(), true),
         ("https", Some(_)) => {
             return Err(invalid(
                 "invalid_secret",
-                "An HTTPS stream's key is made by Treato ID; do not send one",
+                "An HTTPS stream's key is made by Lullaby; do not send one",
             ))
         }
         ("datadog" | "splunk_hec", Some(secret)) => {
@@ -364,7 +364,7 @@ pub async fn update_log_stream(
         ("https", Some(_), _) => {
             return Err(invalid(
                 "invalid_secret",
-                "An HTTPS stream's key is made by Treato ID; use rotate_secret",
+                "An HTTPS stream's key is made by Lullaby; use rotate_secret",
             ))
         }
         ("https", None, true) => (Some(generate_secret()), true),

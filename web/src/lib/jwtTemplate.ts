@@ -5,7 +5,7 @@
  * DOM. Server side: `crates/api/src/handlers/jwt_templates.rs`, model `crates/common/src/jwt_template.rs`.
  *
  * A claim is a literal or one of a closed list of sources; there is no template language. The claims ride in
- * `treato.custom` of that app's access tokens. Private metadata, email, phone and name are not sources.
+ * `lullaby.custom` of that app's access tokens. Private metadata, email, phone and name are not sources.
  */
 import type { StepUpPurpose } from '@/lib/api/console'
 

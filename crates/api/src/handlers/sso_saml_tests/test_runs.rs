@@ -164,7 +164,7 @@ async fn a_draft_test_runs_with_no_live_connection_creates_nothing_and_stores_a_
         .headers
         .get_all(header::SET_COOKIE)
         .iter()
-        .any(|v| v.to_str().unwrap_or("").starts_with("treato_sso_handoff=")));
+        .any(|v| v.to_str().unwrap_or("").starts_with("lullaby_sso_handoff=")));
 
     let rows = results(&env, &fx).await;
     assert_eq!(rows.len(), 1);
@@ -268,7 +268,7 @@ async fn authed_if_match(env: &Env, fx: &Fixture, version: i64) -> TestResponse 
 async fn a_live_test_works_with_the_launch_gate_off_and_signs_nobody_in() {
     let Some(_) = test_database_url() else { return };
     let Some(redis) = test_redis().await else {
-        eprintln!("skipped: no Redis (TREATO_TEST_REDIS_URL or redis-server)");
+        eprintln!("skipped: no Redis (LULLABY_TEST_REDIS_URL or redis-server)");
         return;
     };
     let state = test_state_with_cache(redis.cache.clone(), |c| {

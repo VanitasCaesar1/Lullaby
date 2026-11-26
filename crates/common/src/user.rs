@@ -155,7 +155,7 @@ impl User {
     /// Create user with phone number (generates placeholder email, no password required for OTP login)
     pub fn new_with_phone(phone: String) -> Self {
         let now = Utc::now();
-        let placeholder_email = format!("phone_{}@treato.local", phone.replace("+", ""));
+        let placeholder_email = format!("phone_{}@lullaby.local", phone.replace("+", ""));
         Self {
             id: Uuid::new_v4(),
             email: placeholder_email,
@@ -209,7 +209,7 @@ impl User {
 
     /// Check if this is a phone-only user (no real email)
     pub fn is_phone_only(&self) -> bool {
-        self.email.ends_with("@treato.local")
+        self.email.ends_with("@lullaby.local")
     }
 
     /// Get primary identifier (phone if phone-only, else email)
@@ -241,7 +241,7 @@ impl User {
         !self.webauthn_credentials.is_empty()
     }
 
-    /// The account's role in the Treato ID console, or `None` for an ordinary user.
+    /// The account's role in the Lullaby console, or `None` for an ordinary user.
     ///
     /// Every console check names the minimum it needs (`user.console_role() >=
     /// Some(ConsoleRole::Admin)`), so a new level cannot widen an old check by accident.

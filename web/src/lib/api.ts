@@ -48,7 +48,7 @@ export async function errorFromResponse(res: Response): Promise<ApiError> {
 
 // ── Browser session ───────────────────────────────────────────────────────────
 // The web app holds no token. After sign-in it exchanges the token pair once (`startWebSession`) for an
-// `HttpOnly` `__Host-treato_session` cookie, which the page cannot read; every later call rides on that
+// `HttpOnly` `__Host-lullaby_session` cookie, which the page cannot read; every later call rides on that
 // cookie with no `Authorization` header. `npm run dev` (Vite on another origin, no `Secure` context) is
 // therefore unsupported for signed-in pages: use a build served by the Rust server, or the mock harness.
 
@@ -219,12 +219,12 @@ function qs(params: Record<string, string | number | boolean | undefined | null>
 }
 
 const enc = encodeURIComponent
-/** The step-up proof header (`X-Treato-Step-Up`, see `lib/api/console.ts`), or none. Kept here so this file does not import that one. */
-const proofHeader = (proof?: string) => (proof ? { 'X-Treato-Step-Up': proof } : undefined)
+/** The step-up proof header (`X-Lullaby-Step-Up`, see `lib/api/console.ts`), or none. Kept here so this file does not import that one. */
+const proofHeader = (proof?: string) => (proof ? { 'X-Lullaby-Step-Up': proof } : undefined)
 
 /** A write to the SSO draft: the step-up proof when acting by power, and the draft's version in `If-Match` once there is a draft. */
 const draftHeaders = (proof?: string, draftVersion?: number): Record<string, string> => ({
-  ...(proof ? { 'X-Treato-Step-Up': proof } : {}),
+  ...(proof ? { 'X-Lullaby-Step-Up': proof } : {}),
   ...(draftVersion ? { 'If-Match': `"${draftVersion}"` } : {}),
 })
 
@@ -359,13 +359,13 @@ export const adminApi = {
   getUser: async (id: string) => toAdminUser(await get<RawAdminUser>(`/admin/users/${enc(id)}`)),
   /** DELETE /admin/users/:id. `proof` is the step-up proof for `console_user_delete` (`stepUpHeaders`). */
   deleteUser: (id: string, proof?: string) =>
-    del<AdminActionResult>(`/admin/users/${enc(id)}`, undefined, proof ? { 'X-Treato-Step-Up': proof } : undefined),
+    del<AdminActionResult>(`/admin/users/${enc(id)}`, undefined, proof ? { 'X-Lullaby-Step-Up': proof } : undefined),
   /** PUT /admin/users/:id/status. Suspending needs a `console_user_ban` proof; activating needs none. */
   updateStatus: (id: string, status: 'active' | 'suspended', reason?: string, proof?: string) =>
-    put<AdminActionResult>(`/admin/users/${enc(id)}/status`, { status, reason: reason || undefined }, proof ? { 'X-Treato-Step-Up': proof } : undefined),
+    put<AdminActionResult>(`/admin/users/${enc(id)}/status`, { status, reason: reason || undefined }, proof ? { 'X-Lullaby-Step-Up': proof } : undefined),
   /** PUT /admin/users/:id/role needs a `console_role_change` proof (`stepUpHeaders`). */
   updateRole: (id: string, role: string, proof?: string) =>
-    put<AdminActionResult>(`/admin/users/${enc(id)}/role`, { role }, proof ? { 'X-Treato-Step-Up': proof } : undefined),
+    put<AdminActionResult>(`/admin/users/${enc(id)}/role`, { role }, proof ? { 'X-Lullaby-Step-Up': proof } : undefined),
   /**
    * POST /admin/users/bulk-status: 1 to 100 accounts in one request. A suspension needs a reason (at most 500
    * characters) and one `console_user_ban` proof for the whole batch; reactivating needs none. One account's refusal
@@ -380,9 +380,9 @@ export const adminApi = {
   /** Ending or revoking an impersonation needs a `console_impersonation_end` proof. */
   endImpersonation: (sessionId: string, proof?: string) =>
     del<{ message: string; session_id: string; duration_seconds: number }>(
-      `/admin/impersonate/sessions/${enc(sessionId)}`, undefined, proof ? { 'X-Treato-Step-Up': proof } : undefined),
+      `/admin/impersonate/sessions/${enc(sessionId)}`, undefined, proof ? { 'X-Lullaby-Step-Up': proof } : undefined),
   revokeImpersonation: (sessionId: string, reason?: string, proof?: string) =>
-    post<{ message: string }>(`/admin/impersonate/sessions/${enc(sessionId)}/revoke`, { reason: reason || undefined }, proof ? { 'X-Treato-Step-Up': proof } : undefined),
+    post<{ message: string }>(`/admin/impersonate/sessions/${enc(sessionId)}/revoke`, { reason: reason || undefined }, proof ? { 'X-Lullaby-Step-Up': proof } : undefined),
   impersonationLogs: async () =>
     listOf<RawImpersonationLog>(await get<unknown>('/admin/impersonation-logs'), 'logs').map(toImpersonationLog),
   /** GET /admin/audit: the legacy audit rows of one user (the caller's when `userId` is absent). */
@@ -582,11 +582,11 @@ export const clientApi = {
   /** PUT /clients/:id: the same fields as create, without the id. Needs a `console_client_change` proof. */
   update: async (id: string, input: ClientInput, proof?: string) => toClient(await put<RawClient>(`/clients/${enc(id)}`, input, proofHeader(proof))),
   /** DELETE /clients/:id needs a `console_client_delete` proof. */
-  delete: (id: string, proof?: string) => del(`/clients/${enc(id)}`, undefined, proof ? { 'X-Treato-Step-Up': proof } : undefined),
+  delete: (id: string, proof?: string) => del(`/clients/${enc(id)}`, undefined, proof ? { 'X-Lullaby-Step-Up': proof } : undefined),
   branding: (id: string) => get<ClientBranding>(`/clients/${enc(id)}/branding`),
   /** POST /admin/clients/:id/rotate-secret needs a `console_secret_rotate` proof. */
   rotateSecret: (id: string, proof?: string) =>
-    post<RotateSecretResponse>(`/admin/clients/${enc(id)}/rotate-secret`, undefined, proof ? { 'X-Treato-Step-Up': proof } : undefined),
+    post<RotateSecretResponse>(`/admin/clients/${enc(id)}/rotate-secret`, undefined, proof ? { 'X-Lullaby-Step-Up': proof } : undefined),
 }
 
 /** JWT templates (Wave 4, T3): an application's own claims in its access tokens. Writes need a `console_client_change` proof. */
@@ -912,7 +912,7 @@ export interface Profile {
   recovery_email?: string | null
   recovery_email_verified?: boolean
   role: string
-  /** Active memberships (at most 20), the same objects as the access token's `treato.tenants`. */
+  /** Active memberships (at most 20), the same objects as the access token's `lullaby.tenants`. */
   tenants?: AccountTenant[]
   tenants_truncated?: boolean
   active_org?: { id: string; org_type: string; role: string } | null
@@ -1274,6 +1274,8 @@ export interface Domain {
   verification_method: DomainMethod
   verification_token: string
   instructions: string
+  /** The CNAME target to publish, for a `dns_cname` domain on a server with a CNAME zone. */
+  cname_target?: string
   created_at?: string
 }
 

@@ -10,9 +10,9 @@
 //! run may get it twice; it is logged).
 
 use chrono::{DateTime, Duration, Utc};
-use treato_auth_core::saml;
-use treato_common::email::CertificateKind;
-use treato_common::SsoConfig;
+use lullaby_common::email::CertificateKind;
+use lullaby_common::SsoConfig;
+use lullaby_core::saml;
 use uuid::Uuid;
 
 use crate::error::ApiError;
@@ -112,8 +112,8 @@ async fn notify_org(state: &AppState, org_id: Uuid, now: DateTime<Utc>) -> Resul
 /// roll-over).
 async fn notify_idp(
     state: &AppState,
-    org: &treato_common::Organization,
-    config: &treato_common::SamlConfig,
+    org: &lullaby_common::Organization,
+    config: &lullaby_common::SamlConfig,
     now: DateTime<Utc>,
 ) -> Result<usize, ApiError> {
     let org_id = org.id;
@@ -137,15 +137,15 @@ async fn notify_idp(
 /// IdP notice never collide.
 async fn notify_sp(
     state: &AppState,
-    org: &treato_common::Organization,
+    org: &lullaby_common::Organization,
     now: DateTime<Utc>,
 ) -> Result<usize, ApiError> {
     let mut sent = 0;
     for row in state.storage.saml_sp_keys().list_for_org(org.id).await? {
         let live = matches!(
             row.status,
-            Some(treato_storage::saml_sp_keys::SpKeyStatus::Active)
-                | Some(treato_storage::saml_sp_keys::SpKeyStatus::Next)
+            Some(lullaby_storage::saml_sp_keys::SpKeyStatus::Active)
+                | Some(lullaby_storage::saml_sp_keys::SpKeyStatus::Next)
         ) && row.private_sealed.is_some();
         if !live {
             continue;
@@ -169,7 +169,7 @@ async fn notify_sp(
 /// back when a send failed.
 async fn notify_certificate(
     state: &AppState,
-    org: &treato_common::Organization,
+    org: &lullaby_common::Organization,
     sha: &str,
     not_after: DateTime<Utc>,
     kind: CertificateKind,

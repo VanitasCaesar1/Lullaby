@@ -3,17 +3,17 @@
 //! and an archived or OIDC organization left alone, two concurrent runs sending one set, and a
 //! failed send retried.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use axum::{extract::State, http::StatusCode, Json, Router};
 use chrono::{DateTime, Duration, Utc};
-use serde_json::Value;
-use treato_common::{
+use lullaby_common::{
     NameIdFormat, Organization, SamlAttributeMapping, SamlConfig, SsoConfig, User,
 };
+use serde_json::Value;
 use uuid::Uuid;
 
 use super::sso_cert_notice::run_among;
@@ -227,7 +227,7 @@ async fn a_rolled_certificate_an_oidc_or_archived_org_gets_nothing() {
     // OIDC.
     let oidc = org_with(
         &state,
-        Some(SsoConfig::Oidc(treato_common::OidcConfig {
+        Some(SsoConfig::Oidc(lullaby_common::OidcConfig {
             issuer: "https://idp.example.test".into(),
             client_id: "c".into(),
             client_secret: "s".into(),
@@ -236,7 +236,7 @@ async fn a_rolled_certificate_an_oidc_or_archived_org_gets_nothing() {
             userinfo_endpoint: None,
             jwks_uri: None,
             scopes: vec!["openid".into()],
-            claim_mapping: treato_common::OidcClaimMapping::default(),
+            claim_mapping: lullaby_common::OidcClaimMapping::default(),
             idp_enforces_mfa: false,
         })),
     )

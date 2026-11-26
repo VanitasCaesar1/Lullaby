@@ -1,16 +1,16 @@
 //! JWT templates, one per application (Wave 4 item 2, commit T1; migration 079).
 //!
 //! The store holds the validated `claims` object as JSON and returns it as it was stored; the
-//! model that decides what is valid (`treato_common::jwt_template`) sits above it, and every
+//! model that decides what is valid (`lullaby_common::jwt_template`) sits above it, and every
 //! reader validates again, so a row edited by hand is never trusted for being in the table.
 //!
 //! Writes are optimistic: the caller sends the `version` it read (0 when it saw no template) and
 //! the write happens only if the row is still at that version, in one statement.
 
 use chrono::{DateTime, Utc};
+use lullaby_common::Error;
 use serde_json::Value;
 use sqlx::PgPool;
-use treato_common::Error;
 use uuid::Uuid;
 
 /// A stored template.

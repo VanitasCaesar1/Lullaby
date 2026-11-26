@@ -2,16 +2,16 @@
 //! expiry, resend and bulk, leave, ownership transfer, edit and delete, metadata, the platform
 //! list filters and the full contact in the member list for platform admins.
 //!
-//! DB-backed: each test returns at once when `TREATO_TEST_DATABASE_URL` is unset.
+//! DB-backed: each test returns at once when `LULLABY_TEST_DATABASE_URL` is unset.
 
 use axum::{http::Method, Router};
 use chrono::{DateTime, Duration, Utc};
-use serde_json::{json, Value};
-use treato_common::audit::StoredAuditEvent;
-use treato_common::{
+use lullaby_common::audit::StoredAuditEvent;
+use lullaby_common::{
     OidcClaimMapping, OidcConfig, Organization, OrganizationMember, SsoConfig, User, UserRole,
 };
-use treato_storage::audit::AuditEventFilter;
+use lullaby_storage::audit::AuditEventFilter;
+use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::handlers::sign_in_experience::tests::{authed, user_with_token};
@@ -84,7 +84,7 @@ impl Fixture {
             .add_member(&OrganizationMember::new(
                 self.org_id,
                 w.user.id,
-                treato_common::MemberRole::Member,
+                lullaby_common::MemberRole::Member,
             ))
             .await
             .unwrap();
@@ -1053,7 +1053,7 @@ async fn delete_archives_for_owner_or_platform_admin_refuses_a_live_parent_and_i
     // Nothing was deleted: the row is there, archived, with who and when.
     let store = f.state.storage.organizations();
     let org = store.get_organization(f.org_id).await.unwrap().unwrap();
-    assert_eq!(org.status, treato_common::OrganizationStatus::Archived);
+    assert_eq!(org.status, lullaby_common::OrganizationStatus::Archived);
     let info = store.archive_info(f.org_id).await.unwrap().unwrap();
     assert_eq!(info.archived_by, Some(admin.user.id));
     assert!(info.archived_at.is_some());
@@ -1226,8 +1226,8 @@ async fn platform_list_searches_filters_and_sorts() {
     let tag = Uuid::new_v4().simple().to_string();
     let store = f.state.storage.organizations();
     for (name, kind) in [
-        ("Zeta", treato_common::OrganizationKind::Team),
-        ("Alpha", treato_common::OrganizationKind::Organization),
+        ("Zeta", lullaby_common::OrganizationKind::Team),
+        ("Alpha", lullaby_common::OrganizationKind::Organization),
     ] {
         let mut org = Organization::new(
             format!("{name} {tag}"),
@@ -1443,7 +1443,7 @@ async fn ownership_checks_read_owner_id_not_the_member_role() {
         .add_member(&OrganizationMember::new(
             f.org_id,
             pseudo.user.id,
-            treato_common::MemberRole::Owner,
+            lullaby_common::MemberRole::Owner,
         ))
         .await
         .unwrap();
@@ -1484,7 +1484,7 @@ async fn ownership_checks_read_owner_id_not_the_member_role() {
         .unwrap()
         .unwrap();
     assert_eq!(org.owner_id, f.owner.user.id);
-    assert_eq!(org.status, treato_common::OrganizationStatus::Active);
+    assert_eq!(org.status, lullaby_common::OrganizationStatus::Active);
     f.cleanup().await;
 }
 
@@ -1496,7 +1496,7 @@ async fn org_admin(f: &mut Fixture) -> Who {
         .add_member(&OrganizationMember::new(
             f.org_id,
             w.user.id,
-            treato_common::MemberRole::Admin,
+            lullaby_common::MemberRole::Admin,
         ))
         .await
         .unwrap();
@@ -1522,7 +1522,7 @@ async fn co_owner(f: &mut Fixture) -> Who {
         .add_member(&OrganizationMember::new(
             f.org_id,
             w.user.id,
-            treato_common::MemberRole::Owner,
+            lullaby_common::MemberRole::Owner,
         ))
         .await
         .unwrap();
@@ -1580,18 +1580,18 @@ async fn no_invitation_or_role_change_hands_out_the_owner_seat() {
         .map(|r| r.id)
         .collect();
     let created = store
-        .create_invitation(&treato_storage::organizations::NewInvitation {
+        .create_invitation(&lullaby_storage::organizations::NewInvitation {
             organization_id: f.org_id,
             inviter_id: f.owner.user.id,
             identifier: "old-seat@example.invalid".into(),
-            kind: treato_common::InviteeKind::Email,
+            kind: lullaby_common::InviteeKind::Email,
             role_ids: owner_ids,
             ttl: Duration::days(1),
             invitee_user_id: None,
         })
         .await
         .unwrap();
-    let treato_storage::organizations::InvitationCreate::Created(created) = created else {
+    let lullaby_storage::organizations::InvitationCreate::Created(created) = created else {
         panic!("invitation not created");
     };
     let res = f
@@ -1686,7 +1686,7 @@ async fn a_platform_admin_needs_a_proof_to_remove_a_co_owner() {
         .storage
         .step_up_proofs()
         .insert_step_up_proof(
-            &treato_auth_core::JwtService::hash_refresh_token(&proof),
+            &lullaby_core::JwtService::hash_refresh_token(&proof),
             admin.0.id,
             admin.2,
             "console_org_owner_change",
@@ -1698,7 +1698,7 @@ async fn a_platform_admin_needs_a_proof_to_remove_a_co_owner() {
         .method(Method::DELETE)
         .uri(&member_uri)
         .header("authorization", format!("Bearer {}", admin.1))
-        .header("x-treato-step-up", proof)
+        .header("x-lullaby-step-up", proof)
         .body(axum::body::Body::empty())
         .unwrap();
     let res = crate::test_support::send(&f.app, req).await;
@@ -1710,7 +1710,7 @@ async fn a_platform_admin_needs_a_proof_to_remove_a_co_owner() {
 async fn make_admin_with_session(state: &AppState) -> (User, String, Uuid) {
     let user = crate::middleware::suspension_tests::make_user(
         state,
-        treato_common::UserStatus::Active,
+        lullaby_common::UserStatus::Active,
         UserRole::Admin,
     )
     .await;

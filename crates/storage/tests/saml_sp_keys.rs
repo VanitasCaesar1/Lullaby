@@ -1,7 +1,7 @@
 //! DB-backed tests for the SAML SP key store (enterprise SSO phase C, C1; migration 088).
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` points at a database
-//! whose name starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
+//! whose name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 //! Each test makes its own organization. A master-key rotation walks every row of the table, so
 //! the tests that rotate hold the write side of `GATE` and rotate back to `t1`, the key the other binaries use.
 
@@ -10,14 +10,14 @@ mod support;
 use std::sync::Arc;
 use std::time::Duration;
 
+use lullaby_common::config::DatabaseConfig;
+use lullaby_common::{Organization, SecretBox};
+use lullaby_storage::saml_sp_keys::{InsertError, NewSpKey, SpKeyStatus, NOTIFY_CHANNEL};
+use lullaby_storage::secrets::{aad_saml_sp_key, STORE_SAML_SP_KEY};
+use lullaby_storage::Storage;
 use sqlx::postgres::{PgListener, PgPoolOptions};
 use sqlx::PgPool;
 use support::test_url;
-use treato_common::config::DatabaseConfig;
-use treato_common::{Organization, SecretBox};
-use treato_storage::saml_sp_keys::{InsertError, NewSpKey, SpKeyStatus, NOTIFY_CHANNEL};
-use treato_storage::secrets::{aad_saml_sp_key, STORE_SAML_SP_KEY};
-use treato_storage::Storage;
 use uuid::Uuid;
 
 const T1: &str = "t1:dGVzdC1vbmx5LW1hc3Rlci1rZXktMDEyMzQ1Njc4OTA=";
@@ -163,7 +163,7 @@ async fn the_store_refuses_a_blob_that_is_not_a_sealed_v1_blob() {
             .insert_active_if_none(org, &key, None)
             .await
             .expect_err(bad);
-        assert!(matches!(err, treato_common::Error::Validation(_)), "{bad}");
+        assert!(matches!(err, lullaby_common::Error::Validation(_)), "{bad}");
         let err = store
             .saml_sp_keys()
             .insert(org, SpKeyStatus::Next, &key, None)
@@ -171,7 +171,7 @@ async fn the_store_refuses_a_blob_that_is_not_a_sealed_v1_blob() {
             .expect_err(bad);
         assert!(matches!(
             err,
-            InsertError::Storage(treato_common::Error::Validation(_))
+            InsertError::Storage(lullaby_common::Error::Validation(_))
         ));
     }
     assert_eq!(store.saml_sp_keys().count_for_org(org).await.unwrap(), 0);
@@ -653,13 +653,13 @@ async fn the_rollback_sql_switches_sign_requests_off_in_live_and_draft_configs_a
 
 // ── The life cycle (phase C, C9) ─────────────────────────────────────────────────────────────
 
-use treato_storage::saml_sp_keys::{PromoteError, RotateError, SamlSpKeyStore};
+use lullaby_storage::saml_sp_keys::{PromoteError, RotateError, SamlSpKeyStore};
 
 async fn tx(store: &Storage) -> sqlx::Transaction<'static, sqlx::Postgres> {
     store.begin().await.unwrap()
 }
 
-fn statuses(rows: &[treato_storage::saml_sp_keys::SpKeyRow]) -> Vec<(Uuid, Option<SpKeyStatus>)> {
+fn statuses(rows: &[lullaby_storage::saml_sp_keys::SpKeyRow]) -> Vec<(Uuid, Option<SpKeyStatus>)> {
     rows.iter().map(|r| (r.id, r.status)).collect()
 }
 

@@ -1,6 +1,6 @@
 //! Prometheus-compatible metrics endpoint.
 //!
-//! Exposes key operational metrics for monitoring Treato ID health,
+//! Exposes key operational metrics for monitoring Lullaby health,
 //! authentication activity, and security posture.
 
 use std::collections::BTreeMap;
@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::AppState;
 
-/// `treato_id_sso_start_capped_total{org}`: SSO starts refused because the organization's pending
+/// `lullaby_sso_start_capped_total{org}`: SSO starts refused because the organization's pending
 /// sign-ins were over the cap (design §A.16). Counted in this process since it started, like any
 /// Prometheus counter; one series per organization that was ever capped.
 static SSO_START_CAPPED: Mutex<BTreeMap<Uuid, u64>> = Mutex::new(BTreeMap::new());
@@ -43,12 +43,12 @@ fn render_sso_start_capped(out: &mut String) {
         return;
     }
     out.push_str(
-        "# HELP treato_id_sso_start_capped_total SSO starts refused with sso_busy, by organization\n",
+        "# HELP lullaby_sso_start_capped_total SSO starts refused with sso_busy, by organization\n",
     );
-    out.push_str("# TYPE treato_id_sso_start_capped_total counter\n");
+    out.push_str("# TYPE lullaby_sso_start_capped_total counter\n");
     for (org, count) in counts.iter() {
         out.push_str(&format!(
-            "treato_id_sso_start_capped_total{{org=\"{org}\"}} {count}\n"
+            "lullaby_sso_start_capped_total{{org=\"{org}\"}} {count}\n"
         ));
     }
     out.push('\n');
@@ -88,9 +88,9 @@ pub async fn prometheus_metrics(
         let mut phone = 0u64;
         for u in &users {
             match u.status {
-                treato_common::UserStatus::Active => active += 1,
-                treato_common::UserStatus::Suspended => suspended += 1,
-                treato_common::UserStatus::Deleted | treato_common::UserStatus::Merged => {}
+                lullaby_common::UserStatus::Active => active += 1,
+                lullaby_common::UserStatus::Suspended => suspended += 1,
+                lullaby_common::UserStatus::Deleted | lullaby_common::UserStatus::Merged => {}
             }
             if u.has_2fa_enabled() {
                 mfa += 1;
@@ -113,13 +113,13 @@ pub async fn prometheus_metrics(
 
     prom_gauge(
         &mut output,
-        "treato_id_users_total",
+        "lullaby_users_total",
         "Total registered users",
         user_count as f64,
     );
     prom_gauge_labeled(
         &mut output,
-        "treato_id_users",
+        "lullaby_users",
         "Users by status",
         &[
             ("status", "active", active as f64),
@@ -128,13 +128,13 @@ pub async fn prometheus_metrics(
     );
     prom_gauge(
         &mut output,
-        "treato_id_users_email_verified",
+        "lullaby_users_email_verified",
         "Users with verified email",
         verified_emails as f64,
     );
     prom_gauge(
         &mut output,
-        "treato_id_users_phone",
+        "lullaby_users_phone",
         "Users with phone number",
         phone_users as f64,
     );
@@ -142,13 +142,13 @@ pub async fn prometheus_metrics(
     // ── 2FA adoption metrics ──────────────────────────────────────────────
     prom_gauge(
         &mut output,
-        "treato_id_mfa_enabled_total",
+        "lullaby_mfa_enabled_total",
         "Users with any 2FA enabled",
         with_2fa as f64,
     );
     prom_gauge_labeled(
         &mut output,
-        "treato_id_mfa_method",
+        "lullaby_mfa_method",
         "Users by 2FA method",
         &[
             ("method", "totp", with_totp as f64),
@@ -159,7 +159,7 @@ pub async fn prometheus_metrics(
     // ── OAuth client metrics ──────────────────────────────────────────────
     prom_gauge(
         &mut output,
-        "treato_id_oauth_clients_total",
+        "lullaby_oauth_clients_total",
         "Total registered OAuth clients",
         client_count as f64,
     );
@@ -171,7 +171,7 @@ pub async fn prometheus_metrics(
     })?;
     prom_gauge(
         &mut output,
-        "treato_id_sessions_active",
+        "lullaby_sessions_active",
         "Currently active sessions",
         active_sessions as f64,
     );
@@ -180,37 +180,37 @@ pub async fn prometheus_metrics(
     let cache_available = state.cache.is_available().await;
     prom_gauge(
         &mut output,
-        "treato_id_cache_available",
+        "lullaby_cache_available",
         "Whether cache (Dragonfly) is connected",
         if cache_available { 1.0 } else { 0.0 },
     );
 
     // ── Server info ───────────────────────────────────────────────────────
-    output.push_str("# HELP treato_id_info Treato ID server information\n");
-    output.push_str("# TYPE treato_id_info gauge\n");
-    output.push_str("treato_id_info{version=\"1.0.0\"} 1\n\n");
+    output.push_str("# HELP lullaby_info Lullaby server information\n");
+    output.push_str("# TYPE lullaby_info gauge\n");
+    output.push_str("lullaby_info{version=\"1.0.0\"} 1\n\n");
 
     // ── Login metrics (last 24h) ──────────────────────────────────────────
     if let Ok(login_stats) = state.storage.audit().login_stats_24h().await {
         prom_gauge(
             &mut output,
-            "treato_id_logins_success_24h",
+            "lullaby_logins_success_24h",
             "Successful logins in last 24 hours",
             login_stats.success as f64,
         );
         prom_gauge(
             &mut output,
-            "treato_id_logins_failed_24h",
+            "lullaby_logins_failed_24h",
             "Failed logins in last 24 hours",
             login_stats.failed as f64,
         );
 
         if !login_stats.by_method.is_empty() {
-            output.push_str("# HELP treato_id_logins_by_method_24h Successful logins by method in last 24 hours\n");
-            output.push_str("# TYPE treato_id_logins_by_method_24h gauge\n");
+            output.push_str("# HELP lullaby_logins_by_method_24h Successful logins by method in last 24 hours\n");
+            output.push_str("# TYPE lullaby_logins_by_method_24h gauge\n");
             for (method, count) in &login_stats.by_method {
                 output.push_str(&format!(
-                    "treato_id_logins_by_method_24h{{method=\"{}\"}} {}\n",
+                    "lullaby_logins_by_method_24h{{method=\"{}\"}} {}\n",
                     method, count
                 ));
             }
@@ -218,11 +218,11 @@ pub async fn prometheus_metrics(
         }
 
         if !login_stats.by_failure_reason.is_empty() {
-            output.push_str("# HELP treato_id_login_failures_by_reason_24h Failed logins by reason in last 24 hours\n");
-            output.push_str("# TYPE treato_id_login_failures_by_reason_24h gauge\n");
+            output.push_str("# HELP lullaby_login_failures_by_reason_24h Failed logins by reason in last 24 hours\n");
+            output.push_str("# TYPE lullaby_login_failures_by_reason_24h gauge\n");
             for (reason, count) in &login_stats.by_failure_reason {
                 output.push_str(&format!(
-                    "treato_id_login_failures_by_reason_24h{{reason=\"{}\"}} {}\n",
+                    "lullaby_login_failures_by_reason_24h{{reason=\"{}\"}} {}\n",
                     reason, count
                 ));
             }
@@ -231,12 +231,12 @@ pub async fn prometheus_metrics(
 
         if !login_stats.by_app_source.is_empty() {
             output.push_str(
-                "# HELP treato_id_logins_by_app_24h Logins by app source in last 24 hours\n",
+                "# HELP lullaby_logins_by_app_24h Logins by app source in last 24 hours\n",
             );
-            output.push_str("# TYPE treato_id_logins_by_app_24h gauge\n");
+            output.push_str("# TYPE lullaby_logins_by_app_24h gauge\n");
             for (app, count) in &login_stats.by_app_source {
                 output.push_str(&format!(
-                    "treato_id_logins_by_app_24h{{app=\"{}\"}} {}\n",
+                    "lullaby_logins_by_app_24h{{app=\"{}\"}} {}\n",
                     app, count
                 ));
             }
@@ -249,8 +249,8 @@ pub async fn prometheus_metrics(
 
     prom_gauge(
         &mut output,
-        "treato_id_up",
-        "Whether the Treato ID server is up",
+        "lullaby_up",
+        "Whether the Lullaby server is up",
         1.0,
     );
 

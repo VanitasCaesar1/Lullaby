@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::error::ApiError;
 use crate::AppState;
-use treato_storage::parse_user_agent;
+use lullaby_storage::parse_user_agent;
 
 const TRUSTED_DEVICE_PREFIX: &str = "trusted_device:";
 const USER_DEVICES_PREFIX: &str = "user_devices:";
@@ -118,7 +118,7 @@ pub async fn remove_trusted_device(
     remove_device_from_user_list(&state, user_id, &device_id).await;
 
     // Audit: device removed
-    let audit = treato_common::AuditLog::new(user_id, treato_common::AuditAction::DeviceRemoved)
+    let audit = lullaby_common::AuditLog::new(user_id, lullaby_common::AuditAction::DeviceRemoved)
         .with_details(&format!("device_id={}", device_id));
     let _ = state.storage.audit().record_audit(&audit).await;
 
@@ -144,7 +144,7 @@ pub async fn revoke_all_trusted_devices(
     let count = clear_trusted_devices(&state, user_id).await?;
 
     // Audit: all devices removed
-    let audit = treato_common::AuditLog::new(user_id, treato_common::AuditAction::DeviceRemoved)
+    let audit = lullaby_common::AuditLog::new(user_id, lullaby_common::AuditAction::DeviceRemoved)
         .with_details(&format!("revoked_all, count={}", count));
     let _ = state.storage.audit().record_audit(&audit).await;
 
@@ -245,7 +245,7 @@ pub async fn touch_trusted_device(state: &AppState, user_id: Uuid, fingerprint: 
 pub(crate) async fn list_user_devices(
     state: &AppState,
     user_id: Uuid,
-) -> treato_common::Result<Vec<TrustedDevice>> {
+) -> lullaby_common::Result<Vec<TrustedDevice>> {
     let list_key = format!("{}{}", USER_DEVICES_PREFIX, user_id);
 
     let device_ids: Vec<String> = state
@@ -322,5 +322,5 @@ async fn remove_device_from_user_list(state: &AppState, user_id: Uuid, device_id
     }
 }
 
-// Local parse_user_agent removed — now uses treato_storage::parse_user_agent
-// which handles Treato mobile apps, okhttp, Expo Go, and standard browsers.
+// Local parse_user_agent removed — now uses lullaby_storage::parse_user_agent
+// which handles native app HTTP clients (okhttp, Expo Go, CFNetwork) and standard browsers.

@@ -1,11 +1,11 @@
 [package]
-name = "treato-auth-core"
+name = "lullaby-core"
 version.workspace = true
 edition.workspace = true
 
 [dependencies]
-treato-common = { workspace = true }
-treato-storage = { workspace = true }
+lullaby-common = { workspace = true }
+lullaby-storage = { workspace = true }
 argon2 = { workspace = true }
 jsonwebtoken = { workspace = true }
 rand = { workspace = true }

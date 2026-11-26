@@ -3,20 +3,20 @@
 //! HIBP is a local stub of its range API (`breach_tests::start_stub`, a test double of an external
 //! HTTP service, not a production stub). These need a database and a real Redis (the `/login/mfa`
 //! attempt counter fails closed without one, and the memo and the alert de-duplication live
-//! there): each returns at once without `TREATO_TEST_DATABASE_URL` or a Redis, and fails under
-//! `TREATO_REQUIRE_DB=1` / `TREATO_REQUIRE_REDIS=1`.
+//! there): each returns at once without `LULLABY_TEST_DATABASE_URL` or a Redis, and fails under
+//! `LULLABY_REQUIRE_DB=1` / `LULLABY_REQUIRE_REDIS=1`.
 
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Duration;
 
 use axum::http::{Method, StatusCode};
+use lullaby_common::audit::StoredAuditEvent;
+use lullaby_common::BreachCheckMode;
+use lullaby_common::User;
+use lullaby_core::{PasswordService, TotpService};
+use lullaby_storage::audit::AuditEventFilter;
 use serde_json::{json, Value};
-use treato_auth_core::{PasswordService, TotpService};
-use treato_common::audit::StoredAuditEvent;
-use treato_common::BreachCheckMode;
-use treato_common::User;
-use treato_storage::audit::AuditEventFilter;
 use uuid::Uuid;
 
 use super::breach_tests::{start_stub, stub_checker, Stub, BREACHED, CLEAN};
@@ -93,12 +93,9 @@ async fn login(fx: &Fx, user: &User, password: &str, supports: &[&str]) -> TestR
 }
 
 async fn mfa(fx: &Fx, user: &User, token: &str) -> TestResponse {
-    let code = TotpService::generate_current(
-        user.totp_secret.as_deref().unwrap(),
-        &user.email,
-        "Treato ID",
-    )
-    .unwrap();
+    let code =
+        TotpService::generate_current(user.totp_secret.as_deref().unwrap(), &user.email, "Lullaby")
+            .unwrap();
     request_json_with(
         &fx.app,
         Method::POST,

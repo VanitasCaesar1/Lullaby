@@ -1,17 +1,19 @@
-# Publishes packages/auth-client to GitHub Packages as @treato-private-limited/auth-client.
-# Runs only on a tag `auth-client-v<version>` whose version is the one in package.json; nothing
-# else triggers it. Apps alias the package as `@treato/auth-client` and pin the exact version.
+# Builds and tests packages/auth-client (`@lullaby/auth-client`) and packs it. Manual only: no
+# publish target is decided yet, so the default run is `npm publish --dry-run`; a real publish
+# needs `publish: true` and an `NPM_TOKEN` secret allowed to publish the `@lullaby` scope.
 # (Docs: docs/DEVELOPER_GUIDE.md, "TypeScript client".)
-name: Publish auth-client
+name: auth-client (manual)
 
 on:
-  push:
-    tags: ['auth-client-v*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish for real (otherwise a dry run)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
-  # GITHUB_TOKEN writes the package; no other secret is used.
-  packages: write
 
 jobs:
   publish:
@@ -24,25 +26,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          registry-url: https://npm.pkg.github.com
-          scope: '@treato-private-limited'
+          registry-url: https://registry.npmjs.org
           cache: npm
           cache-dependency-path: packages/auth-client/package-lock.json
-      - name: The tag names the version being published
-        run: |
-          want="auth-client-v$(node -p "require('./package.json').version")"
-          if [ "$GITHUB_REF_NAME" != "$want" ]; then
-            echo "tag $GITHUB_REF_NAME does not match package.json (expected $want)" >&2
-            exit 1
-          fi
       - run: npm ci
       # `build` regenerates the client from the committed openapi.json; the tests include the
       # token_stale retry against a stub and the error classes. The round trip against a running
-      # server is skipped here (no treato-auth in this job): scripts/e2e.sh runs it.
+      # server is skipped here (no lullaby in this job): scripts/e2e.sh runs it.
       - run: npm run build
       - run: npm test
-      # No --provenance: npm.pkg.github.com does not take npm provenance statements. Add it if
-      # GitHub Packages starts to (that also needs `id-token: write` above).
+      - run: npm publish --dry-run
+        if: ${{ !inputs.publish }}
       - run: npm publish
+        if: ${{ inputs.publish }}
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

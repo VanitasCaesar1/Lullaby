@@ -9,7 +9,7 @@
 //! only for a session bound to that organization.
 
 use chrono::{Duration, Utc};
-use treato_common::{Organization, SamlConfig, SsoConfig};
+use lullaby_common::{Organization, SamlConfig, SsoConfig};
 
 use crate::error::ApiError;
 use crate::AppState;

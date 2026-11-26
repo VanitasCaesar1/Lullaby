@@ -11,10 +11,10 @@
 
 use std::sync::Arc;
 
+use lullaby_common::crypto::CryptoError;
+use lullaby_common::{Error, Result, SecretBox};
 use serde::Serialize;
 use sqlx::PgPool;
-use treato_common::crypto::CryptoError;
-use treato_common::{Error, Result, SecretBox};
 use uuid::Uuid;
 
 /// Rows rewritten per query.

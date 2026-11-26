@@ -4,10 +4,10 @@ use axum::{
     Json,
 };
 use chrono::{Duration, Utc};
+use lullaby_common::{oauth::scopes, IdTokenClaims, Session, TokenInfo, TokenType};
+use lullaby_core::{verify_pkce, JwtService, LullabyClaims};
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
-use treato_auth_core::{verify_pkce, JwtService, TreatoClaims};
-use treato_common::{oauth::scopes, IdTokenClaims, Session, TokenInfo, TokenType};
 
 use crate::sso_binding::SessionBinding;
 use crate::AppState;
@@ -342,7 +342,8 @@ async fn handle_authorization_code(
     // A code from an SSO sign-in carries its binding: the session it starts is bound to the
     // same org, and its claims are the bound claims.
     let binding = SessionBinding::for_new_session(session_id, auth_code.sso_org_id);
-    let treato_claims = resolve_rbac_claims(state, user.id, &binding, None, None, &client_id).await;
+    let lullaby_claims =
+        resolve_rbac_claims(state, user.id, &binding, None, None, &client_id).await;
     // The new session records how the code's session was signed in (and its binding); every
     // token minted from it, now and at refresh, carries that assurance.
     let assurance = auth_code.session_assurance();
@@ -359,7 +360,7 @@ async fn handle_authorization_code(
             } else {
                 None
             },
-            treato_claims,
+            lullaby_claims,
             Some(&client_id),
             session_id,
             assurance.acr.as_deref(),
@@ -409,13 +410,13 @@ async fn handle_authorization_code(
         let ip_str = super::login::extract_ip(headers);
         let dn = headers.get("x-device-name").and_then(|v| v.to_str().ok());
         let dos = headers.get("x-device-os").and_then(|v| v.to_str().ok());
-        let device = treato_storage::device_info_from_headers(ua_str, dn, dos);
+        let device = lullaby_storage::device_info_from_headers(ua_str, dn, dos);
         let geo = state.geoip.lookup(&ip_str);
 
         let mut session = Session::new(
             user.id,
             token_hash.clone(),
-            Utc::now() + treato_common::SessionLifetime::of(client.native).idle,
+            Utc::now() + lullaby_common::SessionLifetime::of(client.native).idle,
         )
         .with_native(client.native)
         .with_metadata(
@@ -512,7 +513,7 @@ async fn handle_authorization_code(
 
     // Generate ID token if openid scope requested
     let id_token = if auth_code.scopes.contains(&scopes::OPENID.to_string()) {
-        let at_hash = treato_auth_core::keys::compute_at_hash(&access_token);
+        let at_hash = lullaby_core::keys::compute_at_hash(&access_token);
 
         let claims = IdTokenClaims {
             iss: state.config.jwt.issuer.clone(),
@@ -572,7 +573,7 @@ async fn handle_authorization_code(
     );
 
     // Audit: record token issuance
-    let audit = treato_common::AuditLog::new(user.id, treato_common::AuditAction::TokenIssued)
+    let audit = lullaby_common::AuditLog::new(user.id, lullaby_common::AuditAction::TokenIssued)
         .with_details(&format!(
             "grant: authorization_code, client_id: {}",
             client_id
@@ -603,7 +604,7 @@ async fn handle_client_credentials(
     // `oauth_clients`) has its own credentials, counter and token.
     if client_id
         .to_ascii_lowercase()
-        .starts_with(treato_common::oauth::MACHINE_APP_CLIENT_PREFIX)
+        .starts_with(lullaby_common::oauth::MACHINE_APP_CLIENT_PREFIX)
     {
         return super::org_m2m::grant(state, headers, req, &client_id, client_secret.as_deref())
             .await;
@@ -895,7 +896,7 @@ async fn handle_refresh_token(
     let session_org_id = session.org_id;
     let session_org_type = session.org_type.as_deref();
     let binding = SessionBinding::of_session(&session);
-    let treato_claims = resolve_rbac_claims(
+    let lullaby_claims = resolve_rbac_claims(
         state,
         user.id,
         &binding,
@@ -918,7 +919,7 @@ async fn handle_refresh_token(
             } else {
                 None
             },
-            treato_claims,
+            lullaby_claims,
             Some(&client_id),
             session.id,
             session.assurance.acr.as_deref(),
@@ -967,7 +968,7 @@ async fn handle_refresh_token(
 
     // Generate new ID token if openid scope
     let id_token = if token_scopes.contains(&scopes::OPENID.to_string()) {
-        let at_hash = treato_auth_core::keys::compute_at_hash(&access_token);
+        let at_hash = lullaby_core::keys::compute_at_hash(&access_token);
 
         let claims = IdTokenClaims {
             iss: state.config.jwt.issuer.clone(),
@@ -1071,7 +1072,7 @@ async fn handle_refresh_token(
     };
 
     // Audit: record token refresh
-    let audit = treato_common::AuditLog::new(user.id, treato_common::AuditAction::TokenIssued)
+    let audit = lullaby_common::AuditLog::new(user.id, lullaby_common::AuditAction::TokenIssued)
         .with_details(&format!(
             "grant: refresh_token, client_id: {}, rotated: {}",
             client_id, rotates
@@ -1148,8 +1149,8 @@ async fn resolve_rbac_claims(
     org_id: Option<uuid::Uuid>,
     org_type_hint: Option<&str>,
     client_id: &str,
-) -> Option<TreatoClaims> {
-    super::claims::build_treato_claims_for_session(
+) -> Option<LullabyClaims> {
+    super::claims::build_lullaby_claims_for_session(
         state,
         &super::claims::ClaimsRequest::new(user_id, binding)
             .org(org_id, org_type_hint)
@@ -1160,7 +1161,7 @@ async fn resolve_rbac_claims(
 
 /// Standard base64, padded or not (the shared lenient decoder).
 fn base64_decode(input: &str) -> Result<Vec<u8>, ()> {
-    treato_common::b64::decode_standard_lenient(input).map_err(|_| ())
+    lullaby_common::b64::decode_standard_lenient(input).map_err(|_| ())
 }
 
 #[cfg(test)]

@@ -3,17 +3,17 @@ use std::sync::{Arc, RwLock};
 
 use chrono::{Duration, Utc};
 use jsonwebtoken::{decode, encode, Algorithm, DecodingKey, EncodingKey, Header, Validation};
+use lullaby_common::{Error, Result};
 use serde::{Deserialize, Serialize};
-use treato_common::{Error, Result};
 use uuid::Uuid;
 
 use crate::key_ring::{KeyRing, Snapshot};
 
-// ── RBAC Claims (nested under "treato" in JWT) ─────────────────
+// ── RBAC Claims (nested under "lullaby" in JWT) ─────────────────
 
 /// Active organization context embedded in JWT
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
-pub struct TreatoActiveOrg {
+pub struct LullabyActiveOrg {
     pub id: String,
     /// The organization's kind: "organization", "department" or "team"
     pub org_type: String,
@@ -23,12 +23,12 @@ pub struct TreatoActiveOrg {
     pub permissions: Vec<String>,
 }
 
-/// One active organization membership of the user, listed under `treato.tenants`.
+/// One active organization membership of the user, listed under `lullaby.tenants`.
 ///
 /// Informational for clients and gateways (what the user can switch to and roughly what they
 /// may do there); organization endpoints still read scopes from the database per request.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, utoipa::ToSchema)]
-pub struct TreatoTenant {
+pub struct LullabyTenant {
     /// Organization id
     pub id: String,
     /// Organization kind: "organization", "department" or "team"
@@ -46,9 +46,9 @@ fn is_false(value: &bool) -> bool {
     !*value
 }
 
-/// Treato-specific claims nested under the "treato" key in JWT
+/// Lullaby-specific claims nested under the "lullaby" key in JWT
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct TreatoClaims {
+pub struct LullabyClaims {
     /// Enrollment flag; sensitive endpoints also require signed MFA methods and auth_time.
     #[serde(default)]
     pub mfa_enabled: bool,
@@ -57,11 +57,11 @@ pub struct TreatoClaims {
     pub global_roles: Vec<String>,
     /// Active organization context (if user selected one)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub active_org: Option<TreatoActiveOrg>,
+    pub active_org: Option<LullabyActiveOrg>,
     /// Every active organization membership (at most 20, first by join date). Absent when the
     /// user has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tenants: Option<Vec<TreatoTenant>>,
+    pub tenants: Option<Vec<LullabyTenant>>,
     /// True when `tenants` is not the whole story: memberships beyond the cap were left out,
     /// or `scopes` (and then entries) were dropped to keep the token small.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -79,9 +79,9 @@ pub struct TreatoClaims {
     /// True when the user has public metadata that was left out to keep the token small.
     #[serde(default, skip_serializing_if = "is_false")]
     pub public_metadata_truncated: bool,
-    /// The claims of the app's JWT template (`treato.custom`, Wave 4): only on an access token
+    /// The claims of the app's JWT template (`lullaby.custom`, Wave 4): only on an access token
     /// minted for a client that has a template, always nested here so a template cannot
-    /// shadow a registered or Treato claim. Absent without a template, when the template renders
+    /// shadow a registered or Lullaby claim. Absent without a template, when the template renders
     /// nothing, and when the block was dropped (then `custom_truncated` is set).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub custom: Option<serde_json::Map<String, serde_json::Value>>,
@@ -89,7 +89,7 @@ pub struct TreatoClaims {
     /// or did not fit the token's size budget next to what the token already carried.
     #[serde(default, skip_serializing_if = "is_false")]
     pub custom_truncated: bool,
-    /// The organization whose identity provider signed this session in (`treato.sso_org`). Set
+    /// The organization whose identity provider signed this session in (`lullaby.sso_org`). Set
     /// only for an SSO-bound session, which acts only in that organization (enterprise SSO
     /// design §A.5); a gateway must not honour any other organization for such a token.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -123,11 +123,11 @@ pub struct Claims {
     /// Whether the phone number has been verified
     #[serde(skip_serializing_if = "Option::is_none")]
     pub phone_verified: Option<bool>,
-    /// DEPRECATED: flat roles array — use treato.global_roles instead.
+    /// DEPRECATED: flat roles array — use lullaby.global_roles instead.
     /// Kept for backward compat during migration.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub roles: Option<Vec<String>>,
-    /// DEPRECATED: flat org_id — use treato.active_org.id instead.
+    /// DEPRECATED: flat org_id — use lullaby.active_org.id instead.
     /// Kept for backward compat during migration.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub org_id: Option<String>,
@@ -137,7 +137,7 @@ pub struct Claims {
     pub impersonator_id: Option<String>,
     /// RBAC claims: global roles + active org permissions
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub treato: Option<TreatoClaims>,
+    pub lullaby: Option<LullabyClaims>,
     /// Actor claim (RFC 8693 §4.1) — present during impersonation.
     /// Contains the impersonator's identity for audit trail.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -159,7 +159,7 @@ pub struct Claims {
 }
 
 /// The audience of an organization M2M token (design D10).
-pub const M2M_AUDIENCE: &str = treato_common::oauth::ORG_M2M_AUDIENCE;
+pub const M2M_AUDIENCE: &str = lullaby_common::oauth::ORG_M2M_AUDIENCE;
 
 /// The issuer of an organization M2M token: the issuer with `/m2m` added. It is not an OIDC issuer
 /// and has no discovery document. A verifier that wants these tokens is configured with the JWKS
@@ -169,13 +169,13 @@ pub fn m2m_issuer(issuer: &str) -> String {
 }
 
 /// Claims of an organization M2M token (design D10). Not [`Claims`]: there is no person, no
-/// `treato` block, no `sid` and no `act`, and `azp` (the app's client id) is a claim here.
+/// `lullaby` block, no `sid` and no `act`, and `azp` (the app's client id) is a claim here.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OrgM2mClaims {
     pub iss: String,
     /// `m2m:<client_id>`: not a UUID, so nothing that parses `sub` as a user can read it.
     pub sub: String,
-    /// Exactly `["treato-api"]`.
+    /// Exactly `["lullaby-api"]`.
     pub aud: Vec<String>,
     /// The machine app's client id.
     pub azp: String,
@@ -340,7 +340,7 @@ impl JwtService {
             .map_err(|e| Error::Config(format!("Failed to create RSA encoding key: {}", e)))?;
         let dec_key = DecodingKey::from_rsa_components(modulus_b64, exponent_b64)
             .map_err(|e| Error::Config(format!("Failed to create RSA decoding key: {}", e)))?;
-        let jwk = treato_common::Jwk {
+        let jwk = lullaby_common::Jwk {
             kty: "RSA".to_string(),
             use_: "sig".to_string(),
             kid: kid.clone(),
@@ -409,9 +409,9 @@ impl JwtService {
         self.create_access_token_with_rbac(user_id, email, name, None, None, None, None)
     }
 
-    /// Create an access token with full claims (phone + treato RBAC + audience).
+    /// Create an access token with full claims (phone + lullaby RBAC + audience).
     /// Deprecated `roles`/`org_id` flat fields are no longer emitted — use
-    /// `treato.global_roles` and `treato.active_org` instead.
+    /// `lullaby.global_roles` and `lullaby.active_org` instead.
     ///
     /// `client_id` sets the `aud` claim to restrict which client can use this token.
     #[allow(clippy::too_many_arguments)]
@@ -422,7 +422,7 @@ impl JwtService {
         name: Option<&str>,
         phone: Option<&str>,
         phone_verified: Option<bool>,
-        treato_claims: Option<TreatoClaims>,
+        lullaby_claims: Option<LullabyClaims>,
         client_id: Option<&str>,
     ) -> Result<String> {
         self.create_access_token_with_rbac_and_authentication(
@@ -431,7 +431,7 @@ impl JwtService {
             name,
             phone,
             phone_verified,
-            treato_claims,
+            lullaby_claims,
             client_id,
             None,
         )
@@ -446,7 +446,7 @@ impl JwtService {
         name: Option<&str>,
         phone: Option<&str>,
         phone_verified: Option<bool>,
-        treato_claims: Option<TreatoClaims>,
+        lullaby_claims: Option<LullabyClaims>,
         client_id: Option<&str>,
         authenticated_methods: Option<&[String]>,
     ) -> Result<String> {
@@ -456,14 +456,14 @@ impl JwtService {
             name,
             phone,
             phone_verified,
-            treato_claims,
+            lullaby_claims,
             client_id,
             authenticated_methods,
             None,
         )
     }
 
-    /// Create a standard Treato access token bound to its persisted session.
+    /// Create a standard Lullaby access token bound to its persisted session.
     /// Session-bound tokens are required for sensitive recent-auth checks.
     #[allow(clippy::too_many_arguments)]
     pub fn create_access_token_with_rbac_for_session(
@@ -473,7 +473,7 @@ impl JwtService {
         name: Option<&str>,
         phone: Option<&str>,
         phone_verified: Option<bool>,
-        treato_claims: Option<TreatoClaims>,
+        lullaby_claims: Option<LullabyClaims>,
         client_id: Option<&str>,
         authenticated_methods: Option<&[String]>,
         session_id: Uuid,
@@ -484,7 +484,7 @@ impl JwtService {
             name,
             phone,
             phone_verified,
-            treato_claims,
+            lullaby_claims,
             client_id,
             authenticated_methods,
             Some(session_id),
@@ -500,7 +500,7 @@ impl JwtService {
         name: Option<&str>,
         phone: Option<&str>,
         phone_verified: Option<bool>,
-        treato_claims: Option<TreatoClaims>,
+        lullaby_claims: Option<LullabyClaims>,
         client_id: Option<&str>,
         session_id: Uuid,
     ) -> Result<String> {
@@ -510,7 +510,7 @@ impl JwtService {
             name,
             phone,
             phone_verified,
-            treato_claims,
+            lullaby_claims,
             client_id,
             None,
             session_id,
@@ -527,7 +527,7 @@ impl JwtService {
         name: Option<&str>,
         phone: Option<&str>,
         phone_verified: Option<bool>,
-        treato_claims: Option<TreatoClaims>,
+        lullaby_claims: Option<LullabyClaims>,
         client_id: Option<&str>,
         session_id: Uuid,
         acr: Option<&str>,
@@ -540,7 +540,7 @@ impl JwtService {
             name,
             phone,
             phone_verified,
-            treato_claims,
+            lullaby_claims,
             client_id,
             Some(session_id),
             acr,
@@ -557,17 +557,17 @@ impl JwtService {
         name: Option<&str>,
         phone: Option<&str>,
         phone_verified: Option<bool>,
-        treato_claims: Option<TreatoClaims>,
+        lullaby_claims: Option<LullabyClaims>,
         client_id: Option<&str>,
         authenticated_methods: Option<&[String]>,
         session_id: Option<Uuid>,
     ) -> Result<String> {
-        // `mfa` and `urn:treato:mfa` only for two verified factor classes (a user-verified
+        // `mfa` and `urn:lullaby:mfa` only for two verified factor classes (a user-verified
         // passkey is two: `passkey` + `uv`); a single factor records its method and nothing more.
-        let recorded = authenticated_methods.map(treato_common::amr::with_mfa_marker);
+        let recorded = authenticated_methods.map(lullaby_common::amr::with_mfa_marker);
         let (acr, amr, auth_time) = match &recorded {
             Some(methods) => (
-                treato_common::amr::is_multi_factor(methods).then_some("urn:treato:mfa"),
+                lullaby_common::amr::is_multi_factor(methods).then_some("urn:lullaby:mfa"),
                 &methods[..],
                 Some(Utc::now().timestamp()),
             ),
@@ -579,7 +579,7 @@ impl JwtService {
             name,
             phone,
             phone_verified,
-            treato_claims,
+            lullaby_claims,
             client_id,
             session_id,
             acr,
@@ -596,7 +596,7 @@ impl JwtService {
         name: Option<&str>,
         phone: Option<&str>,
         phone_verified: Option<bool>,
-        treato_claims: Option<TreatoClaims>,
+        lullaby_claims: Option<LullabyClaims>,
         client_id: Option<&str>,
         session_id: Option<Uuid>,
         acr: Option<&str>,
@@ -622,7 +622,7 @@ impl JwtService {
             roles: None,
             org_id: None,
             impersonator_id: None,
-            treato: treato_claims,
+            lullaby: lullaby_claims,
             act: None,
             // One unique id per issued token: `iat` has one-second resolution, so without
             // it two tokens minted in the same second for the same subject are identical.
@@ -654,7 +654,7 @@ impl JwtService {
         admin_name: Option<&str>,
         session_id: Uuid,
         ttl_secs: u64,
-        treato_claims: Option<TreatoClaims>,
+        lullaby_claims: Option<LullabyClaims>,
     ) -> Result<(String, Uuid)> {
         let now = Utc::now();
         let exp = now + Duration::seconds(ttl_secs as i64);
@@ -674,7 +674,7 @@ impl JwtService {
             roles: None,
             org_id: None,
             impersonator_id: Some(admin_id.to_string()), // backward compat
-            treato: treato_claims,
+            lullaby: lullaby_claims,
             act: Some(ActorClaim {
                 sub: admin_id.to_string(),
                 email: Some(admin_email.to_string()),
@@ -784,7 +784,7 @@ impl JwtService {
     }
 
     /// Verify an organization M2M token: RS256 by `kid` over the ring's snapshot, issuer
-    /// `<issuer>/m2m`, audience `treato-api`, not expired. No HS256 and no other algorithm: a token
+    /// `<issuer>/m2m`, audience `lullaby-api`, not expired. No HS256 and no other algorithm: a token
     /// that is not RS256 with a `kid` of the ring is [`Error::InvalidToken`] (an unknown `kid` is
     /// [`Error::UnknownKid`], so the caller may reload once). This only proves the service signed
     /// the token; whether the app, its credential and its organization are still in good standing
@@ -842,7 +842,7 @@ mod tests {
     fn test_jwt_service() -> JwtService {
         JwtService::with_secret(
             b"test-secret-key-at-least-32-bytes".to_vec(),
-            "https://test.treato.com".to_string(),
+            "https://test.lullaby.test".to_string(),
             3600,
             86400,
             7776000,
@@ -929,7 +929,7 @@ mod tests {
                 None,
                 None,
                 None,
-                Some(TreatoClaims {
+                Some(LullabyClaims {
                     global_roles: vec!["user".into()],
                     active_org: None,
                     mfa_enabled: true,
@@ -942,7 +942,7 @@ mod tests {
         let claims = svc.verify_access_token(&token).unwrap();
         assert_eq!(claims.amr, methods);
         assert!(claims.auth_time.is_some());
-        assert!(claims.treato.unwrap().mfa_enabled);
+        assert!(claims.lullaby.unwrap().mfa_enabled);
     }
 
     #[test]
@@ -956,7 +956,7 @@ mod tests {
                 None,
                 None,
                 None,
-                Some(TreatoClaims {
+                Some(LullabyClaims {
                     global_roles: vec!["user".into()],
                     active_org: None,
                     mfa_enabled: true,
@@ -975,7 +975,7 @@ mod tests {
         // Use a TTL of 1 second and sleep for 3 seconds to exceed any leeway
         let svc = JwtService::with_secret(
             b"test-secret-key-at-least-32-bytes".to_vec(),
-            "https://test.treato.com".to_string(),
+            "https://test.lullaby.test".to_string(),
             1, // 1 second TTL
             86400,
             7776000,
@@ -991,16 +991,16 @@ mod tests {
             sub: Uuid::new_v4().to_string(),
             email: "test@example.com".to_string(),
             name: None,
-            iss: "https://test.treato.com".to_string(),
+            iss: "https://test.lullaby.test".to_string(),
             iat: (now - chrono::Duration::hours(2)).timestamp(),
             exp: (now - chrono::Duration::hours(1)).timestamp(), // expired 1 hour ago
-            aud: Some(vec!["https://test.treato.com".to_string()]),
+            aud: Some(vec!["https://test.lullaby.test".to_string()]),
             phone: None,
             phone_verified: None,
             roles: None,
             org_id: None,
             impersonator_id: None,
-            treato: None,
+            lullaby: None,
             act: None,
             jti: None,
             sid: None,
@@ -1027,14 +1027,14 @@ mod tests {
     fn wrong_secret_rejected() {
         let svc1 = JwtService::with_secret(
             b"secret-one-at-least-32-bytes-long".to_vec(),
-            "https://test.treato.com".to_string(),
+            "https://test.lullaby.test".to_string(),
             3600,
             86400,
             7776000,
         );
         let svc2 = JwtService::with_secret(
             b"secret-two-at-least-32-bytes-long".to_vec(),
-            "https://test.treato.com".to_string(),
+            "https://test.lullaby.test".to_string(),
             3600,
             86400,
             7776000,
@@ -1050,7 +1050,7 @@ mod tests {
     fn wrong_issuer_rejected() {
         let svc = JwtService::with_secret(
             b"test-secret-key-at-least-32-bytes".to_vec(),
-            "https://test.treato.com".to_string(),
+            "https://test.lullaby.test".to_string(),
             3600,
             86400,
             7776000,
@@ -1115,7 +1115,7 @@ mod tests {
     // --- Audience validation ---
 
     const TEST_SECRET: &[u8] = b"test-secret-key-at-least-32-bytes";
-    const TEST_ISSUER: &str = "https://test.treato.com";
+    const TEST_ISSUER: &str = "https://test.lullaby.test";
 
     fn claims_with_aud(aud: Option<Vec<String>>) -> Claims {
         let now = Utc::now();
@@ -1132,7 +1132,7 @@ mod tests {
             roles: None,
             org_id: None,
             impersonator_id: None,
-            treato: None,
+            lullaby: None,
             act: None,
             jti: None,
             sid: None,
@@ -1331,7 +1331,7 @@ mod tests {
         let svc = test_jwt_service();
         assert_eq!(svc.audience_snapshot(), vec![TEST_ISSUER.to_string()]);
         assert!(matches!(
-            svc.verify_access_token(&mint(&svc, Some("treato-health"))),
+            svc.verify_access_token(&mint(&svc, Some("example-health"))),
             Err(Error::InvalidToken)
         ));
     }
@@ -1499,7 +1499,7 @@ mod tests {
         let svc = test_jwt_service();
         svc.add_expected_audience("test-web");
         let now = Utc::now();
-        let id_claims = treato_common::IdTokenClaims {
+        let id_claims = lullaby_common::IdTokenClaims {
             iss: TEST_ISSUER.to_string(),
             sub: Uuid::new_v4().to_string(),
             aud: "test-web".to_string(),
@@ -1579,7 +1579,7 @@ mod tests {
         let claims = svc.verify_org_m2m_token(&token).unwrap();
         assert_eq!(claims.iss, format!("{TEST_ISSUER}/m2m"));
         assert_eq!(claims.sub, format!("m2m:{client}"));
-        assert_eq!(claims.aud, vec!["treato-api".to_string()]);
+        assert_eq!(claims.aud, vec!["lullaby-api".to_string()]);
         assert_eq!(claims.azp, client);
         assert_eq!(claims.org_id, org.to_string());
         assert_eq!(claims.scope, "events:read org:members:read");
@@ -1592,7 +1592,7 @@ mod tests {
         // Nothing of a person's token rides along.
         let raw = payload_of(&token);
         for absent in [
-            "treato",
+            "lullaby",
             "sid",
             "act",
             "email",
@@ -1623,14 +1623,14 @@ mod tests {
     #[test]
     fn m2m_issuer_follows_the_issuer_without_a_trailing_slash() {
         assert_eq!(
-            m2m_issuer("https://id.treato.in"),
-            "https://id.treato.in/m2m"
+            m2m_issuer("https://id.lullaby.test"),
+            "https://id.lullaby.test/m2m"
         );
         assert_eq!(
-            m2m_issuer("https://id.treato.in/"),
-            "https://id.treato.in/m2m"
+            m2m_issuer("https://id.lullaby.test/"),
+            "https://id.lullaby.test/m2m"
         );
-        assert_eq!(M2M_AUDIENCE, "treato-api");
+        assert_eq!(M2M_AUDIENCE, "lullaby-api");
     }
 
     /// M3a: `verify_org_m2m_token` takes RS256 tokens of the ring with the M2M issuer and audience

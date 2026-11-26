@@ -5,13 +5,13 @@ use chrono::{DateTime, Utc};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use jsonwebtoken::{encode, Algorithm, EncodingKey, Header};
+use lullaby_common::b64::decode_standard_lenient;
+use lullaby_common::{Error, IdTokenClaims, Jwk, Jwks, Result, SecretBox};
+use lullaby_storage::secrets::aad_signing_key;
+use lullaby_storage::signing_keys::{KeyStatus, SigningKeyRow};
+use lullaby_storage::Storage;
 use rsa::traits::PublicKeyParts;
 use serde::Serialize;
-use treato_common::b64::decode_standard_lenient;
-use treato_common::{Error, IdTokenClaims, Jwk, Jwks, Result, SecretBox};
-use treato_storage::secrets::aad_signing_key;
-use treato_storage::signing_keys::{KeyStatus, SigningKeyRow};
-use treato_storage::Storage;
 
 /// RSA Key Pair for signing JWTs (OIDC ID tokens)
 pub struct RsaKeyPair {
@@ -348,7 +348,7 @@ pub struct Seed {
 /// neither is set. A set `RSA_PRIVATE_KEY` that does not decode is an error on a public bind (it
 /// used to fall back silently to another key, which changes the `kid` every verifier caches); on a
 /// loopback bind it is a warning and the file is tried. A key file that exists and does not parse
-/// is an error anywhere. `TREATO_ALLOW_INSECURE` does not reach this function: a changed `kid` is
+/// is an error anywhere. `LULLABY_ALLOW_INSECURE` does not reach this function: a changed `kid` is
 /// never a local-only risk.
 pub fn resolve_seed(
     env_value: Option<&str>,
@@ -854,7 +854,7 @@ mod tests {
 
     #[test]
     fn a_key_file_seeds_when_no_env_key_is_set() {
-        let dir = std::env::temp_dir().join(format!("treato-keys-{}", uuid::Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("lullaby-keys-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("rsa_private.pem");
         std::fs::write(&path, SEED_PEM).unwrap();

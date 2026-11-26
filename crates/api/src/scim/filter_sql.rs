@@ -8,11 +8,11 @@
 //! unknown attribute, another operator, `or`, `not`, `pr`, a sub-attribute of `name`, the non-RFC
 //! `emails[type eq "work"].value eq "x"`) is `invalidFilter`.
 
+use lullaby_storage::scim::{GroupCond, UserCond};
 use scim_v2::filter::{
     AttrExp, AttrPath, CompValue, CompareOp, Filter, Operands, ValFilter, ValuePath,
 };
 use scim_v2::schema_urns;
-use treato_storage::scim::{GroupCond, UserCond};
 
 /// The longest raw filter this server parses.
 pub const MAX_FILTER_CHARS: usize = 2000;

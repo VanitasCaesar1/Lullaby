@@ -1,19 +1,19 @@
-/* Treato ID Documentation Theme */
+/* Lullaby Documentation Theme */
 
 :root {
-  --treato-id-purple: #7c5cff;
-  --treato-id-purple-dark: #5a3fd4;
-  --treato-id-bg: #0d0d0d;
-  --treato-id-surface: #1a1a1a;
+  --lullaby-purple: #7c5cff;
+  --lullaby-purple-dark: #5a3fd4;
+  --lullaby-bg: #0d0d0d;
+  --lullaby-surface: #1a1a1a;
 }
 
 /* Links */
 .content a {
-  color: var(--treato-id-purple);
+  color: var(--lullaby-purple);
 }
 
 .content a:hover {
-  color: var(--treato-id-purple-dark);
+  color: var(--lullaby-purple-dark);
 }
 
 /* Code blocks */
@@ -38,7 +38,7 @@ th, td {
 }
 
 th {
-  background: var(--treato-id-surface);
+  background: var(--lullaby-surface);
 }
 
 /* Sidebar */
@@ -53,7 +53,7 @@ th {
 
 /* Blockquotes */
 blockquote {
-  border-left: 4px solid var(--treato-id-purple);
+  border-left: 4px solid var(--lullaby-purple);
   padding-left: 16px;
   margin-left: 0;
   background: rgba(124, 92, 255, 0.1);

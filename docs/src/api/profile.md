@@ -117,8 +117,8 @@ Authorization: Bearer <access_token>
   ],
   "connected_apps": [
     {
-      "client_id": "treato-web",
-      "client_name": "Treato Web",
+      "client_id": "example-web",
+      "client_name": "Lullaby Web",
       "scopes": ["openid", "profile", "email"]
     }
   ],

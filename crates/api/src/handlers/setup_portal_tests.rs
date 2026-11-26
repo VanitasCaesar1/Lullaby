@@ -1,11 +1,11 @@
 //! The setup-link portal's front door (enterprise SSO phase D, D5): a code to the contact, a
-//! cookie, a lock that never revokes, and the middleware that keeps the setup cookie and Treato's
+//! cookie, a lock that never revokes, and the middleware that keeps the setup cookie and Lullaby's
 //! own credentials apart.
 //!
 //! DB-backed, most with a real Redis for the codes and budgets and a stand-in for the mail
 //! provider (`security_alert_tests::mail_stub`). Each test returns at once without
-//! `TREATO_TEST_DATABASE_URL` or, where it needs one, a `redis-server`; both fail under
-//! `TREATO_REQUIRE_DB=1` / `TREATO_REQUIRE_REDIS=1`.
+//! `LULLABY_TEST_DATABASE_URL` or, where it needs one, a `redis-server`; both fail under
+//! `LULLABY_REQUIRE_DB=1` / `LULLABY_REQUIRE_REDIS=1`.
 //!
 //! Error bodies of the portal are coded: `{"error": "<code>", "message": "<text>"}`.
 
@@ -16,11 +16,11 @@ use axum::{
     http::{header, Method, Request, StatusCode},
     Router,
 };
+use lullaby_common::{MemberRole, Organization, OrganizationMember, User, UserRole};
+use lullaby_core::JwtService;
+use lullaby_storage::setup_links::{IssuedByPower, NewSetupLink, RevokeReason, SetupLink};
 use serde_json::{json, Value};
 use tokio::sync::Barrier;
-use treato_auth_core::JwtService;
-use treato_common::{MemberRole, Organization, OrganizationMember, User, UserRole};
-use treato_storage::setup_links::{IssuedByPower, NewSetupLink, RevokeReason, SetupLink};
 use uuid::Uuid;
 
 use super::security_alert_tests::{mail_config, mail_stub, Mail};
@@ -31,7 +31,7 @@ use crate::test_support::{
 };
 use crate::AppState;
 
-pub(crate) const COOKIE: &str = "__Host-treato_setup";
+pub(crate) const COOKIE: &str = "__Host-lullaby_setup";
 
 pub(super) struct Fx {
     pub state: AppState,
@@ -246,11 +246,11 @@ impl Fx {
             .unwrap()
     }
 
-    pub async fn events(&self, key: &str) -> Vec<treato_common::audit::StoredAuditEvent> {
+    pub async fn events(&self, key: &str) -> Vec<lullaby_common::audit::StoredAuditEvent> {
         self.state
             .storage
             .audit()
-            .list_events(&treato_storage::audit::AuditEventFilter {
+            .list_events(&lullaby_storage::audit::AuditEventFilter {
                 organization_id: Some(self.org.id),
                 key_prefix: Some(key.to_string()),
                 limit: 100,
@@ -262,7 +262,7 @@ impl Fx {
     }
 
     pub async fn raw_sql(&self, sql: &str) {
-        let url = std::env::var("TREATO_TEST_DATABASE_URL").unwrap();
+        let url = std::env::var("LULLABY_TEST_DATABASE_URL").unwrap();
         let pool = sqlx::PgPool::connect(&url).await.unwrap();
         sqlx::query(sql)
             .bind(self.link.id)
@@ -907,7 +907,7 @@ async fn a_revoked_link_stops_the_session_on_its_next_request() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_treato_jwt_never_opens_a_setup_route_and_the_setup_cookie_never_opens_another() {
+async fn a_lullaby_jwt_never_opens_a_setup_route_and_the_setup_cookie_never_opens_another() {
     let Some((state, mail, redis)) = state_with_cache().await else {
         return;
     };
@@ -915,7 +915,7 @@ async fn a_treato_jwt_never_opens_a_setup_route_and_the_setup_cookie_never_opens
     let cookie = fx.session().await;
     let (user, jwt) = user_with_token(&fx.state, UserRole::User).await;
 
-    // A Treato bearer (even a real one) on a setup route.
+    // A Lullaby bearer (even a real one) on a setup route.
     let req = Request::builder()
         .method(Method::GET)
         .uri("/setup/state")
@@ -1018,7 +1018,7 @@ async fn the_setup_cookie_is_host_prefixed_secure_with_a_max_age() {
         .map(|v| v.to_str().unwrap().to_string())
         .find(|c| c.starts_with(COOKIE))
         .expect("a setup cookie");
-    assert!(cookie.starts_with("__Host-treato_setup="), "{cookie}");
+    assert!(cookie.starts_with("__Host-lullaby_setup="), "{cookie}");
     for part in ["Path=/", "HttpOnly", "Secure", "SameSite=Strict"] {
         assert!(cookie.contains(part), "{cookie} lacks {part}");
     }
@@ -1056,7 +1056,7 @@ async fn logout_ends_the_session_and_clears_the_cookie() {
         .await;
     assert_eq!(res.status, StatusCode::NO_CONTENT, "{}", res.text());
     let cleared = res.headers.get_all(header::SET_COOKIE).iter().any(|v| {
-        v.to_str().unwrap().starts_with("__Host-treato_setup=;")
+        v.to_str().unwrap().starts_with("__Host-lullaby_setup=;")
             && v.to_str().unwrap().contains("Max-Age=0")
     });
     assert!(cleared, "{:?}", res.headers);
@@ -1221,7 +1221,7 @@ async fn fresh_until_expires_after_five_minutes() {
         "five minutes, not {left} seconds"
     );
     // Five minutes on, the session is no longer fresh.
-    let url = std::env::var("TREATO_TEST_DATABASE_URL").unwrap();
+    let url = std::env::var("LULLABY_TEST_DATABASE_URL").unwrap();
     let pool = sqlx::PgPool::connect(&url).await.unwrap();
     sqlx::query("UPDATE setup_link_sessions SET fresh_until = NOW() - INTERVAL '1 second' WHERE link_id = $1")
         .bind(fx.link.id)
@@ -1255,7 +1255,7 @@ async fn the_send_budgets_stop_a_link_at_five_codes_an_hour() {
 // ── The domain step (D6) ────────────────────────────────────────────────────────
 
 fn txt_name(domain: &str) -> String {
-    format!("_treato-verification.{domain}")
+    format!("_lullaby-verification.{domain}")
 }
 
 impl Fx {
@@ -1281,7 +1281,7 @@ impl Fx {
         res.json()
     }
 
-    async fn domain_rows(&self) -> Vec<treato_storage::organizations::DomainRow> {
+    async fn domain_rows(&self) -> Vec<lullaby_storage::organizations::DomainRow> {
         self.state
             .storage
             .organizations()
@@ -1658,7 +1658,7 @@ async fn deleting_an_unverified_row_also_removes_its_jit_entry() {
     let domain = fx.domain("jit");
     let body = fx.add_domain(&cookie, &domain).await.json();
     // The organization has an auto-join entry for the domain (set in its settings).
-    let url = std::env::var("TREATO_TEST_DATABASE_URL").unwrap();
+    let url = std::env::var("LULLABY_TEST_DATABASE_URL").unwrap();
     let pool = sqlx::PgPool::connect(&url).await.unwrap();
     sqlx::query("INSERT INTO organization_jit_domains (organization_id, email_domain, verified) VALUES ($1, $2, FALSE)")
         .bind(fx.org.id)
@@ -1704,11 +1704,11 @@ async fn claimed_elsewhere_uses_the_neutral_answer() {
         .state
         .storage
         .organizations()
-        .create_domain_verification(&treato_common::DomainVerification {
+        .create_domain_verification(&lullaby_common::DomainVerification {
             id: Uuid::new_v4(),
             organization_id: other.org.id,
             domain: shared.clone(),
-            verification_method: treato_common::VerificationMethod::DnsText,
+            verification_method: lullaby_common::VerificationMethod::DnsText,
             verification_token: "t".into(),
             verified: true,
             verified_at: Some(chrono::Utc::now()),
@@ -1754,11 +1754,11 @@ async fn a_domain_listed_by_another_organization_gets_the_neutral_answer_for_a_l
         .state
         .storage
         .organizations()
-        .create_domain_verification(&treato_common::DomainVerification {
+        .create_domain_verification(&lullaby_common::DomainVerification {
             id: Uuid::new_v4(),
             organization_id: other.org.id,
             domain: verified.clone(),
-            verification_method: treato_common::VerificationMethod::DnsText,
+            verification_method: lullaby_common::VerificationMethod::DnsText,
             verification_token: "t".into(),
             verified: true,
             verified_at: Some(chrono::Utc::now()),
@@ -1827,7 +1827,7 @@ async fn complete_revokes_the_link_deletes_sessions_and_mails_owners_a_summary_w
         .headers
         .get_all(header::SET_COOKIE)
         .iter()
-        .any(|v| v.to_str().unwrap().starts_with("__Host-treato_setup=;"));
+        .any(|v| v.to_str().unwrap().starts_with("__Host-lullaby_setup=;"));
     assert!(cleared, "the cookie is cleared");
 
     let link = fx.link_now().await;
@@ -1850,7 +1850,7 @@ async fn complete_revokes_the_link_deletes_sessions_and_mails_owners_a_summary_w
         fx.contact.as_str(),
         cookie.as_str(),
         "tsl_",
-        "treato-verification",
+        "lullaby-verification",
     ] {
         assert!(
             !sent.to_string().contains(secret),
@@ -1954,7 +1954,7 @@ async fn expiry_records_a_system_revoked_event_and_no_alert() {
     );
     assert!(fx.events("Organization.SetupLink.Revoked").await.is_empty());
     assert!(
-        treato_common::webhook::HookEvent::for_audit_key("Organization.SetupLink.Expired")
+        lullaby_common::webhook::HookEvent::for_audit_key("Organization.SetupLink.Expired")
             .is_none()
     );
     // And nobody was mailed.
@@ -1980,7 +1980,7 @@ async fn the_retention_worker_runs_the_setup_link_step() {
     }
     crate::handlers::retention_admin::run_contact_data_retention(
         &old.state.storage,
-        &treato_common::config::RetentionConfig::default(),
+        &lullaby_common::config::RetentionConfig::default(),
     )
     .await;
     let scrubbed = old.link_now().await;

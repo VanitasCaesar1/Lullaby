@@ -6,7 +6,7 @@
  * Step-up in one paragraph: a destructive console route answers `403 {"error":"step_up_required"}` without a proof.
  * The confirm dialog (`ConfirmDialog` with `stepUp="<purpose>"`) gets a proof from `POST /account/step-up` (an
  * authenticator code, a passkey, or a code sent to the verified phone or email) and the caller sends it as
- * `X-Treato-Step-Up` (`stepUpHeaders(proof)`). A proof serves one action, for one purpose, for five minutes.
+ * `X-Lullaby-Step-Up` (`stepUpHeaders(proof)`). A proof serves one action, for one purpose, for five minutes.
  */
 import { authedFetch, errorFromResponse } from '@/lib/api'
 import { parsePublicKeyOptions, serializeAssertionForServer } from '@/lib/webauthn'
@@ -133,7 +133,7 @@ export type StepUpPurpose =
    */
   | 'org_webhook_change'
 
-export const STEP_UP_HEADER = 'X-Treato-Step-Up'
+export const STEP_UP_HEADER = 'X-Lullaby-Step-Up'
 
 /** The header that carries `proof`, or nothing when there is none (an action the server does not guard). */
 export function stepUpHeaders(proof?: string): Record<string, string> | undefined {

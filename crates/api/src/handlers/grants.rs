@@ -2,8 +2,8 @@
 //! serves an administrator's suspension (`admin.rs`) and a directory deactivation (phase E6b), so
 //! the two cannot drift apart on what "revoke everything" means.
 
-use treato_common::Result;
-use treato_storage::PgConnection;
+use lullaby_common::Result;
+use lullaby_storage::PgConnection;
 use uuid::Uuid;
 
 use crate::AppState;

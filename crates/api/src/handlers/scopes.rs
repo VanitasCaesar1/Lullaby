@@ -1,5 +1,5 @@
 use axum::Json;
-use treato_common::{all_scopes, ScopeDefinition};
+use lullaby_common::{all_scopes, ScopeDefinition};
 
 /// GET /scopes - List all available OAuth scopes
 pub async fn list_scopes() -> Json<Vec<ScopeDefinition>> {

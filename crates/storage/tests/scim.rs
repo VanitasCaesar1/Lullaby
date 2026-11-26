@@ -2,27 +2,27 @@
 //! cap, the lookup by hash, the cascade, the partial unique indexes and the composite keys that
 //! keep a directory inside itself.
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` points at a database
-//! whose name starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
+//! whose name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 
 mod support;
 
 use std::sync::Arc;
 
-use serde_json::json;
-use tokio::sync::Barrier;
-use treato_common::{Organization, User};
-use treato_storage::scim::{
+use lullaby_common::{Organization, User};
+use lullaby_storage::scim::{
     CreateDirectoryError, CreateTokenError, GroupWriteError, NewScimUser, ScimDirectory,
     UserWriteError, MAX_LIVE_TOKENS,
 };
-use treato_storage::Storage;
+use lullaby_storage::Storage;
+use serde_json::json;
+use tokio::sync::Barrier;
 use uuid::Uuid;
 
 async fn storage() -> Option<Storage> {
     let url = support::test_url()?;
     Some(
-        Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+        Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
             .await
             .unwrap(),
     )
@@ -78,7 +78,7 @@ async fn user_row(
     d: &ScimDirectory,
     name: &str,
     account: Option<Uuid>,
-) -> Result<treato_storage::scim::ScimUser, UserWriteError> {
+) -> Result<lullaby_storage::scim::ScimUser, UserWriteError> {
     let resource = json!({"userName": name});
     let mut tx = storage.begin().await.unwrap();
     let r = storage
@@ -460,7 +460,7 @@ async fn request_errors_come_back_newest_first_and_hold_no_values() {
     for status in [400, 409] {
         storage
             .scim()
-            .record_request_error(&treato_storage::scim::NewRequestError {
+            .record_request_error(&lullaby_storage::scim::NewRequestError {
                 directory_id: d.id,
                 token_id: None,
                 method: "POST",
@@ -565,7 +565,7 @@ async fn user_row_with(
     name: &str,
     address: &str,
     state: &str,
-) -> treato_storage::scim::ScimUser {
+) -> lullaby_storage::scim::ScimUser {
     let resource = json!({"userName": name});
     let mut tx = storage.begin().await.unwrap();
     let r = storage

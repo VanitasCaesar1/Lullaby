@@ -1,24 +1,24 @@
 //! DB-backed tests for the signing key store (Wave 4, K1; migration 078): the boot import inserts
 //! exactly one key when several instances race, bumps the epoch once, and notifies.
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` points at a database whose
-//! name starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails. The table
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database whose
+//! name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails. The table
 //! is global, so these tests hold one lock and empty it first.
 
 mod support;
 
+use lullaby_storage::signing_keys::{KeyStatus, NOTIFY_CHANNEL};
+use lullaby_storage::Storage;
 use sqlx::postgres::PgListener;
 use sqlx::PgPool;
 use std::sync::Arc;
 use std::time::Duration;
-use treato_storage::signing_keys::{KeyStatus, NOTIFY_CHANNEL};
-use treato_storage::Storage;
 
 static TABLE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 async fn connect() -> Option<(Arc<Storage>, PgPool)> {
     let url = support::test_url()?;
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = PgPool::connect(&url).await.unwrap();
@@ -152,7 +152,7 @@ async fn a_replacement_goes_in_only_when_no_key_is_active() {
 
 // ---- K3: rotation states (rotate, promote_due, expire_due, revoke) ----
 
-use treato_storage::signing_keys::{NewKey, RevokeError, RevokeRequest, RotateError};
+use lullaby_storage::signing_keys::{NewKey, RevokeError, RevokeRequest, RotateError};
 
 const KID_C: &str = "aaaaaaaaaaaaaaaa";
 const SEALED: &str = "v1.sealed.for.test";

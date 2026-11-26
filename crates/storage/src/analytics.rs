@@ -12,7 +12,7 @@
 //!
 //! What the numbers are, and are not:
 //! - Sign-ups count accounts that still exist (a deleted account leaves no row).
-//! - "Active" is a successful sign-in on that day (or month). Treato ID sees a person only when
+//! - "Active" is a successful sign-in on that day (or month). Lullaby sees a person only when
 //!   they sign in; an app session that runs on a refresh token is not visible here. Sign-ins are
 //!   kept for the retention window, so a range older than that is empty.
 //! - MFA series count accounts that have a factor now, by the day the first one was enrolled. An
@@ -22,11 +22,11 @@
 use std::collections::BTreeMap;
 
 use chrono::{DateTime, Datelike, Duration, NaiveDate, NaiveTime, Utc};
+use lullaby_common::{Error, Result};
 use sqlx::PgPool;
-use treato_common::{Error, Result};
 
 /// The audit key written when an account turns on an authenticator app.
-const TOTP_ENABLED_KEY: &str = treato_common::audit::key::USER_MFA_TOTP_ENABLED;
+const TOTP_ENABLED_KEY: &str = lullaby_common::audit::key::USER_MFA_TOTP_ENABLED;
 
 /// One bucket of a count series. `date` is the day, or the first day of the month.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

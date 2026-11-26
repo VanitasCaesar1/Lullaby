@@ -1,13 +1,13 @@
 //! The OpenFGA mirror: the mapping (no database), and the worker and reconcile against the test
 //! database and a real OpenFGA (`openfga_test_server`) loaded with the documented model. The
-//! database tests return at once without `TREATO_TEST_DATABASE_URL`, and the store tests without
+//! database tests return at once without `LULLABY_TEST_DATABASE_URL`, and the store tests without
 //! an `openfga` binary.
 
 use super::*;
 use crate::openfga_test_server::{test_openfga, FgaTuple, TestFga};
 use crate::test_support::{test_database_url, test_state};
 use crate::AppState;
-use treato_common::{MemberRole, Organization, OrganizationMember};
+use lullaby_common::{MemberRole, Organization, OrganizationMember};
 
 fn settings_for(server: &TestFga, apply: bool) -> OpenFgaSettings {
     OpenFgaSettings {
@@ -37,8 +37,8 @@ fn membership(role: &str) -> MembershipState {
     }
 }
 
-async fn person(state: &AppState, tag: &str) -> treato_common::User {
-    let user = treato_common::User::new(
+async fn person(state: &AppState, tag: &str) -> lullaby_common::User {
+    let user = lullaby_common::User::new(
         format!("mirror-{tag}-{}@example.invalid", Uuid::new_v4()),
         String::new(),
     );

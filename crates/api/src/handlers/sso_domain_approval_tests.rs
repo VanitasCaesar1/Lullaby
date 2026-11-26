@@ -2,19 +2,19 @@
 //! commit B3b): home-realm discovery, the SSO domain gate, auto-join and the sign-in policy all
 //! read approved domains; removing a domain takes its links with it.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::{
     body::Body,
     http::{header, Method, Request, StatusCode},
 };
 use chrono::Utc;
-use serde_json::{json, Value};
-use treato_common::{
+use lullaby_common::{
     DomainVerification, MemberRole, SsoIdentity, SsoProviderType, User, UserRole, UserStatus,
     VerificationMethod,
 };
-use treato_storage::{Initiated, LinkedVia, SsoLink};
+use lullaby_storage::{Initiated, LinkedVia, SsoLink};
+use serde_json::{json, Value};
 use uuid::Uuid;
 
 use super::console_guard::STEP_UP_HEADER;
@@ -168,7 +168,7 @@ fn attempt(email: &str) -> Attempt {
     }
 }
 
-async fn org_now(fx: &Fx) -> treato_common::Organization {
+async fn org_now(fx: &Fx) -> lullaby_common::Organization {
     fx.state
         .storage
         .organizations()
@@ -434,7 +434,7 @@ async fn a_domain_verified_by_an_organization_with_no_enterprise_start_is_approv
     let done = orgs.mark_domain_verified(id).await.unwrap();
     assert!(matches!(
         done,
-        treato_storage::organizations::DomainVerifyResult::Verified(_)
+        lullaby_storage::organizations::DomainVerifyResult::Verified(_)
     ));
     let (at, by, enforced, _) = approval(id).await;
     assert!(at.is_some(), "approved in the transaction that verified it");
@@ -543,7 +543,7 @@ async fn removing_a_domain_takes_the_links_of_ordinary_accounts_and_not_of_manag
         .state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             organization_id: Some(fx.org.id),
             key_prefix: Some("Organization.Sso.LinksDeleted".into()),
             limit: 20,
@@ -562,7 +562,7 @@ async fn removing_a_domain_takes_the_links_of_ordinary_accounts_and_not_of_manag
         .state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             organization_id: Some(fx.org.id),
             key_prefix: Some("Organization.Domain.Removed".into()),
             limit: 20,
@@ -573,7 +573,7 @@ async fn removing_a_domain_takes_the_links_of_ordinary_accounts_and_not_of_manag
         .events;
     assert_eq!(removed.len(), 1);
     assert!(
-        treato_common::webhook::HookEvent::for_audit_key("Organization.Domain.Removed").is_none()
+        lullaby_common::webhook::HookEvent::for_audit_key("Organization.Domain.Removed").is_none()
     );
     for u in [ordinary, managed, elsewhere] {
         let _ = fx.state.storage.users().delete(u.id).await;
@@ -590,7 +590,7 @@ async fn an_admin_may_remove_an_unapproved_domain_and_a_member_may_not() {
     fx.state
         .storage
         .organizations()
-        .add_member(&treato_common::OrganizationMember::new(
+        .add_member(&lullaby_common::OrganizationMember::new(
             fx.org.id,
             member.id,
             MemberRole::Member,

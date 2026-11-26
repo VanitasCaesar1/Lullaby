@@ -129,7 +129,7 @@ async fn sign_in_with(env: &Env, fx: &Fixture, cipher: Cipher_) -> TestResponse 
     post_acs_with(env, &fx.slug, &response, Some(&relay), Some(&cookie)).await
 }
 
-fn reasons(events: &[treato_common::audit::StoredAuditEvent]) -> Vec<String> {
+fn reasons(events: &[lullaby_common::audit::StoredAuditEvent]) -> Vec<String> {
     events
         .iter()
         .filter_map(|e| {
@@ -393,7 +393,7 @@ async fn a_samael_panic_in_the_verification_task_is_a_refusal_and_not_a_500() {
     let err = outcome.expect_err("a panic is an error, not a crash");
     assert!(matches!(
         err,
-        treato_auth_core::saml::SamlError::Verification(_)
+        lullaby_core::saml::SamlError::Verification(_)
     ));
     // Over a response that mentions an EncryptedAssertion it is a decryption failure; over any
     // other, a plain verification failure.
@@ -403,7 +403,7 @@ async fn a_samael_panic_in_the_verification_task_is_a_refusal_and_not_a_500() {
     );
     assert_eq!(refusal_reason(&err, false), ("verification_failed", None));
     // And the other reasons are what the audit and the admin's result carry.
-    use treato_auth_core::saml::SamlError;
+    use lullaby_core::saml::SamlError;
     assert_eq!(
         refusal_reason(&SamlError::EncryptionUnsupported("aes256-cbc"), false),
         ("assertion_encryption_unsupported", Some("aes256-cbc"))
@@ -417,7 +417,7 @@ async fn a_samael_panic_in_the_verification_task_is_a_refusal_and_not_a_500() {
         ("response_too_large", None)
     );
     // A message the hint matches only with a mention: the helper reads the base64 text.
-    use treato_auth_core::saml_encryption::mentions_encrypted_assertion;
+    use lullaby_core::saml_encryption::mentions_encrypted_assertion;
     assert!(mentions_encrypted_assertion(&b64(
         "<a><saml2:EncryptedAssertion/></a>"
     )));

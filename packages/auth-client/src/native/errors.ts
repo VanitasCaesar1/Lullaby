@@ -11,7 +11,7 @@ export type PasskeyErrorCode =
   | 'failed';
 
 /**
- * A passkey ceremony that did not finish on the phone. A refusal by Treato ID is not one of these: it stays an
+ * A passkey ceremony that did not finish on the phone. A refusal by Lullaby is not one of these: it stays an
  * `AuthApiError`. `cancelled` and `no_credentials` are kept apart on purpose: the first is the person's choice and gets
  * no message, the second is a state of the phone and gets an alternative.
  */

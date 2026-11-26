@@ -144,11 +144,11 @@ describe('the form', () => {
     expect(validateForm({ ...ok, name: 'n'.repeat(101) }, false)).toMatch(/name/i)
     expect(validateForm({ ...ok, secret: '' }, false)).toMatch(/key/i)
     expect(validateForm({ ...ok, secret: '' }, true)).toBeNull()
-    const splunk: StreamForm = { ...emptyForm(), kind: 'splunk_hec', name: 'sp', endpoint: 'https://s.example.org:8088', secret: 't', index: 'audit', sourcetype: 'treato:audit' }
+    const splunk: StreamForm = { ...emptyForm(), kind: 'splunk_hec', name: 'sp', endpoint: 'https://s.example.org:8088', secret: 't', index: 'audit', sourcetype: 'lullaby:audit' }
     expect(validateForm(splunk, false)).toBeNull()
     expect(validateForm({ ...splunk, index: 'a b' }, false)).toMatch(/index/i)
     expect(validateForm({ ...splunk, sourcetype: 'x'.repeat(101) }, false)).toMatch(/sourcetype/i)
-    expect(createRequest(splunk)).toMatchObject({ settings: { index: 'audit', sourcetype: 'treato:audit' } })
+    expect(createRequest(splunk)).toMatchObject({ settings: { index: 'audit', sourcetype: 'lullaby:audit' } })
     expect(createRequest({ ...splunk, index: '', sourcetype: '' })).not.toHaveProperty('settings')
   })
 

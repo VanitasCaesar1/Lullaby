@@ -1,6 +1,6 @@
 use axum::{extract::State, http::StatusCode, Json};
+use lullaby_core::JwtService;
 use serde::{Deserialize, Serialize};
-use treato_auth_core::JwtService;
 
 use crate::AppState;
 
@@ -47,7 +47,7 @@ pub async fn logout(
             let _ = state.storage.sessions().delete(session_id).await;
 
             // Audit: record logout
-            let audit = treato_common::AuditLog::new(user_id, treato_common::AuditAction::Logout)
+            let audit = lullaby_common::AuditLog::new(user_id, lullaby_common::AuditAction::Logout)
                 .with_details(&format!("session_id: {}", session_id));
             let _ = state.storage.audit().record_audit(&audit).await;
 
@@ -121,7 +121,7 @@ pub async fn logout_with_user(
             tracing::info!(user_id = %user_id, session_id = %session.id, "User logged out");
 
             // Audit: record logout
-            let audit = treato_common::AuditLog::new(user_id, treato_common::AuditAction::Logout)
+            let audit = lullaby_common::AuditLog::new(user_id, lullaby_common::AuditAction::Logout)
                 .with_details(&format!("session_id: {}", session.id));
             let _ = state.storage.audit().record_audit(&audit).await;
 

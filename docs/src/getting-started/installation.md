@@ -13,14 +13,14 @@
 
 ```bash
 # Clone
-git clone https://github.com/treatosearch/treato-id.git
-cd treato-id
+git clone https://github.com/VanitasCaesar1/Lullaby.git
+cd Lullaby
 
 # Build release binary
 cargo build --release
 
 # Binary location
-./target/release/treato-api
+./target/release/lullaby
 ```
 
 ### Platform-Specific Notes
@@ -62,14 +62,14 @@ cargo build --release
 
 ```bash
 # Build image
-docker build -t treato-auth .
+docker build -t lullaby .
 
 # Run container
 docker run -d \
-  --name treato-id \
+  --name lullaby \
   -p 3005:3005 \
-  -v treato-auth-data:/app/data \
-  treato-auth
+  -v lullaby-data:/app/data \
+  lullaby
 ```
 
 See [Docker Deployment](../self-hosting/docker.md) for production setup.
@@ -86,7 +86,7 @@ Coming soon - we'll provide pre-built binaries for:
 
 ```bash
 # Check version
-./treato-api --version
+./lullaby --version
 
 # Health check
 curl http://localhost:3005/health
@@ -94,10 +94,10 @@ curl http://localhost:3005/health
 
 ## Directory Structure
 
-After running, Treato ID creates:
+After running, Lullaby creates:
 
 ```
-treato-id/
+lullaby/
 ├── config.toml      # Configuration file
 └── data/            # RocksDB database
     ├── users/

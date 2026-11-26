@@ -1,7 +1,7 @@
 //! Account lockout + known IPs + impersonation log storage
 
+use lullaby_common::{AccountLockout, Error, ImpersonationLog, Result, UserKnownIp};
 use sqlx::PgPool;
-use treato_common::{AccountLockout, Error, ImpersonationLog, Result, UserKnownIp};
 use uuid::Uuid;
 
 pub struct LockoutStore {

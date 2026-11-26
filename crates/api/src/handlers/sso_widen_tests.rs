@@ -1,7 +1,7 @@
 //! Anchoring in `complete_step_up` and widening an SSO-bound session at `/switch-org` (enterprise
 //! SSO design §A.5 part 4 and §A.11, commit A13).
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::{
     body::Body,
@@ -10,9 +10,9 @@ use axum::{
     Extension, Json, Router,
 };
 use chrono::{Duration, Utc};
+use lullaby_common::{MemberRole, Organization, OrganizationMember, User, UserRole, UserStatus};
+use lullaby_core::{JwtService, TotpService};
 use serde_json::{json, Value};
-use treato_auth_core::{JwtService, TotpService};
-use treato_common::{MemberRole, Organization, OrganizationMember, User, UserRole, UserStatus};
 use uuid::Uuid;
 
 use super::console_guard::STEP_UP_HEADER;
@@ -90,7 +90,7 @@ fn totp_request(
         otp: None,
         challenge_id: None,
         credential: None,
-        code: Some(TotpService::generate_current(secret, &user.email, "Treato ID").unwrap()),
+        code: Some(TotpService::generate_current(secret, &user.email, "Lullaby").unwrap()),
         organization_id,
     }
 }
@@ -311,7 +311,7 @@ async fn mint(
     state
         .storage
         .step_up_proofs()
-        .insert_step_up_proof_with(&treato_storage::NewStepUpProof {
+        .insert_step_up_proof_with(&lullaby_storage::NewStepUpProof {
             token_hash: &JwtService::hash_refresh_token(&proof),
             user_id: user.id,
             session_id: session,
@@ -357,7 +357,7 @@ async fn switch(
     .await
 }
 
-async fn session_row(state: &AppState, id: Uuid) -> treato_common::Session {
+async fn session_row(state: &AppState, id: Uuid) -> lullaby_common::Session {
     state.storage.sessions().get(id).await.unwrap().unwrap()
 }
 
@@ -455,8 +455,8 @@ async fn a_bound_session_widens_with_an_anchored_proof_and_only_with_one() {
                 .jwt_service
                 .verify_access_token(res.json()["access_token"].as_str().unwrap())
                 .unwrap();
-            let treato = claims.treato.unwrap();
-            assert_eq!(treato.sso_org, None);
+            let lullaby = claims.lullaby.unwrap();
+            assert_eq!(lullaby.sso_org, None);
             assert!(
                 claims.amr.contains(&"passkey".to_string()),
                 "{:?}",
@@ -490,7 +490,7 @@ async fn a_bound_session_widens_with_an_anchored_proof_and_only_with_one() {
     let events = state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             organization_id: Some(home.id),
             key_prefix: Some("Organization.Sso.".to_string()),
             limit: 20,

@@ -79,7 +79,7 @@ async fn approve(env: &Env, fx: &Fixture, version: i64) -> TestResponse {
             .uri(sso_uri(fx, "/draft/approve"))
             .header(header::AUTHORIZATION, format!("Bearer {token}"))
             .header(header::IF_MATCH, format!("\"{version}\""))
-            .header("x-treato-step-up", proof)
+            .header("x-lullaby-step-up", proof)
             .body(Body::empty())
             .expect("valid request"),
     )
@@ -134,7 +134,7 @@ async fn live_idp(env: &Env, fx: &Fixture) -> Option<String> {
         .unwrap()
         .unwrap();
     match org.sso_config {
-        Some(treato_common::SsoConfig::Saml(c)) => Some(c.idp_entity_id),
+        Some(lullaby_common::SsoConfig::Saml(c)) => Some(c.idp_entity_id),
         Some(other) => panic!("{other:?}"),
         None => None,
     }
@@ -499,7 +499,7 @@ async fn discard_and_removal_take_the_draft_and_removal_takes_the_connection() {
             .method(Method::DELETE)
             .uri(sso_uri(&fx, ""))
             .header(header::AUTHORIZATION, format!("Bearer {token}"))
-            .header("x-treato-step-up", proof)
+            .header("x-lullaby-step-up", proof)
             .body(Body::empty())
             .expect("valid request"),
     )

@@ -1,6 +1,6 @@
 use axum::{extract::State, http::StatusCode, Extension, Json};
+use lullaby_core::{generate_backup_codes, hash_backup_code, verify_backup_code};
 use serde::{Deserialize, Serialize};
-use treato_auth_core::{generate_backup_codes, hash_backup_code, verify_backup_code};
 use uuid::Uuid;
 
 use crate::{error::ApiError, AppState};
@@ -113,7 +113,7 @@ pub async fn backup_verify(
     );
 
     // Audit: backup code used
-    let audit = treato_common::AuditLog::new(user_id, treato_common::AuditAction::BackupCodeUsed)
+    let audit = lullaby_common::AuditLog::new(user_id, lullaby_common::AuditAction::BackupCodeUsed)
         .with_details(&format!("remaining={}", user.backup_codes.len()));
     let _ = state.storage.audit().record_audit(&audit).await;
 
@@ -124,7 +124,7 @@ pub async fn backup_verify(
 }
 
 /// Body of `POST /2fa/backup/regenerate`: the current authenticator code or an unused backup
-/// code, unless the request carries an `mfa_change` step-up proof (`X-Treato-Step-Up`). The body
+/// code, unless the request carries an `mfa_change` step-up proof (`X-Lullaby-Step-Up`). The body
 /// may be left out when a proof is sent.
 #[derive(Debug, Default, Deserialize, utoipa::ToSchema)]
 pub struct BackupRegenerateRequest {
@@ -137,7 +137,7 @@ pub struct BackupRegenerateRequest {
 ///
 /// Needs re-authentication, or a stolen access token could replace the account's backup codes
 /// and keep a way in: an `mfa_change` step-up proof (`POST /account/step-up`, sent in
-/// `X-Treato-Step-Up`) or a current authenticator code / unused backup code in the body. A
+/// `X-Lullaby-Step-Up`) or a current authenticator code / unused backup code in the body. A
 /// proof that is sent is the answer, even beside a code. Without either: `403 step_up_required`
 /// with `purpose: mfa_change`; a wrong code is `401`.
 #[utoipa::path(
@@ -162,7 +162,7 @@ pub async fn backup_regenerate(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
     headers: axum::http::HeaderMap,
-    claims: Option<Extension<treato_auth_core::Claims>>,
+    claims: Option<Extension<lullaby_core::Claims>>,
     body: Option<Json<BackupRegenerateRequest>>,
 ) -> Result<Json<BackupCodesResponse>, ApiError> {
     let mut user = state
@@ -211,7 +211,7 @@ pub async fn backup_regenerate(
 
     // Audit: backup codes regenerated
     let audit =
-        treato_common::AuditLog::new(user_id, treato_common::AuditAction::BackupCodesRegenerated)
+        lullaby_common::AuditLog::new(user_id, lullaby_common::AuditAction::BackupCodesRegenerated)
             .with_details("10 new codes generated, old codes invalidated");
     let _ = state.storage.audit().record_audit(&audit).await;
 

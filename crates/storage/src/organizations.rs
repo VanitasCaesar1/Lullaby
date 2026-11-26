@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
 use chrono::{DateTime, Duration, Utc};
-use sqlx::{PgConnection, PgPool};
-use treato_common::{
+use lullaby_common::{
     generate_invitation_token, DomainVerification, Error, InvitationStatus, InviteeKind,
     MemberRole, MemberStatus, Organization, OrganizationInvitation, OrganizationKind,
     OrganizationMember, OrganizationRole, OrganizationScope, OrganizationStatus, Result, SecretBox,
     SsoConfig, SsoLoginState, VerificationMethod,
 };
+use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use crate::org_custom_roles::{AdminRoles, RoleError};
@@ -341,7 +341,7 @@ pub struct OrganizationSearch<'a> {
 }
 
 /// Organizations and everything under them. Secret-looking keys inside `sso_config`
-/// (`treato_common::crypto::SSO_SECRET_KEYS`, e.g. `client_secret`) are encrypted with the
+/// (`lullaby_common::crypto::SSO_SECRET_KEYS`, e.g. `client_secret`) are encrypted with the
 /// store's [`SecretBox`] whenever the document is written, and decrypted when an organization
 /// is read; callers only see plaintext.
 /// The SQL behind every statement that turns a member's roles into scope names: one row
@@ -585,7 +585,7 @@ impl OrganizationStore {
         org_id: Uuid,
         name: &str,
         slug: &str,
-        settings: &treato_common::OrganizationSettings,
+        settings: &lullaby_common::OrganizationSettings,
         updated_at: DateTime<Utc>,
     ) -> Result<ProfileUpdate> {
         let mut conn = self
@@ -605,7 +605,7 @@ impl OrganizationStore {
         org_id: Uuid,
         name: &str,
         slug: &str,
-        settings: &treato_common::OrganizationSettings,
+        settings: &lullaby_common::OrganizationSettings,
         updated_at: DateTime<Utc>,
     ) -> Result<ProfileUpdate> {
         let done = sqlx::query(
@@ -1621,7 +1621,7 @@ impl OrganizationStore {
         &self,
         conn: &mut PgConnection,
         org_id: Uuid,
-    ) -> Result<Option<(treato_common::OrganizationSettings, bool)>> {
+    ) -> Result<Option<(lullaby_common::OrganizationSettings, bool)>> {
         let row: Option<(serde_json::Value, bool)> = sqlx::query_as(
             "SELECT settings, is_mfa_required FROM organizations WHERE id = $1 FOR UPDATE",
         )
@@ -1639,7 +1639,7 @@ impl OrganizationStore {
         &self,
         conn: &mut PgConnection,
         org_id: Uuid,
-        settings: &treato_common::OrganizationSettings,
+        settings: &lullaby_common::OrganizationSettings,
         mfa_required: bool,
         enforced_domains: &[String],
     ) -> Result<()> {

@@ -3,10 +3,10 @@ use axum::{
     http::StatusCode,
     Extension, Json,
 };
+use lullaby_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_common::{ClientType, OAuthClient};
+use lullaby_core::JwtService;
 use serde::{Deserialize, Serialize};
-use treato_auth_core::JwtService;
-use treato_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
-use treato_common::{ClientType, OAuthClient};
 use uuid::Uuid;
 
 use crate::AppState;
@@ -141,8 +141,8 @@ pub async fn create_client(
             .await
             .map_err(super::sign_in_experience::plain_error)?;
     }
-    // `m2m_` ids and `treato-api` belong to organizations' machine apps and their tokens.
-    if treato_common::oauth::is_reserved_client_id(&req.client_id) {
+    // `m2m_` ids and `lullaby-api` belong to organizations' machine apps and their tokens.
+    if lullaby_common::oauth::is_reserved_client_id(&req.client_id) {
         return Err((
             StatusCode::BAD_REQUEST,
             Json(ErrorResponse {
@@ -215,7 +215,7 @@ pub async fn create_client(
         super::console_audit::admin_event(
             admin_id,
             &headers,
-            treato_common::AuditAction::OAuthClientCreated,
+            lullaby_common::AuditAction::OAuthClientCreated,
         )
         .target(AuditTarget::new("application", &req.client_id))
         .details(&format!("client_id={}, name={}", req.client_id, req.name)),
@@ -465,7 +465,7 @@ pub async fn delete_client(
         super::console_audit::admin_event(
             admin_id,
             &headers,
-            treato_common::AuditAction::OAuthClientDeleted,
+            lullaby_common::AuditAction::OAuthClientDeleted,
         )
         .target(AuditTarget::new("application", &client_id))
         .details(&format!("client_id={}", client_id)),
@@ -542,7 +542,7 @@ pub async fn rotate_client_secret(
         super::console_audit::admin_event(
             admin_id,
             &headers,
-            treato_common::AuditAction::OAuthClientSecretRotated,
+            lullaby_common::AuditAction::OAuthClientSecretRotated,
         )
         .target(AuditTarget::new("application", &client_id))
         .details(&format!("client_id={}", client_id)),

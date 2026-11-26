@@ -1,5 +1,5 @@
+use lullaby_common::{sha256_hex, AuthorizationCode, Error, Result};
 use sqlx::{PgConnection, PgPool};
-use treato_common::{sha256_hex, AuthorizationCode, Error, Result};
 
 pub struct CodeStore {
     pool: PgPool,

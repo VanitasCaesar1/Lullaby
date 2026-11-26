@@ -5,21 +5,21 @@
 //! it), so the triggers keep queueing for the other tests. The switch tests flip it only inside a
 //! transaction they roll back: other tests never see it off.
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name starts with
-//! `treato_test_`; otherwise each test is a no-op.
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
+//! `lullaby_test_`; otherwise each test is a no-op.
 
 mod support;
 
+use lullaby_common::{MemberRole, Organization, OrganizationMember};
+use lullaby_storage::authz_outbox::AuthzOutboxStore;
+use lullaby_storage::Storage;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
 use support::test_url;
-use treato_common::{MemberRole, Organization, OrganizationMember};
-use treato_storage::authz_outbox::AuthzOutboxStore;
-use treato_storage::Storage;
 use uuid::Uuid;
 
 async fn connect(url: &str) -> (Storage, PgPool) {
-    let storage = Storage::connect(url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = PgPoolOptions::new()
@@ -137,7 +137,7 @@ async fn off_the_queue_stays_empty_and_switching_on_queues_every_key() {
         .create_organization(&o)
         .await
         .unwrap();
-    let account = treato_common::User::new(
+    let account = lullaby_common::User::new(
         format!("switch-{}@example.invalid", Uuid::new_v4()),
         String::new(),
     );

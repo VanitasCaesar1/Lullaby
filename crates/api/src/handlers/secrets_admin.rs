@@ -15,16 +15,16 @@
 //! Rotation is audited as `Admin.Secrets.Rotated` with the counts (no values).
 
 use axum::{extract::State, http::HeaderMap, Extension, Json};
+use lullaby_common::audit::{AuditActor, AuditEvent, AuditTarget};
+use lullaby_storage::secrets::{RotationReport, SecretsStatus};
 use serde::Serialize;
-use treato_common::audit::{AuditActor, AuditEvent, AuditTarget};
-use treato_storage::secrets::{RotationReport, SecretsStatus};
 use uuid::Uuid;
 
 use crate::error::ApiError;
 use crate::AppState;
 
 /// Audit key of a rotation run (a settings write: `key::CONFIGURATION`).
-const AUDIT_ROTATED: &str = treato_common::audit::key::ADMIN_SECRETS_ROTATED;
+const AUDIT_ROTATED: &str = lullaby_common::audit::key::ADMIN_SECRETS_ROTATED;
 
 #[derive(Debug, Serialize)]
 pub struct RotateResponse {
@@ -87,15 +87,15 @@ pub async fn rotate_secrets(
 #[cfg(test)]
 mod tests {
     //! In-process tests. The 401 test runs without a database; the others return at once when
-    //! `TREATO_TEST_DATABASE_URL` is unset. Every test `Storage` holds the fixed test master key
+    //! `LULLABY_TEST_DATABASE_URL` is unset. Every test `Storage` holds the fixed test master key
     //! `t1` (`test_support::TEST_SECRET_KEYS`), so the stores encrypt as in production.
 
     use axum::http::{Method, StatusCode};
+    use lullaby_common::{SecretBox, User, UserRole};
+    use lullaby_core::TotpService;
+    use lullaby_storage::audit::AuditEventFilter;
+    use lullaby_storage::Storage;
     use serde_json::json;
-    use treato_auth_core::TotpService;
-    use treato_common::{SecretBox, User, UserRole};
-    use treato_storage::audit::AuditEventFilter;
-    use treato_storage::Storage;
     use uuid::Uuid;
 
     use crate::handlers::sign_in_experience::tests::{authed, user_with_token};
@@ -217,7 +217,7 @@ mod tests {
         assert!(raw.starts_with("v1.t1."), "column holds {raw}");
         assert!(!raw.contains(&secret));
 
-        let code = TotpService::generate_current(&secret, &user.email, "Treato ID").unwrap();
+        let code = TotpService::generate_current(&secret, &user.email, "Lullaby").unwrap();
         let res = authed(
             &app,
             Method::POST,
@@ -241,7 +241,7 @@ mod tests {
             .expect("encrypted backup codes are a JSON string");
         assert!(blob.starts_with("v1.t1."), "{blob}");
 
-        let code = TotpService::generate_current(&secret, &user.email, "Treato ID").unwrap();
+        let code = TotpService::generate_current(&secret, &user.email, "Lullaby").unwrap();
         let res = authed(
             &app,
             Method::POST,
@@ -291,7 +291,7 @@ mod tests {
         let (_admin, admin_token) = user_with_token(&state, UserRole::Admin).await;
 
         // A storage handle without keys writes plaintext, as the old code did.
-        let legacy = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+        let legacy = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
             .await
             .unwrap()
             .with_secret_box(std::sync::Arc::new(SecretBox::disabled()));
@@ -303,7 +303,7 @@ mod tests {
         );
         user.totp_secret = Some(secret.clone());
         user.totp_enabled = true;
-        user.backup_codes = vec![treato_auth_core::hash_backup_code(backup_code)];
+        user.backup_codes = vec![lullaby_core::hash_backup_code(backup_code)];
         legacy.users().create(&user).await.unwrap();
         let token = state
             .jwt_service
@@ -316,7 +316,7 @@ mod tests {
             secret
         );
         let verify = || async {
-            let code = TotpService::generate_current(&secret, &user.email, "Treato ID").unwrap();
+            let code = TotpService::generate_current(&secret, &user.email, "Lullaby").unwrap();
             authed(
                 &app,
                 Method::POST,

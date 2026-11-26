@@ -6,11 +6,11 @@
 
     // ==================== OVERVIEW ====================
     overview: `
-      <h1>Treato ID</h1>
+      <h1>Lullaby</h1>
       <p class="subtitle">A self-hosted OAuth 2.0 and OpenID Connect identity provider. Like Google Accounts, but yours.</p>
 
-      <h2>What is Treato ID?</h2>
-      <p>Treato ID is a complete identity platform that handles authentication, authorization, and user management for your applications. It implements industry-standard protocols so any OAuth 2.0 or OIDC-compatible library works out of the box.</p>
+      <h2>What is Lullaby?</h2>
+      <p>Lullaby is a complete identity platform that handles authentication, authorization, and user management for your applications. It implements industry-standard protocols so any OAuth 2.0 or OIDC-compatible library works out of the box.</p>
 
       <h3>Core Features</h3>
       <ul>
@@ -33,7 +33,7 @@
       <p>Any OIDC-compatible library can auto-configure itself from the discovery endpoint:</p>
       <div class="code-block">
         <div class="code-block-header"><span class="code-block-lang">URL</span></div>
-        <pre>https://id.treato.com/.well-known/openid-configuration</pre>
+        <pre>https://id.lullaby.test/.well-known/openid-configuration</pre>
       </div>
       <p>This works with NextAuth.js, Passport.js, <code>golang.org/x/oauth2</code>, and any library that supports OIDC discovery.</p>
 
@@ -61,13 +61,13 @@
     // ==================== QUICK START ====================
     quickstart: `
       <h1>Quick Start</h1>
-      <p class="subtitle">Get "Sign in with Treato ID" working in under 5 minutes.</p>
+      <p class="subtitle">Get "Sign in with Lullaby" working in under 5 minutes.</p>
 
       <h2>1. Register Your App</h2>
       <p>Create an OAuth client for your application:</p>
       <div class="code-block">
         <div class="code-block-header"><span class="code-block-lang">bash</span><button class="code-block-copy" data-copy="register-client">Copy</button></div>
-        <pre>curl -X POST https://id.treato.com/clients \\
+        <pre>curl -X POST https://id.lullaby.test/clients \\
   -H "Content-Type: application/json" \\
   -d '{
     "client_id": "my-app",
@@ -79,11 +79,11 @@
       </div>
       <div class="callout callout-tip"><span class="callout-icon">💡</span><div>For server-side apps, use <code>"client_type": "confidential"</code> to get a client secret.</div></div>
 
-      <h2>2. Redirect User to Treato ID</h2>
+      <h2>2. Redirect User to Lullaby</h2>
       <p>Build the authorization URL and redirect the user:</p>
       <div class="code-block">
         <div class="code-block-header"><span class="code-block-lang">URL</span></div>
-        <pre>https://id.treato.com/authorize?
+        <pre>https://id.lullaby.test/authorize?
   response_type=code&amp;
   client_id=my-app&amp;
   redirect_uri=https://myapp.com/callback&amp;
@@ -92,12 +92,12 @@
   code_challenge=BASE64URL(SHA256(verifier))&amp;
   code_challenge_method=S256</pre>
       </div>
-      <p>Treato ID shows a login form. After authentication (including MFA if enabled), Treato ID redirects back with an authorization code.</p>
+      <p>Lullaby shows a login form. After authentication (including MFA if enabled), Lullaby redirects back with an authorization code.</p>
 
       <h2>3. Exchange Code for Tokens</h2>
       <div class="code-block">
         <div class="code-block-header"><span class="code-block-lang">bash</span><button class="code-block-copy">Copy</button></div>
-        <pre>curl -X POST https://id.treato.com/token \\
+        <pre>curl -X POST https://id.lullaby.test/token \\
   -d "grant_type=authorization_code" \\
   -d "code=AUTHORIZATION_CODE" \\
   -d "redirect_uri=https://myapp.com/callback" \\
@@ -119,7 +119,7 @@
       <h2>4. Get User Info</h2>
       <div class="code-block">
         <div class="code-block-header"><span class="code-block-lang">bash</span><button class="code-block-copy">Copy</button></div>
-        <pre>curl https://id.treato.com/userinfo \\
+        <pre>curl https://id.lullaby.test/userinfo \\
   -H "Authorization: Bearer ACCESS_TOKEN"</pre>
       </div>
       <div class="code-block">
@@ -136,15 +136,15 @@
     // ==================== CONCEPTS ====================
     concepts: `
       <h1>Concepts</h1>
-      <p class="subtitle">Key concepts to understand before integrating with Treato ID.</p>
+      <p class="subtitle">Key concepts to understand before integrating with Lullaby.</p>
 
       <h2>OAuth 2.0 Roles</h2>
       <table class="docs-table">
-        <thead><tr><th>Role</th><th>Description</th><th>In Treato ID</th></tr></thead>
+        <thead><tr><th>Role</th><th>Description</th><th>In Lullaby</th></tr></thead>
         <tbody>
           <tr><td>Resource Owner</td><td>The user who owns the data</td><td>The person signing in</td></tr>
           <tr><td>Client</td><td>The application requesting access</td><td>Your registered app</td></tr>
-          <tr><td>Authorization Server</td><td>Issues tokens after authentication</td><td>Treato ID itself</td></tr>
+          <tr><td>Authorization Server</td><td>Issues tokens after authentication</td><td>Lullaby itself</td></tr>
           <tr><td>Resource Server</td><td>Hosts protected resources</td><td>Your API backend</td></tr>
         </tbody>
       </table>
@@ -155,7 +155,7 @@
 
       <h3>Refresh Token</h3>
       <p>A long-lived opaque token used to get new access tokens without re-authentication. Requires the <code>offline_access</code> scope. Refresh tokens are rotated on each use — the old token is invalidated and a new one is issued.</p>
-      <div class="callout callout-info"><span class="callout-icon">ℹ️</span><div>Treato ID implements a 30-second grace period for refresh token rotation. If the old token is used within 30 seconds of rotation, it still works. This prevents race conditions in concurrent requests.</div></div>
+      <div class="callout callout-info"><span class="callout-icon">ℹ️</span><div>Lullaby implements a 30-second grace period for refresh token rotation. If the old token is used within 30 seconds of rotation, it still works. This prevents race conditions in concurrent requests.</div></div>
 
       <h3>ID Token</h3>
       <p>An OIDC-specific JWT containing user identity claims (<code>sub</code>, <code>name</code>, <code>email</code>). Only issued when the <code>openid</code> scope is requested.</p>
@@ -182,7 +182,7 @@
 
       <h2>First-Party vs Third-Party Apps</h2>
       <p>First-party apps (your own apps) skip the consent screen — users go straight through after login. Third-party apps show a consent screen listing requested permissions.</p>
-      <p>Treato ID supports incremental consent: if a third-party app requests additional scopes later, only the new scopes are shown for approval.</p>
+      <p>Lullaby supports incremental consent: if a third-party app requests additional scopes later, only the new scopes are shown for approval.</p>
     `,
 
     // ==================== AUTHORIZATION CODE ====================
@@ -194,12 +194,12 @@
       <div class="code-block">
         <div class="code-block-header"><span class="code-block-lang">sequence</span></div>
         <pre>User → Your App:     Click "Sign in"
-Your App → Treato ID:   GET /authorize?response_type=code&amp;client_id=...
-Treato ID → User:       Show login form
-User → Treato ID:       Enter credentials (+ MFA if enabled)
-Treato ID → Your App:   Redirect to callback?code=ABC&amp;state=XYZ
-Your App → Treato ID:   POST /token (exchange code for tokens)
-Treato ID → Your App:   { access_token, id_token, refresh_token }</pre>
+Your App → Lullaby:   GET /authorize?response_type=code&amp;client_id=...
+Lullaby → User:       Show login form
+User → Lullaby:       Enter credentials (+ MFA if enabled)
+Lullaby → Your App:   Redirect to callback?code=ABC&amp;state=XYZ
+Your App → Lullaby:   POST /token (exchange code for tokens)
+Lullaby → Your App:   { access_token, id_token, refresh_token }</pre>
       </div>
 
       <h2>Authorization Request</h2>
@@ -245,7 +245,7 @@ Treato ID → Your App:   { access_token, id_token, refresh_token }</pre>
         <li>Compute <code>code_challenge = BASE64URL(SHA256(code_verifier))</code></li>
         <li>Include <code>code_challenge</code> and <code>code_challenge_method=S256</code> in the <code>/authorize</code> request</li>
         <li>Include <code>code_verifier</code> in the <code>/token</code> request</li>
-        <li>Treato ID verifies that <code>SHA256(code_verifier) == code_challenge</code></li>
+        <li>Lullaby verifies that <code>SHA256(code_verifier) == code_challenge</code></li>
       </ol>
 
       <h2>JavaScript Implementation</h2>
@@ -272,11 +272,11 @@ Treato ID → Your App:   { access_token, id_token, refresh_token }</pre>
       <h1>Client Credentials Grant</h1>
       <p class="subtitle">Machine-to-machine authentication without a user context.</p>
 
-      <p>Use this grant when your backend service needs to call Treato ID APIs on its own behalf, not on behalf of a user.</p>
+      <p>Use this grant when your backend service needs to call Lullaby APIs on its own behalf, not on behalf of a user.</p>
 
       <div class="code-block">
         <div class="code-block-header"><span class="code-block-lang">bash</span><button class="code-block-copy">Copy</button></div>
-        <pre>curl -X POST https://id.treato.com/token \\
+        <pre>curl -X POST https://id.lullaby.test/token \\
   -d "grant_type=client_credentials" \\
   -d "client_id=my-backend" \\
   -d "client_secret=SECRET" \\
@@ -303,7 +303,7 @@ Treato ID → Your App:   { access_token, id_token, refresh_token }</pre>
       <h2>Step 1: Request Device Code</h2>
       <div class="code-block">
         <div class="code-block-header"><span class="code-block-lang">bash</span><button class="code-block-copy">Copy</button></div>
-        <pre>curl -X POST https://id.treato.com/device/code \\
+        <pre>curl -X POST https://id.lullaby.test/device/code \\
   -d "client_id=my-tv-app" \\
   -d "scope=openid profile"</pre>
       </div>
@@ -312,7 +312,7 @@ Treato ID → Your App:   { access_token, id_token, refresh_token }</pre>
         <pre>{
   "device_code": "GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS",
   "user_code": "WDJB-MJHT",
-  "verification_uri": "https://id.treato.com/device",
+  "verification_uri": "https://id.lullaby.test/device",
   "expires_in": 1800,
   "interval": 5
 }</pre>
@@ -321,7 +321,7 @@ Treato ID → Your App:   { access_token, id_token, refresh_token }</pre>
       <h2>Step 2: Poll for Token</h2>
       <div class="code-block">
         <div class="code-block-header"><span class="code-block-lang">bash</span><button class="code-block-copy">Copy</button></div>
-        <pre>curl -X POST https://id.treato.com/device/token \\
+        <pre>curl -X POST https://id.lullaby.test/device/token \\
   -d "grant_type=urn:ietf:params:oauth:grant-type:device_code" \\
   -d "device_code=GmRhmhcxhwAzkoEqiMEg_DnyEysNkuNhszIySk9eS" \\
   -d "client_id=my-tv-app"</pre>
@@ -336,7 +336,7 @@ Treato ID → Your App:   { access_token, id_token, refresh_token }</pre>
 
       <div class="code-block">
         <div class="code-block-header"><span class="code-block-lang">bash</span><button class="code-block-copy">Copy</button></div>
-        <pre>curl -X POST https://id.treato.com/token \\
+        <pre>curl -X POST https://id.lullaby.test/token \\
   -d "grant_type=urn:ietf:params:oauth:grant-type:token-exchange" \\
   -d "subject_token=EXISTING_ACCESS_TOKEN" \\
   -d "subject_token_type=urn:ietf:params:oauth:token-type:access_token" \\
@@ -362,7 +362,7 @@ Treato ID → Your App:   { access_token, id_token, refresh_token }</pre>
       </table>
 
       <h2>Incremental Consent</h2>
-      <p>If your app initially requests <code>openid profile</code> and later needs <code>email</code>, send a new authorization request with all desired scopes. Treato ID will only prompt the user to approve the new scopes — previously granted scopes are remembered.</p>
+      <p>If your app initially requests <code>openid profile</code> and later needs <code>email</code>, send a new authorization request with all desired scopes. Lullaby will only prompt the user to approve the new scopes — previously granted scopes are remembered.</p>
     `,
 
     // ==================== API: AUTH ====================
@@ -466,7 +466,7 @@ Treato ID → Your App:   { access_token, id_token, refresh_token }</pre>
       <p><span class="method method-post">POST</span> <code>/token/introspect</code> — <a href="https://datatracker.ietf.org/doc/html/rfc7662" target="_blank">RFC 7662</a></p>
       <div class="code-block">
         <div class="code-block-header"><span class="code-block-lang">bash</span><button class="code-block-copy">Copy</button></div>
-        <pre>curl -X POST https://id.treato.com/token/introspect \\
+        <pre>curl -X POST https://id.lullaby.test/token/introspect \\
   -d "token=ACCESS_TOKEN"</pre>
       </div>
       <div class="code-block">
@@ -487,7 +487,7 @@ Treato ID → Your App:   { access_token, id_token, refresh_token }</pre>
       <p><span class="method method-post">POST</span> <code>/token/revoke</code> — <a href="https://datatracker.ietf.org/doc/html/rfc7009" target="_blank">RFC 7009</a></p>
       <div class="code-block">
         <div class="code-block-header"><span class="code-block-lang">bash</span><button class="code-block-copy">Copy</button></div>
-        <pre>curl -X POST https://id.treato.com/token/revoke \\
+        <pre>curl -X POST https://id.lullaby.test/token/revoke \\
   -d "token=REFRESH_TOKEN"</pre>
       </div>
       <p>Always returns <code>200 OK</code> per the RFC, regardless of whether the token existed.</p>
@@ -670,7 +670,7 @@ Treato ID → Your App:   { access_token, id_token, refresh_token }</pre>
 
       <h2>Pushed Authorization Requests (RFC 9126)</h2>
       <p><span class="method method-post">POST</span> <code>/par</code></p>
-      <p>Push authorization parameters to Treato ID and get a <code>request_uri</code> to use in the <code>/authorize</code> call. Useful for keeping authorization parameters confidential.</p>
+      <p>Push authorization parameters to Lullaby and get a <code>request_uri</code> to use in the <code>/authorize</code> call. Useful for keeping authorization parameters confidential.</p>
     `,
 
     // ==================== API: ORGANIZATIONS ====================
@@ -750,10 +750,10 @@ Treato ID → Your App:   { access_token, id_token, refresh_token }</pre>
       <h2>Setup</h2>
       <div class="code-block">
         <div class="code-block-header"><span class="code-block-lang">env</span></div>
-        <pre>TREATO_ID_URL=https://accounts.yourdomain.com
-TREATO_ID_CLIENT_ID=my-nextjs-app
-TREATO_ID_CLIENT_SECRET=your-client-secret
-TREATO_ID_REDIRECT_URI=http://localhost:3000/api/auth/callback</pre>
+        <pre>LULLABY_URL=https://accounts.yourdomain.com
+LULLABY_CLIENT_ID=my-nextjs-app
+LULLABY_CLIENT_SECRET=your-client-secret
+LULLABY_REDIRECT_URI=http://localhost:3000/api/auth/callback</pre>
       </div>
 
       <h2>Login Route</h2>
@@ -770,14 +770,14 @@ export async function GET() {
 
   const params = new URLSearchParams({
     response_type: 'code',
-    client_id: process.env.TREATO_ID_CLIENT_ID!,
-    redirect_uri: process.env.TREATO_ID_REDIRECT_URI!,
+    client_id: process.env.LULLABY_CLIENT_ID!,
+    redirect_uri: process.env.LULLABY_REDIRECT_URI!,
     scope: 'openid profile email offline_access',
     state,
   });
 
   return NextResponse.redirect(
-    \`\${process.env.TREATO_ID_URL}/authorize?\${params}\`
+    \`\${process.env.LULLABY_URL}/authorize?\${params}\`
   );
 }</pre>
       </div>
@@ -800,22 +800,22 @@ export async function GET(req: NextRequest) {
   }
 
   // Exchange code for tokens
-  const tokenRes = await fetch(\`\${process.env.TREATO_ID_URL}/token\`, {
+  const tokenRes = await fetch(\`\${process.env.LULLABY_URL}/token\`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       grant_type: 'authorization_code',
       code: code!,
-      redirect_uri: process.env.TREATO_ID_REDIRECT_URI!,
-      client_id: process.env.TREATO_ID_CLIENT_ID!,
-      client_secret: process.env.TREATO_ID_CLIENT_SECRET!,
+      redirect_uri: process.env.LULLABY_REDIRECT_URI!,
+      client_id: process.env.LULLABY_CLIENT_ID!,
+      client_secret: process.env.LULLABY_CLIENT_SECRET!,
     }),
   });
 
   const tokens = await tokenRes.json();
 
   // Get user info
-  const userRes = await fetch(\`\${process.env.TREATO_ID_URL}/userinfo\`, {
+  const userRes = await fetch(\`\${process.env.LULLABY_URL}/userinfo\`, {
     headers: { Authorization: \`Bearer \${tokens.access_token}\` },
   });
   const user = await userRes.json();
@@ -841,8 +841,8 @@ export async function GET(req: NextRequest) {
       <div class="code-block">
         <div class="code-block-header"><span class="code-block-lang">typescript</span><button class="code-block-copy">Copy</button></div>
         <pre>// src/lib/auth.ts
-const TREATO_ID_URL = import.meta.env.VITE_TREATO_ID_URL;
-const CLIENT_ID = import.meta.env.VITE_TREATO_ID_CLIENT_ID;
+const LULLABY_URL = import.meta.env.VITE_LULLABY_URL;
+const CLIENT_ID = import.meta.env.VITE_LULLABY_CLIENT_ID;
 
 async function generatePKCE() {
   const array = new Uint8Array(32);
@@ -876,7 +876,7 @@ export async function login() {
     code_challenge_method: 'S256',
   });
 
-  window.location.href = \`\${TREATO_ID_URL}/authorize?\${params}\`;
+  window.location.href = \`\${LULLABY_URL}/authorize?\${params}\`;
 }
 
 export async function handleCallback(): Promise&lt;TokenResponse&gt; {
@@ -888,7 +888,7 @@ export async function handleCallback(): Promise&lt;TokenResponse&gt; {
     throw new Error('State mismatch — possible CSRF attack');
   }
 
-  const res = await fetch(\`\${TREATO_ID_URL}/token\`, {
+  const res = await fetch(\`\${LULLABY_URL}/token\`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -918,17 +918,17 @@ export async function handleCallback(): Promise&lt;TokenResponse&gt; {
         <pre>// src/lib/auth.ts
 import * as AuthSession from 'expo-auth-session';
 
-const TREATO_ID_URL = process.env.EXPO_PUBLIC_TREATO_ID_URL;
+const LULLABY_URL = process.env.EXPO_PUBLIC_LULLABY_URL;
 
 const discovery: AuthSession.DiscoveryDocument = {
-  authorizationEndpoint: \`\${TREATO_ID_URL}/authorize\`,
-  tokenEndpoint: \`\${TREATO_ID_URL}/token\`,
-  userInfoEndpoint: \`\${TREATO_ID_URL}/userinfo\`,
+  authorizationEndpoint: \`\${LULLABY_URL}/authorize\`,
+  tokenEndpoint: \`\${LULLABY_URL}/token\`,
+  userInfoEndpoint: \`\${LULLABY_URL}/userinfo\`,
 };
 
 const redirectUri = AuthSession.makeRedirectUri({ scheme: 'myapp' });
 
-export function useTreatoAuth() {
+export function useLullabyAuth() {
   const [request, response, promptAsync] = AuthSession.useAuthRequest(
     {
       clientId: 'my-mobile-app',
@@ -954,7 +954,7 @@ export function useTreatoAuth() {
 }
 
 async function exchangeCode(code: string, codeVerifier: string) {
-  const res = await fetch(\`\${TREATO_ID_URL}/token\`, {
+  const res = await fetch(\`\${LULLABY_URL}/token\`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -1060,7 +1060,7 @@ func handleCallback(w http.ResponseWriter, r *http.Request) {
       </div>
 
       <h2>Signature Verification</h2>
-      <p>Every webhook includes an <code>X-Treato-Signature</code> header with an HMAC-SHA256 signature of the payload body.</p>
+      <p>Every webhook includes an <code>X-Lullaby-Signature</code> header with an HMAC-SHA256 signature of the payload body.</p>
       <div class="code-block">
         <div class="code-block-header"><span class="code-block-lang">typescript</span><button class="code-block-copy">Copy</button></div>
         <pre>import { createHmac } from 'crypto';
@@ -1081,9 +1081,9 @@ function verifyWebhook(payload: string, signature: string, secret: string): bool
       <table class="docs-table">
         <thead><tr><th>Header</th><th>Description</th></tr></thead>
         <tbody>
-          <tr><td><code>X-Treato-Signature</code></td><td><code>sha256=HMAC_HEX</code></td></tr>
-          <tr><td><code>X-Treato-Event</code></td><td>Event type (e.g. <code>user.login</code>)</td></tr>
-          <tr><td><code>X-Treato-Delivery</code></td><td>Unique delivery ID</td></tr>
+          <tr><td><code>X-Lullaby-Signature</code></td><td><code>sha256=HMAC_HEX</code></td></tr>
+          <tr><td><code>X-Lullaby-Event</code></td><td>Event type (e.g. <code>user.login</code>)</td></tr>
+          <tr><td><code>X-Lullaby-Delivery</code></td><td>Unique delivery ID</td></tr>
         </tbody>
       </table>
 
@@ -1097,7 +1097,7 @@ function verifyWebhook(payload: string, signature: string, secret: string): bool
       <p class="subtitle">Security architecture and best practices.</p>
 
       <h2>Password Storage</h2>
-      <p>All passwords are hashed with <strong>Argon2id</strong> — the winner of the Password Hashing Competition. Treato ID never stores plaintext passwords.</p>
+      <p>All passwords are hashed with <strong>Argon2id</strong> — the winner of the Password Hashing Competition. Lullaby never stores plaintext passwords.</p>
 
       <h2>Token Security</h2>
       <ul>
@@ -1133,7 +1133,7 @@ function verifyWebhook(payload: string, signature: string, secret: string): bool
       </ul>
 
       <h2>Security Headers</h2>
-      <p>Treato ID sets strict security headers on all responses: CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy.</p>
+      <p>Lullaby sets strict security headers on all responses: CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy.</p>
 
       <h2>Audit Logging</h2>
       <p>All security-sensitive operations are logged: logins, password changes, 2FA changes, admin actions, token issuance. Logs are exportable as CSV or JSON.</p>
@@ -1236,12 +1236,12 @@ function verifyWebhook(payload: string, signature: string, secret: string): bool
           <tr><td><code>PORT</code></td><td>Server port</td><td>3005</td></tr>
           <tr><td><code>HOST</code></td><td>Bind address</td><td>0.0.0.0 (if PORT set)</td></tr>
           <tr><td><code>BASE_URL</code></td><td>Public URL for WebAuthn and emails</td><td>http://localhost:3005</td></tr>
-          <tr><td><code>RUST_LOG</code></td><td>Log level</td><td>info,treato_id=debug</td></tr>
+          <tr><td><code>RUST_LOG</code></td><td>Log level</td><td>info,lullaby=debug</td></tr>
           <tr><td><code>SMTP_HOST</code></td><td>SMTP server</td><td>—</td></tr>
           <tr><td><code>SMTP_PORT</code></td><td>SMTP port</td><td>587</td></tr>
           <tr><td><code>SMTP_USERNAME</code></td><td>SMTP username</td><td>—</td></tr>
           <tr><td><code>SMTP_PASSWORD</code></td><td>SMTP password</td><td>—</td></tr>
-          <tr><td><code>SMTP_FROM_EMAIL</code></td><td>From email address</td><td>noreply@treato.com</td></tr>
+          <tr><td><code>SMTP_FROM_EMAIL</code></td><td>From email address</td><td>noreply@lullaby.test</td></tr>
         </tbody>
       </table>
 

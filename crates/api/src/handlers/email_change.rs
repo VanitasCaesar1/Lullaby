@@ -21,9 +21,9 @@ use axum::{
     Extension, Json,
 };
 use chrono::Utc;
+use lullaby_common::{AuditAction, AuditLog, Credential, CredentialType};
+use lullaby_core::Claims;
 use serde::{Deserialize, Serialize};
-use treato_auth_core::Claims;
-use treato_common::{AuditAction, AuditLog, Credential, CredentialType};
 use uuid::Uuid;
 
 use crate::AppState;
@@ -448,7 +448,7 @@ async fn unlink_departing_address(
     state: &AppState,
     user_id: Uuid,
     old_address: &str,
-) -> treato_common::Result<Vec<Uuid>> {
+) -> lullaby_common::Result<Vec<Uuid>> {
     let mut tx = state.storage.begin().await?;
     let unlinked = state
         .storage
@@ -457,14 +457,14 @@ async fn unlink_departing_address(
         .await?;
     tx.commit()
         .await
-        .map_err(|e| treato_common::Error::Storage(format!("commit: {e}")))?;
+        .map_err(|e| lullaby_common::Error::Storage(format!("commit: {e}")))?;
     Ok(unlinked)
 }
 
 /// Point the user's email credential row at their new address: detach the active email
 /// credentials, then add the new address as a verified primary one. Failures are logged; the
 /// `users` row is the source of truth for the address and was already updated.
-async fn sync_email_credential(state: &AppState, user: &treato_common::User) {
+async fn sync_email_credential(state: &AppState, user: &lullaby_common::User) {
     let credentials = state.storage.credentials();
     match credentials.list_by_user(user.id).await {
         Ok(existing) => {

@@ -2,7 +2,7 @@
 //! "Token"). `handle_client_credentials` hands every client id that starts with `m2m_` here
 //! before it looks at `oauth_clients`: that prefix is reserved, so an app is never a client row.
 //!
-//! The secret is `tsm_<live|dev>_<credential id>.<secret>`. The credential is found by its id
+//! The secret is `lsm_<live|dev>_<credential id>.<secret>`. The credential is found by its id
 //! **and** the client id, the SHA-256 of the secret is compared with the stored digest in constant
 //! time, and an unknown id is compared against a dummy digest so the work does not say whether the
 //! id exists. Every refusal is the same `401 invalid_client` with the same text: a wrong secret, an
@@ -12,16 +12,16 @@
 //! alone would let a stranger lock an organization's integration out. A locked address is refused
 //! before anything is checked.
 //!
-//! The token (`OrgM2mClaims`, issuer `<issuer>/m2m`, audience `treato-api`, signed by the ring's
+//! The token (`OrgM2mClaims`, issuer `<issuer>/m2m`, audience `lullaby-api`, signed by the ring's
 //! active key) is recorded like a machine client's, so `/introspect` and the developer middleware
 //! can see it. Its scopes are the requested subset of the app's scopes that the registry has not
 //! retired.
 
 use axum::{http::HeaderMap, http::StatusCode, Json};
 use chrono::{Duration, Utc};
-use treato_auth_core::api_key::{self, SecretKind};
-use treato_auth_core::JwtService;
-use treato_common::{TokenInfo, TokenType};
+use lullaby_common::{TokenInfo, TokenType};
+use lullaby_core::api_key::{self, SecretKind};
+use lullaby_core::JwtService;
 
 use super::token::{token_error, TokenErrorResponse, TokenRequest, TokenResponse};
 use crate::AppState;
@@ -174,7 +174,7 @@ async fn check_credential(
     state: &AppState,
     client_id: &str,
     client_secret: Option<&str>,
-) -> Result<Option<treato_storage::machine_apps::CredentialForToken>, TokenFailure> {
+) -> Result<Option<lullaby_storage::machine_apps::CredentialForToken>, TokenFailure> {
     let marker = state.config.deployment.key_marker();
     let parsed = client_secret
         .and_then(|secret| api_key::parse(SecretKind::MachineSecret, marker, secret).ok());

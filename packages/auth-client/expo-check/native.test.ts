@@ -1,14 +1,14 @@
 // Runs the built native entry (../dist/native) under the jest-expo preset: the single-flight refresh, the token-refusal
 // replay and the PKCE state check in the React Native runtime's fetch/Request/Response/URL. Plain objects stand in for
 // expo-secure-store; no network, no simulator.
-import { AuthApiError, getProfile } from '@treato-private-limited/auth-client';
+import { AuthApiError, getProfile } from '@lullaby/auth-client';
 import {
   createHostedFlow,
   createMemoryKeyValue,
   createNativeAuth,
   createSecureTokenStore,
   webCrypto,
-} from '@treato-private-limited/auth-client/native';
+} from '@lullaby/auth-client/native';
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -67,13 +67,13 @@ test('the hosted flow refuses a return whose state is not the one kept', async (
   const flow = createHostedFlow({
     auth,
     baseUrl: 'https://auth.test',
-    clientId: 'treato-health',
-    redirectUri: 'treatohealth://auth/callback',
+    clientId: 'example-health',
+    redirectUri: 'examplehealth://auth/callback',
     store: createMemoryKeyValue(),
     crypto: webCrypto(),
   });
   const { url, state } = await flow.begin();
   expect(new URL(url).searchParams.get('code_challenge_method')).toBe('S256');
-  await expect(flow.complete('treatohealth://auth/callback?code=c&state=forged')).rejects.toMatchObject({ code: 'state_mismatch' });
-  await expect(flow.complete(`treatohealth://auth/callback?code=c&state=${state}`)).rejects.toMatchObject({ code: 'no_transaction' });
+  await expect(flow.complete('examplehealth://auth/callback?code=c&state=forged')).rejects.toMatchObject({ code: 'state_mismatch' });
+  await expect(flow.complete(`examplehealth://auth/callback?code=c&state=${state}`)).rejects.toMatchObject({ code: 'no_transaction' });
 });

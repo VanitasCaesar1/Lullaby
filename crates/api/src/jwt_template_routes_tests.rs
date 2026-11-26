@@ -2,7 +2,7 @@
 //! Item 2, "Routes"): `GET|PUT|DELETE /admin/clients/:client_id/jwt-template` and
 //! `POST .../jwt-template/preview`.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`. The step-up guard is
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`. The step-up guard is
 //! on; every test makes its own client, user and organization.
 
 use axum::{
@@ -11,11 +11,11 @@ use axum::{
     Router,
 };
 use chrono::{Duration, Utc};
+use lullaby_common::{MemberRole, OAuthClient, Organization, OrganizationMember};
+use lullaby_common::{User, UserRole, UserStatus};
+use lullaby_core::JwtService;
+use lullaby_storage::audit::AuditEventFilter;
 use serde_json::{json, Value};
-use treato_auth_core::JwtService;
-use treato_common::{MemberRole, OAuthClient, Organization, OrganizationMember};
-use treato_common::{User, UserRole, UserStatus};
-use treato_storage::audit::AuditEventFilter;
 use uuid::Uuid;
 
 use crate::handlers::console_guard::{ConsolePurpose, STEP_UP_HEADER};
@@ -163,7 +163,7 @@ impl Fx {
             .await
     }
 
-    async fn events(&self, key: &str) -> Vec<treato_common::audit::StoredAuditEvent> {
+    async fn events(&self, key: &str) -> Vec<lullaby_common::audit::StoredAuditEvent> {
         self.state
             .storage
             .audit()

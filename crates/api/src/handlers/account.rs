@@ -2,9 +2,9 @@
 
 use axum::{extract::State, http::StatusCode, Extension, Json};
 use chrono::Utc;
+use lullaby_common::{AuditAction, AuditLog};
+use lullaby_core::{Claims, PasswordService};
 use serde::{Deserialize, Serialize};
-use treato_auth_core::{Claims, PasswordService};
-use treato_common::{AuditAction, AuditLog};
 use uuid::Uuid;
 use validator::Validate;
 
@@ -177,7 +177,7 @@ pub(crate) async fn revoke_other_sessions(
     state: &AppState,
     user_id: Uuid,
     keep: Option<Uuid>,
-) -> treato_common::Result<()> {
+) -> lullaby_common::Result<()> {
     // `Uuid::nil()` is never a session id, so "all except nil" is "all".
     state
         .storage
@@ -525,8 +525,8 @@ mod tests {
         routing::{get, post, put},
         Extension, Router,
     };
-    use treato_common::config::DatabaseConfig;
-    use treato_storage::Storage;
+    use lullaby_common::config::DatabaseConfig;
+    use lullaby_storage::Storage;
     use uuid::Uuid;
 
     use super::{change_password, export_data, update_profile};
@@ -542,7 +542,7 @@ mod tests {
         };
         Arc::new(
             Storage::connect_lazy(
-                "postgres://treato:s3cret@127.0.0.1:1/treato_test_none",
+                "postgres://lullaby:s3cret@127.0.0.1:1/lullaby_test_none",
                 &lazy,
             )
             .expect("lazy storage"),
@@ -560,7 +560,7 @@ mod tests {
             "connect",
             "127.0.0.1",
             "s3cret",
-            "treato_test",
+            "lullaby_test",
         ] {
             assert!(!text.contains(leak), "body leaked {leak:?}: {text}");
         }
@@ -568,7 +568,7 @@ mod tests {
 
     /// Mounts the handlers directly (the auth middleware would itself fail on the
     /// unreachable database first) so this runs the same with or without
-    /// TREATO_TEST_DATABASE_URL.
+    /// LULLABY_TEST_DATABASE_URL.
     async fn app() -> Router {
         let mut state = test_state().await;
         state.storage = unreachable_storage();

@@ -1,7 +1,7 @@
 {
-  "name": "@treato-private-limited/auth-client",
+  "name": "@lullaby/auth-client",
   "version": "0.3.0",
-  "description": "Typed client for the Treato ID (treato-auth) API, generated from its OpenAPI document, with a web (BFF) adapter, a React Native (Expo) adapter and unstyled React security screens.",
+  "description": "Typed client for the Lullaby API, generated from its OpenAPI document, with a web (BFF) adapter, a React Native (Expo) adapter and unstyled React security screens.",
   "license": "UNLICENSED",
   "type": "module",
   "sideEffects": false,
@@ -70,12 +70,9 @@
     "README.md",
     "CHANGELOG.md"
   ],
-  "publishConfig": {
-    "registry": "https://npm.pkg.github.com"
-  },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Treato-Private-Limited/treato-auth.git",
+    "url": "git+https://github.com/VanitasCaesar1/Lullaby.git",
     "directory": "packages/auth-client"
   },
   "scripts": {

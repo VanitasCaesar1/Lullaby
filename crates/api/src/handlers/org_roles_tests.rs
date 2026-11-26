@@ -2,7 +2,7 @@
 //! the escalation rule, the administrative scopes' owner authority and proof, `If-Match`, the
 //! bound-session policy, the audit rows and the owners' alert.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`. The step-up guard is
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`. The step-up guard is
 //! on in every state these tests build.
 
 use axum::{
@@ -10,10 +10,10 @@ use axum::{
     http::{header, Method, Request, StatusCode},
     Router,
 };
+use lullaby_common::audit::StoredAuditEvent;
+use lullaby_common::{MemberRole, Organization, OrganizationMember, User, UserRole, UserStatus};
+use lullaby_storage::audit::AuditEventFilter;
 use serde_json::{json, Value};
-use treato_common::audit::StoredAuditEvent;
-use treato_common::{MemberRole, Organization, OrganizationMember, User, UserRole, UserStatus};
-use treato_storage::audit::AuditEventFilter;
 use uuid::Uuid;
 
 use crate::handlers::console_guard::STEP_UP_HEADER;
@@ -952,7 +952,7 @@ async fn a_foreign_role_id_is_404() {
         .state
         .storage
         .custom_roles()
-        .create(&treato_storage::org_custom_roles::NewCustomRole {
+        .create(&lullaby_storage::org_custom_roles::NewCustomRole {
             organization_id: other.id,
             slug: "elsewhere",
             display_name: "Elsewhere",
@@ -1237,8 +1237,8 @@ async fn role_admin_changed_alerts_owners_with_fixed_text_every_time() {
     assert!(!headline.contains("alerting") && !detail.contains("alerting"));
     assert!(!kind.deduplicates_for_test());
     assert_eq!(
-        treato_common::webhook::HookEvent::for_audit_key(kind.audit_key()),
-        Some(treato_common::webhook::HookEvent::SecurityAlert)
+        lullaby_common::webhook::HookEvent::for_audit_key(kind.audit_key()),
+        Some(lullaby_common::webhook::HookEvent::SecurityAlert)
     );
     f.cleanup().await;
 }

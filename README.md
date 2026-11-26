@@ -1,6 +1,6 @@
-# Treato ID
+# Lullaby
 
-Treato's unified identity and authentication service. One account for the entire Treato ecosystem — mobile app, web dashboard, clinic portal, ads platform, and Treato Watch.
+Lullaby is a self-hostable identity and sign-in service: one account for every app you connect to it, over OAuth 2.0 and OpenID Connect.
 
 Plan: `docs/PLAN.md`. Rust rules: `docs/RUST_RULES.md`.
 
@@ -112,17 +112,10 @@ cd web && npm run dev
 | Account Activity | `/account/activity` | Auth |
 | Login History | `/account/login-history` | Auth |
 
-## Pre-registered OAuth Clients
+## OAuth clients
 
-| Client ID | Name | Redirect URIs |
-|-----------|------|---------------|
-| `treato-web` | Treato Web | localhost:3000, app.treato.com |
-| `treato-mobile` | Treato Mobile | treato://callback |
-| `treato-clinic` | Treato Clinic | localhost:3000, clinic.treato.com |
-| `treato-ads` | Treato Ads | localhost:4322, ads.treato.com |
-| `treato-admin` | Treato Admin | localhost:4321, admin.treato.com |
-| `treato-website` | Treato Website | localhost:3100, treato.com |
-| `treato-watch` | Treato Watch | localhost:3200, watch.treato.com |
+Lullaby registers no clients at boot. Declare them in `config.toml` (`[[clients]]`, secrets
+through `secret_env`) or create them in the console.
 
 ## Configuration
 
@@ -132,7 +125,7 @@ host = "127.0.0.1"
 port = 3005
 
 [jwt]
-issuer = "https://id.treato.com"
+issuer = "https://auth.example.com"
 access_token_ttl_secs = 900
 refresh_token_ttl_secs = 2592000
 
@@ -148,7 +141,7 @@ otp_ttl_secs = 300
 ## Project Structure
 
 ```
-treato-auth/
+lullaby/
 ├── crates/
 │   ├── common/     # Shared types
 │   ├── auth/       # Auth logic (JWT, password, TOTP, WebAuthn)

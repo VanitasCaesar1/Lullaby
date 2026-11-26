@@ -6,10 +6,10 @@ use axum::{
     middleware::Next,
     response::Response,
 };
+use lullaby_storage::CacheStore;
 use std::collections::HashMap;
 use std::time::Instant;
 use tokio::sync::Mutex;
-use treato_storage::CacheStore;
 
 use crate::AppState;
 
@@ -211,7 +211,7 @@ pub async fn public_rate_limit_middleware(
 
     if !allowed {
         tracing::warn!(
-            client = %treato_common::redact::redact(&ip),
+            client = %lullaby_common::redact::redact(&ip),
             tier = tier.name,
             path = %crate::security_headers::loggable_path(&request),
             "Public rate limit exceeded"
@@ -457,7 +457,7 @@ pub async fn strict_rate_limit_middleware(
         .await
     {
         tracing::warn!(
-            client = %treato_common::redact::redact(&ip),
+            client = %lullaby_common::redact::redact(&ip),
             "Admin rate limit exceeded"
         );
         return Err(too_many(state.admin_rate_limiter.retry_after_secs()));
@@ -555,7 +555,7 @@ pub async fn developer_rate_limit_middleware(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use treato_common::CacheConfig;
+    use lullaby_common::CacheConfig;
 
     #[test]
     fn paths_fall_into_their_tiers() {

@@ -7,8 +7,8 @@ use std::{
 };
 
 use chrono::{Duration, Utc};
+use lullaby_storage::{AccountDeletionStore, DeletionOtpDestination, OtpReservation};
 use sqlx::postgres::PgPoolOptions;
-use treato_storage::{AccountDeletionStore, DeletionOtpDestination, OtpReservation};
 use uuid::Uuid;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

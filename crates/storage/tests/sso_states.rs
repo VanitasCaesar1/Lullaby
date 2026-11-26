@@ -1,8 +1,8 @@
 //! DB-backed tests for the SSO login state: `consume_sso_state` takes a state exactly once
 //! (migration 038 added `request_id`).
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name starts with
-//! `treato_test_`; otherwise each test is a no-op.
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
+//! `lullaby_test_`; otherwise each test is a no-op.
 
 mod support;
 
@@ -10,13 +10,13 @@ use std::sync::Arc;
 use support::test_url;
 
 use chrono::{Duration, Utc};
+use lullaby_common::{Organization, SsoLoginState};
+use lullaby_storage::Storage;
 use tokio::sync::Barrier;
-use treato_common::{Organization, SsoLoginState};
-use treato_storage::Storage;
 use uuid::Uuid;
 
 async fn connect(url: &str) -> Storage {
-    Storage::connect(url, &treato_common::config::DatabaseConfig::default())
+    Storage::connect(url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap()
 }

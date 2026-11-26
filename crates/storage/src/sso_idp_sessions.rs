@@ -1,4 +1,4 @@
-//! Which Treato sessions an IdP identity has (enterprise SSO phase C, C7; migration 089).
+//! Which Lullaby sessions an IdP identity has (enterprise SSO phase C, C7; migration 089).
 //!
 //! One row per `(organization, user, name_id_hash)`: written when an SSO sign-in's session is
 //! created, deleted by the logout it enables. The hash is a keyed hash of the NameID computed by
@@ -6,8 +6,8 @@
 //! There is no foreign key to `sessions` (see the migration for why).
 
 use chrono::{DateTime, Utc};
+use lullaby_common::{Error, Result};
 use sqlx::{PgConnection, PgPool};
-use treato_common::{Error, Result};
 use uuid::Uuid;
 
 use crate::sessions::SessionStore;

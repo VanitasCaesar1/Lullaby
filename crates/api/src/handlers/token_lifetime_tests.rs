@@ -3,15 +3,15 @@
 //! a client set as native) 30 d idle and 90 d in all; a session from before migration 044 keeps
 //! its expiry.
 //!
-//! Needs `TREATO_TEST_DATABASE_URL`; skipped otherwise.
+//! Needs `LULLABY_TEST_DATABASE_URL`; skipped otherwise.
 
 use axum::{
     body::Body,
     http::{header, Method, Request, StatusCode},
 };
 use chrono::{DateTime, Duration, Utc};
-use treato_auth_core::JwtService;
-use treato_common::{OAuthClient, Session, User, UserStatus};
+use lullaby_common::{OAuthClient, Session, User, UserStatus};
+use lullaby_core::JwtService;
 
 use crate::test_support::{app_for, send, test_database_url, test_state, TestResponse};
 use crate::AppState;

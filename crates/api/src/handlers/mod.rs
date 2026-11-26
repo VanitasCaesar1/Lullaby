@@ -425,11 +425,11 @@ pub use recovery_ladder::{
     complete_recovery, initiate_recovery, send_recovery_code, verify_recovery,
 };
 
-// Unified OTP endpoints (v2 — used by treato-mobile)
+// Unified OTP endpoints (v2 — used by example-mobile)
 pub mod otp;
 pub use otp::{otp_send, otp_verify};
 
-// Email OTP endpoints (used by treato-admin)
+// Email OTP endpoints (used by example-admin)
 pub mod email_otp;
 pub mod environment;
 pub(crate) mod factor_anchor;
@@ -504,8 +504,8 @@ pub use register_email::{
 /// - `401` `invalid_session`: no `sid`, or the session is missing, foreign, revoked or expired.
 pub(crate) async fn require_user_subject(
     state: &crate::AppState,
-    claims: &treato_auth_core::Claims,
-) -> Result<(treato_common::User, crate::sso_binding::SessionBinding), crate::error::ApiError> {
+    claims: &lullaby_core::Claims,
+) -> Result<(lullaby_common::User, crate::sso_binding::SessionBinding), crate::error::ApiError> {
     use crate::error::ApiError;
 
     let user = require_user_subject_without_session(state, claims).await?;
@@ -542,8 +542,8 @@ pub(crate) async fn require_user_subject(
 /// - `500` / `503`: the lookup failed (the storage error is not shown to the client).
 pub(crate) async fn require_user_subject_without_session(
     state: &crate::AppState,
-    claims: &treato_auth_core::Claims,
-) -> Result<treato_common::User, crate::error::ApiError> {
+    claims: &lullaby_core::Claims,
+) -> Result<lullaby_common::User, crate::error::ApiError> {
     // Every caller turns the token into something new for the user (an authorization code, a
     // device approval, a linked provider). An administrator acting as the user may only read,
     // so an impersonation token is refused before any lookup.
@@ -564,7 +564,7 @@ pub(crate) async fn require_user_subject_without_session(
 pub(crate) async fn require_active_user(
     state: &crate::AppState,
     user_id: uuid::Uuid,
-) -> Result<treato_common::User, crate::error::ApiError> {
+) -> Result<lullaby_common::User, crate::error::ApiError> {
     use crate::error::ApiError;
 
     let invalid = || ApiError::unauthorized("invalid_subject", "Invalid subject");
@@ -583,10 +583,10 @@ pub(crate) async fn require_active_user(
 /// Pass an `Active` user through; refuse a suspended account with `403` `account_suspended`
 /// and a deleted or merged one with `401` `account_inactive`.
 pub(crate) fn ensure_user_active(
-    user: treato_common::User,
-) -> Result<treato_common::User, crate::error::ApiError> {
+    user: lullaby_common::User,
+) -> Result<lullaby_common::User, crate::error::ApiError> {
     use crate::error::ApiError;
-    use treato_common::UserStatus;
+    use lullaby_common::UserStatus;
 
     match user.status {
         UserStatus::Active => Ok(user),
@@ -646,8 +646,8 @@ pub(crate) fn warnings(warning: Option<BreachWarning>) -> Vec<&'static str> {
 
 /// The breach mode in force: `PASSWORD_BREACH_CHECK_MODE` when set, else the stored password
 /// policy (`reject_breached` false means `off`).
-pub(crate) async fn breach_mode(state: &crate::AppState) -> treato_common::BreachCheckMode {
-    use treato_common::BreachCheckMode;
+pub(crate) async fn breach_mode(state: &crate::AppState) -> lullaby_common::BreachCheckMode {
+    use lullaby_common::BreachCheckMode;
     match state.breach_checker.mode_override() {
         Some(mode) => mode,
         None => {
@@ -676,8 +676,8 @@ pub(crate) async fn check_breach(
     state: &crate::AppState,
     password: &str,
 ) -> Result<Option<BreachWarning>, ValidationError> {
-    use treato_auth_core::BreachResult;
-    use treato_common::BreachCheckMode;
+    use lullaby_common::BreachCheckMode;
+    use lullaby_core::BreachResult;
 
     let mode = breach_mode(state).await;
     if mode == BreachCheckMode::Off {
@@ -706,7 +706,7 @@ pub(crate) async fn check_breach(
 pub(crate) mod breach_tests {
     //! Breach check against a local stub of `/range/{prefix}`. Handler tests that need a
     //! database to finish (the success path of `/register`) assert the stronger result only
-    //! when `TREATO_TEST_DATABASE_URL` is set; without it they assert the request got past the
+    //! when `LULLABY_TEST_DATABASE_URL` is set; without it they assert the request got past the
     //! breach check (anything but 400).
 
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -717,18 +717,18 @@ pub(crate) mod breach_tests {
     use axum::http::{HeaderMap, Method, StatusCode};
     use axum::routing::get;
     use axum::Router;
+    use lullaby_common::BreachCheckMode;
+    use lullaby_core::BreachChecker;
     use serde_json::json;
-    use treato_auth_core::BreachChecker;
-    use treato_common::BreachCheckMode;
 
     use super::*;
     use crate::test_support::{app_for, request_json, test_database_url, test_state_with};
     use crate::AppState;
 
     /// SHA-1 prefix and suffix of BREACHED (computed offline).
-    pub(crate) const BREACHED: &str = "Treato-Breach-Test-1";
-    const BREACHED_PREFIX: &str = "E2A76";
-    const BREACHED_SUFFIX: &str = "52AC3EAFB4E71B1ED691CA26C479ADFF838";
+    pub(crate) const BREACHED: &str = "Lullaby-Breach-Test-1";
+    const BREACHED_PREFIX: &str = "0F7AF";
+    const BREACHED_SUFFIX: &str = "1112231045F7994E8F9C99369CF176EF671";
     /// A policy-valid password whose hash prefix (B2E12) the stub answers without its suffix.
     pub(crate) const CLEAN: &str = "Zebra-Quartz-Maple-7";
 
@@ -824,7 +824,7 @@ pub(crate) mod breach_tests {
         assert_eq!(seen[0].0, BREACHED_PREFIX);
         assert!(seen.iter().all(|(p, pad, ua)| p.len() == 5
             && pad.as_deref() == Some("true")
-            && ua.as_deref() == Some("treato-auth")));
+            && ua.as_deref() == Some("lullaby")));
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -876,14 +876,14 @@ pub(crate) mod breach_tests {
     #[tokio::test(flavor = "multi_thread")]
     async fn policy_off_switches_skip_the_check() {
         // Reads the policy from config only: without a database the sign-in-experience row is
-        // unreadable. With TREATO_TEST_DATABASE_URL set the row decides, so this test returns.
+        // unreadable. With LULLABY_TEST_DATABASE_URL set the row decides, so this test returns.
         if test_database_url().is_some() {
             return;
         }
         let (url, stub) = start_stub().await;
         for tweak in [
-            (|c: &mut treato_common::Config| c.password_policy.reject_breached = false)
-                as fn(&mut treato_common::Config),
+            (|c: &mut lullaby_common::Config| c.password_policy.reject_breached = false)
+                as fn(&mut lullaby_common::Config),
             |c| c.password_policy.breach_check_mode = BreachCheckMode::Off,
         ] {
             let mut state = test_state_with(tweak).await;
@@ -917,7 +917,7 @@ pub(crate) mod breach_tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn register_warn_is_200_with_warnings() {
-        // DB-backed: the 200 needs the user insert. Skipped without TREATO_TEST_DATABASE_URL.
+        // DB-backed: the 200 needs the user insert. Skipped without LULLABY_TEST_DATABASE_URL.
         if test_database_url().is_none() {
             return;
         }
@@ -1001,15 +1001,15 @@ pub(crate) mod subject_tests {
     //! Universal Login authorize step, `GET /social/:provider/authorize?mode=link` and
     //! `GET /upstream/:provider/authorize?mode=link` (the last is covered in `upstream`'s flow
     //! test, which owns the provider row). Tests that need a user or a machine client return at
-    //! once when `TREATO_TEST_DATABASE_URL` is unset; the nil-subject checks run everywhere.
+    //! once when `LULLABY_TEST_DATABASE_URL` is unset; the nil-subject checks run everywhere.
 
     use axum::{
         body::Body,
         http::{header, Method, Request, StatusCode},
         Router,
     };
-    use treato_auth_core::JwtService;
-    use treato_common::{OAuthClient, User, UserStatus};
+    use lullaby_common::{OAuthClient, User, UserStatus};
+    use lullaby_core::JwtService;
     use uuid::Uuid;
 
     use super::*;
@@ -1057,7 +1057,7 @@ pub(crate) mod subject_tests {
         user
     }
 
-    fn claims_for(state: &AppState, sub: &str) -> treato_auth_core::Claims {
+    fn claims_for(state: &AppState, sub: &str) -> lullaby_core::Claims {
         // Mint for a real subject, then swap `sub`: the helper reads only the claims struct.
         let token = state
             .jwt_service
@@ -1070,7 +1070,7 @@ pub(crate) mod subject_tests {
 
     async fn post_authorize(app: &Router, token: &str) -> TestResponse {
         let body =
-            "client_id=treato-web&redirect_uri=https%3A%2F%2Fapp.example.invalid%2Fcb&scope=openid";
+            "client_id=example-web&redirect_uri=https%3A%2F%2Fapp.example.invalid%2Fcb&scope=openid";
         let req = Request::builder()
             .method(Method::POST)
             .uri("/authorize")

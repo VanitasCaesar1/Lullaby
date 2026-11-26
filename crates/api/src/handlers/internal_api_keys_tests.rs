@@ -4,7 +4,7 @@
 //! bucket (T25), that registry retirement narrows the answer, and that no log line holds a secret
 //! or its digest (T10).
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use std::sync::Arc;
 
@@ -14,10 +14,10 @@ use axum::{
     Router,
 };
 use chrono::{Duration, Utc};
+use lullaby_common::{Organization, UserRole, UserStatus};
+use lullaby_core::api_key::{self, NewSecret, SecretKind};
+use lullaby_storage::org_api_keys::NewOrgApiKey;
 use serde_json::json;
-use treato_auth_core::api_key::{self, NewSecret, SecretKind};
-use treato_common::{Organization, UserRole, UserStatus};
-use treato_storage::org_api_keys::NewOrgApiKey;
 use uuid::Uuid;
 
 use crate::middleware::suspension_tests::{make_user, session_token};
@@ -212,7 +212,7 @@ async fn verify_unknown_equals_wrong_secret() {
 
     let wrong_secret = key.value.replace(&secret, &other_secret);
     let unknown_id = other.value.clone();
-    let wrong_marker = key.value.replacen("tsk_dev_", "tsk_live_", 1);
+    let wrong_marker = key.value.replacen("lsk_dev_", "lsk_live_", 1);
 
     // An expired key, a revoked key and a key of a suspended organization.
     let expired = f.key(&["events:read"], 30).await;
@@ -268,10 +268,10 @@ async fn verify_unknown_equals_wrong_secret() {
         ("wrong secret", wrong_secret),
         ("unknown id", unknown_id),
         ("wrong marker", wrong_marker),
-        ("machine secret", key.value.replacen("tsk_", "tsm_", 1)),
+        ("machine secret", key.value.replacen("lsk_", "lsm_", 1)),
         ("garbage", "not-a-key".to_string()),
         ("empty", String::new()),
-        ("huge", "tsk_dev_".to_string() + &"a".repeat(5000)),
+        ("huge", "lsk_dev_".to_string() + &"a".repeat(5000)),
         ("expired", expired.value.clone()),
         ("revoked", revoked.value.clone()),
         ("suspended organization", suspended.value.clone()),
@@ -308,9 +308,9 @@ async fn verify_storage_failure_is_503() {
     // A state whose database cannot be reached: the handler must answer 503, not `valid: false`.
     let mut broken = f.state.clone();
     broken.storage = Arc::new(
-        treato_storage::Storage::connect_lazy(
-            "postgres://nobody@127.0.0.1:1/treato_test_unreachable",
-            &treato_common::config::DatabaseConfig {
+        lullaby_storage::Storage::connect_lazy(
+            "postgres://nobody@127.0.0.1:1/lullaby_test_unreachable",
+            &lullaby_common::config::DatabaseConfig {
                 max_connections: 1,
                 acquire_timeout_secs: 1,
                 ..Default::default()
@@ -332,9 +332,9 @@ async fn verify_storage_failure_is_503() {
     // A key that is not even well-formed never reaches storage: valid false, as for any bad key.
     let mut broken = f.state.clone();
     broken.storage = Arc::new(
-        treato_storage::Storage::connect_lazy(
-            "postgres://nobody@127.0.0.1:1/treato_test_unreachable",
-            &treato_common::config::DatabaseConfig {
+        lullaby_storage::Storage::connect_lazy(
+            "postgres://nobody@127.0.0.1:1/lullaby_test_unreachable",
+            &lullaby_common::config::DatabaseConfig {
                 max_connections: 1,
                 acquire_timeout_secs: 1,
                 ..Default::default()
@@ -577,10 +577,10 @@ async fn no_log_line_holds_a_secret_or_its_digest() {
     f.state
         .storage
         .organizations()
-        .add_member(&treato_common::OrganizationMember::new(
+        .add_member(&lullaby_common::OrganizationMember::new(
             f.org,
             owner_user.id,
-            treato_common::MemberRole::Owner,
+            lullaby_common::MemberRole::Owner,
         ))
         .await
         .unwrap();
@@ -599,7 +599,7 @@ async fn no_log_line_holds_a_secret_or_its_digest() {
         .uri(format!("/organizations/{}/api-keys", f.org))
         .header(header::CONTENT_TYPE, "application/json")
         .header(header::AUTHORIZATION, format!("Bearer {owner_token}"))
-        .header("x-treato-step-up", proof)
+        .header("x-lullaby-step-up", proof)
         .body(Body::from(
             json!({"name": "ci", "scopes": ["events:read"]}).to_string(),
         ))

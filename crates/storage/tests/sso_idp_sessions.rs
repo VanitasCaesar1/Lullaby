@@ -1,16 +1,16 @@
 //! DB-backed tests for the IdP-session store (enterprise SSO phase C, C7; migration 089).
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` names a `treato_test_*`
-//! database; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` names a `lullaby_test_*`
+//! database; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 
 mod support;
 
 use chrono::{Duration, Utc};
+use lullaby_common::config::DatabaseConfig;
+use lullaby_common::{Organization, Session, User};
+use lullaby_storage::Storage;
 use sqlx::PgPool;
 use support::test_url;
-use treato_common::config::DatabaseConfig;
-use treato_common::{Organization, Session, User};
-use treato_storage::Storage;
 use uuid::Uuid;
 
 async fn storage(url: &str) -> Storage {

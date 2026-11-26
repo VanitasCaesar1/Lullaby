@@ -6,9 +6,9 @@ use std::collections::HashMap;
 use axum::extract::{Extension, Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use lullaby_storage::scim::{UserCond, UserQuery};
 use scim_v2::models::errors::ScimType;
 use serde_json::{json, Value};
-use treato_storage::scim::{UserCond, UserQuery};
 use uuid::Uuid;
 
 use super::discovery::MAX_RESULTS;
@@ -129,8 +129,8 @@ pub async fn get_user(
 
 use axum::body::Bytes;
 use axum::http::{header, HeaderValue};
-use treato_common::audit::key as audit_key;
-use treato_storage::scim::{DirectoryState, NewScimUser, ScimUser, UserUpdate, UserWriteError};
+use lullaby_common::audit::key as audit_key;
+use lullaby_storage::scim::{DirectoryState, NewScimUser, ScimUser, UserUpdate, UserWriteError};
 
 use super::audit as scim_audit;
 use super::matching::{self, Outcome};
@@ -183,7 +183,7 @@ pub(crate) struct Resolved {
 /// account. Creating is the only write to the accounts tables SCIM ever makes.
 pub(crate) async fn resolve(
     state: &AppState,
-    conn: &mut treato_storage::PgConnection,
+    conn: &mut lullaby_storage::PgConnection,
     org_id: Uuid,
     outcome: Outcome,
     email: Option<&str>,
@@ -483,7 +483,7 @@ where
 
 /// What the activation change of a person did beyond the directory row.
 struct Activation {
-    hooks: Vec<treato_storage::PendingHook>,
+    hooks: Vec<lullaby_storage::PendingHook>,
     /// The directory deactivated a person it may not touch (an owner).
     exempt: bool,
 }
@@ -494,7 +494,7 @@ struct Activation {
 async fn carry_out_activation(
     state: &AppState,
     ctx: &ScimContext,
-    conn: &mut treato_storage::PgConnection,
+    conn: &mut lullaby_storage::PgConnection,
     row: &ScimUser,
     was_active: bool,
 ) -> Result<Activation, Response> {
@@ -565,7 +565,7 @@ async fn after_activation(state: &AppState, ctx: &ScimContext, activation: Activ
                     method: None,
                     email: true,
                     extra: None,
-                    actor: Some(treato_common::audit::AuditActor::system(format!(
+                    actor: Some(lullaby_common::audit::AuditActor::system(format!(
                         "scim:{}",
                         ctx.directory_id
                     ))),

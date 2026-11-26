@@ -18,11 +18,11 @@ use axum::body::Bytes;
 use axum::extract::{Extension, Path, Query, State};
 use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
+use lullaby_common::audit::key as audit_key;
+use lullaby_storage::scim::{GroupQuery, GroupWriteError, ScimGroup};
 use scim_v2::filter::PatchPath;
 use scim_v2::models::errors::ScimType;
 use serde_json::{json, Value};
-use treato_common::audit::key as audit_key;
-use treato_storage::scim::{GroupQuery, GroupWriteError, ScimGroup};
 use uuid::Uuid;
 
 use super::audit as scim_audit;
@@ -315,7 +315,7 @@ pub async fn get_group(
 /// Queue one recompute for each of these directory users (coalesced per user).
 async fn queue_all(
     state: &AppState,
-    conn: &mut treato_storage::PgConnection,
+    conn: &mut lullaby_storage::PgConnection,
     ctx: &ScimContext,
     users: &[Uuid],
 ) -> Result<(), Response> {
@@ -333,7 +333,7 @@ async fn queue_all(
 /// Check that every id is a live user of this directory; `400 invalidValue` otherwise.
 async fn check_members(
     state: &AppState,
-    conn: &mut treato_storage::PgConnection,
+    conn: &mut lullaby_storage::PgConnection,
     ctx: &ScimContext,
     ids: &[Uuid],
 ) -> Result<(), Response> {

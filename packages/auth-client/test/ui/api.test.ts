@@ -52,13 +52,13 @@ describe('the BFF client', () => {
     expect(bff.calls[0]!.method).toBe('DELETE');
   });
 
-  test('the step-up proof goes in X-Treato-Step-Up on setup', async () => {
+  test('the step-up proof goes in X-Lullaby-Step-Up on setup', async () => {
     const { bff, api: a } = api({ 'POST /totp/setup': { body: { qr_code: '', qr_uri: '', secret: 'S' } } });
     await a.totpSetup({ stepUpProof: 'spt_abc' });
-    expect(bff.calls[0]!.headers['x-treato-step-up']).toBe('spt_abc');
+    expect(bff.calls[0]!.headers['x-lullaby-step-up']).toBe('spt_abc');
     expect(bff.calls[0]!.body).toEqual({});
     await a.totpSetup({ code: '123456' });
-    expect(bff.calls[1]!.headers['x-treato-step-up']).toBeUndefined();
+    expect(bff.calls[1]!.headers['x-lullaby-step-up']).toBeUndefined();
     expect(bff.calls[1]!.body).toEqual({ code: '123456' });
   });
 
@@ -103,7 +103,7 @@ describe('the BFF client', () => {
 
 describe('step-up on the actions that will need it (M2)', () => {
   const proof = 'spt_' + 'a'.repeat(43);
-  test('each of the five takes a proof and sends it as X-Treato-Step-Up; none sends one by default', async () => {
+  test('each of the five takes a proof and sends it as X-Lullaby-Step-Up; none sends one by default', async () => {
     const { bff, api: a } = api({
       'POST /sessions/revoke-others': { body: { revoked_count: 1 } },
       'POST /password': { body: { ok: true } },
@@ -116,11 +116,11 @@ describe('step-up on the actions that will need it (M2)', () => {
     await a.totpDisable('123456', { stepUpProof: proof });
     await a.regenerateBackupCodes({ stepUpProof: proof });
     await a.removePasskey('p-1', { stepUpProof: proof });
-    expect(bff.calls.map((c) => c.headers['x-treato-step-up'])).toEqual([proof, proof, proof, proof, proof]);
+    expect(bff.calls.map((c) => c.headers['x-lullaby-step-up'])).toEqual([proof, proof, proof, proof, proof]);
     expect(bff.calls[1]!.body).toEqual({ current_password: 'a', new_password: 'b' });
     await a.revokeOthers();
     await a.totpDisable('1');
-    expect(bff.calls.slice(5).every((c) => c.headers['x-treato-step-up'] === undefined)).toBe(true);
+    expect(bff.calls.slice(5).every((c) => c.headers['x-lullaby-step-up'] === undefined)).toBe(true);
   });
 
   test('a refusal carries the purpose the server named', async () => {

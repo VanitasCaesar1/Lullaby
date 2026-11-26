@@ -6,8 +6,8 @@
 //! session and spent once; confirming is bound to the session that started it. A completed merge
 //! retires the donor: status `merged`, no sign-in, no sessions, no refresh.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`; the tests that send
-//! the donor its code also need a Redis (`TREATO_TEST_REDIS_URL` or `redis-server`) and say so
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`; the tests that send
+//! the donor its code also need a Redis (`LULLABY_TEST_REDIS_URL` or `redis-server`) and say so
 //! when they skip. Mail goes to a local stand-in for Resend (`reauth::test_helpers::MailStub`).
 
 use axum::{
@@ -15,9 +15,9 @@ use axum::{
     http::{header, Method, Request, StatusCode},
 };
 use chrono::{Duration, Utc};
+use lullaby_common::{AccountMerge, Credential, CredentialType, Session, UserRole, UserStatus};
+use lullaby_core::{JwtService, PasswordService};
 use serde_json::{json, Value};
-use treato_auth_core::{JwtService, PasswordService};
-use treato_common::{AccountMerge, Credential, CredentialType, Session, UserRole, UserStatus};
 use uuid::Uuid;
 
 use super::console_guard::{STEP_UP_HEADER, STEP_UP_REQUIRED};
@@ -226,10 +226,10 @@ struct Merge {
     state: crate::AppState,
     app: axum::Router,
     stub: MailStub,
-    survivor: treato_common::User,
+    survivor: lullaby_common::User,
     token: String,
     session: Uuid,
-    donor: treato_common::User,
+    donor: lullaby_common::User,
     donor_address: String,
     _redis: crate::test_support::TestRedis,
 }
@@ -237,11 +237,11 @@ struct Merge {
 /// A survivor, and a donor with a verified email credential, over a working mail channel.
 async fn merge_env() -> Option<Merge> {
     if test_database_url().is_none() {
-        eprintln!("skipped: no TREATO_TEST_DATABASE_URL");
+        eprintln!("skipped: no LULLABY_TEST_DATABASE_URL");
         return None;
     }
     let Some(redis) = test_redis().await else {
-        eprintln!("skipped: no Redis (TREATO_TEST_REDIS_URL or redis-server)");
+        eprintln!("skipped: no Redis (LULLABY_TEST_REDIS_URL or redis-server)");
         return None;
     };
     let stub = MailStub::start().await;

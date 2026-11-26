@@ -3,11 +3,11 @@
 //!
 //! DB-backed: the link flow needs the database and a mail stand-in (`reauth::test_helpers::
 //! MailStub`, a local Resend). Every test returns at once, and says so, without
-//! `TREATO_TEST_DATABASE_URL`.
+//! `LULLABY_TEST_DATABASE_URL`.
 
 use axum::http::{Method, StatusCode};
+use lullaby_common::{CredentialType, User, UserRole};
 use serde_json::json;
-use treato_common::{CredentialType, User, UserRole};
 
 use super::reauth::test_helpers::MailStub;
 use super::sign_in_experience::tests::{authed, user_with_token};
@@ -25,7 +25,7 @@ struct Env {
 
 async fn env() -> Option<Env> {
     if test_database_url().is_none() {
-        eprintln!("skipped: no TREATO_TEST_DATABASE_URL");
+        eprintln!("skipped: no LULLABY_TEST_DATABASE_URL");
         return None;
     }
     let stub = MailStub::start().await;
@@ -185,7 +185,7 @@ async fn a_link_for_an_address_another_account_proved_meanwhile_verifies_nothing
     env.state
         .storage
         .credentials()
-        .create(&treato_common::Credential {
+        .create(&lullaby_common::Credential {
             id: Uuid::new_v4(),
             user_id: other.id,
             credential_type: CredentialType::Email,

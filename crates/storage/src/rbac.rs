@@ -1,5 +1,5 @@
+use lullaby_common::{Error, Result};
 use sqlx::PgPool;
-use treato_common::{Error, Result};
 use uuid::Uuid;
 
 /// RBAC storage — queries permissions, roles, and user_global_roles tables.

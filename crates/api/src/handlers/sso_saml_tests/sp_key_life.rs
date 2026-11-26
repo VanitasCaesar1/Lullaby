@@ -75,12 +75,12 @@ async fn send_as(
         .header(header::AUTHORIZATION, format!("Bearer {token}"))
         .header("x-real-ip", "49.36.10.50");
     if let Some(p) = proof {
-        b = b.header("x-treato-step-up", p);
+        b = b.header("x-lullaby-step-up", p);
     }
     send(&env.app, b.body(Body::empty()).unwrap()).await
 }
 
-async fn rows(env: &Env, fx: &Fixture) -> Vec<treato_storage::saml_sp_keys::SpKeyRow> {
+async fn rows(env: &Env, fx: &Fixture) -> Vec<lullaby_storage::saml_sp_keys::SpKeyRow> {
     env.state
         .storage
         .saml_sp_keys()
@@ -89,7 +89,7 @@ async fn rows(env: &Env, fx: &Fixture) -> Vec<treato_storage::saml_sp_keys::SpKe
         .unwrap()
 }
 
-fn status_of(rows: &[treato_storage::saml_sp_keys::SpKeyRow], s: &str) -> Vec<Uuid> {
+fn status_of(rows: &[lullaby_storage::saml_sp_keys::SpKeyRow], s: &str) -> Vec<Uuid> {
     rows.iter()
         .filter(|r| r.status.map(|x| x.as_str()) == Some(s))
         .map(|r| r.id)
@@ -110,11 +110,15 @@ fn b64_der(der: &[u8]) -> String {
     base64::Engine::encode(&base64::engine::general_purpose::STANDARD, der)
 }
 
-async fn events(env: &Env, fx: &Fixture, key: &str) -> Vec<treato_common::audit::StoredAuditEvent> {
+async fn events(
+    env: &Env,
+    fx: &Fixture,
+    key: &str,
+) -> Vec<lullaby_common::audit::StoredAuditEvent> {
     env.state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             organization_id: Some(fx.org.id),
             key_prefix: Some(key.to_string()),
             limit: 50,
@@ -362,15 +366,15 @@ async fn revoke_wipes_every_key_and_creates_a_new_one_in_one_transaction() {
     let mut env = env;
     let url = test_database_url().unwrap();
     let storage =
-        treato_storage::Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+        lullaby_storage::Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
             .await
             .unwrap()
             .with_secret_box(std::sync::Arc::new(
-                treato_common::SecretBox::parse("").unwrap(),
+                lullaby_common::SecretBox::parse("").unwrap(),
             ));
     let keep = std::mem::replace(
         &mut env.state.saml_keys,
-        treato_auth_core::SamlKeys::new(std::sync::Arc::new(storage)),
+        lullaby_core::SamlKeys::new(std::sync::Arc::new(storage)),
     );
     env.app = app_for(env.state.clone()).await;
     let res = as_owner(&env, &fx, Method::POST, "/revoke", Proof::Anchored).await;
@@ -460,7 +464,7 @@ async fn rotate_needs_an_anchored_proof_and_a_setup_link_cannot_call_it() {
             .remove_member(fx.org.id, member.id)
             .await;
     }
-    // The setup portal has no route for any of it, and its cookie is no Treato session.
+    // The setup portal has no route for any of it, and its cookie is no Lullaby session.
     let (_, recorded) = crate::routes::create_router_recorded(env.state.clone());
     for r in &recorded {
         assert!(
@@ -475,7 +479,7 @@ async fn rotate_needs_an_anchored_proof_and_a_setup_link_cannot_call_it() {
         Request::builder()
             .method(Method::POST)
             .uri(uri(&fx, "/rotate"))
-            .header(header::COOKIE, "__Host-treato_setup=anything")
+            .header(header::COOKIE, "__Host-lullaby_setup=anything")
             .body(Body::empty())
             .unwrap(),
     )
@@ -491,9 +495,9 @@ async fn a_platform_admin_acting_by_power_needs_a_console_org_sp_key_change_proo
         return;
     };
     // The console step-up guard on (the test default is off).
-    let cache = treato_storage::CacheStore::connect(&treato_common::CacheConfig {
+    let cache = lullaby_storage::CacheStore::connect(&lullaby_common::CacheConfig {
         enabled: false,
-        ..treato_common::CacheConfig::default()
+        ..lullaby_common::CacheConfig::default()
     })
     .await;
     env.state = crate::test_support::test_state_with_cache(cache, |c| {
@@ -579,7 +583,7 @@ async fn revoke_alerts_owners_with_fixed_text() {
     email.api_key = "test-key".into();
     email.api_base = base;
     env.state.email_service =
-        std::sync::Arc::new(treato_auth_core::EmailService::new(email, "Lullaby"));
+        std::sync::Arc::new(lullaby_core::EmailService::new(email, "Lullaby"));
     env.app = app_for(env.state.clone()).await;
     let fx = fixture(&env, verified()).await;
     let (mut boss, _) = user_with_token(&env.state, UserRole::User).await;
@@ -639,9 +643,9 @@ async fn two_concurrent_rotations_create_one_next() {
 
 /// The console step-up guard on (the test default is off), which a platform admin's proof needs.
 async fn with_console_step_up(env: &mut Env) {
-    let cache = treato_storage::CacheStore::connect(&treato_common::CacheConfig {
+    let cache = lullaby_storage::CacheStore::connect(&lullaby_common::CacheConfig {
         enabled: false,
-        ..treato_common::CacheConfig::default()
+        ..lullaby_common::CacheConfig::default()
     })
     .await;
     env.state = crate::test_support::test_state_with_cache(cache, |c| {
@@ -984,13 +988,13 @@ fn the_console_purpose_list_has_the_new_purpose() {
     assert!(ConsolePurpose::ALL.contains(&ConsolePurpose::OrgSpKeyChange));
     for purpose in ["console_org_sp_key_change", "sso_sp_key_change"] {
         assert!(
-            treato_common::step_up::valid_step_up_purpose(purpose),
+            lullaby_common::step_up::valid_step_up_purpose(purpose),
             "{purpose}"
         );
     }
     // The owners' purpose is an anchored one: a passkey or the authenticator app only.
-    assert!(treato_common::step_up::ANCHORED_STEP_UP_PURPOSES.contains(&"sso_sp_key_change"));
+    assert!(lullaby_common::step_up::ANCHORED_STEP_UP_PURPOSES.contains(&"sso_sp_key_change"));
     assert!(
-        !treato_common::step_up::ANCHORED_STEP_UP_PURPOSES.contains(&"console_org_sp_key_change")
+        !lullaby_common::step_up::ANCHORED_STEP_UP_PURPOSES.contains(&"console_org_sp_key_change")
     );
 }

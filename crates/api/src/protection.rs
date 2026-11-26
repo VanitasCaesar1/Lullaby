@@ -6,7 +6,7 @@
 //! IPv4 address or an Indian phone number, and the same value hashed as an address, a device and
 //! an account gives three unrelated keys. Raw values never go into a cache key or a log.
 //!
-//! The thresholds and the decision are in `treato_common::protection`; this file holds what needs
+//! The thresholds and the decision are in `lullaby_common::protection`; this file holds what needs
 //! a crypto crate (the common crate has neither `hmac` nor `ipnet`) and the counters.
 //!
 //! **Counters** live in the cache in fixed one-hour windows (`prot:<kind>:<key>:<window>`), keyed
@@ -23,14 +23,14 @@ use std::time::Duration;
 use axum::http::HeaderMap;
 use hmac::{Hmac, Mac};
 use ipnet::Ipv6Net;
-use rand::{rngs::OsRng, RngCore};
-use sha2::Sha256;
-use treato_common::audit::{key as audit_key, AuditActor, AuditEvent};
-use treato_common::config::PROTECTION_KEY_MIN_BYTES;
-use treato_common::protection::{
+use lullaby_common::audit::{key as audit_key, AuditActor, AuditEvent};
+use lullaby_common::config::PROTECTION_KEY_MIN_BYTES;
+use lullaby_common::protection::{
     self as rules, Caller, Decision, Level, Levels, Signal, Surface, DELAY_MS, MAX_DELAYED,
     SET_CAP, WINDOW_SECS,
 };
+use rand::{rngs::OsRng, RngCore};
+use sha2::Sha256;
 use uuid::Uuid;
 
 use crate::handlers::security_alert::AlertKind;
@@ -454,7 +454,7 @@ const SMS_COUNTER_TTL_SECS: u64 = 2 * 86_400;
 
 /// The five-minute bucket now: the unit of S5.
 pub(crate) fn s5_bucket() -> u64 {
-    now_secs() / treato_common::protection::S5_BUCKET_SECS
+    now_secs() / lullaby_common::protection::S5_BUCKET_SECS
 }
 
 /// The hour now, the unit of the SMS budget.

@@ -2,8 +2,8 @@
 //! of authoritative directories once, a lease that ran out is taken again, a retry never trips the
 //! one-pending-row index, and the daily pass puts a failed person back once.
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` points at a database
-//! whose name starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
+//! whose name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 
 mod support;
 
@@ -11,12 +11,12 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use chrono::{Duration, Utc};
+use lullaby_common::Organization;
+use lullaby_storage::scim::{NewScimUser, ScimDirectory};
+use lullaby_storage::Storage;
 use serde_json::json;
 use sqlx::PgPool;
 use tokio::sync::Barrier;
-use treato_common::Organization;
-use treato_storage::scim::{NewScimUser, ScimDirectory};
-use treato_storage::Storage;
 use uuid::Uuid;
 
 struct Env {
@@ -26,7 +26,7 @@ struct Env {
 
 async fn env() -> Option<Env> {
     let url = support::test_url()?;
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let raw = PgPool::connect(&url).await.unwrap();

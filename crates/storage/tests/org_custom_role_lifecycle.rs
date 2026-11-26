@@ -3,8 +3,8 @@
 //! lists the table; archiving an organization keeps its roles and holders, and restoring it needs
 //! nothing more.
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` names a database that
-//! starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` names a database that
+//! starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 
 mod support;
 
@@ -13,12 +13,12 @@ use support::test_url;
 use std::sync::Arc;
 
 use chrono::{DateTime, Duration, Utc};
+use lullaby_common::config::DatabaseConfig;
+use lullaby_common::{MemberRole, Organization, OrganizationMember, SecretBox, User};
+use lullaby_storage::erasure::ExecuteOutcome;
+use lullaby_storage::org_custom_roles::NewCustomRole;
+use lullaby_storage::Storage;
 use sqlx::PgPool;
-use treato_common::config::DatabaseConfig;
-use treato_common::{MemberRole, Organization, OrganizationMember, SecretBox, User};
-use treato_storage::erasure::ExecuteOutcome;
-use treato_storage::org_custom_roles::NewCustomRole;
-use treato_storage::Storage;
 use uuid::Uuid;
 
 const T1: &str = "t1:dGVzdC1vbmx5LW1hc3Rlci1rZXktMDEyMzQ1Njc4OTA=";

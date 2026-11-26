@@ -1,7 +1,7 @@
+use lullaby_common::{RateLimitConfig, RateLimitEntry, RateLimitResult};
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 use std::time::{SystemTime, UNIX_EPOCH};
-use treato_common::{RateLimitConfig, RateLimitEntry, RateLimitResult};
 
 /// In-memory rate limiter using sliding window algorithm
 pub struct RateLimiter {

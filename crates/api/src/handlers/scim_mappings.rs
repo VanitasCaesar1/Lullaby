@@ -25,11 +25,11 @@ use axum::{
     response::{IntoResponse, Response},
     Extension, Json,
 };
+use lullaby_common::Organization;
+use lullaby_core::Claims;
+use lullaby_storage::scim::{GroupMapping, ScimDirectory};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use treato_auth_core::Claims;
-use treato_common::Organization;
-use treato_storage::scim::{GroupMapping, ScimDirectory};
 use uuid::Uuid;
 
 use super::organizations::ADMIN_SCOPES;
@@ -57,7 +57,7 @@ fn refuse(code: &'static str, message: &'static str) -> ApiError {
 
 /// The rules of what may be mapped, over the role as read.
 pub(crate) fn check_role(
-    role: &treato_storage::scim::MappingRole,
+    role: &lullaby_storage::scim::MappingRole,
     grants_admin: bool,
 ) -> Result<(), ApiError> {
     if role.name == "owner" {
@@ -101,7 +101,7 @@ pub(crate) struct Changed {
 /// directory; a mapping change clears the dry run and queues the group's people.
 pub(crate) async fn create_mapping(
     state: &AppState,
-    conn: &mut treato_storage::PgConnection,
+    conn: &mut lullaby_storage::PgConnection,
     actor: MemberActor,
     org: &Organization,
     directory: &ScimDirectory,
@@ -157,7 +157,7 @@ pub(crate) async fn create_mapping(
 /// Delete a mapping by id on the caller's transaction; the people in its group are queued.
 pub(crate) async fn delete_mapping(
     state: &AppState,
-    conn: &mut treato_storage::PgConnection,
+    conn: &mut lullaby_storage::PgConnection,
     _actor: MemberActor,
     org: &Organization,
     directory: &ScimDirectory,

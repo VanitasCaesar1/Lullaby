@@ -7,28 +7,28 @@
  *   POST   sign-out                        revoke the refresh token, clear the cookie
  *   GET    sessions                        the person's signed-in devices
  *   DELETE sessions/:id                    sign one out
- *   POST   sessions/revoke-others          sign out every other device                  (X-Treato-Step-Up when Treato ID asks)
- *   POST   password                        { current_password, new_password }          (X-Treato-Step-Up when Treato ID asks)
+ *   POST   sessions/revoke-others          sign out every other device                  (X-Lullaby-Step-Up when Lullaby asks)
+ *   POST   password                        { current_password, new_password }          (X-Lullaby-Step-Up when Lullaby asks)
  *   GET    totp                            authenticator app status
- *   POST   totp/setup                      { code? } → { qr_code, qr_uri, secret }   (X-Treato-Step-Up if the account has a factor)
+ *   POST   totp/setup                      { code? } → { qr_code, qr_uri, secret }   (X-Lullaby-Step-Up if the account has a factor)
  *   POST   totp/enable                     { code } → { enabled, backup_codes }
- *   POST   totp/disable                    { code } → { disabled }                     (X-Treato-Step-Up when Treato ID asks)
+ *   POST   totp/disable                    { code } → { disabled }                     (X-Lullaby-Step-Up when Lullaby asks)
  *   GET    backup-codes                    { count }
- *   POST   backup-codes/regenerate         { codes, count }                            (X-Treato-Step-Up when Treato ID asks)
+ *   POST   backup-codes/regenerate         { codes, count }                            (X-Lullaby-Step-Up when Lullaby asks)
  *   GET    passkeys                        the person's passkeys
- *   DELETE passkeys/:id                    remove one                                  (X-Treato-Step-Up when Treato ID asks)
- *   POST   passkeys/register/start         → { challenge, session_id }                (X-Treato-Step-Up if the account has a factor)
+ *   DELETE passkeys/:id                    remove one                                  (X-Lullaby-Step-Up when Lullaby asks)
+ *   POST   passkeys/register/start         → { challenge, session_id }                (X-Lullaby-Step-Up if the account has a factor)
  *   POST   passkeys/register/finish        { session_id, name, credential } → the passkey
  *   GET    activity?limit&before           recent security activity, newest first
  *   POST   step-up/otp                     send a code to the phone or email on the account
  *   POST   step-up/passkey/start           → { challenge, challenge_id }
  *   POST   step-up                         { purpose, method, code | otp+request_id | challenge_id+credential } → { proof, expires_in, purpose }
  *
- * A route that Treato ID can ask a step-up proof for forwards `X-Treato-Step-Up` (when well-formed). Its `403 step_up_required`
+ * A route that Lullaby can ask a step-up proof for forwards `X-Lullaby-Step-Up` (when well-formed). Its `403 step_up_required`
  * reaches the page as `{ error, code: 'step_up_required', purpose? }`: `purpose` is what to mint the proof for.
  *
  * Every route: same-origin guard on state changes, JSON bodies only, `Cache-Control: no-store`, the access token
- * attached here and never sent to the browser, answers whitelisted field by field (a field Treato ID adds tomorrow
+ * attached here and never sent to the browser, answers whitelisted field by field (a field Lullaby adds tomorrow
  * does not reach the page until this file says so), and one error shape: `{ error: string, code? }`.
  */
 import type { Client } from '../generated/client';
@@ -129,9 +129,9 @@ interface Spec<T> {
   run: (input: CallInput) => Promise<Settled<T>>;
   /** The JSON the page gets, built field by field. */
   ok: (data: T) => unknown;
-  /** The sentence when Treato ID refused for a reason of its own. */
+  /** The sentence when Lullaby refused for a reason of its own. */
   fallback: string;
-  /** Say Treato ID's own sentence where it wrote one for people (coded, health and OAuth bodies). */
+  /** Say Lullaby's own sentence where it wrote one for people (coded, health and OAuth bodies). */
   upstream?: boolean;
   /** A code per upstream status (checked before the refusal's own code). */
   codes?: Record<number, string>;
@@ -143,7 +143,7 @@ interface Spec<T> {
 
 const PURPOSE_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
 
-/** The purpose a `403 step_up_required` names (Treato ID puts it in the body), if it is a plain snake_case word. */
+/** The purpose a `403 step_up_required` names (Lullaby puts it in the body), if it is a plain snake_case word. */
 function stepUpPurpose(error: AuthApiError): string | undefined {
   if (error.status !== 403 || error.code !== 'step_up_required') return undefined;
   const raw = typeof error.body === 'object' && error.body !== null ? (error.body as Json).purpose : undefined;
@@ -202,7 +202,7 @@ export function createSecurityRoutes(options: SecurityRoutesOptions): SecurityRo
   const client = options.client ?? session.client;
   const purposes = options.stepUpPurposes ?? DEFAULT_PURPOSES;
 
-  /** Wraps one Treato ID call in everything a signed-in route needs. */
+  /** Wraps one Lullaby call in everything a signed-in route needs. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each route's Spec has its own data type
   const secured = (spec: Spec<any>): RouteDef['handler'] => async (ctx) => {
     const resolved = await session.resolve(ctx.request);
@@ -217,13 +217,13 @@ export function createSecurityRoutes(options: SecurityRoutesOptions): SecurityRo
       body = parsed;
     }
 
-    const proofHeader = ctx.request.headers.get('x-treato-step-up');
+    const proofHeader = ctx.request.headers.get('x-lullaby-step-up');
     const proof = spec.proof && proofHeader && PROOF_PATTERN.test(proofHeader) ? proofHeader : undefined;
     const run = (): Promise<Answer<unknown>> =>
       ask(() =>
         spec.run({
           client,
-          headers: { Authorization: `Bearer ${resolved.accessToken}`, ...(proof ? { 'X-Treato-Step-Up': proof } : {}) },
+          headers: { Authorization: `Bearer ${resolved.accessToken}`, ...(proof ? { 'X-Lullaby-Step-Up': proof } : {}) },
           params: ctx.params,
           url: ctx.url,
           body,
@@ -235,9 +235,9 @@ export function createSecurityRoutes(options: SecurityRoutesOptions): SecurityRo
     // (a wrong password is a 401 WITH a body, and asking again would spend another attempt).
     if (!answer.ok && isSessionRefusal(answer.error)) {
       const renewed = await resolved.forceRefresh();
-      // Treato ID refused the refresh token: the session is over, and the cookie holding it is dead weight.
+      // Lullaby refused the refresh token: the session is over, and the cookie holding it is dead weight.
       if (renewed === 'expired') return failure('Your session has ended. Please sign in again.', 'session_ended', 401, session.clear());
-      // Treato ID did not answer: not a sign-out. Keep the cookie (and write any tokens already renewed).
+      // Lullaby did not answer: not a sign-out. Keep the cookie (and write any tokens already renewed).
       if (renewed === 'unavailable') return resolved.commit(failure(UNREACHABLE_TEXT, 'unavailable', 503));
       answer = await run();
     }
@@ -511,18 +511,18 @@ export interface PasskeyLoginOptions {
   client?: Client;
   /** Where the routes are mounted (default `/api/auth/passkey`). */
   basePath?: string;
-  /** This app's `client_id` at Treato ID (default: the session's). */
+  /** This app's `client_id` at Lullaby (default: the session's). */
   clientId?: string;
-  /** Headers that name the visitor to Treato ID (forwarder key and address, user agent), computed per request. */
+  /** Headers that name the visitor to Lullaby (forwarder key and address, user agent), computed per request. */
   requestHeaders?: (request: Request) => Record<string, string>;
   /**
-   * The app's last word on a sign-in Treato ID accepted (a seat check). Refuse it and the session is revoked at
-   * Treato ID, no cookie is written, and the person gets `error` with `status`.
+   * The app's last word on a sign-in Lullaby accepted (a seat check). Refuse it and the session is revoked at
+   * Lullaby, no cookie is written, and the person gets `error` with `status`.
    */
   accept?: (tokens: PasskeyTokens) => Promise<{ ok: true } | { ok: false; status: number; error: string; code?: string }>;
   /** The small stub of the person the cookie holds (default `{ id, name?, phone? }` from the token's claims). */
   user?: (tokens: PasskeyTokens) => Record<string, unknown> | Promise<Record<string, unknown>>;
-  /** The base name of the cookie that holds a pending second step (default `treato_passkey_mfa`; `__Host-` prefixed where Secure). */
+  /** The base name of the cookie that holds a pending second step (default `lullaby_passkey_mfa`; `__Host-` prefixed where Secure). */
   mfaCookieName?: string;
 }
 
@@ -530,7 +530,7 @@ export interface PasskeyTokens {
   access_token: string;
   refresh_token: string;
   expires_in: number;
-  /** ISO time Treato ID ends the refresh token whatever the activity, when it says (it goes into the cookie). */
+  /** ISO time Lullaby ends the refresh token whatever the activity, when it says (it goes into the cookie). */
   refresh_absolute_expires_at?: string | null;
 }
 
@@ -549,7 +549,7 @@ export const DEFAULT_PASSKEY_PATH = '/api/auth/passkey';
 
 /** The refusal for a challenge that is gone, too old, or not ours. */
 const challengeGone = (cookies: string[]): Response => failure('Your sign-in took too long. Please start again.', 'mfa_expired', 401, cookies);
-/** Treato ID's 429 when the challenge itself is spent (too many wrong codes): the sign-in must start again. */
+/** Lullaby's 429 when the challenge itself is spent (too many wrong codes): the sign-in must start again. */
 const BURNED_MFA = /too many mfa attempts|log in again/i;
 const SIGN_IN_FAILED = 'We could not finish signing you in. Please try again.';
 
@@ -563,7 +563,7 @@ export function createPasskeyLoginRoutes(options: PasskeyLoginOptions): Router {
   // The challenge cookie: `__Host-` where Secure (Path=/, no Domain, so a sibling subdomain cannot plant one), the
   // route's own path in dev. Sealed for its own purpose, so a session cookie renamed into it is refused.
   const challengeSealer = session.sealerFor(CHALLENGE_PURPOSE);
-  const challengeBase = options.mfaCookieName ?? 'treato_passkey_mfa';
+  const challengeBase = options.mfaCookieName ?? 'lullaby_passkey_mfa';
   const challengeName = session.secure && !challengeBase.startsWith('__Host-') ? `__Host-${challengeBase}` : challengeBase;
   const challengeCookie = (value: string, maxAge: number): string =>
     serializeCookie(challengeName, value, { maxAge, secure: session.secure, path: session.secure ? '/' : basePath });
@@ -583,7 +583,7 @@ export function createPasskeyLoginRoutes(options: PasskeyLoginOptions): Router {
     }
   }
 
-  /** Treato ID's answer to a passkey or code step: tokens (sign in), or another step (kept server-side, flagged to the page). */
+  /** Lullaby's answer to a passkey or code step: tokens (sign in), or another step (kept server-side, flagged to the page). */
   async function conclude(request: Request, data: Record<string, unknown>): Promise<Response> {
     if (data.requires_mfa === true || data.password_change_required === true || !isString(data.access_token) || !isString(data.refresh_token)) {
       const challenge: Partial<Challenge> = {};
@@ -611,7 +611,7 @@ export function createPasskeyLoginRoutes(options: PasskeyLoginOptions): Router {
       expires_in: typeof data.expires_in === 'number' ? data.expires_in : 900,
       ...(isString(data.refresh_absolute_expires_at) ? { refresh_absolute_expires_at: data.refresh_absolute_expires_at } : {}),
     };
-    // From here Treato ID holds a live session this app has not written down: whatever goes wrong, end it there.
+    // From here Lullaby holds a live session this app has not written down: whatever goes wrong, end it there.
     try {
       const verdict = (await options.accept?.(tokens)) ?? { ok: true as const };
       if (!verdict.ok) {
@@ -629,7 +629,7 @@ export function createPasskeyLoginRoutes(options: PasskeyLoginOptions): Router {
       const setCookies = await session.create(tokens, user);
       return json({ ok: true, user }, 200, [...setCookies, ...spent(request)]);
     } catch (error) {
-      console.error('[treato-auth] sign-in could not be finished:', error);
+      console.error('[lullaby] sign-in could not be finished:', error);
       await session.revoke(tokens.refresh_token);
       return failure(SIGN_IN_FAILED, 'sign_in_failed', 500, spent(request));
     }
@@ -695,17 +695,17 @@ export function createPasskeyLoginRoutes(options: PasskeyLoginOptions): Router {
         );
         if (!answer.ok) {
           const { error } = answer;
-          // A wrong code leaves the challenge alone (Treato ID allows a few tries, then burns it): a typo should not cost another passkey tap.
+          // A wrong code leaves the challenge alone (Lullaby allows a few tries, then burns it): a typo should not cost another passkey tap.
           if ((error.status === 400 || error.status === 401) && /invalid (totp|backup) code/i.test(error.message)) {
             return refusal(error, { fallback: 'That code is not right. Please try again.', code: 'wrong_code', status: 400 });
           }
-          // Treato ID trouble, not a verdict: keep the challenge.
+          // Lullaby trouble, not a verdict: keep the challenge.
           if (error.status === 408 || error.status >= 500) return failureResponse(error, { fallback: 'We could not check that code.' }, []);
-          // A rate limiter in front of Treato ID (a 429 with no word about the token) did not look at the challenge: keep it.
+          // A rate limiter in front of Lullaby (a 429 with no word about the token) did not look at the challenge: keep it.
           if (error.status === 429 && !BURNED_MFA.test(error.message)) {
             return refusal(error, { fallback: 'We could not check that code.' });
           }
-          // The token is gone or burned, or Treato ID refused for good: the challenge is over.
+          // The token is gone or burned, or Lullaby refused for good: the challenge is over.
           if (error.status === 401) return challengeGone([clearChallenge()]);
           return withCookies(refusal(error, { fallback: 'We could not check that code.', upstream: true }), [clearChallenge()]);
         }
@@ -713,7 +713,7 @@ export function createPasskeyLoginRoutes(options: PasskeyLoginOptions): Router {
       },
     },
     {
-      // A password change owed before sign-in (an account an administrator made, or a breached password). Treato ID ends
+      // A password change owed before sign-in (an account an administrator made, or a breached password). Lullaby ends
       // every session and issues no tokens, so the person signs in again afterwards.
       method: 'POST',
       path: 'password-change',

@@ -1,10 +1,10 @@
 //! E4: the sign-in that links without a proof when a directory created the account, and the
 //! pending link a proof later settles. DB-backed: each test returns at once without
-//! `TREATO_TEST_DATABASE_URL`.
+//! `LULLABY_TEST_DATABASE_URL`.
 
+use lullaby_common::{SsoIdentity, SsoProviderType, UserStatus};
+use lullaby_storage::{Initiated, LinkedVia};
 use serde_json::json;
-use treato_common::{SsoIdentity, SsoProviderType, UserStatus};
-use treato_storage::{Initiated, LinkedVia};
 use uuid::Uuid;
 
 use super::sso_approval_tests::{fx_with, Fx};
@@ -68,7 +68,7 @@ async fn created_account(fx: &Fx) -> Setup {
         .scim()
         .insert_user_in(
             &mut tx,
-            &treato_storage::scim::NewScimUser {
+            &lullaby_storage::scim::NewScimUser {
                 directory_id: directory.id,
                 user_id: Some(account.id),
                 user_name: &email,
@@ -253,7 +253,7 @@ async fn an_address_another_account_verified_in_the_meantime_is_a_conflict_and_l
         super::sso_flow::decide(&org, &resolution),
         Decision::LinkWithoutProof { .. }
     ));
-    let mut rival = treato_common::User::new(
+    let mut rival = lullaby_common::User::new(
         format!("rival-{}@example.invalid", Uuid::new_v4().simple()),
         String::new(),
     );

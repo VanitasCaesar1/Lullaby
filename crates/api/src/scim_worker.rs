@@ -21,9 +21,9 @@
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use treato_common::audit::AuditActor;
-use treato_common::webhook::retry_delay;
-use treato_storage::scim::{DirectoryState, QueueRow, SeatRule, SeatSync};
+use lullaby_common::audit::AuditActor;
+use lullaby_common::webhook::retry_delay;
+use lullaby_storage::scim::{DirectoryState, QueueRow, SeatRule, SeatSync};
 use uuid::Uuid;
 
 use crate::handlers::security_alert::{self, Alert, AlertKind, Scope};
@@ -247,7 +247,7 @@ async fn recompute(state: &AppState, row: &QueueRow) -> Result<(), String> {
         {
             Ok(_) => (resolved.user_id, resolved.link_state),
             // Another live person of the directory holds that account: a conflict, holding none.
-            Err(treato_storage::scim::UserWriteError::AccountTaken) => {
+            Err(lullaby_storage::scim::UserWriteError::AccountTaken) => {
                 scim.set_link_in(&mut tx, directory.id, person.id, None, "conflict")
                     .await
                     .map_err(|e| fail(&e))?;
@@ -261,7 +261,7 @@ async fn recompute(state: &AppState, row: &QueueRow) -> Result<(), String> {
         let _ = link_state;
     }
 
-    let mut pending: Vec<treato_storage::PendingHook> = Vec::new();
+    let mut pending: Vec<lullaby_storage::PendingHook> = Vec::new();
     if let Some(account) = account {
         // On this transaction, after the organization and seat rows are locked (see the helper).
         if !scim

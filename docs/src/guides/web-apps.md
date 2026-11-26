@@ -1,12 +1,12 @@
 # Web Application Integration
 
-Integrate Treato IDentication into your web application.
+Integrate Lullabyentication into your web application.
 
 ## Overview
 
 ```
 ┌─────────────┐     ┌─────────────┐     ┌─────────────┐
-│   Browser   │────>│  Your App   │────>│   Treato ID    │
+│   Browser   │────>│  Your App   │────>│   Lullaby    │
 │             │<────│  (Backend)  │<────│             │
 └─────────────┘     └─────────────┘     └─────────────┘
 ```
@@ -63,7 +63,7 @@ async function login() {
     code_challenge_method: 'S256'
   });
   
-  window.location.href = `https://auth.treatoapp.com/authorize?${params}`;
+  window.location.href = `https://auth.example.com/authorize?${params}`;
 }
 ```
 
@@ -83,7 +83,7 @@ async function handleCallback() {
   const codeVerifier = sessionStorage.getItem('code_verifier');
   
   // Exchange code for tokens
-  const response = await fetch('https://auth.treatoapp.com/token', {
+  const response = await fetch('https://auth.example.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -139,7 +139,7 @@ async function fetchWithAuth(url, options = {}) {
 async function refreshToken() {
   const refreshToken = localStorage.getItem('refresh_token');
   
-  const response = await fetch('https://auth.treatoapp.com/refresh', {
+  const response = await fetch('https://auth.example.com/refresh', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ refresh_token: refreshToken })
@@ -176,7 +176,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   async function fetchUser(token) {
-    const res = await fetch('https://auth.treatoapp.com/userinfo', {
+    const res = await fetch('https://auth.example.com/userinfo', {
       headers: { 'Authorization': `Bearer ${token}` }
     });
     if (res.ok) return res.json();
@@ -184,7 +184,7 @@ export function AuthProvider({ children }) {
   }
 
   function login() {
-    // Redirect to Treato ID
+    // Redirect to Lullaby
   }
 
   function logout() {
@@ -216,7 +216,7 @@ const app = express();
 let client;
 
 async function initOIDC() {
-  const issuer = await Issuer.discover('https://auth.treatoapp.com');
+  const issuer = await Issuer.discover('https://auth.example.com');
   client = new issuer.Client({
     client_id: 'your-client-id',
     client_secret: 'your-client-secret',

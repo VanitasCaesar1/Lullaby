@@ -1,6 +1,6 @@
 # Mobile App Integration
 
-Integrate Treato IDentication into iOS and Android apps.
+Integrate Lullabyentication into iOS and Android apps.
 
 ## Overview
 
@@ -39,7 +39,7 @@ class AuthManager: NSObject, ASWebAuthenticationPresentationContextProviding {
         let codeChallenge = generateCodeChallenge(codeVerifier!)
         
         // Build URL
-        var components = URLComponents(string: "https://auth.treatoapp.com/authorize")!
+        var components = URLComponents(string: "https://auth.example.com/authorize")!
         components.queryItems = [
             URLQueryItem(name: "response_type", value: "code"),
             URLQueryItem(name: "client_id", value: "your-app-ios"),
@@ -71,7 +71,7 @@ class AuthManager: NSObject, ASWebAuthenticationPresentationContextProviding {
     }
     
     func exchangeCode(_ code: String) {
-        var request = URLRequest(url: URL(string: "https://auth.treatoapp.com/token")!)
+        var request = URLRequest(url: URL(string: "https://auth.example.com/token")!)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         
@@ -130,7 +130,7 @@ class AuthManager(private val context: Context) {
         codeVerifier = generateCodeVerifier()
         val codeChallenge = generateCodeChallenge(codeVerifier!!)
         
-        val uri = Uri.parse("https://auth.treatoapp.com/authorize").buildUpon()
+        val uri = Uri.parse("https://auth.example.com/authorize").buildUpon()
             .appendQueryParameter("response_type", "code")
             .appendQueryParameter("client_id", "your-app-android")
             .appendQueryParameter("redirect_uri", "yourapp://callback")
@@ -162,7 +162,7 @@ class AuthManager(private val context: Context) {
             .build()
         
         val request = Request.Builder()
-            .url("https://auth.treatoapp.com/token")
+            .url("https://auth.example.com/token")
             .post(body)
             .build()
         
@@ -187,7 +187,7 @@ class AuthManager(private val context: Context) {
 import { authorize, refresh } from 'react-native-app-auth';
 
 const config = {
-  issuer: 'https://auth.treatoapp.com',
+  issuer: 'https://auth.example.com',
   clientId: 'your-app-mobile',
   redirectUrl: 'yourapp://callback',
   scopes: ['openid', 'profile', 'email'],
@@ -237,7 +237,7 @@ class AuthService {
       AuthorizationTokenRequest(
         'your-app-flutter',
         'yourapp://callback',
-        issuer: 'https://auth.treatoapp.com',
+        issuer: 'https://auth.example.com',
         scopes: ['openid', 'profile', 'email'],
       ),
     );
@@ -253,7 +253,7 @@ class AuthService {
       TokenRequest(
         'your-app-flutter',
         'yourapp://callback',
-        issuer: 'https://auth.treatoapp.com',
+        issuer: 'https://auth.example.com',
         refreshToken: refreshToken,
       ),
     );

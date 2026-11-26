@@ -13,10 +13,10 @@
 //! and as a CHECK constraint in the migration.
 
 use chrono::{DateTime, Utc};
+use lullaby_common::config::RetentionConfig;
+use lullaby_common::{Error, Result};
 use serde::Serialize;
 use sqlx::PgPool;
-use treato_common::config::RetentionConfig;
-use treato_common::{Error, Result};
 use uuid::Uuid;
 
 /// `retention_policies.data_class` values. The set is closed: `set` refuses any other class.

@@ -1,5 +1,5 @@
 //! Sign in with an upstream OpenID Connect provider (Microsoft first). The protocol runs in
-//! `treato_auth_core::UpstreamOidc` (the `openidconnect` crate); this module is the HTTP side.
+//! `lullaby_core::UpstreamOidc` (the `openidconnect` crate); this module is the HTTP side.
 //!
 //! Public routes:
 //! - `GET  /upstream/:provider/authorize?client_id=&redirect_uri=&state=[&mode=link]`
@@ -57,12 +57,12 @@ use axum::{
     Extension, Json,
 };
 use chrono::Utc;
+use lullaby_common::audit::{key as audit_key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_common::{AuditAction, LoginMethod, User, UserStatus};
+use lullaby_core::{PkceCodes, UpstreamConfig, UpstreamError, UpstreamIdentity, UpstreamOidc};
+use lullaby_storage::{is_valid_provider_id, is_valid_secret_ref, LinkProfile, UpstreamProvider};
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
-use treato_auth_core::{PkceCodes, UpstreamConfig, UpstreamError, UpstreamIdentity, UpstreamOidc};
-use treato_common::audit::{key as audit_key, AuditActor, AuditEvent, AuditTarget};
-use treato_common::{AuditAction, LoginMethod, User, UserStatus};
-use treato_storage::{is_valid_provider_id, is_valid_secret_ref, LinkProfile, UpstreamProvider};
 use uuid::Uuid;
 
 use super::adaptive_mfa::SignInContext;
@@ -870,7 +870,7 @@ pub async fn upstream_token(
     let step = passwordless_second_factor(
         &state,
         &outcome.user,
-        &SignInContext::from_headers(&headers, treato_common::amr::method::FEDERATED),
+        &SignInContext::from_headers(&headers, lullaby_common::amr::method::FEDERATED),
     )
     .await
     .map_err(|(status, body)| ApiError::new(status, "session_error", body.0.error))?;
@@ -1022,7 +1022,7 @@ fn validate_put(id: &str, body: serde_json::Value) -> Result<UpstreamProvider, A
         return Err(invalid("client_id must be 1 to 256 characters"));
     }
     let issuer = b.issuer.trim().trim_end_matches('/').to_string();
-    if !treato_auth_core::is_https_issuer(&issuer) || issuer.len() > 512 {
+    if !lullaby_core::is_https_issuer(&issuer) || issuer.len() > 512 {
         return Err(invalid(
             "issuer must be an https URL without query or fragment",
         ));
@@ -1034,7 +1034,7 @@ fn validate_put(id: &str, body: serde_json::Value) -> Result<UpstreamProvider, A
             ));
         }
     }
-    if b.trust_email && treato_auth_core::is_microsoft_multi_tenant(&issuer) {
+    if b.trust_email && lullaby_core::is_microsoft_multi_tenant(&issuer) {
         return Err(invalid(
             "trust_email is not allowed for a multi-tenant issuer: any tenant could assert any email",
         ));
@@ -1092,7 +1092,7 @@ async fn admin_audit(
 ) {
     let event =
         super::console_audit::admin_event(admin_id, headers, AuditAction::SignInExperienceUpdated)
-            .target(treato_common::audit::AuditTarget::new(
+            .target(lullaby_common::audit::AuditTarget::new(
                 "upstream_provider",
                 provider_id,
             ))
@@ -1192,7 +1192,7 @@ pub async fn delete_upstream_provider(
 #[cfg(test)]
 mod tests {
     //! Pure rules and request validation run everywhere. The flow test is DB-backed: it
-    //! returns at once when `TREATO_TEST_DATABASE_URL` is unset. It talks to a stub OpenID
+    //! returns at once when `LULLABY_TEST_DATABASE_URL` is unset. It talks to a stub OpenID
     //! provider on 127.0.0.1 (discovery document, JWKS, token endpoint) and signs ID tokens
     //! with the test state's RSA key, whose JWK the stub serves.
 
@@ -1206,9 +1206,9 @@ mod tests {
         http::{header, Method, Request, StatusCode},
         Router,
     };
+    use lullaby_common::{LoginAttempt, OAuthClient, SignInExperience, User, UserRole};
+    use lullaby_core::keys::sign_claims;
     use serde_json::{json, Value};
-    use treato_auth_core::keys::sign_claims;
-    use treato_common::{LoginAttempt, OAuthClient, SignInExperience, User, UserRole};
 
     use super::*;
     use crate::handlers::sign_in_experience::tests::{authed, user_with_token, ROW_LOCK};
@@ -1611,7 +1611,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn browser_and_native_flows_against_a_stub_provider() {
-        // DB-backed: skipped without TREATO_TEST_DATABASE_URL.
+        // DB-backed: skipped without LULLABY_TEST_DATABASE_URL.
         if test_database_url().is_none() {
             return;
         }
@@ -1695,7 +1695,7 @@ mod tests {
         user_id: Uuid,
     ) -> (
         Vec<LoginAttempt>,
-        Vec<treato_common::audit::StoredAuditEvent>,
+        Vec<lullaby_common::audit::StoredAuditEvent>,
     ) {
         let history = state
             .storage
@@ -1706,7 +1706,7 @@ mod tests {
         let events = state
             .storage
             .audit()
-            .list_events(&treato_storage::audit::AuditEventFilter {
+            .list_events(&lullaby_storage::audit::AuditEventFilter {
                 key_prefix: Some(audit_key::INTERACTION_SIGN_IN_SUBMIT.to_string()),
                 actor_id: Some(user_id.to_string()),
                 limit: 50,
@@ -1721,7 +1721,7 @@ mod tests {
     fn assert_sign_ins(
         records: &(
             Vec<LoginAttempt>,
-            Vec<treato_common::audit::StoredAuditEvent>,
+            Vec<lullaby_common::audit::StoredAuditEvent>,
         ),
         n: usize,
     ) {
@@ -2438,7 +2438,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn flow_state_and_first_link_are_taken_once_under_concurrency() {
-        // DB-backed: skipped without TREATO_TEST_DATABASE_URL.
+        // DB-backed: skipped without LULLABY_TEST_DATABASE_URL.
         if test_database_url().is_none() {
             return;
         }
@@ -2531,7 +2531,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn admin_api_validates_stores_and_hides_the_secret() {
-        // DB-backed: skipped without TREATO_TEST_DATABASE_URL.
+        // DB-backed: skipped without LULLABY_TEST_DATABASE_URL.
         if test_database_url().is_none() {
             return;
         }
@@ -2603,7 +2603,7 @@ mod tests {
         let saved = state
             .storage
             .audit()
-            .list_events(&treato_storage::audit::AuditEventFilter {
+            .list_events(&lullaby_storage::audit::AuditEventFilter {
                 actor_id: Some(admin.id.to_string()),
                 target_id: Some(id.clone()),
                 limit: 10,

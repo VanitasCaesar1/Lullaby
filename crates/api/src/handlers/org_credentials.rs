@@ -4,7 +4,7 @@
 //! directly in the organization with `org:credentials:write` (not inherited from a parent), or a
 //! platform administrator, who may list, revoke and disable but never create.
 //!
-//! API keys (`tsk_<live|dev>_<id>.<secret>`):
+//! API keys (`lsk_<live|dev>_<id>.<secret>`):
 //! - `GET    /organizations/:org_id/api-keys`: every key, newest first, with a short display
 //!   (marker, the first 6 characters of the id, the last 4 of the secret) and a status.
 //! - `POST   /organizations/:org_id/api-keys` `{name, scopes, expires_in_days?}`: `201 {key,
@@ -14,7 +14,7 @@
 //!   already; `404` for another organization's.
 //! - `GET    /organizations/:org_id/developer/scopes`: the registry's non-retired scopes.
 //!
-//! Machine apps (`m2m_<hex>`, credentials `tsm_<live|dev>_<id>.<secret>`):
+//! Machine apps (`m2m_<hex>`, credentials `lsm_<live|dev>_<id>.<secret>`):
 //! - `GET /organizations/:org_id/machine-apps`: apps with their credentials (hints only).
 //! - `POST /organizations/:org_id/machine-apps` `{name, scopes}`: step-up. `201 {machine_app}`.
 //! - `PATCH /organizations/:org_id/machine-apps/:client_id` `{name?, scopes?, disabled?}`:
@@ -35,16 +35,16 @@ use axum::{
     Extension, Json,
 };
 use chrono::{DateTime, Duration, Utc};
-use serde::{Deserialize, Serialize};
-use serde_json::json;
-use treato_auth_core::api_key::{self, NewSecret, SecretKind};
-use treato_auth_core::Claims;
-use treato_common::audit::{key as audit_key, AuditActor, AuditEvent, AuditTarget};
-use treato_storage::machine_apps::{
+use lullaby_common::audit::{key as audit_key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_core::api_key::{self, NewSecret, SecretKind};
+use lullaby_core::Claims;
+use lullaby_storage::machine_apps::{
     AddCredentialError, CreateAppError, MachineApp, MachineCredential, NewMachineApp,
     NewMachineCredential, UpdateAppError,
 };
-use treato_storage::org_api_keys::{CreateKeyError, NewOrgApiKey, OrgApiKey, RevokeOutcome};
+use lullaby_storage::org_api_keys::{CreateKeyError, NewOrgApiKey, OrgApiKey, RevokeOutcome};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
 use uuid::Uuid;
 
 use super::console_audit;
@@ -142,7 +142,7 @@ fn valid_scopes(raw: &[String]) -> Result<Vec<String>, ApiError> {
         || scopes.len() > MAX_SCOPES
         || !scopes
             .iter()
-            .all(|s| treato_storage::developer_scopes::is_valid_name(s))
+            .all(|s| lullaby_storage::developer_scopes::is_valid_name(s))
     {
         return Err(coded(
             StatusCode::BAD_REQUEST,
@@ -442,7 +442,7 @@ pub async fn create_api_key(
     // under its lock.)
     check_registry(&state, &scopes).await?;
     if state.storage.org_api_keys().live_count(org_id).await?
-        >= treato_storage::org_api_keys::MAX_LIVE_KEYS_PER_ORG
+        >= lullaby_storage::org_api_keys::MAX_LIVE_KEYS_PER_ORG
     {
         return Err(key_limit());
     }
@@ -605,7 +605,7 @@ pub async fn create_machine_app(
     let scopes = valid_scopes(&request.scopes)?;
     check_registry(&state, &scopes).await?;
     if state.storage.machine_apps().enabled_count(org_id).await?
-        >= treato_storage::machine_apps::MAX_APPS_PER_ORG
+        >= lullaby_storage::machine_apps::MAX_APPS_PER_ORG
     {
         return Err(app_limit());
     }
@@ -707,7 +707,7 @@ pub async fn patch_machine_app(
             check_registry(&state, scopes).await?;
         }
         if enables
-            && store.enabled_count(org_id).await? >= treato_storage::machine_apps::MAX_APPS_PER_ORG
+            && store.enabled_count(org_id).await? >= lullaby_storage::machine_apps::MAX_APPS_PER_ORG
         {
             return Err(app_limit());
         }
@@ -866,7 +866,7 @@ pub async fn create_machine_credential(
         ));
     }
     if store.live_credential_count(&client_id).await?
-        >= treato_storage::machine_apps::MAX_LIVE_CREDENTIALS_PER_APP
+        >= lullaby_storage::machine_apps::MAX_LIVE_CREDENTIALS_PER_APP
     {
         return Err(credential_limit());
     }

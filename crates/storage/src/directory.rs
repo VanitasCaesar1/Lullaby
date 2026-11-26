@@ -6,8 +6,8 @@
 //! hold that state, so the `authz_outbox` triggers stay quiet and `users.authz_version` does
 //! not move.
 
+use lullaby_common::{Error, MemberRole, Result};
 use sqlx::PgPool;
-use treato_common::{Error, MemberRole, Result};
 use uuid::Uuid;
 
 use crate::organizations::{sync_legacy_member_columns, MANUAL_ROLE_CONFLICT, ORG_TEMPLATE_SQL};

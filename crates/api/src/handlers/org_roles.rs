@@ -28,7 +28,7 @@
 //!    first and spent by the store in the transaction of the write, after its last check, so a
 //!    refused write leaves it unspent.
 //! 4. The vocabulary, slug, limits and version are the store's
-//!    ([`treato_storage::org_custom_roles`]).
+//!    ([`lullaby_storage::org_custom_roles`]).
 //!
 //! Audit: `Organization.Role.Created`, `.Updated` and `.Deleted` carry the slug, the scope names
 //! gained and lost and the holder count, never a person; when an administrative scope is
@@ -40,10 +40,10 @@ use axum::{
     http::{header, HeaderMap, StatusCode},
     Extension, Json,
 };
+use lullaby_common::audit::{key as audit_key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_storage::org_custom_roles::{CustomRole, NewCustomRole, UpdateCustomRole};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use treato_common::audit::{key as audit_key, AuditActor, AuditEvent, AuditTarget};
-use treato_storage::org_custom_roles::{CustomRole, NewCustomRole, UpdateCustomRole};
 use uuid::Uuid;
 
 use super::console_audit;
@@ -155,7 +155,7 @@ async fn check_vocabulary(
     let vocabulary = state.storage.custom_roles().vocabulary(org_id).await?;
     match scopes.iter().find(|s| !vocabulary.contains(s)) {
         Some(name) => {
-            Err(treato_storage::org_custom_roles::RoleError::InvalidScope(name.clone()).into())
+            Err(lullaby_storage::org_custom_roles::RoleError::InvalidScope(name.clone()).into())
         }
         None => Ok(()),
     }
@@ -171,7 +171,7 @@ async fn settings_access(state: &AppState, caller: Uuid, org_id: Uuid) -> Result
 async fn active_org(
     state: &AppState,
     org_id: Uuid,
-) -> Result<treato_common::Organization, ApiError> {
+) -> Result<lullaby_common::Organization, ApiError> {
     load_active_org(state, org_id)
         .await
         .map_err(ApiError::into_coded)
@@ -204,7 +204,7 @@ fn if_match(headers: &HeaderMap) -> Result<i64, ApiError> {
 async fn administrative_proof(
     state: &AppState,
     caller: Uuid,
-    org: &treato_common::Organization,
+    org: &lullaby_common::Organization,
     step_up: &StepUp,
 ) -> Result<TransactionProof, ApiError> {
     check_role_authority(state, caller, org, step_up)
@@ -241,7 +241,7 @@ fn role_event(
 async fn alert_owners(
     state: &AppState,
     headers: &HeaderMap,
-    org: &treato_common::Organization,
+    org: &lullaby_common::Organization,
     caller: Uuid,
     slug: &str,
     change: &'static str,
@@ -274,7 +274,7 @@ pub async fn create_role(
     let req = body(req)?;
     let description = req.description.as_deref().filter(|d| !d.trim().is_empty());
     // Shape first, so a typo never spends a step-up proof.
-    treato_storage::org_custom_roles::validate_fields(
+    lullaby_storage::org_custom_roles::validate_fields(
         req.slug.trim(),
         req.display_name.trim(),
         description,
@@ -340,7 +340,7 @@ pub async fn update_role(
     let org = active_org(&state, org_id).await?;
     let store = state.storage.custom_roles();
     let current = store.get(org_id, role_id).await?.ok_or(ApiError::from(
-        treato_storage::org_custom_roles::RoleError::NotFound,
+        lullaby_storage::org_custom_roles::RoleError::NotFound,
     ))?;
     // The version first: everything below decides from `current`, and the store writes only if
     // the role is still at the version the caller named, so `current` is the role being
@@ -348,7 +348,7 @@ pub async fn update_role(
     // owner is making the role administrative) is refused before anything else is asked.
     if current.version != version {
         return Err(
-            treato_storage::org_custom_roles::RoleError::VersionMismatch {
+            lullaby_storage::org_custom_roles::RoleError::VersionMismatch {
                 current: current.version,
             }
             .into(),
@@ -421,7 +421,7 @@ pub async fn delete_role(
     let org = active_org(&state, org_id).await?;
     let store = state.storage.custom_roles();
     let current = store.get(org_id, role_id).await?.ok_or(ApiError::from(
-        treato_storage::org_custom_roles::RoleError::NotFound,
+        lullaby_storage::org_custom_roles::RoleError::NotFound,
     ))?;
     // Taking a role away is a change to it as much as giving it out.
     ensure_holds(&access, &current.scopes)?;

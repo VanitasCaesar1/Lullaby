@@ -2,8 +2,8 @@
 //! docs/compliance/data-map.md section 3): merge snapshots, magic-link tokens, rights-request
 //! free text and consent evidence, and their counts in the proof.
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` points at a database
-//! whose name starts with `treato_test_`. Every test creates its own users with unique
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
+//! whose name starts with `lullaby_test_`. Every test creates its own users with unique
 //! `@example.invalid` emails and removes everything it made.
 
 mod support;
@@ -11,15 +11,15 @@ mod support;
 use std::sync::Arc;
 
 use chrono::{DateTime, Duration, Utc};
+use lullaby_common::config::DatabaseConfig;
+use lullaby_common::{AccountMerge, SecretBox, User};
+use lullaby_storage::erasure::{
+    ErasureReason, ExecuteOutcome, RequestOutcome, ERASED_TABLES, ERASURE_EXTRA_TABLES,
+};
+use lullaby_storage::Storage;
 use serde_json::{json, Value};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
-use treato_common::config::DatabaseConfig;
-use treato_common::{AccountMerge, SecretBox, User};
-use treato_storage::erasure::{
-    ErasureReason, ExecuteOutcome, RequestOutcome, ERASED_TABLES, ERASURE_EXTRA_TABLES,
-};
-use treato_storage::Storage;
 use uuid::Uuid;
 
 const T1: &str = "t1:dGVzdC1vbmx5LW1hc3Rlci1rZXktMDEyMzQ1Njc4OTA=";

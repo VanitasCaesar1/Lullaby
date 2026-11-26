@@ -1,13 +1,13 @@
 ---
 name: auth-ui
 description: >
-  Treato ID web UI. HeroUI v3, royal accent, login is trust, dashboard is a tool.
-  Use before any UI, layout, styling, or screen work in treato-auth/web.
+  Lullaby web UI. HeroUI v3, royal accent, login is trust, dashboard is a tool.
+  Use before any UI, layout, styling, or screen work in lullaby/web.
 ---
 
 # Auth UI
 
-Treato ID. Two registers on one site. Load global `high-grade-ui` first, then this file. Motion: skip decorative on login; state change under 250ms.
+Lullaby. Two registers on one site. Load global `high-grade-ui` first, then this file. Motion: skip decorative on login; state change under 250ms.
 
 ## Kit
 

@@ -62,14 +62,14 @@ fn the_developer_guide_covers_the_wave4_surface() {
     assert!(guide.contains("](designs/tokens-developers-wave4.md)"));
     // The facts a caller needs from each section.
     for needle in [
-        "tsk_",
-        "tsm_",
+        "lsk_",
+        "lsm_",
         "/developer/v1/events",
         "/internal/events",
         "cursor_expired",
         "/openapi.json",
-        "@treato-private-limited/auth-client",
-        "X-Treato-Client",
+        "@lullaby/auth-client",
+        "X-Lullaby-Client",
         "token_stale",
         "UPDATE_OPENAPI=1",
     ] {

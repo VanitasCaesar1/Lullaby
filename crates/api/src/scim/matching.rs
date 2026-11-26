@@ -1,4 +1,4 @@
-//! Which Treato account a directory user may belong to (design §E.5). The rules, in order:
+//! Which Lullaby account a directory user may belong to (design §E.5). The rules, in order:
 //!
 //! 1. No work address, or one outside the organization's **approved** domains: `unlinked`. It gets
 //!    no seat and no account, for good (until the address changes).
@@ -16,8 +16,8 @@
 //! A phone number never matches, and SCIM never edits the credentials of an account it did not
 //! create.
 
-use treato_auth_core::domain_verification::normalize_domain;
-use treato_storage::scim::DirectoryState;
+use lullaby_core::domain_verification::normalize_domain;
+use lullaby_storage::scim::DirectoryState;
 use uuid::Uuid;
 
 use crate::scim::errors::ScimError;

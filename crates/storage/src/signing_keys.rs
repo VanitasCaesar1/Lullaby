@@ -1,7 +1,7 @@
 //! Signing keys in the database (Wave 4 item 1, commit K1; migration 078).
 //!
 //! The store holds and returns the sealed private half as the string it was given: it never
-//! opens it. `crates/storage` cannot depend on `treato-auth-core`, where the key is parsed, and
+//! opens it. `crates/storage` cannot depend on `lullaby-core`, where the key is parsed, and
 //! sealing and unsealing (with the trust rules: sealed, authenticated under the row's own `kid`,
 //! derived `kid` equal to the row's) live there (`keys::RsaKeyPair::open_sealed`).
 //!
@@ -17,9 +17,9 @@
 //! Each does nothing, and bumps and notifies nothing, when it changes no row.
 
 use chrono::{DateTime, Utc};
+use lullaby_common::{Error, Result, SecretBox};
 use sqlx::{PgPool, Postgres, Transaction};
 use std::time::Duration;
-use treato_common::{Error, Result, SecretBox};
 
 /// The channel every change notifies on.
 pub const NOTIFY_CHANNEL: &str = "signing_keys_changed";

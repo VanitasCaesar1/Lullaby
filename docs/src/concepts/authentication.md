@@ -1,12 +1,12 @@
 # Authentication Flow
 
-Treato ID uses JWT (JSON Web Tokens) for stateless authentication with refresh token rotation for security.
+Lullaby uses JWT (JSON Web Tokens) for stateless authentication with refresh token rotation for security.
 
 ## How It Works
 
 ```
 ┌─────────┐                              ┌─────────┐
-│  Client │                              │  Treato ID │
+│  Client │                              │  Lullaby │
 └────┬────┘                              └────┬────┘
      │                                        │
      │  1. POST /login (email, password)      │

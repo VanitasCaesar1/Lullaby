@@ -2,10 +2,10 @@
 //! to the addresses of an **enforced** approved domain only, and only through the first branch of
 //! the sign-in policy; password-off still applies to every governed domain.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use chrono::Utc;
-use treato_common::OrganizationSettings;
+use lullaby_common::OrganizationSettings;
 use uuid::Uuid;
 
 use super::org_sign_in::{require_org_sign_in, SignInError, SignInMethod, SSO_REQUIRED};
@@ -48,7 +48,7 @@ async fn set_enforced(id: Uuid, enforced: bool) {
 }
 
 /// `Some(error)` when the policy refuses the sign-in, `None` when it lets it through.
-async fn refusal(fx: &Fx, user: &treato_common::User, method: SignInMethod) -> Option<String> {
+async fn refusal(fx: &Fx, user: &lullaby_common::User, method: SignInMethod) -> Option<String> {
     match require_org_sign_in(&fx.state, user, method).await {
         Ok(()) => None,
         Err(SignInError::OrgPolicy(r)) => Some(r.error.to_string()),

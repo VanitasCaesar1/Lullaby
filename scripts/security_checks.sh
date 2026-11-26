@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Security static analysis checks for treato-auth CI pipeline.
+# Security static analysis checks for lullaby CI pipeline.
 # Exit code 0 = all checks pass, non-zero = violations found.
 #
 # Usage: ./scripts/security_checks.sh
@@ -38,7 +38,7 @@ check() {
 }
 
 echo "============================================"
-echo "  Treato Auth — Security Static Analysis"
+echo "  Lullaby — Security Static Analysis"
 echo "============================================"
 echo ""
 

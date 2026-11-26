@@ -43,16 +43,16 @@ use axum::{
     http::{HeaderMap, StatusCode},
     Extension, Json,
 };
-use serde::{Deserialize, Serialize};
-use serde_json::json;
-use treato_auth_core::webhook::{generate_secret, validate_webhook_url_in};
-use treato_auth_core::Claims;
-use treato_common::audit::{key as audit_key, AuditActor, AuditEvent, AuditTarget};
-use treato_common::webhook::HookEvent;
-use treato_common::Organization;
-use treato_storage::webhooks::{
+use lullaby_common::audit::{key as audit_key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_common::webhook::HookEvent;
+use lullaby_common::Organization;
+use lullaby_core::webhook::{generate_secret, validate_webhook_url_in};
+use lullaby_core::Claims;
+use lullaby_storage::webhooks::{
     CreateOrgHook, NewOrgWebhook, ReplayOrgDelivery, UpdateOrgHook, WebhookUpdate, MAX_ORG_HOOKS,
 };
+use serde::{Deserialize, Serialize};
+use serde_json::json;
 use uuid::Uuid;
 
 use super::console_audit;
@@ -264,10 +264,10 @@ async fn spend_proof(
 ///
 /// `suspended_by` is `system` (the worker) or `platform`: the organization is not told which
 /// administrator suspended its hook.
-fn view(mut hook: treato_storage::webhooks::Webhook, access: CredentialAccess) -> WebhookView {
+fn view(mut hook: lullaby_storage::webhooks::Webhook, access: CredentialAccess) -> WebhookView {
     if access == CredentialAccess::Seat {
         if let Some(by) = hook.suspended_by.as_mut() {
-            if by != treato_storage::webhooks::SUSPENDED_BY_SYSTEM {
+            if by != lullaby_storage::webhooks::SUSPENDED_BY_SYSTEM {
                 *by = "platform".to_string();
             }
         }
@@ -610,7 +610,7 @@ pub async fn rotate_webhook_secret(
     Ok(Json(RotatedSecretResponse { id, secret }))
 }
 
-fn not_usable(hook: &treato_storage::webhooks::Webhook) -> Option<ApiError> {
+fn not_usable(hook: &lullaby_storage::webhooks::Webhook) -> Option<ApiError> {
     if hook.suspended_at.is_some() {
         Some(coded(
             StatusCode::CONFLICT,

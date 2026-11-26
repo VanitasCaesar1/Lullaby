@@ -4,7 +4,7 @@
 //   npm run design:sync          read the website and rewrite src/styles/website-tokens.css
 //   npm run design:sync:check    read the website and exit 1 if that file is stale
 //
-// Adapted from treato-clinic scripts/sync-website-tokens.mjs. The website is found via TREATO_WEBSITE_DIR, else
+// Adapted from treato-clinic scripts/sync-website-tokens.mjs. The website is found via LULLABY_WEBSITE_DIR, else
 // <parent of this repo>/treato-website. Only committed files are read (git show HEAD:app/tokens.css and
 // HEAD:app/globals.css); other sessions keep uncommitted work in that repo. The Docker build never runs this:
 // the generated CSS is committed, so the image needs no sibling repository.
@@ -24,14 +24,14 @@ function git(dir, ...args) {
 }
 
 function findWebsite() {
-  if (process.env.TREATO_WEBSITE_DIR) return path.resolve(process.env.TREATO_WEBSITE_DIR)
+  if (process.env.LULLABY_WEBSITE_DIR) return path.resolve(process.env.LULLABY_WEBSITE_DIR)
   const common = path.resolve(webRoot, git(webRoot, 'rev-parse', '--git-common-dir').trim())
   return path.resolve(path.dirname(common), '..', 'treato-website')
 }
 
 const websiteDir = findWebsite()
 if (!existsSync(websiteDir)) {
-  console.error(`treato-website not found at ${websiteDir}. Set TREATO_WEBSITE_DIR.`)
+  console.error(`treato-website not found at ${websiteDir}. Set LULLABY_WEBSITE_DIR.`)
   process.exit(2)
 }
 

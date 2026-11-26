@@ -1,15 +1,15 @@
 //! The operator signals (Wave 6, row 6.15): S5, the platform-wide rise of failed credential checks
 //! and of sends per five minutes, and S7, the SMS budget per hour with its hard ceiling.
 //!
-//! They need a real Redis (a throwaway local `redis-server`, or `TREATO_TEST_REDIS_URL`) and the
-//! audit table of a `treato_test_*` database: each returns at once without them, and fails under
-//! `TREATO_REQUIRE_REDIS=1` / `TREATO_REQUIRE_DB=1`. The counters are seeded straight into the
+//! They need a real Redis (a throwaway local `redis-server`, or `LULLABY_TEST_REDIS_URL`) and the
+//! audit table of a `lullaby_test_*` database: each returns at once without them, and fails under
+//! `LULLABY_REQUIRE_REDIS=1` / `LULLABY_REQUIRE_DB=1`. The counters are seeded straight into the
 //! test Redis; nothing here sends an SMS.
 
 use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
+use lullaby_common::audit::StoredAuditEvent;
+use lullaby_storage::audit::AuditEventFilter;
 use serde_json::json;
-use treato_common::audit::StoredAuditEvent;
-use treato_storage::audit::AuditEventFilter;
 
 use super::security_alert_tests::{mail_config, mail_stub};
 use crate::client_ip::{CLIENT_IP_HEADER, CLIENT_IP_SOURCE_HEADER};

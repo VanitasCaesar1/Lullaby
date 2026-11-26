@@ -12,12 +12,12 @@ use chrono::{Duration, Utc};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use treato_auth_core::domain_verification::normalize_domain;
-use treato_common::{
+use lullaby_common::{
     Credential, MemberStatus, Organization, OrganizationMember, Session, SessionAssurance,
     SessionLifetime, SsoConfig, SsoIdentity, User, UserStatus,
 };
-use treato_storage::{
+use lullaby_core::domain_verification::normalize_domain;
+use lullaby_storage::{
     AccountMatch, Initiated, LinkedVia, SsoHandoff, SsoLink, SsoLinkPending, PENDING_TTL_SECS,
 };
 
@@ -271,7 +271,7 @@ pub(super) enum Outcome {
 }
 
 /// The two secrets of a pending link (§A.11): the first goes in the confirm page's URL fragment,
-/// the second in the `treato_sso_handoff` cookie. Only their hashes are stored.
+/// the second in the `lullaby_sso_handoff` cookie. Only their hashes are stored.
 pub(super) struct PendingLink {
     pub secret: String,
     pub browser_token: String,
@@ -342,7 +342,7 @@ pub(super) async fn dry_run(
     org: &Organization,
     config: &SsoConfig,
     attempt: &Attempt,
-) -> treato_common::Result<Verdict> {
+) -> lullaby_common::Result<Verdict> {
     let mut under_test = org.clone();
     under_test.sso_config = Some(config.clone());
     let resolution = resolve(state, &under_test, attempt).await?;
@@ -373,7 +373,7 @@ async fn create_pending(
     r: &Resolution,
     attempt: &Attempt,
     user_id: Uuid,
-) -> treato_common::Result<PendingLink> {
+) -> lullaby_common::Result<PendingLink> {
     let (secret, browser_token) = (generate_token(), generate_token());
     let now = Utc::now();
     state
@@ -416,7 +416,7 @@ pub(super) async fn resolve(
     state: &AppState,
     org: &Organization,
     attempt: &Attempt,
-) -> treato_common::Result<Resolution> {
+) -> lullaby_common::Result<Resolution> {
     let (identity, key) = (attempt.identity.clone(), attempt.key.clone());
     let orgs = state.storage.organizations();
     let users = state.storage.users();
@@ -494,7 +494,7 @@ async fn directory_facts(
     org: &Organization,
     email: &str,
     linked_user: Option<Uuid>,
-) -> treato_common::Result<Option<DirectoryFacts>> {
+) -> lullaby_common::Result<Option<DirectoryFacts>> {
     if !state.config.security.scim_enabled {
         return Ok(None);
     }
@@ -535,7 +535,7 @@ async fn directory_facts(
         None => (false, false),
     };
     Ok(Some(DirectoryFacts {
-        authoritative: directory.state() == treato_storage::scim::DirectoryState::Authoritative,
+        authoritative: directory.state() == lullaby_storage::scim::DirectoryState::Authoritative,
         person,
         exempt,
         seat_suspended_by_directory,
@@ -549,7 +549,7 @@ pub(super) async fn directory_facts_after_proof(
     org: &Organization,
     email: &str,
     user_id: Uuid,
-) -> treato_common::Result<Option<DirectoryFacts>> {
+) -> lullaby_common::Result<Option<DirectoryFacts>> {
     let Some(mut facts) = directory_facts(state, org, email, None).await? else {
         return Ok(None);
     };
@@ -746,13 +746,13 @@ pub(super) async fn commit(
                 .set_contact_verified_in(
                     &mut tx,
                     user_id,
-                    treato_storage::user_admin::Contact::Email,
+                    lullaby_storage::user_admin::Contact::Email,
                     true,
                 )
                 .await
             {
                 Ok(_) => {}
-                Err(treato_common::Error::UserAlreadyExists) => {
+                Err(lullaby_common::Error::UserAlreadyExists) => {
                     drop(tx);
                     if let Err(e) = storage
                         .scim()
@@ -858,7 +858,7 @@ pub(super) async fn commit(
         record_idp_session_in(&mut tx, state, org.id, user.id, hash).await?;
     }
     tx.commit().await.map_err(|e| {
-        treato_common::Error::Storage(format!("Failed to commit the SSO sign-in: {e}"))
+        lullaby_common::Error::Storage(format!("Failed to commit the SSO sign-in: {e}"))
     })?;
     Ok(SignedIn {
         user,
@@ -872,16 +872,16 @@ pub(super) async fn commit(
 /// sign-in can have (the native 90 days: the app sessions made from the handoff, `session.rs`),
 /// and a day more. Written from the lifetime constants, so a change to them flows through.
 fn idp_session_lifetime() -> Duration {
-    treato_common::SessionLifetime::web()
+    lullaby_common::SessionLifetime::web()
         .absolute
-        .max(treato_common::SessionLifetime::native().absolute)
+        .max(lullaby_common::SessionLifetime::native().absolute)
         + Duration::days(1)
 }
 
 /// Record, on the sign-in's transaction, that `user_id` signed in to `org_id` as the IdP identity
 /// `name_id_hash` (single logout, phase C). A repeated sign-in keeps one row and the later expiry.
 pub(super) async fn record_idp_session_in(
-    conn: &mut treato_storage::PgConnection,
+    conn: &mut lullaby_storage::PgConnection,
     state: &AppState,
     org_id: Uuid,
     user_id: Uuid,
@@ -904,7 +904,7 @@ pub(super) async fn record_idp_session_in(
 /// The seat a sign-in of an existing account works with: record the sign-in on the seat it
 /// has, or create one with the default role (`create_seat`).
 pub(super) async fn write_seat_in(
-    conn: &mut treato_storage::PgConnection,
+    conn: &mut lullaby_storage::PgConnection,
     state: &AppState,
     org: &Organization,
     user: &User,
@@ -932,7 +932,7 @@ pub(super) async fn write_seat_in(
 /// the browser gets to it through the handoff (§A.1). Both secrets are made here and only their
 /// hashes are stored, on the caller's transaction. Returns `(handoff secret, browser token)`.
 pub(super) async fn start_session_in(
-    conn: &mut treato_storage::PgConnection,
+    conn: &mut lullaby_storage::PgConnection,
     state: &AppState,
     org: &Organization,
     user: &User,
@@ -1007,8 +1007,8 @@ fn new_email_credential(user: &User) -> Credential {
 /// sign-in itself is recorded by `sso::record_sso_sign_in`.
 fn new_session(state: &AppState, org: &Organization, user: &User, idp_mfa: bool) -> Session {
     let now = Utc::now();
-    let refresh_token = treato_auth_core::JwtService::create_refresh_token(&state.jwt_service);
-    let hash = treato_auth_core::JwtService::hash_refresh_token(&refresh_token);
+    let refresh_token = lullaby_core::JwtService::create_refresh_token(&state.jwt_service);
+    let hash = lullaby_core::JwtService::hash_refresh_token(&refresh_token);
     let methods = sso_methods(idp_mfa);
     let mut session = Session::new(user.id, hash, now + SessionLifetime::web().idle)
         .with_family(Uuid::new_v4())
@@ -1022,7 +1022,7 @@ mod tests {
     //! `decide` is pure: no database, no state.
 
     use super::*;
-    use treato_common::{MemberRole, SsoProviderType};
+    use lullaby_common::{MemberRole, SsoProviderType};
 
     const DOMAIN: &str = "acme.example";
 
@@ -1497,7 +1497,7 @@ mod tests {
     fn an_attesting_connection_satisfies_the_requirement_with_no_idp_signal() {
         let mut org = org(true);
         org.is_mfa_required = true;
-        let mut config = treato_common::OidcConfig {
+        let mut config = lullaby_common::OidcConfig {
             issuer: "https://idp.example".into(),
             client_id: "c".into(),
             client_secret: "s".into(),
@@ -1506,7 +1506,7 @@ mod tests {
             userinfo_endpoint: None,
             jwks_uri: None,
             scopes: vec!["openid".into()],
-            claim_mapping: treato_common::OidcClaimMapping::default(),
+            claim_mapping: lullaby_common::OidcClaimMapping::default(),
             idp_enforces_mfa: false,
         };
         org.sso_config = Some(SsoConfig::Oidc(config.clone()));

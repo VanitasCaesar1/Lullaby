@@ -7,13 +7,13 @@ afterEach(() => vi.unstubAllEnvs());
 const withCookie = (cookie: string) => new Request('http://app.test/callback', { headers: { cookie } });
 
 describe('the OAuth binding cookie in production (Secure)', () => {
-  const binding = () => createOauthBinding({ name: 'treato_app_oauth', secure: true });
+  const binding = () => createOauthBinding({ name: 'lullaby_app_oauth', secure: true });
 
   test('is __Host- prefixed: Path=/, Secure, HttpOnly, SameSite=Lax, no Domain', () => {
     const b = binding();
-    expect(b.cookieName).toBe('__Host-treato_app_oauth');
+    expect(b.cookieName).toBe('__Host-lullaby_app_oauth');
     for (const header of [b.header('b-1'), b.clear()]) {
-      expect(header).toMatch(/^__Host-treato_app_oauth=/);
+      expect(header).toMatch(/^__Host-lullaby_app_oauth=/);
       expect(header).toMatch(/; Secure/);
       expect(header).toMatch(/; HttpOnly/);
       expect(header).toMatch(/; SameSite=Lax/);
@@ -26,16 +26,16 @@ describe('the OAuth binding cookie in production (Secure)', () => {
 
   test('does not read the plain-named cookie a sibling subdomain could have tossed', () => {
     const b = binding();
-    expect(b.read(withCookie('treato_app_oauth=tossed'))).toBeUndefined();
-    expect(b.read(withCookie('treato_app_oauth=tossed; __Host-treato_app_oauth=mine'))).toBe('mine');
+    expect(b.read(withCookie('lullaby_app_oauth=tossed'))).toBeUndefined();
+    expect(b.read(withCookie('lullaby_app_oauth=tossed; __Host-lullaby_app_oauth=mine'))).toBe('mine');
   });
 });
 
 describe('the OAuth binding cookie in dev (not Secure)', () => {
   test('keeps the plain name, no Secure, a path of the sign-in routes', () => {
-    const b = createOauthBinding({ name: 'treato_app_oauth', secure: false, devPath: '/api/auth' });
-    expect(b.cookieName).toBe('treato_app_oauth');
-    expect(b.header('b-1')).toMatch(/^treato_app_oauth=b-1;/);
+    const b = createOauthBinding({ name: 'lullaby_app_oauth', secure: false, devPath: '/api/auth' });
+    expect(b.cookieName).toBe('lullaby_app_oauth');
+    expect(b.header('b-1')).toMatch(/^lullaby_app_oauth=b-1;/);
     expect(b.header('b-1')).not.toMatch(/Secure/);
     expect(b.header('b-1')).toContain('Path=/api/auth');
   });
@@ -49,16 +49,16 @@ describe('the OAuth binding cookie in dev (not Secure)', () => {
 });
 
 describe('reading and comparing', () => {
-  const b = createOauthBinding({ name: 'treato_app_oauth', secure: false });
+  const b = createOauthBinding({ name: 'lullaby_app_oauth', secure: false });
 
   test('reads one cookie among others', () => {
-    expect(b.read(withCookie('a=1; treato_app_oauth=b-1; c=2'))).toBe('b-1');
+    expect(b.read(withCookie('a=1; lullaby_app_oauth=b-1; c=2'))).toBe('b-1');
   });
 
   test('refuses a name that appears more than once (cookie tossing), whichever order', () => {
-    expect(b.read(withCookie('treato_app_oauth=attacker; treato_app_oauth=mine'))).toBeUndefined();
-    expect(b.read(withCookie('treato_app_oauth=mine; a=1; treato_app_oauth=attacker'))).toBeUndefined();
-    expect(b.read(withCookie('treato_app_oauth=same; treato_app_oauth=same'))).toBeUndefined();
+    expect(b.read(withCookie('lullaby_app_oauth=attacker; lullaby_app_oauth=mine'))).toBeUndefined();
+    expect(b.read(withCookie('lullaby_app_oauth=mine; a=1; lullaby_app_oauth=attacker'))).toBeUndefined();
+    expect(b.read(withCookie('lullaby_app_oauth=same; lullaby_app_oauth=same'))).toBeUndefined();
   });
 
   test('is undefined with no cookie', () => {
@@ -80,6 +80,6 @@ describe('reading and comparing', () => {
     const c = b.start();
     expect(a.value).not.toBe(c.value);
     expect(a.value.length).toBeGreaterThanOrEqual(32);
-    expect(a.setCookie).toContain(`treato_app_oauth=${a.value}`);
+    expect(a.setCookie).toContain(`lullaby_app_oauth=${a.value}`);
   });
 });

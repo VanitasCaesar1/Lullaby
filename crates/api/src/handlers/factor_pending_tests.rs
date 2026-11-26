@@ -1,6 +1,6 @@
 //! A pending authenticator secret and a started passkey registration are not a factor until the
 //! account proves it may add one (review N1, 3 Nov 2026). DB-backed: each test returns at once
-//! without `TREATO_TEST_DATABASE_URL`.
+//! without `LULLABY_TEST_DATABASE_URL`.
 //!
 //! - `POST /2fa/totp/enable` on an account that has a passkey needs a `factor_enrol` proof that
 //!   was spent at setup for this secret, or one spent with the enable; a pending secret lives 15
@@ -15,9 +15,9 @@ use axum::{
     Router,
 };
 use chrono::Duration;
+use lullaby_common::{User, UserRole, UserStatus};
+use lullaby_core::TotpService;
 use serde_json::{json, Value};
-use treato_auth_core::TotpService;
-use treato_common::{User, UserRole, UserStatus};
 use webauthn_authenticator_rs::{softpasskey::SoftPasskey, WebauthnAuthenticator};
 
 use super::console_guard::STEP_UP_HEADER;
@@ -68,7 +68,7 @@ async fn current_code(state: &AppState, user: &User) -> String {
     TotpService::generate_current(
         stored.totp_secret.as_deref().unwrap(),
         &stored.email,
-        "Treato ID",
+        "Lullaby",
     )
     .unwrap()
 }
@@ -422,7 +422,7 @@ async fn enable_refuses_when_the_stale_read_saw_no_factor_but_the_locked_row_has
         .set_pending_totp_secret(user.id, &secret, false)
         .await
         .unwrap();
-    let code = TotpService::generate_current(&secret, &user.email, "Treato ID").unwrap();
+    let code = TotpService::generate_current(&secret, &user.email, "Lullaby").unwrap();
     let mut stale = stale;
     stale.totp_secret = Some(secret.clone());
 

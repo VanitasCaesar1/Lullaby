@@ -1,10 +1,10 @@
-# Treato ID Developer Guide
+# Lullaby Developer Guide
 
-How to integrate your application with Treato ID as an OAuth 2.0 / OpenID Connect identity provider.
+How to integrate your application with Lullaby as an OAuth 2.0 / OpenID Connect identity provider.
 
-## What Treato ID Is
+## What Lullaby Is
 
-Treato ID is a self-hosted identity provider (IdP) — like Google Accounts, but yours. It handles:
+Lullaby is a self-hosted identity provider (IdP) — like Google Accounts, but yours. It handles:
 
 - User registration, login, password management
 - Multi-factor authentication (TOTP, passkeys, backup codes)
@@ -16,12 +16,12 @@ Treato ID is a self-hosted identity provider (IdP) — like Google Accounts, but
 - Enterprise SSO (SAML, OIDC federation)
 - Organization and member management
 
-## Quick Start: "Sign in with Treato ID"
+## Quick Start: "Sign in with Lullaby"
 
 ### 1. Register Your App
 
 ```bash
-curl -X POST https://your-treato-id-instance/clients \
+curl -X POST https://your-lullaby-instance/clients \
   -H "Content-Type: application/json" \
   -d '{
     "client_id": "my-app",
@@ -35,7 +35,7 @@ curl -X POST https://your-treato-id-instance/clients \
 For server-side apps that can keep a secret:
 
 ```bash
-curl -X POST https://your-treato-id-instance/clients \
+curl -X POST https://your-lullaby-instance/clients \
   -H "Content-Type: application/json" \
   -d '{
     "client_id": "my-backend",
@@ -48,10 +48,10 @@ curl -X POST https://your-treato-id-instance/clients \
 
 The response for confidential clients includes a `client_secret` — save it, it's only shown once.
 
-### 2. Redirect User to Treato ID
+### 2. Redirect User to Lullaby
 
 ```
-https://your-treato-id-instance/authorize?
+https://your-lullaby-instance/authorize?
   response_type=code&
   client_id=my-app&
   redirect_uri=https://myapp.com/callback&
@@ -62,7 +62,7 @@ https://your-treato-id-instance/authorize?
   nonce=random-nonce
 ```
 
-Treato ID shows a login form. After the user authenticates (including MFA if enabled), Treato ID redirects back:
+Lullaby shows a login form. After the user authenticates (including MFA if enabled), Lullaby redirects back:
 
 ```
 https://myapp.com/callback?code=abc123&state=random-csrf-token
@@ -71,7 +71,7 @@ https://myapp.com/callback?code=abc123&state=random-csrf-token
 ### 3. Exchange Code for Tokens
 
 ```bash
-curl -X POST https://your-treato-id-instance/token \
+curl -X POST https://your-lullaby-instance/token \
   -d "grant_type=authorization_code" \
   -d "code=abc123" \
   -d "redirect_uri=https://myapp.com/callback" \
@@ -95,7 +95,7 @@ Response:
 ### 4. Get User Info
 
 ```bash
-curl https://your-treato-id-instance/userinfo \
+curl https://your-lullaby-instance/userinfo \
   -H "Authorization: Bearer eyJ..."
 ```
 
@@ -255,14 +255,14 @@ curl https://your-treato-id-instance/userinfo \
 | `/admin/clients/:client_id/jwt-template` | DELETE | Delete it; `?expected_version=n` optional. Step-up `console_client_change`. `404 template_not_found` |
 | `/admin/clients/:client_id/jwt-template/preview` | POST | `{user_id, org_id?, claims?}`: render the draft `claims` (else the saved template) for that person as a token would carry it, saving nothing. Audited (`JwtTemplate.Previewed`) |
 
-**Custom claims (JWT templates).** An application can have a template: up to 16 named claims, each a literal (a string of at most 128 characters, a number or a boolean) or a source, `{"from": "...", "default": ...}`. The sources are closed: `user.public_metadata[.path]`, `org.public_metadata[.path]`, `org.id`, `org.slug`, `org.kind`, `membership.role` and `membership.roles` (`org` and `membership` mean the session's active organization; with none, a claim takes its default or is left out). Private metadata, email, phone and name cannot be named. The rendered claims are in `treato.custom` of that application's access tokens, and only there (not ID tokens, userinfo, impersonation, hosted-page sessions or M2M tokens; a switch-organization token has no client, so it has none either). A claim name cannot shadow a registered or Treato claim, because they are keys of `custom`. `custom` is at most 1,024 bytes and must fit the token's size budget after `public_metadata`; otherwise it is left out and `treato.custom_truncated` is `true`. A change shows in tokens minted after it, refresh included.
+**Custom claims (JWT templates).** An application can have a template: up to 16 named claims, each a literal (a string of at most 128 characters, a number or a boolean) or a source, `{"from": "...", "default": ...}`. The sources are closed: `user.public_metadata[.path]`, `org.public_metadata[.path]`, `org.id`, `org.slug`, `org.kind`, `membership.role` and `membership.roles` (`org` and `membership` mean the session's active organization; with none, a claim takes its default or is left out). Private metadata, email, phone and name cannot be named. The rendered claims are in `lullaby.custom` of that application's access tokens, and only there (not ID tokens, userinfo, impersonation, hosted-page sessions or M2M tokens; a switch-organization token has no client, so it has none either). A claim name cannot shadow a registered or Lullaby claim, because they are keys of `custom`. `custom` is at most 1,024 bytes and must fit the token's size budget after `public_metadata`; otherwise it is left out and `lullaby.custom_truncated` is `true`. A change shows in tokens minted after it, refresh included.
 
-**Deployments.** DEV (`devauth.treatoapp.com`) and production (`auth.treatoapp.com`) are separate processes with separate databases. Each sets `DEPLOYMENT_NAME` (`development` or `production`) and `PEER_CONSOLE_URL` (an `https://` URL: the other deployment's console). On a public bind (`HOST=0.0.0.0`) the process refuses to start without both, unless `TREATO_ALLOW_INSECURE=1`. The console shows the name in its header and links to the peer; nothing is copied between deployments.
+**Deployments.** DEV (`devauth.example.com`) and production (`auth.example.com`) are separate processes with separate databases. Each sets `DEPLOYMENT_NAME` (`development` or `production`) and `PEER_CONSOLE_URL` (an `https://` URL: the other deployment's console). On a public bind (`HOST=0.0.0.0`) the process refuses to start without both, unless `LULLABY_ALLOW_INSECURE=1`. The console shows the name in its header and links to the peer; nothing is copied between deployments.
 
 ## API keys and machine apps
 
 Both belong to an organization, never to a person (personal keys still answer `501`). They serve
-two needs: a **key** for a service that can call Treato ID to check it (a revoked key stops at
+two needs: a **key** for a service that can call Lullaby to check it (a revoked key stops at
 once), and a **machine app** for a service that must verify a token offline (a 15-minute JWT).
 Long form: [the Wave 4 design](designs/tokens-developers-wave4.md), Item 3.
 
@@ -284,12 +284,12 @@ most 25 live keys and 10 machine apps per organization; creating has its own lim
 | `/organizations/:org_id/machine-apps/:client_id/credentials` | POST | `{expires_in_days?}` (1 to 730, default 365; at most two live, so a secret rotates without downtime). `201 {secret, credential}` |
 | `/organizations/:org_id/machine-apps/:client_id/credentials/:credential_id` | DELETE | Revoke one credential (this also ends every live token of the app; the other credential mints new ones) |
 
-**Formats.** An API key is `tsk_<live|dev>_<id>.<secret>` and a machine-app secret is
-`tsm_<live|dev>_<id>.<secret>`. The marker follows the deployment (`DEPLOYMENT_NAME`), and a
+**Formats.** An API key is `lsk_<live|dev>_<id>.<secret>` and a machine-app secret is
+`lsm_<live|dev>_<id>.<secret>`. The marker follows the deployment (`DEPLOYMENT_NAME`), and a
 secret with the other marker is refused before any lookup. The prefix lets secret scanners find a
 leak.
 
-**Calling Treato ID with a key.** Send it as `Authorization: Bearer tsk_...` to `/developer/v1/*`
+**Calling Lullaby with a key.** Send it as `Authorization: Bearer lsk_...` to `/developer/v1/*`
 (today only [`GET /developer/v1/events`](#events-api)). The key needs the scope the route names
 (`events:read`).
 
@@ -301,10 +301,10 @@ same body. A storage failure is `503`, never `valid: false`. A caller may cache 
 for at most 60 seconds. The route has its own limit (600 a minute per address).
 
 **Machine-app tokens.** `POST /token` with `grant_type=client_credentials`, `client_id=m2m_...`,
-`client_secret=tsm_...` and optionally `scope` (a subset of the app's). The token has
-`iss = <issuer>/m2m`, `sub = m2m:<client_id>`, `aud = ["treato-api"]`, `azp`, `org_id`, `scope`,
-and no `treato` block. Verify it with the JWKS and that issuer string. No user-facing verifier
-accepts it: `verify_access_token`, backendgo and treato-chat pin the plain issuer, so a machine
+`client_secret=lsm_...` and optionally `scope` (a subset of the app's). The token has
+`iss = <issuer>/m2m`, `sub = m2m:<client_id>`, `aud = ["lullaby-api"]`, `azp`, `org_id`, `scope`,
+and no `lullaby` block. Verify it with the JWKS and that issuer string. No user-facing verifier
+accepts it: `verify_access_token`, backendgo and example-chat pin the plain issuer, so a machine
 token is refused there by design. Every refusal at `/token` is the same `401 invalid_client`.
 Failures are counted per client id **and** address (10 in 15 minutes), so a stranger cannot lock an
 integration out.
@@ -312,7 +312,7 @@ integration out.
 ## Sending a person a sign-in link (for your service)
 
 `POST /internal/sign-in-links` with `{user_id, client_id?, app_source?}`, behind a machine client's
-token with the scope `sign_in_links:send`. Treato ID mails the existing magic link (15 minutes, once, the same
+token with the scope `sign_in_links:send`. Lullaby mails the existing magic link (15 minutes, once, the same
 `one_time_tokens` store, template and per-address limit of 5 an hour as `POST /magic-link/send`)
 to the account's **own verified e-mail** and answers `200 {sent: true}`. Nothing else comes back:
 no link, no token, no address. So a service can start a sign-in for a person, never sign in as
@@ -333,7 +333,7 @@ target, never an address; it fires no webhook. The console twin is
 
 An organization's own endpoint for its own events: members, invitations, roles, sign-in policy,
 domains, directory sync and the owner-audience security notices. Design:
-`docs/designs/org-webhooks.md`. Platform webhooks (the console's `/admin/webhooks`, for Treato's own
+`docs/designs/org-webhooks.md`. Platform webhooks (the console's `/admin/webhooks`, for Lullaby's own
 backend) are unchanged and still receive every event they select.
 
 Routes, under `/organizations/:org_id/webhooks`, session cookie or bearer of a person who holds
@@ -353,7 +353,7 @@ console instead.
 | `POST .../:id/deliveries/:delivery_id/replay` | queues the delivery again with a new delivery id. The payload is **built again** from the audit row with the hook's current `include_pii`, never copied from the stored one; `410 event_no_longer_available` when retention has removed the row |
 
 Every write (create, change, delete, rotate, test, replay) spends a fresh step-up proof of the
-purpose `org_webhook_change` in the `X-Treato-Step-Up` header: a passkey or the authenticator app,
+purpose `org_webhook_change` in the `X-Lullaby-Step-Up` header: a passkey or the authenticator app,
 **anchored for this organization** (send `organization_id` to `POST /account/step-up`); a code to a
 phone or inbox never mints it. Refusals that do not depend on the proof (a bad URL, an event that
 is not allowed, the cap, the owner rule) come first and leave the proof unspent.
@@ -394,7 +394,7 @@ Rules:
   replays an hour per organization (`429 rate_limited`).
 - **Delivery.** One delivery in flight per hook, and a worker pass serves platform hooks first and
   at most ten organization deliveries. Retries are 1 minute, 5 minutes, 30 minutes, 2 hours,
-  6 hours and 24 hours. After **50 failed deliveries in a row** Treato ID suspends the hook
+  6 hours and 24 hours. After **50 failed deliveries in a row** Lullaby suspends the hook
   (`suspended_by: "system"`) and e-mails the organization's owners; a platform administrator
   suspending a hook is the same state. A suspension is not the organization's to clear: nothing in
   these routes does it, and a suspended hook is neither tested nor replayed. Queued deliveries wait.
@@ -442,32 +442,22 @@ receiver took it; it moves no checkpoint.
 of the routes the apps call, plus `GET /developer/v1/events`. It is built from the
 `#[utoipa::path]` annotations on the handlers. The same document is committed at
 `packages/auth-client/openapi.json`; a test fails when the two differ, and
-`UPDATE_OPENAPI=1 cargo test -p treato-api openapi` rewrites the file. A second document,
+`UPDATE_OPENAPI=1 cargo test -p lullaby-api openapi` rewrites the file. A second document,
 `packages/auth-client/openapi.internal.json`, holds the two routes only machine clients call
 (`/internal/events`, `/internal/api-keys/verify`); no route serves it. Console and `/admin/*`
 routes are not in either. Tests fail when a route under the apps' prefixes is not documented, or a
 documented path is not a route. There is no Swagger UI (its assets come from a CDN that the
 content security policy would block).
 
-**The package.** `packages/auth-client` is published to GitHub Packages as
-`@treato-private-limited/auth-client`; apps alias it so imports read `@treato/auth-client`, and pin
-the exact version:
-
-```json
-// package.json of an app
-"dependencies": { "@treato/auth-client": "npm:@treato-private-limited/auth-client@0.1.0" }
-```
-```ini
-# .npmrc of an app (and the same token as a secret in EAS and Dokploy)
-@treato-private-limited:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
-```
+**The package.** `packages/auth-client` is `@lullaby/auth-client`. It is not published to a
+registry yet (`.github/workflows/auth-client.yml` is a manual dry run); until it is, apps depend on
+a built copy or a workspace path and pin the exact version.
 
 ```ts
-import { createAuthClient, identify, getProfile, AuthApiError } from '@treato/auth-client';
+import { createAuthClient, identify, getProfile, AuthApiError } from '@lullaby/auth-client';
 
 const auth = createAuthClient({
-  baseUrl: 'https://auth.treatoapp.com',
+  baseUrl: 'https://auth.example.com',
   getTokens: () => store.tokens,            // { accessToken, refreshToken } or null
   setTokens: (t) => { store.tokens = t; },   // the refresh token rotates: keep both
   onSessionExpired: () => signOut(),
@@ -482,11 +472,11 @@ const { data } = await identify({ client: auth.client, body: { identifier }, thr
   read from `Retry-After`) or `unknown`. An OAuth error without a description has the plain
   shape and reads as `plain`.
 - **Refresh.** `auth.refresh()` is single-flight: callers that arrive while a refresh runs share
-  it. A request that carries `X-Treato-Client` (the client sends it unless `clientHeader: false`)
+  it. A request that carries `X-Lullaby-Client` (the client sends it unless `clientHeader: false`)
   and meets `401 token_stale` is answered with one refresh and one retry; the retry's answer is
   final. The backend sends `token_stale` only to requests with that header. A browser that calls
-  treato-auth directly must set `clientHeader: false` for now: treato-auth's CORS list does not
-  allow `x-treato-client`.
+  Lullaby directly must set `clientHeader: false` for now: Lullaby's CORS list does not
+  allow `x-lullaby-client`.
 - **Zod.** The generated schemas are exported as `schemas` (`schemas.zIdentifyResponse`, ...). They
   import `zod/v4`, which Zod 3.25 and later and Zod 4 both serve, so the peer range is
   `^3.25.0 || ^4.0.0`. The calls themselves do not validate responses.
@@ -555,10 +545,10 @@ Bodies, answers and limits: `docs/src/advanced/machine-clients.md`.
 // app/api/auth/callback/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 
-const TREATO_AUTH_URL = process.env.TREATO_AUTH_URL; // https://accounts.yourdomain.com
-const CLIENT_ID = process.env.TREATO_CLIENT_ID;
-const CLIENT_SECRET = process.env.TREATO_CLIENT_SECRET;
-const REDIRECT_URI = process.env.TREATO_REDIRECT_URI;
+const LULLABY_AUTH_URL = process.env.LULLABY_AUTH_URL; // https://accounts.yourdomain.com
+const CLIENT_ID = process.env.LULLABY_CLIENT_ID;
+const CLIENT_SECRET = process.env.LULLABY_CLIENT_SECRET;
+const REDIRECT_URI = process.env.LULLABY_REDIRECT_URI;
 
 export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get('code');
@@ -567,7 +557,7 @@ export async function GET(req: NextRequest) {
   // Verify state matches what you stored in the session/cookie
 
   // Exchange code for tokens
-  const tokenRes = await fetch(`${TREATO_AUTH_URL}/token`, {
+  const tokenRes = await fetch(`${LULLABY_AUTH_URL}/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -583,7 +573,7 @@ export async function GET(req: NextRequest) {
   // tokens.access_token, tokens.id_token, tokens.refresh_token
 
   // Get user info
-  const userRes = await fetch(`${TREATO_AUTH_URL}/userinfo`, {
+  const userRes = await fetch(`${LULLABY_AUTH_URL}/userinfo`, {
     headers: { Authorization: `Bearer ${tokens.access_token}` },
   });
   const user = await userRes.json();
@@ -627,7 +617,7 @@ async function login() {
     code_challenge_method: 'S256',
   });
 
-  window.location.href = `${TREATO_AUTH_URL}/authorize?${params}`;
+  window.location.href = `${LULLABY_AUTH_URL}/authorize?${params}`;
 }
 
 // Handle callback
@@ -643,7 +633,7 @@ async function handleCallback() {
 
   const verifier = sessionStorage.getItem('pkce_verifier');
 
-  const res = await fetch(`${TREATO_AUTH_URL}/token`, {
+  const res = await fetch(`${LULLABY_AUTH_URL}/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -667,9 +657,9 @@ import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 
 const discovery = {
-  authorizationEndpoint: `${TREATO_AUTH_URL}/authorize`,
-  tokenEndpoint: `${TREATO_AUTH_URL}/token`,
-  userInfoEndpoint: `${TREATO_AUTH_URL}/userinfo`,
+  authorizationEndpoint: `${LULLABY_AUTH_URL}/authorize`,
+  tokenEndpoint: `${LULLABY_AUTH_URL}/token`,
+  userInfoEndpoint: `${LULLABY_AUTH_URL}/userinfo`,
 };
 
 const redirectUri = AuthSession.makeRedirectUri({ scheme: 'myapp' });
@@ -726,10 +716,10 @@ func handleCallback(w http.ResponseWriter, r *http.Request) {
 
 ## Token Introspection (for resource servers)
 
-If your backend needs to validate tokens from Treato ID without decoding JWTs locally:
+If your backend needs to validate tokens from Lullaby without decoding JWTs locally:
 
 ```bash
-curl -X POST https://your-treato-id-instance/token/introspect \
+curl -X POST https://your-lullaby-instance/token/introspect \
   -d "token=eyJ..."
 ```
 
@@ -749,7 +739,7 @@ curl -X POST https://your-treato-id-instance/token/introspect \
 ## Token Revocation
 
 ```bash
-curl -X POST https://your-treato-id-instance/token/revoke \
+curl -X POST https://your-lullaby-instance/token/revoke \
   -d "token=refresh-token-here"
 ```
 
@@ -760,13 +750,13 @@ Always returns 200 OK per RFC 7009.
 Any OIDC-compatible library can auto-configure itself from:
 
 ```
-https://your-treato-id-instance/.well-known/openid-configuration
+https://your-lullaby-instance/.well-known/openid-configuration
 ```
 
 This works with:
 - NextAuth.js / Auth.js (`providers: [{ issuer: "https://..." }]`)
 - Passport.js (`passport-openidconnect`)
-- Treato ID Security (Java)
+- Lullaby Security (Java)
 - `golang.org/x/oauth2` with OIDC
 - Any library that supports OIDC discovery
 

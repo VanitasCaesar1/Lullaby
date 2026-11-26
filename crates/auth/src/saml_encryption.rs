@@ -1,4 +1,4 @@
-//! The policy for encrypted SAML assertions (enterprise SSO phase C, C5): what Treato ID decrypts,
+//! The policy for encrypted SAML assertions (enterprise SSO phase C, C5): what Lullaby decrypts,
 //! decided from a scan of the Response XML **before** samael sees any ciphertext.
 //!
 //! samael 0.0.22 decrypts `EncryptedAssertion` with RSA-OAEP (SHA-1 only, whatever the
@@ -224,7 +224,7 @@ fn key_name(uri: &str) -> &'static str {
     }
 }
 
-/// Decide whether Treato ID decrypts what `shape` describes. `Ok` is the data cipher's name;
+/// Decide whether Lullaby decrypts what `shape` describes. `Ok` is the data cipher's name;
 /// `Err` is [`SamlError::EncryptionUnsupported`] with the name of what is refused. Every limit
 /// here is one samael either ignores (the OAEP digest and MGF), cannot do (AES-192, AES-256,
 /// 3DES), should not be asked to do (RSA-1_5), or panics on (a short or empty `CipherValue`).

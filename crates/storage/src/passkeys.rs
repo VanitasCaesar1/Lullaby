@@ -7,9 +7,9 @@
 //! crate converts to and from `StoredPasskey`.
 
 use chrono::{DateTime, Utc};
+use lullaby_common::factor::{EnrolmentRecord, PasskeyProvenance};
+use lullaby_common::{Error, Result};
 use sqlx::PgPool;
-use treato_common::factor::{EnrolmentRecord, PasskeyProvenance};
-use treato_common::{Error, Result};
 use uuid::Uuid;
 
 /// Named columns, in the order `StoredPasskeyRow` reads them.

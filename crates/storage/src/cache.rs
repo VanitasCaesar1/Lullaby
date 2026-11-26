@@ -1,14 +1,14 @@
-//! Dragonfly/Redis cache layer for treato-auth.
+//! Dragonfly/Redis cache layer for lullaby.
 //!
 //! Provides fast ephemeral storage for rate limiting, WebAuthn challenges,
 //! OTP state, and session caching. Falls back gracefully when unavailable.
 
+use lullaby_common::{CacheConfig, Error, Result};
 use redis::aio::{ConnectionManager, ConnectionManagerConfig};
 use redis::AsyncCommands;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::RwLock;
-use treato_common::{CacheConfig, Error, Result};
 
 /// The capped distinct set of [`CacheStore::distinct_add`]. `KEYS[1]` is the set; `ARGV` is the
 /// member, the TTL in seconds and the cap. Every key it touches is `KEYS[1]`.
@@ -102,7 +102,7 @@ impl CacheStore {
     /// unavailable (callers fall back to PostgreSQL or in-process counters) and a background task
     /// keeps trying, with a growing pause up to `RECONNECT_MAX_DELAY`, until it connects.
     ///
-    /// Found 5 Nov 2026: a production Dragonfly restart left Treato ID stuck at boot in
+    /// Found 5 Nov 2026: a production Dragonfly restart left Lullaby stuck at boot in
     /// `ConnectionManager::new`, so every replacement container was killed by its health check
     /// and sign-in answered 502 for about eight minutes.
     pub async fn connect_url(url: &str, default_ttl: u64) -> Self {

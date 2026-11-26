@@ -1,18 +1,18 @@
 //! The console analytics queries against the real schema: sign-ups, active users, sign-ins by
 //! method, and MFA enrolments, per day, with zero-filled days.
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name starts with
-//! `treato_test_`; otherwise it is a no-op. Every row is dated in a six-day window of the 1980s
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
+//! `lullaby_test_`; otherwise it is a no-op. Every row is dated in a six-day window of the 1980s
 //! chosen from a random id, so counts of that window are the test's own, whatever else the
 //! database holds; the rows are deleted at the end.
 
 mod support;
 
 use chrono::{DateTime, Duration, NaiveDate, Utc};
+use lullaby_common::{LoginAttempt, LoginFailureReason, LoginMethod};
+use lullaby_storage::analytics::Granularity;
+use lullaby_storage::{NewPasskey, Storage};
 use sqlx::PgPool;
-use treato_common::{LoginAttempt, LoginFailureReason, LoginMethod};
-use treato_storage::analytics::Granularity;
-use treato_storage::{NewPasskey, Storage};
 use uuid::Uuid;
 
 // A serialized webauthn-rs passkey (the table only needs valid JSON here).
@@ -45,7 +45,7 @@ async fn analytics_count_real_rows_per_day() {
         return;
     };
     // Connecting through Storage runs the migrations.
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     // The test deletes a recent audit row it made; maintenance mode (migration 106) allows that.

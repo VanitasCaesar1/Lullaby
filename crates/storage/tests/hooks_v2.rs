@@ -2,8 +2,8 @@
 //! deliveries for which subscriptions, payload PII gating, the retry schedule, the
 //! `FOR UPDATE SKIP LOCKED` claim, leases, replay and keyset pagination of deliveries.
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name starts with
-//! `treato_test_`; otherwise every test is a no-op.
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
+//! `lullaby_test_`; otherwise every test is a no-op.
 //!
 //! Subscriptions are global, so these tests run one at a time (`SERIAL`) and every hook they
 //! create carries `DESCRIPTION`; each test deletes leftovers of earlier runs first. Deliveries
@@ -16,16 +16,16 @@ use std::sync::{Arc, Mutex};
 use support::test_url;
 
 use chrono::{DateTime, Duration, Utc};
+use lullaby_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_common::webhook::{HookEvent, RETRY_DELAYS_SECS};
+use lullaby_common::{AuditAction, AuditLog, Error};
+use lullaby_storage::webhooks::{
+    AttemptOutcome, ClaimedDelivery, DeliveryState, HookDispatcher, NewWebhook, WebhookStore,
+};
+use lullaby_storage::{NoopHookDispatcher, Storage};
 use serde_json::{json, Value};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
-use treato_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
-use treato_common::webhook::{HookEvent, RETRY_DELAYS_SECS};
-use treato_common::{AuditAction, AuditLog, Error};
-use treato_storage::webhooks::{
-    AttemptOutcome, ClaimedDelivery, DeliveryState, HookDispatcher, NewWebhook, WebhookStore,
-};
-use treato_storage::{NoopHookDispatcher, Storage};
 use uuid::Uuid;
 
 const DESCRIPTION: &str = "hooks-v2-test";
@@ -34,7 +34,7 @@ static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 async fn connect(url: &str) -> (Storage, PgPool) {
     // Connecting through Storage runs the migrations.
-    let storage = Storage::connect(url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = PgPoolOptions::new()
@@ -56,7 +56,7 @@ async fn hook(storage: &Storage, events: &[HookEvent], include_pii: bool, enable
         .webhooks()
         .create_hook(&NewWebhook {
             id,
-            url: "https://hooks.example.invalid/treato",
+            url: "https://hooks.example.invalid/lullaby",
             secret: "whsec_dGVzdC1zZWNyZXQtdGVzdC1zZWNyZXQtMDEyMzQ1",
             events,
             include_pii,
@@ -212,7 +212,7 @@ async fn only_subscribed_events_are_queued() {
         .webhooks()
         .update_hook(
             deleted,
-            &treato_storage::webhooks::WebhookUpdate {
+            &lullaby_storage::webhooks::WebhookUpdate {
                 events: Some(vec![HookEvent::UserCreated]),
                 enabled: Some(true),
                 ..Default::default()
@@ -421,7 +421,7 @@ async fn disabled_webhooks_are_not_claimed_but_can_be_tested() {
     assert!(store.claim_due(10, Some(h)).await.unwrap().is_empty());
     let one = store.claim_one(id).await.unwrap().unwrap();
     assert_eq!(one.id, id);
-    assert_eq!(one.url, "https://hooks.example.invalid/treato");
+    assert_eq!(one.url, "https://hooks.example.invalid/lullaby");
     assert!(one.secret.starts_with("whsec_"));
     // Leased now: a second claim finds nothing.
     assert!(store.claim_one(id).await.unwrap().is_none());
@@ -617,7 +617,7 @@ async fn the_dispatcher_is_called_once_per_stored_hook_event_and_never_for_a_rej
     let (base, pool) = connect(&url).await;
     drop(base);
     let recorder = Arc::new(Recorder::default());
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap()
         .with_hook_dispatcher(Arc::clone(&recorder) as Arc<dyn HookDispatcher>);
@@ -644,13 +644,13 @@ async fn the_dispatcher_is_called_once_per_stored_hook_event_and_never_for_a_rej
 
     // The no-op dispatcher and a bare AuditStore queue nothing.
     let h = hook(&storage, &[], false, true).await;
-    let quiet = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let quiet = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap()
         .with_hook_dispatcher(Arc::new(NoopHookDispatcher));
     let ev2 = admin_event(key::USER_CREATED);
     quiet.audit().record_event(&ev2).await.unwrap();
-    let bare = treato_storage::AuditStore::new(pool.clone());
+    let bare = lullaby_storage::AuditStore::new(pool.clone());
     let ev3 = admin_event(key::USER_CREATED);
     bare.record_event(&ev3).await.unwrap();
     assert!(queued(&pool, h, ev2.id).await.is_empty());
@@ -682,7 +682,7 @@ async fn subscriptions_round_trip_and_never_expose_the_secret() {
     let upd = store
         .update_hook(
             h,
-            &treato_storage::webhooks::WebhookUpdate {
+            &lullaby_storage::webhooks::WebhookUpdate {
                 url: Some("https://other.example.invalid/x".into()),
                 include_pii: Some(false),
                 ..Default::default()

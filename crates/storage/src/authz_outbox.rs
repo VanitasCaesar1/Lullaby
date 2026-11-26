@@ -8,8 +8,8 @@
 //! compute the desired state; it knows nothing of OpenFGA.
 
 use chrono::{DateTime, Utc};
+use lullaby_common::{Error, Result};
 use sqlx::PgPool;
-use treato_common::{Error, Result};
 use uuid::Uuid;
 
 fn db(e: sqlx::Error) -> Error {

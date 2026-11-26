@@ -3,7 +3,7 @@
 //! credential, the per-(client, address) failure counter, reserved client ids, introspection,
 //! and the walk of every registered route with an org M2M token.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::{
     body::Body,
@@ -12,11 +12,11 @@ use axum::{
 };
 use base64::Engine;
 use chrono::{Duration, Utc};
+use lullaby_common::{ClientType, OAuthClient, Organization, UserRole, UserStatus};
+use lullaby_core::api_key::{self, NewSecret, SecretKind};
+use lullaby_core::JwtService;
+use lullaby_storage::machine_apps::{NewMachineApp, NewMachineCredential};
 use serde_json::{json, Value};
-use treato_auth_core::api_key::{self, NewSecret, SecretKind};
-use treato_auth_core::JwtService;
-use treato_common::{ClientType, OAuthClient, Organization, UserRole, UserStatus};
-use treato_storage::machine_apps::{NewMachineApp, NewMachineCredential};
 use uuid::Uuid;
 
 use crate::middleware::suspension_tests::{make_user, session_token};
@@ -193,7 +193,7 @@ async fn org_app_gets_m2m_claims() {
     let claims = payload(token);
     assert_eq!(claims["iss"], json!(format!("{issuer}/m2m")));
     assert_eq!(claims["sub"], json!(format!("m2m:{}", f.client_id)));
-    assert_eq!(claims["aud"], json!(["treato-api"]));
+    assert_eq!(claims["aud"], json!(["lullaby-api"]));
     assert_eq!(claims["azp"], json!(f.client_id));
     assert_eq!(claims["org_id"], json!(f.org.to_string()));
     assert_eq!(claims["scope"], json!("events:read org:members:read"));
@@ -203,7 +203,7 @@ async fn org_app_gets_m2m_claims() {
     );
     assert!(Uuid::parse_str(claims["jti"].as_str().unwrap()).is_ok());
     for absent in [
-        "treato", "sid", "act", "email", "name", "roles", "phone", "amr",
+        "lullaby", "sid", "act", "email", "name", "roles", "phone", "amr",
     ] {
         assert!(claims.get(absent).is_none(), "{absent}: {claims}");
     }
@@ -344,7 +344,7 @@ async fn disabled_app_or_revoked_credential_invalid_client() {
         &api_key::generate(SecretKind::MachineSecret, "dev").id,
         1,
     );
-    let live_marker = f.secret.replacen("tsm_dev_", "tsm_live_", 1);
+    let live_marker = f.secret.replacen("lsm_dev_", "lsm_live_", 1);
     for (what, secret) in [
         ("wrong secret", wrong.as_str()),
         ("unknown credential id", other_id.as_str()),
@@ -352,7 +352,7 @@ async fn disabled_app_or_revoked_credential_invalid_client() {
         ("garbage", "not-a-secret"),
         (
             "an API key",
-            "tsk_dev_aaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "lsk_dev_aaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
         ),
         ("empty", ""),
     ] {
@@ -543,8 +543,8 @@ async fn reserved_client_ids_refused() {
         "m2m_abc",
         "M2M_ABC",
         "m2m_00000000000000000000000000000001",
-        "treato-api",
-        "Treato-API",
+        "lullaby-api",
+        "Lullaby-API",
     ] {
         let client = OAuthClient::new(
             id.to_string(),
@@ -558,14 +558,14 @@ async fn reserved_client_ids_refused() {
         );
         assert!(f.state.storage.clients().get(id).await.unwrap().is_none());
     }
-    assert!(treato_common::oauth::is_reserved_client_id("m2m_x"));
-    assert!(!treato_common::oauth::is_reserved_client_id("test-native"));
-    assert!(!treato_common::oauth::is_reserved_client_id("dyn_m2m_x"));
+    assert!(lullaby_common::oauth::is_reserved_client_id("m2m_x"));
+    assert!(!lullaby_common::oauth::is_reserved_client_id("test-native"));
+    assert!(!lullaby_common::oauth::is_reserved_client_id("dyn_m2m_x"));
 
     // And the console's create route answers a clear refusal.
     let admin = make_user(&f.state, UserStatus::Active, UserRole::SuperAdmin).await;
     let (token, _) = session_token(&f.state, &admin).await;
-    for id in ["m2m_abc", "treato-api"] {
+    for id in ["m2m_abc", "lullaby-api"] {
         let req = Request::builder()
             .method(Method::POST)
             .uri("/clients")
@@ -623,7 +623,7 @@ async fn introspect_shows_m2m_subject() {
     let issuer = f.state.config.jwt.issuer.trim_end_matches('/').to_string();
     assert_eq!(body["active"], json!(true));
     assert_eq!(body["sub"], json!(format!("m2m:{}", f.client_id)));
-    assert_eq!(body["aud"], json!("treato-api"));
+    assert_eq!(body["aud"], json!("lullaby-api"));
     assert_eq!(body["iss"], json!(format!("{issuer}/m2m")));
     assert_eq!(body["client_id"], json!(f.client_id));
     assert_eq!(body["scope"], json!("events:read org:members:read"));

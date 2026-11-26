@@ -20,7 +20,7 @@ import {
  * `/org-setup#t=<token>` (and `/org-setup/test` on the way back from the identity provider): the portal an
  * organization's IT contact reaches from an emailed link, with no Treato account (enterprise SSO phase D, D11). The
  * token is read from the fragment, dropped from the address bar at once and kept in memory only until the emailed
- * code is verified; after that the `__Host-treato_setup` cookie is the session and the page keeps nothing secret.
+ * code is verified; after that the `__Host-lullaby_setup` cookie is the session and the page keeps nothing secret.
  *
  * Nothing here goes live. Everything the contact saves is a draft that an owner approves with a passkey or
  * authenticator app; the page says so where it matters.

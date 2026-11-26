@@ -8,8 +8,8 @@ use axum::{
     Json,
 };
 use chrono::{Duration, Utc};
+use lullaby_core::JwtService;
 use serde::{Deserialize, Serialize};
-use treato_auth_core::JwtService;
 
 use crate::AppState;
 
@@ -168,7 +168,7 @@ pub async fn pushed_authorization_request(
 
 /// Resolve a PAR request_uri — called internally by the authorize endpoint
 pub async fn resolve_par(
-    storage: &treato_storage::Storage,
+    storage: &lullaby_storage::Storage,
     request_uri: &str,
 ) -> Option<serde_json::Value> {
     let request_id = request_uri.strip_prefix(PAR_URN_PREFIX)?;
@@ -200,7 +200,7 @@ fn extract_basic_secret(headers: &HeaderMap) -> Option<String> {
 
 /// Standard base64, padded or not (the shared lenient decoder, as in `token.rs`).
 fn base64_decode(input: &str) -> Result<Vec<u8>, ()> {
-    treato_common::b64::decode_standard_lenient(input).map_err(|_| ())
+    lullaby_common::b64::decode_standard_lenient(input).map_err(|_| ())
 }
 
 fn par_error(status: StatusCode, error: &str, desc: Option<&str>) -> (StatusCode, Json<ParError>) {

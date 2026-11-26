@@ -101,7 +101,7 @@ pub struct Session {
 }
 
 /// `acr` of a sign-in with two factor classes.
-pub const ACR_MFA: &str = "urn:treato:mfa";
+pub const ACR_MFA: &str = "urn:lullaby:mfa";
 
 /// How a session was signed in: the methods (`amr`), the class (`acr`) and when (`auth_time`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -174,7 +174,7 @@ impl SessionLifetime {
     }
 }
 
-/// Whether a session with this `client_id` was created by the hosted Treato ID sign-in, the only
+/// Whether a session with this `client_id` was created by the hosted Lullaby sign-in, the only
 /// sessions `POST /web/session` turns into a console cookie.
 ///
 /// - `None`: the hosted sign-in pages (`/login`, `/login/mfa`, code, link, passkey and register
@@ -185,8 +185,6 @@ impl SessionLifetime {
 /// Every other client id is refused, first-party or not: a web app's BFF holds its own tokens,
 /// and any registered client's tokens are the client's (the hosted page's OAuth sign-ins for it
 /// carry its id too).
-/// Sessions of the old `treato-sso` client (the code exchange SSO used before the handoff) were
-/// revoked by migration 066 and are refused here like any other client's.
 pub fn is_hosted_sign_in_client(client_id: Option<&str>) -> bool {
     client_id.is_none()
 }
@@ -421,11 +419,11 @@ mod tests {
     fn only_the_hosted_sign_in_clients_convert() {
         assert!(is_hosted_sign_in_client(None));
         for other in [
-            "treato-sso",
+            "legacy-sso",
             "test-web",
             "test-web-2",
             "test-native",
-            "treato-health",
+            "example-health",
             "partner-app",
             "",
         ] {

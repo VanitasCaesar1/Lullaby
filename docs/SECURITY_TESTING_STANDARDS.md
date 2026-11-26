@@ -1,7 +1,7 @@
-# Treato Auth — Security Testing Standards
+# Lullaby — Security Testing Standards
 
 **Status**: Mandatory — no auth code ships without these practices
-**Applies to**: All code in `treato-auth/`
+**Applies to**: All code in `lullaby/`
 **Based on**: Engineering practices from Google, Meta, Stripe, Cloudflare, Netflix, Auth0
 
 ---
@@ -254,7 +254,7 @@ Test Suite: Auth Security Integration
 ### 4.1 Ignored tests: what became of them (6 Nov 2026)
 
 Every `#[ignore]` in the repo was triaged. Rule: a test runs in process through `test_support`
-(`app_for`, a `treato_test_*` database, a test Redis), is covered by one that does, or says in its
+(`app_for`, a `lullaby_test_*` database, a test Redis), is covered by one that does, or says in its
 `#[ignore = "..."]` what outside service it needs. A black-box test against a server on :3005 is
 not kept: it needs the server, drifts (these did: `/register` is now a `.invalid`-only test route)
 and tends to accept two or three statuses.
@@ -290,7 +290,7 @@ tests merged into one), **3 kept** (external service).
 | `non_member_cannot_switch_to_org`, `test_create_organization` | (b) converted | `a_person_creates_an_organization_and_a_non_member_cannot_switch_into_it` |
 | `oauth_pkce_plain_rejected`, `oauth_redirect_uri_mismatch_rejected` | (b) converted | `authorize_refuses_plain_pkce_and_an_unregistered_redirect_uri` (`GET /authorize` had no test) |
 | `scim::flow_tests::scim_harness_server` | (c) kept ignored | Not a test: a harness that starts a server and waits, for `scim2-cli test` and other conformance tools (`docs/SCIM.md`). Needs a test database and a `redis-server`. |
-| `auth::domain_verification::tests::live_resolver_reads_txt_cname_and_nxdomain` | (c) kept ignored | Needs real DNS: `cargo test -p treato-auth-core live_ -- --ignored`. |
+| `auth::domain_verification::tests::live_resolver_reads_txt_cname_and_nxdomain` | (c) kept ignored | Needs real DNS: `cargo test -p lullaby-core live_ -- --ignored`. |
 
 `scripts/e2e.sh` no longer runs the two deleted files; it still starts the server and runs the
 TypeScript client round trip (`packages/auth-client`).

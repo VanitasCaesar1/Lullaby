@@ -1,6 +1,6 @@
 # OpenID Connect
 
-Treato ID implements OpenID Connect (OIDC) on top of OAuth 2.0, providing identity verification and user information.
+Lullaby implements OpenID Connect (OIDC) on top of OAuth 2.0, providing identity verification and user information.
 
 ## What OIDC Adds
 
@@ -17,7 +17,7 @@ When you request the `openid` scope, you receive an ID token - a JWT containing 
 
 ```json
 {
-  "iss": "https://auth.treatoapp.com",
+  "iss": "https://auth.example.com",
   "sub": "550e8400-e29b-41d4-a716-446655440000",
   "aud": "your-client-id",
   "exp": 1699900900,
@@ -40,7 +40,7 @@ When you request the `openid` scope, you receive an ID token - a JWT containing 
 
 ## Discovery Document
 
-Treato ID publishes its configuration at:
+Lullaby publishes its configuration at:
 
 ```
 GET /.well-known/openid-configuration
@@ -49,11 +49,11 @@ GET /.well-known/openid-configuration
 **Response:**
 ```json
 {
-  "issuer": "https://auth.treatoapp.com",
-  "authorization_endpoint": "https://auth.treatoapp.com/authorize",
-  "token_endpoint": "https://auth.treatoapp.com/token",
-  "userinfo_endpoint": "https://auth.treatoapp.com/userinfo",
-  "jwks_uri": "https://auth.treatoapp.com/.well-known/jwks.json",
+  "issuer": "https://auth.example.com",
+  "authorization_endpoint": "https://auth.example.com/authorize",
+  "token_endpoint": "https://auth.example.com/token",
+  "userinfo_endpoint": "https://auth.example.com/userinfo",
+  "jwks_uri": "https://auth.example.com/.well-known/jwks.json",
   "scopes_supported": ["openid", "profile", "email", "offline_access"],
   "response_types_supported": ["code"],
   "grant_types_supported": ["authorization_code", "refresh_token"],
@@ -93,7 +93,7 @@ GET /.well-known/jwks.json
 Get user information with an access token:
 
 ```bash
-curl https://auth.treatoapp.com/userinfo \
+curl https://auth.example.com/userinfo \
   -H "Authorization: Bearer ACCESS_TOKEN"
 ```
 
@@ -141,7 +141,7 @@ const verified = jwt.verify(idToken, pem, { algorithms: ['RS256'] });
 
 ```javascript
 // Check issuer
-if (verified.iss !== 'https://auth.treatoapp.com') throw new Error('Invalid issuer');
+if (verified.iss !== 'https://auth.example.com') throw new Error('Invalid issuer');
 
 // Check audience
 if (verified.aud !== 'your-client-id') throw new Error('Invalid audience');
@@ -155,11 +155,11 @@ if (verified.exp < Date.now() / 1000) throw new Error('Token expired');
 ```javascript
 const { Issuer } = require('openid-client');
 
-// Discover Treato ID configuration
-const treatoIssuer = await Issuer.discover('https://auth.treatoapp.com');
+// Discover Lullaby configuration
+const lullabyIssuer = await Issuer.discover('https://auth.example.com');
 
 // Create client
-const client = new treatoIssuer.Client({
+const client = new lullabyIssuer.Client({
   client_id: 'your-client-id',
   client_secret: 'your-client-secret',
   redirect_uris: ['https://yourapp.com/callback'],

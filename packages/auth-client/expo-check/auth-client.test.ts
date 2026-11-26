@@ -7,7 +7,7 @@ import {
   getProfile,
   identify,
   schemas,
-} from '@treato-private-limited/auth-client';
+} from '@lullaby/auth-client';
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), {
@@ -49,7 +49,7 @@ test('a generated call sends its JSON body and returns the typed data', async ()
         url: request.url,
         method: request.method,
         body: await request.text(),
-        client: request.headers.get('x-treato-client'),
+        client: request.headers.get('x-lullaby-client'),
       });
       return json(200, {
         status: 'existing_user',

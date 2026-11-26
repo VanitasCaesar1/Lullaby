@@ -26,9 +26,9 @@ use axum::{
     response::{IntoResponse, Response},
     Extension, Json,
 };
+use lullaby_storage::scim::DirectoryState;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use treato_storage::scim::DirectoryState;
 use uuid::Uuid;
 
 use super::scim_admin;

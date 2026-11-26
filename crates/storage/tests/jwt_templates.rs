@@ -3,8 +3,8 @@
 //! one writer wins a race, the template goes with its client, and the reader never selects the
 //! private object.
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` names a database that
-//! starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails. Every test
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` names a database that
+//! starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails. Every test
 //! uses its own client and organization ids.
 
 mod support;
@@ -12,17 +12,17 @@ mod support;
 use std::sync::Arc;
 use support::test_url;
 
+use lullaby_common::{OAuthClient, Organization, OrganizationKind};
+use lullaby_storage::jwt_templates::{DeleteOutcome, SaveError};
+use lullaby_storage::Storage;
 use serde_json::json;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
 use tokio::sync::Barrier;
-use treato_common::{OAuthClient, Organization, OrganizationKind};
-use treato_storage::jwt_templates::{DeleteOutcome, SaveError};
-use treato_storage::Storage;
 use uuid::Uuid;
 
 async fn connect(url: &str) -> (Storage, PgPool) {
-    let storage = Storage::connect(url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = PgPoolOptions::new()

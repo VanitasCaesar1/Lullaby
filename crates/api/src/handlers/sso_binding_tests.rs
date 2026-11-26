@@ -2,7 +2,7 @@
 //! and 3, commit A7). These tests bind sessions by hand (`test_support::bound_sessions`); the
 //! tests of the SSO sign-in that binds them are in `sso_oidc_tests.rs` and `sso_saml_tests.rs`.
 //!
-//! DB-backed: every test returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: every test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::{
     body::Body,
@@ -10,13 +10,13 @@ use axum::{
     Router,
 };
 use base64::Engine;
+use lullaby_common::{MemberRole, OAuthClient, Organization, OrganizationMember, UserRole};
+use lullaby_common::{User, UserStatus};
 use serde_json::{json, Value};
 use sha2::Digest;
-use treato_common::{MemberRole, OAuthClient, Organization, OrganizationMember, UserRole};
-use treato_common::{User, UserStatus};
 use uuid::Uuid;
 
-use crate::handlers::claims::{build_treato_claims_for_session, ClaimsRequest};
+use crate::handlers::claims::{build_lullaby_claims_for_session, ClaimsRequest};
 use crate::middleware::suspension_tests::{make_user, session_token, unbound_token};
 use crate::sso_binding::SessionBinding;
 use crate::test_support::{
@@ -165,7 +165,7 @@ async fn the_claims_wrapper_narrows_a_bound_session_to_its_org() {
     let bound = SessionBinding::for_new_session(Uuid::new_v4(), Some(e.org));
 
     // Not bound: global roles and both seats, and no `sso_org`.
-    let c = build_treato_claims_for_session(
+    let c = build_lullaby_claims_for_session(
         &e.state,
         &ClaimsRequest::new(e.user.id, &unbound).org(Some(e.other), None),
     )
@@ -179,7 +179,7 @@ async fn the_claims_wrapper_narrows_a_bound_session_to_its_org() {
     assert_eq!(c.sso_org, None);
 
     // Bound: no global roles, only the org's seat, no `mfa_enabled`, and the binding.
-    let c = build_treato_claims_for_session(&e.state, &ClaimsRequest::new(e.user.id, &bound))
+    let c = build_lullaby_claims_for_session(&e.state, &ClaimsRequest::new(e.user.id, &bound))
         .await
         .unwrap();
     assert!(c.global_roles.is_empty());
@@ -194,14 +194,14 @@ async fn the_claims_wrapper_narrows_a_bound_session_to_its_org() {
     assert!(!c.mfa_enabled);
 
     // Bound, asking for the active org: its own works, another organization is dropped.
-    let c = build_treato_claims_for_session(
+    let c = build_lullaby_claims_for_session(
         &e.state,
         &ClaimsRequest::new(e.user.id, &bound).org(Some(e.org), None),
     )
     .await
     .unwrap();
     assert_eq!(c.active_org.unwrap().id, e.org.to_string());
-    let c = build_treato_claims_for_session(
+    let c = build_lullaby_claims_for_session(
         &e.state,
         &ClaimsRequest::new(e.user.id, &bound).org(Some(e.other), None),
     )
@@ -212,7 +212,7 @@ async fn the_claims_wrapper_narrows_a_bound_session_to_its_org() {
 
     // A bound session with no active seat has no tenant, but still carries the binding.
     let stranger = make_user(&e.state, UserStatus::Active, UserRole::User).await;
-    let c = build_treato_claims_for_session(
+    let c = build_lullaby_claims_for_session(
         &e.state,
         &ClaimsRequest::new(stranger.id, &bound).org(Some(e.org), None),
     )
@@ -224,8 +224,8 @@ async fn the_claims_wrapper_narrows_a_bound_session_to_its_org() {
 
     // The bearer token the harness minted carries it too.
     let token = payload(&e.bound.bearer);
-    assert_eq!(token["treato"]["sso_org"], e.org.to_string());
-    assert_eq!(token["treato"]["tenants"].as_array().unwrap().len(), 1);
+    assert_eq!(token["lullaby"]["sso_org"], e.org.to_string());
+    assert_eq!(token["lullaby"]["tenants"].as_array().unwrap().len(), 1);
     e.cleanup().await;
 }
 
@@ -282,10 +282,10 @@ async fn a_bound_code_makes_a_bound_session_that_stays_bound_through_both_refres
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
     let tokens = res.json();
     let access = payload(tokens["access_token"].as_str().unwrap());
-    assert_eq!(access["treato"]["sso_org"], e.org.to_string());
-    assert_eq!(access["treato"]["tenants"].as_array().unwrap().len(), 1);
-    assert_eq!(access["treato"]["tenants"][0]["id"], e.org.to_string());
-    assert_eq!(access["treato"]["global_roles"], json!([]));
+    assert_eq!(access["lullaby"]["sso_org"], e.org.to_string());
+    assert_eq!(access["lullaby"]["tenants"].as_array().unwrap().len(), 1);
+    assert_eq!(access["lullaby"]["tenants"][0]["id"], e.org.to_string());
+    assert_eq!(access["lullaby"]["global_roles"], json!([]));
     let sid = Uuid::parse_str(access["sid"].as_str().unwrap()).unwrap();
     let session = e.state.storage.sessions().get(sid).await.unwrap().unwrap();
     assert_eq!(session.sso_org_id, Some(e.org), "the session is bound");
@@ -306,8 +306,8 @@ async fn a_bound_code_makes_a_bound_session_that_stays_bound_through_both_refres
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
     let refreshed = res.json();
     let access = payload(refreshed["access_token"].as_str().unwrap());
-    assert_eq!(access["treato"]["sso_org"], e.org.to_string());
-    assert_eq!(access["treato"]["tenants"].as_array().unwrap().len(), 1);
+    assert_eq!(access["lullaby"]["sso_org"], e.org.to_string());
+    assert_eq!(access["lullaby"]["tenants"].as_array().unwrap().len(), 1);
     assert_eq!(access["amr"], json!(amr));
     let refresh = refreshed["refresh_token"]
         .as_str()
@@ -324,8 +324,8 @@ async fn a_bound_code_makes_a_bound_session_that_stays_bound_through_both_refres
     .await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
     let access = payload(res.json()["access_token"].as_str().unwrap());
-    assert_eq!(access["treato"]["sso_org"], e.org.to_string());
-    assert_eq!(access["treato"]["tenants"].as_array().unwrap().len(), 1);
+    assert_eq!(access["lullaby"]["sso_org"], e.org.to_string());
+    assert_eq!(access["lullaby"]["tenants"].as_array().unwrap().len(), 1);
     assert_eq!(access["amr"], json!(amr));
 
     let _ = e.state.storage.clients().delete(&client_id).await;
@@ -421,7 +421,7 @@ async fn token_exchange_refuses_a_bound_subject_and_one_with_no_session() {
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
     // The exchanged token is not bound and has no `sso_org`.
     let access = payload(res.json()["access_token"].as_str().unwrap());
-    assert!(access["treato"].get("sso_org").is_none());
+    assert!(access["lullaby"].get("sso_org").is_none());
     e.cleanup().await;
 }
 
@@ -504,9 +504,9 @@ async fn switch_org_keeps_a_bound_session_in_its_org() {
         assert_eq!(res.json()["active_org"]["org_id"], e.org.to_string());
         if via == Via::Bearer {
             let access = payload(res.json()["access_token"].as_str().unwrap());
-            assert_eq!(access["treato"]["sso_org"], e.org.to_string(), "{via:?}");
-            assert_eq!(access["treato"]["tenants"].as_array().unwrap().len(), 1);
-            assert_eq!(access["treato"]["active_org"]["id"], e.org.to_string());
+            assert_eq!(access["lullaby"]["sso_org"], e.org.to_string(), "{via:?}");
+            assert_eq!(access["lullaby"]["tenants"].as_array().unwrap().len(), 1);
+            assert_eq!(access["lullaby"]["active_org"]["id"], e.org.to_string());
         }
     }
     e.cleanup().await;
@@ -520,14 +520,14 @@ async fn a_bound_session_stays_bound_when_it_becomes_a_browser_session() {
         return;
     }
     let e = env(&[]).await;
-    let mut session = treato_common::Session::new(
+    let mut session = lullaby_common::Session::new(
         e.user.id,
-        treato_auth_core::JwtService::hash_refresh_token("bound-refresh-token"),
+        lullaby_core::JwtService::hash_refresh_token("bound-refresh-token"),
         chrono::Utc::now() + chrono::Duration::hours(1),
     );
     session.sso_org_id = Some(e.org);
     e.state.storage.sessions().create(&session).await.unwrap();
-    let claims = build_treato_claims_for_session(
+    let claims = build_lullaby_claims_for_session(
         &e.state,
         &ClaimsRequest::new(e.user.id, &SessionBinding::of_session(&session)),
     )
@@ -564,7 +564,7 @@ async fn a_bound_session_stays_bound_when_it_becomes_a_browser_session() {
         .unwrap();
     assert_eq!(auth.sso_org_id, Some(e.org));
     assert_eq!(
-        auth.claims.treato.unwrap().sso_org,
+        auth.claims.lullaby.unwrap().sso_org,
         Some(e.org.to_string()),
         "the request claims say so"
     );

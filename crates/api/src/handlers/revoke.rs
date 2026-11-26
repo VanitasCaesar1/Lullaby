@@ -1,6 +1,6 @@
 use axum::{extract::State, http::StatusCode};
+use lullaby_core::JwtService;
 use serde::Deserialize;
-use treato_auth_core::JwtService;
 
 use crate::AppState;
 
@@ -71,9 +71,9 @@ async fn revoke_token(state: &AppState, token: &str) {
             if let Err(e) = state.storage.sessions().delete(session.id).await {
                 tracing::error!(session_id = %session.id, "Failed to revoke session: {}", e);
             } else {
-                let audit = treato_common::AuditLog::new(
+                let audit = lullaby_common::AuditLog::new(
                     session.user_id,
-                    treato_common::AuditAction::TokenRevoked,
+                    lullaby_common::AuditAction::TokenRevoked,
                 )
                 .with_details(&format!("session_id: {}", session.id));
                 let _ = state.storage.audit().record_audit(&audit).await;
@@ -90,9 +90,9 @@ async fn revoke_token(state: &AppState, token: &str) {
             tracing::info!(token_hash = %token_hash, "Token revoked");
             // Audit: record token revocation (try to get user_id from token info)
             if let Ok(Some(info)) = state.storage.tokens().get(&token_hash).await {
-                let audit = treato_common::AuditLog::new(
+                let audit = lullaby_common::AuditLog::new(
                     info.user_id,
-                    treato_common::AuditAction::TokenRevoked,
+                    lullaby_common::AuditAction::TokenRevoked,
                 )
                 .with_details(&format!("client_id: {}", info.client_id));
                 let _ = state.storage.audit().record_audit(&audit).await;

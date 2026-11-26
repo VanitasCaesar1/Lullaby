@@ -38,7 +38,7 @@ pub use email::EmailService;
 pub use email_otp::{
     stored_code as email_otp_stored_code, EmailOtpPurpose, EmailOtpService, PendingEmailOtp,
 };
-pub use jwt::{Claims, JwtService, OrgM2mClaims, TreatoActiveOrg, TreatoClaims};
+pub use jwt::{Claims, JwtService, LullabyActiveOrg, LullabyClaims, OrgM2mClaims};
 pub use key_ring::KeyRing;
 pub use keys::RsaKeyPair;
 pub use ldap::{

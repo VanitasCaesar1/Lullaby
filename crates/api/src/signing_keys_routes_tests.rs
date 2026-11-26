@@ -1,7 +1,7 @@
 //! The signing-key console routes, Wave 4 commit K4 (`docs/designs/tokens-developers-wave4.md`,
 //! Item 1: "Routes", "Production gate (D19)", "Step-up and role").
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`. The `signing_keys`
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`. The `signing_keys`
 //! table is global, so every test holds the lock shared with `signing_keys_tests`, empties the
 //! table and boots a ring from it (as `main` does), with the step-up guard on. Generating a key
 //! is real RSA key generation, so each test rotates or replaces as few times as it can.
@@ -12,15 +12,15 @@ use axum::{
     Router,
 };
 use chrono::{Duration, Utc};
+use lullaby_common::config::{Config, DeploymentName};
+use lullaby_common::{SecretBox, User, UserRole, UserStatus};
+use lullaby_core::key_ring::KeyRing;
+use lullaby_core::keys::{boot_signing_keys, BootParams};
+use lullaby_core::JwtService;
+use lullaby_storage::audit::AuditEventFilter;
+use lullaby_storage::signing_keys::KeyStatus;
 use serde_json::{json, Value};
 use std::sync::Arc;
-use treato_auth_core::key_ring::KeyRing;
-use treato_auth_core::keys::{boot_signing_keys, BootParams};
-use treato_auth_core::JwtService;
-use treato_common::config::{Config, DeploymentName};
-use treato_common::{SecretBox, User, UserRole, UserStatus};
-use treato_storage::audit::AuditEventFilter;
-use treato_storage::signing_keys::KeyStatus;
 use uuid::Uuid;
 
 use crate::handlers::console_guard::{ConsolePurpose, STEP_UP_HEADER};
@@ -172,7 +172,7 @@ impl Fx {
         .await
     }
 
-    async fn rows(&self) -> Vec<treato_storage::signing_keys::SigningKeyRow> {
+    async fn rows(&self) -> Vec<lullaby_storage::signing_keys::SigningKeyRow> {
         self.state.storage.signing_keys().list().await.unwrap()
     }
 
@@ -203,7 +203,7 @@ impl Fx {
             .collect()
     }
 
-    async fn events(&self, key: &str) -> Vec<treato_common::audit::StoredAuditEvent> {
+    async fn events(&self, key: &str) -> Vec<lullaby_common::audit::StoredAuditEvent> {
         self.state
             .storage
             .audit()

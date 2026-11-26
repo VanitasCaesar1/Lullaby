@@ -1,14 +1,14 @@
 //! Deleting one's own account: a deletion proof, then `DELETE /account` with it.
 //!
-//! DB-backed: every test returns at once when `TREATO_TEST_DATABASE_URL` is unset. A password
+//! DB-backed: every test returns at once when `LULLABY_TEST_DATABASE_URL` is unset. A password
 //! proof stands in for a code (the SMS and email providers are not reachable from tests); all
 //! three channels mint the same proof.
 
 use axum::http::{Method, StatusCode};
 use axum::Router;
+use lullaby_common::{User, UserRole, UserStatus};
+use lullaby_core::PasswordService;
 use serde_json::{json, Value};
-use treato_auth_core::PasswordService;
-use treato_common::{User, UserRole, UserStatus};
 use uuid::Uuid;
 
 use super::sign_in_experience::tests::authed;
@@ -109,9 +109,9 @@ async fn a_person_deletes_their_own_account_with_a_proof_once() {
     let deleted = state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             target_id: Some(user.id.to_string()),
-            key_prefix: Some(treato_common::audit::key::USER_DELETED.to_string()),
+            key_prefix: Some(lullaby_common::audit::key::USER_DELETED.to_string()),
             limit: 10,
             ..Default::default()
         })

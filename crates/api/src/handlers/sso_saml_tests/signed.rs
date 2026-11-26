@@ -6,11 +6,11 @@
 
 use super::*;
 
+use lullaby_common::config::DatabaseConfig;
+use lullaby_common::SecretBox;
+use lullaby_storage::Storage;
 use openssl::hash::MessageDigest;
 use openssl::sign::Verifier;
-use treato_common::config::DatabaseConfig;
-use treato_common::SecretBox;
-use treato_storage::Storage;
 
 fn verified() -> OrgOpts {
     OrgOpts {
@@ -61,7 +61,7 @@ async fn live_signs(env: &Env, fx: &Fixture) -> bool {
         .unwrap()
         .sso_config
     {
-        Some(treato_common::SsoConfig::Saml(c)) => c.sign_requests,
+        Some(lullaby_common::SsoConfig::Saml(c)) => c.sign_requests,
         other => panic!("a SAML connection, got {other:?}"),
     }
 }
@@ -373,7 +373,7 @@ async fn sign_requests_true_without_master_keys_is_409_and_a_metadata_default_st
         .await
         .unwrap()
         .with_secret_box(std::sync::Arc::new(SecretBox::parse("").unwrap()));
-    env.state.saml_keys = treato_auth_core::SamlKeys::new(std::sync::Arc::new(storage));
+    env.state.saml_keys = lullaby_core::SamlKeys::new(std::sync::Arc::new(storage));
     env.app = app_for(env.state.clone()).await;
     let fx = fixture(
         &env,

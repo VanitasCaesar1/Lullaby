@@ -3,17 +3,17 @@
 //! console contact change) deletes the account's links in O and ends its sessions bound to O,
 //! except for an account O manages; the account's own list of links.
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` points at a database
-//! whose name starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
+//! whose name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 //! Every row uses a fresh `@example.invalid` address or domain and is deleted at the end.
 
 mod support;
 
 use chrono::{Duration, Utc};
-use treato_common::{
+use lullaby_common::{
     Credential, CredentialType, DomainVerification, Organization, Session, User, VerificationMethod,
 };
-use treato_storage::{Contact, LinkedVia, SsoLink, Storage};
+use lullaby_storage::{Contact, LinkedVia, SsoLink, Storage};
 use uuid::Uuid;
 
 struct Fx {
@@ -26,7 +26,7 @@ struct Fx {
 
 async fn fx() -> Option<Fx> {
     let url = support::test_url()?;
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = sqlx::PgPool::connect(&url).await.unwrap();

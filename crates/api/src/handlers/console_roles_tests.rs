@@ -2,16 +2,16 @@
 //! Part A): the wire strings, the role matrix over every console route, the target rules and the
 //! audit rows of the person-level reads.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::{
     http::{Method, StatusCode},
     Router,
 };
+use lullaby_common::audit::key;
+use lullaby_common::{ConsoleRole, User, UserRole, UserStatus};
+use lullaby_storage::audit::AuditEventFilter;
 use serde_json::{json, Value};
-use treato_common::audit::key;
-use treato_common::{ConsoleRole, User, UserRole, UserStatus};
-use treato_storage::audit::AuditEventFilter;
 use uuid::Uuid;
 
 use super::console_guard::CONSOLE_ROUTE_ROLES;
@@ -480,7 +480,7 @@ async fn support_password_reset_and_session_revoke_still_need_their_step_up() {
                 .storage
                 .step_up_proofs()
                 .insert_step_up_proof(
-                    &treato_auth_core::JwtService::hash_refresh_token(&proof),
+                    &lullaby_core::JwtService::hash_refresh_token(&proof),
                     support.id,
                     session,
                     purpose,
@@ -500,7 +500,7 @@ async fn support_password_reset_and_session_revoke_still_need_their_step_up() {
                 .method(Method::POST)
                 .uri(&revoke)
                 .header(axum::http::header::AUTHORIZATION, format!("Bearer {token}"))
-                .header("x-treato-step-up", proof)
+                .header("x-lullaby-step-up", proof)
                 .header(axum::http::header::CONTENT_TYPE, "application/json")
                 .body(axum::body::Body::from("{}"))
                 .unwrap();
@@ -735,7 +735,7 @@ async fn support_cannot_unlock_reset_or_revoke_for_an_account_with_any_console_r
             assert_eq!(error_text(&res), SUPER_ADMIN_REQUIRED, "{role:?} {uri}");
         }
         // A session of that account cannot be ended either.
-        let session = treato_common::Session::new(
+        let session = lullaby_common::Session::new(
             target.id,
             format!("hash-{}", Uuid::new_v4()),
             chrono::Utc::now() + chrono::Duration::hours(1),
@@ -991,7 +991,7 @@ async fn webhook_addresses_are_cut_to_scheme_and_host_below_admin() {
     state
         .storage
         .webhooks()
-        .create_hook(&treato_storage::webhooks::NewWebhook {
+        .create_hook(&lullaby_storage::webhooks::NewWebhook {
             id,
             url: full,
             secret: "whsec_test_secret_0123456789",

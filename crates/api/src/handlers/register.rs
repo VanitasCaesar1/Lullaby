@@ -3,9 +3,9 @@ use axum::{
     http::{HeaderMap, StatusCode},
     Json,
 };
+use lullaby_common::User;
+use lullaby_core::PasswordService;
 use serde::{Deserialize, Serialize};
-use treato_auth_core::PasswordService;
-use treato_common::User;
 use validator::Validate;
 
 use crate::sanitize;
@@ -150,9 +150,9 @@ pub async fn register(
     // Google, Apple, and Microsoft all return 200 with "Check your email" for both cases.
     let is_duplicate = match state.storage.users().create(&user).await {
         Ok(()) => false,
-        Err(treato_common::Error::UserAlreadyExists) => {
+        Err(lullaby_common::Error::UserAlreadyExists) => {
             tracing::info!(
-                email = %treato_common::redact::redact(&user.email),
+                email = %lullaby_common::redact::redact(&user.email),
                 "Registration attempt for existing email"
             );
             true
@@ -182,16 +182,16 @@ pub async fn register(
     tracing::info!(user_id = %user.id, "User registered");
 
     // Audit: record account creation
-    let audit = treato_common::AuditLog::new(user.id, treato_common::AuditAction::AccountCreated)
+    let audit = lullaby_common::AuditLog::new(user.id, lullaby_common::AuditAction::AccountCreated)
         .with_details("Registered via the test-account route (.invalid address)");
     let _ = state.storage.audit().record_audit(&audit).await;
 
     // Hooks: the AccountCreated row above fires `User.Created`; this one fires `PostRegister`.
-    let registered = treato_common::audit::AuditEvent::new(
-        treato_common::audit::key::INTERACTION_REGISTER_SUBMIT,
+    let registered = lullaby_common::audit::AuditEvent::new(
+        lullaby_common::audit::key::INTERACTION_REGISTER_SUBMIT,
     )
-    .actor(treato_common::audit::AuditActor::user(user.id))
-    .target(treato_common::audit::AuditTarget::new("user", user.id));
+    .actor(lullaby_common::audit::AuditActor::user(user.id))
+    .target(lullaby_common::audit::AuditTarget::new("user", user.id));
     let _ = state.storage.audit().record_event(&registered).await;
 
     // Welcome email (async, non-blocking)
@@ -218,11 +218,11 @@ mod tests {
 
     #[test]
     fn only_reserved_invalid_addresses_are_test_addresses() {
-        assert!(is_test_address("run-dr-30oct@treato.invalid"));
+        assert!(is_test_address("run-dr-30oct@lullaby.invalid"));
         assert!(is_test_address(" a@b.INVALID "));
         for real in [
-            "dr.priyasharma@treato.dev",
-            "ceo@treatoapp.com",
+            "dr.priyasharma@lullaby.test",
+            "ceo@lullaby.test",
             "a@invalid",
             "a@.invalid",
             "@x.invalid",

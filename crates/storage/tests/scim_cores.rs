@@ -3,8 +3,8 @@
 //! administrator's (B2), the lift takes only a row of its own organization, and the org's sessions
 //! end through the shared revocation.
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` points at a database
-//! whose name starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
+//! whose name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 
 mod support;
 
@@ -13,11 +13,11 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
 use chrono::{DateTime, Utc};
+use lullaby_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_common::webhook::HookEvent;
+use lullaby_common::{Organization, User, UserStatus};
+use lullaby_storage::{HookDispatcher, Storage};
 use sqlx::PgPool;
-use treato_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
-use treato_common::webhook::HookEvent;
-use treato_common::{Organization, User, UserStatus};
-use treato_storage::{HookDispatcher, Storage};
 use uuid::Uuid;
 
 /// Remembers the keys of the audit events it was told about.
@@ -46,7 +46,7 @@ struct Env {
 async fn env() -> Option<Env> {
     let url = support::test_url()?;
     let hooks = Arc::new(Recorder::default());
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap()
         .with_hook_dispatcher(hooks.clone());
@@ -449,10 +449,10 @@ async fn the_reach_facts_read_the_three_things_the_account_rule_needs() {
 
     // A seat here does not count; an active seat elsewhere does, a suspended one does not.
     let orgs = env.storage.organizations();
-    orgs.add_member(&treato_common::OrganizationMember::new(
+    orgs.add_member(&lullaby_common::OrganizationMember::new(
         org.id,
         person.id,
-        treato_common::MemberRole::Member,
+        lullaby_common::MemberRole::Member,
     ))
     .await
     .unwrap();
@@ -463,10 +463,10 @@ async fn the_reach_facts_read_the_three_things_the_account_rule_needs() {
             .unwrap()
             .other_active_seat
     );
-    orgs.add_member(&treato_common::OrganizationMember::new(
+    orgs.add_member(&lullaby_common::OrganizationMember::new(
         other.id,
         person.id,
-        treato_common::MemberRole::Member,
+        lullaby_common::MemberRole::Member,
     ))
     .await
     .unwrap();

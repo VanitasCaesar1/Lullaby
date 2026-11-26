@@ -202,7 +202,7 @@ export function useSecurity(options: UseSecurityOptions = {}): UseSecurity {
     setNeeded(null);
   };
   /**
-   * Runs an action that Treato ID may gate behind a proof. `run` gets the held proof when one was minted for what this
+   * Runs an action that Lullaby may gate behind a proof. `run` gets the held proof when one was minted for what this
    * action last asked for (`initial` before it has asked). A `step_up_required` refusal opens the check for the purpose
    * the server named (`factor_enrol` when it named none) and forgets the proof this call sent (a proof held for another
    * action is kept); a success spends the proof it sent.
@@ -217,7 +217,7 @@ export function useSecurity(options: UseSecurityOptions = {}): UseSecurity {
       if (needsStepUp(error)) {
         const purpose = stepUpPurpose(error) ?? FACTOR_ENROL;
         askedFor.current[key] = purpose;
-        // Only a proof this call sent and Treato ID refused is spent; a proof held for another action stays.
+        // Only a proof this call sent and Lullaby refused is spent; a proof held for another action stays.
         if (sent) dropProof();
         setNeeded(purpose);
       }

@@ -1,6 +1,6 @@
 //! Social login (Google + Sign in with Apple) shared types.
 //!
-//! A [`SocialAccount`] links a Treato `User` to an external provider identity,
+//! A [`SocialAccount`] links a Lullaby `User` to an external provider identity,
 //! keyed on the provider's stable `sub` claim (`provider_user_id`). The email is
 //! cached but is **not** the link key — it can change or be an Apple
 //! Hide-My-Email relay address.
@@ -58,7 +58,7 @@ impl std::fmt::Display for SocialProvider {
     }
 }
 
-/// A link between a Treato user and an external provider identity.
+/// A link between a Lullaby user and an external provider identity.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SocialAccount {
     pub id: Uuid,

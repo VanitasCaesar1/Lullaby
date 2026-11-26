@@ -1,6 +1,6 @@
 # Setup links (enterprise SSO phase D)
 
-An organization's owner invites one outside IT contact to set up the organization's single sign-on without a Treato
+An organization's owner invites one outside IT contact to set up the organization's single sign-on without a Lullaby
 account. Design: `docs/designs/enterprise-sso-phase-d.md` (rev 2, approved for build 31 Oct 2026). This file is what
 was built, how to run it, and which test covers which promise.
 
@@ -23,7 +23,7 @@ The migration numbers are those at build time (084 to 087, and 097 for D8); renu
    Issuing sets `enterprise_started_at`. The invitation is mailed after the commit; the token exists only in that mail.
 2. The contact opens `https://<issuer>/org-setup#t=<token>`. The page reads the fragment, drops it from the address bar
    and asks for a code. `POST /setup/open` mails a six-digit code to the contact and answers a masked address only.
-3. `POST /setup/verify` turns the right code into the `__Host-treato_setup` cookie (idle 30 minutes, absolute 8 hours,
+3. `POST /setup/verify` turns the right code into the `__Host-lullaby_setup` cookie (idle 30 minutes, absolute 8 hours,
    three sessions a link). Ten wrong codes lock **new** sign-ins for 1 hour, then 6 hours, then 24 hours; a lock never
    revokes the link and never ends a live session.
 4. The portal lets the contact add and verify domains (a verified one still waits for an owner), save, test and submit a
@@ -93,7 +93,7 @@ it. `audit_stream` is always refused at issue (`400 intent_unavailable`); `scim`
 | T-D7 hostile IdP | `a_test_started_by_a_link_audits_as_setup_link`, `the_contact_sees_no_verdict_in_a_test_result` (draft only, owner approval), `a_link_that_moves_the_token_endpoint_without_a_secret_is_refused`, `a_link_that_saves_without_a_secret_is_refused_even_for_the_same_endpoints`, `an_owner_who_moves_the_token_endpoint_without_a_secret_is_refused` (a saved OIDC client secret is never reused by a link, nor for another token endpoint) |
 | T-D8 hostile domain | `a_link_with_intent_domain_adds_a_domain_through_the_core_and_audits_setup_link`, `claimed_elsewhere_uses_the_neutral_answer`, `a_domain_listed_by_another_organization_gets_the_neutral_answer_for_a_link`, `adding_and_deleting_in_a_loop_stops_at_ten`, `parallel_adds_cannot_pass_ten`, `a_link_cannot_delete_a_verified_or_an_owner_added_domain` |
 | T-D9 owner-only operations | `owner_only_handlers_hold_a_member_actor`, `as_member_is_none_for_a_setup_link`, `a_link_cannot_call_approve_remove_carry_or_policy`, `setup_routes_are_recorded_as_their_own_class` |
-| T-D10 cookie and token in the wrong place | `a_treato_jwt_never_opens_a_setup_route_and_the_setup_cookie_never_opens_another`, `no_setup_path_is_in_protected_routes`, `m2m_token_refused_on_every_route` |
+| T-D10 cookie and token in the wrong place | `a_lullaby_jwt_never_opens_a_setup_route_and_the_setup_cookie_never_opens_another`, `no_setup_path_is_in_protected_routes`, `m2m_token_refused_on_every_route` |
 | T-D11 issuing abuse | `the_sixth_issue_in_a_day_is_429`, `without_a_proof_or_with_an_unanchored_factor_it_is_403`, `a_non_owner_admin_is_403_owner_required`, `setup_link_manage_is_minted_only_by_an_anchored_factor_and_then_issues` |
 | T-D12 the audit story names a person | `a_setup_link_actor_audits_as_setup_link_with_no_name`, `a_link_save_and_submit_leave_the_user_columns_null_and_set_via_setup_link`, `a_link_test_stores_no_user_id_in_the_login_state_or_the_result`, `events_api_returns_actor_type_setup_link_and_filters_by_the_link_id` |
 | T-D13 the contact email lingers | `the_contact_email_is_scrubbed_thirty_days_after_revoke`, `the_retention_worker_runs_the_setup_link_step`, `scrub_contact_nulls_every_row_with_that_address_and_audits_a_count_not_the_address`, `account_erasure_leaves_link_rows_to_the_retention_scrub` |

@@ -3,11 +3,11 @@
 //! authenticator app off or remove a passkey.
 //!
 //! - `POST /2fa/backup/regenerate` and `DELETE /2fa/totp`: a spendable `mfa_change` proof
-//!   (`X-Treato-Step-Up`) or a current authenticator code / unused backup code in the body.
+//!   (`X-Lullaby-Step-Up`) or a current authenticator code / unused backup code in the body.
 //! - `DELETE /2fa/passkeys/:id`: a spendable `passkey_change` proof.
 //!
 //! The rule is always on: it does not follow `console_step_up_required` (the test harness runs
-//! with that off). DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`.
+//! with that off). DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::{
     body::Body,
@@ -15,9 +15,9 @@ use axum::{
     Router,
 };
 use chrono::{Duration, Utc};
+use lullaby_common::{User, UserRole, UserStatus};
+use lullaby_core::{hash_backup_code, JwtService, TotpService};
 use serde_json::{json, Value};
-use treato_auth_core::{hash_backup_code, JwtService, TotpService};
-use treato_common::{User, UserRole, UserStatus};
 use uuid::Uuid;
 
 use super::console_guard::{STEP_UP_HEADER, STEP_UP_REQUIRED};
@@ -42,7 +42,7 @@ pub(super) async fn mint_by(
     state
         .storage
         .step_up_proofs()
-        .insert_step_up_proof_with(&treato_storage::NewStepUpProof {
+        .insert_step_up_proof_with(&lullaby_storage::NewStepUpProof {
             token_hash: &JwtService::hash_refresh_token(&proof),
             user_id: user.id,
             session_id: session,
@@ -157,7 +157,7 @@ impl Env {
     }
 
     fn code(&self) -> String {
-        TotpService::generate_current(&self.secret, &self.user.email, "Treato ID").unwrap()
+        TotpService::generate_current(&self.secret, &self.user.email, "Lullaby").unwrap()
     }
 
     async fn regenerate(&self, proof: Option<&str>, body: Option<Value>) -> TestResponse {

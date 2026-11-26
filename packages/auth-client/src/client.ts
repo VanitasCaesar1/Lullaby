@@ -7,7 +7,7 @@ import type { Tokens } from './refresh';
 import { CLIENT_HEADER, CLIENT_VERSION } from './version';
 
 export interface AuthClientOptions {
-  /** Where treato-auth is, with no trailing slash (`https://auth.treatoapp.com`). */
+  /** Where lullaby is, with no trailing slash (`https://auth.lullaby.test`). */
   baseUrl: string;
   /** The tokens now held, or `null` when signed out. */
   getTokens: () => Tokens | null | Promise<Tokens | null>;
@@ -16,10 +16,10 @@ export interface AuthClientOptions {
   /** Called when a refresh is refused (the session is over); sign the person out. */
   onSessionExpired?: (error: AuthApiError) => void;
   /**
-   * Send `X-Treato-Client: <version>` on every request (default `true`). The backend answers
+   * Send `X-Lullaby-Client: <version>` on every request (default `true`). The backend answers
    * `401 token_stale` only to requests that carry it, and this client retries such an answer once
    * after a refresh. With `false` neither happens and every answer is passed through. A browser
-   * calling treato-auth directly must leave it off until treato-auth's CORS list allows the
+   * calling lullaby directly must leave it off until lullaby's CORS list allows the
    * header (the server-side clients of the BFF apps are not affected).
    */
   clientHeader?: boolean;

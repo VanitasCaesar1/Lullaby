@@ -8,8 +8,8 @@
 //! stays the authority: a control the console shows is still refused to a role that lacks it.
 
 use axum::{extract::State, Extension, Json};
+use lullaby_common::ConsoleRole;
 use serde::Serialize;
-use treato_common::ConsoleRole;
 use uuid::Uuid;
 
 use super::console_guard::CONSOLE_ROUTE_ROLES;

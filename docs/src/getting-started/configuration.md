@@ -1,6 +1,6 @@
 # Configuration
 
-Treato ID uses a TOML configuration file. By default, it looks for `config.toml` in the current directory.
+Lullaby uses a TOML configuration file. By default, it looks for `config.toml` in the current directory.
 
 ## Full Configuration Reference
 
@@ -28,10 +28,10 @@ Configuration can be overridden with environment variables:
 
 | Variable | Config Key | Example |
 |----------|------------|---------|
-| `TREATO_ID_HOST` | server.host | `0.0.0.0` |
-| `TREATO_ID_PORT` | server.port | `3005` |
-| `TREATO_ID_JWT_ISSUER` | jwt.issuer | `https://auth.example.com` |
-| `TREATO_ID_DATA_PATH` | storage.path | `/var/lib/treato-id` |
+| `LULLABY_HOST` | server.host | `0.0.0.0` |
+| `LULLABY_PORT` | server.port | `3005` |
+| `LULLABY_JWT_ISSUER` | jwt.issuer | `https://auth.example.com` |
+| `LULLABY_DATA_PATH` | storage.path | `/var/lib/lullaby` |
 
 ## Production Configuration
 
@@ -46,7 +46,7 @@ access_token_ttl_secs = 900      # 15 minutes
 refresh_token_ttl_secs = 604800  # 7 days (shorter for security)
 
 [storage]
-path = "/var/lib/treato-id/data"
+path = "/var/lib/lullaby/data"
 
 [security]
 max_login_attempts = 3           # Stricter lockout
@@ -129,13 +129,13 @@ Control log verbosity with the `RUST_LOG` environment variable:
 
 ```bash
 # Debug logging
-RUST_LOG=debug ./treato-api
+RUST_LOG=debug ./lullaby
 
 # Info only
-RUST_LOG=info ./treato-api
+RUST_LOG=info ./lullaby
 
 # Specific modules
-RUST_LOG=treato_api=debug,treato_auth_core=info ./treato-api
+RUST_LOG=lullaby=debug,lullaby_core=info ./lullaby
 ```
 
 ## Branding
@@ -193,6 +193,18 @@ For passkey support, configure your relying party:
 rp_id = "yourdomain.com"           # Your domain (no protocol)
 origins = ["https://yourdomain.com"]
 # rp_name = "Your App Name"        # default: [branding] product_name
+```
+
+## Domain Verification
+
+An organization proves it owns a domain with a TXT record at `_lullaby-verification.<domain>` or
+the file `https://<domain>/.well-known/lullaby-verification.txt`; neither needs a setting. The
+CNAME method points `_lullaby-verification.<domain>` at `<token>.<cname_zone>`, a DNS zone you
+run. With no zone configured the server refuses the CNAME method.
+
+```toml
+[domain_verification]
+cname_zone = "verify.yourdomain.com"   # env: DOMAIN_VERIFICATION_CNAME_ZONE
 ```
 
 ## Example Configurations

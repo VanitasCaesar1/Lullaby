@@ -3,21 +3,21 @@
 //! "tested" is a verified result of a version, and a login state keeps what it tests through save
 //! and consume.
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` points at a database
-//! whose name starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
+//! whose name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 
 mod support;
 
 use chrono::{Duration, Utc};
+use lullaby_common::{Organization, SsoLoginState};
+use lullaby_storage::{NewSsoTestResult, Storage};
 use serde_json::json;
-use treato_common::{Organization, SsoLoginState};
-use treato_storage::{NewSsoTestResult, Storage};
 use uuid::Uuid;
 
 async fn storage() -> Option<Storage> {
     let url = support::test_url()?;
     Some(
-        Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+        Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
             .await
             .unwrap(),
     )

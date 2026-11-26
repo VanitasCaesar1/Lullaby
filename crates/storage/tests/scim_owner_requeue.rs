@@ -4,17 +4,17 @@
 //! account's directory rows in the same transaction; migration 098 queues every live person of every
 //! authoritative directory once (the deploy itself ends the exemption of former manual admins).
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` points at a database
-//! whose name starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
+//! whose name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 
 mod support;
 
+use lullaby_common::{MemberRole, Organization, OrganizationMember, User};
+use lullaby_storage::organizations::TransferOutcome;
+use lullaby_storage::scim::{DirectoryState, NewScimUser, ScimDirectory};
+use lullaby_storage::{SeatPut, Storage};
 use serde_json::json;
 use sqlx::PgPool;
-use treato_common::{MemberRole, Organization, OrganizationMember, User};
-use treato_storage::organizations::TransferOutcome;
-use treato_storage::scim::{DirectoryState, NewScimUser, ScimDirectory};
-use treato_storage::{SeatPut, Storage};
 use uuid::Uuid;
 
 struct Env {
@@ -24,7 +24,7 @@ struct Env {
 
 async fn env() -> Option<Env> {
     let url = support::test_url()?;
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let raw = PgPool::connect(&url).await.unwrap();
@@ -436,7 +436,7 @@ async fn a_console_role_change_that_drops_the_owner_row_queues_the_person() {
         &[viewer],
         &[],
         None,
-        treato_storage::org_custom_roles::AdminRoles::Refuse,
+        lullaby_storage::org_custom_roles::AdminRoles::Refuse,
     )
     .await
     .unwrap();
@@ -449,7 +449,7 @@ async fn a_console_role_change_that_drops_the_owner_row_queues_the_person() {
         &[viewer],
         &[],
         None,
-        treato_storage::org_custom_roles::AdminRoles::Refuse,
+        lullaby_storage::org_custom_roles::AdminRoles::Refuse,
     )
     .await
     .unwrap();

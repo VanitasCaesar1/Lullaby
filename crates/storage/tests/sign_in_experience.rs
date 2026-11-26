@@ -1,27 +1,27 @@
 //! DB-backed tests for migration 025 (`sign_in_experience`, `organizations.is_mfa_required`)
 //! and `SignInExperienceStore`.
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name starts with
-//! `treato_test_`; otherwise each test is a no-op.
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
+//! `lullaby_test_`; otherwise each test is a no-op.
 //!
 //! The table has one global row: tests that read or change it hold `ROW_LOCK` and put the seed
 //! back before releasing it.
 
 mod support;
 
+use lullaby_common::{MfaPolicy, Organization, SignInExperience, SignInMethod};
+use lullaby_storage::Storage;
 use serde_json::json;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
 use support::test_url;
-use treato_common::{MfaPolicy, Organization, SignInExperience, SignInMethod};
-use treato_storage::Storage;
 use uuid::Uuid;
 
 static ROW_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 async fn connect(url: &str) -> (Storage, PgPool) {
     // Connecting through Storage runs the migrations.
-    let storage = Storage::connect(url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = PgPoolOptions::new()

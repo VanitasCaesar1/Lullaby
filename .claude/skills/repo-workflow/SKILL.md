@@ -1,6 +1,6 @@
 ---
 name: repo-workflow
-description: How any change lands in treato-auth. Load before editing, committing or running anything in this repo.
+description: How any change lands in lullaby. Load before editing, committing or running anything in this repo.
 ---
 
 # Repo workflow
@@ -25,10 +25,10 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
-If the task touched storage, also run the DB-backed tests against a `treato_test_*` database, with
-`TREATO_REQUIRE_DB=1` so a test that finds no database fails instead of passing as a skip:
+If the task touched storage, also run the DB-backed tests against a `lullaby_test_*` database, with
+`LULLABY_REQUIRE_DB=1` so a test that finds no database fails instead of passing as a skip:
 ```bash
-source ~/.treato-auth-test-db.env && TREATO_TEST_DATABASE_URL="$TREATO_TEST_DATABASE_URL_1" TREATO_REQUIRE_DB=1 cargo test -j2 --workspace -- --test-threads=2
+source ~/.lullaby-test-db.env && LULLABY_TEST_DATABASE_URL="$LULLABY_TEST_DATABASE_URL_1" LULLABY_REQUIRE_DB=1 cargo test -j2 --workspace -- --test-threads=2
 ```
 If the task touched `web/`, also run `cd web && npm run typecheck && npm test` (Vitest, `web/vitest.config.ts`).
 When you chain gates and a commit in one shell command, make every gate a hard stop. Use one line per gate ending in `|| exit 1`; do not rely on `set -e` inside `&&`/`;` lists (a failing command inside an `&&` list does not trigger `set -e`), and never end a gate in `| head` or `| grep` (the pipeline's status is the last command's). Pattern:

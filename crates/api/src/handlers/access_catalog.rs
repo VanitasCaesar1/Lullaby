@@ -1,5 +1,5 @@
 //! The access catalog, for platform administrators: which global roles, organization scopes and
-//! organization template roles exist (`treato_storage::access_catalog` holds the rules). Behind
+//! organization template roles exist (`lullaby_storage::access_catalog` holds the rules). Behind
 //! `admin_middleware` (the browser session); reading needs the console Read-only role, every write
 //! the Admin role and a `console_access_catalog_change` step-up proof, spent by a layer in
 //! `routes.rs`. Every write is audited (`AccessCatalog.*`).
@@ -33,12 +33,12 @@ use axum::{
     http::{HeaderMap, StatusCode},
     Extension, Json,
 };
-use serde::Deserialize;
-use serde_json::json;
-use treato_common::audit::{key as audit_key, AuditActor, AuditEvent, AuditTarget};
-use treato_storage::access_catalog::{
+use lullaby_common::audit::{key as audit_key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_storage::access_catalog::{
     CatalogError, GlobalRole, OrgScope, RoleChange, TemplateRole,
 };
+use serde::Deserialize;
+use serde_json::json;
 use uuid::Uuid;
 
 use super::console_audit;

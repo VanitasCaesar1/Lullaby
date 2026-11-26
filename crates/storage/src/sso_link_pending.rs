@@ -7,8 +7,8 @@
 //! link exactly one gets the row.
 
 use chrono::{DateTime, Utc};
+use lullaby_common::{Error, Result};
 use sqlx::{PgConnection, PgPool};
-use treato_common::{Error, Result};
 use uuid::Uuid;
 
 use crate::Initiated;
@@ -23,7 +23,7 @@ pub const MAX_PENDING_ATTEMPTS: i32 = 5;
 pub struct SsoLinkPending {
     /// SHA-256 (hex) of the secret in the URL fragment.
     pub id_hash: String,
-    /// SHA-256 (hex) of the token in the `treato_sso_handoff` cookie.
+    /// SHA-256 (hex) of the token in the `lullaby_sso_handoff` cookie.
     pub browser_hash: String,
     pub organization_id: Uuid,
     /// The account the person must prove they hold.

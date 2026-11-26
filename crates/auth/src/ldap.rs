@@ -1,13 +1,13 @@
 /// LDAP authentication and directory sync service.
 ///
 /// Supports Active Directory, OpenLDAP, and any RFC 4511-compliant LDAP server.
-/// Used to authenticate Treato internal staff against a corporate directory.
+/// Used to authenticate an operator's internal staff against a corporate directory.
 ///
 /// # Flow
 /// 1. Bind with service account to search the directory
 /// 2. Find the user's DN by email or sAMAccountName
 /// 3. Bind with the user's DN + password to verify credentials
-/// 4. Fetch group memberships → map to treato-auth roles
+/// 4. Fetch group memberships → map to lullaby roles
 /// 5. Return a resolved [`LdapIdentity`] for session issuance
 use std::collections::HashMap;
 
@@ -84,7 +84,7 @@ pub struct LdapTlsConfig {
 
 #[derive(Debug, Clone)]
 pub struct LdapIdentity {
-    /// User's DN in the directory (e.g. "CN=John,OU=Users,DC=corp,DC=treato,DC=com")
+    /// User's DN in the directory (e.g. "CN=John,OU=Users,DC=corp,DC=example,DC=com")
     pub dn: String,
     pub email: String,
     pub display_name: Option<String>,
@@ -93,7 +93,7 @@ pub struct LdapIdentity {
     pub employee_id: Option<String>,
     /// LDAP group names the user belongs to
     pub groups: Vec<String>,
-    /// Mapped treato-auth role (derived from role_mappings)
+    /// Mapped lullaby role (derived from role_mappings)
     pub role: Option<String>,
 }
 
@@ -169,7 +169,7 @@ impl LdapService {
 
         let _ = ldap.unbind().await;
         info!(
-            identity = %treato_common::redact::redact(&identity.email),
+            identity = %lullaby_common::redact::redact(&identity.email),
             "LDAP authentication successful"
         );
         Ok(identity)

@@ -23,10 +23,10 @@ async function readBody(req: IncomingMessage): Promise<string> {
 }
 
 /**
- * A stand-in for the backend gateway and for treato-auth's `/refresh`.
+ * A stand-in for the backend gateway and for lullaby's `/refresh`.
  *
  * `PUT /password` and `GET /profile` accept `Bearer fresh`. With any other token they answer
- * `401 token_stale` (the gateway's envelope) to a request that carries `X-Treato-Client`, and a
+ * `401 token_stale` (the gateway's envelope) to a request that carries `X-Lullaby-Client`, and a
  * plain `401 {"error": "Invalid or expired token"}` to one that does not: the same split the
  * program design gives the real gateway. `POST /refresh` hands out `fresh` / `refresh-2` after
  * `refreshDelayMs`, or refuses with 401 when `refuseRefresh` is set. With `alwaysStale` even the
@@ -37,7 +37,7 @@ export async function startStub(
     refreshDelayMs?: number;
     refuseRefresh?: boolean;
     alwaysStale?: boolean;
-    /** Answer `token_stale` even to a request without `X-Treato-Client` (a misbehaving server). */
+    /** Answer `token_stale` even to a request without `X-Lullaby-Client` (a misbehaving server). */
     staleToAll?: boolean;
   } = {},
 ): Promise<Stub> {
@@ -46,7 +46,7 @@ export async function startStub(
     const body = await readBody(req);
     const path = req.url ?? '';
     const authorization = req.headers.authorization;
-    const clientHeader = req.headers['x-treato-client'] as string | undefined;
+    const clientHeader = req.headers['x-lullaby-client'] as string | undefined;
     seen.push({ method: req.method ?? '', path, authorization, clientHeader, body });
     const json = (status: number, value: unknown, headers: Record<string, string> = {}) => {
       res.writeHead(status, { 'content-type': 'application/json', ...headers });

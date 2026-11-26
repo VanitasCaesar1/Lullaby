@@ -24,11 +24,11 @@
 //! factor already needs a `factor_enrol` proof for another (`passkey::require_enrol_proof`), and a
 //! token must not let a stolen phone number bypass a factor the account holds.
 
+use lullaby_common::factor::FactorRef;
+use lullaby_common::User;
 use rand::{rngs::OsRng, RngCore};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use treato_common::factor::FactorRef;
-use treato_common::User;
 use uuid::Uuid;
 
 use super::factor_anchor::{is_anchored_for_org, phone_factor_ref, FactorId};
@@ -189,9 +189,9 @@ pub(crate) fn spent() -> ApiError {
 
 /// The enrolment record of a factor made with `scope`: no session exists, so no binding; the
 /// phone code is the method.
-pub(crate) fn record(scope: &EnrolmentScope) -> treato_common::factor::EnrolmentRecord {
-    treato_common::factor::EnrolmentRecord {
-        amr: Some(vec![treato_common::amr::method::SMS.to_string()]),
+pub(crate) fn record(scope: &EnrolmentScope) -> lullaby_common::factor::EnrolmentRecord {
+    lullaby_common::factor::EnrolmentRecord {
+        amr: Some(vec![lullaby_common::amr::method::SMS.to_string()]),
         sso_org_id: None,
         via_factor: Some(scope.first_factor.clone()),
         via_enrol_token: true,

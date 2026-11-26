@@ -9,10 +9,10 @@ use axum::{
     Json,
 };
 use chrono::Utc;
+use lullaby_common::protection::Surface;
+use lullaby_common::Session;
+use lullaby_core::{verify_backup_code, AuthenticationState, JwtService, PasswordService};
 use serde::{Deserialize, Serialize};
-use treato_auth_core::{verify_backup_code, AuthenticationState, JwtService, PasswordService};
-use treato_common::protection::Surface;
-use treato_common::Session;
 use uuid::Uuid;
 
 use crate::error::ApiError;
@@ -219,7 +219,7 @@ fn default_mfa_method() -> String {
 /// with the challenge for the audit event the completed sign-in writes.
 pub(crate) async fn create_mfa_challenge(
     state: &AppState,
-    user: &treato_common::User,
+    user: &lullaby_common::User,
     reason: Option<AdaptiveReason>,
     first_factor: &str,
 ) -> Result<LoginResponse, (StatusCode, Json<ErrorResponse>)> {
@@ -231,7 +231,7 @@ pub(crate) async fn create_mfa_challenge(
 /// none, so their response stays what it was before adaptive MFA reached them.
 pub(crate) async fn create_mfa_challenge_with(
     state: &AppState,
-    user: &treato_common::User,
+    user: &lullaby_common::User,
     shown: Option<AdaptiveReason>,
     remembered: Option<AdaptiveReason>,
     first_factor: &str,
@@ -265,7 +265,7 @@ pub(crate) async fn create_mfa_challenge_with(
         methods.push("totp".to_string());
     }
     // After a passkey sign-in a second passkey prompt would be no second step: offer the others.
-    if user.has_passkeys() && first_factor != treato_common::amr::method::PASSKEY {
+    if user.has_passkeys() && first_factor != lullaby_common::amr::method::PASSKEY {
         methods.push("passkey".to_string());
     }
     if !user.backup_codes.is_empty() {
@@ -323,7 +323,7 @@ impl From<GateRefusal> for SignInError {
 /// database: a read error fails closed, a locked row refuses with `Retry-After`, and with
 /// `progressive_lockout` off nothing is refused (the book still records failures, D14).
 pub(super) fn gate_from(
-    read: treato_common::Result<Option<treato_common::AccountLockout>>,
+    read: lullaby_common::Result<Option<lullaby_common::AccountLockout>>,
     progressive_lockout: bool,
     route: GateRoute,
 ) -> Result<(), GateRefusal> {
@@ -397,7 +397,7 @@ pub(super) async fn lockout_gate(
 async fn begins_with_a_password(state: &AppState, mfa_token: &str) -> bool {
     super::mfa_policy::peek_first_factor(state, mfa_token)
         .await
-        .is_some_and(|first| first == treato_common::amr::method::PASSWORD || first == "ldap")
+        .is_some_and(|first| first == lullaby_common::amr::method::PASSWORD || first == "ldap")
 }
 
 /// A fixed Argon2id hash with the parameters real hashes use, of a password nobody has. An
@@ -456,11 +456,11 @@ pub(super) async fn record_credential_failure(
                 consecutive_lockouts = recorded.lockout.consecutive_lockouts,
                 "Account locked due to failed attempts"
             );
-            let event = treato_common::audit::AuditEvent::new(
-                treato_common::audit::key::IDENTIFIER_LOCKOUT,
+            let event = lullaby_common::audit::AuditEvent::new(
+                lullaby_common::audit::key::IDENTIFIER_LOCKOUT,
             )
-            .actor(treato_common::audit::AuditActor::system(source))
-            .target(treato_common::audit::AuditTarget::new("user", user_id))
+            .actor(lullaby_common::audit::AuditActor::system(source))
+            .target(lullaby_common::audit::AuditTarget::new("user", user_id))
             .context_from(Some(ip), Some(ua), None);
             let _ = state.storage.audit().record_event(&event).await;
             // The holder hears of it: an e-mail where there is an address, and a push through
@@ -589,7 +589,7 @@ pub async fn login(
     let mut user = match state
         .storage
         .credentials()
-        .find_by_identifier(treato_common::CredentialType::Email, &email_normalized)
+        .find_by_identifier(lullaby_common::CredentialType::Email, &email_normalized)
         .await
     {
         Ok(Some(cred)) if cred.is_verified => {
@@ -653,10 +653,10 @@ pub async fn login(
                 found
             } else {
                 // Migrate: create email credential for existing user
-                let cred = treato_common::Credential {
+                let cred = lullaby_common::Credential {
                     id: uuid::Uuid::new_v4(),
                     user_id: found.id,
-                    credential_type: treato_common::CredentialType::Email,
+                    credential_type: lullaby_common::CredentialType::Email,
                     identifier: req.email.clone(),
                     identifier_normalized: email_normalized.clone(),
                     is_verified: found.email_verified,
@@ -728,10 +728,10 @@ pub async fn login(
             &state,
             &user.email,
             Some(user.id),
-            treato_common::LoginFailureReason::InvalidCredentials,
+            lullaby_common::LoginFailureReason::InvalidCredentials,
             &client_ip,
             &user_agent,
-            treato_common::LoginMethod::Password,
+            lullaby_common::LoginMethod::Password,
             req.client_id.as_deref(),
             req.app_source.as_deref(),
             ctx.device_key(),
@@ -755,7 +755,7 @@ pub async fn login(
     // A suspended account gets no tokens: a fresh access token would be accepted by any service
     // that checks tokens against the JWKS alone until it expires. Checked after the password, so
     // the status tells nothing to someone without it.
-    if user.status == treato_common::UserStatus::Suspended {
+    if user.status == lullaby_common::UserStatus::Suspended {
         return Err(SignInError::from((
             StatusCode::FORBIDDEN,
             Json(ErrorResponse {
@@ -874,7 +874,7 @@ pub async fn login(
                     &user,
                     &client_ip,
                     &user_agent,
-                    treato_common::LoginMethod::Password,
+                    lullaby_common::LoginMethod::Password,
                     req.client_id.as_deref(),
                     req.app_source.as_deref(),
                 )
@@ -912,7 +912,7 @@ pub async fn login(
             &state,
             &user,
             adaptive,
-            treato_common::amr::method::PASSWORD,
+            lullaby_common::amr::method::PASSWORD,
         )
         .await?;
         if let (Some(grant), Some(mfa_token)) = (break_glass, challenge.mfa_token.as_deref()) {
@@ -941,7 +941,7 @@ pub async fn login(
         return super::mfa_policy::create_enrollment_challenge(
             &state,
             &user,
-            treato_common::amr::method::PASSWORD,
+            lullaby_common::amr::method::PASSWORD,
         )
         .await
         .map(Json)
@@ -974,7 +974,7 @@ pub async fn login(
         LoginEvent {
             ip: &client_ip,
             ua: &user_agent,
-            method: treato_common::LoginMethod::Password,
+            method: lullaby_common::LoginMethod::Password,
             client_id: req.client_id.as_deref(),
             app_source: req.app_source.as_deref(),
             metadata: None,
@@ -1191,7 +1191,7 @@ pub async fn login_mfa(
                     &state,
                     &user.email,
                     Some(user.id),
-                    treato_common::LoginFailureReason::TwoFactorFailed,
+                    lullaby_common::LoginFailureReason::TwoFactorFailed,
                     &client_ip,
                     &user_agent,
                     first_method,
@@ -1247,7 +1247,7 @@ pub async fn login_mfa(
                     &state,
                     &user.email,
                     Some(user.id),
-                    treato_common::LoginFailureReason::TwoFactorFailed,
+                    lullaby_common::LoginFailureReason::TwoFactorFailed,
                     &client_ip,
                     &user_agent,
                     first_method,
@@ -1326,7 +1326,7 @@ pub async fn login_mfa(
                 .collect(),
         ),
         // A backup code is never a factor for anchoring (design §A.9).
-        (req.method == "totp").then_some(treato_common::factor::FactorRef::Totp),
+        (req.method == "totp").then_some(lullaby_common::factor::FactorRef::Totp),
     )
     .await?;
 
@@ -1410,15 +1410,15 @@ pub async fn enforce_session_limit_for_app(
 }
 
 /// The most live sessions a person may hold in one bucket: the `max_sessions_per_user` of the
-/// OAuth client the bucket names, else [`treato_common::oauth::DEFAULT_MAX_SESSIONS_PER_USER`]
+/// OAuth client the bucket names, else [`lullaby_common::oauth::DEFAULT_MAX_SESSIONS_PER_USER`]
 /// (a bucket that is not a client id, an unknown client, a failed lookup). Never below one.
 async fn session_cap(state: &AppState, bucket: &str) -> i64 {
     let cap = match state.storage.clients().get(bucket).await {
         Ok(Some(client)) => client.max_sessions_per_user,
-        Ok(None) => treato_common::oauth::DEFAULT_MAX_SESSIONS_PER_USER,
+        Ok(None) => lullaby_common::oauth::DEFAULT_MAX_SESSIONS_PER_USER,
         Err(e) => {
             tracing::warn!(error = %e, "Client lookup for the session cap failed; using the default");
-            treato_common::oauth::DEFAULT_MAX_SESSIONS_PER_USER
+            lullaby_common::oauth::DEFAULT_MAX_SESSIONS_PER_USER
         }
     };
     i64::from(cap.max(1))
@@ -1471,7 +1471,7 @@ pub async fn new_session(
     Session::new(
         user_id,
         refresh_token_hash,
-        chrono::Utc::now() + treato_common::SessionLifetime::of(native).idle,
+        chrono::Utc::now() + lullaby_common::SessionLifetime::of(native).idle,
     )
     .with_native(native)
 }
@@ -1480,7 +1480,7 @@ pub async fn new_session(
 /// the directory is trusted for identity, not for console power, so a group such as `admin`
 /// (`identity.role`) never sets `users.role`. Only an Owner grants a console role
 /// (`PUT /admin/users/:id/role`).
-fn new_ldap_user(identity: &treato_auth_core::LdapIdentity) -> treato_common::User {
+fn new_ldap_user(identity: &lullaby_core::LdapIdentity) -> lullaby_common::User {
     let display_name = identity.display_name.clone().or_else(|| {
         match (&identity.first_name, &identity.last_name) {
             (Some(f), Some(l)) => Some(format!("{} {}", f, l)),
@@ -1488,7 +1488,7 @@ fn new_ldap_user(identity: &treato_auth_core::LdapIdentity) -> treato_common::Us
             _ => None,
         }
     });
-    let mut user = treato_common::User::new(
+    let mut user = lullaby_common::User::new(
         identity.email.clone(),
         String::new(), // No local password: LDAP-only auth
     );
@@ -1508,18 +1508,18 @@ mod tests {
     #[test]
     fn a_directory_group_never_makes_a_new_account_a_console_admin() {
         for group_role in ["admin", "super_admin", "superadmin", "owner"] {
-            let identity = treato_auth_core::LdapIdentity {
+            let identity = lullaby_core::LdapIdentity {
                 dn: "CN=Ada,OU=Users,DC=corp,DC=example,DC=invalid".into(),
                 email: "ada@example.invalid".into(),
                 display_name: None,
                 first_name: Some("Ada".into()),
                 last_name: Some("Lovelace".into()),
                 employee_id: None,
-                groups: vec!["treato-admins".into()],
+                groups: vec!["lullaby-admins".into()],
                 role: Some(group_role.into()),
             };
             let user = new_ldap_user(&identity);
-            assert_eq!(user.role, treato_common::UserRole::User, "{group_role}");
+            assert_eq!(user.role, lullaby_common::UserRole::User, "{group_role}");
             assert_eq!(user.console_role(), None, "{group_role}");
             assert_eq!(user.name.as_deref(), Some("Ada Lovelace"));
             assert!(!user.email_verified);
@@ -1556,7 +1556,7 @@ mod tests {
 #[allow(clippy::too_many_arguments)]
 async fn issue_tokens_with_app(
     state: &AppState,
-    user: &treato_common::User,
+    user: &lullaby_common::User,
     user_agent: &str,
     ip_address: &str,
     app_source: Option<&str>,
@@ -1564,17 +1564,17 @@ async fn issue_tokens_with_app(
     device_name_header: Option<&str>,
     device_os_header: Option<&str>,
     strong_methods: Option<Vec<String>>,
-    auth_factor: Option<treato_common::factor::FactorRef>,
+    auth_factor: Option<lullaby_common::factor::FactorRef>,
 ) -> Result<(String, String, u64, String), (StatusCode, Json<ErrorResponse>)> {
     // Only this argument, the methods a ceremony verified, can establish assurance; `mfa` is
-    // added only when they are two factor classes (treato_common::amr). The session and the
+    // added only when they are two factor classes (lullaby_common::amr). The session and the
     // token record the same assurance from one clock read, so a code minted from the session
     // and every refresh carry exactly what this token carries.
     let assurance =
-        treato_common::SessionAssurance::verified(strong_methods.as_deref(), Utc::now());
+        lullaby_common::SessionAssurance::verified(strong_methods.as_deref(), Utc::now());
     // Resolve RBAC claims for direct login
-    let treato_claims = super::claims::with_mfa_enabled(
-        super::claims::build_treato_claims_for_session(
+    let lullaby_claims = super::claims::with_mfa_enabled(
+        super::claims::build_lullaby_claims_for_session(
             state,
             &crate::handlers::claims::ClaimsRequest::new(
                 user.id,
@@ -1602,7 +1602,7 @@ async fn issue_tokens_with_app(
             } else {
                 None
             },
-            treato_claims,
+            lullaby_claims,
             client_id,
             session_id,
             assurance.acr.as_deref(),
@@ -1624,7 +1624,7 @@ async fn issue_tokens_with_app(
 
     // Parse device info — prefer explicit headers from mobile apps, fall back to UA parsing
     let device =
-        treato_storage::device_info_from_headers(user_agent, device_name_header, device_os_header);
+        lullaby_storage::device_info_from_headers(user_agent, device_name_header, device_os_header);
     // Resolve geographic info from IP
     let geo = state.geoip.lookup(ip_address);
 
@@ -2088,7 +2088,7 @@ pub async fn login_mfa_passkey_finish(
     let passkey_factor = credentials
         .iter()
         .find(|s| s.id == matched_id)
-        .map(|s| treato_common::factor::FactorRef::Passkey(hex::encode(s.credential.cred_id())));
+        .map(|s| lullaby_common::factor::FactorRef::Passkey(hex::encode(s.credential.cred_id())));
     if let Some(stored) = credentials.iter_mut().find(|s| s.id == matched_id) {
         if let Some(updated) = outcome.updated_credential {
             stored.credential = updated;
@@ -2143,7 +2143,7 @@ pub async fn login_mfa_passkey_finish(
         Some(
             first_factor
                 .into_iter()
-                .chain(treato_common::amr::passkey_methods(user_verified))
+                .chain(lullaby_common::amr::passkey_methods(user_verified))
                 .collect(),
         ),
         passkey_factor,
@@ -2157,7 +2157,7 @@ pub async fn login_mfa_passkey_finish(
         LoginEvent {
             ip: &client_ip,
             ua: &user_agent,
-            method: treato_common::LoginMethod::Passkey,
+            method: lullaby_common::LoginMethod::Passkey,
             client_id: req.client_id.as_deref(),
             app_source: req.app_source.as_deref(),
             metadata: None,
@@ -2191,7 +2191,7 @@ pub async fn login_mfa_passkey_finish(
 pub(crate) struct LoginEvent<'a> {
     pub ip: &'a str,
     pub ua: &'a str,
-    pub method: treato_common::LoginMethod,
+    pub method: lullaby_common::LoginMethod,
     pub client_id: Option<&'a str>,
     pub app_source: Option<&'a str>,
     /// Extra fields for the `Interaction.SignIn.Submit` event (for example the upstream
@@ -2215,7 +2215,7 @@ impl<'a> LoginEvent<'a> {
     pub(crate) fn new(
         ip: &'a str,
         ua: &'a str,
-        method: treato_common::LoginMethod,
+        method: lullaby_common::LoginMethod,
         client_id: Option<&'a str>,
         app_source: Option<&'a str>,
     ) -> Self {
@@ -2246,10 +2246,10 @@ impl<'a> LoginEvent<'a> {
 /// Detects suspicious logins from new/unknown IP addresses.
 pub(crate) async fn fire_login_events(
     state: &AppState,
-    user: &treato_common::User,
+    user: &lullaby_common::User,
     ip: &str,
     ua: &str,
-    method: treato_common::LoginMethod,
+    method: lullaby_common::LoginMethod,
     client_id: Option<&str>,
     app_source: Option<&str>,
 ) {
@@ -2276,7 +2276,7 @@ pub(crate) async fn fire_login_events(
 /// Returns whether an alert email was queued.
 pub(crate) async fn fire_login_events_with(
     state: &AppState,
-    user: &treato_common::User,
+    user: &lullaby_common::User,
     event: LoginEvent<'_>,
 ) -> bool {
     let LoginEvent {
@@ -2298,7 +2298,7 @@ pub(crate) async fn fire_login_events_with(
     // location into the alert email below.
     let geo = state.geoip.lookup(ip);
     // Record login attempt in audit store (for login history)
-    let mut attempt = treato_common::LoginAttempt::success(user.id, &user.email, ip, ua)
+    let mut attempt = lullaby_common::LoginAttempt::success(user.id, &user.email, ip, ua)
         .with_login_method(method)
         .with_country_code(geo.as_ref().and_then(|g| g.country_code.clone()));
     if let Some(cid) = client_id {
@@ -2310,9 +2310,9 @@ pub(crate) async fn fire_login_events_with(
     let _ = state.storage.audit().record_login(&attempt).await;
 
     // Also record an audit log entry
-    let audit = treato_common::AuditLog::new(user.id, treato_common::AuditAction::Login)
+    let audit = lullaby_common::AuditLog::new(user.id, lullaby_common::AuditAction::Login)
         .with_request_info(ip, ua);
-    let mut audit_event = treato_common::audit::AuditEvent::from(&audit);
+    let mut audit_event = lullaby_common::audit::AuditEvent::from(&audit);
     let mut metadata = metadata;
     if let Some(reason) = adaptive_reason {
         metadata
@@ -2341,7 +2341,7 @@ pub(crate) async fn fire_login_events_with(
     if is_new_ip {
         // Log suspicious login audit entry
         let suspicious_audit =
-            treato_common::AuditLog::new(user.id, treato_common::AuditAction::SuspiciousLogin)
+            lullaby_common::AuditLog::new(user.id, lullaby_common::AuditAction::SuspiciousLogin)
                 .with_request_info(ip, ua)
                 .with_details(&format!("Login from new IP address: {}", ip));
         let _ = state.storage.audit().record_audit(&suspicious_audit).await;
@@ -2358,7 +2358,7 @@ pub(crate) async fn fire_login_events_with(
     // adaptive rule that fired with no challenge to answer it is an alert of its own. The holder
     // already gets the new-sign-in e-mail above when a rule fired, so this one adds only the
     // event (and so the push), never a second e-mail.
-    if protection::account_level(state, user.id).await >= treato_common::protection::Level::Soft {
+    if protection::account_level(state, user.id).await >= lullaby_common::protection::Level::Soft {
         super::security_alert::raise_account(
             state,
             None,
@@ -2373,7 +2373,7 @@ pub(crate) async fn fire_login_events_with(
     }
 
     // Parse UA for the login notification email
-    let device_info = treato_storage::parse_user_agent(ua);
+    let device_info = lullaby_storage::parse_user_agent(ua);
     let location_str = geo.as_ref().and_then(|g| {
         let parts: Vec<&str> = [g.city.as_deref(), g.country.as_deref()]
             .into_iter()
@@ -2432,15 +2432,15 @@ pub(crate) async fn fire_login_failure(
     state: &AppState,
     email: &str,
     user_id: Option<uuid::Uuid>,
-    reason: treato_common::LoginFailureReason,
+    reason: lullaby_common::LoginFailureReason,
     ip: &str,
     ua: &str,
-    method: treato_common::LoginMethod,
+    method: lullaby_common::LoginMethod,
     client_id: Option<&str>,
     app_source: Option<&str>,
     device_key: Option<&str>,
 ) {
-    let mut attempt = treato_common::LoginAttempt::failure(email, reason, ip, ua)
+    let mut attempt = lullaby_common::LoginAttempt::failure(email, reason, ip, ua)
         .with_login_method(method)
         .with_device_key(device_key.map(str::to_string));
     if let Some(uid) = user_id {
@@ -2456,7 +2456,7 @@ pub(crate) async fn fire_login_failure(
 
     // Also record an audit log for failed login (if we have a user_id)
     if let Some(uid) = user_id {
-        let audit = treato_common::AuditLog::new(uid, treato_common::AuditAction::LoginFailed)
+        let audit = lullaby_common::AuditLog::new(uid, lullaby_common::AuditAction::LoginFailed)
             .with_request_info(ip, ua)
             .with_details(&format!("reason: {:?}", reason));
         let _ = state.storage.audit().record_audit(&audit).await;
@@ -2483,10 +2483,10 @@ pub struct LdapLoginRequest {
 ///
 /// Flow:
 /// 1. Bind to LDAP with service account, search for user, bind with user creds
-/// 2. If user doesn't exist in treato-auth yet, auto-provision from LDAP attributes
-/// 3. Issue normal treato-auth tokens (access + refresh)
+/// 2. If user doesn't exist in lullaby yet, auto-provision from LDAP attributes
+/// 3. Issue normal lullaby tokens (access + refresh)
 ///
-/// This is used by treato-admin for internal staff login.
+/// This is used by example-admin for internal staff login.
 #[utoipa::path(
     post,
     path = "/login/ldap",
@@ -2507,7 +2507,7 @@ pub async fn login_ldap(
     headers: HeaderMap,
     Json(req): Json<LdapLoginRequest>,
 ) -> Result<Json<LoginResponse>, SignInError> {
-    use treato_auth_core::{LdapConfig, LdapPoolConfig, LdapService, LdapTlsConfig};
+    use lullaby_core::{LdapConfig, LdapPoolConfig, LdapService, LdapTlsConfig};
 
     // Check LDAP is configured and enabled
     let ldap_cfg_embed = state.config.ldap.as_ref().ok_or_else(|| {
@@ -2604,7 +2604,7 @@ pub async fn login_ldap(
     // Authenticate against LDAP
     let identity = match ldap_service.authenticate(&req.login, &req.password).await {
         Ok(identity) => identity,
-        Err(treato_auth_core::LdapError::InvalidCredentials) => {
+        Err(lullaby_core::LdapError::InvalidCredentials) => {
             let who = match named_account {
                 Some(user_id) => Who::Account(user_id),
                 None => Who::Identifier(&req.login),
@@ -2630,7 +2630,7 @@ pub async fn login_ldap(
                 }),
             )));
         }
-        Err(treato_auth_core::LdapError::UserNotFound) => {
+        Err(lullaby_core::LdapError::UserNotFound) => {
             protection::password_failed(&state, &ctx, Who::Identifier(&req.login)).await;
             if let Some(wait) = pre.refusal(false) {
                 return Err(throttled(wait));
@@ -2654,7 +2654,7 @@ pub async fn login_ldap(
     };
     protection::password_correct(&state, &ctx).await;
 
-    // Look up or auto-provision the user in treato-auth
+    // Look up or auto-provision the user in lullaby
     let user = match state.storage.users().get_by_email(&identity.email).await {
         Ok(Some(existing)) => existing,
         Ok(None) => {
@@ -2694,7 +2694,7 @@ pub async fn login_ldap(
 pub(super) async fn complete_ldap_sign_in(
     state: &AppState,
     headers: &HeaderMap,
-    user: treato_common::User,
+    user: lullaby_common::User,
     req: &LdapLoginRequest,
 ) -> Result<Json<LoginResponse>, SignInError> {
     let client_ip = extract_ip(headers);
@@ -2743,7 +2743,7 @@ pub(super) async fn complete_ldap_sign_in(
         &user,
         &client_ip,
         &user_agent,
-        treato_common::LoginMethod::Ldap,
+        lullaby_common::LoginMethod::Ldap,
         req.client_id.as_deref(),
         req.app_source.as_deref(),
     )

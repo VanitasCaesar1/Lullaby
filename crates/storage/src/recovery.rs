@@ -1,5 +1,5 @@
+use lullaby_common::{Error, RecoveryAttempt, RecoveryContact, Result};
 use sqlx::PgPool;
-use treato_common::{Error, RecoveryAttempt, RecoveryContact, Result};
 use uuid::Uuid;
 
 pub struct RecoveryStore {

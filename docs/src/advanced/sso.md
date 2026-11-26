@@ -1,10 +1,10 @@
 # SSO for Organizations
 
-Enterprise Single Sign-On allows organizations to use their own identity provider with Treato ID.
+Enterprise Single Sign-On allows organizations to use their own identity provider with Lullaby.
 
 ## Overview
 
-Organizations can configure Treato ID to authenticate users via:
+Organizations can configure Lullaby to authenticate users via:
 - SAML 2.0 (Okta, Azure AD, OneLogin, etc.)
 - OpenID Connect (Google Workspace, Auth0, Keycloak, etc.)
 
@@ -12,17 +12,17 @@ Organizations can configure Treato ID to authenticate users via:
 
 ```
 ┌─────────────┐     ┌─────────────┐     ┌─────────────┐
-│    User     │────>│   Treato ID    │────>│  Corp IdP   │
+│    User     │────>│   Lullaby    │────>│  Corp IdP   │
 │             │<────│             │<────│  (Okta/AD)  │
 └─────────────┘     └─────────────┘     └─────────────┘
 ```
 
 1. User attempts login with corporate email
-2. Treato ID detects organization SSO config via verified domain
+2. Lullaby detects organization SSO config via verified domain
 3. Redirects to corporate IdP
 4. User authenticates with corporate credentials
-5. IdP returns assertion/tokens to Treato ID
-6. Treato ID creates/updates user and issues tokens
+5. IdP returns assertion/tokens to Lullaby
+6. Lullaby creates/updates user and issues tokens
 
 ## Setting Up SSO
 
@@ -59,8 +59,8 @@ Response includes verification instructions:
 {
   "id": "...",
   "domain": "acme.com",
-  "verification_token": "treato-verify-abc123",
-  "instructions": "Add TXT record: _treato-verification.acme.com = treato-verify-abc123"
+  "verification_token": "lullaby-verify-abc123",
+  "instructions": "Add TXT record: _lullaby-verification.acme.com = lullaby-verify-abc123"
 }
 ```
 
@@ -92,10 +92,10 @@ Content-Type: application/json
 }
 ```
 
-Treato ID will provide:
-- **Entity ID**: `https://auth.treatoapp.com/saml/acme-corp`
-- **ACS URL**: `https://auth.treatoapp.com/sso/saml/acme-corp/acs`
-- **Metadata URL**: `https://auth.treatoapp.com/sso/saml/acme-corp/metadata`
+Lullaby will provide:
+- **Entity ID**: `https://auth.example.com/saml/acme-corp`
+- **ACS URL**: `https://auth.example.com/sso/saml/acme-corp/acs`
+- **Metadata URL**: `https://auth.example.com/sso/saml/acme-corp/metadata`
 
 #### OpenID Connect
 
@@ -117,7 +117,7 @@ Content-Type: application/json
 }
 ```
 
-Treato ID callback URL: `https://auth.treatoapp.com/sso/oidc/acme-corp/callback`
+Lullaby callback URL: `https://auth.example.com/sso/oidc/acme-corp/callback`
 
 ## Organization Settings
 
@@ -140,7 +140,7 @@ Content-Type: application/json
 |---------|-------------|
 | `enforce_sso` | Require SSO for all users with verified domain emails |
 | `allow_password_login` | Allow password as fallback when SSO is configured |
-| `auto_provision_users` | Create Treato ID accounts on first SSO login |
+| `auto_provision_users` | Create Lullaby accounts on first SSO login |
 | `default_role` | Role for auto-provisioned users. Only `member` can be set (`400 invalid_default_role` for `owner` or `admin`); a role already stored stays until it is changed |
 
 `enforce_sso`, `allow_password_login` and `auto_provision_users` can be changed only by an owner of the organization (`owner_id` or an Owner seat) or a platform admin with console power; an organization admin who sends a different value gets `403 owner_required`. Turning `enforce_sso` on is refused with `409 owner_stranded` (and `stranded_owners`, the count) while any active owner has neither an anchored passkey nor a password with an anchored authenticator app: those owners could not get in if the identity provider were down. The console's Settings tab for an organization has the three switches.
@@ -189,17 +189,17 @@ DELETE /organizations/{org_id}/members/{user_id}
 
 The hosted sign-in page starts an SSO sign-in with `POST /sso/{org_slug}/start` (`{"flow_id", "login_hint"}`, answers `{"redirect": "<IdP URL>"}` and sets the browser-binding cookie). `GET /sso/{org_slug}/login` still starts one for a caller that navigates.
 
-The IdP answers at the ACS or callback, which creates a session bound to the organization (`sessions.sso_org_id`; it acts only in that organization) and answers `303 /sign-in/sso#h=<handoff secret>`. Nothing is redirected to an application and no authorization code is made. The page spends the handoff once, with the browser's `treato_sso_handoff` cookie, at `POST /sso/handoff {"handoff", "use"}`: `use = "authorize"` returns an access token (no refresh token) for `POST /oauth/authorize`, which resumes the application's own PKCE, `state` and `nonce`; `use = "web_session"` returns the token pair for `POST /web/session`. A handoff lasts 60 seconds. The answer also says who is signing in (`account: {email_masked, org_name}`) and whether continuing replaces a live session of another account in the same browser (`replaces_other_account`).
+The IdP answers at the ACS or callback, which creates a session bound to the organization (`sessions.sso_org_id`; it acts only in that organization) and answers `303 /sign-in/sso#h=<handoff secret>`. Nothing is redirected to an application and no authorization code is made. The page spends the handoff once, with the browser's `lullaby_sso_handoff` cookie, at `POST /sso/handoff {"handoff", "use"}`: `use = "authorize"` returns an access token (no refresh token) for `POST /oauth/authorize`, which resumes the application's own PKCE, `state` and `nonce`; `use = "web_session"` returns the token pair for `POST /web/session`. A handoff lasts 60 seconds. The answer also says who is signing in (`account: {email_masked, org_name}`) and whether continuing replaces a live session of another account in the same browser (`replaces_other_account`).
 
 **IdP-initiated sign-in** (SAML, `allow_idp_initiated`): the unsolicited response makes the same handoff with `initiated = "idp"` and no `flow_id`; no authorization code is made and the response picks no redirect. Only `use = "web_session"` is accepted. The page asks "Continue as ... from ...?" and posts the pair to `/web/session` only on a click. The account page then shows "Open <client name>" (`sso_app` on `GET /profile` of a session bound to the organization: the configured client's name and the origin of its first redirect URI).
 
 The `amr` of an SSO session is `["sso"]`, or `["sso", "idp_mfa"]` when the IdP says more than one factor was used (OIDC: `mfa` in the ID token's `amr`; SAML: the Entra attribute `http://schemas.microsoft.com/claims/authnmethodsreferences` carries `http://schemas.microsoft.com/claims/multipleauthn`). Neither is a factor class, so an SSO session is never multi-factor on the IdP's say-so. An organization with `is_mfa_required` admits an SSO sign-in only with `idp_mfa` (otherwise `idp_mfa_required`).
 
-**Launch gate.** SSO sign-in runs only when `ENTERPRISE_SSO_ENABLED=true`. The default is off, so production keeps it off until backendgo confirms it authorizes org actions from the token's tenants and refuses a token whose `treato.sso_org` names another org. With it off, the start, the ACS and the callback answer `sso_unavailable` (`303 /sign-in/sso#e=sso_unavailable` for a navigation, `503` for `POST /start`). DEV and local development set it to `true`.
+**Launch gate.** SSO sign-in runs only when `ENTERPRISE_SSO_ENABLED=true`. The default is off, so production keeps it off until backendgo confirms it authorizes org actions from the token's tenants and refuses a token whose `lullaby.sso_org` names another org. With it off, the start, the ACS and the callback answer `sso_unavailable` (`303 /sign-in/sso#e=sso_unavailable` for a navigation, `503` for `POST /start`). DEV and local development set it to `true`.
 
-**Limits on starts.** The SSO start (`GET /sso/:slug/login`, `POST /sso/:slug/start`), the SAML ACS, the OIDC callback and `/sso/handoff` share one rate tier of 120 requests a minute per address, wider than the sign-in tier because a shift change at a large organization signs many people in from one NAT address. Anonymous starts also count per organization: 1200 a minute across all addresses (`429 sso_busy`). Each start counts into a per-organization pending counter for the current 10-minute window; above 20,000 the start answers `sso_busy` (`503` for `POST /start`, `303 /sign-in/sso#e=sso_busy` for a navigation), the counter `treato_id_sso_start_capped_total{org}` rises on `/metrics`, and, when `PLATFORM_ALERT_EMAIL` is set, that address gets one e-mail an hour per organization. Re-authentications of a signed-in session are not counted.
+**Limits on starts.** The SSO start (`GET /sso/:slug/login`, `POST /sso/:slug/start`), the SAML ACS, the OIDC callback and `/sso/handoff` share one rate tier of 120 requests a minute per address, wider than the sign-in tier because a shift change at a large organization signs many people in from one NAT address. Anonymous starts also count per organization: 1200 a minute across all addresses (`429 sso_busy`). Each start counts into a per-organization pending counter for the current 10-minute window; above 20,000 the start answers `sso_busy` (`503` for `POST /start`, `303 /sign-in/sso#e=sso_busy` for a navigation), the counter `lullaby_sso_start_capped_total{org}` rises on `/metrics`, and, when `PLATFORM_ALERT_EMAIL` is set, that address gets one e-mail an hour per organization. Re-authentications of a signed-in session are not counted.
 
-**Links.** `GET /account/sso-links` lists the organizations whose sign-in is linked to the signed-in account (`{"links": [{"organization_id", "organization_name", "linked_at", "linked_via"}]}`; a session bound to one organization sees only that one). `DELETE /account/sso-links/:org_id` ends a link, with a `sso_link_remove` step-up proof in `X-Treato-Step-Up` that a passkey or authenticator app minted for that same organization (`organization_id` in the step-up request; the proof records it and the removal refuses a proof for another organization). It also ends the account's sessions bound to that organization, answers `204` (`404 sso_link_not_found` when there is no link, which spends nothing), and raises the `sso_link_removed` alert. A bound session cannot remove a link. The account Security page shows both.
+**Links.** `GET /account/sso-links` lists the organizations whose sign-in is linked to the signed-in account (`{"links": [{"organization_id", "organization_name", "linked_at", "linked_via"}]}`; a session bound to one organization sees only that one). `DELETE /account/sso-links/:org_id` ends a link, with a `sso_link_remove` step-up proof in `X-Lullaby-Step-Up` that a passkey or authenticator app minted for that same organization (`organization_id` in the step-up request; the proof records it and the removal refuses a proof for another organization). It also ends the account's sessions bound to that organization, answers `204` (`404 sso_link_not_found` when there is no link, which spends nothing), and raises the `sso_link_removed` alert. A bound session cannot remove a link. The account Security page shows both.
 
 An e-mail address on a verified domain of organization O that leaves an account ends the account's links in O, in the same transaction, and its sessions bound to O: the address changed (`POST /account/email/change/:token`), detached (`DELETE /credentials/:id`), merged away (`POST /merge/confirm`, the donor's addresses), or changed by the console (`PATCH /admin/users/:id`). An account that O manages (`users.managed_by_org_id`) keeps its links. The `sso_links_deleted` alert (with `reason`) goes to the account's own addresses outside O's domains. The next sign-in through O meets the first-link proof again.
 

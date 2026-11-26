@@ -4,7 +4,7 @@
 //! writes and queues nothing.
 //!
 //! DB-backed (and, with the `openfga` feature, an `openfga` binary for the store): each test
-//! returns at once without `TREATO_TEST_DATABASE_URL`, or without the binary where it needs one.
+//! returns at once without `LULLABY_TEST_DATABASE_URL`, or without the binary where it needs one.
 
 use std::sync::Arc;
 
@@ -13,10 +13,10 @@ use axum::{
     http::{header, Method, Request, StatusCode},
 };
 use chrono::{Duration, Utc};
+use lullaby_common::openfga::{OpenFgaSettings, OpenFgaTypes};
+use lullaby_common::{UserRole, UserStatus};
+use lullaby_core::JwtService;
 use serde_json::{json, Value};
-use treato_auth_core::JwtService;
-use treato_common::openfga::{OpenFgaSettings, OpenFgaTypes};
-use treato_common::{UserRole, UserStatus};
 use uuid::Uuid;
 
 use super::console_guard::{ConsolePurpose, STEP_UP_HEADER, STEP_UP_REQUIRED};

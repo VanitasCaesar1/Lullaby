@@ -49,13 +49,13 @@ describe('ask', () => {
 });
 
 describe('refusal', () => {
-  test('is { error: string } with the status Treato ID gave', async () => {
+  test('is { error: string } with the status Lullaby gave', async () => {
     const res = refusal(new AuthApiError({ status: 401, body: { error: 'x' } }), { fallback: 'Sign in again.' });
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ error: 'Sign in again.' });
   });
 
-  test('says Treato ID\'s own sentence only when asked, and carries a code', async () => {
+  test('says Lullaby\'s own sentence only when asked, and carries a code', async () => {
     const error = new AuthApiError({ status: 400, body: { error: 'otp_invalid', message: 'That code is wrong.' } });
     expect(await refusal(error, { fallback: 'Try again.' }).json()).toEqual({ error: 'Try again.' });
     expect(await refusal(error, { fallback: 'Try again.', upstream: true, code: 'otp' }).json()).toEqual({ error: 'That code is wrong.', code: 'otp' });
@@ -74,7 +74,7 @@ describe('refusal', () => {
     expect(await res.json()).toEqual({ error: 'Not yours.', needs_proof: true });
   });
 
-  test('retryAfterHeaders only when Treato ID sent one', () => {
+  test('retryAfterHeaders only when Lullaby sent one', () => {
     expect(retryAfterHeaders({ ok: false, error: new AuthApiError({ status: 429, body: undefined, retryAfterSeconds: 9 }) })).toEqual({ 'Retry-After': '9' });
     expect(retryAfterHeaders({ ok: false, error: new AuthApiError({ status: 400, body: undefined }) })).toEqual({});
     expect(retryAfterHeaders({ ok: true, data: 1, status: 200 })).toEqual({});

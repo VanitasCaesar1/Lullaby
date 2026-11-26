@@ -3,8 +3,8 @@ use axum::{
     http::StatusCode,
     Json,
 };
+use lullaby_common::{Group, GroupMember, GroupRole};
 use serde::Deserialize;
-use treato_common::{Group, GroupMember, GroupRole};
 use uuid::Uuid;
 
 use super::register::ErrorResponse;
@@ -71,7 +71,7 @@ pub async fn create_group(
     let _ = state.storage.groups().add_member(&member).await;
 
     // Audit: group created
-    let audit = treato_common::AuditLog::new(user_id, treato_common::AuditAction::GroupCreated)
+    let audit = lullaby_common::AuditLog::new(user_id, lullaby_common::AuditAction::GroupCreated)
         .with_details(&format!("group_id={}, name={}", group.id, group.name));
     let _ = state.storage.audit().record_audit(&audit).await;
 
@@ -276,7 +276,7 @@ pub async fn delete_group(
     })?;
 
     // Audit: group deleted
-    let audit = treato_common::AuditLog::new(user_id, treato_common::AuditAction::GroupDeleted)
+    let audit = lullaby_common::AuditLog::new(user_id, lullaby_common::AuditAction::GroupDeleted)
         .with_details(&format!("group_id={}", group_id));
     let _ = state.storage.audit().record_audit(&audit).await;
 
@@ -348,11 +348,12 @@ pub async fn add_group_member(
         })?;
 
     // Audit: group member added
-    let audit = treato_common::AuditLog::new(user_id, treato_common::AuditAction::GroupMemberAdded)
-        .with_details(&format!(
-            "group_id={}, member_user_id={}",
-            group_id, req.user_id
-        ));
+    let audit =
+        lullaby_common::AuditLog::new(user_id, lullaby_common::AuditAction::GroupMemberAdded)
+            .with_details(&format!(
+                "group_id={}, member_user_id={}",
+                group_id, req.user_id
+            ));
     let _ = state.storage.audit().record_audit(&audit).await;
 
     Ok((StatusCode::CREATED, Json(member)))
@@ -509,7 +510,7 @@ pub async fn remove_group_member(
 
     // Audit: group member removed
     let audit =
-        treato_common::AuditLog::new(user_id, treato_common::AuditAction::GroupMemberRemoved)
+        lullaby_common::AuditLog::new(user_id, lullaby_common::AuditAction::GroupMemberRemoved)
             .with_details(&format!(
                 "group_id={}, member_user_id={}",
                 group_id, member_user_id

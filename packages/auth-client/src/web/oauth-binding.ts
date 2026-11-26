@@ -16,7 +16,7 @@ import { inProduction, readCookieValues, serializeCookie } from './cookies';
  * The redirect URI must be on the host where the sign-in starts: the cookie belongs to that host only.
  */
 export interface OauthBindingOptions {
-  /** The base cookie name, e.g. `treato_clinic_oauth`. */
+  /** The base cookie name, e.g. `example_portal_oauth`. */
   name: string;
   /** Secure cookies (default: `NODE_ENV === 'production'`). */
   secure?: boolean;

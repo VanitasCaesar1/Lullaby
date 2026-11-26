@@ -3,8 +3,8 @@
 //!
 //! DB-backed (the gate reads the one global sign-in-experience row, so each test holds `ROW_LOCK`
 //! and puts the row back whatever happens) and, for the S6 tests, Redis-backed. Each returns at
-//! once without `TREATO_TEST_DATABASE_URL`, and the Redis ones also without Redis
-//! (`TREATO_REQUIRE_DB=1` and `TREATO_REQUIRE_REDIS=1` make a missing one fail). A "client" is one
+//! once without `LULLABY_TEST_DATABASE_URL`, and the Redis ones also without Redis
+//! (`LULLABY_REQUIRE_DB=1` and `LULLABY_REQUIRE_REDIS=1` make a missing one fail). A "client" is one
 //! IPv6 /64, so every request has its own rate-limit address while S6 sees one client.
 
 use std::collections::HashMap;
@@ -13,9 +13,9 @@ use std::sync::{Arc, Mutex};
 
 use axum::http::{Method, StatusCode};
 use axum::{extract::State, routing::post, Form, Json as AxumJson, Router};
+use lullaby_common::OAuthClient;
+use lullaby_core::TurnstileVerifier;
 use serde_json::{json, Value};
-use treato_auth_core::TurnstileVerifier;
-use treato_common::OAuthClient;
 use uuid::Uuid;
 
 use super::sign_in_experience::tests::ROW_LOCK;

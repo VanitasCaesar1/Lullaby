@@ -101,7 +101,7 @@ pub async fn list_api_keys(
                         id: api_key.id,
                         usable: false,
                         name: api_key.name,
-                        key_prefix: "sk_treato_...".to_string(),
+                        key_prefix: "sk_lullaby_...".to_string(),
                         scopes: api_key.scopes,
                         created_at: api_key.created_at,
                         last_used: api_key.last_used,
@@ -167,7 +167,7 @@ pub async fn revoke_api_key(
     tracing::info!(user_id = %user_id, key_id = %key_id, "API key revoked");
 
     // Audit: API key revoked
-    let audit = treato_common::AuditLog::new(user_id, treato_common::AuditAction::ApiKeyRevoked)
+    let audit = lullaby_common::AuditLog::new(user_id, lullaby_common::AuditAction::ApiKeyRevoked)
         .with_details(&format!("key_id={}", key_id));
     let _ = state.storage.audit().record_audit(&audit).await;
 
@@ -189,12 +189,12 @@ async fn get_user_key_ids(state: &AppState, user_id: Uuid) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    //! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`.
+    //! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
     use axum::http::{Method, StatusCode};
     use chrono::Utc;
+    use lullaby_common::UserRole;
     use serde_json::json;
-    use treato_common::UserRole;
     use uuid::Uuid;
 
     use super::*;
@@ -244,12 +244,12 @@ mod tests {
         let (user, token) = user_with_token(&state, UserRole::User).await;
 
         // A key made by the old code.
-        let raw_key = format!("sk_treato_{}", Uuid::new_v4().simple());
+        let raw_key = format!("sk_lullaby_{}", Uuid::new_v4().simple());
         let key_id = format!("legacy{}", &Uuid::new_v4().simple().to_string()[..8]);
         let key = ApiKey {
             id: key_id.clone(),
             name: "legacy".into(),
-            key_hash: treato_auth_core::JwtService::hash_refresh_token(&raw_key),
+            key_hash: lullaby_core::JwtService::hash_refresh_token(&raw_key),
             user_id: user.id,
             scopes: vec!["read".into()],
             created_at: Utc::now().to_rfc3339(),

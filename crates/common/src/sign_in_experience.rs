@@ -429,11 +429,11 @@ mod tests {
     #[test]
     fn require_terms_lists_well_formed_clients_once() {
         let mut d = SignInExperience::default();
-        d.sign_up.require_terms = vec!["test-web".into(), "treato-health".into()];
+        d.sign_up.require_terms = vec!["test-web".into(), "example-health".into()];
         d.validate().unwrap();
-        assert!(d.sign_up.requires_terms("treato-health"));
+        assert!(d.sign_up.requires_terms("example-health"));
         assert!(!d.sign_up.requires_terms("test-native"));
-        rejects(|d| d.sign_up.require_terms = vec!["Treato Website".into()]);
+        rejects(|d| d.sign_up.require_terms = vec!["Lullaby Website".into()]);
         rejects(|d| d.sign_up.require_terms = vec!["a".into(), "a".into()]);
         rejects(|d| d.sign_up.require_terms = vec![String::new()]);
         // A stored row without the field reads as no client.

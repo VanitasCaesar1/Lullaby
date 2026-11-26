@@ -202,7 +202,7 @@ async fn a_draft_test_runs_with_no_live_connection_creates_nothing_and_stores_a_
         .headers
         .get_all(header::SET_COOKIE)
         .iter()
-        .any(|v| v.to_str().unwrap_or("").starts_with("treato_sso_handoff=")));
+        .any(|v| v.to_str().unwrap_or("").starts_with("lullaby_sso_handoff=")));
 
     // The stored result names the draft's version and holds only masked things.
     let rows = results(&env, &fx).await;
@@ -237,7 +237,7 @@ async fn a_draft_test_runs_with_no_live_connection_creates_nothing_and_stores_a_
         .state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             organization_id: Some(fx.org.id),
             key_prefix: Some("Organization.Sso.TestRun".to_string()),
             limit: 10,
@@ -380,7 +380,7 @@ async fn a_test_says_what_a_sign_in_would_do_whatever_it_would_decide_about_the_
 /// An account holding the tester's address, verified, with no SSO link.
 async fn seed_unlinked_account(env: &Env, fx: &Fixture) -> Uuid {
     let mut user = User::new(fx.email("asha.rao"), String::new());
-    user.status = treato_common::UserStatus::Active;
+    user.status = lullaby_common::UserStatus::Active;
     env.state.storage.users().create(&user).await.unwrap();
     add_email_credential(env, &user, &fx.email("asha.rao"), true).await;
     user.id
@@ -591,7 +591,7 @@ async fn the_eleventh_admin_start_in_an_hour_is_refused_an_owner_is_not_and_an_a
 #[tokio::test(flavor = "multi_thread")]
 async fn a_test_start_leaves_the_pending_counter_alone_and_works_with_the_launch_gate_off() {
     let Some(redis) = test_redis().await else {
-        eprintln!("skipped: no Redis (TREATO_TEST_REDIS_URL or redis-server)");
+        eprintln!("skipped: no Redis (LULLABY_TEST_REDIS_URL or redis-server)");
         return;
     };
     test_database_url().expect("a database, as the redis check passed");

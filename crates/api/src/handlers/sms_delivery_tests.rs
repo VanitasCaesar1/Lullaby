@@ -1,6 +1,6 @@
 //! Phone codes over a delivery provider (`[sms] provider = "webhook"`): the service makes the
 //! code, the gateway receives it in a signed POST, and the code signs the person in once.
-//! DB- and Redis-backed: skipped without `TREATO_TEST_DATABASE_URL` or a Redis.
+//! DB- and Redis-backed: skipped without `LULLABY_TEST_DATABASE_URL` or a Redis.
 
 use std::sync::{Arc, Mutex};
 
@@ -58,7 +58,7 @@ async fn a_code_the_gateway_delivered_signs_in_once() {
     let state = test_state_with_cache(redis.cache.clone(), |c| {
         c.branding.product_name = "Acme ID".into();
         c.sms.enabled = true;
-        c.sms.provider = Some(treato_common::SmsProviderKind::Webhook);
+        c.sms.provider = Some(lullaby_common::SmsProviderKind::Webhook);
         c.sms.webhook.url = url;
         c.sms.webhook.secret = SECRET.into();
     })
@@ -92,9 +92,7 @@ async fn a_code_the_gateway_delivered_signs_in_once() {
         .parse()
         .unwrap();
     let sig = headers["webhook-signature"].to_str().unwrap();
-    assert!(treato_auth_core::webhook::verify_v1(
-        SECRET, id, ts, &body, sig
-    ));
+    assert!(lullaby_core::webhook::verify_v1(SECRET, id, ts, &body, sig));
 
     // The cache holds a hash of the code, never the code.
     let pending = redis
@@ -148,7 +146,7 @@ async fn a_refused_delivery_leaves_no_pending_code() {
     let (url, inbox) = gateway(StatusCode::BAD_REQUEST).await;
     let state = test_state_with_cache(redis.cache.clone(), |c| {
         c.sms.enabled = true;
-        c.sms.provider = Some(treato_common::SmsProviderKind::Webhook);
+        c.sms.provider = Some(lullaby_common::SmsProviderKind::Webhook);
         c.sms.webhook.url = url;
         c.sms.webhook.secret = SECRET.into();
     })

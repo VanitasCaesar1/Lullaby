@@ -1,6 +1,6 @@
 # Security Best Practices
 
-Recommendations for secure Treato ID integration.
+Recommendations for secure Lullaby integration.
 
 ## Token Storage
 
@@ -48,7 +48,7 @@ Always use PKCE, even for confidential clients:
 
 ## Refresh Token Rotation
 
-Treato ID rotates refresh tokens on each use unless the client turns it off
+Lullaby rotates refresh tokens on each use unless the client turns it off
 (`rotate_refresh_tokens`, see [Custom OAuth Clients](../advanced/custom-clients.md)):
 - Old token is invalidated
 - New token issued
@@ -56,7 +56,7 @@ Treato ID rotates refresh tokens on each use unless the client turns it off
 
 ## Rate Limiting
 
-Treato ID enforces rate limits:
+Lullaby enforces rate limits:
 - 5 login attempts per 15 minutes
 - 3 password reset requests per hour
 - 10 API requests per second
@@ -69,7 +69,7 @@ For web apps, use strict CSP:
 Content-Security-Policy: 
   default-src 'self';
   script-src 'self';
-  connect-src 'self' https://auth.treatoapp.com;
+  connect-src 'self' https://auth.example.com;
 ```
 
 ## CORS

@@ -1,17 +1,17 @@
 //! Credential-stuffing and device-rate signals (Wave 6, item 3): the counters, the pre-check and
 //! what the routes do with them.
 //!
-//! These need a real Redis (a throwaway local `redis-server`, or `TREATO_TEST_REDIS_URL`): each
-//! returns at once without one, and fails under `TREATO_REQUIRE_REDIS=1`. The tests that go
-//! through a route also need `TREATO_TEST_DATABASE_URL` (`TREATO_REQUIRE_DB=1` makes a missing one
+//! These need a real Redis (a throwaway local `redis-server`, or `LULLABY_TEST_REDIS_URL`): each
+//! returns at once without one, and fails under `LULLABY_REQUIRE_REDIS=1`. The tests that go
+//! through a route also need `LULLABY_TEST_DATABASE_URL` (`LULLABY_REQUIRE_DB=1` makes a missing one
 //! fail). One client is one IPv6 /64, so the per-address rate limit of each request still sees a
 //! different address while the signals see one client.
 
 use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
+use lullaby_common::protection::{Decision, Surface};
+use lullaby_common::User;
+use lullaby_core::PasswordService;
 use serde_json::json;
-use treato_auth_core::PasswordService;
-use treato_common::protection::{Decision, Surface};
-use treato_common::User;
 use uuid::Uuid;
 
 use crate::client_ip::{CLIENT_IP_HEADER, CLIENT_IP_SOURCE_HEADER};
@@ -527,7 +527,7 @@ async fn a_wrong_code_at_a_verify_route_counts_to_s4_and_s2_and_never_to_s1() {
     };
     let state = crate::test_support::test_state_with_cache(redis.cache.clone(), |c| {
         c.sms.enabled = true;
-        c.sms.provider = Some(treato_common::SmsProviderKind::Log);
+        c.sms.provider = Some(lullaby_common::SmsProviderKind::Log);
     })
     .await;
     let app = app_for(state.clone()).await;

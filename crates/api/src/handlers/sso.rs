@@ -10,16 +10,16 @@ use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 use uuid::Uuid;
 
-use treato_auth_core::domain_verification::{
-    check, instructions as domain_instructions, normalize_domain, DomainError, Outcome, ProbeError,
-};
-use treato_common::audit::{key as audit_key, AuditActor, AuditEvent, AuditTarget};
-use treato_common::{
+use lullaby_common::audit::{key as audit_key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_common::{
     DomainVerification, InviteeKind, MemberRole, MemberStatus, Organization, OrganizationKind,
     OrganizationMember, OrganizationSettings, OrganizationStatus, SsoConfig, User,
     VerificationMethod,
 };
-use treato_storage::organizations::{
+use lullaby_core::domain_verification::{
+    check, instructions as domain_instructions, normalize_domain, DomainError, Outcome, ProbeError,
+};
+use lullaby_storage::organizations::{
     ArchiveOutcome, DomainVerifyResult, ProfileUpdate, RemoveOutcome,
 };
 
@@ -112,6 +112,24 @@ pub struct DomainVerificationResponse {
     /// Whether `enforce_sso` applies to the domain (additive, B3b).
     pub enforced: bool,
     pub instructions: String,
+    /// The CNAME target to publish (`{token}.{cname_zone}`), for a `dns_cname` row on a server
+    /// with a `[domain_verification] cname_zone`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cname_target: Option<String>,
+}
+
+/// The CNAME target of a `dns_cname` row, when the server has a zone.
+fn cname_target_for(
+    method: &VerificationMethod,
+    token: &str,
+    zone: Option<&str>,
+) -> Option<String> {
+    match (method, zone) {
+        (VerificationMethod::DnsCname, Some(zone)) => {
+            Some(lullaby_core::domain_verification::cname_target(token, zone))
+        }
+        _ => None,
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -140,7 +158,7 @@ pub struct MemberResponse {
     /// Organization role names (additive, migration 026).
     pub roles: Vec<String>,
     /// Custom roles the member holds (additive, migration 095): never in `roles`.
-    pub custom_roles: Vec<treato_common::MemberCustomRole>,
+    pub custom_roles: Vec<lullaby_common::MemberCustomRole>,
     /// Display name, in the member list only (additive).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
@@ -183,7 +201,7 @@ pub(crate) fn mask_phone(phone: &str) -> String {
 impl MemberResponse {
     fn with_contact(
         mut self,
-        contact: Option<&treato_storage::organizations::MemberContact>,
+        contact: Option<&lullaby_storage::organizations::MemberContact>,
         full: bool,
     ) -> Self {
         if let Some(c) = contact {
@@ -346,7 +364,7 @@ async fn has_draft(state: &AppState, org_id: Uuid) -> Result<bool, ApiError> {
 pub async fn update_organization(
     State(state): State<AppState>,
     axum::Extension(user_id): axum::Extension<Uuid>,
-    axum::Extension(claims): axum::Extension<treato_auth_core::Claims>,
+    axum::Extension(claims): axum::Extension<lullaby_core::Claims>,
     headers: axum::http::HeaderMap,
     Path(org_id): Path<Uuid>,
     Json(req): Json<UpdateOrganizationRequest>,
@@ -629,7 +647,7 @@ pub async fn list_user_organizations(
 // SSO Configuration Handlers
 // ============================================================================
 
-/// `DELETE /organizations/:org_id/sso` (owner or platform admin, `X-Treato-Step-Up`
+/// `DELETE /organizations/:org_id/sso` (owner or platform admin, `X-Lullaby-Step-Up`
 /// `sso_config_approve`): remove the live connection and any draft. `409 sso_enforced` while
 /// enforcement is active: an admin must not be able to lift enforcement by removing the connection
 /// (design Phase B, B3a). The proof is spent in the transaction that removes it, so a refusal
@@ -637,7 +655,7 @@ pub async fn list_user_organizations(
 pub async fn remove_sso(
     State(state): State<AppState>,
     axum::Extension(user_id): axum::Extension<Uuid>,
-    axum::Extension(claims): axum::Extension<treato_auth_core::Claims>,
+    axum::Extension(claims): axum::Extension<lullaby_core::Claims>,
     headers: axum::http::HeaderMap,
     Path(org_id): Path<Uuid>,
 ) -> Result<StatusCode, ApiError> {
@@ -901,6 +919,14 @@ pub(super) async fn add_domain_core(
     }
 
     let method = method.unwrap_or(VerificationMethod::DnsText);
+    let cname_zone = state.config.domain_verification.zone();
+    if matches!(method, VerificationMethod::DnsCname) && cname_zone.is_none() {
+        return Err(ApiError::coded(
+            StatusCode::BAD_REQUEST,
+            "cname_verification_unavailable",
+            "CNAME verification is not available on this server: use a TXT record or a file",
+        ));
+    }
     let token = generate_token();
 
     let verification = DomainVerification {
@@ -926,7 +952,7 @@ pub(super) async fn add_domain_core(
                 .create_domain_verification_for_link(
                     &verification,
                     link_id,
-                    treato_storage::setup_links::DOMAINS_PER_LINK,
+                    lullaby_storage::setup_links::DOMAINS_PER_LINK,
                 )
                 .await?
             {
@@ -956,7 +982,9 @@ pub(super) async fn add_domain_core(
     let event = super::console_audit::org_route_event(state, event).await;
     super::consents::record_event(state, event).await;
 
-    let instructions = domain_instructions(&method, &verification.domain, &token);
+    let instructions =
+        domain_instructions(&method, &verification.domain, &token, cname_zone.as_deref());
+    let cname_target = cname_target_for(&method, &token, cname_zone.as_deref());
     Ok(DomainVerificationResponse {
         id: verification.id,
         domain: verification.domain,
@@ -968,6 +996,7 @@ pub(super) async fn add_domain_core(
         approved_at: None,
         enforced: false,
         instructions,
+        cname_target,
     })
 }
 
@@ -1001,7 +1030,7 @@ async fn claim_link_fetch(
     kind: &'static str,
     link_id: Uuid,
 ) -> Result<(), ApiError> {
-    let unavailable = |e: treato_common::Error| {
+    let unavailable = |e: lullaby_common::Error| {
         tracing::error!(link_id = %link_id, kind, error = %e, "Setup link fetch budget unavailable");
         ApiError::unavailable("refresh_unavailable", "Fetching is temporarily unavailable")
     };
@@ -1180,7 +1209,13 @@ pub(super) async fn verify_domain_core(
         ));
     }
 
-    let outcome = check(state.domain_probe.as_ref(), &verification).await;
+    let cname_zone = state.config.domain_verification.zone();
+    let outcome = check(
+        state.domain_probe.as_ref(),
+        &verification,
+        cname_zone.as_deref(),
+    )
+    .await;
     if matches!(outcome, Ok(Outcome::Verified)) {
         return match org_store.mark_domain_verified(domain_id).await? {
             DomainVerifyResult::Verified(done) => {
@@ -1246,12 +1281,22 @@ pub async fn list_domains(
         .list_domain_rows(org_id)
         .await?;
 
+    let cname_zone = state.config.domain_verification.zone();
     let responses: Vec<_> = rows
         .into_iter()
         .map(|row| {
             let v = row.verification;
-            let instructions =
-                domain_instructions(&v.verification_method, &v.domain, &v.verification_token);
+            let instructions = domain_instructions(
+                &v.verification_method,
+                &v.domain,
+                &v.verification_token,
+                cname_zone.as_deref(),
+            );
+            let cname_target = cname_target_for(
+                &v.verification_method,
+                &v.verification_token,
+                cname_zone.as_deref(),
+            );
             DomainVerificationResponse {
                 id: v.id,
                 domain: v.domain,
@@ -1264,6 +1309,7 @@ pub async fn list_domains(
                 verified: v.verified,
                 verified_at: v.verified_at.map(|t| t.to_rfc3339()),
                 instructions,
+                cname_target,
             }
         })
         .collect();
@@ -1935,7 +1981,7 @@ pub(super) async fn begin_with(
 // ============================================================================
 
 /// The cookie that ties a callback to the browser that started the sign-in.
-const BIND_COOKIE: &str = "treato_sso_bind";
+const BIND_COOKIE: &str = "lullaby_sso_bind";
 /// As long as a login state lives.
 const BIND_COOKIE_SECS: i64 = 600;
 /// A token is 43 characters; anything longer is not ours.
@@ -2124,7 +2170,7 @@ pub(super) async fn record_sso_sign_in(
         super::login::LoginEvent {
             ip: &ip,
             ua: &ua,
-            method: treato_common::LoginMethod::Sso,
+            method: lullaby_common::LoginMethod::Sso,
             client_id,
             app_source: None,
             metadata: Some(metadata),
@@ -2141,7 +2187,7 @@ pub(super) async fn record_sso_sign_in(
 // ============================================================================
 
 /// The cookie that ties the handoff to the browser the callback answered.
-pub(super) const HANDOFF_COOKIE: &str = "treato_sso_handoff";
+pub(super) const HANDOFF_COOKIE: &str = "lullaby_sso_handoff";
 /// The hosted page that picks the handoff up (`SsoFinish`); the secret rides in the fragment.
 const HANDOFF_PAGE: &str = "/sign-in/sso";
 
@@ -2198,7 +2244,7 @@ pub(super) fn pending_redirect(
 }
 
 /// The pending link's life, which is also the browser cookie's (design §A.11).
-pub(super) const PENDING_COOKIE_SECS: i64 = treato_storage::PENDING_TTL_SECS;
+pub(super) const PENDING_COOKIE_SECS: i64 = lullaby_storage::PENDING_TTL_SECS;
 
 /// A `flow_id` as the hosted page makes it: 16 to 64 of `A-Za-z0-9_-` (design §A.1). Anything
 /// else is ignored, never an error.
@@ -2481,18 +2527,18 @@ mod binding_tests {
         let saml = bind_cookie(&https, "tok", 600, true);
         assert_eq!(
             saml,
-            "treato_sso_bind=tok; Path=/sso/; Max-Age=600; HttpOnly; SameSite=None; Secure"
+            "lullaby_sso_bind=tok; Path=/sso/; Max-Age=600; HttpOnly; SameSite=None; Secure"
         );
         let oidc = bind_cookie(&https, "tok", 600, false);
         assert_eq!(
             oidc,
-            "treato_sso_bind=tok; Path=/sso/; Max-Age=600; HttpOnly; SameSite=Lax; Secure"
+            "lullaby_sso_bind=tok; Path=/sso/; Max-Age=600; HttpOnly; SameSite=Lax; Secure"
         );
         // Plain http (local development) is the only case without `Secure`.
         let local = bind_cookie(&http, "tok", 600, true);
         assert!(!local.contains("Secure"), "{local}");
         let cleared = bind_cookie(&https, "", 0, true);
-        assert!(cleared.starts_with("treato_sso_bind=; Path=/sso/; Max-Age=0;"));
+        assert!(cleared.starts_with("lullaby_sso_bind=; Path=/sso/; Max-Age=0;"));
     }
 
     #[test]
@@ -2504,27 +2550,27 @@ mod binding_tests {
             h
         };
         assert!(browser_matches(
-            &with("a=b; treato_sso_bind=the-token; c=d"),
+            &with("a=b; lullaby_sso_bind=the-token; c=d"),
             Some(&stored)
         ));
         assert!(!browser_matches(
-            &with("treato_sso_bind=other"),
+            &with("lullaby_sso_bind=other"),
             Some(&stored)
         ));
-        assert!(!browser_matches(&with("treato_sso_bind="), Some(&stored)));
+        assert!(!browser_matches(&with("lullaby_sso_bind="), Some(&stored)));
         assert!(!browser_matches(&with("x=the-token"), Some(&stored)));
         assert!(!browser_matches(&HeaderMap::new(), Some(&stored)));
         // No stored hash (a row from before migration 040): nothing matches.
-        assert!(!browser_matches(&with("treato_sso_bind=the-token"), None));
+        assert!(!browser_matches(&with("lullaby_sso_bind=the-token"), None));
         // The stored hash itself is not a credential.
         assert!(!browser_matches(
-            &with(&format!("treato_sso_bind={stored}")),
+            &with(&format!("lullaby_sso_bind={stored}")),
             Some(&stored)
         ));
         // An oversized value is not hashed at all.
         let long = "a".repeat(MAX_BIND_TOKEN_LEN + 1);
         assert!(!browser_matches(
-            &with(&format!("treato_sso_bind={long}")),
+            &with(&format!("lullaby_sso_bind={long}")),
             Some(&bind_hash(&long))
         ));
     }
@@ -2533,7 +2579,7 @@ mod binding_tests {
 #[cfg(test)]
 mod alert_tests {
     //! `record_sso_sign_in` and whether it queues an alert e-mail. DB-backed: skipped (returns
-    //! at once) without `TREATO_TEST_DATABASE_URL`. The e-mail service cannot be observed, so
+    //! at once) without `LULLABY_TEST_DATABASE_URL`. The e-mail service cannot be observed, so
     //! the return value of the shared helper is what is asserted.
 
     use axum::http::{HeaderMap, HeaderValue};
@@ -2636,12 +2682,12 @@ mod alert_tests {
 
 #[cfg(test)]
 mod hook_tests {
-    //! DB-backed: skipped (returns at once) without `TREATO_TEST_DATABASE_URL`.
+    //! DB-backed: skipped (returns at once) without `LULLABY_TEST_DATABASE_URL`.
 
     use axum::http::Method;
+    use lullaby_common::webhook::HookEvent;
+    use lullaby_common::{User, UserRole};
     use serde_json::json;
-    use treato_common::webhook::HookEvent;
-    use treato_common::{User, UserRole};
 
     use super::*;
     use crate::handlers::phone::hook_tests::{fired_by, subscribe};
@@ -2691,7 +2737,7 @@ mod hook_tests {
             state
                 .storage
                 .audit()
-                .list_events(&treato_storage::audit::AuditEventFilter {
+                .list_events(&lullaby_storage::audit::AuditEventFilter {
                     organization_id: Some(org_id),
                     key_prefix: Some("Organization.".to_string()),
                     limit: 100,

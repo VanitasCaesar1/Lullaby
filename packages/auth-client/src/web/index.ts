@@ -1,5 +1,5 @@
 /**
- * `@treato-private-limited/auth-client/web`: the web adapter. Server-side helpers for the BFF pattern (an httpOnly
+ * `@lullaby/auth-client/web`: the web adapter. Server-side helpers for the BFF pattern (an httpOnly
  * sealed cookie holds the tokens; they never reach the browser) on Web `Request` and `Response`, so one set serves
  * TanStack Start server routes and Next.js route handlers; plus the browser's passkey wrapper.
  */

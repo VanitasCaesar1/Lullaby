@@ -2,23 +2,23 @@
 //! 097): the token names the link that made it, a link revokes only its own tokens, and one link
 //! can make only a few tokens in all.
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` points at a database
-//! whose name starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
+//! whose name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 
 mod support;
 
 use std::time::Duration;
 
-use treato_common::Organization;
-use treato_storage::scim::{CreateTokenError, ScimDirectory, LINK_TOKEN_CAP};
-use treato_storage::setup_links::{IssuedByPower, NewSetupLink, SetupLink};
-use treato_storage::Storage;
+use lullaby_common::Organization;
+use lullaby_storage::scim::{CreateTokenError, ScimDirectory, LINK_TOKEN_CAP};
+use lullaby_storage::setup_links::{IssuedByPower, NewSetupLink, SetupLink};
+use lullaby_storage::Storage;
 use uuid::Uuid;
 
 async fn storage() -> Option<Storage> {
     let url = support::test_url()?;
     Some(
-        Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+        Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
             .await
             .unwrap(),
     )
@@ -74,7 +74,7 @@ async fn link_token(
     storage: &Storage,
     d: &ScimDirectory,
     link: Uuid,
-) -> Result<treato_storage::scim::ScimToken, CreateTokenError> {
+) -> Result<lullaby_storage::scim::ScimToken, CreateTokenError> {
     let mut tx = storage.begin().await.unwrap();
     let r = storage
         .scim()
@@ -150,7 +150,7 @@ async fn a_link_revokes_only_the_tokens_it_made() {
     // An owner's token and another link's token are not found, and stay live.
     assert!(revoke(owners.id, link).await.is_none());
     assert!(revoke(mine.id, other).await.is_none());
-    let live = |tokens: Vec<treato_storage::scim::ScimToken>| {
+    let live = |tokens: Vec<lullaby_storage::scim::ScimToken>| {
         tokens.iter().filter(|t| t.revoked_at.is_none()).count()
     };
     assert_eq!(live(storage.scim().tokens(d.id).await.unwrap()), 2);

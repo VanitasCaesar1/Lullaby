@@ -1,6 +1,6 @@
 # Directory sync with SCIM 2.0 (enterprise SSO phase E)
 
-An organization's identity provider (Microsoft Entra ID, Okta, authentik) sends its people and groups to Treato ID over
+An organization's identity provider (Microsoft Entra ID, Okta, authentik) sends its people and groups to Lullaby over
 SCIM 2.0 (RFC 7643, 7644). Design: `docs/designs/enterprise-sso-scim-phase-e.md` (rev 2, approved for build 31 Oct
 2026). This file is what was built, how to run it, and which test covers which promise.
 
@@ -203,8 +203,8 @@ An app acts on the hook: `directory_seat_suspended` should cut the person's acce
 
 ## Metrics
 
-`treato_id_scim_requests_total{outcome}`, `treato_id_scim_queue_pending`, `treato_id_scim_queue_failed`,
-`treato_id_scim_queue_oldest_pending_seconds`, `treato_id_scim_deprovision_waiting_seconds`.
+`lullaby_scim_requests_total{outcome}`, `lullaby_scim_queue_pending`, `lullaby_scim_queue_failed`,
+`lullaby_scim_queue_oldest_pending_seconds`, `lullaby_scim_deprovision_waiting_seconds`.
 
 ## Running the conformance tools
 
@@ -212,9 +212,9 @@ In a fresh virtualenv in its own empty directory:
 
 ```bash
 python3 -m venv venv && ./venv/bin/python -I -m pip install scim2-cli==0.7.1 scim2-tester==0.6.4
-# a harness server on a treato_test_* database and a redis-server (prints the URL and the token)
-source ~/.treato-auth-test-db.env   # slot 1, in your own schema
-cargo test -p treato-api --bin treato-api scim_harness_server -- --ignored --nocapture
+# a harness server on a lullaby_test_* database and a redis-server (prints the URL and the token)
+source ~/.lullaby-test-db.env   # slot 1, in your own schema
+cargo test -p lullaby-api --bin lullaby scim_harness_server -- --ignored --nocapture
 SCIM_CLI_HEADERS="Authorization: Bearer <token>" ./venv/bin/scim2 --url <base url> test -v
 ```
 
@@ -241,8 +241,8 @@ Okta's runner need a public URL (DEV, with the founder's go): none was run.
 
 ## Live test 3 Nov 2026 (Keycloak SAML, authentik SCIM, DEV only)
 
-**What ran.** A claude-workspace test run, 3 Nov 2026 08:30 to 09:05 IST, against **DEV Treato ID only** (`devauth.treatoapp.com`,
-Dokploy app `hBkjK4hajwFfDvK-0lo_D`). Self-hosted **Keycloak 26.4.7** (SAML IdP, realm `treato-test`, dev mode) and **authentik
+**What ran.** A claude-workspace test run, 3 Nov 2026 08:30 to 09:05 IST, against **DEV Lullaby only** (`devauth.example.com`,
+Dokploy app `hBkjK4hajwFfDvK-0lo_D`). Self-hosted **Keycloak 26.4.7** (SAML IdP, realm `lullaby-test`, dev mode) and **authentik
 2026.8.5** (SCIM client) in Docker on one Boat sandbox (`--type small`, deleted afterwards). Chromium (Playwright) on the sandbox
 carried every SAML redirect and POST; IdP metadata went in as XML (`metadata_xml`), not by URL. Synthetic people only
 (`alice.test`, `bob.test`, `carol.test`, `dan.test`, `erin.owner`, `frank.admin`, `grace.test` at `ssotest-1103.borrro.com`),
@@ -253,7 +253,7 @@ no patient data, no production. `SCIM_ENABLED=1` and `ENTERPRISE_SSO_ENABLED=1` 
 Test organization on DEV: slug `idp-live-test-1103`, id `6341221b-4e14-4dc8-872e-3ec6479749ab`, directory
 `5e8bb8a9-23ef-47e9-a179-ee2b268951f9`, domain `ssotest-1103.borrro.com` (a throwaway label on the founder's `borrro.com` zone:
 the Cloudflare session in the founder's Dia browser was signed in to the account that holds only `borrro.com`, not the account
-that holds `treatoapp.com`). The TXT record `_treato-verification.ssotest-1103.borrro.com` was added, verified (`200`, `verified`)
+that holds `example.com`). The TXT record `_lullaby-verification.ssotest-1103.borrro.com` was added, verified (`200`, `verified`)
 and deleted (Cloudflare API `GET` returns no record, public DNS returns none).
 
 ### SAML (phase C)
@@ -261,10 +261,10 @@ and deleted (Cloudflare API `GET` returns no record, public DNS returns none).
 | Case | Result | Evidence |
 |---|---|---|
 | SP-initiated sign-in | **pass** | `GET /sso/idp-live-test-1103/login` 307 to Keycloak, `POST .../acs` 303, `POST /sso/handoff` 200, `POST /web/session` 204, `GET /profile` 200 with the Keycloak user's address. Three users, JIT seat created (policy `auto_provision_users` was on). |
-| Signed AuthnRequests | **pass** | Keycloak client set to *Client signature required*. Control: Treato unsigned, Keycloak answers "Invalid requester". Then `sign_requests: true` (draft, submit, approve with a TOTP proof): the redirect carries `SAMLRequest,RelayState,SigAlg,Signature`, `SigAlg` rsa-sha256, sign-in completes. |
+| Signed AuthnRequests | **pass** | Keycloak client set to *Client signature required*. Control: Lullaby unsigned, Keycloak answers "Invalid requester". Then `sign_requests: true` (draft, submit, approve with a TOTP proof): the redirect carries `SAMLRequest,RelayState,SigAlg,Signature`, `SigAlg` rsa-sha256, sign-in completes. |
 | Encrypted assertions | **pass, with Keycloak settings** | Response signed, assertion encrypted with `aes128-gcm` + `rsa-oaep-mgf1p` and an OAEP **SHA-1** digest: sign-in completes. Keycloak 26.4 defaults (`aes256-gcm` + `rsa-oaep`; then `aes128-gcm` + `rsa-oaep-mgf1p` with the default SHA-256 digest) are refused: `Interaction.SignIn.Submit` error `assertion_encryption_unsupported`, the browser sees "Single sign-on did not finish". See the Keycloak recipe below. |
 | IdP-initiated single logout | **pass, both bindings** | Keycloak logout: HTTP-POST (server to server) ended 4 sessions (`Organization.Sso.SessionsEnded {"count":4}`), saved session `GET /profile` 200 to 401. HTTP-Redirect (front channel): `GET /sso/.../slo` with `SAMLRequest,SigAlg,Signature` answered `303` to Keycloak with `SAMLResponse,SigAlg,Signature`, session 200 to 401. |
-| SP certificate rotation | **pass** | `sp-key/rotate` (active `16bf7585…`, next `7d2a4c93…`): metadata then lists two signing and two encryption certificates; sign-in still works with Keycloak on the old certificate. Keycloak on the **next** certificate while Treato still signs with the active one: "Invalid requester" (expected: Keycloak holds one certificate). After `sp-key/promote`: sign-in works with the new certificate (signed, encrypted). A Keycloak still encrypting to the **retired** certificate also signs in (retired key decrypts). |
+| SP certificate rotation | **pass** | `sp-key/rotate` (active `16bf7585…`, next `7d2a4c93…`): metadata then lists two signing and two encryption certificates; sign-in still works with Keycloak on the old certificate. Keycloak on the **next** certificate while Lullaby still signs with the active one: "Invalid requester" (expected: Keycloak holds one certificate). After `sp-key/promote`: sign-in works with the new certificate (signed, encrypted). A Keycloak still encrypting to the **retired** certificate also signs in (retired key decrypts). |
 
 ### SCIM (phase E, authentik)
 
@@ -281,14 +281,14 @@ and deleted (Cloudflare API `GET` returns no record, public DNS returns none).
 | Manual admin is suspended | **pass** | `admin` row set by an owner, deactivated in authentik: seat `suspended` (owners-only rule of 2 Nov). |
 | Owner exemption | **pass** | Ownership was transferred to a directory person, who was then deactivated in authentik: seat stayed `active`, `Directory.Exempt.Deactivated {"alert":"directory_exempt_person"}`, no `directory_seat_suspended`. |
 | Admin cannot revoke tokens or pause | **pass** | `403 owner_required`, `403 directory_admin_cannot_pause`. |
-| backendgo receives the event | **not wired** | PR #200 (`feat/directory-deprovision`) merged 03:00 UTC and DEV backendgo deployed it at 03:07 UTC (`POST https://devapi.treatoapp.com/api/webhooks/treato-id` without a signature answers `503 alert webhook unavailable`: the route exists, `TREATO_ID_WEBHOOK_SECRET` is not set there). Missing: that secret on backendgo DEV, a Treato ID webhook endpoint (`/admin/webhooks`, a platform admin) to that URL with the same secret, and the synthetic people as members of a clinic. `Organization.Membership.Updated` is in the DEV audit; no delivery was observed. |
+| backendgo receives the event | **not wired** | PR #200 (`feat/directory-deprovision`) merged 03:00 UTC and DEV backendgo deployed it at 03:07 UTC (`POST https://devapi.example.com/api/webhooks/lullaby` without a signature answers `503 alert webhook unavailable`: the route exists, `LULLABY_WEBHOOK_SECRET` is not set there). Missing: that secret on backendgo DEV, a Lullaby webhook endpoint (`/admin/webhooks`, a platform admin) to that URL with the same secret, and the synthetic people as members of a clinic. `Organization.Membership.Updated` is in the DEV audit; no delivery was observed. |
 
 ### Recipes that worked
 
 * **Keycloak** (client for the SP metadata): sign documents on, client signature required with the SP *signing* certificate,
   encrypt assertions on with the SP *encryption* certificate, encryption algorithm `aes128-gcm`, key algorithm
   `rsa-oaep-mgf1p`, digest `sha1`, name id `email`, mappers `email`, `firstName`, `lastName`. Logout: backchannel works
-  (Keycloak logs `Unknown saml response` because Treato answers its POST with a `303` carrying the LogoutResponse: harmless).
+  (Keycloak logs `Unknown saml response` because Lullaby answers its POST with a `303` carrying the LogoutResponse: harmless).
 * **authentik**: the default SCIM user mapping sends `emails[].type = "other"`, which this build never matches
   (`crates/api/src/scim/resource.rs:378-397`): **every person was `unlinked`** until a copy of the mapping with
   `"type": "work"` was used (no longer needed after 3 Nov 2026: see the address rule); groups need no change.

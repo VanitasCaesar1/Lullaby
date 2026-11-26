@@ -28,10 +28,10 @@
 //! never factors.
 
 use chrono::{DateTime, Utc};
-use treato_auth_core::Claims;
-use treato_common::factor::{
+use lullaby_common::factor::{
     AttachProof, EnrolmentRecord, FactorRef, PhoneAttachment, PhoneProvenance, UserFactors,
 };
+use lullaby_core::Claims;
 use uuid::Uuid;
 
 use crate::error::ApiError;
@@ -308,7 +308,7 @@ pub(crate) async fn phone_attachment(
 /// made the account is the proof, and there is no session yet.
 pub(crate) fn sms_signup_attachment() -> PhoneAttachment {
     PhoneAttachment {
-        amr: vec![treato_common::amr::method::SMS.to_string()],
+        amr: vec![lullaby_common::amr::method::SMS.to_string()],
         sso_org_id: None,
         proof: AttachProof::SmsSignup,
         via_factor: None,
@@ -325,7 +325,7 @@ pub(crate) async fn phone_factor_ref(
     match state
         .storage
         .credentials()
-        .find_by_identifier(treato_common::CredentialType::Phone, identifier_normalized)
+        .find_by_identifier(lullaby_common::CredentialType::Phone, identifier_normalized)
         .await
     {
         Ok(Some(cred)) if cred.user_id == user_id => Some(FactorRef::Phone(cred.id)),
@@ -340,7 +340,7 @@ pub(crate) async fn phone_factor_ref(
 #[cfg(test)]
 mod tests {
     use chrono::Duration;
-    use treato_common::factor::{PasskeyProvenance, TotpProvenance};
+    use lullaby_common::factor::{PasskeyProvenance, TotpProvenance};
 
     use super::*;
 

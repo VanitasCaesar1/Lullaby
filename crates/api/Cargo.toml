@@ -1,7 +1,12 @@
 [package]
-name = "treato-api"
+name = "lullaby-api"
 version.workspace = true
 edition.workspace = true
+
+# The server binary.
+[[bin]]
+name = "lullaby"
+path = "src/main.rs"
 
 [features]
 # The optional OpenFGA mirror (`authz_sync.rs`, `[openfga]` in config.toml). Off by default; a
@@ -9,9 +14,9 @@ edition.workspace = true
 openfga = []
 
 [dependencies]
-treato-common = { workspace = true }
-treato-auth-core = { workspace = true }
-treato-storage = { workspace = true }
+lullaby-common = { workspace = true }
+lullaby-core = { workspace = true }
+lullaby-storage = { workspace = true }
 tokio = { workspace = true }
 axum = { workspace = true, features = ["macros", "form"] }
 tower = { workspace = true }
@@ -57,7 +62,7 @@ uuid = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true, features = ["full"] }
 # Passkey handler tests drive a full registration with a software authenticator (same crate and
-# version as treato-auth-core's tests).
+# version as lullaby-core's tests).
 webauthn-authenticator-rs = { version = "0.5", default-features = false, features = ["softpasskey"] }
 # Organization route tests age an invitation row to test the resend cooldown.
 sqlx = { workspace = true }

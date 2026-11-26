@@ -20,7 +20,7 @@ export class SessionRefreshUnavailableError extends Error {
   readonly retryAfterSeconds: number | undefined;
 
   constructor(init: { status: number; retryable?: boolean; retryAfterSeconds?: number; message?: string; cause?: unknown }) {
-    super(init.message ?? 'Treato could not be reached to renew the session.', init.cause === undefined ? undefined : { cause: init.cause });
+    super(init.message ?? 'Lullaby could not be reached to renew the session.', init.cause === undefined ? undefined : { cause: init.cause });
     this.name = 'SessionRefreshUnavailableError';
     this.status = init.status;
     this.retryable = init.retryable ?? true;
@@ -29,17 +29,17 @@ export class SessionRefreshUnavailableError extends Error {
 }
 
 export interface NativeAuthOptions {
-  /** Where Treato ID is, with no trailing slash. */
+  /** Where Lullaby is, with no trailing slash. */
   baseUrl: string;
   /** Where the session lives: `createSecureTokenStore({ secureStore: SecureStore })`, or your own over the app's storage. */
   store: TokenStore;
-  /** The app's OAuth client (`treato-mobile`, `treato-health`): sent with the public-client revoke. */
+  /** The app's OAuth client (`example-mobile`, `example-health`): sent with the public-client revoke. */
   clientId?: string;
-  /** Called after a refresh Treato ID refused (the session is over, the tokens are already cleared). */
+  /** Called after a refresh Lullaby refused (the session is over, the tokens are already cleared). */
   onSessionExpired?: (error: AuthApiError) => void;
-  /** Extra headers on every request this client sends to Treato ID, e.g. `X-Device-ID` and `X-Device-Name`. */
+  /** Extra headers on every request this client sends to Lullaby, e.g. `X-Device-ID` and `X-Device-Name`. */
   headers?: () => Record<string, string> | Promise<Record<string, string>>;
-  /** Send `X-Treato-Client: <version>` (default `true`). */
+  /** Send `X-Lullaby-Client: <version>` (default `true`). */
   clientHeader?: boolean;
   /** Replaces `globalThis.fetch` (the apps' native transport). */
   fetch?: typeof globalThis.fetch;
@@ -49,19 +49,19 @@ export interface NativeAuthOptions {
   refreshTimeoutMs?: number;
   /** Give up on the revoke at sign-out after this many ms (default 4 000). */
   revokeTimeoutMs?: number;
-  /** `'token'` (default): `POST /token/revoke` (RFC 7009). `'oauth'`: `POST /oauth/revoke`, treato-health's public-client one. Needs `clientId`. */
+  /** `'token'` (default): `POST /token/revoke` (RFC 7009). `'oauth'`: `POST /oauth/revoke`, example-health's public-client one. Needs `clientId`. */
   revokeEndpoint?: 'token' | 'oauth';
   /**
    * Which refresh the app's client uses.
    * - `'refresh'` (default): `POST /refresh` with a JSON body (no `client_id`).
    * - `'token'`: `POST /token` as a form (`grant_type=refresh_token`, `client_id`, `refresh_token`), no `Idempotency-Key`.
-   *   **treato-m-new's** (`treato-mobile`), exactly what the app sends today. Treato ID decides from the request's
-   *   `client_id` whether to rotate: for `treato-mobile` it keeps the refresh token (an Extended session) and the answer
+   *   **example-mobile-legacy's** (`example-mobile`), exactly what the app sends today. Lullaby decides from the request's
+   *   `client_id` whether to rotate: for `example-mobile` it keeps the refresh token (an Extended session) and the answer
    *   has no `refresh_token`, so the one held is kept; an answer that carries one has it stored. A repeated refresh is
    *   harmless. Needs `clientId`.
    * - `'oauth'`: `POST /oauth/token` as a form (`grant_type=refresh_token`, `client_id`) with an `Idempotency-Key`.
-   *   treato-health (`treato-health`): every refresh rotates the token once; the key is written to the store before the
-   *   request and reused for one retry after a network error and for the next refresh if that fails too, so Treato ID
+   *   example-health (`example-health`): every refresh rotates the token once; the key is written to the store before the
+   *   request and reused for one retry after a network error and for the next refresh if that fails too, so Lullaby
    *   gives back the successor it already minted instead of revoking the family as a replay. The answer's
    *   `refresh_absolute_expires_at` and `refresh_family_id` are stored. Needs `clientId`.
    */
@@ -69,7 +69,7 @@ export interface NativeAuthOptions {
   /**
    * Whether a response from the app's own backend (`authFetch`, any origin but `baseUrl`) refuses the access token, so
    * that the request is refreshed and replayed once. Called for 401 responses, with a clone you may read. Default: every
-   * 401. Treato ID's own origin always uses `AuthApiError.isTokenRefusal` instead: its other 401s (a wrong code, a wrong
+   * 401. Lullaby's own origin always uses `AuthApiError.isTokenRefusal` instead: its other 401s (a wrong code, a wrong
    * password) are answers.
    */
   isRefusal?: (response: Response) => boolean | Promise<boolean>;
@@ -77,7 +77,7 @@ export interface NativeAuthOptions {
    * After a refresh that could not be told (outage, 429), no new refresh is tried for this long (default 30 000 ms, or the
    * answer's `Retry-After`): an access token that is still valid is used meanwhile, and an ended one (or none) rejects with
    * `SessionRefreshUnavailableError` without a request. Capped at 60 s after a `refreshEndpoint: 'oauth'` attempt whose key
-   * was sent, because Treato ID keeps the answer for that key only 120 s. `auth.refresh()` always tries.
+   * was sent, because Lullaby keeps the answer for that key only 120 s. `auth.refresh()` always tries.
    */
   refreshCooldownMs?: number;
   /** A fresh unguessable id of 22 to 200 printable ASCII characters (checked), for the `Idempotency-Key` (default `crypto.randomUUID()`; pass `Crypto.randomUUID` where Web Crypto is missing). */
@@ -92,7 +92,7 @@ export interface TokenAnswer {
   refresh_token?: string | null;
   expires_in?: number | null;
   session_id?: string | null;
-  /** treato-health's token answers only. */
+  /** example-health's token answers only. */
   refresh_absolute_expires_at?: string | null;
   refresh_family_id?: string | null;
 }
@@ -116,7 +116,7 @@ export interface NativeAuth {
   /** The session now held (or `null`). */
   store: TokenStore;
   /**
-   * Treato ID's origin through the adapter's transport and nothing else: the app's `headers`, `X-Treato-Client` and the
+   * Lullaby's origin through the adapter's transport and nothing else: the app's `headers`, `X-Lullaby-Client` and the
    * `refreshTimeoutMs` limit, with no bearer and no refresh on a refusal. For the calls that carry their own proof (the
    * hosted flow's code exchange).
    */
@@ -124,7 +124,7 @@ export interface NativeAuth {
   /** An access token good for a call now, refreshing first when it is near its end or missing. `null` when signed out. */
   getAccessToken: () => Promise<string | null>;
   /**
-   * Refreshes the session now; concurrent calls share one `/refresh`. Rejects with `AuthApiError` when Treato ID refuses
+   * Refreshes the session now; concurrent calls share one `/refresh`. Rejects with `AuthApiError` when Lullaby refuses
    * it (the session is cleared and `onSessionExpired` has run) and with `SessionRefreshUnavailableError` when it cannot
    * tell (the session is kept).
    */
@@ -132,7 +132,7 @@ export interface NativeAuth {
   /** Stores the tokens of a sign-in answer. Rejects, storing nothing, when either token is missing. */
   acceptTokens: (answer: TokenAnswer, extra?: { userId?: string; authenticatedAt?: string; assuranceLevel?: 'baseline' | 'strong' }) => Promise<NativeTokens>;
   /**
-   * Ends the session here and at Treato ID: waits for a refresh in flight, clears the tokens, then revokes the refresh
+   * Ends the session here and at Lullaby: waits for a refresh in flight, clears the tokens, then revokes the refresh
    * token (`token_type_hint: refresh_token`), best effort and time-boxed. The tokens are cleared whatever the revoke does.
    */
   signOut: (options?: { revoke?: boolean }) => Promise<{ revoked: boolean }>;
@@ -142,12 +142,12 @@ export interface NativeAuth {
 
 type Send = typeof globalThis.fetch;
 
-/** What Treato ID's refresh answers when the session is over (error codes, and the plain messages `/refresh` sends). */
+/** What Lullaby's refresh answers when the session is over (error codes, and the plain messages `/refresh` sends). */
 const ENDED_CODES = new Set(['invalid_grant', 'session_ended', 'session_revoked', 'session_expired', 'account_suspended', 'account_deleted']);
 const ENDED_MESSAGES = new Set(['invalid refresh token', 'session has been revoked', 'session expired', 'user not found', 'account is unavailable']);
 
 /**
- * Whether a failed refresh is Treato ID saying the session is over, as opposed to something that proves nothing: a bare
+ * Whether a failed refresh is Lullaby saying the session is over, as opposed to something that proves nothing: a bare
  * `{"error":"Forbidden"}` or `{"error":"Unauthorized"}` from a middleware layer, a WAF page, an `invalid_request`
  * (a bug in the request, not a verdict on the session), a 5xx.
  */
@@ -162,7 +162,7 @@ function isDefinite(error: AuthApiError): boolean {
 
 /** The cooldown never outlasts this, whatever `Retry-After` says. */
 const MAX_COOLDOWN_MS = 5 * 60_000;
-/** Treato ID keeps a rotated answer for its `Idempotency-Key` for 120 s (`HEALTH_RECOVERY_WINDOW_SECS`); retry well inside it. */
+/** Lullaby keeps a rotated answer for its `Idempotency-Key` for 120 s (`HEALTH_RECOVERY_WINDOW_SECS`); retry well inside it. */
 const MAX_PENDING_COOLDOWN_MS = 60_000;
 
 /** The server's `valid_idempotency_key`: 22 to 200 printable ASCII characters. */
@@ -198,7 +198,7 @@ async function withTimeout(task: (signal: AbortSignal) => Promise<Response>, ms:
   }
 }
 
-/** A `Request` with the app's headers, `X-Treato-Client` and a bearer set on it (a bearer only where `bearer` is given). */
+/** A `Request` with the app's headers, `X-Lullaby-Client` and a bearer set on it (a bearer only where `bearer` is given). */
 async function prepare(options: NativeAuthOptions, input: RequestInfo | URL, init?: RequestInit, bearer?: string): Promise<Request> {
   const request = input instanceof Request && init === undefined ? input : new Request(input, init);
   const extra = (await options.headers?.()) ?? {};
@@ -229,10 +229,10 @@ export function createNativeAuth(options: NativeAuthOptions): NativeAuth {
   const skew = options.refreshSkewMs ?? 120_000;
   const base: Send = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
 
-  /** What goes to the network: the app's headers and `X-Treato-Client` on every request, the bearer already set. */
+  /** What goes to the network: the app's headers and `X-Lullaby-Client` on every request, the bearer already set. */
   const send: Send = async (input, init) => base(await prepare(options, input, init));
 
-  // Treato ID calls that must not retry on a refusal (a refused refresh must not start another one) go through a
+  // Lullaby calls that must not retry on a refusal (a refused refresh must not start another one) go through a
   // client of their own.
   const bare = (ms: number) =>
     createClient(createConfig({ baseUrl: options.baseUrl, throwOnError: true, fetch: (input, init) => withTimeout((signal) => send(new Request(input as Request, { ...init, signal })), ms) }));
@@ -254,7 +254,7 @@ export function createNativeAuth(options: NativeAuthOptions): NativeAuth {
       status: cooldownStatus,
       retryable: true,
       retryAfterSeconds: Math.max(1, Math.ceil((cooldownUntil - now()) / 1000)),
-      message: 'Treato could not be reached to renew the session a moment ago; not trying again yet.',
+      message: 'Lullaby could not be reached to renew the session a moment ago; not trying again yet.',
     });
 
   let inflight: Promise<NativeTokens> | undefined;
@@ -283,7 +283,7 @@ export function createNativeAuth(options: NativeAuthOptions): NativeAuth {
     try {
       return (await call()).data;
     } catch (first) {
-      // An answer from Treato ID is final. No answer (a timeout, a dropped connection): the server may have rotated
+      // An answer from Lullaby is final. No answer (a timeout, a dropped connection): the server may have rotated
       // already and keeps the successor for this key for a short time, so ask once more now, with the same token and key.
       if (first instanceof AuthApiError) throw first;
       return (await call()).data;
@@ -338,7 +338,7 @@ export function createNativeAuth(options: NativeAuthOptions): NativeAuth {
       throw new SessionRefreshUnavailableError({ status: 0, retryable: true, cause: error });
     }
     // The key of the next attempt, made before the session is read: nothing may sit between the read that checks the
-    // session is still this one and the write. A key that cannot be made now must not lose the answer (Treato ID has
+    // session is still this one and the write. A key that cannot be made now must not lose the answer (Lullaby has
     // already rotated); the next refresh makes its own, before anything is sent.
     const nextAttempt = rotating ? await newId().catch(() => undefined) : undefined;
     const current = await store.read();
@@ -423,7 +423,7 @@ export function createNativeAuth(options: NativeAuthOptions): NativeAuth {
     return refresh();
   };
 
-  /** Treato ID's own 401s: only a refused token. The app's backend: `isRefusal`, by default any 401. */
+  /** Lullaby's own 401s: only a refused token. The app's backend: `isRefusal`, by default any 401. */
   const refused = async (response: Response, url: string): Promise<boolean> => {
     if (response.status !== 401) return false;
     let own = false;

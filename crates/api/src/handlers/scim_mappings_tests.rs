@@ -7,8 +7,8 @@ use axum::{
     body::Body,
     http::{header, Method, Request, StatusCode},
 };
+use lullaby_storage::scim::NewScimUser;
 use serde_json::{json, Value};
-use treato_storage::scim::NewScimUser;
 use uuid::Uuid;
 
 use super::console_guard::STEP_UP_HEADER;
@@ -19,8 +19,8 @@ use crate::test_support::{
 
 struct M {
     fx: Fx,
-    dir: treato_storage::scim::ScimDirectory,
-    group: treato_storage::scim::ScimGroup,
+    dir: lullaby_storage::scim::ScimDirectory,
+    group: lullaby_storage::scim::ScimGroup,
     _redis: TestRedis,
 }
 
@@ -242,7 +242,7 @@ async fn scim_mapping_refuses_a_custom_role() {
         m.fx.state
             .storage
             .custom_roles()
-            .create(&treato_storage::org_custom_roles::NewCustomRole {
+            .create(&lullaby_storage::org_custom_roles::NewCustomRole {
                 organization_id: m.fx.org.id,
                 slug: "front-desk",
                 display_name: "Front desk",
@@ -466,7 +466,7 @@ async fn a_mapping_is_deleted_by_id_and_a_change_clears_the_dry_run_and_queues_t
         m.fx.state
             .storage
             .audit()
-            .list_events(&treato_storage::audit::AuditEventFilter {
+            .list_events(&lullaby_storage::audit::AuditEventFilter {
                 organization_id: Some(m.fx.org.id),
                 key_prefix: Some("Directory.Mapping.Changed".into()),
                 limit: 10,

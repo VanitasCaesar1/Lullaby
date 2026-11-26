@@ -169,9 +169,9 @@ impl IntoResponse for ApiError {
     }
 }
 
-impl From<treato_common::Error> for ApiError {
-    fn from(err: treato_common::Error) -> Self {
-        use treato_common::Error;
+impl From<lullaby_common::Error> for ApiError {
+    fn from(err: lullaby_common::Error) -> Self {
+        use lullaby_common::Error;
         match err {
             Error::Validation(msg) => Self::bad_request("validation_failed", msg),
             Error::UserNotFound => Self::not_found("user_not_found", "User not found"),
@@ -195,9 +195,9 @@ impl From<treato_common::Error> for ApiError {
 
 /// Custom role errors (design B.3): every one with its code in the body. A role of another
 /// organization and a role that does not exist are the same `404 role_not_found`.
-impl From<treato_storage::org_custom_roles::RoleError> for ApiError {
-    fn from(err: treato_storage::org_custom_roles::RoleError) -> Self {
-        use treato_storage::org_custom_roles::RoleError as E;
+impl From<lullaby_storage::org_custom_roles::RoleError> for ApiError {
+    fn from(err: lullaby_storage::org_custom_roles::RoleError) -> Self {
+        use lullaby_storage::org_custom_roles::RoleError as E;
         let bad = |code: &'static str, msg: &str| Self::coded(StatusCode::BAD_REQUEST, code, msg);
         match err {
             E::InvalidSlug => bad(
@@ -346,7 +346,7 @@ mod tests {
 
     #[tokio::test]
     async fn storage_error_is_redacted() {
-        let err = ApiError::from(treato_common::Error::Storage(
+        let err = ApiError::from(lullaby_common::Error::Storage(
             "error returned from database: password authentication failed".to_string(),
         ));
         let (status, body) = body_of(err).await;
@@ -368,15 +368,15 @@ mod tests {
     #[tokio::test]
     async fn common_error_mapping() {
         let (status, body) =
-            body_of(treato_common::Error::Validation("bad slug".into()).into()).await;
+            body_of(lullaby_common::Error::Validation("bad slug".into()).into()).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(body["error"], "bad slug");
 
-        let (status, body) = body_of(treato_common::Error::UserNotFound.into()).await;
+        let (status, body) = body_of(lullaby_common::Error::UserNotFound.into()).await;
         assert_eq!(status, StatusCode::NOT_FOUND);
         assert_eq!(body["error"], "User not found");
 
-        let (status, body) = body_of(treato_common::Error::Config("db url".into()).into()).await;
+        let (status, body) = body_of(lullaby_common::Error::Config("db url".into()).into()).await;
         assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
         assert_eq!(body["error"], "Internal error");
     }

@@ -5,11 +5,11 @@
 
 use super::*;
 
+use lullaby_common::config::DatabaseConfig;
+use lullaby_common::{SecretBox, Session};
+use lullaby_storage::Storage;
 use openssl::pkey::{PKey, Private};
 use samael::signature::{DigestAlgorithm, Signature};
-use treato_common::config::DatabaseConfig;
-use treato_common::{SecretBox, Session};
-use treato_storage::Storage;
 
 const SLO_URL: &str = "https://idp.example.test/slo";
 
@@ -211,7 +211,7 @@ async fn audit_reasons(env: &Env, fx: &Fixture, key: &str) -> Vec<String> {
     env.state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             organization_id: Some(fx.org.id),
             key_prefix: Some(key.to_string()),
             limit: 100,
@@ -586,7 +586,7 @@ async fn an_org_without_an_active_sp_key_does_nothing() {
         .await
         .unwrap()
         .with_secret_box(std::sync::Arc::new(SecretBox::parse("").unwrap()));
-    env.state.saml_keys = treato_auth_core::SamlKeys::new(std::sync::Arc::new(storage));
+    env.state.saml_keys = lullaby_core::SamlKeys::new(std::sync::Arc::new(storage));
     env.app = app_for(env.state.clone()).await;
     let fx = fixture(&env, verified()).await;
     with_slo_url(&env, &fx).await;
@@ -732,7 +732,7 @@ async fn the_refusal_audit_is_written_once_a_minute_per_org_and_reason() {
 async fn executing_an_erasure_deletes_the_users_idp_session_rows() {
     // The erasure list names the table, so a person who asked to be erased has no row left (the
     // user row is only tombstoned, so the cascade would not fire).
-    assert!(treato_storage::erasure::ERASED_TABLES.contains(&("sso_idp_sessions", "user_id")));
+    assert!(lullaby_storage::erasure::ERASED_TABLES.contains(&("sso_idp_sessions", "user_id")));
     let Some(env) = env(false).await else { return };
     let fx = fixture(&env, verified()).await;
     let user = user_with_token(&env.state, UserRole::User).await.0.id;
@@ -900,7 +900,7 @@ async fn holder(env: &Env, fx: &mut Fixture) -> User {
 
 /// Pretend the code mail went out, and take the proof with it: `POST /sso/link/verify`.
 async fn prove_by_email_code(env: &Env, fx: &Fixture, pending: &FinishedSignIn) -> TestResponse {
-    use treato_auth_core::{email_otp_stored_code, PendingEmailOtp};
+    use lullaby_core::{email_otp_stored_code, PendingEmailOtp};
     let request_id = Uuid::new_v4();
     let now = Utc::now();
     let record = PendingEmailOtp {

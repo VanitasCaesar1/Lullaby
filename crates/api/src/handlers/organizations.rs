@@ -30,17 +30,17 @@ use axum::{
     Extension, Json,
 };
 use chrono::{DateTime, Duration, Utc};
-use serde::{Deserialize, Serialize};
-use treato_common::audit::{key as audit_key, AuditActor, AuditEvent, AuditTarget};
-use treato_common::{
+use lullaby_common::audit::{key as audit_key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_common::{
     AuditAction, AuditLog, EmailTemplate, InvitationStatus, InviteeKind, MemberStatus,
     Organization, OrganizationInvitation, OrganizationKind, OrganizationMember, OrganizationRole,
     OrganizationScope, OrganizationStatus, UserStatus,
 };
-use treato_storage::org_custom_roles::AdminRoles;
-use treato_storage::organizations::{
+use lullaby_storage::org_custom_roles::AdminRoles;
+use lullaby_storage::organizations::{
     AcceptOutcome, InvitationCreate, NewInvitation, RotateOutcome,
 };
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::error::ApiError;
@@ -48,7 +48,7 @@ use crate::AppState;
 
 const MANAGE_SCOPES: [&str; 2] = ["org:members:write", "org:settings:write"];
 /// Scopes an auto-join role may not carry.
-pub(crate) const ADMIN_SCOPES: [&str; 4] = treato_storage::org_custom_roles::ADMIN_SCOPE_NAMES;
+pub(crate) const ADMIN_SCOPES: [&str; 4] = lullaby_storage::org_custom_roles::ADMIN_SCOPE_NAMES;
 /// The scope that lets a seat create API keys and machine apps for its organization.
 pub(crate) const ORG_CREDENTIALS_SCOPE: &str = "org:credentials:write";
 const INVITATION_TTL_DAYS: i64 = 7;
@@ -334,12 +334,13 @@ pub(crate) async fn record_audit(
 ) {
     // The legacy columns (`user_id`, `action`, `details`) as before, plus the request context
     // and an `admin` actor when the caller acts by platform-admin power.
-    let event =
-        treato_common::audit::AuditEvent::from(&AuditLog::new(actor, action).with_details(details))
-            .actor(treato_common::audit::AuditActor::user(actor))
-            // The organization the event is about: the events feed, the organization's audit
-            // and its webhooks all select by this column.
-            .org(organization_id);
+    let event = lullaby_common::audit::AuditEvent::from(
+        &AuditLog::new(actor, action).with_details(details),
+    )
+    .actor(lullaby_common::audit::AuditActor::user(actor))
+    // The organization the event is about: the events feed, the organization's audit
+    // and its webhooks all select by this column.
+    .org(organization_id);
     let event = super::console_audit::org_route_event(state, event).await;
     if let Err(e) = state.storage.audit().record_event(&event).await {
         tracing::error!(user_id = %actor, error = %e, "Failed to write organization audit event");
@@ -477,14 +478,14 @@ pub(crate) async fn resolve_custom_roles(
     state: &AppState,
     org_id: Uuid,
     ids: &[Uuid],
-) -> Result<Vec<treato_storage::org_custom_roles::CustomRole>, ApiError> {
+) -> Result<Vec<lullaby_storage::org_custom_roles::CustomRole>, ApiError> {
     let unique: HashSet<&Uuid> = ids.iter().collect();
     if unique.is_empty() {
         return Ok(Vec::new());
     }
     let found = state.storage.custom_roles().get_many(org_id, ids).await?;
     if found.len() != unique.len() {
-        return Err(treato_storage::org_custom_roles::RoleError::NotFound.into());
+        return Err(lullaby_storage::org_custom_roles::RoleError::NotFound.into());
     }
     Ok(found)
 }
@@ -689,7 +690,7 @@ pub async fn create_child_organization(
         .add_member(&OrganizationMember::new(
             child.id,
             caller,
-            treato_common::MemberRole::Owner,
+            lullaby_common::MemberRole::Owner,
         ))
         .await?;
     let owner = store
@@ -731,7 +732,7 @@ fn build_tree(
     depth: usize,
 ) -> TreeNode {
     // The store caps nesting; the guard keeps a corrupt parent chain from recursing forever.
-    let children = if depth > treato_storage::organizations::MAX_ORG_DEPTH {
+    let children = if depth > lullaby_storage::organizations::MAX_ORG_DEPTH {
         Vec::new()
     } else {
         by_parent
@@ -972,7 +973,7 @@ pub async fn set_member_roles(
                 method: None,
                 email: true,
                 extra: Some(serde_json::json!({ "change": "assigned" })),
-                actor: Some(treato_common::audit::AuditActor::user(caller)),
+                actor: Some(lullaby_common::audit::AuditActor::user(caller)),
             },
         )
         .await;
@@ -1177,7 +1178,7 @@ async fn active_owner_seat(
         return Ok(false);
     };
     Ok(member.status == MemberStatus::Active
-        && (matches!(member.role, treato_common::MemberRole::Owner)
+        && (matches!(member.role, lullaby_common::MemberRole::Owner)
             || member.roles.iter().any(|r| r == OWNER_ROLE)))
 }
 
@@ -1309,8 +1310,8 @@ impl From<ApiError> for InviteFailure {
     }
 }
 
-impl From<treato_common::Error> for InviteFailure {
-    fn from(e: treato_common::Error) -> Self {
+impl From<lullaby_common::Error> for InviteFailure {
+    fn from(e: lullaby_common::Error) -> Self {
         Self::Error(e.into())
     }
 }
@@ -1721,7 +1722,7 @@ async fn deliver_invitation(
                 Ok(Some(u)) => u.name.filter(|n| !n.trim().is_empty()),
                 _ => None,
             }
-            .unwrap_or_else(|| "A Treato user".to_string());
+            .unwrap_or_else(|| "A Lullaby user".to_string());
             send_invitation_email(
                 state,
                 &invitation.invitee_identifier,
@@ -1930,13 +1931,13 @@ pub async fn accept_invitation(
 
     // A custom role that gained an administrative scope after the invitation was written is not
     // given on accept: its slug is named here so the owner can assign it by hand.
-    let mut event = treato_common::audit::AuditEvent::from(
+    let mut event = lullaby_common::audit::AuditEvent::from(
         &AuditLog::new(caller, AuditAction::OrganizationInvitationAccepted).with_details(&format!(
             "organization.invitation.accepted org_id={} invitation_id={}",
             accepted.organization_id, accepted.id
         )),
     )
-    .actor(treato_common::audit::AuditActor::user(caller))
+    .actor(lullaby_common::audit::AuditActor::user(caller))
     .org(accepted.organization_id);
     if !skipped_custom_roles.is_empty() {
         event = event.metadata(serde_json::json!({ "skipped_custom_roles": skipped_custom_roles }));
@@ -2228,11 +2229,11 @@ mod unit_tests {
 #[cfg(test)]
 mod tests {
     //! In-process API tests with minted bearers. Tests marked "DB-backed" return at once when
-    //! `TREATO_TEST_DATABASE_URL` is unset; the routing test runs either way.
+    //! `LULLABY_TEST_DATABASE_URL` is unset; the routing test runs either way.
 
     use axum::{http::Method, Router};
+    use lullaby_common::{User, UserRole};
     use serde_json::{json, Value};
-    use treato_common::{User, UserRole};
 
     use super::*;
     use crate::handlers::sign_in_experience::tests::authed;
@@ -2324,7 +2325,7 @@ mod tests {
                 .add_member(&OrganizationMember::new(
                     self.org_id,
                     user.user.id,
-                    treato_common::MemberRole::Member,
+                    lullaby_common::MemberRole::Member,
                 ))
                 .await
                 .unwrap();
@@ -3652,7 +3653,7 @@ mod tests {
     /// they lack, exactly as for template roles; a platform admin by console power may.
     #[tokio::test(flavor = "multi_thread")]
     async fn ensure_can_grant_covers_custom_roles() {
-        use treato_storage::org_custom_roles::NewCustomRole;
+        use lullaby_storage::org_custom_roles::NewCustomRole;
 
         if test_database_url().is_none() {
             return;

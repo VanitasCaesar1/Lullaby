@@ -29,11 +29,11 @@ use axum::{
 #[cfg(feature = "openfga")]
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use serde::{Deserialize, Serialize};
-use treato_common::audit::{AuditActor, AuditEvent, AuditTarget};
-use treato_storage::authz_outbox::{
+use lullaby_common::audit::{AuditActor, AuditEvent, AuditTarget};
+use lullaby_storage::authz_outbox::{
     DriftRecord, FailedOutboxRow, ReconcileRun, ReconcileSummary, DRIFT_DETAIL_KEY_CAP,
 };
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::error::ApiError;
@@ -170,7 +170,7 @@ async fn start(
     state: &AppState,
     admin: Uuid,
     headers: &HeaderMap,
-    settings: &treato_common::openfga::OpenFgaSettings,
+    settings: &lullaby_common::openfga::OpenFgaSettings,
     dry_run: bool,
 ) -> Result<(StatusCode, Json<ReconcileStarted>), ApiError> {
     use crate::authz_sync::{run_reconcile, FgaWriter};
@@ -218,7 +218,7 @@ async fn start(
     _state: &AppState,
     _admin: Uuid,
     _headers: &HeaderMap,
-    _settings: &treato_common::openfga::OpenFgaSettings,
+    _settings: &lullaby_common::openfga::OpenFgaSettings,
     _dry_run: bool,
 ) -> Result<(StatusCode, Json<ReconcileStarted>), ApiError> {
     Err(ApiError::conflict(
@@ -301,7 +301,7 @@ pub async fn reconcile_run(
 #[cfg(test)]
 mod tests {
     use axum::http::{Method, StatusCode};
-    use treato_common::UserRole;
+    use lullaby_common::UserRole;
 
     use crate::handlers::sign_in_experience::tests::{authed, user_with_token};
     use crate::test_support::{app_for, test_database_url, test_state};
@@ -338,7 +338,7 @@ mod tests {
         // A failed row is listed with its error.
         let store = state.storage.authz_outbox();
         store
-            .enqueue_keys(&[treato_storage::authz_outbox::DirtyKey::GlobalRoles {
+            .enqueue_keys(&[lullaby_storage::authz_outbox::DirtyKey::GlobalRoles {
                 user_id: admin.id,
             }])
             .await

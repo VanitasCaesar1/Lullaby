@@ -1,5 +1,5 @@
+use lullaby_common::{Error, Result, UserConsent};
 use sqlx::PgPool;
-use treato_common::{Error, Result, UserConsent};
 use uuid::Uuid;
 
 pub struct ConsentStore {

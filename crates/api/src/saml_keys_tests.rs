@@ -1,17 +1,17 @@
 //! The SAML SP key holder against a real database (enterprise SSO phase C, C2).
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`. Every test makes its
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`. Every test makes its
 //! own organization, so they do not share rows. The pure trust-rule tests live beside the code
 //! in `crates/auth/src/saml_keys.rs`.
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use treato_auth_core::key_ring::RefreshConfig;
-use treato_auth_core::saml_keys::{SamlKeys, SpKeyError};
-use treato_common::config::DatabaseConfig;
-use treato_common::{Organization, SecretBox};
-use treato_storage::Storage;
+use lullaby_common::config::DatabaseConfig;
+use lullaby_common::{Organization, SecretBox};
+use lullaby_core::key_ring::RefreshConfig;
+use lullaby_core::saml_keys::{SamlKeys, SpKeyError};
+use lullaby_storage::Storage;
 use uuid::Uuid;
 
 use crate::test_support::{test_database_url, TEST_SECRET_KEYS};

@@ -2,7 +2,7 @@
 //! (`docs/designs/sign-in-tokens.md`).
 //!
 //! `POST /internal/sign-in-links` (scope `sign_in_links:send`): body
-//! `{user_id, client_id?, app_source?}`. Treato ID mails the existing magic link to the
+//! `{user_id, client_id?, app_source?}`. Lullaby mails the existing magic link to the
 //! account's own verified address and answers `{"sent": true}`. Nothing else comes back: no
 //! link, no token, no address. So a machine client can start a sign-in for someone, never take
 //! one over; only the person's mailbox sees the link.
@@ -21,9 +21,9 @@ use axum::{
     http::StatusCode,
     Extension, Json,
 };
+use lullaby_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use treato_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
 use uuid::Uuid;
 
 use crate::error::ApiError;

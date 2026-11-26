@@ -2,8 +2,8 @@
 //! the audit chain head, the checkpoint moves only by compare-and-swap, the lease is exclusive,
 //! failures set the retry time and the `failing` status exactly once, and the secret is sealed.
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name starts with
-//! `treato_test_`; otherwise each test is a no-op. Streams made here are deleted at the end of
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
+//! `lullaby_test_`; otherwise each test is a no-op. Streams made here are deleted at the end of
 //! each test (the worker is not running in these tests).
 
 mod support;
@@ -11,15 +11,15 @@ mod support;
 use std::sync::Arc;
 
 use chrono::{DateTime, Duration, Utc};
+use lullaby_common::audit::{key, AuditEvent};
+use lullaby_common::config::DatabaseConfig;
+use lullaby_common::SecretBox;
+use lullaby_storage::log_streams::{LogStream, NewLogStream, UpdateLogStream};
+use lullaby_storage::Storage;
 use serde_json::json;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
 use support::test_url;
-use treato_common::audit::{key, AuditEvent};
-use treato_common::config::DatabaseConfig;
-use treato_common::SecretBox;
-use treato_storage::log_streams::{LogStream, NewLogStream, UpdateLogStream};
-use treato_storage::Storage;
 use uuid::Uuid;
 
 /// `claim_due` looks at every stream in the table, so the tests of this file run one at a time.
@@ -383,7 +383,7 @@ async fn the_secret_is_sealed_and_never_in_the_stream_value() {
     // Sealed for this row: the same blob does not open for another stream id.
     let other = SecretBox::parse(T1).unwrap().decrypt(
         &raw,
-        &treato_storage::secrets::aad_log_stream_secret(Uuid::new_v4()),
+        &lullaby_storage::secrets::aad_log_stream_secret(Uuid::new_v4()),
     );
     assert!(other.is_err());
 

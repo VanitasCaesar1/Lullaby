@@ -1,7 +1,7 @@
 //! `POST /admin/users/bulk-status`: one proof for up to 100 accounts, `check_target` per
 //! account, per-account results and one audit event per account changed.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::{
     body::Body,
@@ -9,9 +9,9 @@ use axum::{
     Router,
 };
 use chrono::{Duration, Utc};
+use lullaby_common::{User, UserRole, UserStatus};
+use lullaby_core::JwtService;
 use serde_json::{json, Value};
-use treato_auth_core::JwtService;
-use treato_common::{User, UserRole, UserStatus};
 use uuid::Uuid;
 
 use super::console_guard::{ConsolePurpose, STEP_UP_HEADER, STEP_UP_REQUIRED};
@@ -143,7 +143,7 @@ async fn one_proof_suspends_many_and_each_account_is_checked_and_audited() {
         let events = state
             .storage
             .audit()
-            .list_events(&treato_storage::audit::AuditEventFilter {
+            .list_events(&lullaby_storage::audit::AuditEventFilter {
                 target_id: Some(u.id.to_string()),
                 limit: 100,
                 ..Default::default()
@@ -153,7 +153,7 @@ async fn one_proof_suspends_many_and_each_account_is_checked_and_audited() {
             .events;
         let n = events
             .iter()
-            .filter(|e| e.key == treato_common::audit::key::USER_SUSPENDED)
+            .filter(|e| e.key == lullaby_common::audit::key::USER_SUSPENDED)
             .count();
         assert_eq!(n, 1, "one suspension event for {}", u.id);
     }
@@ -278,7 +278,7 @@ async fn revoke_events(state: &AppState, session: Uuid) -> usize {
     state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             target_id: Some(session.to_string()),
             limit: 50,
             ..Default::default()
@@ -415,7 +415,7 @@ async fn a_failed_reason_write_does_not_leave_the_suspended_account_with_live_se
     let audited = state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             target_id: Some(user.id.to_string()),
             limit: 50,
             ..Default::default()

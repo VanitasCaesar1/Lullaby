@@ -2,11 +2,11 @@
 //! it used to answer 500 because `impersonation_sessions` pointed at `users(id)` with no
 //! ON DELETE. Now the user is deleted and the impersonation history stays, by id.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::http::{Method, StatusCode};
 use chrono::{Duration, Utc};
-use treato_common::{ImpersonationLog, UserRole};
+use lullaby_common::{ImpersonationLog, UserRole};
 use uuid::Uuid;
 
 use crate::handlers::sign_in_experience::tests::{authed, user_with_token};

@@ -14,8 +14,8 @@
 //! do not send it (the native apps) see nothing change.
 
 use axum::{extract::State, http::HeaderMap, http::StatusCode, Json};
+use lullaby_common::SignInExperience;
 use serde::{Deserialize, Serialize};
-use treato_common::SignInExperience;
 
 use super::register::ErrorResponse;
 use crate::protection::{self, Ctx};
@@ -360,8 +360,8 @@ pub async fn identify(
 #[cfg(test)]
 mod tests {
     use axum::http::{Method, StatusCode};
+    use lullaby_common::{SignInExperience, User};
     use serde_json::json;
-    use treato_common::{SignInExperience, User};
     use uuid::Uuid;
 
     use super::offered_methods;
@@ -486,9 +486,9 @@ mod tests {
 
     // ── Home-realm discovery (design §A.14, commit A17) ──────────────────────────────────────
     //
-    // DB-backed, like the test above: each returns at once without `TREATO_TEST_DATABASE_URL`.
+    // DB-backed, like the test above: each returns at once without `LULLABY_TEST_DATABASE_URL`.
 
-    use treato_common::{DomainVerification, Organization, VerificationMethod};
+    use lullaby_common::{DomainVerification, Organization, VerificationMethod};
 
     /// An organization with an SSO connection on a fresh domain, verified or not.
     async fn sso_org(
@@ -503,18 +503,20 @@ mod tests {
         let mut org = Organization::new(format!("HRD {tag}"), format!("hrd-{tag}"), owner.id);
         org.settings.enforce_sso = enforce;
         org.settings.allow_password_login = fallback;
-        org.sso_config = Some(treato_common::SsoConfig::Oidc(treato_common::OidcConfig {
-            issuer: "https://idp.example.invalid".to_string(),
-            client_id: "x".to_string(),
-            client_secret: "not-a-secret".to_string(),
-            authorization_endpoint: None,
-            token_endpoint: None,
-            userinfo_endpoint: None,
-            jwks_uri: None,
-            scopes: vec!["openid".to_string()],
-            claim_mapping: Default::default(),
-            idp_enforces_mfa: false,
-        }));
+        org.sso_config = Some(lullaby_common::SsoConfig::Oidc(
+            lullaby_common::OidcConfig {
+                issuer: "https://idp.example.invalid".to_string(),
+                client_id: "x".to_string(),
+                client_secret: "not-a-secret".to_string(),
+                authorization_endpoint: None,
+                token_endpoint: None,
+                userinfo_endpoint: None,
+                jwks_uri: None,
+                scopes: vec!["openid".to_string()],
+                claim_mapping: Default::default(),
+                idp_enforces_mfa: false,
+            },
+        ));
         let store = state.storage.organizations();
         store.create_organization(&org).await.unwrap();
         let domain = format!("hrd-{tag}.example.invalid");

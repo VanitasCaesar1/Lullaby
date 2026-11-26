@@ -15,7 +15,7 @@ function setup(routes: Routes = {}, options: Record<string, unknown> = {}) {
   const clock = { now: T0 };
   const session = createWebSession({
     secret: SECRET,
-    cookieName: 'treato_test_session',
+    cookieName: 'lullaby_test_session',
     secure: false,
     auth: { baseUrl: ID_URL, clientId: 'test-app', clientSecret: 'shh', fetch: id.fetch },
     now: () => clock.now,
@@ -45,7 +45,7 @@ const first = (setCookie: string | string[]): string => (Array.isArray(setCookie
 const valueOf = (setCookie: string | string[]) => first(setCookie).split(';')[0]!.split('=').slice(1).join('=');
 const maxAgeOf = (setCookie: string | string[]) => Number(/Max-Age=(\d+)/.exec(first(setCookie))?.[1]);
 const cookieRequest = async (session: ReturnType<typeof setup>['session'], data: WebSessionData, path = '/x') =>
-  new Request(`http://app.test${path}`, { headers: { cookie: `treato_test_session=${await session.seal(data)}` } });
+  new Request(`http://app.test${path}`, { headers: { cookie: `lullaby_test_session=${await session.seal(data)}` } });
 
 describe('options', () => {
   test('a short secret is refused at construction', () => {
@@ -54,7 +54,7 @@ describe('options', () => {
 });
 
 describe('the cookie', () => {
-  test('create() seals the session: tokens, start, activity, Treato ID\'s refresh limit, the user', async () => {
+  test('create() seals the session: tokens, start, activity, Lullaby\'s refresh limit, the user', async () => {
     const { session } = setup();
     const limit = new Date(T0 + 2 * HOUR).toISOString();
     const header = await session.create(
@@ -68,13 +68,13 @@ describe('the cookie', () => {
 
   test('is HttpOnly, SameSite=Lax, Path=/, with the idle Max-Age, and Secure when asked', async () => {
     const plain = await setup().session.create({ access_token: ACCESS, refresh_token: 'r', expires_in: 900 });
-    expect(plain[0]).toMatch(/^treato_test_session=[A-Za-z0-9_-]+; HttpOnly; SameSite=Lax; Path=\/; Max-Age=3600$/);
+    expect(plain[0]).toMatch(/^lullaby_test_session=[A-Za-z0-9_-]+; HttpOnly; SameSite=Lax; Path=\/; Max-Age=3600$/);
     const secure = await setup({}, { secure: true, hostPrefixSince: T0 }).session.create({ access_token: ACCESS, refresh_token: 'r', expires_in: 900 });
     expect(secure[0]).toContain('; Secure');
   });
 
   test('clear() expires it', () => {
-    expect(setup().session.clear()[0]).toMatch(/^treato_test_session=; HttpOnly; SameSite=Lax; Path=\/; Max-Age=0$/);
+    expect(setup().session.clear()[0]).toMatch(/^lullaby_test_session=; HttpOnly; SameSite=Lax; Path=\/; Max-Age=0$/);
   });
 
   test('read() gives the session, or null for none, junk, another secret, or a name that appears twice', async () => {
@@ -82,11 +82,11 @@ describe('the cookie', () => {
     const data = base();
     expect(await session.read(await cookieRequest(session, data))).toEqual(data);
     expect(await session.read(new Request('http://app.test/'))).toBeNull();
-    expect(await session.read(new Request('http://app.test/', { headers: { cookie: 'treato_test_session=junk' } }))).toBeNull();
+    expect(await session.read(new Request('http://app.test/', { headers: { cookie: 'lullaby_test_session=junk' } }))).toBeNull();
     const other = setup({}, { secret: SECRET + 'x' }).session;
     expect(await session.read(await cookieRequest(other, data))).toBeNull();
     const sealed = await session.seal(data);
-    const twice = new Request('http://app.test/', { headers: { cookie: `treato_test_session=${sealed}; treato_test_session=${sealed}` } });
+    const twice = new Request('http://app.test/', { headers: { cookie: `lullaby_test_session=${sealed}; lullaby_test_session=${sealed}` } });
     expect(await session.read(twice)).toBeNull();
   });
 });
@@ -112,7 +112,7 @@ describe('idle and absolute caps', () => {
     expect(session.lapse(base({ active_at: T0 + 100_000 }), T0 + 121_000)).toBe('absolute');
   });
 
-  test('Treato ID\'s own limit on the refresh token also ends it', () => {
+  test('Lullaby\'s own limit on the refresh token also ends it', () => {
     const { session } = setup();
     const limit = T0 + 2 * HOUR;
     const s = base({ refresh_expires_at: limit });
@@ -200,13 +200,13 @@ describe('refresh', () => {
     expect((await offline.session.refresh(fresh('f', 'r-offline'))).kind).toBe('unavailable');
   });
 
-  test('a 429 from Treato ID is an outage, not a sign-out', async () => {
+  test('a 429 from Lullaby is an outage, not a sign-out', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { session } = setup({ 'POST /token': { status: 429 } });
     expect((await session.refresh(fresh('h', 'r-h-1'))).kind).toBe('unavailable');
   });
 
-  test('keeps Treato ID\'s absolute limit when the answer carries one, ignores a value that is not a date', async () => {
+  test('keeps Lullaby\'s absolute limit when the answer carries one, ignores a value that is not a date', async () => {
     const limit = T0 + 2 * HOUR;
     const a = setup({ 'POST /token': (call) => ({ status: 200, body: { access_token: 'n', refresh_token: 'n-r', expires_in: 900, refresh_absolute_expires_at: new Date(limit).toISOString() } }) });
     const ra = await a.session.refresh(fresh('i', 'r-i-1'));
@@ -294,7 +294,7 @@ describe('resolve: one call that reads, checks the caps, refreshes and says what
 
   test('a cookie that cannot be opened: anonymous, and the cookie is cleared', async () => {
     const { session } = setup();
-    const out = await session.resolve(new Request('http://app.test/', { headers: { cookie: 'treato_test_session=junk' } }));
+    const out = await session.resolve(new Request('http://app.test/', { headers: { cookie: 'lullaby_test_session=junk' } }));
     expect(out).toEqual({ status: 'anonymous', setCookies: session.clear() });
   });
 
@@ -390,7 +390,7 @@ describe('resolve: one call that reads, checks the caps, refreshes and says what
 });
 
 describe('revoke', () => {
-  test('ends the session at Treato ID by its refresh token with the hint, as RFC 7009 says', async () => {
+  test('ends the session at Lullaby by its refresh token with the hint, as RFC 7009 says', async () => {
     const { session, id } = setup({ 'POST /token/revoke': { status: 200 } });
     await session.revoke('r-9');
     const call = id.callsTo('POST /token/revoke')[0]!;
@@ -425,9 +425,9 @@ describe('the cookie name in production (Minor 5)', () => {
 
   test('is __Host- prefixed when Secure: Secure, Path=/, no Domain', async () => {
     const { session } = secured();
-    expect(session.cookieName).toBe('__Host-treato_test_session');
+    expect(session.cookieName).toBe('__Host-lullaby_test_session');
     const [header] = await session.create({ access_token: ACCESS, refresh_token: 'r', expires_in: 900 });
-    expect(named(header!)).toBe('__Host-treato_test_session');
+    expect(named(header!)).toBe('__Host-lullaby_test_session');
     expect(header).toContain('; Secure');
     expect(header).toContain('; Path=/');
     expect(header).not.toMatch(/Domain=/i);
@@ -437,21 +437,21 @@ describe('the cookie name in production (Minor 5)', () => {
     const { session } = secured();
     const written = await session.create({ access_token: ACCESS, refresh_token: 'r', expires_in: 900 });
     expect(written).toHaveLength(2);
-    expect(written[1]).toMatch(/^treato_test_session=; HttpOnly; Secure; SameSite=Lax; Path=\/; Max-Age=0$/);
+    expect(written[1]).toMatch(/^lullaby_test_session=; HttpOnly; Secure; SameSite=Lax; Path=\/; Max-Age=0$/);
     const cleared = session.clear();
-    expect(cleared.map(named)).toEqual(['__Host-treato_test_session', 'treato_test_session']);
+    expect(cleared.map(named)).toEqual(['__Host-lullaby_test_session', 'lullaby_test_session']);
     expect(cleared.every((c) => /Max-Age=0$/.test(c))).toBe(true);
-    expect((await session.cookieFor(base())).map(named)).toEqual(['__Host-treato_test_session', 'treato_test_session']);
+    expect((await session.cookieFor(base())).map(named)).toEqual(['__Host-lullaby_test_session', 'lullaby_test_session']);
   });
 
   test('without Secure (http dev) the name is the plain one and nothing extra is written', async () => {
     const { session } = setup({}, { secure: false });
-    expect(session.cookieName).toBe('treato_test_session');
+    expect(session.cookieName).toBe('lullaby_test_session');
     expect(session.clear()).toHaveLength(1);
   });
 
   test('hostPrefix: false keeps the plain name in production', () => {
-    expect(secured({ hostPrefix: false }).session.cookieName).toBe('treato_test_session');
+    expect(secured({ hostPrefix: false }).session.cookieName).toBe('lullaby_test_session');
     expect(secured({ hostPrefix: false }).session.clear()).toHaveLength(1);
   });
 
@@ -464,31 +464,31 @@ describe('the cookie name in production (Minor 5)', () => {
   test('a cookie under the old name still signs the person in (migration); commit moves it to the new name and clears the old', async () => {
     const { session, clock } = secured();
     clock.now = T0 + 60_000;
-    const out = await session.resolve(await sealedRequest(session, 'treato_test_session'));
+    const out = await session.resolve(await sealedRequest(session, 'lullaby_test_session'));
     expect(out.status).toBe('ok');
     if (out.status !== 'ok') return;
     const set = (await out.commit(new Response('x'))).headers.getSetCookie();
-    expect(set.map(named)).toEqual(['__Host-treato_test_session', 'treato_test_session']);
+    expect(set.map(named)).toEqual(['__Host-lullaby_test_session', 'lullaby_test_session']);
   });
 
   test('a read of the old name with no new one gives the session; with both, the new name wins', async () => {
     const { session } = secured();
-    const oldOnly = await sealedRequest(session, 'treato_test_session', base({ refresh_token: 'old' }));
+    const oldOnly = await sealedRequest(session, 'lullaby_test_session', base({ refresh_token: 'old' }));
     expect((await session.read(oldOnly))?.refresh_token).toBe('old');
-    const both = await sealedRequest(session, '__Host-treato_test_session', base({ refresh_token: 'new' }), `; treato_test_session=${await session.seal(base({ refresh_token: 'old' }))}`);
+    const both = await sealedRequest(session, '__Host-lullaby_test_session', base({ refresh_token: 'new' }), `; lullaby_test_session=${await session.seal(base({ refresh_token: 'old' }))}`);
     expect((await session.read(both))?.refresh_token).toBe('new');
   });
 
   test('the new name twice is refused (cookie tossing)', async () => {
     const { session } = secured();
     const value = await session.seal(base());
-    const twice = new Request('http://app.test/x', { headers: { cookie: `__Host-treato_test_session=${value}; __Host-treato_test_session=${value}` } });
+    const twice = new Request('http://app.test/x', { headers: { cookie: `__Host-lullaby_test_session=${value}; __Host-lullaby_test_session=${value}` } });
     expect(await session.read(twice)).toBeNull();
   });
 
   test('an unreadable cookie clears both names', async () => {
     const { session } = secured();
-    const out = await session.resolve(new Request('http://app.test/x', { headers: { cookie: 'treato_test_session=junk' } }));
+    const out = await session.resolve(new Request('http://app.test/x', { headers: { cookie: 'lullaby_test_session=junk' } }));
     expect(out).toEqual({ status: 'anonymous', setCookies: session.clear() });
     expect((out as { setCookies: string[] }).setCookies).toHaveLength(2);
   });
@@ -496,7 +496,7 @@ describe('the cookie name in production (Minor 5)', () => {
 
 describe('the old cookie name is time-boxed (a sibling subdomain cannot plant it)', () => {
   const CUTOFF = T0 + HOUR;
-  const OLD = 'treato_test_session';
+  const OLD = 'lullaby_test_session';
   const secured = (options: Record<string, unknown> = {}) =>
     setup({ 'POST /token': tokenRoute() }, { secure: true, hostPrefixSince: CUTOFF, idleSeconds: 7 * 86_400, absoluteSeconds: 7 * 86_400, ...options });
   const oldRequest = async (session: ReturnType<typeof setup>['session'], data: WebSessionData) =>
@@ -514,12 +514,12 @@ describe('the old cookie name is time-boxed (a sibling subdomain cannot plant it
   });
 
   test('the refusal clears the old name with and without Domain when the app names its parent domain', async () => {
-    const { session, clock } = secured({ cookieParentDomain: '.treatoapp.com' });
+    const { session, clock } = secured({ cookieParentDomain: '.lullaby.test' });
     clock.now = CUTOFF + 5_000;
     const out = await session.resolve(await oldRequest(session, base({ started_at: CUTOFF + 1_000 })));
     const set = clears((out as { setCookies?: string[] }).setCookies);
     expect(set).toHaveLength(2);
-    expect(set.filter((c) => /Domain=\.treatoapp\.com/i.test(c))).toHaveLength(1);
+    expect(set.filter((c) => /Domain=\.lullaby\.test/i.test(c))).toHaveLength(1);
     expect(set.filter((c) => !/Domain=/i.test(c))).toHaveLength(1);
     expect(set.every((c) => /Max-Age=0/.test(c))).toBe(true);
     // clear() and every write say the same
@@ -539,7 +539,7 @@ describe('the old cookie name is time-boxed (a sibling subdomain cannot plant it
     expect(out.status).toBe('ok');
     if (out.status !== 'ok') return;
     const set = (await out.commit(new Response('x'))).headers.getSetCookie();
-    expect(set[0]).toMatch(/^__Host-treato_test_session=[A-Za-z0-9_-]+;/);
+    expect(set[0]).toMatch(/^__Host-lullaby_test_session=[A-Za-z0-9_-]+;/);
     expect(clears(set)).toHaveLength(1);
     // the rewritten cookie keeps the original start: it is not a fresh 24 hours
     const moved = new Request('http://app.test/x', { headers: { cookie: set[0]!.split(';')[0]! } });
@@ -584,7 +584,7 @@ describe('the old cookie name is time-boxed (a sibling subdomain cannot plant it
     const { session, clock } = secured();
     clock.now = CUTOFF + 5_000;
     const planted = await session.seal(base({ refresh_token: 'planted', started_at: CUTOFF + 1_000 }));
-    const request = new Request('http://app.test/x', { headers: { cookie: `__Host-treato_test_session=${await session.seal(base({ refresh_token: 'mine' }))}; ${OLD}=${planted}` } });
+    const request = new Request('http://app.test/x', { headers: { cookie: `__Host-lullaby_test_session=${await session.seal(base({ refresh_token: 'mine' }))}; ${OLD}=${planted}` } });
     expect((await session.read(request))?.refresh_token).toBe('mine');
   });
 
@@ -623,7 +623,7 @@ describe('unseal checks the shape of the session', () => {
 });
 
 describe('a refresh that fails (Minor 3)', () => {
-  test('forceRefresh says what happened: refreshed, expired (Treato ID refused) or unavailable', async () => {
+  test('forceRefresh says what happened: refreshed, expired (Lullaby refused) or unavailable', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const run = async (route: Answer) => {
       const { session, clock } = setup({ 'POST /token': route });

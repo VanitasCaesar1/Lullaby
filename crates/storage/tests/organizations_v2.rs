@@ -2,8 +2,8 @@
 //! member roles and effective scopes, invitations (hashing, atomic accept, expiry) and
 //! auto-join domains.
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name starts with
-//! `treato_test_`; otherwise each test is a no-op. Every test makes its own organizations
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
+//! `lullaby_test_`; otherwise each test is a no-op. Every test makes its own organizations
 //! with unique slugs and removes them at the end.
 
 mod support;
@@ -12,22 +12,22 @@ use std::sync::Arc;
 use support::test_url;
 
 use chrono::Duration;
-use sqlx::postgres::PgPoolOptions;
-use sqlx::PgPool;
-use tokio::sync::Barrier;
-use treato_common::{
+use lullaby_common::{
     InvitationStatus, InviteeKind, MemberRole, MemberStatus, Organization, OrganizationKind,
     OrganizationMember, OrganizationRole,
 };
-use treato_storage::organizations::{
+use lullaby_storage::organizations::{
     AcceptOutcome, InvitationCreate, NewInvitation, MAX_ORG_DEPTH,
 };
-use treato_storage::{OrganizationStore, Storage};
+use lullaby_storage::{OrganizationStore, Storage};
+use sqlx::postgres::PgPoolOptions;
+use sqlx::PgPool;
+use tokio::sync::Barrier;
 use uuid::Uuid;
 
 async fn connect(url: &str) -> (Storage, PgPool) {
     // Connecting through Storage runs the migrations.
-    let storage = Storage::connect(url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = PgPoolOptions::new()
@@ -263,11 +263,11 @@ async fn hierarchy_maintains_path_ancestors_and_descendants() {
         .create_child(Uuid::new_v4(), &new_org(OrganizationKind::Department))
         .await
         .unwrap_err();
-    assert!(matches!(err, treato_common::Error::Validation(_)), "{err}");
+    assert!(matches!(err, lullaby_common::Error::Validation(_)), "{err}");
     let mut dup = new_org(OrganizationKind::Department);
     dup.slug = dept.slug.clone();
     let err = store.create_child(top.id, &dup).await.unwrap_err();
-    assert!(matches!(err, treato_common::Error::Validation(_)), "{err}");
+    assert!(matches!(err, lullaby_common::Error::Validation(_)), "{err}");
     assert!(store.delete_organization(top.id).await.is_err());
 
     // Depth cap.
@@ -285,7 +285,7 @@ async fn hierarchy_maintains_path_ancestors_and_descendants() {
                 parent = next;
             }
             Err(e) => {
-                assert!(matches!(e, treato_common::Error::Validation(_)), "{e}");
+                assert!(matches!(e, lullaby_common::Error::Validation(_)), "{e}");
                 assert_eq!(depth, MAX_ORG_DEPTH);
                 break;
             }
@@ -382,13 +382,13 @@ async fn member_roles_drive_effective_scopes_and_legacy_columns() {
             .set_member_roles(org.id, user, &bad, None)
             .await
             .unwrap_err();
-        assert!(matches!(err, treato_common::Error::Validation(_)), "{err}");
+        assert!(matches!(err, lullaby_common::Error::Validation(_)), "{err}");
     }
     let err = store
         .set_member_roles(org.id, Uuid::new_v4(), &ids(&plain), None)
         .await
         .unwrap_err();
-    assert!(matches!(err, treato_common::Error::Validation(_)), "{err}");
+    assert!(matches!(err, lullaby_common::Error::Validation(_)), "{err}");
     assert_eq!(
         store.list_member_roles(org.id, user).await.unwrap().len(),
         before

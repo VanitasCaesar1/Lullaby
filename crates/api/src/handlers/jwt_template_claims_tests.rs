@@ -1,18 +1,18 @@
-//! JWT templates in access tokens (Wave 4, T2): a template's claims ride in `treato.custom` of its
+//! JWT templates in access tokens (Wave 4, T2): a template's claims ride in `lullaby.custom` of its
 //! own client's access tokens and nowhere else, read only the closed sources, and a bound
 //! (SSO) session reads only its bound organization.
 //!
-//! DB-backed: every test returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: every test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::http::{Method, StatusCode};
 use base64::Engine;
+use lullaby_common::jwt_template::JwtTemplate;
+use lullaby_common::{MemberRole, OAuthClient, Organization, OrganizationMember, User};
+use lullaby_core::PasswordService;
 use serde_json::{json, Value};
-use treato_auth_core::PasswordService;
-use treato_common::jwt_template::JwtTemplate;
-use treato_common::{MemberRole, OAuthClient, Organization, OrganizationMember, User};
 use uuid::Uuid;
 
-use super::claims::{build_treato_claims_for_session, ClaimsRequest};
+use super::claims::{build_lullaby_claims_for_session, ClaimsRequest};
 use crate::sso_binding::SessionBinding;
 use crate::test_support::{app_for, request_json, test_database_url, test_state};
 use crate::AppState;
@@ -79,7 +79,7 @@ async fn client(state: &AppState, tag: &str) -> String {
 }
 
 /// The template every test saves: both metadata sources, org facts, a literal, and names that try
-/// to look like registered and Treato claims.
+/// to look like registered and Lullaby claims.
 fn template() -> Value {
     json!({
         "department": {"from": "user.public_metadata.department", "default": "general"},
@@ -169,14 +169,14 @@ impl Fx {
         org: Option<Uuid>,
         client_id: Option<&str>,
     ) -> Value {
-        let claims = build_treato_claims_for_session(
+        let claims = build_lullaby_claims_for_session(
             &self.state,
             &ClaimsRequest::new(self.user.id, binding)
                 .org(org, None)
                 .client(client_id),
         )
         .await
-        .expect("a treato block");
+        .expect("a lullaby block");
         serde_json::to_value(claims).unwrap()
     }
 
@@ -197,11 +197,11 @@ async fn template_adds_custom_for_its_client_only() {
     }
     let f = fx().await;
 
-    // Signed in on the client with the template: its claims are in treato.custom.
+    // Signed in on the client with the template: its claims are in lullaby.custom.
     let body = f.login(&f.with).await;
     let with = payload(body["access_token"].as_str().unwrap());
     assert_eq!(
-        with["treato"]["custom"],
+        with["lullaby"]["custom"],
         json!({
             "department": "engineering",
             "tier": "gold",
@@ -219,16 +219,19 @@ async fn template_adds_custom_for_its_client_only() {
         assert!(with.get(name).is_none(), "{name} leaked to the top level");
     }
     assert_eq!(
-        with["treato"]["global_roles"],
+        with["lullaby"]["global_roles"],
         json!([crate::test_support::TEST_GLOBAL_ROLE])
     );
 
     // The same user on a client with no template: the same block without `custom`.
     let body_without = f.login(&f.without).await;
     let mut without = payload(body_without["access_token"].as_str().unwrap());
-    assert!(without["treato"].get("custom").is_none());
+    assert!(without["lullaby"].get("custom").is_none());
     let mut stripped = with.clone();
-    stripped["treato"].as_object_mut().unwrap().remove("custom");
+    stripped["lullaby"]
+        .as_object_mut()
+        .unwrap()
+        .remove("custom");
     for v in [&mut stripped, &mut without] {
         for field in ["iat", "exp", "jti", "sid", "aud"] {
             v.as_object_mut().unwrap().remove(field);
@@ -236,7 +239,7 @@ async fn template_adds_custom_for_its_client_only() {
     }
     assert_eq!(
         stripped, without,
-        "only treato.custom differs between the two apps"
+        "only lullaby.custom differs between the two apps"
     );
 
     // A refresh keeps the app's claims, and a change to the template shows in the next mint.
@@ -255,7 +258,7 @@ async fn template_adds_custom_for_its_client_only() {
     );
     let refreshed: Value = res.json();
     let refreshed = payload(refreshed["access_token"].as_str().unwrap());
-    assert_eq!(refreshed["treato"]["custom"], with["treato"]["custom"]);
+    assert_eq!(refreshed["lullaby"]["custom"], with["lullaby"]["custom"]);
     f.state
         .storage
         .jwt_templates()
@@ -264,7 +267,7 @@ async fn template_adds_custom_for_its_client_only() {
         .unwrap();
     let again = f.login(&f.with).await;
     assert_eq!(
-        payload(again["access_token"].as_str().unwrap())["treato"]["custom"],
+        payload(again["access_token"].as_str().unwrap())["lullaby"]["custom"],
         json!({"tier": "silver"})
     );
 

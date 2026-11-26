@@ -25,11 +25,11 @@ use axum::{
     Extension, Json,
 };
 use chrono::{SecondsFormat, Utc};
+use lullaby_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_common::step_up::valid_idempotency_key;
+use lullaby_storage::erasure::{ErasureReason, ExecutedErasure, RequestOutcome};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use treato_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
-use treato_common::step_up::valid_idempotency_key;
-use treato_storage::erasure::{ErasureReason, ExecutedErasure, RequestOutcome};
 use uuid::Uuid;
 
 use crate::middleware::ServiceClient;
@@ -125,7 +125,7 @@ fn parse_reason(raw: &str) -> Result<ErasureReason, InternalErasureError> {
     }
 }
 
-fn storage_error(what: &'static str, e: treato_common::Error) -> InternalErasureError {
+fn storage_error(what: &'static str, e: lullaby_common::Error) -> InternalErasureError {
     tracing::error!(error = %e, step = what, "Internal erasure failed");
     InternalErasureError::Internal
 }
@@ -258,16 +258,16 @@ pub async fn get_erasure(
 #[cfg(test)]
 mod tests {
     //! The no-database tests run everywhere; the others return at once when
-    //! `TREATO_TEST_DATABASE_URL` is unset (they need the client, token and user rows).
+    //! `LULLABY_TEST_DATABASE_URL` is unset (they need the client, token and user rows).
 
     use axum::{
         body::Body,
         http::{header, Method, Request, StatusCode},
         Router,
     };
+    use lullaby_common::UserRole;
+    use lullaby_core::JwtService;
     use serde_json::{json, Value};
-    use treato_auth_core::JwtService;
-    use treato_common::UserRole;
     use uuid::Uuid;
 
     use crate::handlers::sign_in_experience::tests::{authed, user_with_token};
@@ -346,7 +346,7 @@ mod tests {
         assert_eq!(client.id, crate::test_http::TEST_MACHINE_CLIENT);
         assert!(crate::middleware::is_machine_client(&client));
         assert!(client.redirect_uris.is_empty());
-        assert_eq!(client.client_type, treato_common::ClientType::Confidential);
+        assert_eq!(client.client_type, lullaby_common::ClientType::Confidential);
         assert_eq!(
             client.scopes,
             vec![
@@ -561,7 +561,7 @@ mod tests {
                 .unwrap()
                 .unwrap()
                 .status
-                == treato_common::UserStatus::Active
+                == lullaby_common::UserStatus::Active
         );
 
         for id in [victim.id, admin.id, user.id] {
@@ -615,7 +615,7 @@ mod tests {
 
         // The tombstone: nothing personal, status deleted; the old bearer is dead.
         let tomb = state.storage.users().get(target.id).await.unwrap().unwrap();
-        assert_eq!(tomb.status, treato_common::UserStatus::Deleted);
+        assert_eq!(tomb.status, lullaby_common::UserStatus::Deleted);
         assert_ne!(tomb.email, target.email);
         let res = authed(&app, Method::GET, "/profile", &target_token, None).await;
         assert_eq!(res.status, StatusCode::UNAUTHORIZED);
@@ -624,7 +624,7 @@ mod tests {
         let events = state
             .storage
             .audit()
-            .list_events(&treato_storage::audit::AuditEventFilter {
+            .list_events(&lullaby_storage::audit::AuditEventFilter {
                 key_prefix: Some("User.Deleted".into()),
                 target_id: Some(target.id.to_string()),
                 ..Default::default()
@@ -686,7 +686,7 @@ mod tests {
         let count = state
             .storage
             .audit()
-            .list_events(&treato_storage::audit::AuditEventFilter {
+            .list_events(&lullaby_storage::audit::AuditEventFilter {
                 key_prefix: Some("User.Deleted".into()),
                 target_id: Some(target.id.to_string()),
                 ..Default::default()

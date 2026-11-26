@@ -1,10 +1,10 @@
 //! DB-backed: the second-factor columns have their own writers. Each test returns at once
-//! without `TREATO_TEST_DATABASE_URL`.
+//! without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::http::{Method, StatusCode};
+use lullaby_common::{UserRole, UserStatus};
+use lullaby_core::hash_backup_code;
 use serde_json::json;
-use treato_auth_core::hash_backup_code;
-use treato_common::{UserRole, UserStatus};
 
 use crate::middleware::suspension_tests::{call, make_user, session_token};
 use crate::test_support::{app_for, test_database_url, test_state};
@@ -103,7 +103,7 @@ async fn regenerated_backup_codes_replace_the_old_ones_and_need_a_factor() {
         .set_mfa(
             user.id,
             Some(
-                treato_auth_core::TotpService::generate_secret()
+                lullaby_core::TotpService::generate_secret()
                     .unwrap()
                     .as_str(),
             ),

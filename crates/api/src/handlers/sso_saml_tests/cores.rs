@@ -25,11 +25,14 @@ fn manual_request(env: &Env) -> ConfigureSamlRequest {
     .unwrap()
 }
 
-async fn configured_events(env: &Env, fx: &Fixture) -> Vec<treato_common::audit::StoredAuditEvent> {
+async fn configured_events(
+    env: &Env,
+    fx: &Fixture,
+) -> Vec<lullaby_common::audit::StoredAuditEvent> {
     env.state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             organization_id: Some(fx.org.id),
             key_prefix: Some("Organization.Sso.Configured".to_string()),
             limit: 100,

@@ -10,15 +10,15 @@
 //! Every route takes `from` and `to` (`YYYY-MM-DD`, UTC, both inclusive). `to` defaults to today
 //! and `from` to 29 days earlier. A range may span at most [`MAX_DAYS`] days (24 months for
 //! monthly buckets), so every query is bounded. The queries and what each number means are in
-//! `treato_storage::analytics`.
+//! `lullaby_storage::analytics`.
 
 use axum::{
     extract::{Query, State},
     Extension, Json,
 };
 use chrono::{Datelike, Duration, NaiveDate, Utc};
+use lullaby_storage::analytics::{month_start, next_month, Bucket, Granularity};
 use serde::{Deserialize, Serialize};
-use treato_storage::analytics::{month_start, next_month, Bucket, Granularity};
 use uuid::Uuid;
 
 use crate::{error::ApiError, AppState};
@@ -469,11 +469,11 @@ mod tests {
         assert_eq!(percent(5, 5), 100.0);
     }
 
-    // ── Through the router (DB-backed: each returns at once without TREATO_TEST_DATABASE_URL) ──
+    // ── Through the router (DB-backed: each returns at once without LULLABY_TEST_DATABASE_URL) ──
 
     use axum::http::{Method, StatusCode};
+    use lullaby_common::{LoginAttempt, UserRole, UserStatus};
     use serde_json::{json, Value};
-    use treato_common::{LoginAttempt, UserRole, UserStatus};
 
     use crate::middleware::suspension_tests::{call, make_user, session_token};
     use crate::test_support::{app_for, test_database_url, test_state};
@@ -551,15 +551,15 @@ mod tests {
 
         // The admin account itself was created today; two sign-ins today, one failed.
         let mut ok = LoginAttempt::success(admin.id, &admin.email, "", "");
-        ok.login_method = Some(treato_common::LoginMethod::Passkey);
+        ok.login_method = Some(lullaby_common::LoginMethod::Passkey);
         state.storage.audit().record_login(&ok).await.unwrap();
         let bad = LoginAttempt::failure(
             &admin.email,
-            treato_common::LoginFailureReason::InvalidCredentials,
+            lullaby_common::LoginFailureReason::InvalidCredentials,
             "",
             "",
         )
-        .with_login_method(treato_common::LoginMethod::Passkey);
+        .with_login_method(lullaby_common::LoginMethod::Passkey);
         state.storage.audit().record_login(&bad).await.unwrap();
 
         let (_, signups) = get_json(

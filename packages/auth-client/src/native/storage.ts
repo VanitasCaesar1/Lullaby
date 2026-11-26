@@ -6,19 +6,19 @@ export interface NativeTokens extends Tokens {
   expiresAt?: number;
   sessionId?: string;
   userId?: string;
-  /** treato-health's refresh (`refreshEndpoint: 'oauth'`): when the refresh token's session ends for good (ISO time). */
+  /** example-health's refresh (`refreshEndpoint: 'oauth'`): when the refresh token's session ends for good (ISO time). */
   refreshAbsoluteExpiresAt?: string;
-  /** treato-health's refresh: the rotation family, for support and for telling a replayed token apart. */
+  /** example-health's refresh: the rotation family, for support and for telling a replayed token apart. */
   refreshFamilyId?: string;
   /**
-   * treato-health's refresh: the `Idempotency-Key` of the refresh now owed. Written before the request, so a refresh
-   * whose answer was lost is asked again with the same key (Treato ID then returns the successor it already minted
+   * example-health's refresh: the `Idempotency-Key` of the refresh now owed. Written before the request, so a refresh
+   * whose answer was lost is asked again with the same key (Lullaby then returns the successor it already minted
    * instead of treating the retry as a stolen token); replaced after every success.
    */
   pendingRefreshAttemptId?: string;
-  /** treato-health's record (`healthV1Codec`): when the person signed in (ISO time with an offset). Kept as it is; the app sets it. */
+  /** example-health's record (`healthV1Codec`): when the person signed in (ISO time with an offset). Kept as it is; the app sets it. */
   authenticatedAt?: string;
-  /** treato-health's record: how strongly the sign-in was proven. Kept as it is; the app sets it. */
+  /** example-health's record: how strongly the sign-in was proven. Kept as it is; the app sets it. */
   assuranceLevel?: 'baseline' | 'strong';
 }
 
@@ -94,7 +94,7 @@ const isoWithOffset = (value: unknown): value is string =>
   typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})$/.test(value) && !Number.isNaN(Date.parse(value));
 
 /**
- * treato-health's `SecureSessionRecordV1` (`auth.session.v1`): `{ schemaVersion: 1, refreshToken, sessionId,
+ * example-health's `SecureSessionRecordV1` (`auth.session.v1`): `{ schemaVersion: 1, refreshToken, sessionId,
  * refreshFamilyId, refreshAbsoluteExpiresAt, authenticatedAt, assuranceLevel, pendingRefreshAttemptId | null }`, written
  * in that key order, exactly the fields Health's strict schema allows. A record Health wrote decodes and re-encodes to the
  * same string. The access token and expiry are not part of it (Health keeps them in memory), so a decoded session has no
@@ -113,7 +113,7 @@ export const healthV1Codec: TokenCodec = {
   encode(tokens) {
     const need = (field: 'sessionId' | 'refreshFamilyId' | 'refreshAbsoluteExpiresAt' | 'authenticatedAt' | 'assuranceLevel'): string => {
       const value = tokens[field];
-      if (!value) throw new Error(`healthV1Codec: the session has no ${field}, which treato-health's record requires.`);
+      if (!value) throw new Error(`healthV1Codec: the session has no ${field}, which example-health's record requires.`);
       return value;
     };
     const attempt = tokens.pendingRefreshAttemptId;
@@ -154,14 +154,14 @@ export const healthV1Codec: TokenCodec = {
 };
 
 /**
- * What the legacy format holds for "no access token yet". treato-m-new's own schema wants a non-empty `access_token`
+ * What the legacy format holds for "no access token yet". example-mobile-legacy's own schema wants a non-empty `access_token`
  * and a numeric `expires_at`; the placeholder, with `expires_at: 0`, makes that app refresh before using it, and
  * `decode` turns the pair back into "none".
  */
-const LEGACY_NO_ACCESS_TOKEN = 'treato-refresh-needed';
+const LEGACY_NO_ACCESS_TOKEN = 'lullaby-refresh-needed';
 
 /**
- * treato-m-new's stored session (`access_token`, `refresh_token`, `expires_at` in ms, `user_id`, `token_type`), so that
+ * example-mobile-legacy's stored session (`access_token`, `refresh_token`, `expires_at` in ms, `user_id`, `token_type`), so that
  * adopting the package does not sign doctors out. Reads and writes those field names; `session_id` is not stored here
  * (the doctor app keeps it in MMKV), so it is not written. Every record written parses with m-new's own schema (a
  * non-empty `access_token`, a numeric `expires_at`), so rolling back to a build without this package keeps people signed
@@ -211,7 +211,7 @@ export function createMemoryTokenStore(initial?: NativeTokens): TokenStore {
 export interface SecureTokenStoreOptions {
   /** `import * as SecureStore from 'expo-secure-store'`. */
   secureStore: SecureStoreLike;
-  /** The keychain key (default `treato_tokens`). */
+  /** The keychain key (default `lullaby_tokens`). */
   key?: string;
   /**
    * Passed to every `getItemAsync`, `setItemAsync` and `deleteItemAsync`: `{ keychainService, keychainAccessible }`. An
@@ -235,7 +235,7 @@ export interface SecureTokenStoreOptions {
  */
 export function createSecureTokenStore(config: SecureTokenStoreOptions): TokenStore {
   const { secureStore } = config;
-  const key = config.key ?? 'treato_tokens';
+  const key = config.key ?? 'lullaby_tokens';
   const codec = config.codec ?? defaultTokenCodec;
   const persistAccessToken = config.persistAccessToken ?? true;
   const storageOptions = config.options;

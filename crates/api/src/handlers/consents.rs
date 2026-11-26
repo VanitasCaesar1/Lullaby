@@ -27,17 +27,17 @@ use axum::{
     http::{HeaderMap, StatusCode},
     Extension, Json,
 };
-use serde::{Deserialize, Serialize};
-use serde_json::json;
-use treato_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
-use treato_common::consent::{
+use lullaby_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_common::consent::{
     decode_hex, is_valid_language, is_valid_purpose, Consent, ConsentChannel, ConsentNotice,
     DEFAULT_LANGUAGE,
 };
-use treato_common::redact::redact;
-use treato_common::Error as CommonError;
-use treato_storage::consents::{GUARDIAN_REQUIRED, NOTICE_NOT_CURRENT};
-use treato_storage::{GrantOutcome, NewConsent, NewNotice};
+use lullaby_common::redact::redact;
+use lullaby_common::Error as CommonError;
+use lullaby_storage::consents::{GUARDIAN_REQUIRED, NOTICE_NOT_CURRENT};
+use lullaby_storage::{GrantOutcome, NewConsent, NewNotice};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
 use uuid::Uuid;
 
 use super::login::{extract_ip, extract_ua};
@@ -61,7 +61,7 @@ pub(crate) fn request_id(headers: &HeaderMap) -> Option<String> {
 
 /// Evidence stored with a consent: request id and hashes of the IP and user agent.
 ///
-/// The hashes are `treato_common::redact::redact` values: keyed per process, so they correlate
+/// The hashes are `lullaby_common::redact::redact` values: keyed per process, so they correlate
 /// requests within one process run and never reveal the value. They are not a stable
 /// identifier across restarts, by design.
 fn evidence(headers: &HeaderMap) -> serde_json::Value {
@@ -288,7 +288,7 @@ pub const TERMS_PURPOSE: &str = "account";
 /// the consent is already recorded.
 async fn stamp_terms_acceptance(
     state: &AppState,
-    mut user: treato_common::User,
+    mut user: lullaby_common::User,
     at: chrono::DateTime<chrono::Utc>,
 ) {
     user.accepted_terms_at = Some(at);
@@ -543,13 +543,13 @@ pub async fn admin_publish_notice(
 
 #[cfg(test)]
 mod tests {
-    //! In-process tests. DB-backed ones return at once when `TREATO_TEST_DATABASE_URL` is
+    //! In-process tests. DB-backed ones return at once when `LULLABY_TEST_DATABASE_URL` is
     //! unset; the 401/403 tests run either way. Each test publishes under its own purpose, so
     //! the seeded notices and other tests are left alone.
 
     use axum::http::Method;
+    use lullaby_common::UserRole;
     use serde_json::{json, Value};
-    use treato_common::UserRole;
 
     use super::*;
     use crate::handlers::sign_in_experience::tests::{authed, user_with_token};
@@ -602,11 +602,11 @@ mod tests {
         key: &str,
         actor: Option<Uuid>,
         target: Option<Uuid>,
-    ) -> Vec<treato_common::audit::StoredAuditEvent> {
+    ) -> Vec<lullaby_common::audit::StoredAuditEvent> {
         state
             .storage
             .audit()
-            .list_events(&treato_storage::audit::AuditEventFilter {
+            .list_events(&lullaby_storage::audit::AuditEventFilter {
                 key_prefix: Some(key.to_string()),
                 actor_id: actor.map(|a| a.to_string()),
                 target_id: target.map(|t| t.to_string()),
@@ -620,7 +620,11 @@ mod tests {
 
     #[test]
     fn body_urls_are_paths_or_https() {
-        for ok in ["/legal/account", "https://treato.example/legal/a", "/a?b=c"] {
+        for ok in [
+            "/legal/account",
+            "https://lullaby.example/legal/a",
+            "/a?b=c",
+        ] {
             assert!(valid_body_url(ok), "{ok}");
         }
         for bad in [
@@ -837,7 +841,7 @@ mod tests {
         let res = authed(
             &app,
             Method::GET,
-            "/account/legal/pending?client_id=treato-test-unlisted",
+            "/account/legal/pending?client_id=lullaby-test-unlisted",
             &token,
             None,
         )

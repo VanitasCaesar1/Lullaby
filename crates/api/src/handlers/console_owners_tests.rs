@@ -3,22 +3,22 @@
 //!
 //! The rule counts every active Owner in `users`, so these tests run in a schema of their own
 //! (`test_support::OWNER_SCHEMA`) and one at a time. DB-backed: each test returns at once without
-//! `TREATO_TEST_DATABASE_URL`.
+//! `LULLABY_TEST_DATABASE_URL`.
 
 use axum::{http::Method, http::StatusCode, Router};
+use lullaby_common::audit::key;
+use lullaby_common::webhook::HookEvent;
+use lullaby_common::CacheConfig;
+use lullaby_common::{Organization, User, UserRole, UserStatus};
+use lullaby_storage::audit::AuditEventFilter;
+use lullaby_storage::CacheStore;
 use serde_json::{json, Value};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
 use tokio::sync::MutexGuard;
-use treato_common::audit::key;
-use treato_common::webhook::HookEvent;
-use treato_common::CacheConfig;
-use treato_common::{Organization, User, UserRole, UserStatus};
-use treato_storage::audit::AuditEventFilter;
-use treato_storage::CacheStore;
 use uuid::Uuid;
 
-use super::claims::{build_treato_claims_for_session, ClaimsRequest};
+use super::claims::{build_lullaby_claims_for_session, ClaimsRequest};
 use super::security_alert_tests::{mail_config, mail_stub};
 use crate::handlers::sign_in_experience::tests::{authed, user_with_token};
 use crate::sso_binding::SessionBinding;
@@ -37,7 +37,7 @@ struct Env {
 
 async fn env_with(
     cache: Option<CacheStore>,
-    tweak: impl FnOnce(&mut treato_common::Config),
+    tweak: impl FnOnce(&mut lullaby_common::Config),
 ) -> Option<Env> {
     let url = schema_url(OWNER_SCHEMA).await?;
     let guard = OWNER_TESTS.lock().await;
@@ -343,7 +343,7 @@ async fn granting_a_console_role_writes_no_global_role_no_outbox_row_no_authz_ve
             .unwrap();
         let binding = SessionBinding::none();
         let claims =
-            build_treato_claims_for_session(&e.state, &ClaimsRequest::new(id, &binding)).await;
+            build_lullaby_claims_for_session(&e.state, &ClaimsRequest::new(id, &binding)).await;
         (
             global,
             outbox,

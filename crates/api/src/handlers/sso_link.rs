@@ -2,7 +2,7 @@
 //!
 //! An SSO sign-in whose subject has no link, for an address an existing account holds, ends at
 //! `/sign-in/sso-confirm#p=<secret>` with a pending link (`sso_link_pending`) and the browser's
-//! token in the `treato_sso_handoff` cookie. The person proves they hold the account and only
+//! token in the `lullaby_sso_handoff` cookie. The person proves they hold the account and only
 //! then are the link stored and the session made. The menu is the same for everyone (a passkey,
 //! the authenticator app, an e-mail code), so the answers never say what the account has.
 //!
@@ -39,9 +39,9 @@ use serde_json::json;
 use subtle::ConstantTimeEq;
 use uuid::Uuid;
 
-use treato_auth_core::{Claims, DiscoverableState, EmailOtpPurpose};
-use treato_common::{Organization, SsoIdentity, SsoProviderType, User};
-use treato_storage::{LinkedVia, SsoLink, SsoLinkPending, MAX_PENDING_ATTEMPTS};
+use lullaby_common::{Organization, SsoIdentity, SsoProviderType, User};
+use lullaby_core::{Claims, DiscoverableState, EmailOtpPurpose};
+use lullaby_storage::{LinkedVia, SsoLink, SsoLinkPending, MAX_PENDING_ATTEMPTS};
 
 use super::factor_anchor::{is_anchored_for_org, FactorId};
 use super::security_alert::{self, Alert, AlertKind};
@@ -175,7 +175,7 @@ async fn link_email_address(
         candidates.push(user.email.clone());
     }
     for credential in state.storage.credentials().list_by_user(user.id).await? {
-        if credential.credential_type == treato_common::CredentialType::Email
+        if credential.credential_type == lullaby_common::CredentialType::Email
             && credential.is_verified
         {
             candidates.push(credential.identifier);
@@ -187,7 +187,7 @@ async fn link_email_address(
         .filter(|address| {
             address
                 .rsplit_once('@')
-                .and_then(|(_, d)| treato_auth_core::domain_verification::normalize_domain(d).ok())
+                .and_then(|(_, d)| lullaby_core::domain_verification::normalize_domain(d).ok())
                 .is_some_and(|d| domains.contains(&d))
         })
         .collect();
@@ -773,7 +773,7 @@ async fn check_email_code(
         .await
     {
         Ok(valid) => Ok(valid),
-        Err(e) if e == treato_auth_core::email_otp::OTP_STORAGE_UNAVAILABLE => Err(unavailable()),
+        Err(e) if e == lullaby_core::email_otp::OTP_STORAGE_UNAVAILABLE => Err(unavailable()),
         // Wrong code, expired, burned, or no such request: all one answer.
         Err(_) => Ok(false),
     }
@@ -1071,7 +1071,7 @@ mod tests {
             subject: "sub-1".into(),
             name_id_format: None,
             amr: vec!["sso".into()],
-            initiated: treato_storage::Initiated::Sp,
+            initiated: lullaby_storage::Initiated::Sp,
             flow_id: None,
             identity: json!({"name": "Asha", "groups": ["a", "b"], "external_id": "https://idp.example sub-1"}),
             otp_request_id: None,

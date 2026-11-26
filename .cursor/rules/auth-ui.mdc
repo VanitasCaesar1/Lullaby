@@ -1,5 +1,5 @@
 ---
-description: Load auth-ui before any visual work in treato-auth web.
+description: Load auth-ui before any visual work in lullaby web.
 globs: web/**/*.{tsx,css}
 alwaysApply: true
 ---

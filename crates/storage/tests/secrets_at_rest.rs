@@ -3,8 +3,8 @@
 //! `sso_config_drafts.config` (the latter under its own associated data, migration 071),
 //! legacy plaintext rows still read, and `SecretsStore` moves every row onto the active key.
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name starts with
-//! `treato_test_`; otherwise each test is a no-op.
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
+//! `lullaby_test_`; otherwise each test is a no-op.
 //!
 //! Rotation is table-wide, so every test in this file holds `LOCK`: a rotation must not move a
 //! row another test of this file is about to read through a box that lacks the new key. The
@@ -15,20 +15,20 @@ mod support;
 use std::sync::Arc;
 use support::test_url;
 
+use lullaby_common::config::DatabaseConfig;
+use lullaby_common::{OidcClaimMapping, OidcConfig, Organization, SecretBox, SsoConfig, User};
+use lullaby_storage::secrets::{
+    aad_log_stream_secret, aad_signing_key, STORE_LOG_STREAM, STORE_SAML_SP_KEY, STORE_SIGNING_KEY,
+};
+use lullaby_storage::webhooks::NewWebhook;
+use lullaby_storage::SaveOutcome;
+use lullaby_storage::Storage;
 use serde_json::Value;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
-use treato_common::config::DatabaseConfig;
-use treato_common::{OidcClaimMapping, OidcConfig, Organization, SecretBox, SsoConfig, User};
-use treato_storage::secrets::{
-    aad_log_stream_secret, aad_signing_key, STORE_LOG_STREAM, STORE_SAML_SP_KEY, STORE_SIGNING_KEY,
-};
-use treato_storage::webhooks::NewWebhook;
-use treato_storage::SaveOutcome;
-use treato_storage::Storage;
 use uuid::Uuid;
 
-/// Same fixed, public, test-only key as `treato_api::test_support::TEST_SECRET_KEYS`.
+/// Same fixed, public, test-only key as `lullaby::test_support::TEST_SECRET_KEYS`.
 const T1: &str = "t1:dGVzdC1vbmx5LW1hc3Rlci1rZXktMDEyMzQ1Njc4OTA=";
 const T2: &str = "t2:ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=";
 
@@ -100,7 +100,7 @@ async fn new_webhook(store: &Storage, secret: &str) -> Uuid {
         .webhooks()
         .create_hook(&NewWebhook {
             id,
-            url: "https://hooks.example.invalid/treato",
+            url: "https://hooks.example.invalid/lullaby",
             secret,
             events: &[],
             include_pii: false,
@@ -561,7 +561,7 @@ async fn rotation_moves_every_row_to_the_active_key_and_status_reports_no_stragg
 /// (or another organization's draft) and still open.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_draft_secret_opens_only_with_the_draft_associated_data() {
-    use treato_storage::secrets::{aad_sso_config, aad_sso_config_draft};
+    use lullaby_storage::secrets::{aad_sso_config, aad_sso_config_draft};
 
     let Some(url) = test_url() else {
         return;
@@ -654,7 +654,7 @@ fn seal_for(keys: &str, kid: &str, pem: &str) -> String {
         .unwrap()
 }
 
-async fn signing_counts(store: &Storage) -> treato_storage::secrets::StoreCounts {
+async fn signing_counts(store: &Storage) -> lullaby_storage::secrets::StoreCounts {
     store
         .secrets()
         .status()
@@ -764,7 +764,7 @@ async fn rotate_all_reseals_signing_keys() {
     // More than one page (ROTATE_BATCH = 500), paged by kid, one of them a blob sealed for a
     // different kid (it cannot open under its own row's associated data) and one a revoked,
     // wiped row.
-    let n = treato_storage::secrets::ROTATE_BATCH as usize + 20;
+    let n = lullaby_storage::secrets::ROTATE_BATCH as usize + 20;
     let mut rows: Vec<(String, &str, Option<String>)> = (0..n)
         .map(|i| {
             let kid = format!("5ec1{i:012x}");
@@ -940,7 +940,7 @@ fn seal_stream(keys: &str, id: Uuid, secret: &str) -> String {
         .unwrap()
 }
 
-async fn stream_counts(store: &Storage) -> treato_storage::secrets::StoreCounts {
+async fn stream_counts(store: &Storage) -> lullaby_storage::secrets::StoreCounts {
     store
         .secrets()
         .status()
@@ -998,7 +998,7 @@ async fn rotate_all_reseals_log_streams() {
     let pool = pool(&url).await;
     wipe_log_streams(&pool).await;
     // More than one page, paged by id; one plaintext row; one blob sealed for another stream.
-    let n = treato_storage::secrets::ROTATE_BATCH as usize + 20;
+    let n = lullaby_storage::secrets::ROTATE_BATCH as usize + 20;
     let ids: Vec<Uuid> = (0..n).map(|_| Uuid::new_v4()).collect();
     for (i, id) in ids.iter().enumerate() {
         plant_log_stream(&pool, *id, &seal_stream(T1, *id, &format!("key-{i}"))).await;

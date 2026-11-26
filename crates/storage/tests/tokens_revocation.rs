@@ -1,7 +1,7 @@
 //! DB-backed tests for `TokenStore::revoke_all_for_user`.
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name starts with
-//! `treato_test_`; otherwise each test is a no-op.
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
+//! `lullaby_test_`; otherwise each test is a no-op.
 //!
 //! Each test uses its own unique `*@example.invalid` users and token hashes, and removes
 //! its rows at the end, so the tests can run in parallel.
@@ -9,10 +9,10 @@
 mod support;
 
 use chrono::{Duration, Utc};
+use lullaby_common::{TokenInfo, TokenType};
+use lullaby_storage::Storage;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
-use treato_common::{TokenInfo, TokenType};
-use treato_storage::Storage;
 use uuid::Uuid;
 
 async fn insert_user(pool: &PgPool, user_id: Uuid) {
@@ -52,7 +52,7 @@ fn token(user_id: Uuid, hash: String) -> TokenInfo {
     TokenInfo {
         token_hash: hash,
         token_type: TokenType::Access,
-        client_id: "treato-web".to_string(),
+        client_id: "example-web".to_string(),
         user_id,
         scopes: vec!["openid".to_string()],
         created_at: Utc::now(),
@@ -68,7 +68,7 @@ async fn revoke_all_for_user_revokes_only_that_users_tokens() {
     };
 
     // Connecting through Storage runs the migrations.
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = PgPoolOptions::new()
@@ -122,7 +122,7 @@ async fn revoke_all_for_user_is_not_capped_at_100_rows() {
         return;
     };
 
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = PgPoolOptions::new()
@@ -138,7 +138,7 @@ async fn revoke_all_for_user_is_not_capped_at_100_rows() {
     // 100 newer tokens that are already revoked.
     sqlx::query(
         "INSERT INTO tokens (token_hash, token_type, client_id, user_id, scopes, created_at, expires_at, revoked) \
-         SELECT $1::text || 'r' || i::text, 'access', 'treato-web', $2, '[]'::jsonb, NOW(), NOW() + INTERVAL '1 hour', TRUE \
+         SELECT $1::text || 'r' || i::text, 'access', 'example-web', $2, '[]'::jsonb, NOW(), NOW() + INTERVAL '1 hour', TRUE \
          FROM generate_series(1, 100) AS i",
     )
     .bind(&marker)
@@ -149,7 +149,7 @@ async fn revoke_all_for_user_is_not_capped_at_100_rows() {
     // 5 older tokens that are still live.
     sqlx::query(
         "INSERT INTO tokens (token_hash, token_type, client_id, user_id, scopes, created_at, expires_at, revoked) \
-         SELECT $1::text || 'l' || i::text, 'access', 'treato-web', $2, '[]'::jsonb, NOW() - INTERVAL '1 day', NOW() + INTERVAL '1 hour', FALSE \
+         SELECT $1::text || 'l' || i::text, 'access', 'example-web', $2, '[]'::jsonb, NOW() - INTERVAL '1 day', NOW() + INTERVAL '1 hour', FALSE \
          FROM generate_series(1, 5) AS i",
     )
     .bind(&marker)

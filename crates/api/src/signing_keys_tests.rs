@@ -3,20 +3,20 @@
 //!
 //! The ‡ tests are characterization tests: they pin what the service does today with the key it
 //! boots with, so replacing the hand-written decoders and moving the key into a table cannot
-//! change its `kid` (backendgo and treato-chat cache the JWKS by `kid`). They go through
+//! change its `kid` (backendgo and example-chat cache the JWKS by `kid`). They go through
 //! surfaces that exist before and after the commit: the committed fixture PEM and
 //! `RsaKeyPair::from_pem`.
 
 use axum::http::{Method, StatusCode};
 use base64::Engine;
+use lullaby_common::SecretBox;
+use lullaby_core::keys::{boot_signing_keys, resolve_seed, BootParams, BootSource};
+use lullaby_core::RsaKeyPair;
+use lullaby_storage::secrets::aad_signing_key;
+use lullaby_storage::signing_keys::KeyStatus;
+use lullaby_storage::Storage;
 use sqlx::PgPool;
 use std::sync::Arc;
-use treato_auth_core::keys::{boot_signing_keys, resolve_seed, BootParams, BootSource};
-use treato_auth_core::RsaKeyPair;
-use treato_common::SecretBox;
-use treato_storage::secrets::aad_signing_key;
-use treato_storage::signing_keys::KeyStatus;
-use treato_storage::Storage;
 
 use crate::test_support::{app_for, request, test_database_url, test_state, TEST_SECRET_KEYS};
 
@@ -60,7 +60,7 @@ async fn jwks_kid_is_unchanged_after_import() {
         boot.source
     );
     let mut state = test_state().await;
-    state.key_ring = treato_auth_core::KeyRing::from_boot(Some(Arc::clone(&db.storage)), &boot);
+    state.key_ring = lullaby_core::KeyRing::from_boot(Some(Arc::clone(&db.storage)), &boot);
     let app = app_for(state).await;
     let res = request(&app, Method::GET, "/.well-known/jwks.json").await;
     assert_eq!(res.status, StatusCode::OK);
@@ -129,7 +129,7 @@ impl Db {
 
     async fn open_with(secret_box: Arc<SecretBox>) -> Option<Self> {
         let url = test_database_url()?;
-        let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+        let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
             .await
             .expect("connect")
             .with_secret_box(secret_box);
@@ -144,10 +144,13 @@ impl Db {
     /// A second handle on the same database, as a second instance would have.
     async fn second_instance(&self) -> Arc<Storage> {
         Arc::new(
-            Storage::connect(&self.url, &treato_common::config::DatabaseConfig::default())
-                .await
-                .expect("connect")
-                .with_secret_box(self.storage.secret_box().clone()),
+            Storage::connect(
+                &self.url,
+                &lullaby_common::config::DatabaseConfig::default(),
+            )
+            .await
+            .expect("connect")
+            .with_secret_box(self.storage.secret_box().clone()),
         )
     }
 

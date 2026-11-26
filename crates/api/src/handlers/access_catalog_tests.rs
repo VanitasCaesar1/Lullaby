@@ -1,7 +1,7 @@
 //! The access catalog through the real router: who may read and write it, the step-up proof,
 //! the validation, the refusals that keep organizations working, and the audit trail.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`. The database is shared
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`. The database is shared
 //! with every other test, so each test makes its own uniquely named roles and scopes, deletes them
 //! again, and never changes a built-in role (it only checks that such changes are refused).
 
@@ -10,14 +10,14 @@ use axum::{
     http::{header, Method, Request, StatusCode},
     Router,
 };
-use serde_json::{json, Value};
-use treato_common::audit::StoredAuditEvent;
-use treato_common::{
+use lullaby_common::audit::StoredAuditEvent;
+use lullaby_common::{
     InviteeKind, MemberRole, Organization, OrganizationMember, User, UserRole, UserStatus,
 };
-use treato_storage::audit::AuditEventFilter;
-use treato_storage::org_custom_roles::NewCustomRole;
-use treato_storage::organizations::{InvitationCreate, NewInvitation};
+use lullaby_storage::audit::AuditEventFilter;
+use lullaby_storage::org_custom_roles::NewCustomRole;
+use lullaby_storage::organizations::{InvitationCreate, NewInvitation};
+use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::handlers::console_guard::STEP_UP_HEADER;
@@ -646,7 +646,7 @@ async fn scopes_and_template_roles_change_only_in_ways_that_keep_organizations_w
     let roles = res.json();
     let owner = find(&roles["roles"], "owner");
     assert_eq!(owner["built_in"], json!(true));
-    for scope in treato_storage::access_catalog::BUILT_IN_SCOPES {
+    for scope in lullaby_storage::access_catalog::BUILT_IN_SCOPES {
         assert!(
             owner["scopes"].as_array().unwrap().contains(&json!(scope)),
             "{scope}"

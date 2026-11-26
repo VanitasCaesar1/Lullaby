@@ -1,13 +1,13 @@
 //! `POST /phone/password`: first password of a passwordless account only, behind re-auth.
 //!
-//! DB-backed: every test returns at once when `TREATO_TEST_DATABASE_URL` is unset. The phone
+//! DB-backed: every test returns at once when `LULLABY_TEST_DATABASE_URL` is unset. The phone
 //! OTP success path needs the SMS provider, so the post-proof steps are tested through
 //! `commit_first_password` and the proof checks through the HTTP route.
 
 use axum::http::{Method, StatusCode};
+use lullaby_common::{AuditAction, Session, User};
+use lullaby_core::PasswordService;
 use serde_json::json;
-use treato_auth_core::PasswordService;
-use treato_common::{AuditAction, Session, User};
 use uuid::Uuid;
 
 use super::phone::{commit_first_password, PASSWORD_ALREADY_SET};

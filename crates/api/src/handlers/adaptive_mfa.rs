@@ -1,5 +1,5 @@
 //! Adaptive MFA: signals that force the MFA step on a sign-in that would otherwise skip it.
-//! Settings: `sign_in_experience.mfa.adaptive` (`treato_common::AdaptiveMfa`), all off by default.
+//! Settings: `sign_in_experience.mfa.adaptive` (`lullaby_common::AdaptiveMfa`), all off by default.
 //!
 //! [`adaptive_reason`] is called once per successful first factor: a password (`POST /login`,
 //! `POST /login/phone`) and every passwordless sign-in (SMS and email codes, magic links, social
@@ -43,8 +43,8 @@
 //! user's trusted-device list, and one GeoIP lookup.
 
 use chrono::{DateTime, Duration, Utc};
-use treato_common::{AdaptiveMfa, MfaPolicy};
-use treato_storage::LastSuccessfulLogin;
+use lullaby_common::{AdaptiveMfa, MfaPolicy};
+use lullaby_storage::LastSuccessfulLogin;
 
 use crate::AppState;
 
@@ -130,7 +130,7 @@ pub(crate) struct SignInContext<'a> {
     /// What the client sent as a device fingerprint, if anything: the body field on the password
     /// routes, `X-Device-Fingerprint` on the others.
     pub device_fingerprint: Option<String>,
-    /// The first factor, as an `amr` method (`treato_common::amr::method`).
+    /// The first factor, as an `amr` method (`lullaby_common::amr::method`).
     pub first_factor: &'a str,
     /// The password just proven is in a known breach (password paths only).
     pub password_breached: bool,
@@ -165,7 +165,7 @@ impl<'a> SignInContext<'a> {
             device_fingerprint: device_fingerprint
                 .filter(|f| !f.is_empty())
                 .map(str::to_string),
-            first_factor: treato_common::amr::method::PASSWORD,
+            first_factor: lullaby_common::amr::method::PASSWORD,
             password_breached: false,
         }
     }
@@ -181,14 +181,14 @@ impl<'a> SignInContext<'a> {
 /// error): the sign-in path writes a session straight after, and that fails on the same database.
 pub(crate) async fn adaptive_reason(
     state: &AppState,
-    user: &treato_common::User,
+    user: &lullaby_common::User,
     ctx: &SignInContext<'_>,
 ) -> Option<AdaptiveReason> {
     if ctx.password_breached {
         return Some(AdaptiveReason::PasswordBreached);
     }
     if crate::protection::account_level(state, user.id).await
-        >= treato_common::protection::Level::Soft
+        >= lullaby_common::protection::Level::Soft
     {
         return Some(AdaptiveReason::RecentFailures);
     }
@@ -215,7 +215,7 @@ pub(crate) async fn adaptive_reason(
 async fn evaluate(
     state: &AppState,
     cfg: &AdaptiveMfa,
-    user: &treato_common::User,
+    user: &lullaby_common::User,
     ip: &str,
     device_fingerprint: Option<&str>,
 ) -> Option<AdaptiveReason> {
@@ -426,7 +426,7 @@ mod tests {
 
 #[cfg(test)]
 mod handler_tests {
-    //! DB-backed: each test returns at once when `TREATO_TEST_DATABASE_URL` is unset. They
+    //! DB-backed: each test returns at once when `LULLABY_TEST_DATABASE_URL` is unset. They
     //! change the one global sign-in experience row, so each holds `ROW_LOCK` and puts the
     //! original row back before it releases it. GeoIP is a fixed table (`GeoIpResolver::with_fixed`):
     //! `IN_IP` is in India, `US_IP` in the United States, anything else has no country.
@@ -434,10 +434,10 @@ mod handler_tests {
     use std::sync::Arc;
 
     use axum::{http::Method, http::StatusCode, Router};
+    use lullaby_common::audit::{key as audit_key, StoredAuditEvent};
+    use lullaby_common::{LoginAttempt, SignInExperience, User};
+    use lullaby_storage::GeoIpResolver;
     use serde_json::{json, Value};
-    use treato_common::audit::{key as audit_key, StoredAuditEvent};
-    use treato_common::{LoginAttempt, SignInExperience, User};
-    use treato_storage::GeoIpResolver;
     use uuid::Uuid;
 
     use super::*;
@@ -453,7 +453,7 @@ mod handler_tests {
     const OTHER_DEVICE: &str = "fp-some-other-device";
 
     async fn password_hash() -> String {
-        treato_auth_core::PasswordService::hash_async(PASSWORD.to_string())
+        lullaby_core::PasswordService::hash_async(PASSWORD.to_string())
             .await
             .unwrap()
     }
@@ -492,7 +492,7 @@ mod handler_tests {
         ));
         user.phone_verified = true;
         if totp {
-            user.totp_secret = Some(treato_auth_core::TotpService::generate_secret().unwrap());
+            user.totp_secret = Some(lullaby_core::TotpService::generate_secret().unwrap());
             user.totp_enabled = true;
         }
         state.storage.users().create(&user).await.unwrap();
@@ -537,7 +537,7 @@ mod handler_tests {
         state
             .storage
             .audit()
-            .list_events(&treato_storage::audit::AuditEventFilter {
+            .list_events(&lullaby_storage::audit::AuditEventFilter {
                 key_prefix: Some(audit_key::INTERACTION_SIGN_IN_SUBMIT.to_string()),
                 actor_id: Some(user.id.to_string()),
                 limit: 50,
@@ -831,7 +831,7 @@ mod handler_tests {
         let event = |adaptive_reason| super::super::login::LoginEvent {
             ip: "192.0.2.5",
             ua: "ua",
-            method: treato_common::LoginMethod::Password,
+            method: lullaby_common::LoginMethod::Password,
             client_id: None,
             app_source: None,
             metadata: None,
@@ -873,10 +873,10 @@ mod handler_tests {
         assert_challenge(&body, Some("new_country"));
         let token = body["mfa_token"].as_str().unwrap().to_string();
 
-        let code = treato_auth_core::TotpService::generate_current(
+        let code = lullaby_core::TotpService::generate_current(
             user.totp_secret.as_deref().unwrap(),
             &user.email,
-            "Treato ID",
+            "Lullaby",
         )
         .unwrap();
         let res = request_json_with(
@@ -968,9 +968,9 @@ mod handler_tests {
         let token = state
             .storage
             .one_time_tokens()
-            .create(treato_storage::NewOneTimeToken {
+            .create(lullaby_storage::NewOneTimeToken {
                 email,
-                purpose: treato_storage::OneTimeTokenPurpose::SignIn,
+                purpose: lullaby_storage::OneTimeTokenPurpose::SignIn,
                 client_id: None,
                 app_source: None,
                 request_ip: None,
@@ -1003,7 +1003,7 @@ mod handler_tests {
         // nothing is taken over and stripped by the link (`proven_identifier`).
         user.email_verified = true;
         if totp {
-            user.totp_secret = Some(treato_auth_core::TotpService::generate_secret().unwrap());
+            user.totp_secret = Some(lullaby_core::TotpService::generate_secret().unwrap());
             user.totp_enabled = true;
         }
         state.storage.users().create(&user).await.unwrap();
@@ -1074,10 +1074,10 @@ mod handler_tests {
         let res = redeem_link(&state, &app, &user.email, US_IP).await;
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
         let token = res.json()["mfa_token"].as_str().unwrap().to_string();
-        let code = treato_auth_core::TotpService::generate_current(
+        let code = lullaby_core::TotpService::generate_current(
             user.totp_secret.as_deref().unwrap(),
             &user.email,
-            "Treato ID",
+            "Lullaby",
         )
         .unwrap();
         let res = request_json_with(
@@ -1231,7 +1231,7 @@ mod handler_tests {
         let ctx = |breached: bool| SignInContext {
             ip: US_IP.to_string(),
             device_fingerprint: None,
-            first_factor: treato_common::amr::method::PASSWORD,
+            first_factor: lullaby_common::amr::method::PASSWORD,
             password_breached: breached,
         };
 
@@ -1276,7 +1276,7 @@ mod handler_tests {
         state
             .storage
             .audit()
-            .list_events(&treato_storage::audit::AuditEventFilter {
+            .list_events(&lullaby_storage::audit::AuditEventFilter {
                 key_prefix: Some("Security.SignIn.Flagged".to_string()),
                 target_id: Some(user.id.to_string()),
                 limit: 20,

@@ -27,7 +27,7 @@ export interface PasskeysModule {
 export interface NativePasskeysOptions {
   auth: NativeAuth;
   passkeys: PasskeysModule;
-  /** Sent on the sign-in finish calls (`treato-mobile`, `treato-health`). */
+  /** Sent on the sign-in finish calls (`example-mobile`, `example-health`). */
   clientId?: string;
   /** Sent as `app_source` on the sign-in finish calls. */
   appSource?: string;
@@ -50,13 +50,13 @@ export interface NativePasskeys {
   /** Answers an `mfa_required` step with a passkey. A cancel rejects with `PasskeyError('cancelled')` and leaves the step open. */
   verifyMfa(mfa: MfaContinuation): Promise<SignInStep>;
   /**
-   * Adds a passkey to the signed-in account. When Treato ID answers `403 step_up_required` (an account with a factor
+   * Adds a passkey to the signed-in account. When Lullaby answers `403 step_up_required` (an account with a factor
    * needs a `factor_enrol` proof), `stepUp` is asked for the proof and the start is retried once with it.
    */
   register(options: { name: string; stepUp?: (purpose: string) => Promise<string | StepUpProof> }): Promise<PasskeyInfo>;
   /** Sends a step-up code to the phone or email on the account; pass `requestId` and the code to `mintStepUpProof` with `method: 'otp'`. */
   sendStepUpCode(): Promise<{ requestId: string; channel: string; destinationHint: string }>;
-  /** Proves it is the person, for one purpose. The proof goes in `X-Treato-Step-Up` on the call that asked for it. */
+  /** Proves it is the person, for one purpose. The proof goes in `X-Lullaby-Step-Up` on the call that asked for it. */
   mintStepUpProof(purpose: string, how: StepUpMethod): Promise<StepUpProof>;
 }
 

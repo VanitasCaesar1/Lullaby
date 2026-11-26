@@ -1,10 +1,10 @@
 //! WebAuthn/Passkey authentication service
 
 use base64::Engine;
+use lullaby_common::config::WebauthnConfig;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use thiserror::Error;
-use treato_common::config::WebauthnConfig;
 use uuid::Uuid;
 use webauthn_rs::prelude::*;
 
@@ -162,7 +162,7 @@ impl WebAuthnService {
                 config
                     .rp_name
                     .as_deref()
-                    .unwrap_or(treato_common::branding::DEFAULT_PRODUCT_NAME),
+                    .unwrap_or(lullaby_common::branding::DEFAULT_PRODUCT_NAME),
             )
             .allow_subdomains(config.allow_subdomains);
 
@@ -400,14 +400,14 @@ mod tests {
 
     const USER_ID: &str = "5f0c5f55-1f55-4f7e-9a53-0d1d2c3f4a5b";
 
-    fn treato_config() -> WebauthnConfig {
+    fn lullaby_config() -> WebauthnConfig {
         WebauthnConfig {
-            rp_id: "treatoapp.com".to_string(),
+            rp_id: "lullaby.test".to_string(),
             rp_name: Some("Lullaby".to_string()),
             origins: vec![
-                "https://treatoapp.com".to_string(),
-                "https://auth.treatoapp.com".to_string(),
-                "https://devauth.treatoapp.com".to_string(),
+                "https://lullaby.test".to_string(),
+                "https://auth.lullaby.test".to_string(),
+                "https://devauth.lullaby.test".to_string(),
             ],
             android_apk_key_hashes: vec![GOOGLE_FINGERPRINT.to_string()],
             allow_subdomains: true,
@@ -443,7 +443,7 @@ mod tests {
 
     #[test]
     fn test_webauthn_service_creation() {
-        let service = WebAuthnService::new("localhost", "http://localhost:3005", "Treato ID");
+        let service = WebAuthnService::new("localhost", "http://localhost:3005", "Lullaby");
         assert!(service.is_ok());
     }
 
@@ -477,22 +477,22 @@ mod tests {
 
     #[test]
     fn from_config_accepts_web_and_android_origins() {
-        let service = WebAuthnService::from_config(&treato_config()).expect("builds");
-        assert_eq!(service.rp_id(), "treatoapp.com");
+        let service = WebAuthnService::from_config(&lullaby_config()).expect("builds");
+        assert_eq!(service.rp_id(), "lullaby.test");
         assert_eq!(service.origin_count(), 4);
         assert_eq!(service.android_origin_count(), 1);
     }
 
     #[test]
     fn from_config_rejects_bad_config() {
-        let mut cfg = treato_config();
+        let mut cfg = lullaby_config();
         cfg.origins.clear();
         assert!(matches!(
             WebAuthnService::from_config(&cfg),
             Err(WebAuthnError::Config(_))
         ));
 
-        let mut cfg = treato_config();
+        let mut cfg = lullaby_config();
         cfg.android_apk_key_hashes = vec!["zz".to_string()];
         assert!(matches!(
             WebAuthnService::from_config(&cfg),
@@ -500,7 +500,7 @@ mod tests {
         ));
 
         // The RP ID must be a registrable suffix of the origin's host.
-        let mut cfg = treato_config();
+        let mut cfg = lullaby_config();
         cfg.rp_id = "example.com".to_string();
         assert!(WebAuthnService::from_config(&cfg).is_err());
     }
@@ -527,7 +527,7 @@ mod tests {
 
     #[test]
     fn registration_asks_for_a_discoverable_credential() {
-        let service = WebAuthnService::from_config(&treato_config()).expect("builds");
+        let service = WebAuthnService::from_config(&lullaby_config()).expect("builds");
         let (ccr, _state) = service
             .start_registration(USER_ID, "user@example.invalid", "Test User", &[])
             .expect("start registration");
@@ -540,17 +540,17 @@ mod tests {
 
     #[test]
     fn registration_and_login_round_trip_from_each_web_origin() {
-        let service = WebAuthnService::from_config(&treato_config()).expect("builds");
+        let service = WebAuthnService::from_config(&lullaby_config()).expect("builds");
         let mut wa = authenticator();
         // Registered from the apex origin (what iOS native sends).
-        let stored = register(&service, &mut wa, "https://treatoapp.com");
+        let stored = register(&service, &mut wa, "https://lullaby.test");
         let creds = vec![stored];
 
         // Log in from every configured web origin, including the subdomain-matched ones.
         for from in [
-            "https://treatoapp.com",
-            "https://auth.treatoapp.com",
-            "https://devauth.treatoapp.com",
+            "https://lullaby.test",
+            "https://auth.lullaby.test",
+            "https://devauth.lullaby.test",
         ] {
             let (rcr, state) = service
                 .start_authentication(USER_ID, &creds)
@@ -566,15 +566,15 @@ mod tests {
 
     #[test]
     fn login_applies_counter_update_without_mutating_input() {
-        let service = WebAuthnService::from_config(&treato_config()).expect("builds");
+        let service = WebAuthnService::from_config(&lullaby_config()).expect("builds");
         let mut wa = authenticator();
-        let creds = [register(&service, &mut wa, "https://treatoapp.com")];
+        let creds = [register(&service, &mut wa, "https://lullaby.test")];
 
         let (rcr, state) = service
             .start_authentication(USER_ID, &creds)
             .expect("start auth");
         let response = wa
-            .do_authentication(origin("https://treatoapp.com"), rcr)
+            .do_authentication(origin("https://lullaby.test"), rcr)
             .expect("assertion");
         let outcome = service
             .finish_authentication(&state, &response, &creds)
@@ -593,18 +593,18 @@ mod tests {
     fn login_from_unlisted_origin_is_rejected() {
         // A real client refuses an origin outside the RP ID's domain, so the unlisted origin
         // is a sibling subdomain that only `allow_subdomains` would accept.
-        let mut cfg = treato_config();
+        let mut cfg = lullaby_config();
         cfg.allow_subdomains = false;
-        cfg.origins = vec!["https://treatoapp.com".to_string()];
+        cfg.origins = vec!["https://lullaby.test".to_string()];
         let service = WebAuthnService::from_config(&cfg).expect("builds");
         let mut wa = authenticator();
-        let creds = [register(&service, &mut wa, "https://treatoapp.com")];
+        let creds = [register(&service, &mut wa, "https://lullaby.test")];
 
         let (rcr, state) = service
             .start_authentication(USER_ID, &creds)
             .expect("start auth");
         let response = wa
-            .do_authentication(origin("https://evil.treatoapp.com"), rcr)
+            .do_authentication(origin("https://evil.lullaby.test"), rcr)
             .expect("assertion");
         assert!(matches!(
             service.finish_authentication(&state, &response, &creds),
@@ -614,16 +614,16 @@ mod tests {
 
     #[test]
     fn subdomains_are_rejected_when_disabled() {
-        let mut cfg = treato_config();
+        let mut cfg = lullaby_config();
         cfg.allow_subdomains = false;
-        cfg.origins = vec!["https://treatoapp.com".to_string()];
+        cfg.origins = vec!["https://lullaby.test".to_string()];
         let service = WebAuthnService::from_config(&cfg).expect("builds");
         let mut wa = authenticator();
         let (ccr, reg_state) = service
             .start_registration(USER_ID, "user@example.invalid", "Test User", &[])
             .expect("start registration");
         let response = wa
-            .do_registration(origin("https://auth.treatoapp.com"), ccr)
+            .do_registration(origin("https://auth.lullaby.test"), ccr)
             .expect("soft passkey registers");
         assert!(service
             .finish_registration(&reg_state, &response, "k")
@@ -632,15 +632,15 @@ mod tests {
 
     #[test]
     fn expired_authentication_challenge_is_rejected() {
-        let service = WebAuthnService::from_config(&treato_config()).expect("builds");
+        let service = WebAuthnService::from_config(&lullaby_config()).expect("builds");
         let mut wa = authenticator();
-        let creds = [register(&service, &mut wa, "https://treatoapp.com")];
+        let creds = [register(&service, &mut wa, "https://lullaby.test")];
 
         let (rcr, mut state) = service
             .start_authentication(USER_ID, &creds)
             .expect("start auth");
         let response = wa
-            .do_authentication(origin("https://treatoapp.com"), rcr)
+            .do_authentication(origin("https://lullaby.test"), rcr)
             .expect("assertion");
         state.expires_at = chrono::Utc::now().timestamp() - 1;
         assert!(matches!(
@@ -651,15 +651,15 @@ mod tests {
 
     #[test]
     fn replayed_assertion_against_a_new_challenge_is_rejected() {
-        let service = WebAuthnService::from_config(&treato_config()).expect("builds");
+        let service = WebAuthnService::from_config(&lullaby_config()).expect("builds");
         let mut wa = authenticator();
-        let creds = [register(&service, &mut wa, "https://treatoapp.com")];
+        let creds = [register(&service, &mut wa, "https://lullaby.test")];
 
         let (rcr, state) = service
             .start_authentication(USER_ID, &creds)
             .expect("start auth");
         let response = wa
-            .do_authentication(origin("https://treatoapp.com"), rcr)
+            .do_authentication(origin("https://lullaby.test"), rcr)
             .expect("assertion");
         service
             .finish_authentication(&state, &response, &creds)
@@ -675,14 +675,14 @@ mod tests {
 
     #[test]
     fn credential_from_another_user_is_not_found() {
-        let service = WebAuthnService::from_config(&treato_config()).expect("builds");
+        let service = WebAuthnService::from_config(&lullaby_config()).expect("builds");
         let mut wa = authenticator();
-        let creds = [register(&service, &mut wa, "https://treatoapp.com")];
+        let creds = [register(&service, &mut wa, "https://lullaby.test")];
         let (rcr, state) = service
             .start_authentication(USER_ID, &creds)
             .expect("start auth");
         let response = wa
-            .do_authentication(origin("https://treatoapp.com"), rcr)
+            .do_authentication(origin("https://lullaby.test"), rcr)
             .expect("assertion");
         // The caller's passkey list no longer contains the signing credential.
         assert!(service
@@ -722,13 +722,13 @@ mod tests {
 
     #[test]
     fn discoverable_login_round_trip() {
-        let service = WebAuthnService::from_config(&treato_config()).expect("builds");
+        let service = WebAuthnService::from_config(&lullaby_config()).expect("builds");
         let mut wa = authenticator();
-        let stored = register(&service, &mut wa, "https://treatoapp.com");
+        let stored = register(&service, &mut wa, "https://lullaby.test");
         let creds = vec![stored];
 
         let (state, response) =
-            discoverable_assertion(&service, &mut wa, &creds[0], "https://auth.treatoapp.com");
+            discoverable_assertion(&service, &mut wa, &creds[0], "https://auth.lullaby.test");
 
         let (user_uuid, cred_id) = service.identify_discoverable(&response).expect("identify");
         assert_eq!(user_uuid.to_string(), USER_ID);
@@ -745,22 +745,22 @@ mod tests {
 
     #[test]
     fn discoverable_response_without_user_handle_cannot_be_identified() {
-        let service = WebAuthnService::from_config(&treato_config()).expect("builds");
+        let service = WebAuthnService::from_config(&lullaby_config()).expect("builds");
         let mut wa = authenticator();
-        let creds = [register(&service, &mut wa, "https://treatoapp.com")];
+        let creds = [register(&service, &mut wa, "https://lullaby.test")];
         let (_state, mut response) =
-            discoverable_assertion(&service, &mut wa, &creds[0], "https://treatoapp.com");
+            discoverable_assertion(&service, &mut wa, &creds[0], "https://lullaby.test");
         response.response.user_handle = None;
         assert!(service.identify_discoverable(&response).is_err());
     }
 
     #[test]
     fn expired_discoverable_challenge_is_rejected() {
-        let service = WebAuthnService::from_config(&treato_config()).expect("builds");
+        let service = WebAuthnService::from_config(&lullaby_config()).expect("builds");
         let mut wa = authenticator();
-        let creds = [register(&service, &mut wa, "https://treatoapp.com")];
+        let creds = [register(&service, &mut wa, "https://lullaby.test")];
         let (mut state, response) =
-            discoverable_assertion(&service, &mut wa, &creds[0], "https://treatoapp.com");
+            discoverable_assertion(&service, &mut wa, &creds[0], "https://lullaby.test");
         state.expires_at = chrono::Utc::now().timestamp() - 1;
         assert!(matches!(
             service.finish_discoverable_authentication(&state, &response, &creds),
@@ -770,11 +770,11 @@ mod tests {
 
     #[test]
     fn discoverable_login_with_wrong_users_passkeys_fails() {
-        let service = WebAuthnService::from_config(&treato_config()).expect("builds");
+        let service = WebAuthnService::from_config(&lullaby_config()).expect("builds");
         let mut wa = authenticator();
-        let creds = [register(&service, &mut wa, "https://treatoapp.com")];
+        let creds = [register(&service, &mut wa, "https://lullaby.test")];
         let (state, response) =
-            discoverable_assertion(&service, &mut wa, &creds[0], "https://treatoapp.com");
+            discoverable_assertion(&service, &mut wa, &creds[0], "https://lullaby.test");
         assert!(service
             .finish_discoverable_authentication(&state, &response, &[])
             .is_err());
@@ -782,7 +782,7 @@ mod tests {
 
     #[test]
     fn states_serialize_for_the_cache() {
-        let service = WebAuthnService::from_config(&treato_config()).expect("builds");
+        let service = WebAuthnService::from_config(&lullaby_config()).expect("builds");
         let (_rcr, state) = service
             .start_discoverable_authentication()
             .expect("start discoverable");

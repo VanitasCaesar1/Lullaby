@@ -2,11 +2,11 @@
 //!
 //! `POST /email/verify/send` refuses a different `email`, and `POST /email/verify/:token` never
 //! changes `users.email` nor verifies an address the account no longer has. DB-backed: every
-//! test returns at once when `TREATO_TEST_DATABASE_URL` is unset.
+//! test returns at once when `LULLABY_TEST_DATABASE_URL` is unset.
 
 use axum::{http::Method, http::StatusCode, Router};
+use lullaby_common::{EmailVerificationToken, User, UserRole};
 use serde_json::json;
-use treato_common::{EmailVerificationToken, User, UserRole};
 
 use crate::handlers::sign_in_experience::tests::{authed, user_with_token};
 use crate::test_support::{app_for, request_json, test_database_url, test_state, TestResponse};

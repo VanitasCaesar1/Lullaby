@@ -4,8 +4,8 @@
 
 use std::collections::HashMap;
 
+use lullaby_storage::scim::{ScimGroup, ScimUser, UserGroupRef};
 use serde_json::{json, Map, Value};
-use treato_storage::scim::{ScimGroup, ScimUser, UserGroupRef};
 use uuid::Uuid;
 
 use crate::scim::discovery::base_url;

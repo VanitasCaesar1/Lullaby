@@ -1,5 +1,5 @@
+use lullaby_common::{sha256_hex, DeviceCode, DeviceCodeStatus, Error, Result};
 use sqlx::PgPool;
-use treato_common::{sha256_hex, DeviceCode, DeviceCodeStatus, Error, Result};
 
 pub struct DeviceCodeStore {
     pool: PgPool,

@@ -3,16 +3,16 @@
 //! write is `manual` and upgrades an `idp` row with exactly one seat change, and the suspended-seat
 //! backfill labels every suspended seat `admin`.
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` points at a database
-//! whose name starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
+//! whose name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 
 mod support;
 
 use chrono::Duration;
+use lullaby_common::{InviteeKind, MemberRole, Organization, OrganizationMember, User};
+use lullaby_storage::organizations::{AcceptOutcome, InvitationCreate, NewInvitation};
+use lullaby_storage::{SeatPut, Storage};
 use sqlx::PgPool;
-use treato_common::{InviteeKind, MemberRole, Organization, OrganizationMember, User};
-use treato_storage::organizations::{AcceptOutcome, InvitationCreate, NewInvitation};
-use treato_storage::{SeatPut, Storage};
 use uuid::Uuid;
 
 struct Env {
@@ -22,7 +22,7 @@ struct Env {
 
 async fn env() -> Option<Env> {
     let url = support::test_url()?;
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let raw = PgPool::connect(&url).await.unwrap();
@@ -340,7 +340,7 @@ async fn transfer_ownership_and_console_role_writes_are_manual_and_upgrade_idp_r
         .unwrap();
     assert!(matches!(
         out,
-        treato_storage::organizations::TransferOutcome::Transferred
+        lullaby_storage::organizations::TransferOutcome::Transferred
     ));
     assert_eq!(
         rel(&provenance(&env, &org, &successor).await),
@@ -574,7 +574,7 @@ async fn only_an_owner_is_exempt_whatever_administrative_power_a_seat_holds() {
     let ops = env
         .storage
         .custom_roles()
-        .create(&treato_storage::org_custom_roles::NewCustomRole {
+        .create(&lullaby_storage::org_custom_roles::NewCustomRole {
             organization_id: org.id,
             slug: "ops",
             display_name: "Ops",

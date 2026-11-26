@@ -1,14 +1,14 @@
 //! Phone attach: re-auth on both steps, no number probing, old credential detached, failures
 //! fatal.
 //!
-//! DB-backed: every test returns at once when `TREATO_TEST_DATABASE_URL` is unset. The SMS
+//! DB-backed: every test returns at once when `LULLABY_TEST_DATABASE_URL` is unset. The SMS
 //! provider is not reachable from tests, so the OTP-success step is exercised through
 //! `commit_attach` and everything before it through the HTTP routes.
 
 use axum::http::{Method, StatusCode};
+use lullaby_common::{AuditAction, Credential, CredentialType, User};
+use lullaby_core::PasswordService;
 use serde_json::json;
-use treato_auth_core::PasswordService;
-use treato_common::{AuditAction, Credential, CredentialType, User};
 use uuid::Uuid;
 
 use super::phone_attach::{commit_attach, PHONE_UNUSABLE};
@@ -24,7 +24,7 @@ use crate::test_support::{
 };
 use crate::AppState;
 use axum::{extract::State, Extension};
-use treato_common::factor::{AttachProof, PhoneAttachment};
+use lullaby_common::factor::{AttachProof, PhoneAttachment};
 
 const PASSWORD: &str = "Current-Password-4711!";
 
@@ -78,7 +78,7 @@ fn phone_credential(user_id: Uuid, phone: &str) -> Credential {
 async fn sms_enabled_state(redis: &TestRedis) -> AppState {
     test_state_with_cache(redis.cache.clone(), |c| {
         c.sms.enabled = true;
-        c.sms.provider = Some(treato_common::SmsProviderKind::Log);
+        c.sms.provider = Some(lullaby_common::SmsProviderKind::Log);
     })
     .await
 }
@@ -187,7 +187,7 @@ async fn a_number_owned_elsewhere_gets_the_fixed_400_not_a_409() {
         return;
     }
     let Some(redis) = test_redis().await else {
-        eprintln!("skipped: no Redis (TREATO_TEST_REDIS_URL or redis-server)");
+        eprintln!("skipped: no Redis (LULLABY_TEST_REDIS_URL or redis-server)");
         return;
     };
     let state = sms_enabled_state(&redis).await;
@@ -361,7 +361,7 @@ async fn one_email_proof_at_send_covers_verify() {
         return;
     }
     let Some(redis) = test_redis().await else {
-        eprintln!("skipped: no Redis (TREATO_TEST_REDIS_URL or redis-server)");
+        eprintln!("skipped: no Redis (LULLABY_TEST_REDIS_URL or redis-server)");
         return;
     };
     let stub = MailStub::start().await;
@@ -422,7 +422,7 @@ async fn send_is_capped_per_user_and_fails_closed_without_a_cache() {
         return;
     }
     let Some(redis) = test_redis().await else {
-        eprintln!("skipped: no Redis (TREATO_TEST_REDIS_URL or redis-server)");
+        eprintln!("skipped: no Redis (LULLABY_TEST_REDIS_URL or redis-server)");
         return;
     };
     let state = sms_enabled_state(&redis).await;
@@ -459,14 +459,14 @@ async fn send_is_capped_per_user_and_fails_closed_without_a_cache() {
 
     // No cache: the cap cannot be counted, so the request is refused.
     let no_cache = test_state_with_cache(
-        treato_storage::CacheStore::connect(&treato_common::CacheConfig {
+        lullaby_storage::CacheStore::connect(&lullaby_common::CacheConfig {
             enabled: false,
             ..Default::default()
         })
         .await,
         |c| {
             c.sms.enabled = true;
-            c.sms.provider = Some(treato_common::SmsProviderKind::Log);
+            c.sms.provider = Some(lullaby_common::SmsProviderKind::Log);
         },
     )
     .await;

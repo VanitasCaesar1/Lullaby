@@ -1,7 +1,7 @@
 //! Email verification and password reset token storage
 
+use lullaby_common::{sha256_hex, EmailVerificationToken, Error, PasswordResetToken, Result};
 use sqlx::PgPool;
-use treato_common::{sha256_hex, EmailVerificationToken, Error, PasswordResetToken, Result};
 use uuid::Uuid;
 
 pub struct VerificationStore {

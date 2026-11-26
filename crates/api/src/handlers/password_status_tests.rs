@@ -5,9 +5,9 @@
 //! which a service that checks tokens against the JWKS alone accepts until it expires.
 
 use axum::http::{Method, StatusCode};
+use lullaby_common::{User, UserStatus};
+use lullaby_core::PasswordService;
 use serde_json::json;
-use treato_auth_core::PasswordService;
-use treato_common::{User, UserStatus};
 use uuid::Uuid;
 
 use crate::test_support::{app_for, request_json, test_database_url, test_state_with};

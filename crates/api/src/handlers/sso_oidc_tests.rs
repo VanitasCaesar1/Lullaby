@@ -5,7 +5,7 @@
 //! JWKS with the test RSA key and a token endpoint; the tests set the claims it signs, or hand
 //! it a forged ID token. Nothing here leaves the machine.
 //!
-//! Skipped (each test returns at once) without `TREATO_TEST_DATABASE_URL`.
+//! Skipped (each test returns at once) without `LULLABY_TEST_DATABASE_URL`.
 //!
 //! The configure route only takes https issuers and the stub speaks http, so the tests that
 //! need a saved setup call `sso_oidc::configure` with `allow_http = true`; the route itself is
@@ -24,15 +24,15 @@ use axum::{
     Router,
 };
 use chrono::Utc;
-use serde_json::{json, Value};
-use sha2::Digest;
-use treato_auth_core::RsaKeyPair;
-use treato_common::{
+use lullaby_common::{
     Credential, CredentialType, DomainVerification, MemberRole, MemberStatus, OAuthClient,
     OidcConfig, Organization, OrganizationMember, SsoConfig, SsoLoginState, SsoProviderType, User,
     UserRole, VerificationMethod,
 };
-use treato_storage::{LinkedVia, SsoLink};
+use lullaby_core::RsaKeyPair;
+use lullaby_storage::{LinkedVia, SsoLink};
+use serde_json::{json, Value};
+use sha2::Digest;
 use uuid::Uuid;
 
 use super::sso_draft::IfMatch;
@@ -88,9 +88,9 @@ struct Env {
 /// cooldown) uses `env_with_cache`.
 async fn env() -> Option<Env> {
     test_database_url()?;
-    let cache = treato_storage::CacheStore::connect(&treato_common::CacheConfig {
+    let cache = lullaby_storage::CacheStore::connect(&lullaby_common::CacheConfig {
         enabled: false,
-        ..treato_common::CacheConfig::default()
+        ..lullaby_common::CacheConfig::default()
     })
     .await;
     Some(build_env(cache, None).await)
@@ -100,13 +100,13 @@ async fn env() -> Option<Env> {
 async fn env_with_cache() -> Option<Env> {
     test_database_url()?;
     let Some(redis) = test_redis().await else {
-        eprintln!("skipped: no Redis (TREATO_TEST_REDIS_URL or redis-server)");
+        eprintln!("skipped: no Redis (LULLABY_TEST_REDIS_URL or redis-server)");
         return None;
     };
     Some(build_env(redis.cache.clone(), Some(redis)).await)
 }
 
-async fn build_env(cache: treato_storage::CacheStore, redis: Option<TestRedis>) -> Env {
+async fn build_env(cache: lullaby_storage::CacheStore, redis: Option<TestRedis>) -> Env {
     let state = test_state_with_cache(cache, |c| c.security.detect_suspicious_logins = true).await;
     let stub = spawn_stub(crate::test_support::stub_idp_key()).await;
     let app = app_for(state.clone()).await;
@@ -281,30 +281,30 @@ struct Started {
     nonce: String,
     location: String,
     query: HashMap<String, String>,
-    /// `treato_sso_bind=<token>`: the cookie pair the login response set, as a browser sends it
+    /// `lullaby_sso_bind=<token>`: the cookie pair the login response set, as a browser sends it
     /// back.
     cookie: String,
 }
 
-/// The `name=value` pair of the `treato_sso_bind` cookie in `res`'s `Set-Cookie` headers.
+/// The `name=value` pair of the `lullaby_sso_bind` cookie in `res`'s `Set-Cookie` headers.
 fn bind_cookie_pair(res: &TestResponse) -> Option<String> {
     res.headers
         .get_all(header::SET_COOKIE)
         .iter()
         .filter_map(|v| v.to_str().ok())
-        .find(|v| v.starts_with("treato_sso_bind="))
+        .find(|v| v.starts_with("lullaby_sso_bind="))
         .and_then(|v| v.split(';').next())
         .map(str::to_string)
 }
 
-/// The full `treato_sso_bind` `Set-Cookie` line of `res`.
+/// The full `lullaby_sso_bind` `Set-Cookie` line of `res`.
 fn bind_set_cookie(res: &TestResponse) -> String {
     res.headers
         .get_all(header::SET_COOKIE)
         .iter()
         .filter_map(|v| v.to_str().ok())
-        .find(|v| v.starts_with("treato_sso_bind="))
-        .unwrap_or_else(|| panic!("no treato_sso_bind Set-Cookie in {:?}", res.headers))
+        .find(|v| v.starts_with("lullaby_sso_bind="))
+        .unwrap_or_else(|| panic!("no lullaby_sso_bind Set-Cookie in {:?}", res.headers))
         .to_string()
 }
 
@@ -312,7 +312,7 @@ fn bind_set_cookie(res: &TestResponse) -> String {
 fn assert_bind_cookie_cleared(res: &TestResponse) {
     let line = bind_set_cookie(res);
     assert!(
-        line.starts_with("treato_sso_bind=;") && line.contains("Max-Age=0"),
+        line.starts_with("lullaby_sso_bind=;") && line.contains("Max-Age=0"),
         "{line}"
     );
     assert!(
@@ -444,7 +444,7 @@ fn assert_signed_in(res: &TestResponse) -> FinishedSignIn {
         .get_all(header::SET_COOKIE)
         .iter()
         .filter_map(|v| v.to_str().ok())
-        .find(|v| v.starts_with("treato_sso_handoff=") && !v.starts_with("treato_sso_handoff=;"))
+        .find(|v| v.starts_with("lullaby_sso_handoff=") && !v.starts_with("lullaby_sso_handoff=;"))
         .unwrap_or_else(|| panic!("no handoff cookie in {:?}", res.headers))
         .to_string();
     for attribute in ["HttpOnly", "SameSite=Lax", "Path=/sso/", "Max-Age=60"] {
@@ -474,7 +474,7 @@ fn assert_needs_proof(res: &TestResponse) -> FinishedSignIn {
         .get_all(header::SET_COOKIE)
         .iter()
         .filter_map(|v| v.to_str().ok())
-        .find(|v| v.starts_with("treato_sso_handoff=") && !v.starts_with("treato_sso_handoff=;"))
+        .find(|v| v.starts_with("lullaby_sso_handoff=") && !v.starts_with("lullaby_sso_handoff=;"))
         .unwrap_or_else(|| panic!("no pending cookie in {:?}", res.headers))
         .to_string();
     for attribute in ["HttpOnly", "SameSite=Lax", "Path=/sso/", "Max-Age=600"] {
@@ -493,7 +493,7 @@ fn assert_needs_proof(res: &TestResponse) -> FinishedSignIn {
 struct FinishedSignIn {
     /// The handoff secret (the URL fragment).
     secret: String,
-    /// `treato_sso_handoff=<token>`, as the browser sends it back.
+    /// `lullaby_sso_handoff=<token>`, as the browser sends it back.
     cookie: String,
 }
 
@@ -535,11 +535,11 @@ async fn sign_in_forged(
     res
 }
 
-async fn failure_events(env: &Env, fx: &Fixture) -> Vec<treato_common::audit::StoredAuditEvent> {
+async fn failure_events(env: &Env, fx: &Fixture) -> Vec<lullaby_common::audit::StoredAuditEvent> {
     env.state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             organization_id: Some(fx.org.id),
             key_prefix: Some("Interaction.SignIn".to_string()),
             limit: 100,
@@ -827,7 +827,7 @@ async fn configure_saves_defaults_audits_and_get_sso_config_never_returns_the_se
         .state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             organization_id: Some(fx.org.id),
             key_prefix: Some("Organization.Sso.Configured".to_string()),
             limit: 10,
@@ -1501,7 +1501,7 @@ async fn login_sets_a_binding_cookie_and_the_state_keeps_only_its_hash() {
     assert!(!line.contains("Secure"), "{line}");
 
     let token = bind_cookie_pair(&res)
-        .and_then(|pair| pair.strip_prefix("treato_sso_bind=").map(str::to_string))
+        .and_then(|pair| pair.strip_prefix("lullaby_sso_bind=").map(str::to_string))
         .unwrap();
     assert!(token.len() >= 43, "32 random bytes, base64: {token}");
     let state_id = query_of(&location(&res))["state"].clone();
@@ -1609,7 +1609,7 @@ async fn a_cookie_for_another_state_or_a_made_up_one_is_refused() {
         "code=good-code&state={}",
         urlencoding::encode(&mine.state_id)
     );
-    let res = callback_with(&env, &fx.slug, &query, Some("treato_sso_bind=made-up")).await;
+    let res = callback_with(&env, &fx.slug, &query, Some("lullaby_sso_bind=made-up")).await;
     assert_refused(&res, "sso_invalid_state");
     // Another cookie name does not count either.
     let started = start(&env, &fx).await;
@@ -1617,7 +1617,7 @@ async fn a_cookie_for_another_state_or_a_made_up_one_is_refused() {
         "code=good-code&state={}",
         urlencoding::encode(&started.state_id)
     );
-    let other = started.cookie.replace("treato_sso_bind=", "other=");
+    let other = started.cookie.replace("lullaby_sso_bind=", "other=");
     let res = callback_with(&env, &fx.slug, &query, Some(&other)).await;
     assert_refused(&res, "sso_invalid_state");
     assert_eq!(env.stub.token_calls.load(Ordering::SeqCst), 0);
@@ -1655,7 +1655,7 @@ async fn a_state_written_before_the_migration_has_no_hash_and_is_refused() {
         .await
         .unwrap();
     let query = format!("code=good-code&state={}", urlencoding::encode(&id));
-    let res = callback_with(&env, &fx.slug, &query, Some("treato_sso_bind=anything")).await;
+    let res = callback_with(&env, &fx.slug, &query, Some("lullaby_sso_bind=anything")).await;
     assert_refused(&res, "sso_invalid_state");
     assert_refused_for(&env, &fx, "browser_mismatch").await;
     fx.cleanup(&env).await;
@@ -1677,7 +1677,7 @@ async fn the_cookie_is_cleared_on_every_kind_of_failure() {
         &env,
         &fx.slug,
         "code=c&state=never-issued",
-        Some("treato_sso_bind=x"),
+        Some("lullaby_sso_bind=x"),
     )
     .await;
     assert_refused(&res, "sso_invalid_state");
@@ -1811,7 +1811,7 @@ async fn an_id_token_that_does_not_verify_is_refused() {
         c["aud"] = json!(fx.idp_client);
         c["iat"] = json!(now);
         c["exp"] = json!(now + 300);
-        treato_auth_core::keys::sign_claims(&stub.key, &c).unwrap()
+        lullaby_core::keys::sign_claims(&stub.key, &c).unwrap()
     })
     .await;
     assert_id_token_refused("other issuer", &res);
@@ -1964,9 +1964,9 @@ async fn sign_in_records(
     env: &Env,
     user_id: Uuid,
 ) -> (
-    Vec<treato_common::LoginAttempt>,
-    Vec<treato_common::audit::StoredAuditEvent>,
-    Vec<treato_common::audit::StoredAuditEvent>,
+    Vec<lullaby_common::LoginAttempt>,
+    Vec<lullaby_common::audit::StoredAuditEvent>,
+    Vec<lullaby_common::audit::StoredAuditEvent>,
 ) {
     let audit = env.state.storage.audit();
     let history = audit.get_user_login_history(user_id, 50).await.unwrap();
@@ -1974,7 +1974,7 @@ async fn sign_in_records(
         let audit = env.state.storage.audit();
         async move {
             audit
-                .list_events(&treato_storage::audit::AuditEventFilter {
+                .list_events(&lullaby_storage::audit::AuditEventFilter {
                     key_prefix: Some(prefix.to_string()),
                     actor_id: Some(user_id.to_string()),
                     limit: 50,
@@ -2016,7 +2016,7 @@ async fn a_sign_in_from_a_new_device_raises_the_alert_and_the_first_one_does_not
     assert!(history[0].success);
     assert_eq!(
         history[0].login_method,
-        Some(treato_common::LoginMethod::Sso)
+        Some(lullaby_common::LoginMethod::Sso)
     );
     assert_eq!(history[0].ip_address, home);
     assert_eq!(history[0].client_id, None);
@@ -2335,7 +2335,7 @@ async fn the_claim_mapping_picks_the_email_name_and_groups_claims() {
     )
     .await;
     let mut req = request_for(&env.stub.base, &fx.idp_client);
-    req.claim_mapping = Some(treato_common::OidcClaimMapping {
+    req.claim_mapping = Some(lullaby_common::OidcClaimMapping {
         email: "upn".into(),
         name: Some("display".into()),
         picture: None,
@@ -2401,7 +2401,7 @@ fn assert_handoff_cookie_cleared(res: &TestResponse) {
         .iter()
         .filter_map(|v| v.to_str().ok())
         .any(|v| {
-            v.starts_with("treato_sso_handoff=;")
+            v.starts_with("lullaby_sso_handoff=;")
                 && v.contains("Max-Age=0")
                 && v.contains("Path=/sso/")
         });
@@ -2409,7 +2409,7 @@ fn assert_handoff_cookie_cleared(res: &TestResponse) {
 }
 
 /// The session a finished sign-in made, through its handoff row.
-async fn session_of(env: &Env, finished: &FinishedSignIn) -> treato_common::Session {
+async fn session_of(env: &Env, finished: &FinishedSignIn) -> lullaby_common::Session {
     handoff_session(&env.state, &finished.secret).await.1
 }
 
@@ -2437,9 +2437,9 @@ async fn a_public_client_finishes_sso_with_pkce_state_and_nonce() {
     assert_eq!(body["replaces_other_account"], false);
     let access = body["access_token"].as_str().unwrap().to_string();
     let claims = payload(&access);
-    assert_eq!(claims["treato"]["sso_org"], fx.org.id.to_string());
+    assert_eq!(claims["lullaby"]["sso_org"], fx.org.id.to_string());
     assert_eq!(claims["amr"], json!(["sso"]));
-    assert_eq!(claims["treato"]["global_roles"], json!([]));
+    assert_eq!(claims["lullaby"]["global_roles"], json!([]));
     assert!(claims["acr"].is_null(), "{claims}");
 
     // ...and posts it to `/oauth/authorize` with the app's own PKCE challenge, `state` and `nonce`.
@@ -2524,7 +2524,7 @@ async fn a_public_client_finishes_sso_with_pkce_state_and_nonce() {
     let id_token = payload(tokens["id_token"].as_str().expect("an ID token"));
     assert_eq!(id_token["nonce"], "app-nonce-1");
     let app_access = payload(tokens["access_token"].as_str().unwrap());
-    assert_eq!(app_access["treato"]["sso_org"], fx.org.id.to_string());
+    assert_eq!(app_access["lullaby"]["sso_org"], fx.org.id.to_string());
     assert_eq!(app_access["amr"], json!(["sso"]));
     let sid = Uuid::parse_str(app_access["sid"].as_str().unwrap()).unwrap();
     let session = env
@@ -2563,7 +2563,7 @@ async fn the_sign_in_makes_a_bound_hosted_session_that_records_sso_and_what_the_
     // Web lifetime: an hour of idle time, not the thirty days the old path gave.
     assert!(session.expires_at < Utc::now() + chrono::Duration::minutes(61));
     let (row, _) = handoff_session(&env.state, &finished.secret).await;
-    assert_eq!(row.initiated, treato_storage::Initiated::Sp);
+    assert_eq!(row.initiated, lullaby_storage::Initiated::Sp);
     assert_ne!(row.handoff_hash, finished.secret, "only the hash is stored");
     assert_ne!(row.browser_hash, finished.cookie);
 
@@ -2617,7 +2617,7 @@ async fn use_web_session_rotates_the_refresh_token_and_the_pair_becomes_a_bound_
         .unwrap();
     assert_eq!(
         after.refresh_token_hash,
-        treato_auth_core::JwtService::hash_refresh_token(&refresh),
+        lullaby_core::JwtService::hash_refresh_token(&refresh),
         "the stored hash is the new token's"
     );
     assert_ne!(after.refresh_token_hash, before.refresh_token_hash);
@@ -2634,7 +2634,7 @@ async fn use_web_session_rotates_the_refresh_token_and_the_pair_becomes_a_bound_
     assert_eq!(res.status, StatusCode::NO_CONTENT, "{}", res.text());
     assert!(crate::test_support::set_cookie_pair(&res)
         .unwrap()
-        .starts_with("__Host-treato_session="));
+        .starts_with("__Host-lullaby_session="));
     let browser = env
         .state
         .storage
@@ -2714,7 +2714,7 @@ async fn of_two_concurrent_consumes_of_one_handoff_one_wins() {
     assert_eq!(after.rotation_count, before.rotation_count + 1);
     assert_eq!(
         after.refresh_token_hash,
-        treato_auth_core::JwtService::hash_refresh_token(&refresh)
+        lullaby_core::JwtService::hash_refresh_token(&refresh)
     );
     fx.cleanup(&env).await;
 }
@@ -2728,8 +2728,8 @@ async fn a_handoff_from_another_browser_is_refused_and_spent() {
     // is gone after the first try, so the right browser cannot use it either.
     for cookie in [
         None,
-        Some("treato_sso_handoff=somebody-elses"),
-        Some("treato_sso_handoff="),
+        Some("lullaby_sso_handoff=somebody-elses"),
+        Some("lullaby_sso_handoff="),
     ] {
         let finished = assert_signed_in(&sign_in_with(&env, &fx, |_| {}).await);
         let res = handoff(&env, &finished.secret, "authorize", cookie).await;
@@ -3163,9 +3163,9 @@ async fn get_login_takes_the_flow_id_too() {
 #[tokio::test(flavor = "multi_thread")]
 async fn with_the_launch_gate_off_sso_answers_sso_unavailable_everywhere_it_signs_anyone_in() {
     let Some(_) = test_database_url() else { return };
-    let cache = treato_storage::CacheStore::connect(&treato_common::CacheConfig {
+    let cache = lullaby_storage::CacheStore::connect(&lullaby_common::CacheConfig {
         enabled: false,
-        ..treato_common::CacheConfig::default()
+        ..lullaby_common::CacheConfig::default()
     })
     .await;
     let state = test_state_with_cache(cache, |c| c.security.enterprise_sso_enabled = false).await;

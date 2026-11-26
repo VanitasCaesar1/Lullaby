@@ -11,8 +11,8 @@
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
+use lullaby_common::{Error, Result, SecretBox, SsoConfig};
 use sqlx::PgPool;
-use treato_common::{Error, Result, SecretBox, SsoConfig};
 use uuid::Uuid;
 
 use crate::secrets::{aad_sso_config_draft, crypto_err};

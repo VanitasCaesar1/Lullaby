@@ -5,7 +5,7 @@
 //! sign-in that skipped the MFA policy. The legacy `POST /authorize` password form is covered in
 //! `authorize.rs`.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`.
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
 use axum::{
     body::Body,
@@ -13,8 +13,8 @@ use axum::{
     response::IntoResponse,
     Router,
 };
+use lullaby_common::{User, UserRole, UserStatus};
 use serde_json::{json, Value};
-use treato_common::{User, UserRole, UserStatus};
 use webauthn_authenticator_rs::{softpasskey::SoftPasskey, WebauthnAuthenticator};
 
 use super::console_guard::{ADMIN_MFA_SIGN_IN_REQUIRED, SECOND_FACTOR_USED};
@@ -35,7 +35,7 @@ async fn strict_state() -> AppState {
 }
 
 async fn with_totp(state: &AppState, mut user: User) -> User {
-    user.totp_secret = Some(treato_auth_core::TotpService::generate_secret().unwrap());
+    user.totp_secret = Some(lullaby_core::TotpService::generate_secret().unwrap());
     user.totp_enabled = true;
     state.storage.users().update(&user).await.unwrap();
     state
@@ -218,7 +218,7 @@ async fn a_passkey_only_admin_signed_in_by_email_code_or_link_gets_no_console() 
 
 /// A passkey sign-in the authenticator user-verified is two factor classes (founder, 6 Nov
 /// 2026: the key plus the device's biometric or PIN): the sign-in records
-/// `amr: ["passkey", "uv", "mfa"]` with `urn:treato:mfa`, and the administrator whose only
+/// `amr: ["passkey", "uv", "mfa"]` with `urn:lullaby:mfa`, and the administrator whose only
 /// factor is that passkey gets the console (before, `admin_mfa_sign_in_required`). The refresh
 /// token's session stores the same assurance.
 #[tokio::test(flavor = "multi_thread")]
@@ -264,8 +264,8 @@ async fn a_user_verified_passkey_sign_in_is_multi_factor_and_opens_the_console()
         claims.amr,
         vec!["passkey".to_string(), "uv".to_string(), "mfa".to_string()]
     );
-    assert_eq!(claims.acr.as_deref(), Some("urn:treato:mfa"));
-    assert!(treato_common::amr::is_multi_factor(&claims.amr));
+    assert_eq!(claims.acr.as_deref(), Some("urn:lullaby:mfa"));
+    assert!(lullaby_common::amr::is_multi_factor(&claims.amr));
     // The stored session records the same, and `GET /admin/stats` (admin_middleware) passes.
     let session = state
         .storage
@@ -366,8 +366,7 @@ async fn an_email_code_then_the_authenticator_records_both_and_opens_the_console
     };
     let secret_key = admin.totp_secret.clone().unwrap();
     let code =
-        treato_auth_core::TotpService::generate_current(&secret_key, &admin.email, "Treato ID")
-            .unwrap();
+        lullaby_core::TotpService::generate_current(&secret_key, &admin.email, "Lullaby").unwrap();
     let res = request_json(
         &app,
         Method::POST,

@@ -1,20 +1,20 @@
 //! DB-backed tests for migration 077 (`login_attempts.device_key`).
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name starts with
-//! `treato_test_`; otherwise each test is a no-op. Each test uses a fresh random user id.
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
+//! `lullaby_test_`; otherwise each test is a no-op. Each test uses a fresh random user id.
 
 mod support;
 
+use lullaby_common::LoginAttempt;
+use lullaby_storage::Storage;
 use sqlx::postgres::PgPoolOptions;
 use support::test_url;
-use treato_common::LoginAttempt;
-use treato_storage::Storage;
 use uuid::Uuid;
 
 #[tokio::test]
 async fn a_login_attempt_keeps_its_device_key_and_the_old_shape_has_none() {
     let Some(url) = test_url() else { return };
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = PgPoolOptions::new()

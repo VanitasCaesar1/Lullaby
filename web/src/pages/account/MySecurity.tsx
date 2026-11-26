@@ -96,7 +96,7 @@ export function MySecurity() {
   const [success, setSuccess] = useState('')
 
   // A new passkey or app on an account that already has one needs a `factor_enrol` proof minted with an existing one
-  // (server 39550c8). The confirm dialog asks for it; the proof goes with the start call as X-Treato-Step-Up.
+  // (server 39550c8). The confirm dialog asks for it; the proof goes with the start call as X-Lullaby-Step-Up.
   const [enrolProof, setEnrolProof] = useState<Enrol | null>(null)
   // A passkey registration the server started (proof spent) whose browser prompt did not open: the prompt needs a
   // fresh click after the proof's own passkey prompt, so a button offers it.

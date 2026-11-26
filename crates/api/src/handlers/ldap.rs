@@ -1,4 +1,4 @@
-//! LDAP admin API handlers for the treato-auth admin portal Directory page.
+//! LDAP admin API handlers for the lullaby admin portal Directory page.
 //!
 //! Config is managed via `config.toml` + env vars. The admin portal can
 //! read the current config and test connectivity, but changes require
@@ -7,9 +7,9 @@
 use crate::error::ApiError;
 use crate::AppState;
 use axum::{extract::State, Json};
+use lullaby_core::{LdapConfig, LdapPoolConfig, LdapService, LdapSyncStatus, LdapTlsConfig};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use treato_auth_core::{LdapConfig, LdapPoolConfig, LdapService, LdapSyncStatus, LdapTlsConfig};
 
 #[derive(Debug, Serialize)]
 pub struct LdapConfigResponse {
@@ -98,7 +98,7 @@ fn redact_ldap_error(raw: &str) -> &'static str {
     classify_ldap_message(raw)
 }
 
-fn build_ldap_config(cfg: &treato_common::config::LdapConfigEmbed) -> LdapConfig {
+fn build_ldap_config(cfg: &lullaby_common::config::LdapConfigEmbed) -> LdapConfig {
     LdapConfig {
         enabled: cfg.enabled,
         url: cfg.url.clone(),

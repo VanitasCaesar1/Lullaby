@@ -10,7 +10,7 @@ use axum::body::Body;
 use chrono::Duration;
 
 use super::link_proof;
-use treato_auth_core::TotpService;
+use lullaby_core::TotpService;
 
 use crate::handlers::sso_reauth::MAX_AUTH_AGE_SECS;
 use crate::test_support::{bound_sessions, test_database_url, BoundSessions, Via};
@@ -120,7 +120,7 @@ async fn proof_row(proof: &str) -> (String, Option<String>, Option<Uuid>) {
         .await
         .unwrap();
     sqlx::query_as("SELECT purpose, method, sso_org_id FROM step_up_proofs WHERE token_hash = $1")
-        .bind(treato_auth_core::JwtService::hash_refresh_token(proof))
+        .bind(lullaby_core::JwtService::hash_refresh_token(proof))
         .fetch_one(&pool)
         .await
         .unwrap()
@@ -167,7 +167,7 @@ async fn a_bound_session_gets_an_emergency_access_proof_by_idp_reauth() {
             .get_all(header::SET_COOKIE)
             .iter()
             .filter_map(|v| v.to_str().ok())
-            .all(|v| !v.starts_with("treato_sso_handoff=")));
+            .all(|v| !v.starts_with("lullaby_sso_handoff=")));
         assert_eq!(
             env.state
                 .storage
@@ -234,7 +234,7 @@ async fn a_bound_session_gets_an_emergency_access_proof_by_idp_reauth() {
                     .storage
                     .step_up_proofs()
                     .consume_step_up_proof_spent(
-                        &treato_auth_core::JwtService::hash_refresh_token(&proof),
+                        &lullaby_core::JwtService::hash_refresh_token(&proof),
                         user,
                         session,
                         purpose,
@@ -254,7 +254,7 @@ async fn a_bound_session_gets_an_emergency_access_proof_by_idp_reauth() {
         .state
         .storage
         .audit()
-        .list_events(&treato_storage::audit::AuditEventFilter {
+        .list_events(&lullaby_storage::audit::AuditEventFilter {
             organization_id: Some(fx.org.id),
             key_prefix: Some("Organization.Sso.ReauthStepUp".to_string()),
             limit: 10,
@@ -449,7 +449,7 @@ async fn a_bound_session_steps_up_with_an_anchored_authenticator_app_and_the_pro
     env.state
         .storage
         .users()
-        .record_totp_enrolment(user.id, &treato_common::factor::EnrolmentRecord::default())
+        .record_totp_enrolment(user.id, &lullaby_common::factor::EnrolmentRecord::default())
         .await
         .unwrap();
     let step_up = |code: String| {
@@ -466,7 +466,7 @@ async fn a_bound_session_steps_up_with_an_anchored_authenticator_app_and_the_pro
                 .await
         }
     };
-    let code = || TotpService::generate_current(&secret, &user.email, "Treato ID").unwrap();
+    let code = || TotpService::generate_current(&secret, &user.email, "Lullaby").unwrap();
 
     // The app was set up after the organization turned SSO on (the fixture just saved its
     // connection): the IdP could have done it. Refused.
@@ -654,8 +654,8 @@ async fn the_consume_route_names_the_organization_of_a_bound_sessions_proof() {
             state
                 .storage
                 .step_up_proofs()
-                .insert_step_up_proof_with(&treato_storage::NewStepUpProof {
-                    token_hash: &treato_auth_core::JwtService::hash_refresh_token(&proof),
+                .insert_step_up_proof_with(&lullaby_storage::NewStepUpProof {
+                    token_hash: &lullaby_core::JwtService::hash_refresh_token(&proof),
                     user_id: user,
                     session_id: session,
                     purpose: "emergency_access",

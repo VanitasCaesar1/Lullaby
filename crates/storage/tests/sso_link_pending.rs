@@ -2,25 +2,25 @@
 //! 068; commit A13): the pending link, the link a proof stores, the proof's method on a step-up
 //! proof, widening a bound session and the privileged-account check.
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` points at a database
-//! whose name starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
+//! whose name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 
 mod support;
 
 use std::sync::Arc;
 
 use chrono::{Duration, Utc};
-use tokio::sync::Barrier;
-use treato_common::{MemberRole, Organization, OrganizationMember, Session, User};
-use treato_storage::{
+use lullaby_common::{MemberRole, Organization, OrganizationMember, Session, User};
+use lullaby_storage::{
     Initiated, LinkedVia, NewStepUpProof, SsoLink, SsoLinkPending, Storage, MAX_PENDING_ATTEMPTS,
 };
+use tokio::sync::Barrier;
 use uuid::Uuid;
 
 async fn storage() -> Option<Storage> {
     let url = support::test_url()?;
     Some(
-        Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+        Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
             .await
             .unwrap(),
     )
@@ -428,7 +428,7 @@ async fn widening_clears_the_binding_and_adds_the_method_once() {
         format!("hash-{}", Uuid::new_v4()),
         Utc::now() + Duration::hours(1),
     )
-    .with_assurance(treato_common::SessionAssurance::verified(
+    .with_assurance(lullaby_common::SessionAssurance::verified(
         Some(&["sso".to_string()]),
         Utc::now(),
     ));
@@ -534,7 +534,7 @@ async fn a_privileged_account_is_an_owner_an_admin_a_global_role_or_a_console_ro
         );
     }
     let mut staff = console.clone();
-    staff.role = treato_common::UserRole::Admin;
+    staff.role = lullaby_common::UserRole::Admin;
     storage
         .users()
         .set_role(staff.id, staff.role)
@@ -563,8 +563,8 @@ async fn a_read_only_or_support_holder_is_privileged_and_staff() {
     let plain = user(&storage).await;
     let mut accounts = vec![(plain.clone(), false)];
     for role in [
-        treato_common::UserRole::ReadOnly,
-        treato_common::UserRole::Support,
+        lullaby_common::UserRole::ReadOnly,
+        lullaby_common::UserRole::Support,
     ] {
         let account = user(&storage).await;
         storage.users().set_role(account.id, role).await.unwrap();

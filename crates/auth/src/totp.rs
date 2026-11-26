@@ -1,5 +1,5 @@
+use lullaby_common::{Error, Result};
 use totp_rs::{Algorithm, Secret, TOTP};
-use treato_common::{Error, Result};
 
 /// Length of one TOTP time step, in seconds.
 const PERIOD_SECS: u64 = 30;
@@ -168,24 +168,23 @@ mod tests {
     #[test]
     fn test_totp_flow() {
         let secret = TotpService::generate_secret().unwrap();
-        let uri = TotpService::generate_qr_uri(&secret, "test@example.com", "Treato ID").unwrap();
+        let uri = TotpService::generate_qr_uri(&secret, "test@example.com", "Lullaby").unwrap();
         assert!(uri.starts_with("otpauth://totp/"));
 
         // Generate and verify current code
-        let code = TotpService::generate_current(&secret, "test@example.com", "Treato ID").unwrap();
-        assert!(TotpService::verify(&secret, &code, "test@example.com", "Treato ID").unwrap());
+        let code = TotpService::generate_current(&secret, "test@example.com", "Lullaby").unwrap();
+        assert!(TotpService::verify(&secret, &code, "test@example.com", "Lullaby").unwrap());
     }
 
     #[test]
     fn matching_step_names_the_step_of_the_code() {
         let secret = TotpService::generate_secret().unwrap();
         let step = 58_000_000_u64;
-        let code = TotpService::build(&secret, "a@example.com", "Treato ID", 0)
+        let code = TotpService::build(&secret, "a@example.com", "Lullaby", 0)
             .unwrap()
             .generate(step * PERIOD_SECS);
         let at = |now: u64| {
-            TotpService::matching_step_at(&secret, &code, "a@example.com", "Treato ID", now)
-                .unwrap()
+            TotpService::matching_step_at(&secret, &code, "a@example.com", "Lullaby", now).unwrap()
         };
         // Accepted in its own step and one step either side, always naming its own step.
         assert_eq!(at(step * PERIOD_SECS + 5), Some(step));
@@ -219,7 +218,7 @@ mod tests {
         #[test]
         fn random_string_never_passes_totp(code in "[a-zA-Z0-9]{1,20}") {
             let secret = TotpService::generate_secret().unwrap();
-            let result = TotpService::verify(&secret, &code, "test@example.com", "Treato");
+            let result = TotpService::verify(&secret, &code, "test@example.com", "Lullaby");
             // Either returns Ok(false) or Err — never Ok(true) for random input
             // (astronomically unlikely to match the current 6-digit window)
             if let Ok(true) = result {

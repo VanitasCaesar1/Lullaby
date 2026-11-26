@@ -3,20 +3,20 @@
 //! what is old enough, and erasing an account scrubs every identifying column of its directory
 //! rows and lists the table in the proof.
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` points at a database
-//! whose name starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
+//! whose name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 
 mod support;
 
 use chrono::{Duration, Utc};
+use lullaby_common::config::RetentionConfig;
+use lullaby_common::{Organization, User};
+use lullaby_storage::erasure::{ExecuteOutcome, ERASURE_EXTRA_TABLES};
+use lullaby_storage::retention::{class, is_guarded, validate_days};
+use lullaby_storage::scim::{NewRequestError, NewScimUser, ScimDirectory, ScimUser};
+use lullaby_storage::Storage;
 use serde_json::json;
 use sqlx::PgPool;
-use treato_common::config::RetentionConfig;
-use treato_common::{Organization, User};
-use treato_storage::erasure::{ExecuteOutcome, ERASURE_EXTRA_TABLES};
-use treato_storage::retention::{class, is_guarded, validate_days};
-use treato_storage::scim::{NewRequestError, NewScimUser, ScimDirectory, ScimUser};
-use treato_storage::Storage;
 use uuid::Uuid;
 
 struct Env {
@@ -26,7 +26,7 @@ struct Env {
 
 async fn env() -> Option<Env> {
     let url = support::test_url()?;
-    let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let raw = PgPool::connect(&url).await.unwrap();

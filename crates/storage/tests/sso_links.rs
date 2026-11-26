@@ -1,8 +1,8 @@
 //! DB-backed tests for SSO links and managed accounts (enterprise SSO design §A.4, migration
 //! 065; commit A6).
 //!
-//! Skipped (each test returns at once) unless `TREATO_TEST_DATABASE_URL` points at a database
-//! whose name starts with `treato_test_`; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
+//! whose name starts with `lullaby_test_`; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 //! Every row uses a fresh `@example.invalid` address or random slug and is deleted at the end.
 
 mod support;
@@ -10,9 +10,9 @@ mod support;
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use treato_common::{Organization, SecretBox, User};
-use treato_storage::erasure::{ErasureReason, RequestOutcome};
-use treato_storage::{LinkedVia, SsoLink, Storage};
+use lullaby_common::{Organization, SecretBox, User};
+use lullaby_storage::erasure::{ErasureReason, RequestOutcome};
+use lullaby_storage::{LinkedVia, SsoLink, Storage};
 use uuid::Uuid;
 
 const T1: &str = "t1:dGVzdC1vbmx5LW1hc3Rlci1rZXktMDEyMzQ1Njc4OTA=";
@@ -20,7 +20,7 @@ const T1: &str = "t1:dGVzdC1vbmx5LW1hc3Rlci1rZXktMDEyMzQ1Njc4OTA=";
 async fn storage() -> Option<Storage> {
     let url = support::test_url()?;
     Some(
-        Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+        Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
             .await
             .unwrap()
             .with_secret_box(Arc::new(SecretBox::parse(T1).unwrap())),
@@ -67,7 +67,7 @@ fn link(org: &Organization, user: &User, subject: &str) -> SsoLink {
     }
 }
 
-async fn insert(storage: &Storage, link: &SsoLink) -> treato_common::Result<()> {
+async fn insert(storage: &Storage, link: &SsoLink) -> lullaby_common::Result<()> {
     let mut tx = storage.begin().await.unwrap();
     storage.sso_links().insert_in(&mut tx, link).await?;
     tx.commit().await.unwrap();

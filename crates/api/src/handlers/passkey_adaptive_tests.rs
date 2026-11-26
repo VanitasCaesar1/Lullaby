@@ -3,7 +3,7 @@
 //! fired; every other caller gets tokens, as before, and the account holder an alert.
 //!
 //! DB-backed with a real Redis (`/login/mfa` counts its attempts there): each returns at once
-//! without them, and fails under `TREATO_REQUIRE_DB=1` / `TREATO_REQUIRE_REDIS=1`. The sign-in
+//! without them, and fails under `LULLABY_REQUIRE_DB=1` / `LULLABY_REQUIRE_REDIS=1`. The sign-in
 //! experience row is global, so each holds `ROW_LOCK` and puts the original back.
 
 use std::sync::Arc;
@@ -11,12 +11,12 @@ use std::sync::Arc;
 use axum::extract::State;
 use axum::http::{Method, StatusCode};
 use axum::{Extension, Json};
+use lullaby_common::audit::StoredAuditEvent;
+use lullaby_common::{AdaptiveMfa, LoginAttempt, MfaPolicy, SignInExperience, User};
+use lullaby_core::TotpService;
+use lullaby_storage::audit::AuditEventFilter;
+use lullaby_storage::GeoIpResolver;
 use serde_json::{json, Value};
-use treato_auth_core::TotpService;
-use treato_common::audit::StoredAuditEvent;
-use treato_common::{AdaptiveMfa, LoginAttempt, MfaPolicy, SignInExperience, User};
-use treato_storage::audit::AuditEventFilter;
-use treato_storage::GeoIpResolver;
 use uuid::Uuid;
 use webauthn_authenticator_rs::{softpasskey::SoftPasskey, WebauthnAuthenticator};
 
@@ -244,12 +244,9 @@ async fn passkey_new_country_with_totp_gets_challenge_when_client_supports_mfa()
     assert!(!methods.contains(&json!("passkey")), "{body}");
 
     // The code finishes it at /login/mfa, which keeps the passkey in the sign-in's amr.
-    let code = TotpService::generate_current(
-        user.totp_secret.as_deref().unwrap(),
-        &user.email,
-        "Treato ID",
-    )
-    .unwrap();
+    let code =
+        TotpService::generate_current(user.totp_secret.as_deref().unwrap(), &user.email, "Lullaby")
+            .unwrap();
     let done = request_json_with(
         &fx.app,
         Method::POST,

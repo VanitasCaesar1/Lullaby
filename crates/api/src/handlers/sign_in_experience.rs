@@ -1,5 +1,5 @@
 //! Sign-in experience: admin read and write, the per-organization MFA requirement, and the
-//! public read the hosted login page uses. Data model: `treato_common::SignInExperience`,
+//! public read the hosted login page uses. Data model: `lullaby_common::SignInExperience`,
 //! storage: `SignInExperienceStore` (30 s in-process cache).
 //!
 //! Routes:
@@ -29,11 +29,11 @@ use axum::{
     http::{HeaderMap, StatusCode},
     Extension, Json,
 };
-use serde::{Deserialize, Serialize};
-use treato_common::audit::AuditTarget;
-use treato_common::{
+use lullaby_common::audit::AuditTarget;
+use lullaby_common::{
     AdaptiveMfa, AuditAction, CaptchaSettings, PasswordPolicy, SignInExperience, SignInMethod,
 };
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::register::ErrorResponse;
@@ -132,8 +132,8 @@ const MAX_CLIENT_ID_LEN: usize = 128;
 /// Whether `client` is a registered first-party public native client: no secret, first party,
 /// and at least one custom-scheme redirect URI (`com.example.app://...`, not `https://`).
 /// A first-party single-page app with only `https` redirects is not native.
-pub(crate) fn is_native_public_client(client: &treato_common::OAuthClient) -> bool {
-    client.client_type == treato_common::ClientType::Public
+pub(crate) fn is_native_public_client(client: &lullaby_common::OAuthClient) -> bool {
+    client.client_type == lullaby_common::ClientType::Public
         && client.secret_hash.is_none()
         && client.first_party
         && client.redirect_uris.iter().any(|uri| {
@@ -154,7 +154,7 @@ pub(crate) fn is_native_public_client(client: &treato_common::OAuthClient) -> bo
 /// This is a product choice, not a security boundary. A `client_id` is public, so a bot that
 /// sends a native client's `client_id` skips the captcha. That is accepted because the native
 /// apps have no web widget, the per-identifier and per-IP rate limits still apply, and the
-/// `X-Treato-App` / device headers are just as forgeable, so they are deliberately not used.
+/// `X-Lullaby-App` / device headers are just as forgeable, so they are deliberately not used.
 /// Turn `exempt_native_clients` off to remove the exemption entirely.
 pub(crate) async fn native_client_exempt(
     state: &AppState,
@@ -278,9 +278,9 @@ pub(crate) async fn require_captcha_if_risky(
     headers: &HeaderMap,
     client_id: Option<&str>,
     captcha_token: Option<&str>,
-    decision: treato_common::protection::Decision,
+    decision: lullaby_common::protection::Decision,
 ) -> Result<(), ApiError> {
-    use treato_common::protection::Decision;
+    use lullaby_common::protection::Decision;
     match decision {
         Decision::Allow | Decision::Delay | Decision::RefuseIfFailing => Ok(()),
         Decision::Challenge if !widget_capable(state, client_id).await => Ok(()),
@@ -520,7 +520,7 @@ async fn record_admin_audit(
 
 #[cfg(test)]
 pub(crate) mod tests {
-    //! Tests without `TREATO_TEST_DATABASE_URL` cover routing and auth only. The tests marked
+    //! Tests without `LULLABY_TEST_DATABASE_URL` cover routing and auth only. The tests marked
     //! "DB-backed" return at once when it is unset.
     //!
     //! The table has one global row, so every test that changes it holds `ROW_LOCK` and puts the
@@ -531,8 +531,8 @@ pub(crate) mod tests {
         http::{header, Method, Request, StatusCode},
         Router,
     };
+    use lullaby_common::{SignInExperience, SignInMethod, User, UserRole};
     use serde_json::{json, Value};
-    use treato_common::{SignInExperience, SignInMethod, User, UserRole};
     use uuid::Uuid;
 
     use crate::test_support::{
@@ -843,7 +843,7 @@ pub(crate) mod tests {
             .unwrap();
         assert!(
             logs.iter().any(
-                |l| l.action == treato_common::AuditAction::SignInExperienceUpdated
+                |l| l.action == lullaby_common::AuditAction::SignInExperienceUpdated
                     && l.details
                         .as_deref()
                         .is_some_and(|d| d.starts_with("sign_in_experience.update"))
@@ -1142,14 +1142,14 @@ pub(crate) mod tests {
     async fn unreadable_row_falls_back_to_config_policy_and_closes_the_gates() {
         // Runs with or without a database: storage is pointed at a closed port either way.
         let mut state = test_state_with(|c| c.security.test_account_register = true).await;
-        let lazy = treato_common::config::DatabaseConfig {
+        let lazy = lullaby_common::config::DatabaseConfig {
             max_connections: 1,
             acquire_timeout_secs: 2,
             ..Default::default()
         };
         state.storage = std::sync::Arc::new(
-            treato_storage::Storage::connect_lazy(
-                "postgres://treato:s3cret@127.0.0.1:1/treato_test_none",
+            lullaby_storage::Storage::connect_lazy(
+                "postgres://lullaby:s3cret@127.0.0.1:1/lullaby_test_none",
                 &lazy,
             )
             .unwrap(),
@@ -1201,7 +1201,7 @@ pub(crate) mod tests {
         let app = app_for(state.clone()).await;
         let (admin, token) = user_with_token(&state, UserRole::Admin).await;
         let oidc = |attests: bool| {
-            treato_common::SsoConfig::Oidc(treato_common::OidcConfig {
+            lullaby_common::SsoConfig::Oidc(lullaby_common::OidcConfig {
                 issuer: "https://idp.example.test".into(),
                 client_id: "c".into(),
                 client_secret: "s".into(),
@@ -1210,12 +1210,12 @@ pub(crate) mod tests {
                 userinfo_endpoint: None,
                 jwks_uri: None,
                 scopes: vec!["openid".into()],
-                claim_mapping: treato_common::OidcClaimMapping::default(),
+                claim_mapping: lullaby_common::OidcClaimMapping::default(),
                 idp_enforces_mfa: attests,
             })
         };
         let make = |attests: bool| {
-            let mut org = treato_common::Organization::new(
+            let mut org = lullaby_common::Organization::new(
                 "MFA org".to_string(),
                 format!("mfa-{}", Uuid::new_v4()),
                 admin.id,
@@ -1268,7 +1268,7 @@ pub(crate) mod tests {
         state
             .storage
             .sso_tests()
-            .insert(&treato_storage::NewSsoTestResult {
+            .insert(&lullaby_storage::NewSsoTestResult {
                 organization_id: org.id,
                 target: "live".into(),
                 version,
@@ -1312,7 +1312,7 @@ pub(crate) mod tests {
         let state = test_state().await;
         let app = app_for(state.clone()).await;
         let (admin, token) = user_with_token(&state, UserRole::Admin).await;
-        let org = treato_common::Organization::new(
+        let org = lullaby_common::Organization::new(
             "SIE org".to_string(),
             format!("sie-{}", Uuid::new_v4()),
             admin.id,
@@ -1372,7 +1372,7 @@ pub(crate) mod tests {
             .await
             .unwrap();
         assert!(logs.iter().any(|l| l.action
-            == treato_common::AuditAction::OrganizationMfaRequiredChanged
+            == lullaby_common::AuditAction::OrganizationMfaRequiredChanged
             && l.details
                 .as_deref()
                 .is_some_and(|d| d.contains("organization.mfa_required.set")
@@ -1403,7 +1403,7 @@ pub(crate) mod tests {
 mod captcha_tests {
     //! Bot protection on the four public start endpoints, against a local stub of Turnstile's
     //! siteverify. The endpoint test is DB-backed (the gate reads the one global row) and returns
-    //! at once when `TREATO_TEST_DATABASE_URL` is unset; the rest need no database.
+    //! at once when `LULLABY_TEST_DATABASE_URL` is unset; the rest need no database.
 
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
@@ -1415,9 +1415,9 @@ mod captcha_tests {
         routing::post,
         Form, Json as AxumJson, Router,
     };
+    use lullaby_common::{OAuthClient, SignInExperience, UserRole};
+    use lullaby_core::TurnstileVerifier;
     use serde_json::{json, Value};
-    use treato_auth_core::TurnstileVerifier;
-    use treato_common::{OAuthClient, SignInExperience, UserRole};
     use uuid::Uuid;
 
     use super::tests::{authed, user_with_token, ROW_LOCK};
@@ -1738,7 +1738,7 @@ mod captcha_tests {
                         .method(Method::POST)
                         .uri(uri)
                         .header("content-type", "application/json")
-                        .header("x-treato-app", "test-native")
+                        .header("x-lullaby-app", "test-native")
                         .header("x-device-name", "iPhone")
                         .header("x-device-os", "iOS 19")
                         .body(Body::from(body_for(uri, json!({})).to_string()))

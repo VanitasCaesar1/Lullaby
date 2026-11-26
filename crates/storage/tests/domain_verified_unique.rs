@@ -1,8 +1,8 @@
 //! DB-backed tests for migration 039: a domain is verified by at most one organization, and
 //! `mark_domain_verified` settles two organizations racing for it.
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name starts with
-//! `treato_test_`; otherwise each test is a no-op.
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
+//! `lullaby_test_`; otherwise each test is a no-op.
 
 mod support;
 
@@ -10,14 +10,14 @@ use std::sync::Arc;
 use support::test_url;
 
 use chrono::Utc;
+use lullaby_common::{DomainVerification, Organization, VerificationMethod};
+use lullaby_storage::organizations::DomainVerifyResult;
+use lullaby_storage::Storage;
 use tokio::sync::Barrier;
-use treato_common::{DomainVerification, Organization, VerificationMethod};
-use treato_storage::organizations::DomainVerifyResult;
-use treato_storage::Storage;
 use uuid::Uuid;
 
 async fn connect(url: &str) -> Storage {
-    Storage::connect(url, &treato_common::config::DatabaseConfig::default())
+    Storage::connect(url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap()
 }

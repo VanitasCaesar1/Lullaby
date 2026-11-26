@@ -23,11 +23,11 @@ use axum::{
     response::{IntoResponse, Response},
     Extension, Json,
 };
+use lullaby_core::{Claims, JwtService};
+use lullaby_storage::scim::{CreateDirectoryError, CreateTokenError, ScimDirectory, ScimToken};
+use lullaby_storage::PgConnection;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use treato_auth_core::{Claims, JwtService};
-use treato_storage::scim::{CreateDirectoryError, CreateTokenError, ScimDirectory, ScimToken};
-use treato_storage::PgConnection;
 use uuid::Uuid;
 
 use super::security_alert::{Alert, AlertKind, Scope};
@@ -60,7 +60,7 @@ pub(super) fn require_enabled(state: &AppState) -> Result<(), ApiError> {
 pub(super) async fn org_of(
     state: &AppState,
     org_id: Uuid,
-) -> Result<treato_common::Organization, ApiError> {
+) -> Result<lullaby_common::Organization, ApiError> {
     state
         .storage
         .organizations()
@@ -301,7 +301,7 @@ pub(crate) async fn summary(
 pub(crate) async fn announce(
     state: &AppState,
     headers: &HeaderMap,
-    org: &treato_common::Organization,
+    org: &lullaby_common::Organization,
     actor: Actor,
     method: Option<&str>,
     change: Change,
@@ -440,7 +440,7 @@ pub async fn create_token_route(
         .iter()
         .filter(|t| t.revoked_at.is_none())
         .count();
-    if live as i64 >= treato_storage::scim::MAX_LIVE_TOKENS {
+    if live as i64 >= lullaby_storage::scim::MAX_LIVE_TOKENS {
         return Err(ApiError::coded(
             StatusCode::CONFLICT,
             "token_limit",
@@ -532,8 +532,8 @@ pub async fn revoke_token_route(
 // ---- the owner's directory view (E10a) -----------------------------------------------------
 
 use axum::extract::Query;
+use lullaby_storage::scim::{UserCond, UserQuery};
 use std::collections::HashMap;
-use treato_storage::scim::{UserCond, UserQuery};
 
 /// Rows a page of the view returns at most.
 const VIEW_PAGE_MAX: i64 = 100;
@@ -551,7 +551,7 @@ fn page(params: &HashMap<String, String>) -> (i64, i64) {
 
 /// A person's directory row as the owner sees it: masked address and phone, no userName in the
 /// clear (it is usually the address), no document, no external id.
-fn user_view(user: &treato_storage::scim::ScimUser, groups: &[(Uuid, String)]) -> Value {
+fn user_view(user: &lullaby_storage::scim::ScimUser, groups: &[(Uuid, String)]) -> Value {
     let phone = user
         .resource
         .get("phoneNumbers")

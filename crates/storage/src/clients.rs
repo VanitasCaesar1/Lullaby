@@ -1,5 +1,5 @@
+use lullaby_common::{ClientType, Error, OAuthClient, Result};
 use sqlx::PgPool;
-use treato_common::{ClientType, Error, OAuthClient, Result};
 
 /// What [`ClientStore::apply_declared`] did with a client declared in configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,9 +23,9 @@ impl ClientStore {
 
     /// Create or update an OAuth client
     pub async fn upsert(&self, client: &OAuthClient) -> Result<()> {
-        // `m2m_` ids belong to organizations' machine apps and `treato-api` is the audience of
+        // `m2m_` ids belong to organizations' machine apps and `lullaby-api` is the audience of
         // their tokens (Wave 4 item 3): no client of this table may take either.
-        if treato_common::oauth::is_reserved_client_id(&client.id) {
+        if lullaby_common::oauth::is_reserved_client_id(&client.id) {
             return Err(Error::Validation("That client id is reserved".to_string()));
         }
         sqlx::query(
@@ -88,7 +88,7 @@ impl ClientStore {
     /// description, `created_at`) is left as it is. Concurrent boots of several instances are
     /// safe: the conflict is resolved by the database.
     pub async fn apply_declared(&self, client: &OAuthClient) -> Result<DeclaredOutcome> {
-        if treato_common::oauth::is_reserved_client_id(&client.id) {
+        if lullaby_common::oauth::is_reserved_client_id(&client.id) {
             return Err(Error::Validation("That client id is reserved".to_string()));
         }
         let to_json = |v: &Vec<String>| serde_json::to_value(v).unwrap_or_default();
@@ -239,7 +239,7 @@ impl From<ClientRow> for OAuthClient {
             login_message: r.login_message,
             max_sessions_per_user: r
                 .max_sessions_per_user
-                .unwrap_or(treato_common::oauth::DEFAULT_MAX_SESSIONS_PER_USER),
+                .unwrap_or(lullaby_common::oauth::DEFAULT_MAX_SESSIONS_PER_USER),
             require_pkce: r.require_pkce,
             rotate_refresh_tokens: r.rotate_refresh_tokens,
             access_token_ttl_secs: r.access_token_ttl_secs,

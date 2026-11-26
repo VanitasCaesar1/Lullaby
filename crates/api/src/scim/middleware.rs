@@ -9,7 +9,7 @@
 //! 4. A `tscim_` bearer token (the scheme word is case-insensitive). Its SHA-256 is looked up
 //!    once; an unknown hash is remembered for five minutes so a repeat costs no database read.
 //!    The stored hash is compared in constant time, and the token's directory must be the
-//!    path's: a Treato JWT, a revoked token and another directory's token are all `401` and
+//!    path's: a Lullaby JWT, a revoked token and another directory's token are all `401` and
 //!    count as a failure.
 //! 5. The per-token (600 a minute) and per-directory (1,200 a minute) budgets, then a paused
 //!    directory (`503` with `Retry-After`).
@@ -21,9 +21,9 @@ use axum::extract::{MatchedPath, Request, State};
 use axum::http::{header, HeaderMap};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use lullaby_core::JwtService;
+use lullaby_storage::scim::NewRequestError;
 use subtle::ConstantTimeEq;
-use treato_auth_core::JwtService;
-use treato_storage::scim::NewRequestError;
 use uuid::Uuid;
 
 use super::errors::{ScimError, ScimErrorInfo};

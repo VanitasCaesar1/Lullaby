@@ -1,5 +1,5 @@
 use axum::{extract::State, http::header, response::IntoResponse, Json};
-use treato_common::{Jwks, OpenIdConfiguration};
+use lullaby_common::{Jwks, OpenIdConfiguration};
 
 use crate::AppState;
 

@@ -1,8 +1,8 @@
 //! E3a: the users read side, in process on a database and a real Redis (see `middleware_tests`).
 
 use axum::http::StatusCode;
+use lullaby_storage::scim::{NewScimUser, ScimUser};
 use serde_json::{json, Value};
-use treato_storage::scim::{NewScimUser, ScimUser};
 use uuid::Uuid;
 
 use super::middleware_tests::{assert_scim_error, directory_in, fx, get, ip, Fx};

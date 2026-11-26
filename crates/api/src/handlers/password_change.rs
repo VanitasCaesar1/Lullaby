@@ -28,10 +28,10 @@
 use axum::{extract::State, http::StatusCode, Json};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use chrono::Utc;
+use lullaby_common::{AuditAction, AuditLog, User, UserStatus};
+use lullaby_core::{JwtService, PasswordService};
 use rand::{rngs::OsRng, RngCore};
 use serde::Deserialize;
-use treato_auth_core::{JwtService, PasswordService};
-use treato_common::{AuditAction, AuditLog, User, UserStatus};
 use uuid::Uuid;
 
 use super::login::LoginResponse;
@@ -257,11 +257,11 @@ pub async fn complete_password_change(
 
 #[cfg(test)]
 mod tests {
-    //! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`.
+    //! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
     use axum::http::{Method, StatusCode};
+    use lullaby_common::{UserRole, UserStatus};
     use serde_json::{json, Value};
-    use treato_common::{UserRole, UserStatus};
 
     use crate::middleware::suspension_tests::{make_user, session_token};
     use crate::test_support::{app_for, request_json, test_database_url, test_state, TestResponse};
@@ -360,8 +360,8 @@ mod tests {
         }
         let state = test_state().await;
         let app = app_for(state.clone()).await;
-        let hash = treato_auth_core::PasswordService::hash(START).unwrap();
-        let mut user = treato_common::User::new(
+        let hash = lullaby_core::PasswordService::hash(START).unwrap();
+        let mut user = lullaby_common::User::new(
             format!("race-{}@example.invalid", uuid::Uuid::new_v4()),
             hash,
         );

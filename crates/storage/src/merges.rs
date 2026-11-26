@@ -1,6 +1,6 @@
 use chrono::{DateTime, Utc};
+use lullaby_common::{AccountMerge, Error, Result};
 use sqlx::{PgPool, Postgres, Transaction};
-use treato_common::{AccountMerge, Error, Result};
 use uuid::Uuid;
 
 /// Null the snapshot of every merge `user_id` took part in, as donor or as survivor, inside the

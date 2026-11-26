@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::AppState;
-use treato_common::{Credential, CredentialChange, CredentialType};
+use lullaby_common::{Credential, CredentialChange, CredentialType};
 
 use super::login::{extract_ip, extract_ua};
 
@@ -79,7 +79,7 @@ pub async fn list_credentials(
 pub async fn add_credential(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
-    claims: Option<Extension<treato_auth_core::Claims>>,
+    claims: Option<Extension<lullaby_core::Claims>>,
     headers: HeaderMap,
     Json(req): Json<AddCredentialRequest>,
 ) -> Result<Json<CredentialResponse>, (StatusCode, Json<ErrorResponse>)> {
@@ -210,7 +210,7 @@ pub async fn add_credential(
             let attachment = super::factor_anchor::phone_attachment(
                 &state,
                 claims.as_ref().map(|Extension(c)| c),
-                treato_common::factor::AttachProof::None,
+                lullaby_common::factor::AttachProof::None,
             )
             .await;
             state
@@ -540,8 +540,8 @@ async fn send_email_credential_verification(
     user_id: Uuid,
     address: &str,
     user_name: Option<String>,
-) -> treato_common::Result<()> {
-    let token = treato_common::EmailVerificationToken::new(user_id, address);
+) -> lullaby_common::Result<()> {
+    let token = lullaby_common::EmailVerificationToken::new(user_id, address);
     state
         .storage
         .verification()

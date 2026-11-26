@@ -1,14 +1,14 @@
 //! Device authorization grant (RFC 8628) driven through the HTTP handlers.
 //!
-//! These need a database (`TREATO_TEST_DATABASE_URL`); without one they are skipped.
+//! These need a database (`LULLABY_TEST_DATABASE_URL`); without one they are skipped.
 
 use axum::{
     body::Body,
     http::{header, Method, Request, StatusCode},
     Router,
 };
+use lullaby_common::{OAuthClient, UserRole};
 use serde_json::{json, Value};
-use treato_common::{OAuthClient, UserRole};
 use uuid::Uuid;
 
 use crate::handlers::sign_in_experience::tests::{authed, user_with_token};

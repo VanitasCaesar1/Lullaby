@@ -4,7 +4,7 @@
 //! `HookEvent::for_audit_key` whether the key fires a hook, and calls its [`HookDispatcher`].
 //! The default dispatcher, [`DbHookDispatcher`], writes one `pending` row into
 //! `webhook_deliveries` for every enabled subscription that selects the event. Delivery is
-//! somebody else's job: the worker in `treato-auth-core` claims due rows with
+//! somebody else's job: the worker in `lullaby-core` claims due rows with
 //! [`WebhookStore::claim_due`], makes the HTTP call and reports back with
 //! [`WebhookStore::record_attempt`].
 //!
@@ -17,14 +17,14 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use serde::Serialize;
-use sqlx::PgPool;
-use treato_common::audit::AuditEvent;
-use treato_common::webhook::{
+use lullaby_common::audit::AuditEvent;
+use lullaby_common::webhook::{
     organization_hook_keys, retry_delay_jittered, HookEvent, WebhookEvent, WebhookPayload,
     MAX_ATTEMPTS, MAX_RESPONSE_BODY_BYTES,
 };
-use treato_common::{Error, Result, SecretBox, WebhookConfig};
+use lullaby_common::{Error, Result, SecretBox, WebhookConfig};
+use serde::Serialize;
+use sqlx::PgPool;
 
 use crate::secrets::{aad_webhook_secret, crypto_err};
 use uuid::Uuid;
@@ -665,7 +665,7 @@ impl WebhookStore {
         if !usable {
             return Ok(None);
         }
-        let event = WebhookEvent::test(treato_common::audit::now_micros());
+        let event = WebhookEvent::test(lullaby_common::audit::now_micros());
         Ok(Some(
             self.insert_delivery(webhook_id, &event, None, None).await?,
         ))
@@ -898,7 +898,7 @@ impl WebhookStore {
             Some(hook) if hook.organization_id.is_none() => {}
             _ => return Ok(None),
         }
-        let event = WebhookEvent::test(treato_common::audit::now_micros());
+        let event = WebhookEvent::test(lullaby_common::audit::now_micros());
         Ok(Some(
             self.insert_delivery(webhook_id, &event, None, None).await?,
         ))
@@ -1171,7 +1171,7 @@ impl WebhookStore {
     /// Record the result of the attempt made for `claim`.
     ///
     /// Success: `delivered`. Failure: `attempts + 1` is stored; if attempts remain the next
-    /// one is scheduled by `treato_common::webhook::retry_delay_jittered` (1m, 5m, 30m, 2h,
+    /// one is scheduled by `lullaby_common::webhook::retry_delay_jittered` (1m, 5m, 30m, 2h,
     /// 6h, 24h, each +-20%), otherwise the delivery is `failed` for good. The update only
     /// applies to a `pending` row still at the attempt count the claim saw.
     pub async fn record_attempt(
@@ -1527,7 +1527,7 @@ mod tests {
     #[test]
     fn cursor_round_trips() {
         let id = Uuid::new_v4();
-        let ts = treato_common::audit::now_micros();
+        let ts = lullaby_common::audit::now_micros();
         assert_eq!(decode_cursor(&encode_cursor(ts, id)), Some((ts, id)));
         assert_eq!(decode_cursor("garbage"), None);
         assert_eq!(decode_cursor("1_notauuid"), None);

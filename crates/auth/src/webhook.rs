@@ -1,6 +1,6 @@
 //! Webhook delivery (hooks v2, migration 028).
 //!
-//! Hook events are queued by `treato-storage` (`DbHookDispatcher`, fired from
+//! Hook events are queued by `lullaby-storage` (`DbHookDispatcher`, fired from
 //! `AuditStore::record_event`). This module makes the HTTP calls: [`WebhookService::run_worker`]
 //! claims due rows from `webhook_deliveries` (`FOR UPDATE SKIP LOCKED`, see
 //! `WebhookStore::claim_due`), POSTs the stored payload, and records the outcome. A 2xx answer
@@ -25,8 +25,8 @@
 //! # Deprecated headers
 //!
 //! For one release after hooks v2 the old headers are still sent so existing receivers keep
-//! working: `X-Treato-Signature: sha256=<hex hmac_sha256(secret bytes, body)>`,
-//! `X-Treato-Event` and `X-Treato-Delivery`. They are removed in the release after hooks v2
+//! working: `X-Lullaby-Signature: sha256=<hex hmac_sha256(secret bytes, body)>`,
+//! `X-Lullaby-Event` and `X-Lullaby-Delivery`. They are removed in the release after hooks v2
 //! ships; switch to the `webhook-*` headers. (The body is the v2 payload, not the old
 //! `{id, event, timestamp, attempt, data}` envelope.)
 
@@ -38,16 +38,16 @@ use std::time::Duration;
 use crate::net_guard::{GuardedClient, NetGuardError};
 use base64::Engine;
 use hmac::{Hmac, Mac};
+use lullaby_common::webhook::{ATTEMPT_TIMEOUT_SECS, MAX_RESPONSE_BODY_BYTES};
+use lullaby_common::{Result, WebhookConfig};
+use lullaby_storage::webhooks::{
+    clean_response_body, AttemptOutcome, ClaimedDelivery, DeliveryState, WebhookDelivery,
+};
+use lullaby_storage::Storage;
 use rand::{rngs::OsRng, RngCore};
 use sha2::Sha256;
 use tokio::sync::watch;
 use tracing::{error, info, warn};
-use treato_common::webhook::{ATTEMPT_TIMEOUT_SECS, MAX_RESPONSE_BODY_BYTES};
-use treato_common::{Result, WebhookConfig};
-use treato_storage::webhooks::{
-    clean_response_body, AttemptOutcome, ClaimedDelivery, DeliveryState, WebhookDelivery,
-};
-use treato_storage::Storage;
 use uuid::Uuid;
 
 type HmacSha256 = Hmac<Sha256>;
@@ -122,7 +122,7 @@ pub fn verify_v1(secret: &str, id: &str, timestamp: i64, body: &[u8], header: &s
     })
 }
 
-/// The deprecated `X-Treato-Signature` value: `sha256=<hex hmac_sha256(secret bytes, body)>`.
+/// The deprecated `X-Lullaby-Signature` value: `sha256=<hex hmac_sha256(secret bytes, body)>`.
 pub fn legacy_signature(secret: &str, body: &[u8]) -> Option<String> {
     let mut mac = HmacSha256::new_from_slice(secret.as_bytes()).ok()?;
     mac.update(body);
@@ -212,7 +212,7 @@ pub fn validate_webhook_url_in(
 }
 
 /// What the worker calls when it suspends an organization's webhook after
-/// [`AUTO_SUSPEND_AFTER`](treato_storage::webhooks::AUTO_SUSPEND_AFTER) failed deliveries in a row:
+/// [`AUTO_SUSPEND_AFTER`](lullaby_storage::webhooks::AUTO_SUSPEND_AFTER) failed deliveries in a row:
 /// `(organization_id, webhook_id)`. The API crate installs the owner alert.
 pub type SuspendedHandler =
     Arc<dyn Fn(Uuid, Uuid) -> Pin<Box<dyn Future<Output = ()> + Send>> + Send + Sync>;
@@ -247,7 +247,7 @@ impl WebhookService {
     /// The service for one deployment: loopback is allowed everywhere except production.
     pub fn for_deployment(
         configs: Vec<WebhookConfig>,
-        deployment: &treato_common::config::DeploymentConfig,
+        deployment: &lullaby_common::config::DeploymentConfig,
     ) -> std::result::Result<Self, NetGuardError> {
         Self::try_new_with(configs, !deployment.is_production())
     }
@@ -260,7 +260,7 @@ impl WebhookService {
             GuardedClient::new(
                 allow_loopback,
                 Duration::from_secs(ATTEMPT_TIMEOUT_SECS),
-                "Treato-Webhooks/2",
+                "Lullaby-Webhooks/2",
             )
         };
         Ok(Self::with_clients(build(allow_loopback)?, build(false)?))
@@ -345,9 +345,9 @@ impl WebhookService {
             .header("webhook-timestamp", timestamp.to_string())
             .header("webhook-signature", signature)
             // Deprecated; see the module docs.
-            .header("X-Treato-Signature", legacy)
-            .header("X-Treato-Event", &claim.event_type)
-            .header("X-Treato-Delivery", &id)
+            .header("X-Lullaby-Signature", legacy)
+            .header("X-Lullaby-Event", &claim.event_type)
+            .header("X-Lullaby-Delivery", &id)
             .body(body)
             .send()
             .await;
@@ -688,7 +688,7 @@ mod tests {
     #[test]
     fn webhook_urls_are_validated() {
         for ok in [
-            "https://hooks.example.com/treato",
+            "https://hooks.example.com/lullaby",
             "https://hooks.example.com:8443/a?b=c",
             "http://127.0.0.1:9000/hook",
             "http://localhost:9000/hook",
@@ -868,8 +868,8 @@ mod tests {
 
     #[tokio::test]
     async fn production_webhooks_refuse_loopback() {
+        use lullaby_common::config::{DeploymentConfig, DeploymentName};
         use std::sync::atomic::Ordering;
-        use treato_common::config::{DeploymentConfig, DeploymentName};
         let (port, hits) = receiver().await;
         let production = DeploymentConfig {
             name: Some(DeploymentName::Production),

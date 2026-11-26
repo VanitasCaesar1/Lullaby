@@ -3,8 +3,8 @@
 //! factor changes spend them). Only the token's hash is stored.
 
 use chrono::{DateTime, Utc};
+use lullaby_common::{Error, Result};
 use sqlx::PgPool;
-use treato_common::{Error, Result};
 use uuid::Uuid;
 
 /// A step-up proof to store (`POST /account/step-up`): the hash of its token, who and which

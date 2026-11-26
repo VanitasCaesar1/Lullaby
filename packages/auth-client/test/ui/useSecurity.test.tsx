@@ -38,7 +38,7 @@ describe('loading', () => {
     expect(result.current.activity.hasMore).toBe(true);
   });
 
-  test('every request goes to the base path (no token, no Treato ID)', async () => {
+  test('every request goes to the base path (no token, no Lullaby)', async () => {
     const { bff } = await ready();
     expect(bff.calls.length).toBeGreaterThan(0);
     expect(bff.calls.every((c) => c.url.startsWith(BASE))).toBe(true);
@@ -154,7 +154,7 @@ describe('step-up', () => {
 
   test('confirming with an authenticator code keeps the proof, and the retry sends it', async () => {
     const { result, bff } = await ready({
-      'POST /totp/setup': (call: BffCall) => (call.headers['x-treato-step-up'] ? { body: { qr_code: '', qr_uri: '', secret: 'S' } } : { status: 403, body: { error: 'Confirm it is you first.', code: 'step_up_required' } }),
+      'POST /totp/setup': (call: BffCall) => (call.headers['x-lullaby-step-up'] ? { body: { qr_code: '', qr_uri: '', secret: 'S' } } : { status: 403, body: { error: 'Confirm it is you first.', code: 'step_up_required' } }),
       'POST /step-up': { body: { proof: 'spt_proof', expires_in: 300, purpose: 'factor_enrol' } },
     });
     await act(async () => {
@@ -168,7 +168,7 @@ describe('step-up', () => {
     await act(async () => {
       await result.current.totpSetup();
     });
-    expect(bff.callsTo('POST /totp/setup')[1]!.headers['x-treato-step-up']).toBe('spt_proof');
+    expect(bff.callsTo('POST /totp/setup')[1]!.headers['x-lullaby-step-up']).toBe('spt_proof');
   });
 
   test('a wrong code leaves the check open and says so', async () => {
@@ -198,7 +198,7 @@ describe('step-up', () => {
     await act(async () => {
       await result.current.totpSetup();
     });
-    expect(bff.callsTo('POST /totp/setup')[0]!.headers['x-treato-step-up']).toBeUndefined();
+    expect(bff.callsTo('POST /totp/setup')[0]!.headers['x-lullaby-step-up']).toBeUndefined();
   });
 });
 
@@ -216,7 +216,7 @@ describe('passkeys', () => {
 
 describe('step-up purposes from the 403 (M2)', () => {
   const needsProof = (purpose: string | undefined, ok: unknown) => (call: BffCall) =>
-    call.headers['x-treato-step-up'] ? { body: ok } : { status: 403, body: { error: 'Confirm it is you first.', code: 'step_up_required', ...(purpose ? { purpose } : {}) } };
+    call.headers['x-lullaby-step-up'] ? { body: ok } : { status: 403, body: { error: 'Confirm it is you first.', code: 'step_up_required', ...(purpose ? { purpose } : {}) } };
   type Hook = Awaited<ReturnType<typeof ready>>['result'];
   const actions: Array<{ name: string; key: string; purpose: string; ok: unknown; run: (r: Hook) => Promise<unknown> }> = [
     { name: 'revokeOthers', key: 'POST /sessions/revoke-others', purpose: 'revoke_other_sessions', ok: { revoked_count: 1 }, run: (r) => r.current.revokeOthers() },
@@ -245,7 +245,7 @@ describe('step-up purposes from the 403 (M2)', () => {
       await act(async () => {
         await a.run(result);
       });
-      expect(bff.callsTo(a.key).at(-1)!.headers['x-treato-step-up']).toBe('spt_minted');
+      expect(bff.callsTo(a.key).at(-1)!.headers['x-lullaby-step-up']).toBe('spt_minted');
     });
   }
 
@@ -272,14 +272,14 @@ describe('step-up purposes from the 403 (M2)', () => {
     await act(async () => {
       await result.current.revokeOthers();
     });
-    expect(bff.callsTo('POST /sessions/revoke-others')[0]!.headers['x-treato-step-up']).toBeUndefined();
+    expect(bff.callsTo('POST /sessions/revoke-others')[0]!.headers['x-lullaby-step-up']).toBeUndefined();
   });
 });
 
 describe('an unrelated refusal keeps the proof held for another action', () => {
   test('a step_up_required for another action does not drop a proof this call did not send', async () => {
     const { result, bff } = await ready({
-      'POST /totp/disable': (call: BffCall) => (call.headers['x-treato-step-up'] ? { body: { disabled: true } } : { status: 403, body: { error: 'Confirm it is you first.', code: 'step_up_required', purpose: 'mfa_change' } }),
+      'POST /totp/disable': (call: BffCall) => (call.headers['x-lullaby-step-up'] ? { body: { disabled: true } } : { status: 403, body: { error: 'Confirm it is you first.', code: 'step_up_required', purpose: 'mfa_change' } }),
       'POST /sessions/revoke-others': { status: 403, body: { error: 'Confirm it is you first.', code: 'step_up_required', purpose: 'revoke_other_sessions' } },
       'POST /step-up': { body: { proof: 'spt_mfa', expires_in: 300, purpose: 'mfa_change' } },
     });
@@ -293,16 +293,16 @@ describe('an unrelated refusal keeps the proof held for another action', () => {
     await act(async () => {
       await result.current.revokeOthers().catch(() => undefined);
     });
-    expect(bff.callsTo('POST /sessions/revoke-others')[0]!.headers['x-treato-step-up']).toBeUndefined();
+    expect(bff.callsTo('POST /sessions/revoke-others')[0]!.headers['x-lullaby-step-up']).toBeUndefined();
     expect(result.current.stepUp.needed).toBe('revoke_other_sessions');
     expect(result.current.stepUp.hasProof).toBe(true);
     await act(async () => {
       await result.current.totpDisable('1');
     });
-    expect(bff.callsTo('POST /totp/disable').at(-1)!.headers['x-treato-step-up']).toBe('spt_mfa');
+    expect(bff.callsTo('POST /totp/disable').at(-1)!.headers['x-lullaby-step-up']).toBe('spt_mfa');
   });
 
-  test('a proof this call sent and Treato ID refused is dropped', async () => {
+  test('a proof this call sent and Lullaby refused is dropped', async () => {
     const { result } = await ready({
       'POST /totp/disable': { status: 403, body: { error: 'Confirm it is you first.', code: 'step_up_required', purpose: 'mfa_change' } },
       'POST /step-up': { body: { proof: 'spt_bad', expires_in: 300, purpose: 'mfa_change' } },
@@ -324,7 +324,7 @@ describe('an unrelated refusal keeps the proof held for another action', () => {
 describe('a spent proof is cleared (Minor 7)', () => {
   test('after the action it was for succeeds, the hook holds no proof and the next call sends none', async () => {
     const { result, bff } = await ready({
-      'POST /totp/setup': (call: BffCall) => (call.headers['x-treato-step-up'] ? { body: { qr_code: '', qr_uri: '', secret: 'S' } } : { status: 403, body: { error: 'Confirm it is you first.', code: 'step_up_required', purpose: 'factor_enrol' } }),
+      'POST /totp/setup': (call: BffCall) => (call.headers['x-lullaby-step-up'] ? { body: { qr_code: '', qr_uri: '', secret: 'S' } } : { status: 403, body: { error: 'Confirm it is you first.', code: 'step_up_required', purpose: 'factor_enrol' } }),
       'POST /step-up': { body: { proof: 'spt_once', expires_in: 300, purpose: 'factor_enrol' } },
     });
     await act(async () => {
@@ -341,7 +341,7 @@ describe('a spent proof is cleared (Minor 7)', () => {
     await act(async () => {
       await result.current.totpSetup().catch(() => undefined);
     });
-    expect(bff.callsTo('POST /totp/setup')[2]!.headers['x-treato-step-up']).toBeUndefined();
+    expect(bff.callsTo('POST /totp/setup')[2]!.headers['x-lullaby-step-up']).toBeUndefined();
   });
 });
 

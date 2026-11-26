@@ -27,17 +27,17 @@ const DETAIL: Record<string, string> = {
 
 /** The record to publish: label and value pairs, each copyable. */
 function recordRows(d: Domain): { label: string; value: string }[] {
-  const name = `_treato-verification.${d.domain}`
+  const name = `_lullaby-verification.${d.domain}`
   switch (d.verification_method) {
     case 'dns_cname':
       return [
         { label: 'Type', value: 'CNAME' },
         { label: 'Name', value: name },
-        { label: 'Target', value: `${d.verification_token}.verify.treatoapp.com` },
+        { label: 'Target', value: d.cname_target ?? d.instructions },
       ]
     case 'http_file':
       return [
-        { label: 'URL', value: `https://${d.domain}/.well-known/treato-verification.txt` },
+        { label: 'URL', value: `https://${d.domain}/.well-known/lullaby-verification.txt` },
         { label: 'File content', value: d.verification_token },
       ]
     default:

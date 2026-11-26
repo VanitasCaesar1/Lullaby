@@ -8,9 +8,9 @@
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
+use lullaby_common::email::generate_one_time_token;
+use lullaby_common::{Error, Result};
 use sqlx::PgPool;
-use treato_common::email::generate_one_time_token;
-use treato_common::{Error, Result};
 use uuid::Uuid;
 
 /// SHA-256 hex of the text bind `$1`, computed by Postgres.

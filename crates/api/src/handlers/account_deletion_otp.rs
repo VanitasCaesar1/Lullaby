@@ -21,13 +21,13 @@ use axum::{
     Extension, Json,
 };
 use chrono::{Duration, Utc};
+use lullaby_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_common::EmailTemplate;
+use lullaby_common::OtpAction;
+use lullaby_core::{Claims, JwtService, PasswordService};
+use lullaby_storage::erasure::{ErasureReason, RequestOutcome};
+use lullaby_storage::{DeletionOtpChallenge, DeletionOtpDestination, OtpReservation};
 use serde::{Deserialize, Serialize};
-use treato_auth_core::{Claims, JwtService, PasswordService};
-use treato_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
-use treato_common::EmailTemplate;
-use treato_common::OtpAction;
-use treato_storage::erasure::{ErasureReason, RequestOutcome};
-use treato_storage::{DeletionOtpChallenge, DeletionOtpDestination, OtpReservation};
 use uuid::Uuid;
 
 use crate::{
@@ -39,7 +39,7 @@ const CHALLENGE_TTL_SECS: u64 = 300;
 const PROOF_TTL_SECS: u64 = 300;
 
 /// Emails that only exist because an account was imported with a phone.
-const PLACEHOLDER_EMAIL_DOMAINS: [&str; 1] = ["@treato.local"];
+const PLACEHOLDER_EMAIL_DOMAINS: [&str; 1] = ["@lullaby.local"];
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct DeletionOtpStartRequest {
@@ -116,7 +116,7 @@ pub async fn start_deletion_otp(
         .get(user_id)
         .await
         .map_err(|_| CodedError::unavailable())?
-        .filter(|user| user.status == treato_common::UserStatus::Active)
+        .filter(|user| user.status == lullaby_common::UserStatus::Active)
         .ok_or_else(|| error(StatusCode::UNAUTHORIZED, "account_disabled"))?;
     let (phone, email) = verified_contacts(&user);
     let wants_email = match request.channel.as_deref() {
@@ -679,19 +679,19 @@ fn not_eligible(reason: &str) -> CodedError {
     }
 }
 
-async fn active_user(state: &AppState, user_id: Uuid) -> Result<treato_common::User, CodedError> {
+async fn active_user(state: &AppState, user_id: Uuid) -> Result<lullaby_common::User, CodedError> {
     state
         .storage
         .users()
         .get(user_id)
         .await
         .map_err(|_| CodedError::unavailable())?
-        .filter(|user| user.status == treato_common::UserStatus::Active)
+        .filter(|user| user.status == lullaby_common::UserStatus::Active)
         .ok_or_else(|| error(StatusCode::UNAUTHORIZED, "account_disabled"))
 }
 
 /// The verified phone and real verified email a code could go to.
-fn verified_contacts(user: &treato_common::User) -> (Option<String>, Option<String>) {
+fn verified_contacts(user: &lullaby_common::User) -> (Option<String>, Option<String>) {
     let phone = user
         .phone
         .as_deref()

@@ -26,7 +26,7 @@ pub(crate) const TEST_NATIVE_REDIRECT: &str = "test-native://callback";
 /// bootstrap, as boot would with these `[[clients]]`, and accept every stored client's
 /// audience.
 pub(crate) async fn with_clients(state: &AppState) {
-    let entries: Vec<treato_common::bootstrap_client::BootstrapClient> =
+    let entries: Vec<lullaby_common::bootstrap_client::BootstrapClient> =
         serde_json::from_value(serde_json::json!([
             {
                 "id": TEST_WEB_CLIENT,
@@ -66,20 +66,20 @@ pub(crate) const TEST_MACHINE_SECRET: &str = "test-only-machine-secret-012345678
 
 /// [`TEST_MACHINE_CLIENT`] holding every scope the `/internal/*` routes accept
 /// (`middleware::MACHINE_SCOPES`), so each test asks its token for the one it needs.
-pub(crate) fn machine_client() -> treato_common::OAuthClient {
+pub(crate) fn machine_client() -> lullaby_common::OAuthClient {
     machine_client_with(TEST_MACHINE_CLIENT, crate::middleware::MACHINE_SCOPES)
 }
 
 /// A machine client `id` holding only `scopes`, secret [`TEST_MACHINE_SECRET`].
-pub(crate) fn machine_client_with(id: &str, scopes: &[&str]) -> treato_common::OAuthClient {
-    treato_common::OAuthClient::new(
+pub(crate) fn machine_client_with(id: &str, scopes: &[&str]) -> lullaby_common::OAuthClient {
+    lullaby_common::OAuthClient::new(
         id.to_string(),
         "Test machine".to_string(),
         Vec::new(),
         scopes.iter().map(|s| s.to_string()).collect(),
     )
     .as_first_party()
-    .with_secret(treato_auth_core::JwtService::hash_refresh_token(
+    .with_secret(lullaby_core::JwtService::hash_refresh_token(
         TEST_MACHINE_SECRET,
     ))
 }

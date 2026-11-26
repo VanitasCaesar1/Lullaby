@@ -17,10 +17,10 @@ use axum::{
     http::StatusCode,
     Extension, Json,
 };
+use lullaby_common::audit::{key as audit_key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_common::InvitationStatus;
+use lullaby_storage::organizations::{RemoveOutcome, RestoreOutcome, TransferOutcome};
 use serde::{Deserialize, Serialize};
-use treato_common::audit::{key as audit_key, AuditActor, AuditEvent, AuditTarget};
-use treato_common::InvitationStatus;
-use treato_storage::organizations::{RemoveOutcome, RestoreOutcome, TransferOutcome};
 use uuid::Uuid;
 
 use super::organizations::{json_object_ok, load_active_org, load_org};
@@ -73,7 +73,7 @@ pub struct AdminOrganizationDetail {
     pub updated_at: String,
     pub is_mfa_required: bool,
     pub has_sso: bool,
-    pub settings: treato_common::OrganizationSettings,
+    pub settings: lullaby_common::OrganizationSettings,
     pub owner: Option<OwnerView>,
     /// Active, invited and suspended members.
     pub member_count: usize,

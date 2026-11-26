@@ -28,10 +28,10 @@ union custom scopes): `user_tenants` (token `tenants[].scopes`), `effective_scop
 `a_custom_role_on_a_parent_applies_to_its_children_like_a_template_role`, `a_suspended_member_gets_no_custom_scopes`,
 `a_custom_role_of_org_a_grants_nothing_in_org_b`, `direct_scopes_includes_custom_scopes_held_directly_not_inherited`.
 
-A custom role changes Treato ID scopes only. It fires `Organization.Membership.Updated` with `custom:<slug>` in the
+A custom role changes Lullaby scopes only. It fires `Organization.Membership.Updated` with `custom:<slug>` in the
 text; what an app does with custom-role scopes is the app's own decision.
 
-**Token size.** When the `treato` claims are over budget, scopes are now cleared from the newest tenant toward the
+**Token size.** When the `lullaby` claims are over budget, scopes are now cleared from the newest tenant toward the
 oldest and only as far as needed (it used to clear every tenant's scopes at once), then tenants are dropped from the
 end; `tenants_truncated` is set when anything is trimmed. A tenant with an empty `scopes` list in a truncated token
 may have had some. Pinned by `twenty_tenants_near_the_budget_with_one_wide_custom_role_keep_the_oldest_tenants_scopes`.

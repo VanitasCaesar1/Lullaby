@@ -135,7 +135,7 @@ async fn over_twenty_thousand_pending_answers_sso_busy_and_counts_the_metric() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_platform_team_is_told_once_an_hour_per_organization() {
     let Some(redis) = test_redis().await else {
-        eprintln!("skipped: no Redis (TREATO_TEST_REDIS_URL or redis-server)");
+        eprintln!("skipped: no Redis (LULLABY_TEST_REDIS_URL or redis-server)");
         return;
     };
     if test_database_url().is_none() {

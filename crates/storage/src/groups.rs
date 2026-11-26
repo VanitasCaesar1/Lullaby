@@ -1,5 +1,5 @@
+use lullaby_common::{Error, Group, GroupMember, GroupRole, Result};
 use sqlx::PgPool;
-use treato_common::{Error, Group, GroupMember, GroupRole, Result};
 use uuid::Uuid;
 
 pub struct GroupStore {

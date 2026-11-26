@@ -25,8 +25,8 @@
 
 use axum::{extract::State, Extension, Json};
 use chrono::{DateTime, Duration, Utc};
+use lullaby_common::{AuditAction, AuditLog, User};
 use serde::{Deserialize, Serialize};
-use treato_common::{AuditAction, AuditLog, User};
 use uuid::Uuid;
 
 use super::security_alert::{self, AlertKind};
@@ -156,7 +156,7 @@ pub(crate) async fn require_proof_to_sign_others_out(
     state: &AppState,
     headers: &axum::http::HeaderMap,
     user_id: Uuid,
-    claims: Option<&treato_auth_core::Claims>,
+    claims: Option<&lullaby_core::Claims>,
 ) -> Result<(), ApiError> {
     let held = state
         .storage
@@ -181,7 +181,7 @@ pub(crate) fn holds_factors(user: &User, proofs: &[String]) -> bool {
 }
 
 /// Place the hold for `user` and tell them. Returns its time.
-pub(crate) async fn place(state: &AppState, user: &User) -> treato_common::Result<DateTime<Utc>> {
+pub(crate) async fn place(state: &AppState, user: &User) -> lullaby_common::Result<DateTime<Utc>> {
     let hold = state
         .storage
         .recovery()
@@ -225,7 +225,7 @@ pub(crate) async fn on_passkey_used(state: &AppState, passkey_id: Uuid) {
 }
 
 /// Tell the owner a recovery was cancelled, when there was one to cancel.
-async fn announce_cancel(state: &AppState, done: &treato_storage::RecoveryCancelled) {
+async fn announce_cancel(state: &AppState, done: &lullaby_storage::RecoveryCancelled) {
     if done.holds + done.attempts == 0 {
         return;
     }
@@ -382,7 +382,7 @@ pub(crate) async fn run_due(
 }
 
 /// What follows the commit of an executed hold.
-async fn after_removal(state: &AppState, user_id: Uuid, removed: treato_storage::FactorsRemoved) {
+async fn after_removal(state: &AppState, user_id: Uuid, removed: lullaby_storage::FactorsRemoved) {
     let _ = state.storage.sessions().delete_all_for_user(user_id).await;
     let audit = state.storage.audit();
     if removed.authenticator {

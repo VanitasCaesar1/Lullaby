@@ -28,13 +28,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::Duration;
 
-use serde_json::{json, Value};
-use treato_common::openfga::{OpenFgaSettings, OpenFgaTypes};
-use treato_storage::authz_outbox::{
+use lullaby_common::openfga::{OpenFgaSettings, OpenFgaTypes};
+use lullaby_storage::authz_outbox::{
     run_mode, DirtyKey, DriftAction, DriftKey, DriftTuple, MembershipState, NewReconcileRun,
     OrgState, OutboxRow, RelationCount, DRIFT_DETAIL_KEY_CAP,
 };
-use treato_storage::Storage;
+use lullaby_storage::Storage;
+use serde_json::{json, Value};
 use uuid::Uuid;
 
 /// Relations Lullaby owns on an organization for a user: the member's organization role.
@@ -561,7 +561,7 @@ pub async fn reconcile(
 ) -> Result<ReconcileOutcome, String> {
     let apply = apply && !fga.read_only;
     let store = storage.authz_outbox();
-    let db = |e: treato_common::Error| e.to_string();
+    let db = |e: lullaby_common::Error| e.to_string();
     let mut keys: BTreeSet<KeyOrd> = store
         .all_keys_from_tables()
         .await
@@ -698,7 +698,7 @@ async fn key_changes(
     write: bool,
 ) -> Result<Changes, String> {
     let store = storage.authz_outbox();
-    let db = |e: treato_common::Error| e.to_string();
+    let db = |e: lullaby_common::Error| e.to_string();
     let map = &fga.mapping;
     match key {
         DirtyKey::Membership {

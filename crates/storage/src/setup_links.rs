@@ -10,8 +10,8 @@
 //! step-up proof on the same transaction: a refused or conflicting change leaves the proof unspent.
 
 use chrono::{DateTime, Utc};
+use lullaby_common::Error;
 use sqlx::{PgConnection, PgPool};
-use treato_common::Error;
 use uuid::Uuid;
 
 /// Portal sessions one link may hold; the oldest is deleted when a fourth is made.

@@ -4,8 +4,8 @@
  * may carry, how the one-time secret is held, and what is live versus history all live here, so they are tested without
  * a DOM. Server side: `crates/api/src/handlers/org_credentials.rs` and `developer_scopes.rs`.
  *
- * - A key (`tsk_...`) lets a service call Treato ID's verify route; a machine app (`m2m_...`) trades a credential
- *   (`tsm_...`) at `/token` for a short-lived JWT. Both belong to the organization, never to a person.
+ * - A key (`lsk_...`) lets a service call Treato ID's verify route; a machine app (`m2m_...`) trades a credential
+ *   (`lsm_...`) at `/token` for a short-lived JWT. Both belong to the organization, never to a person.
  * - The secret is in the create answer and nowhere else. The page keeps it in one piece of state, in a dialog, until the
  *   person closes it; the rows the lists keep never hold it (`secretFromKey` and `secretFromCredential` split them).
  * - Creating needs a seat held directly in the organization with `org:credentials:write` and a fresh step-up proof.

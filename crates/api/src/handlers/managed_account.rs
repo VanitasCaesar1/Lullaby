@@ -5,8 +5,8 @@
 //! Extracted from `sso_flow.rs` so an SSO sign-in and a directory create one kind of account.
 
 use chrono::Utc;
-use treato_common::{Credential, CredentialType, User, UserStatus};
-use treato_storage::PgConnection;
+use lullaby_common::{Credential, CredentialType, User, UserStatus};
+use lullaby_storage::PgConnection;
 use uuid::Uuid;
 
 use crate::AppState;
@@ -30,7 +30,7 @@ pub(super) fn new_user(email: &str, name: Option<String>) -> User {
         failed_login_attempts: 0,
         locked_until: None,
         status: UserStatus::Active,
-        role: treato_common::verification::UserRole::User,
+        role: lullaby_common::verification::UserRole::User,
         totp_secret: None,
         totp_enabled: false,
         backup_codes: Vec::new(),
@@ -41,7 +41,7 @@ pub(super) fn new_user(email: &str, name: Option<String>) -> User {
         accepted_privacy_at: None,
         recovery_email: None,
         recovery_email_verified: false,
-        security_alerts: treato_common::user::SecurityAlerts::default(),
+        security_alerts: lullaby_common::user::SecurityAlerts::default(),
         must_reset_password: false,
         is_minor: false,
         guardian_user_id: None,
@@ -77,7 +77,7 @@ pub(crate) async fn create_in(
     org_id: Uuid,
     email: &str,
     name: Option<String>,
-) -> treato_common::Result<User> {
+) -> lullaby_common::Result<User> {
     let user = new_user(email, name);
     let users = state.storage.users();
     users.create_in(conn, &user).await?;

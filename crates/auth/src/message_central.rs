@@ -6,13 +6,13 @@
 //! number, never assumed.
 
 use base64::Engine;
+use lullaby_common::sms::MessageCentralConfig;
 use reqwest::Client;
 use serde::Deserialize;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::RwLock;
 use tracing::{error, info, warn};
-use treato_common::sms::MessageCentralConfig;
 
 const AUTH_PATH: &str = "/auth/v1/authentication/token";
 const SEND_OTP_PATH: &str = "/verification/v3/send";
@@ -260,7 +260,7 @@ impl MessageCentralClient {
                         "no verificationId in response (code: {response_code})"
                     )));
                 }
-                info!(phone_ref = %treato_common::redact::redact(clean_phone), response_code, "OTP sent via Message Central");
+                info!(phone_ref = %lullaby_common::redact::redact(clean_phone), response_code, "OTP sent via Message Central");
                 return Ok(vid);
             }
 
@@ -344,10 +344,10 @@ impl MessageCentralClient {
         let verified = response_code == 200 && status == "VERIFICATION_COMPLETED";
 
         if verified {
-            info!(phone_ref = %treato_common::redact::redact(clean_phone), "OTP verified via Message Central");
+            info!(phone_ref = %lullaby_common::redact::redact(clean_phone), "OTP verified via Message Central");
         } else {
             warn!(
-                phone_ref = %treato_common::redact::redact(clean_phone),
+                phone_ref = %lullaby_common::redact::redact(clean_phone),
                 status = %status,
                 response_code,
                 "OTP validation failed"
@@ -373,7 +373,7 @@ const TWO_DIGIT_CODES: &[&str] = &[
 /// the two fields Message Central asks for. `None` for anything else: no country is assumed.
 fn split_e164(phone: &str) -> Option<(&str, &str)> {
     let digits = phone.strip_prefix('+')?;
-    if !treato_common::sms::is_e164(phone) {
+    if !lullaby_common::sms::is_e164(phone) {
         return None;
     }
     let len = match digits.as_bytes().first()? {

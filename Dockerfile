@@ -32,7 +32,7 @@ COPY migrations/ migrations/
 # Build the binary. Optional cargo features, e.g. `--build-arg CARGO_FEATURES=openfga` for the
 # OpenFGA mirror (docs/src/advanced/openfga.md).
 ARG CARGO_FEATURES=""
-RUN cargo build --release --bin treato-api ${CARGO_FEATURES:+--features "$CARGO_FEATURES"}
+RUN cargo build --release --bin lullaby ${CARGO_FEATURES:+--features "$CARGO_FEATURES"}
 
 # ── Stage 3: Runtime ────────────────────────────────────────────────────────
 FROM debian:bookworm-slim AS runtime
@@ -48,18 +48,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 
 # Create non-root user for runtime security
-RUN groupadd -r treato && useradd -r -g treato -s /bin/false treato
+RUN groupadd -r lullaby && useradd -r -g lullaby -s /bin/false lullaby
 
-COPY --from=rust-builder /app/target/release/treato-api /app/treato-api
+COPY --from=rust-builder /app/target/release/lullaby /app/lullaby
 COPY config.toml /app/config.toml
 COPY static/ /app/static/
 COPY --from=web-builder /build/static/ /app/static/
 COPY migrations/ /app/migrations/
-RUN mkdir -p /app/keys /app/data && chown -R treato:treato /app/keys /app/data
+RUN mkdir -p /app/keys /app/data && chown -R lullaby:lullaby /app/keys /app/data
 
-USER treato
+USER lullaby
 
 EXPOSE 3005
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD ["/app/treato-api", "--healthcheck"]
-CMD ["/app/treato-api"]
+    CMD ["/app/lullaby", "--healthcheck"]
+CMD ["/app/lullaby"]

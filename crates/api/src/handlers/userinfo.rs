@@ -1,5 +1,5 @@
 use axum::{extract::State, http::StatusCode, Extension, Json};
-use treato_common::{oauth::scopes, UserInfoResponse};
+use lullaby_common::{oauth::scopes, UserInfoResponse};
 use uuid::Uuid;
 
 use crate::AppState;

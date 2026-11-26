@@ -14,13 +14,13 @@ const registry: DeveloperScope[] = [
 
 function key(over: Partial<ApiKeyRow> & { id: string }): ApiKeyRow {
   return {
-    display: `tsk_dev_${over.id.slice(0, 6)}…abcd`, name: 'ci', scopes: ['events:read'], status: 'active',
+    display: `lsk_dev_${over.id.slice(0, 6)}…abcd`, name: 'ci', scopes: ['events:read'], status: 'active',
     created_by: 'u1', created_at: '2026-10-30T00:00:00Z', expires_at: '2027-01-28T00:00:00Z', last_used_at: null,
     revoked_at: null, revoked_by: null, ...over,
   }
 }
 
-const SECRET = 'tsk_dev_AAAAAAAAAAAAAAAAAAAAAA.SECRETSECRETSECRETSECRETSECRETSECRETSECRET123'
+const SECRET = 'lsk_dev_AAAAAAAAAAAAAAAAAAAAAA.SECRETSECRETSECRETSECRETSECRETSECRETSECRET123'
 
 describe('the one-time secret', () => {
   it('is shown from the create answer and is not part of any row the page keeps', () => {
@@ -33,14 +33,14 @@ describe('the one-time secret', () => {
     expect(JSON.stringify(row)).not.toContain('SECRETSECRET')
     expect(JSON.stringify(row)).not.toContain(SECRET)
     expect(row).not.toHaveProperty('key')
-    expect(row.display).toMatch(/^tsk_dev_AAAAAA…/)
+    expect(row.display).toMatch(/^lsk_dev_AAAAAA…/)
   })
 
   it('does the same for a machine credential', () => {
     const app: MachineAppRow = { client_id: 'm2m_0123456789abcdef0123456789abcdef', name: 'feed', scopes: ['events:read'], created_by: 'u1', created_at: '', disabled_at: null, credentials: [] }
     const created: CreatedCredential = {
-      secret: 'tsm_dev_BBBBBBBBBBBBBBBBBBBBBB.MACHINESECRETMACHINESECRETMACHINESECRET1234',
-      credential: { id: 'BBBBBBBBBBBBBBBBBBBBBB', display: 'tsm_dev_BBBBBB…1234', hint: '1234', status: 'active', created_by: 'u1', created_at: '', expires_at: '2027-11-01T00:00:00Z', last_used_at: null, revoked_at: null },
+      secret: 'lsm_dev_BBBBBBBBBBBBBBBBBBBBBB.MACHINESECRETMACHINESECRETMACHINESECRET1234',
+      credential: { id: 'BBBBBBBBBBBBBBBBBBBBBB', display: 'lsm_dev_BBBBBB…1234', hint: '1234', status: 'active', created_by: 'u1', created_at: '', expires_at: '2027-11-01T00:00:00Z', last_used_at: null, revoked_at: null },
     }
     const { secret, row } = secretFromCredential(created, app)
     expect(secret.value).toBe(created.secret)

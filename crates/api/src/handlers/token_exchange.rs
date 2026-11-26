@@ -8,9 +8,9 @@ use axum::{
     Json,
 };
 use chrono::{Duration, Utc};
+use lullaby_common::{TokenInfo, TokenType};
+use lullaby_core::JwtService;
 use serde::{Deserialize, Serialize};
-use treato_auth_core::JwtService;
-use treato_common::{TokenInfo, TokenType};
 
 use crate::sso_binding::SessionBinding;
 use crate::AppState;
@@ -238,7 +238,7 @@ pub async fn handle_token_exchange(
     let phone_ref = user.phone.as_deref();
 
     // Resolve RBAC claims
-    let treato_claims = super::claims::build_treato_claims_for_session(
+    let lullaby_claims = super::claims::build_lullaby_claims_for_session(
         state,
         &crate::handlers::claims::ClaimsRequest::new(
             user.id,
@@ -257,7 +257,7 @@ pub async fn handle_token_exchange(
             user.name.as_deref(),
             phone_ref,
             Some(user.phone_verified),
-            treato_claims,
+            lullaby_claims,
             Some(client_id),
         )
         .map_err(|e| {
@@ -304,7 +304,7 @@ pub async fn handle_token_exchange(
 /// session that is missing, foreign, revoked or expired.
 async fn subject_session_id(
     state: &AppState,
-    claims: Option<&treato_auth_core::Claims>,
+    claims: Option<&lullaby_core::Claims>,
     user_id: uuid::Uuid,
 ) -> Result<uuid::Uuid, (StatusCode, Json<ExchangeError>)> {
     let bound = || {
@@ -359,14 +359,14 @@ fn exchange_error(
 pub(crate) mod tests {
     //! Token exchange refuses a suspended subject, a deleted one and a machine token. Every
     //! test needs a user or a machine client, so each returns at once when
-    //! `TREATO_TEST_DATABASE_URL` is unset.
+    //! `LULLABY_TEST_DATABASE_URL` is unset.
 
     use axum::{
         body::Body,
         http::{header, Method, Request, StatusCode},
         Router,
     };
-    use treato_common::{OAuthClient, UserRole, UserStatus};
+    use lullaby_common::{OAuthClient, UserRole, UserStatus};
     use uuid::Uuid;
 
     use crate::handlers::subject_tests::machine_token;
@@ -442,10 +442,10 @@ pub(crate) mod tests {
 #[cfg(test)]
 mod impersonation_tests {
     //! An impersonation token is not exchanged for an ordinary token of its target. DB-backed:
-    //! returns at once when `TREATO_TEST_DATABASE_URL` is unset.
+    //! returns at once when `LULLABY_TEST_DATABASE_URL` is unset.
 
     use axum::http::StatusCode;
-    use treato_common::{UserRole, UserStatus};
+    use lullaby_common::{UserRole, UserStatus};
 
     use super::tests::{exchange, public_client};
     use crate::handlers::impersonate::tests::start_impersonation;

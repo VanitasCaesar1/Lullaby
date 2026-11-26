@@ -1,17 +1,17 @@
 //! DB-backed tests for the `passkeys` table and `PasskeyStore`, and for the
 //! migration 024 backfill from `users.webauthn_credentials`.
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name
-//! starts with `treato_test_`; otherwise each test is a no-op.
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name
+//! starts with `lullaby_test_`; otherwise each test is a no-op.
 
 mod support;
 
 use chrono::{DateTime, Duration, Utc};
+use lullaby_storage::{NewPasskey, Storage};
 use serde_json::{json, Value};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
 use support::test_url;
-use treato_storage::{NewPasskey, Storage};
 use uuid::Uuid;
 
 // Serialized by webauthn-rs 0.5 (`serde_json::to_string(&Passkey)`); the same
@@ -28,7 +28,7 @@ const CRED_ID_B: [u8; 17] = [
 
 async fn connect(url: &str) -> (Storage, PgPool) {
     // Connecting through Storage runs the migrations.
-    let storage = Storage::connect(url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let pool = PgPoolOptions::new()

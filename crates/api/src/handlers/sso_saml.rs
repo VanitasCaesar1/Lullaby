@@ -1,5 +1,5 @@
 //! SAML 2.0 single sign-on for organizations (Phase 4 item 7), on the `samael` crate through
-//! `treato_auth_core::saml`.
+//! `lullaby_core::saml`.
 //!
 //! - `POST /organizations/:org_id/sso/saml` (`configure_saml`): owner or admin. The IdP comes
 //!   from exactly one of `metadata_url`, `metadata_xml` or the manual fields. The URL is fetched
@@ -42,18 +42,18 @@ use uuid::Uuid;
 
 use std::sync::Arc;
 
-use treato_auth_core::saml::{
-    self, fetch_metadata, parse_idp_metadata, IdpMetadata, MetadataOptions, SamlError, SamlSp,
-    VerifiedSamlIdentity, MAX_METADATA_BYTES,
-};
-use treato_auth_core::saml_keys::{SpKeyError, SpKeys};
-use treato_common::audit::{key as audit_key, AuditEvent, AuditTarget};
-use treato_common::{
+use lullaby_common::audit::{key as audit_key, AuditEvent, AuditTarget};
+use lullaby_common::{
     NameIdFormat, Organization, SamlAttributeMapping, SamlConfig, SsoConfig, SsoIdentity,
     SsoLoginState, SsoProviderType,
 };
+use lullaby_core::saml::{
+    self, fetch_metadata, parse_idp_metadata, IdpMetadata, MetadataOptions, SamlError, SamlSp,
+    VerifiedSamlIdentity, MAX_METADATA_BYTES,
+};
+use lullaby_core::saml_keys::{SpKeyError, SpKeys};
 
-use treato_storage::{Initiated, SsoDraft};
+use lullaby_storage::{Initiated, SsoDraft};
 
 use super::sso_draft::{
     actor_for, precondition, save_draft, with_etag, Actor, IfMatch, MemberActor,
@@ -525,7 +525,7 @@ async fn configured_body(
 /// (an active key exists), `none` (there is none yet and `prepare` can make one) or
 /// `unavailable` (this server has no master key, so it cannot hold one).
 pub(super) async fn sp_key_json(state: &AppState, org_id: Uuid) -> serde_json::Value {
-    let public = |key: &treato_auth_core::saml_keys::SpKey| {
+    let public = |key: &lullaby_core::saml_keys::SpKey| {
         serde_json::json!({
             "certificate_sha256": key.cert_sha256,
             "certificate_expires_at": key.not_after,
@@ -1256,7 +1256,7 @@ enum Mode {
 }
 
 /// `POST /sso/saml/:org_slug/acs`. A sign-in that this service started must come back through
-/// the browser that started it (the `treato_sso_bind` cookie); whatever the answer is, the
+/// the browser that started it (the `lullaby_sso_bind` cookie); whatever the answer is, the
 /// cookie is cleared with it.
 pub async fn saml_acs(
     State(state): State<AppState>,
@@ -1315,7 +1315,7 @@ where
 /// identifiers the assertion asked for.
 fn refused_json(
     refused: Option<&str>,
-    algorithms: &treato_auth_core::saml_encryption::RefusedAlgorithms,
+    algorithms: &lullaby_core::saml_encryption::RefusedAlgorithms,
 ) -> serde_json::Value {
     let mut map = serde_json::Map::new();
     if let Some(name) = refused {
@@ -1429,8 +1429,7 @@ async fn acs(
 
     let sp = sp_for(state, &org, config).await?;
     let response_b64 = form.saml_response;
-    let encrypted_hint =
-        treato_auth_core::saml_encryption::mentions_encrypted_assertion(&response_b64);
+    let encrypted_hint = lullaby_core::saml_encryption::mentions_encrypted_assertion(&response_b64);
     let for_refusal = encrypted_hint.then(|| response_b64.clone());
     let verified = verify_blocking(org.id, move || {
         sp.parse_response(&response_b64, request_id.as_deref())
@@ -1446,7 +1445,7 @@ async fn acs(
             // identifiers, no key material), in the audit row and in the admin's test result.
             let algorithms = detail
                 .and(for_refusal.as_deref())
-                .and_then(treato_auth_core::saml_encryption::refused_algorithms)
+                .and_then(lullaby_core::saml_encryption::refused_algorithms)
                 .map(|a| refused_json(detail, &a));
             return match &test {
                 // The admin's test result names what is refused (a cipher, never input).

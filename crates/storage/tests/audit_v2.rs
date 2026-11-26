@@ -2,8 +2,8 @@
 //! chain, `verify_chain`, legacy `record_audit` rows, `list_events` pagination and filters,
 //! and the SQL backfill mapping against `AuditAction::key`.
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a database whose name starts with
-//! `treato_test_`; otherwise every test is a no-op.
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a database whose name starts with
+//! `lullaby_test_`; otherwise every test is a no-op.
 //!
 //! The chain is one global sequence, so these tests run one at a time (`SERIAL`) and never
 //! delete rows: a deleted row would break the chain for every later verification. Tests that
@@ -16,22 +16,22 @@ use std::sync::Arc;
 use support::test_url;
 
 use chrono::{DateTime, Duration, Utc};
-use serde_json::json;
-use sqlx::PgPool;
-use treato_common::audit::{key, AuditActor, AuditEvent, AuditResult, AuditTarget};
-use treato_common::{AuditAction, AuditLog, Error};
-use treato_storage::audit::{
+use lullaby_common::audit::{key, AuditActor, AuditEvent, AuditResult, AuditTarget};
+use lullaby_common::{AuditAction, AuditLog, Error};
+use lullaby_storage::audit::{
     action_to_str, decode_feed_cursor, encode_feed_cursor, AuditEventFilter, ChainReport,
     EventsAfterFilter, MAX_EXPORT,
 };
-use treato_storage::Storage;
+use lullaby_storage::Storage;
+use serde_json::json;
+use sqlx::PgPool;
 use uuid::Uuid;
 
 static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 async fn connect(url: &str) -> (Storage, PgPool) {
     // Connecting through Storage runs the migrations.
-    let storage = Storage::connect(url, &treato_common::config::DatabaseConfig::default())
+    let storage = Storage::connect(url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     // The raw SQL of these tests tampers with recent audit rows; the trigger of migration 106 lets a
@@ -72,7 +72,7 @@ async fn hashes(pool: &PgPool, id: Uuid) -> Hashes {
 fn event(k: &str, actor: &str) -> AuditEvent {
     AuditEvent::new(k)
         .actor(AuditActor::new(
-            treato_common::audit::AuditActorType::User,
+            lullaby_common::audit::AuditActorType::User,
             actor,
         ))
         .target(AuditTarget::new("user", Uuid::new_v4()))
@@ -872,7 +872,7 @@ fn micros(t: DateTime<Utc>) -> DateTime<Utc> {
     DateTime::from_timestamp_micros(t.timestamp_micros()).unwrap()
 }
 
-async fn write(audit: &treato_storage::AuditStore, k: &str, n: usize) -> Vec<Uuid> {
+async fn write(audit: &lullaby_storage::AuditStore, k: &str, n: usize) -> Vec<Uuid> {
     let mut ids = Vec::new();
     for _ in 0..n {
         let e = AuditEvent::new(k).actor(AuditActor::system("feed-test"));

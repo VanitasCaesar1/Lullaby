@@ -8,9 +8,9 @@
 //! members closing the same request cannot both win).
 
 use chrono::{DateTime, Utc};
+use lullaby_common::consent::{RightsKind, RightsRequest, RightsStatus, RIGHTS_REQUEST_SLA_DAYS};
+use lullaby_common::{Error, Result};
 use sqlx::PgPool;
-use treato_common::consent::{RightsKind, RightsRequest, RightsStatus, RIGHTS_REQUEST_SLA_DAYS};
-use treato_common::{Error, Result};
 use uuid::Uuid;
 
 const COLUMNS: &str = "id, user_id, kind, status, received_at, due_at, fulfilled_at, details, \

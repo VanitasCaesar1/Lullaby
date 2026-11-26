@@ -4,7 +4,7 @@
 //! per hook), the sticky suspension, auto-suspension after fifty failed deliveries, replay with
 //! the hook's current `include_pii`, and the organization id in every method's `WHERE`.
 //!
-//! Runs only when `TREATO_TEST_DATABASE_URL` points at a `treato_test_*` database; otherwise every
+//! Runs only when `LULLABY_TEST_DATABASE_URL` points at a `lullaby_test_*` database; otherwise every
 //! test is a no-op. Organizations and hooks are this test's own (unique slugs, `DESCRIPTION`);
 //! assertions look at deliveries by `audit_id` or by webhook, never at global counts.
 
@@ -12,17 +12,17 @@ mod support;
 
 use support::test_url;
 
-use serde_json::{json, Value};
-use sqlx::PgPool;
-use treato_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
-use treato_common::webhook::HookEvent;
-use treato_common::Organization;
-use treato_storage::webhooks::{
+use lullaby_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_common::webhook::HookEvent;
+use lullaby_common::Organization;
+use lullaby_storage::webhooks::{
     AttemptOutcome, ClaimedDelivery, CreateOrgHook, DeliveryState, NewOrgWebhook, NewWebhook,
     ReplayOrgDelivery, UpdateOrgHook, WebhookStore, WebhookUpdate, AUTO_SUSPEND_AFTER,
     MAX_ORG_HOOKS, ORG_DELIVERIES_PER_PASS,
 };
-use treato_storage::Storage;
+use lullaby_storage::Storage;
+use serde_json::{json, Value};
+use sqlx::PgPool;
 use uuid::Uuid;
 
 const DESCRIPTION: &str = "org-webhooks-test";
@@ -39,7 +39,7 @@ struct Env {
 
 impl Env {
     async fn new(url: &str) -> Self {
-        let storage = Storage::connect(url, &treato_common::config::DatabaseConfig::default())
+        let storage = Storage::connect(url, &lullaby_common::config::DatabaseConfig::default())
             .await
             .unwrap();
         let pool = sqlx::postgres::PgPoolOptions::new()
@@ -271,7 +271,7 @@ async fn keys_outside_the_allow_list_are_never_delivered_to_an_organization() {
         )
         .await;
     assert_eq!(env.queued(hook, heard).await.len(), 1);
-    for k in treato_common::webhook::ORGANIZATION_PERSON_SCOPED_KEYS
+    for k in lullaby_common::webhook::ORGANIZATION_PERSON_SCOPED_KEYS
         .iter()
         .copied()
         .chain([

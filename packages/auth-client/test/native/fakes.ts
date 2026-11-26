@@ -116,7 +116,7 @@ export function fakePasskeys(
 export const osError = (name: string, message = name) => Object.assign(new Error(message), { name });
 
 /**
- * Treato ID's `/oauth/token` for treato-health, written from the server's own rules (treato-auth
+ * Lullaby's `/oauth/token` for example-health, written from the server's own rules (lullaby
  * `handlers/token.rs` `handle_health_token`, `rotate_health_refresh`, `exchange_health_code`; storage
  * `health.rs` `rotate_refresh`, `refresh_recovery_matches`):
  * - an `Idempotency-Key` of 22 to 200 printable ASCII characters is required, else 400 `invalid_request`;
@@ -164,13 +164,13 @@ export function fakeHealthServer(options: { now?: () => number; absoluteExpiresA
     const grant = call.form.get('grant_type');
     const key = call.headers.get('idempotency-key');
     seen.push({ grant, key, token: call.form.get('refresh_token') });
-    if (grant === 'refresh_token' && call.form.get('client_id') !== 'treato-health') return refuse(400, 'invalid_request', 'not the health client');
+    if (grant === 'refresh_token' && call.form.get('client_id') !== 'example-health') return refuse(400, 'invalid_request', 'not the health client');
     if (grant !== 'refresh_token' && grant !== 'authorization_code') return refuse(400, 'unsupported_grant_type');
     if (!validKey(key)) return refuse(400, 'invalid_request', 'Idempotency-Key is required');
     if (call.form.get('client_secret')) return refuse(401, 'invalid_client');
     if (grant === 'authorization_code') {
       const code = codes.get(call.form.get('code') ?? '');
-      if (!code || !call.form.get('code_verifier') || !call.form.get('redirect_uri') || call.form.get('client_id') !== 'treato-health') {
+      if (!code || !call.form.get('code_verifier') || !call.form.get('redirect_uri') || call.form.get('client_id') !== 'example-health') {
         return refuse(401, 'invalid_grant');
       }
       if (code.spent) return code.spent.attempt === key ? json(200, code.spent.response) : refuse(401, 'invalid_grant');
@@ -216,11 +216,11 @@ export const loseAnswer = (real: Handler, times = 1): Handler => async (call, n)
 };
 
 /**
- * Treato ID's `POST /token` refresh grant, written from the server's own rules (treato-auth `handlers/token.rs`
+ * Lullaby's `POST /token` refresh grant, written from the server's own rules (lullaby `handlers/token.rs`
  * `handle_refresh_token`, `is_first_party_client_id`, `TokenResponse`):
  * - the form must carry `client_id` (400 `invalid_request` "client_id is required" otherwise);
  * - an unknown token is 400 `invalid_grant`;
- * - a first-party client (`treato-mobile`) is decided from the request's `client_id`: the refresh token does not rotate
+ * - a first-party client (`example-mobile`) is decided from the request's `client_id`: the refresh token does not rotate
  *   and the answer has **no `refresh_token` key** at all (`skip_serializing_if`); any other client rotates and gets one;
  * - the answer carries `session_id`, `refresh_absolute_expires_at` and `refresh_inactivity_expires_in`.
  */
@@ -245,7 +245,7 @@ export function fakeMobileTokenServer(options: { rotateFirstParty?: boolean } = 
       refresh_absolute_expires_at: '2027-01-01T00:00:00Z',
       session_id: sessionId,
     };
-    const firstParty = clientId === 'treato-mobile';
+    const firstParty = clientId === 'example-mobile';
     if (!firstParty || options.rotateFirstParty) {
       const next = `mobile-r${serial}`;
       sessions.delete(token ?? '');

@@ -1,7 +1,7 @@
 /**
  * "Confirm it is you" for a destructive console action: the fields a `ConfirmDialog` shows when it is given a
  * `stepUp` purpose, and the hook that turns them into a proof. The dialog calls `collect()` when the person confirms;
- * the proof goes to the action as `X-Treato-Step-Up` (`stepUpHeaders` in `lib/api/console.ts`).
+ * the proof goes to the action as `X-Lullaby-Step-Up` (`stepUpHeaders` in `lib/api/console.ts`).
  *
  * Methods, in the order offered: the authenticator app (a code), a passkey (the browser prompt), for a dialog that
  * allows it a backup code, and a code sent to the verified phone or email. A password is not one of them: a stolen session usually comes with it. `factor_enrol` (a new
@@ -21,7 +21,7 @@ type Method = 'totp' | 'passkey' | 'backup' | 'code'
 
 const LABELS: Record<Method, string> = { totp: 'Authenticator', passkey: 'Passkey', backup: 'Backup code', code: 'SMS or email' }
 
-/** What the person gave: a proof to send as `X-Treato-Step-Up`, or (the backup-code way) the code itself to send in the body. */
+/** What the person gave: a proof to send as `X-Lullaby-Step-Up`, or (the backup-code way) the code itself to send in the body. */
 export interface StepUpAnswer {
   proof?: string
   code?: string

@@ -1,7 +1,7 @@
 use axum::{extract::State, http::StatusCode, Json};
+use lullaby_core::JwtService;
+use lullaby_storage::{RefreshRotation, RefreshRotationOutcome};
 use serde::{Deserialize, Serialize};
-use treato_auth_core::JwtService;
-use treato_storage::{RefreshRotation, RefreshRotationOutcome};
 
 use crate::AppState;
 
@@ -142,7 +142,7 @@ pub async fn refresh(
 
     // A suspended account gets no new access token. Same refusal as the auth middleware
     // (`403 account_suspended`); the suspension itself revokes the sessions.
-    if user.status == treato_common::UserStatus::Suspended {
+    if user.status == lullaby_common::UserStatus::Suspended {
         return Err((
             StatusCode::FORBIDDEN,
             Json(ErrorResponse {
@@ -155,7 +155,7 @@ pub async fn refresh(
     let phone_ref = user.phone.as_deref();
 
     // Resolve RBAC claims — preserve org context from session (Gap 7)
-    let treato_claims = super::claims::build_treato_claims_for_session(
+    let lullaby_claims = super::claims::build_lullaby_claims_for_session(
         &state,
         &crate::handlers::claims::ClaimsRequest::new(
             user.id,
@@ -179,7 +179,7 @@ pub async fn refresh(
             } else {
                 None
             },
-            treato_claims,
+            lullaby_claims,
             session.client_id.as_deref(),
             session.id,
             session.assurance.acr.as_deref(),

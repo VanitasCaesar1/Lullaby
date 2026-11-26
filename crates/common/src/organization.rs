@@ -434,7 +434,7 @@ pub struct SsoLoginState {
     /// ID of the SAML AuthnRequest sent for this state; the response must answer it.
     #[serde(default)]
     pub request_id: Option<String>,
-    /// SHA-256 (hex) of the `treato_sso_bind` cookie set when the sign-in started; the callback
+    /// SHA-256 (hex) of the `lullaby_sso_bind` cookie set when the sign-in started; the callback
     /// requires the browser to present the cookie. `None` for rows older than migration 040.
     #[serde(default)]
     pub browser_token_hash: Option<String>,

@@ -13,7 +13,7 @@
 //! sending a reset.
 //!
 //! Metadata: `public_metadata` (at most 1 KiB of JSON) may be put in tokens under
-//! `treato.public_metadata`; `private_metadata` (4 KiB) is returned only by
+//! `lullaby.public_metadata`; `private_metadata` (4 KiB) is returned only by
 //! `GET /admin/users/:id/metadata` and is never selected by any token, userinfo or account
 //! query.
 
@@ -25,12 +25,12 @@ use axum::{
     Extension, Json,
 };
 use chrono::{DateTime, Utc};
+use lullaby_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_common::{ConsoleRole, EmailVerificationToken, PasswordResetToken, User, UserStatus};
+use lullaby_core::PasswordService;
+use lullaby_storage::{Contact, ExportCursor, ExportRow, UserAdminStore, UserFilter};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use treato_auth_core::PasswordService;
-use treato_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
-use treato_common::{ConsoleRole, EmailVerificationToken, PasswordResetToken, User, UserStatus};
-use treato_storage::{Contact, ExportCursor, ExportRow, UserAdminStore, UserFilter};
 use uuid::Uuid;
 
 use super::admin::{user_to_view, AdminUserView, ListUsersQuery};
@@ -284,7 +284,7 @@ pub(crate) fn clean_email(raw: &str) -> Result<String, ApiError> {
                 && !domain.starts_with('.')
                 && !domain.ends_with('.')
         })
-        && !email.ends_with("@treato.local");
+        && !email.ends_with("@lullaby.local");
     if valid {
         Ok(email)
     } else {
@@ -314,11 +314,11 @@ async fn contact_taken(
 ) -> Result<bool, ApiError> {
     let (ctype, owner) = match contact {
         Contact::Email => (
-            treato_common::CredentialType::Email,
+            lullaby_common::CredentialType::Email,
             state.storage.users().get_by_email(value).await?,
         ),
         Contact::Phone => (
-            treato_common::CredentialType::Phone,
+            lullaby_common::CredentialType::Phone,
             state.storage.users().get_by_phone(value).await?,
         ),
     };
@@ -530,7 +530,7 @@ pub async fn create_user(
         .create(&user)
         .await
         .map_err(|e| match e {
-            treato_common::Error::UserAlreadyExists => taken(),
+            lullaby_common::Error::UserAlreadyExists => taken(),
             other => other.into(),
         })?;
 
@@ -620,9 +620,9 @@ async fn build_account(
     Ok(())
 }
 
-fn contact_error(e: treato_common::Error) -> ApiError {
+fn contact_error(e: lullaby_common::Error) -> ApiError {
     match e {
-        treato_common::Error::UserAlreadyExists => taken(),
+        lullaby_common::Error::UserAlreadyExists => taken(),
         other => other.into(),
     }
 }
@@ -1113,7 +1113,7 @@ pub struct MetadataView {
     pub max_private_bytes: usize,
 }
 
-fn metadata_view(m: treato_storage::UserMetadata) -> MetadataView {
+fn metadata_view(m: lullaby_storage::UserMetadata) -> MetadataView {
     MetadataView {
         public_metadata: m.public_metadata,
         private_metadata: m.private_metadata,
@@ -1386,7 +1386,7 @@ pub async fn list_identities(
         .filter(|c| {
             matches!(
                 c.credential_type,
-                treato_common::CredentialType::Email | treato_common::CredentialType::Phone
+                lullaby_common::CredentialType::Email | lullaby_common::CredentialType::Phone
             )
         })
         .map(|c| IdentityView {
@@ -1566,7 +1566,7 @@ fn csv_field(raw: &str, out: &mut String) {
 }
 
 fn csv_row(row: &ExportRow, out: &mut String) {
-    let email = if row.email.ends_with("@treato.local") {
+    let email = if row.email.ends_with("@lullaby.local") {
         ""
     } else {
         row.email.as_str()
@@ -1681,7 +1681,7 @@ pub async fn export_users(
         }
     });
 
-    let filename = format!("treato-users-{}.csv", Utc::now().format("%Y%m%d"));
+    let filename = format!("lullaby-users-{}.csv", Utc::now().format("%Y%m%d"));
     Response::builder()
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, "text/csv; charset=utf-8")
@@ -1697,7 +1697,7 @@ pub async fn export_users(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use treato_common::UserRole;
+    use lullaby_common::UserRole;
 
     #[test]
     fn csv_fields_are_quoted_and_formula_guarded() {
@@ -1739,7 +1739,7 @@ mod tests {
         );
         assert!(clean_email("no-at-sign").is_err());
         assert!(clean_email("a b@example.com").is_err());
-        assert!(clean_email("phone_9198@treato.local").is_err());
+        assert!(clean_email("phone_9198@lullaby.local").is_err());
         assert_eq!(clean_phone("+91 98765-43210").unwrap(), "+919876543210");
         assert!(clean_phone("9876543210").is_err());
         assert!(clean_name(&"n".repeat(MAX_NAME_CHARS + 1)).is_err());

@@ -17,10 +17,10 @@ use axum::{
     http::{HeaderMap, StatusCode},
     Extension, Json,
 };
+use lullaby_common::audit::{key as audit_key, AuditEvent, AuditTarget};
+use lullaby_core::Claims;
+use lullaby_storage::organizations::ApproveDomain;
 use serde_json::{json, Value};
-use treato_auth_core::Claims;
-use treato_common::audit::{key as audit_key, AuditEvent, AuditTarget};
-use treato_storage::organizations::ApproveDomain;
 use uuid::Uuid;
 
 use super::sso_approval::{require_owner, session_of};
@@ -37,7 +37,7 @@ fn domain_not_found() -> ApiError {
     )
 }
 
-/// `POST /organizations/:org_id/domains/:domain_id/approve` (`X-Treato-Step-Up`
+/// `POST /organizations/:org_id/domains/:domain_id/approve` (`X-Lullaby-Step-Up`
 /// `sso_domain_approve`): an owner or platform admin approves a verified domain. `200
 /// {approved: true}`; approving an approved domain is `200` and spends nothing.
 ///
@@ -115,7 +115,7 @@ pub async fn approve_domain(
 }
 
 /// `DELETE /organizations/:org_id/domains/:domain_id`: an admin removes a domain that never
-/// governed; an owner (or platform admin) with `X-Treato-Step-Up` `sso_domain_approve` removes an
+/// governed; an owner (or platform admin) with `X-Lullaby-Step-Up` `sso_domain_approve` removes an
 /// approved one, and with it the links the domain earned. `204`.
 pub async fn remove_domain(
     State(state): State<AppState>,

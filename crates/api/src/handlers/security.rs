@@ -6,8 +6,8 @@ use axum::{
     Extension, Json,
 };
 use chrono::{DateTime, Utc};
+use lullaby_core::Claims;
 use serde::Serialize;
-use treato_auth_core::Claims;
 use uuid::Uuid;
 
 use crate::error::ApiError;
@@ -56,7 +56,7 @@ pub async fn get_login_history(
         .into_iter()
         .map(|a| {
             let device_name = {
-                let info = treato_storage::parse_user_agent(&a.user_agent);
+                let info = lullaby_storage::parse_user_agent(&a.user_agent);
                 let name = info.device_name;
                 if name.is_empty() || name == "Unknown device" {
                     None
@@ -290,7 +290,7 @@ pub async fn revoke_session(
     state.storage.sessions().delete(session_uuid).await?;
 
     // Audit: record session revocation
-    let audit = treato_common::AuditLog::new(user_id, treato_common::AuditAction::SessionRevoked)
+    let audit = lullaby_common::AuditLog::new(user_id, lullaby_common::AuditAction::SessionRevoked)
         .with_details(&format!("session_id: {}", session_id));
     let _ = state.storage.audit().record_audit(&audit).await;
 
@@ -349,7 +349,7 @@ pub async fn revoke_all_sessions(
     };
 
     // Audit: record all sessions revoked
-    let audit = treato_common::AuditLog::new(user_id, treato_common::AuditAction::LogoutAll)
+    let audit = lullaby_common::AuditLog::new(user_id, lullaby_common::AuditAction::LogoutAll)
         .with_details(&format!("revoked_count: {}", revoked_count));
     let _ = state.storage.audit().record_audit(&audit).await;
 
@@ -475,7 +475,7 @@ pub async fn revoke_app(
     let _ = state.storage.consent().revoke(user_id, &client_id).await;
 
     // Audit: record app revocation
-    let audit = treato_common::AuditLog::new(user_id, treato_common::AuditAction::AppRevoked)
+    let audit = lullaby_common::AuditLog::new(user_id, lullaby_common::AuditAction::AppRevoked)
         .with_details(&format!("client_id: {}", client_id));
     let _ = state.storage.audit().record_audit(&audit).await;
 
@@ -600,11 +600,11 @@ pub async fn get_security_activity(
 #[cfg(test)]
 mod tests {
     //! The caller's own session comes from the `sid` in their access token. Each test needs
-    //! sessions in the store, so it returns at once when `TREATO_TEST_DATABASE_URL` is unset.
+    //! sessions in the store, so it returns at once when `LULLABY_TEST_DATABASE_URL` is unset.
 
     use axum::body::Body;
     use axum::http::{header, Method, Request, StatusCode};
-    use treato_common::{Session, UserRole, UserStatus};
+    use lullaby_common::{Session, UserRole, UserStatus};
     use uuid::Uuid;
 
     use crate::middleware::suspension_tests::{make_user, session_token};

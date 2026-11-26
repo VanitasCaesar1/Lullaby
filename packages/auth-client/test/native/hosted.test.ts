@@ -16,7 +16,7 @@ import {
 import { fakeHealthServer, fakeSecureStore, fakeServer, json, loseAnswer } from './fakes';
 
 const BASE = 'https://auth.test';
-const REDIRECT = 'treatohealth://auth/callback';
+const REDIRECT = 'examplehealth://auth/callback';
 const sha256b64url = (s: string) => createHash('sha256').update(s).digest('base64url');
 
 function setup(
@@ -33,7 +33,7 @@ function setup(
   const flow = createHostedFlow({
     auth,
     baseUrl: BASE,
-    clientId: 'treato-health',
+    clientId: 'example-health',
     redirectUri: REDIRECT,
     store: kv,
     crypto: webCrypto(),
@@ -51,7 +51,7 @@ describe('begin', () => {
     const u = new URL(url);
     expect(u.origin + u.pathname).toBe(`${BASE}/oauth/authorize`);
     expect(u.searchParams.get('response_type')).toBe('code');
-    expect(u.searchParams.get('client_id')).toBe('treato-health');
+    expect(u.searchParams.get('client_id')).toBe('example-health');
     expect(u.searchParams.get('redirect_uri')).toBe(REDIRECT);
     expect(u.searchParams.get('code_challenge_method')).toBe('S256');
     expect(u.searchParams.get('state')).toBe(state);
@@ -104,7 +104,7 @@ describe('complete (the deep link coming back)', () => {
     }
   });
 
-  test('an issuer that is not this Treato ID is refused when the link names one', async () => {
+  test('an issuer that is not this Lullaby is refused when the link names one', async () => {
     const { flow } = setup();
     const { state } = await flow.begin();
     await expect(flow.complete(`${REDIRECT}?code=abc&state=${state}&iss=${encodeURIComponent('https://evil.example')}`)).rejects.toMatchObject({ code: 'issuer_mismatch' });
@@ -148,20 +148,20 @@ describe('complete (the deep link coming back)', () => {
   test('a link for another redirect is refused and leaves the transaction alone', async () => {
     const { flow } = setup();
     const { state } = await flow.begin();
-    await expect(flow.complete(`treatohealth://other?code=abc&state=${state}`)).rejects.toMatchObject({ code: 'wrong_redirect' });
+    await expect(flow.complete(`examplehealth://other?code=abc&state=${state}`)).rejects.toMatchObject({ code: 'wrong_redirect' });
     expect(await flow.peek()).not.toBeNull();
   });
 
   test('a transaction survives a restart when kept in secure storage, and a fresh process still checks the state', async () => {
     const secureStore = fakeSecureStore();
-    const kv = () => createSecureKeyValue({ secureStore, key: 'treato_oauth_txn' });
+    const kv = () => createSecureKeyValue({ secureStore, key: 'lullaby_oauth_txn' });
     const first = setup({ kv: kv() });
     const { state } = await first.flow.begin();
-    expect(secureStore.data.get('treato_oauth_txn')).toBeTruthy();
+    expect(secureStore.data.get('lullaby_oauth_txn')).toBeTruthy();
 
     const second = setup({ kv: kv() });
     await expect(second.flow.complete(`${REDIRECT}?code=abc&state=nope-${state}`)).rejects.toMatchObject({ code: 'state_mismatch' });
-    expect(secureStore.data.has('treato_oauth_txn')).toBe(false);
+    expect(secureStore.data.has('lullaby_oauth_txn')).toBe(false);
 
     const third = setup({ kv: kv() });
     const again = await third.flow.begin();
@@ -184,7 +184,7 @@ describe('exchange and sign-in', () => {
       grant_type: 'authorization_code',
       code: 'abc',
       code_verifier: held?.verifier,
-      client_id: 'treato-health',
+      client_id: 'example-health',
       redirect_uri: REDIRECT,
     });
   });
@@ -232,7 +232,7 @@ describe('isRedirectTo', () => {
   test('matches the scheme, host and path of the redirect, whatever the query', () => {
     expect(isRedirectTo(`${REDIRECT}?code=1&state=2`, REDIRECT)).toBe(true);
     expect(isRedirectTo(REDIRECT, REDIRECT)).toBe(true);
-    expect(isRedirectTo('treatohealth://auth/other?code=1', REDIRECT)).toBe(false);
+    expect(isRedirectTo('examplehealth://auth/other?code=1', REDIRECT)).toBe(false);
     expect(isRedirectTo('https://evil.example/auth/callback', REDIRECT)).toBe(false);
     expect(isRedirectTo('not a url', REDIRECT)).toBe(false);
   });
@@ -293,7 +293,7 @@ describe('a doubled deep link (Android can deliver the same intent twice)', () =
   });
 });
 
-describe("treato-health's code exchange carries an Idempotency-Key (the attempt id kept in the transaction)", () => {
+describe("example-health's code exchange carries an Idempotency-Key (the attempt id kept in the transaction)", () => {
   test('exchange sends a valid key from the transaction, form fields as before', async () => {
     const health = fakeHealthServer();
     health.issueCode('abc');
@@ -343,12 +343,12 @@ describe("treato-health's code exchange carries an Idempotency-Key (the attempt 
 });
 
 describe('the exchange goes through the adapter\'s transport', () => {
-  test('X-Treato-Client and the app\'s device headers are sent', async () => {
+  test('X-Lullaby-Client and the app\'s device headers are sent', async () => {
     const { flow, server } = setup({ auth: { headers: async () => ({ 'X-Device-ID': 'dev-1' }) } });
     const { state } = await flow.begin();
     await flow.exchange(await flow.complete(`${REDIRECT}?code=abc&state=${state}`));
     const call = server.to('POST /oauth/token')[0];
-    expect(call?.headers.get('x-treato-client')).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(call?.headers.get('x-lullaby-client')).toMatch(/^\d+\.\d+\.\d+$/);
     expect(call?.headers.get('x-device-id')).toBe('dev-1');
   });
 
@@ -370,7 +370,7 @@ describe('the exchange goes through the adapter\'s transport', () => {
 describe('the keychain key-value gets the storage options on every call', () => {
   test('get, set and delete', async () => {
     const secure = fakeSecureStore();
-    const options = { keychainService: 'treato.auth', keychainAccessible: 'after-first-unlock' };
+    const options = { keychainService: 'lullaby.auth', keychainAccessible: 'after-first-unlock' };
     const kv = createSecureKeyValue({ secureStore: secure, options });
     await kv.set('v');
     await kv.get();

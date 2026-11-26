@@ -4,12 +4,12 @@
 //! A bearer token alone must not weaken the factor: the call needs a current TOTP code or an
 //! unused backup code, and never switches `totp_enabled` off. A code accepted once is refused
 //! after (RFC 6238 section 5.2). DB-backed: every test returns at once when
-//! `TREATO_TEST_DATABASE_URL` is unset.
+//! `LULLABY_TEST_DATABASE_URL` is unset.
 
 use axum::{http::Method, http::StatusCode, Router};
+use lullaby_common::{User, UserRole};
+use lullaby_core::{hash_backup_code, TotpService};
 use serde_json::json;
-use treato_auth_core::{hash_backup_code, TotpService};
-use treato_common::{User, UserRole};
 
 use crate::handlers::sign_in_experience::tests::{authed, user_with_token};
 use crate::test_support::{app_for, test_database_url, test_state};
@@ -83,7 +83,7 @@ async fn cleanup(env: &Env) {
 }
 
 fn current_code(env: &Env) -> String {
-    TotpService::generate_current(&env.secret, &env.user.email, "Treato ID").expect("code")
+    TotpService::generate_current(&env.secret, &env.user.email, "Lullaby").expect("code")
 }
 
 fn assert_untouched(after: &User, env: &Env) {
@@ -203,7 +203,7 @@ async fn a_new_secret_can_be_enabled_in_the_step_the_old_one_last_used() {
 
     // Likely the same time step as the code just used; the new secret starts fresh.
     let code =
-        TotpService::generate_current(&new_secret, &env.user.email, "Treato ID").expect("code");
+        TotpService::generate_current(&new_secret, &env.user.email, "Lullaby").expect("code");
     let res = authed(
         &env.app,
         Method::POST,

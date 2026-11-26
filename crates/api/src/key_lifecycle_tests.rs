@@ -4,21 +4,21 @@
 //! reloads the instance's own ring. The storage rules (locks, typed errors) are in
 //! `crates/storage/tests/signing_keys.rs`.
 //!
-//! DB-backed: each test returns at once without `TREATO_TEST_DATABASE_URL`. The table is global,
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`. The table is global,
 //! so tests hold the lock shared with `signing_keys_tests` and empty it first.
 
+use lullaby_common::audit::StoredAuditEvent;
+use lullaby_common::SecretBox;
+use lullaby_core::key_lifecycle::{retire_window, run_once};
+use lullaby_core::key_ring::KeyRing;
+use lullaby_core::keys::{boot_signing_keys, BootParams};
+use lullaby_core::RsaKeyPair;
+use lullaby_storage::audit::AuditEventFilter;
+use lullaby_storage::signing_keys::{KeyStatus, NewKey};
+use lullaby_storage::Storage;
 use sqlx::PgPool;
 use std::sync::Arc;
 use std::time::Duration;
-use treato_auth_core::key_lifecycle::{retire_window, run_once};
-use treato_auth_core::key_ring::KeyRing;
-use treato_auth_core::keys::{boot_signing_keys, BootParams};
-use treato_auth_core::RsaKeyPair;
-use treato_common::audit::StoredAuditEvent;
-use treato_common::SecretBox;
-use treato_storage::audit::AuditEventFilter;
-use treato_storage::signing_keys::{KeyStatus, NewKey};
-use treato_storage::Storage;
 
 use crate::signing_keys_tests::{SEED_KID, SEED_PEM, TABLE};
 use crate::test_support::{test_database_url, TEST_SECRET_KEYS};
@@ -44,7 +44,7 @@ struct Db {
 impl Db {
     async fn open() -> Option<Self> {
         let url = test_database_url()?;
-        let storage = Storage::connect(&url, &treato_common::config::DatabaseConfig::default())
+        let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
             .await
             .expect("connect")
             .with_secret_box(Arc::new(SecretBox::parse(TEST_SECRET_KEYS).unwrap()));

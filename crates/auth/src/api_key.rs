@@ -2,8 +2,8 @@
 //!
 //! Two formats, one generator:
 //!
-//! * API key: `tsk_<live|dev>_<id>.<secret>`
-//! * machine-app credential: `tsm_<live|dev>_<id>.<secret>`
+//! * API key: `lsk_<live|dev>_<id>.<secret>`
+//! * machine-app credential: `lsm_<live|dev>_<id>.<secret>`
 //!
 //! `id` is 16 random bytes and `secret` 32 random bytes, both base64url without padding, both
 //! from the operating system's CSPRNG. The id is the lookup key and is not secret. Only the
@@ -22,9 +22,9 @@ use std::sync::OnceLock;
 use subtle::ConstantTimeEq;
 
 /// Prefix of an API key; it makes the key findable by secret scanners.
-pub const API_KEY_PREFIX: &str = "tsk_";
+pub const API_KEY_PREFIX: &str = "lsk_";
 /// Prefix of a machine-app secret.
-pub const MACHINE_SECRET_PREFIX: &str = "tsm_";
+pub const MACHINE_SECRET_PREFIX: &str = "lsm_";
 /// The two deployment markers.
 pub const MARKERS: [&str; 2] = ["live", "dev"];
 
@@ -190,12 +190,12 @@ mod tests {
     #[test]
     fn api_key_has_the_documented_shape() {
         let key = generate(SecretKind::ApiKey, "dev");
-        assert!(key.value.starts_with("tsk_dev_"), "{}", key.value);
+        assert!(key.value.starts_with("lsk_dev_"), "{}", key.value);
         assert_eq!(key.id.len(), 22);
         assert_eq!(secret_part(&key.value).len(), 43);
         assert!(key.value.contains(&format!("_{}.", key.id)));
         let machine = generate(SecretKind::MachineSecret, "live");
-        assert!(machine.value.starts_with("tsm_live_"), "{}", machine.value);
+        assert!(machine.value.starts_with("lsm_live_"), "{}", machine.value);
     }
 
     #[test]
@@ -259,7 +259,7 @@ mod tests {
         );
         // A wrong marker is reported even when the rest is garbage: no later check ran.
         assert_eq!(
-            parse(SecretKind::ApiKey, "live", "tsk_dev_x").unwrap_err(),
+            parse(SecretKind::ApiKey, "live", "lsk_dev_x").unwrap_err(),
             ParseError::WrongMarker
         );
     }
@@ -284,19 +284,19 @@ mod tests {
         let secret = secret_part(&key.value).to_string();
         for bad in [
             String::new(),
-            "tsk_".to_string(),
-            "tsk_dev".to_string(),
-            "tsk_dev_".to_string(),
-            format!("tsk_dev_{}", key.id),
-            format!("tsk_dev_{}.", key.id),
-            format!("tsk_dev_.{secret}"),
-            format!("tsk_dev_{}.{}", &key.id[1..], secret),
-            format!("tsk_dev_{}.{}x", key.id, secret),
-            format!("tsk_dev_{}.{}", key.id, &secret[..42]),
-            format!("tsk_dev_{}.{}+", key.id, &secret[..42]),
-            format!("tsk_dev_{}.{} ", key.id, &secret[..42]),
-            format!("tsk_dev_{}.{}.{}", key.id, secret, secret),
-            "Bearer tsk_dev_x.y".to_string(),
+            "lsk_".to_string(),
+            "lsk_dev".to_string(),
+            "lsk_dev_".to_string(),
+            format!("lsk_dev_{}", key.id),
+            format!("lsk_dev_{}.", key.id),
+            format!("lsk_dev_.{secret}"),
+            format!("lsk_dev_{}.{}", &key.id[1..], secret),
+            format!("lsk_dev_{}.{}x", key.id, secret),
+            format!("lsk_dev_{}.{}", key.id, &secret[..42]),
+            format!("lsk_dev_{}.{}+", key.id, &secret[..42]),
+            format!("lsk_dev_{}.{} ", key.id, &secret[..42]),
+            format!("lsk_dev_{}.{}.{}", key.id, secret, secret),
+            "Bearer lsk_dev_x.y".to_string(),
         ] {
             assert!(
                 parse(SecretKind::ApiKey, "dev", &bad).is_err(),
@@ -319,7 +319,7 @@ mod tests {
         let key = generate(SecretKind::ApiKey, "dev");
         let shown = format!("{key:?}");
         assert!(!shown.contains(secret_part(&key.value)));
-        assert!(!shown.contains("tsk_"));
+        assert!(!shown.contains("lsk_"));
         let parsed = parse(SecretKind::ApiKey, "dev", &key.value).unwrap();
         let shown = format!("{parsed:?}");
         assert!(!shown.contains(&format!("{:?}", parsed.secret_hash)));

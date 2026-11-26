@@ -35,7 +35,7 @@ function harness(options: { clientHeader?: boolean } = {}) {
 const refreshCalls = (s: Stub) => s.seen.filter((r) => r.path === '/refresh');
 
 describe('401 token_stale', () => {
-  test('with X-Treato-Client set, one refresh and one retry with the new token', async () => {
+  test('with X-Lullaby-Client set, one refresh and one retry with the new token', async () => {
     stub = await startStub();
     const h = harness();
     const auth = createAuthClient(h.options(stub.url));

@@ -86,7 +86,7 @@ fn base64_url_encode(data: &[u8]) -> String {
     URL_SAFE_NO_PAD.encode(data)
 }
 
-/// A role in the Treato ID console, ordered by power (`ReadOnly < Support < Admin < Owner`; the
+/// A role in the Lullaby console, ordered by power (`ReadOnly < Support < Admin < Owner`; the
 /// derived order is the declaration order). The stored strings are `read_only`, `support`,
 /// `admin` and `super_admin`; the console role is `users.role`, never `user_global_roles`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

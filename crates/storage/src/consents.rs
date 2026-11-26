@@ -14,9 +14,9 @@
 //! - a new notice version retires the older ones in one transaction, serialized per purpose.
 
 use chrono::{DateTime, Utc};
+use lullaby_common::consent::{Consent, ConsentChannel, ConsentNotice, DEFAULT_LANGUAGE};
+use lullaby_common::{Error, Result};
 use sqlx::PgPool;
-use treato_common::consent::{Consent, ConsentChannel, ConsentNotice, DEFAULT_LANGUAGE};
-use treato_common::{Error, Result};
 use uuid::Uuid;
 
 /// `Error::Validation` text when a minor has no guardian to consent.

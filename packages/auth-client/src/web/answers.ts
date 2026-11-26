@@ -1,8 +1,8 @@
 /**
- * One way to ask Treato ID and one way to answer the browser. A route asks with `ask(...)`, which settles to
- * `{ ok, data }` or `{ ok: false, error }` (an `AuthApiError` whatever shape Treato ID's refusal had: health, coded,
+ * One way to ask Lullaby and one way to answer the browser. A route asks with `ask(...)`, which settles to
+ * `{ ok, data }` or `{ ok: false, error }` (an `AuthApiError` whatever shape Lullaby's refusal had: health, coded,
  * OAuth, plain, or no body at all), and answers the browser with `refusal(...)`: `{ error: string, code? }`, the status
- * Treato ID gave, and `Retry-After` when it sent one.
+ * Lullaby gave, and `Retry-After` when it sent one.
  */
 import { AuthApiError } from '../errors';
 
@@ -16,7 +16,7 @@ export interface Settled<T> {
 
 const UNREACHABLE = new AuthApiError({
   status: 502,
-  body: { error: 'auth_unreachable', message: 'Treato ID did not answer.' },
+  body: { error: 'auth_unreachable', message: 'Lullaby did not answer.' },
 });
 
 function asApiError(error: unknown, status: number): AuthApiError {
@@ -47,7 +47,7 @@ export function upstreamText(error: AuthApiError): string | undefined {
   return error.message || undefined;
 }
 
-/** Whether Treato ID refused with this code (`code` of a coded, health or OAuth body, or the text of a plain one). */
+/** Whether Lullaby refused with this code (`code` of a coded, health or OAuth body, or the text of a plain one). */
 export function refusedWith(error: AuthApiError, code: string): boolean {
   return error.code === code || (error.kind === 'plain' && error.message === code);
 }
@@ -66,7 +66,7 @@ export interface RefusalOptions {
   fallback: string;
   /** Say this for a 429 (default: `TOO_MANY`). */
   tooMany?: string;
-  /** Use Treato ID's own sentence when it sent one (default: no, say `fallback`). */
+  /** Use Lullaby's own sentence when it sent one (default: no, say `fallback`). */
   upstream?: boolean;
   /** Replace the sentence for a status. */
   byStatus?: Record<number, string>;
@@ -74,7 +74,7 @@ export interface RefusalOptions {
   code?: string;
   /** More fields the page for this route reads. */
   extra?: Record<string, unknown>;
-  /** Answer with this status instead of Treato ID's. */
+  /** Answer with this status instead of Lullaby's. */
   status?: number;
 }
 
@@ -89,13 +89,13 @@ export function sentence(error: AuthApiError, options: RefusalOptions): string {
   return options.fallback;
 }
 
-/** `Retry-After` for a response built from a failed answer, when Treato ID sent one (and only then). */
+/** `Retry-After` for a response built from a failed answer, when Lullaby sent one (and only then). */
 export function retryAfterHeaders(answer: Answer<unknown>): Record<string, string> {
   if (answer.ok || !answer.error.retryAfterSeconds) return {};
   return { 'Retry-After': String(answer.error.retryAfterSeconds) };
 }
 
-/** The one answer a route gives the browser when Treato ID refuses. */
+/** The one answer a route gives the browser when Lullaby refuses. */
 export function refusal(error: AuthApiError, options: RefusalOptions): Response {
   const headers = new Headers({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   if (error.retryAfterSeconds) headers.set('Retry-After', String(error.retryAfterSeconds));
@@ -111,12 +111,12 @@ export async function guarded(fallback: string, run: () => Promise<Response>): P
   try {
     return await run();
   } catch (error) {
-    console.error('[treato-auth] route failed:', error);
+    console.error('[lullaby] route failed:', error);
     return Response.json({ error: fallback }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
   }
 }
 
-/** The claims of a JWT, read without checking the signature (the value came from Treato ID over TLS). `{}` if unreadable. */
+/** The claims of a JWT, read without checking the signature (the value came from Lullaby over TLS). `{}` if unreadable. */
 export function decodeClaims(token: string): Record<string, unknown> {
   try {
     const part = token.split('.')[1];

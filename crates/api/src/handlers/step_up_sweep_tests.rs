@@ -11,9 +11,9 @@ use std::collections::BTreeSet;
 
 use axum::http::{header, Method, Request, StatusCode};
 use chrono::{Duration, Utc};
+use lullaby_common::{UserRole, UserStatus};
+use lullaby_core::JwtService;
 use serde_json::json;
-use treato_auth_core::JwtService;
-use treato_common::{UserRole, UserStatus};
 use uuid::Uuid;
 
 use super::console_guard::{ConsolePurpose, STEP_UP_HEADER, STEP_UP_REQUIRED};
@@ -161,7 +161,7 @@ async fn every_console_write_has_a_step_up_row() {
             Exempt(reason) => assert!(reason.len() > 15, "{m} {p}: say why"),
             When(purpose, reason) => {
                 assert!(reason.len() > 15, "{m} {p}: say which calls");
-                assert!(treato_common::step_up::valid_step_up_purpose(
+                assert!(lullaby_common::step_up::valid_step_up_purpose(
                     purpose.as_str()
                 ));
             }

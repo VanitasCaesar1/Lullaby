@@ -4,20 +4,20 @@
 //!
 //! The rule counts every Owner in `users`, so these tests run in a schema of their own
 //! (`console_owners_test`, created here, migrated on first connect) and one at a time. Skipped
-//! (each test returns at once) unless `TREATO_TEST_DATABASE_URL` points at a `treato_test_*`
-//! database; with `TREATO_REQUIRE_DB=1` a missing database fails.
+//! (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a `lullaby_test_*`
+//! database; with `LULLABY_REQUIRE_DB=1` a missing database fails.
 
 mod support;
 
 use std::sync::Arc;
 
+use lullaby_common::config::DatabaseConfig;
+use lullaby_common::user::UserStatus;
+use lullaby_common::verification::UserRole;
+use lullaby_common::User;
+use lullaby_storage::test_db::{ensure_schema, url_in_schema};
+use lullaby_storage::{GuardedWrite, Storage};
 use tokio::sync::{Barrier, Mutex, MutexGuard};
-use treato_common::config::DatabaseConfig;
-use treato_common::user::UserStatus;
-use treato_common::verification::UserRole;
-use treato_common::User;
-use treato_storage::test_db::{ensure_schema, url_in_schema};
-use treato_storage::{GuardedWrite, Storage};
 use uuid::Uuid;
 
 const SCHEMA: &str = "console_owners_test";
