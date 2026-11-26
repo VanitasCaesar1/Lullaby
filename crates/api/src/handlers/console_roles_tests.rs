@@ -478,7 +478,7 @@ async fn support_password_reset_and_session_revoke_still_need_their_step_up() {
             let proof = format!("spt_{}", Uuid::new_v4());
             state
                 .storage
-                .health()
+                .step_up_proofs()
                 .insert_step_up_proof(
                     &treato_auth_core::JwtService::hash_refresh_token(&proof),
                     support.id,

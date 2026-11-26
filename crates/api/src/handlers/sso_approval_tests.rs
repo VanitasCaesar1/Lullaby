@@ -281,7 +281,7 @@ pub(super) async fn proof_spent(proof: &str) -> bool {
         .await
         .unwrap();
     sqlx::query_scalar::<_, bool>(
-        "SELECT used_at IS NOT NULL FROM health_step_up_proofs WHERE token_hash = $1",
+        "SELECT used_at IS NOT NULL FROM step_up_proofs WHERE token_hash = $1",
     )
     .bind(JwtService::hash_refresh_token(proof))
     .fetch_one(&pool)

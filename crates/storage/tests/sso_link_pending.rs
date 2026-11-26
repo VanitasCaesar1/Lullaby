@@ -316,14 +316,14 @@ async fn a_step_up_proof_records_its_method_and_is_spent_once_on_a_transaction()
         Utc::now() + Duration::hours(1),
     );
     storage.sessions().create(&session).await.unwrap();
-    let health = storage.health();
+    let proofs = storage.step_up_proofs();
     let proof = |hash: &str, method: Option<&str>| {
         let hash = hash.to_string();
         let method = method.map(str::to_string);
-        let health = storage.health();
+        let proofs = storage.step_up_proofs();
         let (user_id, session_id) = (user.id, session.id);
         async move {
-            health
+            proofs
                 .insert_step_up_proof_with(&NewStepUpProof {
                     token_hash: &hash,
                     user_id,
@@ -346,7 +346,7 @@ async fn a_step_up_proof_records_its_method_and_is_spent_once_on_a_transaction()
         async move {
             let mut tx = storage.begin().await.unwrap();
             let got = storage
-                .health()
+                .step_up_proofs()
                 .consume_step_up_proof_in(&mut tx, hash, user_id, session_id, purpose)
                 .await
                 .unwrap();
@@ -369,7 +369,7 @@ async fn a_step_up_proof_records_its_method_and_is_spent_once_on_a_transaction()
         None
     );
     // Health's own writer still works and leaves the method empty.
-    health
+    proofs
         .insert_step_up_proof(
             "h-health",
             user.id,
@@ -386,7 +386,7 @@ async fn a_step_up_proof_records_its_method_and_is_spent_once_on_a_transaction()
     // A bound session's proof says which organization it is for (migration 069); one spent on
     // its own connection says so too, and is spent once.
     let org_id = Uuid::new_v4();
-    health
+    proofs
         .insert_step_up_proof_with(&NewStepUpProof {
             token_hash: "h-bound",
             user_id: user.id,
@@ -399,7 +399,7 @@ async fn a_step_up_proof_records_its_method_and_is_spent_once_on_a_transaction()
         })
         .await
         .unwrap();
-    let spent = health
+    let spent = proofs
         .consume_step_up_proof_spent("h-bound", user.id, session.id, "emergency_access")
         .await
         .unwrap()
@@ -408,7 +408,7 @@ async fn a_step_up_proof_records_its_method_and_is_spent_once_on_a_transaction()
         (spent.method.as_deref(), spent.sso_org_id),
         (Some("idp_reauth"), Some(org_id))
     );
-    assert!(health
+    assert!(proofs
         .consume_step_up_proof_spent("h-bound", user.id, session.id, "emergency_access")
         .await
         .unwrap()

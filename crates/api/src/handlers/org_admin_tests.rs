@@ -1684,7 +1684,7 @@ async fn a_platform_admin_needs_a_proof_to_remove_a_co_owner() {
     let proof = format!("spt_{}", Uuid::new_v4());
     f.state
         .storage
-        .health()
+        .step_up_proofs()
         .insert_step_up_proof(
             &treato_auth_core::JwtService::hash_refresh_token(&proof),
             admin.0.id,

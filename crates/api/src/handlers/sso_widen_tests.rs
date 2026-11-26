@@ -129,7 +129,7 @@ async fn proof_method(proof: &str) -> Option<String> {
     let pool = sqlx::PgPool::connect(&test_database_url().unwrap())
         .await
         .unwrap();
-    sqlx::query_scalar("SELECT method FROM health_step_up_proofs WHERE token_hash = $1")
+    sqlx::query_scalar("SELECT method FROM step_up_proofs WHERE token_hash = $1")
         .bind(JwtService::hash_refresh_token(proof))
         .fetch_one(&pool)
         .await
@@ -310,7 +310,7 @@ async fn mint(
     let proof = format!("spt_{}", Uuid::new_v4());
     state
         .storage
-        .health()
+        .step_up_proofs()
         .insert_step_up_proof_with(&treato_storage::NewStepUpProof {
             token_hash: &JwtService::hash_refresh_token(&proof),
             user_id: user.id,
@@ -470,7 +470,7 @@ async fn a_bound_session_widens_with_an_anchored_proof_and_only_with_one() {
         let mut conn = state.storage.begin().await.unwrap();
         let again = state
             .storage
-            .health()
+            .step_up_proofs()
             .consume_step_up_proof_in(
                 &mut conn,
                 &JwtService::hash_refresh_token(&proof),

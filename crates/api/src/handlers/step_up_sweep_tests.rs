@@ -221,7 +221,7 @@ async fn every_always_gated_write_refuses_without_a_proof() {
         let wrong = format!("spt_{}", Uuid::new_v4());
         state
             .storage
-            .health()
+            .step_up_proofs()
             .insert_step_up_proof(
                 &JwtService::hash_refresh_token(&wrong),
                 owner.id,

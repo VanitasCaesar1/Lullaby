@@ -732,7 +732,7 @@ async fn twenty_failures_in_thirty_days_stop_proofs_until_the_holder_allows_them
             let proof = format!("spt_{}", Uuid::new_v4());
             state
                 .storage
-                .health()
+                .step_up_proofs()
                 .insert_step_up_proof_with(&treato_storage::NewStepUpProof {
                     token_hash: &treato_auth_core::JwtService::hash_refresh_token(&proof),
                     user_id: user.id,

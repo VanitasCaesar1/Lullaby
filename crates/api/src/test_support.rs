@@ -976,7 +976,7 @@ pub async fn mint_step_up_proof(
     let proof = format!("spt_{}", uuid::Uuid::new_v4().simple());
     state
         .storage
-        .health()
+        .step_up_proofs()
         .insert_step_up_proof_with(&treato_storage::NewStepUpProof {
             token_hash: &treato_auth_core::JwtService::hash_refresh_token(&proof),
             user_id,

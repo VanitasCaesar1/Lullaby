@@ -119,13 +119,11 @@ async fn proof_row(proof: &str) -> (String, Option<String>, Option<Uuid>) {
     let pool = sqlx::PgPool::connect(&test_database_url().unwrap())
         .await
         .unwrap();
-    sqlx::query_as(
-        "SELECT purpose, method, sso_org_id FROM health_step_up_proofs WHERE token_hash = $1",
-    )
-    .bind(treato_auth_core::JwtService::hash_refresh_token(proof))
-    .fetch_one(&pool)
-    .await
-    .unwrap()
+    sqlx::query_as("SELECT purpose, method, sso_org_id FROM step_up_proofs WHERE token_hash = $1")
+        .bind(treato_auth_core::JwtService::hash_refresh_token(proof))
+        .fetch_one(&pool)
+        .await
+        .unwrap()
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -234,7 +232,7 @@ async fn a_bound_session_gets_an_emergency_access_proof_by_idp_reauth() {
             async move {
                 state
                     .storage
-                    .health()
+                    .step_up_proofs()
                     .consume_step_up_proof_spent(
                         &treato_auth_core::JwtService::hash_refresh_token(&proof),
                         user,
@@ -655,7 +653,7 @@ async fn the_consume_route_names_the_organization_of_a_bound_sessions_proof() {
             let proof = format!("spt_{}", Uuid::new_v4());
             state
                 .storage
-                .health()
+                .step_up_proofs()
                 .insert_step_up_proof_with(&treato_storage::NewStepUpProof {
                     token_hash: &treato_auth_core::JwtService::hash_refresh_token(&proof),
                     user_id: user,

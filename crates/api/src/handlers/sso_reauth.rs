@@ -374,7 +374,7 @@ pub async fn reauth_claim(
     let proof = super::health_otp::opaque("spt_");
     state
         .storage
-        .health()
+        .step_up_proofs()
         .insert_step_up_proof_with(&NewStepUpProof {
             token_hash: &treato_auth_core::JwtService::hash_refresh_token(&proof),
             user_id,

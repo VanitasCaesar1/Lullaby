@@ -103,7 +103,7 @@ impl Fx {
         let proof = format!("spt_{}", Uuid::new_v4());
         self.state
             .storage
-            .health()
+            .step_up_proofs()
             .insert_step_up_proof(
                 &JwtService::hash_refresh_token(&proof),
                 self.admin.id,

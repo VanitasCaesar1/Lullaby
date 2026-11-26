@@ -101,13 +101,9 @@ impl ProofSpend<'_> {
         let (Some(hash), Some(session)) = (self.token_hash, self.session_id) else {
             return Err(RoleError::StepUpRequired);
         };
-        // Spending a proof reads no sealed column, so no master keys are needed here.
-        let spent = crate::health::HealthStore::new(
-            pool.clone(),
-            std::sync::Arc::new(treato_common::SecretBox::disabled()),
-        )
-        .consume_step_up_proof_in(conn, hash, self.user_id, session, self.purpose)
-        .await?;
+        let spent = crate::step_up_proofs::StepUpProofStore::new(pool.clone())
+            .consume_step_up_proof_in(conn, hash, self.user_id, session, self.purpose)
+            .await?;
         if spent.is_none() {
             return Err(RoleError::StepUpRequired);
         }

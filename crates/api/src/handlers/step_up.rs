@@ -417,7 +417,7 @@ pub async fn complete_step_up(
     let proof = opaque("spt_");
     state
         .storage
-        .health()
+        .step_up_proofs()
         .insert_step_up_proof_with(&NewStepUpProof {
             token_hash: &JwtService::hash_refresh_token(&proof),
             user_id: user.id,
@@ -500,7 +500,7 @@ pub async fn spend_account_proof_in(
         .ok_or_else(required)?;
     let spent = state
         .storage
-        .health()
+        .step_up_proofs()
         .consume_step_up_proof_in(
             conn,
             &JwtService::hash_refresh_token(proof),
@@ -569,7 +569,7 @@ pub async fn check_account_proof_for_org(
         .ok_or_else(required)?;
     let found = state
         .storage
-        .health()
+        .step_up_proofs()
         .peek_step_up_proof(
             &JwtService::hash_refresh_token(proof),
             user_id,
@@ -675,7 +675,7 @@ pub async fn consume_step_up(
     }
     let spent = state
         .storage
-        .health()
+        .step_up_proofs()
         .consume_step_up_proof_spent(
             &JwtService::hash_refresh_token(token),
             request.subject,
@@ -734,37 +734,37 @@ mod tests {
         }
         let state = test_state().await;
         let user = make_user(&state, UserStatus::Active, UserRole::User).await;
-        let health = state.storage.health();
+        let proofs = state.storage.step_up_proofs();
         let expires = chrono::Utc::now() + chrono::Duration::minutes(5);
 
         // Live session, active account: spent once.
         let (_t, live) = session_token(&state, &user).await;
-        health
+        proofs
             .insert_step_up_proof("hash-live", user.id, live, "clinic_records_export", expires)
             .await
             .unwrap();
-        assert!(health
+        assert!(proofs
             .consume_step_up_proof("hash-live", user.id, live, "clinic_records_export")
             .await
             .unwrap());
-        assert!(!health
+        assert!(!proofs
             .consume_step_up_proof("hash-live", user.id, live, "clinic_records_export")
             .await
             .unwrap());
 
         // Wrong purpose.
-        health
+        proofs
             .insert_step_up_proof("hash-purpose", user.id, live, "billing_refund", expires)
             .await
             .unwrap();
-        assert!(!health
+        assert!(!proofs
             .consume_step_up_proof("hash-purpose", user.id, live, "clinic_records_export")
             .await
             .unwrap());
 
         // Session revoked after the proof was minted.
         let (_t, revoked) = session_token(&state, &user).await;
-        health
+        proofs
             .insert_step_up_proof(
                 "hash-revoked",
                 user.id,
@@ -780,7 +780,7 @@ mod tests {
             .revoke_session(revoked)
             .await
             .unwrap();
-        assert!(!health
+        assert!(!proofs
             .consume_step_up_proof("hash-revoked", user.id, revoked, "clinic_records_export")
             .await
             .unwrap());
@@ -788,7 +788,7 @@ mod tests {
         // An account that is not active.
         let suspended = make_user(&state, UserStatus::Suspended, UserRole::User).await;
         let (_t, sid) = session_token(&state, &suspended).await;
-        health
+        proofs
             .insert_step_up_proof(
                 "hash-suspended",
                 suspended.id,
@@ -798,7 +798,7 @@ mod tests {
             )
             .await
             .unwrap();
-        assert!(!health
+        assert!(!proofs
             .consume_step_up_proof("hash-suspended", suspended.id, sid, "clinic_records_export")
             .await
             .unwrap());
@@ -873,7 +873,7 @@ mod tests {
         let proof = proof.as_str();
         state
             .storage
-            .health()
+            .step_up_proofs()
             .insert_step_up_proof(
                 &JwtService::hash_refresh_token(proof),
                 user.id,
@@ -959,7 +959,7 @@ mod tests {
         let proof = format!("spt_{}", Uuid::new_v4());
         state
             .storage
-            .health()
+            .step_up_proofs()
             .insert_step_up_proof(
                 &JwtService::hash_refresh_token(&proof),
                 user.id,
@@ -1077,7 +1077,7 @@ mod tests {
         // The proof is bound to this session and purpose.
         let spent = state
             .storage
-            .health()
+            .step_up_proofs()
             .consume_step_up_proof(
                 &JwtService::hash_refresh_token(&proof.proof_token),
                 user.id,

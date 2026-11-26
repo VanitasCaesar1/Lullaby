@@ -102,7 +102,7 @@ pub const ERASED_TABLES: &[(&str, &str)] = &[
     ("organization_members", "user_id"),
     ("health_refresh_tokens", "user_id"),
     ("health_security_transactions", "user_id"),
-    ("health_step_up_proofs", "user_id"),
+    ("step_up_proofs", "user_id"),
     ("health_idempotency", "user_id"),
     ("account_deletion_otp_challenges", "user_id"),
     // Claim tickets of a placeholder (migration 110): bound to its number.

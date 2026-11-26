@@ -577,7 +577,7 @@ pub async fn peek_purpose(
         .ok_or_else(step_up_required)?;
     state
         .storage
-        .health()
+        .step_up_proofs()
         .peek_step_up_proof(
             &JwtService::hash_refresh_token(proof),
             admin_id,
@@ -617,7 +617,7 @@ pub async fn spend_purpose(
         .ok_or_else(step_up_required)?;
     let spent = state
         .storage
-        .health()
+        .step_up_proofs()
         .consume_step_up_proof(
             &JwtService::hash_refresh_token(proof),
             admin_id,
@@ -854,7 +854,7 @@ mod tests {
         let proof = format!("spt_{}", Uuid::new_v4());
         state
             .storage
-            .health()
+            .step_up_proofs()
             .insert_step_up_proof(
                 &JwtService::hash_refresh_token(&proof),
                 user.id,

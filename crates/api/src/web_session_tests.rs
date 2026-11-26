@@ -755,7 +755,7 @@ async fn the_console_role_and_step_up_and_mfa_hold_under_the_cookie() {
     let proof = format!("spt_{}", Uuid::new_v4());
     state
         .storage
-        .health()
+        .step_up_proofs()
         .insert_step_up_proof(
             &JwtService::hash_refresh_token(&proof),
             admin.id,
@@ -820,7 +820,7 @@ async fn the_console_role_and_step_up_and_mfa_hold_under_the_cookie() {
             let proof = format!("spt_{}", Uuid::new_v4());
             state
                 .storage
-                .health()
+                .step_up_proofs()
                 .insert_step_up_proof(
                     &JwtService::hash_refresh_token(&proof),
                     owner_id,

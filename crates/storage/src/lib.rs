@@ -49,6 +49,7 @@ pub mod sso_key_changes;
 pub mod sso_link_pending;
 pub mod sso_links;
 pub mod sso_tests;
+pub mod step_up_proofs;
 pub mod test_db;
 pub mod tokens;
 pub mod upstream_providers;
@@ -79,10 +80,7 @@ pub use directory::{DirectoryStore, GlobalRolesChange, Membership, SeatPut};
 pub use erasure::{ErasureJob, ErasureStore, ExecuteOutcome, JobStatus};
 pub use geoip::{GeoInfo, GeoIpResolver};
 pub use groups::GroupStore;
-pub use health::{
-    CodeExchangeOutcome, HealthStore, IdempotentActionOutcome, NewStepUpProof, RefreshOutcome,
-    SpentStepUpProof,
-};
+pub use health::{CodeExchangeOutcome, HealthStore, IdempotentActionOutcome, RefreshOutcome};
 pub use incidents::{Incident, IncidentStore, IncidentUpdate, NewIncident};
 pub use lockout::{ImpersonationLogWithEmails, LockoutStore, RecordedFailure};
 pub use merges::MergeStore;
@@ -112,6 +110,7 @@ pub use sso_link_pending::{
 };
 pub use sso_links::{LinkClass, LinkClassCounts, LinkedVia, SsoLink, SsoLinkListing, SsoLinkStore};
 pub use sso_tests::{NewSsoTestResult, SsoTestResult, SsoTestStore};
+pub use step_up_proofs::{NewStepUpProof, SpentStepUpProof, StepUpProofStore};
 pub use tokens::TokenStore;
 pub use upstream_providers::{
     is_valid_provider_id, is_valid_secret_ref, LinkProfile, UpstreamLink, UpstreamProvider,
@@ -437,6 +436,9 @@ impl Storage {
     }
     pub fn sign_in_experience(&self) -> SignInExperienceStore {
         SignInExperienceStore::new(self.pool.clone(), self.sign_in_experience_cache.clone())
+    }
+    pub fn step_up_proofs(&self) -> StepUpProofStore {
+        StepUpProofStore::new(self.pool.clone())
     }
     pub fn health(&self) -> HealthStore {
         HealthStore::new(self.pool.clone(), Arc::clone(&self.secrets))

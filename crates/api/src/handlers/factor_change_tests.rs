@@ -41,7 +41,7 @@ pub(super) async fn mint_by(
     let proof = format!("spt_{}", Uuid::new_v4());
     state
         .storage
-        .health()
+        .step_up_proofs()
         .insert_step_up_proof_with(&treato_storage::NewStepUpProof {
             token_hash: &JwtService::hash_refresh_token(&proof),
             user_id: user.id,

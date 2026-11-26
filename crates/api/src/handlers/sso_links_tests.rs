@@ -106,7 +106,7 @@ async fn mint(
     let proof = format!("spt_{}", Uuid::new_v4());
     state
         .storage
-        .health()
+        .step_up_proofs()
         .insert_step_up_proof_with(&treato_storage::NewStepUpProof {
             token_hash: &JwtService::hash_refresh_token(&proof),
             user_id: user.id,
@@ -127,7 +127,7 @@ async fn proof_spent(proof: &str) -> bool {
         .await
         .unwrap();
     sqlx::query_scalar::<_, bool>(
-        "SELECT used_at IS NOT NULL FROM health_step_up_proofs WHERE token_hash = $1",
+        "SELECT used_at IS NOT NULL FROM step_up_proofs WHERE token_hash = $1",
     )
     .bind(JwtService::hash_refresh_token(proof))
     .fetch_one(&pool)
@@ -493,7 +493,7 @@ async fn a_step_up_for_the_link_records_the_organization_its_factor_was_anchored
     .unwrap_or_else(|e| panic!("{}", e.message()));
     assert_eq!(status, StatusCode::CREATED);
     let anchor: Option<Uuid> =
-        sqlx::query_scalar("SELECT anchor_org_id FROM health_step_up_proofs WHERE token_hash = $1")
+        sqlx::query_scalar("SELECT anchor_org_id FROM step_up_proofs WHERE token_hash = $1")
             .bind(JwtService::hash_refresh_token(&proof.proof_token))
             .fetch_one(&pool)
             .await

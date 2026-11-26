@@ -51,7 +51,7 @@ async fn mint(state: &AppState, who: &Caller, purpose: ConsolePurpose) -> String
     let proof = format!("spt_{}", Uuid::new_v4());
     state
         .storage
-        .health()
+        .step_up_proofs()
         .insert_step_up_proof(
             &JwtService::hash_refresh_token(&proof),
             who.user.id,
