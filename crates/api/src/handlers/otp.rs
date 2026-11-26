@@ -19,11 +19,9 @@ use uuid::Uuid;
 
 use super::adaptive_mfa::SignInContext;
 use super::mfa_policy::{passwordless_second_factor, SignInOutcome};
-use super::proven_identifier::ClaimAnswer;
 use super::register::ErrorResponse;
 use crate::protection::{self, Ctx, Who};
 use crate::AppState;
-use treato_common::ClaimName;
 
 // ============================================================================
 // POST /otp/send
@@ -216,7 +214,7 @@ pub async fn otp_send(
 pub struct OtpVerifyRequest {
     /// Phone number in E.164 format
     pub identifier: String,
-    /// The OTP code. Not needed with `claim_token`: the ticket shows the code was right.
+    /// The OTP code.
     #[serde(default)]
     pub code: Option<String>,
     /// OAuth client_id (for session tracking)
@@ -226,43 +224,11 @@ pub struct OtpVerifyRequest {
     /// Falls back to client_id if not provided (backward compat)
     #[serde(default)]
     pub app_source: Option<String>,
-    /// The ticket of a `409 identity_claim_required` answer, sent back with `claim`.
-    #[serde(default)]
-    pub claim_token: Option<String>,
-    /// The answer to "Is this you?": `yes` or `no`. Read only with `claim_token`.
-    #[serde(default)]
-    pub claim: Option<ClaimChoice>,
-}
-
-/// The answer to "A clinic registered records for <first name> with this number. Is this you?".
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, utoipa::ToSchema)]
-#[serde(rename_all = "lowercase")]
-pub enum ClaimChoice {
-    Yes,
-    No,
-}
-
-/// `409` from `POST /otp/verify` when the code was right and a clinic registered the number for a
-/// patient. Nothing changed; post the ticket back with `claim`.
-// `Debug` is written by hand below: it hides the name and the ticket.
-#[derive(Serialize, utoipa::ToSchema)]
-pub struct IdentityClaimRequired {
-    /// A sentence for a client that does not know `code`.
-    pub error: String,
-    /// Always `identity_claim_required`.
-    pub code: String,
-    /// The first name the clinic typed; empty when it typed none.
-    pub first_name: String,
-    /// Single use, bound to this number and this patient.
-    pub claim_token: String,
-    /// Seconds the ticket is valid.
-    pub expires_in: u64,
 }
 
 const REDACTED: &str = "<redacted>";
 
-// Hand-written `Debug`: a phone, an OTP code, a name or a claim ticket never reaches a log
-// through `{:?}`.
+// Hand-written `Debug`: a phone or an OTP code never reaches a log through `{:?}`.
 impl std::fmt::Debug for OtpVerifyRequest {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("OtpVerifyRequest")
@@ -270,35 +236,9 @@ impl std::fmt::Debug for OtpVerifyRequest {
             .field("code", &self.code.as_ref().map(|_| REDACTED))
             .field("client_id", &self.client_id)
             .field("app_source", &self.app_source)
-            .field("claim_token", &self.claim_token.as_ref().map(|_| REDACTED))
-            .field("claim", &self.claim)
             .finish()
     }
 }
-
-impl std::fmt::Debug for IdentityClaimRequired {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("IdentityClaimRequired")
-            .field("error", &self.error)
-            .field("code", &self.code)
-            .field("first_name", &REDACTED)
-            .field("claim_token", &REDACTED)
-            .field("expires_in", &self.expires_in)
-            .finish()
-    }
-}
-
-/// How long a claim ticket is valid.
-pub(super) const CLAIM_TICKET_TTL_SECS: u64 = 300;
-/// The answer of a route other than `/otp/verify`, and of `/otp/verify` to a client that is not
-/// Treato Health, when a placeholder holds the number.
-pub(super) const CLAIM_IN_TREATO_HEALTH: &str = "A clinic registered this number for a patient. \
-    To continue, open the Treato Health app and sign in once, then try again.";
-/// The sentence an old Treato Health build shows for the 409.
-const CLAIM_UPDATE_TREATO_HEALTH: &str =
-    "A clinic registered records with this number. Update Treato Health to continue.";
-/// A missing, used, expired or mismatched claim ticket.
-pub(super) const CLAIM_TICKET_REFUSED: &str = "That took too long. Request a new code.";
 
 #[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct OtpVerifyResponse {
@@ -317,12 +257,6 @@ pub struct OtpVerifyResponse {
 ///
 /// This endpoint looks up the most recent pending OTP for the given phone
 /// number so the caller doesn't need to track `request_id`.
-///
-/// When a clinic registered the number for a patient, a right code answers `409` with
-/// `code: identity_claim_required`, the first name the clinic typed and a `claim_token` (300
-/// seconds, single use). Post the same `identifier` with `claim_token` and `claim` (`yes` or `no`,
-/// no `code`): `yes` signs in to the clinic's record, `no` to a new account. A used, expired or
-/// mismatched ticket is `400`.
 #[utoipa::path(
     post,
     path = "/otp/verify",
@@ -335,7 +269,6 @@ pub struct OtpVerifyResponse {
         (status = 401, description = "Unauthorized", body = crate::openapi::ApiErrorPlain),
         (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
         (status = 403, description = "Refused", body = crate::handlers::org_sign_in::OrgSignInRefusal),
-        (status = 409, description = "A clinic registered this number for a patient: ask whether this is the person, then post `claim_token` with `claim`", body = IdentityClaimRequired),
         (status = 429, response = crate::openapi::EmptyRefusal)
     )
 )]
@@ -356,61 +289,25 @@ pub async fn otp_verify(
         )));
     }
 
-    // A right code, or a claim ticket (the proof a right code was given) with the answer.
-    let answer = match (req.claim_token.as_deref(), req.code.as_deref()) {
-        (Some(token), _) => {
-            // "No" creates an account: the creation limit is checked before the ticket is
-            // consumed, so a 429 leaves the ticket usable and the placeholder untouched.
-            if req.claim == Some(ClaimChoice::No) {
-                check_account_creation_limit(&state, &headers).await?;
-            }
-            redeem_claim_ticket(&state, &phone, token, req.claim).await?
-        }
-        (None, Some(code)) => {
-            check_code(&state, &headers, &phone, code).await?;
-            ClaimAnswer::Unasked
-        }
-        (None, None) => return Err(plain(StatusCode::BAD_REQUEST, "Invalid OTP code")),
+    let Some(code) = req.code.as_deref() else {
+        return Err(plain(StatusCode::BAD_REQUEST, "Invalid OTP code"));
     };
+    check_code(&state, &headers, &phone, code).await?;
 
-    sign_in_proven(&state, &headers, &req, &phone, answer).await
+    sign_in_proven(&state, &headers, &req, &phone).await
 }
 
-/// The rest of `/otp/verify` once the phone is proven (a right code, or a claim ticket with the
-/// answer): settle and resolve the account, ask the claim question when a clinic registered the
-/// number, then the organization, second-factor and session steps.
+/// The rest of `/otp/verify` once a right code proved the phone: settle and resolve the account,
+/// then the organization, second-factor and session steps.
 pub(super) async fn sign_in_proven(
     state: &AppState,
     headers: &HeaderMap,
     req: &OtpVerifyRequest,
     phone: &str,
-    answer: ClaimAnswer,
 ) -> Result<Json<SignInOutcome<OtpVerifyResponse>>, SignInError> {
     // Resolve user (same logic as phone.rs verify_otp)
     let phone_normalized = phone.to_string();
-    let (user, is_new) =
-        match resolve_or_create_user_answering(state, phone, &phone_normalized, headers, answer)
-            .await
-        {
-            Ok(found) => found,
-            Err(Resolve::Refused(status, body)) => return Err(SignInError::from((status, body))),
-            Err(Resolve::ClaimStale) => {
-                return Err(plain(StatusCode::BAD_REQUEST, CLAIM_TICKET_REFUSED))
-            }
-            Err(Resolve::ClaimRequired {
-                placeholder_id,
-                first_name,
-            }) => {
-                let sentence = if names_treato_health(req) {
-                    CLAIM_UPDATE_TREATO_HEALTH
-                } else {
-                    CLAIM_IN_TREATO_HEALTH
-                };
-                return Err(
-                    claim_required(state, phone, placeholder_id, first_name, sentence).await,
-                );
-            }
-        };
+    let (user, is_new) = resolve_or_create_user(state, phone, &phone_normalized, headers).await?;
     require_org_sign_in_by_phone(state, &user, phone).await?;
     let step = passwordless_second_factor(
         state,
@@ -556,12 +453,6 @@ fn plain(status: StatusCode, message: &str) -> SignInError {
     ))
 }
 
-/// Whether the caller is Treato Health (`client_id` or `app_source`).
-fn names_treato_health(req: &OtpVerifyRequest) -> bool {
-    req.client_id.as_deref() == Some("treato-health")
-        || matches!(req.app_source.as_deref(), Some("health" | "treato-health"))
-}
-
 /// Check the 6-digit code against the pending SMS code for `phone`: `Ok` when it is right.
 async fn check_code(
     state: &AppState,
@@ -648,86 +539,6 @@ async fn check_code(
     Ok(())
 }
 
-/// Redeem a claim ticket for `phone` with the person's answer: consumed in one statement, so of
-/// two requests with one ticket exactly one gets past this. A ticket without an answer is `400`;
-/// a missing, used, expired or mismatched one is `400` [`CLAIM_TICKET_REFUSED`].
-async fn redeem_claim_ticket(
-    state: &AppState,
-    phone: &str,
-    token: &str,
-    claim: Option<ClaimChoice>,
-) -> Result<ClaimAnswer, SignInError> {
-    let Some(choice) = claim else {
-        return Err(plain(
-            StatusCode::BAD_REQUEST,
-            "Answer whether this is you to continue.",
-        ));
-    };
-    if token.is_empty() || token.len() > 128 {
-        return Err(plain(StatusCode::BAD_REQUEST, CLAIM_TICKET_REFUSED));
-    }
-    let ticket = state
-        .storage
-        .placeholders()
-        .consume_ticket(token, phone)
-        .await
-        .map_err(|e| {
-            tracing::error!(error = %e, "claim ticket consume failed");
-            plain(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "Could not verify the code right now. Please try again shortly.",
-            )
-        })?;
-    let Some(ticket) = ticket else {
-        tracing::info!(phone = %phone_tail(phone), "claim ticket refused (unknown, used, expired or another number)");
-        return Err(plain(StatusCode::BAD_REQUEST, CLAIM_TICKET_REFUSED));
-    };
-    Ok(match choice {
-        ClaimChoice::Yes => ClaimAnswer::Yes(ticket.user_id),
-        ClaimChoice::No => ClaimAnswer::No(ticket.user_id),
-    })
-}
-
-/// The `409 identity_claim_required` answer: a fresh ticket bound to `phone` and the placeholder,
-/// and the first name the desk typed. Nothing else changed. A ticket that cannot be stored is a
-/// `503` (the code is spent; the person requests a new one).
-async fn claim_required(
-    state: &AppState,
-    phone: &str,
-    placeholder_id: Uuid,
-    first_name: ClaimName,
-    sentence: &str,
-) -> SignInError {
-    let ticket = state
-        .storage
-        .placeholders()
-        .issue_ticket(
-            phone,
-            placeholder_id,
-            std::time::Duration::from_secs(CLAIM_TICKET_TTL_SECS),
-        )
-        .await;
-    match ticket {
-        Ok(claim_token) => {
-            tracing::info!(user_id = %placeholder_id, "phone proved; asked whether a clinic-registered patient is the person");
-            SignInError::ClaimRequired(Box::new(IdentityClaimRequired {
-                error: sentence.to_string(),
-                code: "identity_claim_required".to_string(),
-                first_name: first_name.into_inner(),
-                claim_token,
-                expires_in: CLAIM_TICKET_TTL_SECS,
-            }))
-        }
-        Err(e) => {
-            tracing::error!(error = %e, user_id = %placeholder_id, "could not store a claim ticket");
-            plain(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "Could not verify the code right now. Please try again shortly.",
-            )
-        }
-    }
-}
-
 /// A phone number as typed, in the form it is stored and looked up in: `+` and digits, with
 /// spaces, dashes, dots and brackets dropped, so "+91 98765-43210" and "+919876543210" are one
 /// account. Anything else is returned trimmed for [`is_valid_phone`] to refuse.
@@ -762,69 +573,13 @@ pub(crate) fn is_valid_phone(phone: &str) -> bool {
     }
 }
 
-/// Why [`resolve_or_create_user_answering`] found no account to sign in.
-pub(super) enum Resolve {
-    /// An answer in the `{"error": ...}` shape (suspended, rate limited, internal).
-    Refused(StatusCode, Json<ErrorResponse>),
-    /// A clinic-registered placeholder holds the number and the person was not asked yet.
-    ClaimRequired {
-        placeholder_id: Uuid,
-        first_name: ClaimName,
-    },
-    /// The answer's placeholder no longer holds the number. Nothing changed.
-    ClaimStale,
-}
-
-impl From<(StatusCode, Json<ErrorResponse>)> for Resolve {
-    fn from((status, body): (StatusCode, Json<ErrorResponse>)) -> Self {
-        Self::Refused(status, body)
-    }
-}
-
-/// Resolve an existing user by phone or create a new one, never asking the claim question: a
-/// placeholder holding the number is refused with `409` and [`CLAIM_IN_TREATO_HEALTH`]. What
-/// `/otp/verify` did before placeholder identities; the tests that drive a code sign-in below the
-/// SMS provider call it.
-#[cfg(test)]
+/// Resolve an existing user by phone or create a new one (a code proved the phone).
 pub(super) async fn resolve_or_create_user(
     state: &AppState,
     phone: &str,
     phone_normalized: &str,
     headers: &HeaderMap,
 ) -> Result<(treato_common::User, bool), (StatusCode, Json<ErrorResponse>)> {
-    match resolve_or_create_user_answering(
-        state,
-        phone,
-        phone_normalized,
-        headers,
-        ClaimAnswer::Unasked,
-    )
-    .await
-    {
-        Ok(found) => Ok(found),
-        Err(Resolve::Refused(status, body)) => Err((status, body)),
-        Err(Resolve::ClaimRequired { .. } | Resolve::ClaimStale) => Err((
-            StatusCode::CONFLICT,
-            Json(ErrorResponse {
-                error: CLAIM_IN_TREATO_HEALTH.to_string(),
-            }),
-        )),
-    }
-}
-
-/// [`resolve_or_create_user`] with the person's answer to the claim question (placeholder
-/// identities A4, A5). For "No" the caller ([`otp_verify`]) checked the account-creation limit
-/// before it consumed the ticket, so a `429` left the ticket and the placeholder as they were;
-/// the limit is not counted a second time here.
-pub(super) async fn resolve_or_create_user_answering(
-    state: &AppState,
-    phone: &str,
-    phone_normalized: &str,
-    headers: &HeaderMap,
-    answer: ClaimAnswer,
-) -> Result<(treato_common::User, bool), Resolve> {
-    let creation_counted = matches!(answer, ClaimAnswer::No(_));
-
     // 0. Settle who owns the number before looking it up: no unproven claim may answer.
     super::proven_identifier::settle_proven(
         state,
@@ -832,27 +587,16 @@ pub(super) async fn resolve_or_create_user_answering(
         treato_common::CredentialType::Phone,
         phone,
         phone_normalized,
-        answer,
     )
     .await
-    .map_err(|e| match e {
-        treato_common::Error::ClaimRequired {
-            placeholder_id,
-            first_name,
-        } => Resolve::ClaimRequired {
-            placeholder_id,
-            first_name,
-        },
-        treato_common::Error::ClaimStale => Resolve::ClaimStale,
-        e => {
-            tracing::error!("settle proven phone failed: {}", e);
-            Resolve::Refused(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
-        }
+    .map_err(|e| {
+        tracing::error!("settle proven phone failed: {}", e);
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: "Internal error".to_string(),
+            }),
+        )
     })?;
 
     // 1. Check credential store
@@ -874,7 +618,7 @@ pub(super) async fn resolve_or_create_user_answering(
                     return Ok((user, false));
                 }
                 _ => {
-                    return Err(Resolve::Refused(
+                    return Err((
                         StatusCode::INTERNAL_SERVER_ERROR,
                         Json(ErrorResponse {
                             error: "Internal error".to_string(),
@@ -886,7 +630,7 @@ pub(super) async fn resolve_or_create_user_answering(
         Ok(None) => { /* fall through to legacy + new user */ }
         Err(e) => {
             tracing::error!("Credential store error: {}", e);
-            return Err(Resolve::Refused(
+            return Err((
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(ErrorResponse {
                     error: "Internal error".to_string(),
@@ -922,10 +666,8 @@ pub(super) async fn resolve_or_create_user_answering(
             Ok((user, false))
         }
         Ok(None) => {
-            // 3. New user — rate limit account creation per IP (already counted for a "No").
-            if !creation_counted {
-                check_account_creation_limit(state, headers).await?;
-            }
+            // 3. New user — rate limit account creation per IP.
+            check_account_creation_limit(state, headers).await?;
 
             let user = treato_common::User::new_with_phone(phone.to_string());
             state.storage.users().create(&user).await.map_err(|e| {
@@ -963,7 +705,7 @@ pub(super) async fn resolve_or_create_user_answering(
         }
         Err(e) => {
             tracing::error!("Database error: {}", e);
-            Err(Resolve::Refused(
+            Err((
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(ErrorResponse {
                     error: "Internal error".to_string(),
@@ -1201,21 +943,6 @@ mod tests {
                 "Could not verify the code right now. Please try again shortly."
             );
         }
-    }
-
-    #[test]
-    fn a_claim_question_never_prints_the_name_or_the_ticket() {
-        let asked = super::IdentityClaimRequired {
-            error: super::CLAIM_IN_TREATO_HEALTH.to_string(),
-            code: "identity_claim_required".to_string(),
-            first_name: "Lakshmi".to_string(),
-            claim_token: "tkt-0123456789abcdef".to_string(),
-            expires_in: super::CLAIM_TICKET_TTL_SECS,
-        };
-        let printed = format!("{asked:?}");
-        assert!(!printed.contains("Lakshmi"), "{printed}");
-        assert!(!printed.contains("tkt-0123456789abcdef"), "{printed}");
-        assert!(printed.contains("identity_claim_required"));
     }
 
     #[test]

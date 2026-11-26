@@ -46,10 +46,6 @@ pub(super) fn new_user(email: &str, name: Option<String>) -> User {
         is_minor: false,
         guardian_user_id: None,
         erasure_pending: false,
-        registered_by: None,
-        placeholder_phone: None,
-        claimed_at: None,
-        phone_disputed_at: None,
     }
 }
 

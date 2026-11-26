@@ -91,11 +91,6 @@ pub struct AppState {
     /// `GET /internal/events`: 120 a minute per address (`events:<address>`, Wave 4 item 4),
     /// counted apart from the strict 30 a minute the step-up and erasure routes share.
     pub events_rate_limiter: Arc<ratelimit::AdminRateLimiter>,
-    /// `POST /internal/users`, `PUT /internal/users/:id/placeholder-phone` and
-    /// `GET /internal/users/:id/profile`: 600 a minute per address (`identities:<address>`,
-    /// placeholder identities), apart from the strict directory bucket: every desk registration
-    /// and every first Treato Health request draws on them.
-    pub identity_rate_limiter: Arc<ratelimit::AdminRateLimiter>,
     /// Items of the bulk directory routes: 5,000 a minute per machine client
     /// (`directory_items`, keyed by client id), on top of the one request each call costs in
     /// `admin_rate_limiter`'s `directory:<address>` bucket.
@@ -561,7 +556,6 @@ async fn main() -> anyhow::Result<()> {
         admin_rate_limiter: Arc::new(ratelimit::AdminRateLimiter::new(30, 60)),
         api_key_rate_limiter: Arc::new(ratelimit::AdminRateLimiter::named("apikeys", 600, 60)),
         events_rate_limiter: Arc::new(ratelimit::AdminRateLimiter::named("events", 120, 60)),
-        identity_rate_limiter: Arc::new(ratelimit::AdminRateLimiter::named("identities", 600, 60)),
         directory_items_limiter: Arc::new(ratelimit::AdminRateLimiter::named(
             "directory_items",
             ratelimit::DIRECTORY_ITEMS_PER_MINUTE,
@@ -584,7 +578,6 @@ async fn main() -> anyhow::Result<()> {
         Arc::clone(&state.admin_rate_limiter),
         Arc::clone(&state.api_key_rate_limiter),
         Arc::clone(&state.events_rate_limiter),
-        Arc::clone(&state.identity_rate_limiter),
         Arc::clone(&state.developer_rate_limiter),
         Arc::clone(&state.developer_credential_rate_limiter),
     );

@@ -397,7 +397,6 @@ impl UserAdminStore {
         value: Option<&str>,
     ) -> Result<Option<Vec<Uuid>>> {
         let mut tx = self.pool.begin().await.map_err(storage("begin"))?;
-        refuse_unclaimed_placeholder(&mut tx, user_id).await?;
         // The addresses the account holds now (the legacy one and the live credentials), read
         // before they are replaced; the new value stays.
         let mut departing: Vec<String> = Vec::new();
@@ -485,7 +484,6 @@ impl UserAdminStore {
         contact: Contact,
         verified: bool,
     ) -> Result<bool> {
-        refuse_unclaimed_placeholder(tx, user_id).await?;
         let sql = match contact {
             Contact::Email => {
                 "UPDATE users SET email_verified = $2, updated_at = NOW() WHERE id = $1"
@@ -673,22 +671,5 @@ async fn replace_credential(
     .execute(&mut **tx)
     .await
     .map_err(unique_or_storage("add credential"))?;
-    Ok(())
-}
-
-/// `Error::UnclaimedPlaceholder` when `user_id` is a placeholder a clinic registered that nobody
-/// has claimed (migration 110), with the row locked for the caller's transaction: its email and
-/// phone are not edited by hand. A missing row passes (the caller answers not found).
-async fn refuse_unclaimed_placeholder(conn: &mut PgConnection, user_id: Uuid) -> Result<()> {
-    let unclaimed: Option<bool> = sqlx::query_scalar(
-        "SELECT registered_by IS NOT NULL AND claimed_at IS NULL FROM users WHERE id = $1 FOR UPDATE",
-    )
-    .bind(user_id)
-    .fetch_optional(&mut *conn)
-    .await
-    .map_err(storage("read placeholder state"))?;
-    if unclaimed == Some(true) {
-        return Err(Error::UnclaimedPlaceholder);
-    }
     Ok(())
 }

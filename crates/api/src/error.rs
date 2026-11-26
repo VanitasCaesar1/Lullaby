@@ -176,13 +176,6 @@ impl From<treato_common::Error> for ApiError {
             Error::Validation(msg) => Self::bad_request("validation_failed", msg),
             Error::UserNotFound => Self::not_found("user_not_found", "User not found"),
             Error::SessionNotFound => Self::not_found("session_not_found", "Session not found"),
-            // A hand edit of an unclaimed placeholder's contact details (placeholder identities,
-            // A1): the number is the registering clinic's.
-            Error::UnclaimedPlaceholder => Self::coded(
-                StatusCode::CONFLICT,
-                "unclaimed_placeholder",
-                "This patient was registered by a clinic and has not signed in yet; the clinic changes the number",
-            ),
             // The key ring has no active signer (a revoked key nothing replaced): no token can
             // be minted until an operator rotates. Not the caller's fault and not a bug.
             Error::NoSigner => {

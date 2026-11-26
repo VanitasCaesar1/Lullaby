@@ -26,7 +26,6 @@ pub mod org_api_keys;
 pub mod org_custom_roles;
 pub mod organizations;
 pub mod passkeys;
-pub mod placeholders;
 pub mod ratelimit;
 pub mod rbac;
 pub mod recovery;
@@ -374,10 +373,6 @@ impl Storage {
     }
     pub fn one_time_tokens(&self) -> OneTimeTokenStore {
         OneTimeTokenStore::new(self.pool.clone())
-    }
-    /// Placeholder identities a clinic's desk registered (migration 110) and their claim tickets.
-    pub fn placeholders(&self) -> placeholders::PlaceholderStore {
-        placeholders::PlaceholderStore::new(self.pool.clone(), self.users())
     }
     pub fn consent(&self) -> ConsentStore {
         ConsentStore::new(self.pool.clone())

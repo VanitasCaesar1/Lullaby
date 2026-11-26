@@ -28,7 +28,7 @@ const T1: &str = "t1:dGVzdC1vbmx5LW1hc3Rlci1rZXktMDEyMzQ1Njc4OTA=";
 /// `is_minor` and `guardian_user_id` are read here and written only by the consent store
 /// (`ConsentStore::set_minor`), not by `create` or `update`. `erasure_pending` is read here and
 /// written only by the erasure store (`ErasureStore`).
-const USER_TABLE_COLUMNS: [&str; 46] = [
+const USER_TABLE_COLUMNS: [&str; 42] = [
     "id",
     "email",
     "email_verified",
@@ -59,12 +59,6 @@ const USER_TABLE_COLUMNS: [&str; 46] = [
     "is_minor",
     "guardian_user_id",
     "erasure_pending",
-    // Read into `User`; written only by `PlaceholderStore` (migration 110), never by `create` or
-    // `update`, so a full user write cannot move a placeholder's number or claim.
-    "registered_by",
-    "placeholder_phone",
-    "claimed_at",
-    "phone_disputed_at",
     // Written only by the seat triggers (migration 047) and read by `AuthzOutboxStore`; it is
     // deliberately not a `User` field, so no user write can reset it.
     "authz_version",

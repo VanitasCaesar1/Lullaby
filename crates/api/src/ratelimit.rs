@@ -239,7 +239,6 @@ pub fn spawn_fallback_cleanup(
     admin: std::sync::Arc<AdminRateLimiter>,
     api_keys: std::sync::Arc<AdminRateLimiter>,
     events: std::sync::Arc<AdminRateLimiter>,
-    identities: std::sync::Arc<AdminRateLimiter>,
     developer: std::sync::Arc<AdminRateLimiter>,
     developer_credential: std::sync::Arc<AdminRateLimiter>,
 ) {
@@ -251,7 +250,6 @@ pub fn spawn_fallback_cleanup(
             admin.cleanup().await;
             api_keys.cleanup().await;
             events.cleanup().await;
-            identities.cleanup().await;
             developer.cleanup().await;
             developer_credential.cleanup().await;
         }
@@ -529,27 +527,6 @@ pub async fn events_rate_limit_middleware(
     {
         tracing::warn!("Event feed rate limit exceeded");
         return Err(too_many(state.events_rate_limiter.retry_after_secs()));
-    }
-    Ok(next.run(request).await)
-}
-
-/// The limit on the backend's identity routes (placeholder identities: `POST /internal/users`,
-/// `PUT /internal/users/:id/placeholder-phone`, `GET /internal/users/:id/profile`): 600 a minute per
-/// source address (`identities:<ip>`), counted apart from the strict directory bucket, because
-/// every desk registration and every first Treato Health request calls one.
-pub async fn identity_rate_limit_middleware(
-    State(state): State<AppState>,
-    request: Request,
-    next: Next,
-) -> Result<Response, Response> {
-    let key = format!("identities:{}", extract_client_ip(&request));
-    if !state
-        .identity_rate_limiter
-        .check_shared(&state.cache, &key)
-        .await
-    {
-        tracing::warn!("Identity route rate limit exceeded");
-        return Err(too_many(state.identity_rate_limiter.retry_after_secs()));
     }
     Ok(next.run(request).await)
 }

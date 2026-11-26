@@ -417,17 +417,13 @@ async fn find_or_create_social_user(
                 treato_common::CredentialType::Email,
                 &normalized,
                 &normalized,
-                // An email is never a placeholder's number: `ClaimRequired` cannot come back.
-                super::proven_identifier::ClaimAnswer::Unasked,
             )
             .await
             .map_err(|e| {
                 tracing::error!("settle proven email failed: {}", e);
                 internal("Internal error")
             })?;
-            // An unclaimed placeholder's address is never linked (placeholder identities A4).
             match users.get_by_email(&normalized).await {
-                Ok(Some(user)) if user.is_unclaimed_placeholder() => {}
                 Ok(Some(mut user)) => {
                     // An account that already has an identity for this provider is not linked
                     // to a second one by e-mail: the address may have changed hands at the
@@ -1283,8 +1279,6 @@ pub(crate) async fn complete_social_web_login(
         Err(SignInError::Plain(status, body) | SignInError::RetryAfter(status, body, _)) => {
             return Err(ApiError::new(status, "org_policy_unavailable", body.error));
         }
-        // Only `/otp/verify` answers this; the organization check never does.
-        Err(SignInError::ClaimRequired(_)) => return Err(ApiError::internal()),
     }
 
     // No page on this path can ask for a second factor. An account that owes one goes back

@@ -5,7 +5,7 @@
 //! provider is not reachable from tests, so the OTP-success step is exercised through
 //! `commit_attach` and everything before it through the HTTP routes.
 
-use axum::http::{HeaderMap, Method, StatusCode};
+use axum::http::{Method, StatusCode};
 use serde_json::json;
 use treato_auth_core::PasswordService;
 use treato_common::{AuditAction, Credential, CredentialType, User};
@@ -235,7 +235,7 @@ async fn attaching_a_new_phone_detaches_the_old_one_and_is_audited() {
         .await
         .unwrap();
 
-    commit_attach(&state, &HeaderMap::new(), user.clone(), &new, &attachment())
+    commit_attach(&state, user.clone(), &new, &attachment())
         .await
         .unwrap();
 
@@ -289,15 +289,9 @@ async fn a_failed_users_update_is_an_error_and_leaves_no_credential_behind() {
     let owner = make_user(&state, None, Some((&taken, true))).await;
     let user = make_user(&state, Some(PASSWORD), None).await;
 
-    let err = commit_attach(
-        &state,
-        &HeaderMap::new(),
-        user.clone(),
-        &taken,
-        &attachment(),
-    )
-    .await
-    .unwrap_err();
+    let err = commit_attach(&state, user.clone(), &taken, &attachment())
+        .await
+        .unwrap_err();
     assert_eq!(err.status(), StatusCode::INTERNAL_SERVER_ERROR);
 
     let phone_credentials = state
@@ -512,7 +506,7 @@ async fn an_attached_phone_keeps_its_proof_and_an_existing_credential_keeps_its_
         via_factor: Some("totp".into()),
     };
     let first = unique_phone();
-    commit_attach(&state, &HeaderMap::new(), user.clone(), &first, &proved)
+    commit_attach(&state, user.clone(), &first, &proved)
         .await
         .unwrap();
     let rows = state
@@ -542,7 +536,7 @@ async fn an_attached_phone_keeps_its_proof_and_an_existing_credential_keeps_its_
         .create_phone(&credential, &unproven)
         .await
         .unwrap();
-    commit_attach(&state, &HeaderMap::new(), user.clone(), &added, &proved)
+    commit_attach(&state, user.clone(), &added, &proved)
         .await
         .unwrap();
     let rows = state

@@ -781,11 +781,6 @@ pub async fn update_profile(
         Some(p) => p.as_deref() != user.phone.as_deref(),
         None => false,
     };
-    // An unclaimed placeholder's contact details are the registering clinic's (placeholder
-    // identities A1): `409 unclaimed_placeholder` before anything is spent or written.
-    if (email_changed || phone_changed) && user.is_unclaimed_placeholder() {
-        return Err(treato_common::Error::UnclaimedPlaceholder.into());
-    }
     // A new email or phone is a new way to sign in to the account (a code sent there signs in),
     // so it needs a proof, spent before anything is read or written about the new address.
     if email_changed || phone_changed {

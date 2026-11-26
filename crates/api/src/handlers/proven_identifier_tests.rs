@@ -10,7 +10,7 @@ use chrono::{Duration, Utc};
 use treato_common::{Credential, CredentialType, Session, User};
 use uuid::Uuid;
 
-use super::proven_identifier::{settle_proven, ClaimAnswer};
+use super::proven_identifier::settle_proven;
 use crate::test_support::{test_database_url, test_state};
 use crate::AppState;
 
@@ -150,16 +150,9 @@ async fn a_verified_owner_wins_over_an_unproven_duplicate() {
         .await
         .unwrap();
 
-    settle_proven(
-        &state,
-        &headers(),
-        CredentialType::Email,
-        &email,
-        &email,
-        ClaimAnswer::Unasked,
-    )
-    .await
-    .unwrap();
+    settle_proven(&state, &headers(), CredentialType::Email, &email, &email)
+        .await
+        .unwrap();
 
     let found = credentials
         .find_by_identifier(CredentialType::Email, &email)
@@ -192,16 +185,9 @@ async fn an_email_code_takes_over_a_squatted_account_only_after_stripping_the_sq
 
     // The real owner of the address signs in with a code: nobody proved anything about this
     // account before, so the code holder gets it, without the squatter's way back in.
-    settle_proven(
-        &state,
-        &headers(),
-        CredentialType::Email,
-        &email,
-        &email,
-        ClaimAnswer::Unasked,
-    )
-    .await
-    .unwrap();
+    settle_proven(&state, &headers(), CredentialType::Email, &email, &email)
+        .await
+        .unwrap();
 
     let after = state
         .storage
@@ -250,16 +236,9 @@ async fn an_email_code_never_enters_an_account_that_proved_a_different_phone() {
     attacker.phone_verified = true;
     state.storage.users().update(&attacker).await.unwrap();
 
-    settle_proven(
-        &state,
-        &headers(),
-        CredentialType::Email,
-        &email,
-        &email,
-        ClaimAnswer::Unasked,
-    )
-    .await
-    .unwrap();
+    settle_proven(&state, &headers(), CredentialType::Email, &email, &email)
+        .await
+        .unwrap();
 
     // The address is detached from the attacker's account, which keeps what it proved.
     assert!(state

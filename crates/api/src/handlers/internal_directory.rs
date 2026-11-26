@@ -119,8 +119,6 @@ pub enum DirectoryError {
     InsufficientScope,
     NotFound(&'static str, &'static str),
     Conflict(&'static str, &'static str),
-    /// `403 {"error": "forbidden"}`: the route never answers for this account.
-    Forbidden(&'static str),
     Internal,
 }
 
@@ -152,10 +150,6 @@ impl IntoResponse for DirectoryError {
             Self::Conflict(code, message) => (
                 StatusCode::CONFLICT,
                 json!({"error": code, "message": message}),
-            ),
-            Self::Forbidden(message) => (
-                StatusCode::FORBIDDEN,
-                json!({"error": "forbidden", "message": message}),
             ),
             Self::Internal => (
                 StatusCode::INTERNAL_SERVER_ERROR,

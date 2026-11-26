@@ -30,8 +30,7 @@ const USER_COLUMNS: &str = "id, email, email_verified, phone, phone_verified, pa
     name, avatar_url, created_at, updated_at, last_login, failed_login_attempts, locked_until, \
     status, role, totp_secret, totp_enabled, backup_codes, password_history, password_changed_at, \
     accepted_terms_at, accepted_privacy_at, recovery_email, recovery_email_verified, \
-    security_alerts, must_reset_password, is_minor, guardian_user_id, erasure_pending, \
-    registered_by, placeholder_phone, claimed_at, phone_disputed_at";
+    security_alerts, must_reset_password, is_minor, guardian_user_id, erasure_pending";
 
 /// What the admin user list filters on. Every field is optional; all given conditions apply.
 #[derive(Debug, Clone, Default)]
@@ -1290,10 +1289,6 @@ struct UserRow {
     is_minor: bool,
     guardian_user_id: Option<Uuid>,
     erasure_pending: bool,
-    registered_by: Option<serde_json::Value>,
-    placeholder_phone: Option<String>,
-    claimed_at: Option<chrono::DateTime<chrono::Utc>>,
-    phone_disputed_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 impl UserRow {
@@ -1336,10 +1331,6 @@ impl UserRow {
             is_minor: self.is_minor,
             guardian_user_id: self.guardian_user_id,
             erasure_pending: self.erasure_pending,
-            registered_by: self.registered_by,
-            placeholder_phone: self.placeholder_phone,
-            claimed_at: self.claimed_at,
-            phone_disputed_at: self.phone_disputed_at,
         })
     }
 }

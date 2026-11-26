@@ -3846,7 +3846,7 @@
           "Sign in"
         ],
         "summary": "Verify OTP and return tokens.",
-        "description": "POST /otp/verify\n\nThis endpoint looks up the most recent pending OTP for the given phone\nnumber so the caller doesn't need to track `request_id`.\n\nWhen a clinic registered the number for a patient, a right code answers `409` with\n`code: identity_claim_required`, the first name the clinic typed and a `claim_token` (300\nseconds, single use). Post the same `identifier` with `claim_token` and `claim` (`yes` or `no`,\nno `code`): `yes` signs in to the clinic's record, `no` to a new account. A used, expired or\nmismatched ticket is `400`.",
+        "description": "POST /otp/verify\n\nThis endpoint looks up the most recent pending OTP for the given phone\nnumber so the caller doesn't need to track `request_id`.",
         "operationId": "otp_verify",
         "requestBody": {
           "content": {
@@ -3895,16 +3895,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OrgSignInRefusal"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "A clinic registered this number for a patient: ask whether this is the person, then post `claim_token` with `claim`",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/IdentityClaimRequired"
                 }
               }
             }
@@ -6427,14 +6417,6 @@
           }
         }
       },
-      "ClaimChoice": {
-        "type": "string",
-        "description": "The answer to \"A clinic registered records for <first name> with this number. Is this you?\".",
-        "enum": [
-          "yes",
-          "no"
-        ]
-      },
       "ClaimRequest": {
         "type": "object",
         "required": [
@@ -7278,41 +7260,6 @@
           }
         }
       },
-      "IdentityClaimRequired": {
-        "type": "object",
-        "description": "`409` from `POST /otp/verify` when the code was right and a clinic registered the number for a\npatient. Nothing changed; post the ticket back with `claim`.",
-        "required": [
-          "error",
-          "code",
-          "first_name",
-          "claim_token",
-          "expires_in"
-        ],
-        "properties": {
-          "claim_token": {
-            "type": "string",
-            "description": "Single use, bound to this number and this patient."
-          },
-          "code": {
-            "type": "string",
-            "description": "Always `identity_claim_required`."
-          },
-          "error": {
-            "type": "string",
-            "description": "A sentence for a client that does not know `code`."
-          },
-          "expires_in": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Seconds the ticket is valid.",
-            "minimum": 0
-          },
-          "first_name": {
-            "type": "string",
-            "description": "The first name the clinic typed; empty when it typed none."
-          }
-        }
-      },
       "IntrospectRequest": {
         "type": "object",
         "required": [
@@ -7839,24 +7786,6 @@
             ],
             "description": "Which app is making this request (for per-app session limits)\nFalls back to client_id if not provided (backward compat)"
           },
-          "claim": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/ClaimChoice",
-                "description": "The answer to \"Is this you?\": `yes` or `no`. Read only with `claim_token`."
-              }
-            ]
-          },
-          "claim_token": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The ticket of a `409 identity_claim_required` answer, sent back with `claim`."
-          },
           "client_id": {
             "type": [
               "string",
@@ -7869,7 +7798,7 @@
               "string",
               "null"
             ],
-            "description": "The OTP code. Not needed with `claim_token`: the ticket shows the code was right."
+            "description": "The OTP code."
           },
           "identifier": {
             "type": "string",

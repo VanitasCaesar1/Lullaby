@@ -400,13 +400,6 @@ pub async fn run_retention_cycle(
     report.add("device_codes", n as u64);
     let n = step("verifications", storage.verification().cleanup_expired()).await;
     report.add("verifications", n as u64);
-    // Claim tickets of placeholder identities, a day after they expired.
-    let n = step(
-        "identity_claim_tickets",
-        storage.placeholders().cleanup_expired_tickets(),
-    )
-    .await;
-    report.add("identity_claim_tickets", n);
     // Deletion OTP metadata is kept only through its 15-minute idempotency window.
     let n = step(
         "deletion_otp_challenges",

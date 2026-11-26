@@ -264,36 +264,22 @@ pub(crate) async fn resolve_phone_user(
     // Resolve identity via credential store (Section 18: Account Integrity)
     let phone_normalized = phone.trim().to_string();
     // Settle who owns the number before looking it up: no unproven claim may answer.
-    // A clinic-registered placeholder holding the number is claimed only in Treato Health
-    // (`/otp/verify`): this route never asks, and refuses without changing anything.
     super::proven_identifier::settle_proven(
         state,
         headers,
         treato_common::CredentialType::Phone,
         phone,
         &phone_normalized,
-        super::proven_identifier::ClaimAnswer::Unasked,
     )
     .await
-    .map_err(|e| match e {
-        treato_common::Error::ClaimRequired { placeholder_id, .. } => {
-            tracing::info!(user_id = %placeholder_id, "phone code sign-in refused: a clinic-registered placeholder holds the number");
-            (
-                StatusCode::CONFLICT,
-                Json(ErrorResponse {
-                    error: super::otp::CLAIM_IN_TREATO_HEALTH.to_string(),
-                }),
-            )
-        }
-        e => {
-            tracing::error!("settle proven phone failed: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
-        }
+    .map_err(|e| {
+        tracing::error!("settle proven phone failed: {}", e);
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: "Internal error".to_string(),
+            }),
+        )
     })?;
     match state
         .storage

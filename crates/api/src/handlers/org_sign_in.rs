@@ -106,8 +106,6 @@ pub enum SignInError {
     /// A refusal that tells the caller when to come back: the same `{"error": "..."}` body and
     /// a `Retry-After` of this many seconds (the lockout gate, `super::login::gate_from`).
     RetryAfter(StatusCode, ErrorResponse, u64),
-    /// `409 identity_claim_required` from `POST /otp/verify` (placeholder identities A5).
-    ClaimRequired(Box<super::otp::IdentityClaimRequired>),
 }
 
 impl From<(StatusCode, Json<ErrorResponse>)> for SignInError {
@@ -133,7 +131,6 @@ impl IntoResponse for SignInError {
                 Json(body),
             )
                 .into_response(),
-            Self::ClaimRequired(body) => (StatusCode::CONFLICT, Json(body)).into_response(),
         }
     }
 }

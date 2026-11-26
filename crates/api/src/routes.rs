@@ -1451,33 +1451,6 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             crate::ratelimit::directory_rate_limit_middleware,
         ));
 
-    // Backend identity routes (placeholder identities A2, A2b, A3): a clinic desk's placeholder,
-    // its number, and the profile backendgo provisions its `users` row from. Scope
-    // `directory:write`; their own bucket (600 a minute per address), because every desk
-    // registration and every first Treato Health request draws on them.
-    let identity_routes = ClassedRoutes::service()
-        .post(
-            "/internal/users",
-            handlers::internal_identities::create_placeholder,
-        )
-        .put(
-            "/internal/users/:user_id/placeholder-phone",
-            handlers::internal_identities::move_placeholder_phone,
-        )
-        .get(
-            "/internal/users/:user_id/profile",
-            handlers::internal_identities::get_profile,
-        )
-        .mount(&mut recorded)
-        .layer(middleware::from_fn_with_state(
-            ServiceAuth::new(state.clone(), SCOPE_DIRECTORY_WRITE),
-            service_middleware,
-        ))
-        .layer(middleware::from_fn_with_state(
-            state.clone(),
-            crate::ratelimit::identity_rate_limit_middleware,
-        ));
-
     // API key verification (Wave 4, M3b): the backend asks whether an organization's key is
     // good. Its own scope and its own bucket, 600 a minute per address, which runs first and is
     // counted apart from the strict 30 a minute above.
@@ -1577,7 +1550,6 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
         .merge(dpdp_routes)
         .merge(internal_routes)
         .merge(directory_routes)
-        .merge(identity_routes)
         .merge(api_key_routes)
         .merge(events_routes)
         .merge(developer_routes)

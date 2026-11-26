@@ -295,7 +295,6 @@ async fn book(state: &AppState, user: &User) -> Option<AccountLockout> {
 async fn wrong_passwords_do_not_lock_otp_sign_in() {
     use super::mfa_policy::SignInOutcome;
     use super::otp::{sign_in_proven, OtpVerifyRequest};
-    use super::proven_identifier::ClaimAnswer;
     if test_database_url().is_none() {
         return;
     }
@@ -318,17 +317,8 @@ async fn wrong_passwords_do_not_lock_otp_sign_in() {
         code: Some("123456".to_string()),
         client_id: None,
         app_source: None,
-        claim_token: None,
-        claim: None,
     };
-    let outcome = sign_in_proven(
-        &state,
-        &axum::http::HeaderMap::new(),
-        &req,
-        &phone,
-        ClaimAnswer::Unasked,
-    )
-    .await;
+    let outcome = sign_in_proven(&state, &axum::http::HeaderMap::new(), &req, &phone).await;
     assert!(
         matches!(outcome, Ok(axum::Json(SignInOutcome::Tokens(_)))),
         "the code signs in despite the password lockout"

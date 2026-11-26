@@ -418,7 +418,7 @@ pub async fn phone_attach_verify(
         user_id,
     )
     .await?;
-    commit_attach(&state, &headers, user, &phone, &attachment).await?;
+    commit_attach(&state, user, &phone, &attachment).await?;
     if proved_at_send {
         if let Err(e) = state
             .storage
@@ -444,13 +444,8 @@ pub async fn phone_attach_verify(
 /// credential is verified again and the old ones are detached again). `attachment` is how the
 /// phone was proved; it is recorded only on a credential this creates. An existing credential of
 /// the account (one added by `add_credential` and verified now) keeps the provenance it had.
-/// A clinic-registered placeholder holding the number loses it once the credential is written
-/// (placeholder identities A7): the code proved the number belongs to this account. If that
-/// fails it is logged and the attach stands; the account now holds the number verified, so the
-/// next code sign-in collides the placeholder in `settle_proven`.
 pub(crate) async fn commit_attach(
     state: &AppState,
-    headers: &axum::http::HeaderMap,
     mut user: User,
     phone: &str,
     attachment: &PhoneAttachment,
@@ -516,12 +511,6 @@ pub(crate) async fn commit_attach(
         .filter(|c| c.credential_type == CredentialType::Phone && c.identifier_normalized != phone)
     {
         state.storage.credentials().detach(old.id).await?;
-    }
-
-    // Only now, with the verified credential written, does the placeholder lose the number: a
-    // failed attach never leaves a placeholder without its number and nobody holding it.
-    if let Err(e) = super::proven_identifier::collide_placeholders(state, headers, phone).await {
-        tracing::error!(user_id = %user_id, error = %e, "could not collide a placeholder after a phone attach; the next code sign-in will");
     }
 
     let audit = AuditLog::new(user_id, AuditAction::PhoneChanged).with_details(if had_phone {

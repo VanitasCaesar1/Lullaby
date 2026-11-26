@@ -558,28 +558,6 @@ pub mod key {
     /// `users.email`/`users.phone` moved off the account) or `taken_over` (an account that
     /// proved nothing was reset and handed to the code holder). Fires no hook.
     pub const IDENTIFIER_UNPROVEN_CLAIM_SETTLED: &str = "Identifier.UnprovenClaim.Settled";
-    /// A machine client (the backend, for a clinic desk) created a placeholder account for a
-    /// phone a network clinic registered (`POST /internal/users`, placeholder identities A2).
-    /// Actor: the client; target: the placeholder; metadata `clinic_id`. No phone. Fires no hook.
-    pub const USER_PLACEHOLDER_CREATED: &str = "User.Placeholder.Created";
-    /// A person proved a placeholder's number by code and answered "Yes": they now sign in to it
-    /// (A4). Target: the placeholder. No phone or name. Fires no hook.
-    pub const USER_PLACEHOLDER_CLAIMED: &str = "User.Placeholder.Claimed";
-    /// A placeholder lost its number (A4): `metadata.op` is `declined` (the person who proved the
-    /// number answered "No") or `collided` (a verified owner holds the number). Fires no hook.
-    pub const USER_PLACEHOLDER_DISPUTED: &str = "User.Placeholder.Disputed";
-    /// The registering clinic set, moved or cleared an unclaimed placeholder's number
-    /// (`PUT /internal/users/:id/placeholder-phone`, A2b). `metadata.op`: `set` or `cleared`,
-    /// with `clinic_id`. No phone. Fires no hook.
-    pub const USER_PLACEHOLDER_PHONE_UPDATED: &str = "User.Placeholder.PhoneUpdated";
-    /// `POST /internal/users` answered with the id of an account that already holds the phone
-    /// verified (`existing: true, placeholder: false`, A2): the machine client learned which
-    /// account owns a number. Actor: the client; target: that account. Ids only, no phone, name
-    /// or email. Fires no hook.
-    pub const USER_PLACEHOLDER_OWNER_ANSWERED: &str = "User.Placeholder.OwnerAnswered";
-    /// A machine client read an account's profile (`GET /internal/users/:id/profile`, A3).
-    /// Actor: the client; target: the account. Ids only, no phone, name or email. Fires no hook.
-    pub const USER_PROFILE_READ_BY_SERVICE: &str = "User.Profile.ReadByService";
     /// A console administrator, or the backend's machine client, had the existing magic link
     /// mailed to an account's own verified address (`docs/designs/sign-in-tokens.md`). The actor
     /// is the admin or the client, the target is the user; no address, link or token is
@@ -817,12 +795,6 @@ pub mod key {
         APPLICATION_UPDATED,
         USER_MINOR_UPDATED,
         IDENTIFIER_UNPROVEN_CLAIM_SETTLED,
-        USER_PLACEHOLDER_CREATED,
-        USER_PLACEHOLDER_CLAIMED,
-        USER_PLACEHOLDER_DISPUTED,
-        USER_PLACEHOLDER_PHONE_UPDATED,
-        USER_PLACEHOLDER_OWNER_ANSWERED,
-        USER_PROFILE_READ_BY_SERVICE,
         USER_SIGN_IN_LINK_SENT,
         SIGNING_KEY_NO_ACTIVE_SIGNER,
         SIGNING_KEY_CREATED,

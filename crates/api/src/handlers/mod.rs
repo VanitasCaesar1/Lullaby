@@ -49,9 +49,6 @@ pub mod internal_api_keys;
 mod internal_api_keys_tests;
 pub mod internal_directory;
 pub mod internal_erasure;
-pub mod internal_identities;
-#[cfg(test)]
-mod internal_identities_tests;
 pub mod internal_sign_in_links;
 pub mod introspect;
 pub mod jit;

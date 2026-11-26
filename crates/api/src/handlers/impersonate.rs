@@ -310,18 +310,6 @@ pub async fn impersonate_user(
             }),
         ))?;
 
-    // An unclaimed clinic-registered placeholder belongs to nobody yet: nobody, staff
-    // included, gets a session on it until the person proves the number and answers "Yes"
-    // (placeholder identities A4).
-    if target.is_unclaimed_placeholder() {
-        return Err((
-            StatusCode::CONFLICT,
-            Json(ErrorResponse {
-                error: "Cannot impersonate an unclaimed clinic-registered account".to_string(),
-            }),
-        ));
-    }
-
     // Can't impersonate admins (privilege escalation prevention).
     //
     // SECURITY: this is a privilege-escalation GUARD, not a UI hint, so it
@@ -901,62 +889,6 @@ pub(crate) mod tests {
         assert_eq!(
             try_impersonate(&app, &admin_token, rbac_admin.id).await,
             StatusCode::FORBIDDEN
-        );
-
-        // Control: an ordinary user can be impersonated.
-        let plain = make_user(&state, UserStatus::Active, UserRole::User).await;
-        assert_eq!(
-            try_impersonate(&app, &admin_token, plain.id).await,
-            StatusCode::OK
-        );
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    async fn an_unclaimed_placeholder_cannot_be_impersonated() {
-        // DB-backed. A clinic-registered placeholder nobody has claimed gets no session, not even
-        // an Owner's impersonation: 409, and no session row is written.
-        if test_database_url().is_none() {
-            return;
-        }
-        let state = test_state().await;
-        let app = app_for(state.clone()).await;
-        let admin = make_user(&state, UserStatus::Active, UserRole::SuperAdmin).await;
-        let (admin_token, _) = session_token(&state, &admin).await;
-        let phone = format!("+9197{:08}", Uuid::new_v4().as_u128() % 100_000_000);
-        let placeholder = Uuid::new_v4();
-        state
-            .storage
-            .placeholders()
-            .create(&treato_storage::placeholders::NewPlaceholder {
-                id: placeholder,
-                phone: &phone,
-                given_name: "Lakshmi",
-                family_name: None,
-                clinic_id: Uuid::new_v4(),
-                client_id: "treato-backend",
-            })
-            .await
-            .unwrap();
-        let before = state
-            .storage
-            .lockout()
-            .count_recent_impersonations(admin.id, 1)
-            .await
-            .unwrap();
-
-        assert_eq!(
-            try_impersonate(&app, &admin_token, placeholder).await,
-            StatusCode::CONFLICT
-        );
-        assert_eq!(
-            state
-                .storage
-                .lockout()
-                .count_recent_impersonations(admin.id, 1)
-                .await
-                .unwrap(),
-            before,
-            "no impersonation session was written"
         );
 
         // Control: an ordinary user can be impersonated.

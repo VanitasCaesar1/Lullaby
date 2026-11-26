@@ -60,20 +60,6 @@ pub struct User {
     /// only by the erasure store; the auth middleware reads it to cancel the job on activity.
     #[serde(default)]
     pub erasure_pending: bool,
-    /// Set when a clinic's desk created the row as a placeholder (migration 110):
-    /// `{"clinic_id", "client_id", "at", "given_name"}`. Written only by the placeholder store.
-    #[serde(default)]
-    pub registered_by: Option<serde_json::Value>,
-    /// The number a clinic registered for an unclaimed placeholder. Never a sign-in identifier:
-    /// no lookup by phone reads it except the placeholder store's own.
-    #[serde(default)]
-    pub placeholder_phone: Option<String>,
-    /// When a person proved the number and answered "Yes" (the placeholder was claimed).
-    #[serde(default)]
-    pub claimed_at: Option<DateTime<Utc>>,
-    /// When the placeholder lost its number to a "No" or to a verified owner.
-    #[serde(default)]
-    pub phone_disputed_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -163,10 +149,6 @@ impl User {
             is_minor: false,
             guardian_user_id: None,
             erasure_pending: false,
-            registered_by: None,
-            placeholder_phone: None,
-            claimed_at: None,
-            phone_disputed_at: None,
         }
     }
 
@@ -205,10 +187,6 @@ impl User {
             is_minor: false,
             guardian_user_id: None,
             erasure_pending: false,
-            registered_by: None,
-            placeholder_phone: None,
-            claimed_at: None,
-            phone_disputed_at: None,
         }
     }
 
@@ -222,17 +200,6 @@ impl User {
         } else {
             ""
         }
-    }
-
-    /// Whether a clinic's desk created this row as a placeholder (migration 110), claimed or not.
-    pub fn is_placeholder(&self) -> bool {
-        self.registered_by.is_some()
-    }
-
-    /// A placeholder nobody has claimed yet: its contact details are the clinic's, not a
-    /// person's, so they are not edited by hand (console) and nobody signs in to it.
-    pub fn is_unclaimed_placeholder(&self) -> bool {
-        self.registered_by.is_some() && self.claimed_at.is_none()
     }
 
     /// Check if user has a password set (required for password login)

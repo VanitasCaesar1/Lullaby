@@ -350,8 +350,6 @@ pub async fn email_otp_verify(
         CredentialType::Email,
         &email,
         &email,
-        // An email is never a placeholder's number: `ClaimRequired` cannot come back.
-        super::proven_identifier::ClaimAnswer::Unasked,
     )
     .await
     .map_err(|e| {
@@ -394,8 +392,7 @@ pub async fn email_otp_verify(
                 )
             })?,
         _ => {
-            // Fallback: legacy users.email. An unclaimed placeholder's address answers as an
-            // unknown one (placeholder identities A4).
+            // Fallback: legacy users.email.
             state
                 .storage
                 .users()
@@ -410,7 +407,6 @@ pub async fn email_otp_verify(
                         }),
                     )
                 })?
-                .filter(|user| !user.is_unclaimed_placeholder())
                 .ok_or_else(|| {
                     (
                         StatusCode::NOT_FOUND,

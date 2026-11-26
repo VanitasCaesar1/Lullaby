@@ -131,14 +131,12 @@ async fn find_user_by_email(state: &AppState, email: &str) -> Result<Option<User
             return Ok(Some(user));
         }
     }
-    // An unclaimed placeholder's address answers as an unknown one (placeholder identities A4).
-    Ok(state
+    state
         .storage
         .users()
         .get_by_email(email)
         .await
-        .map_err(db_error)?
-        .filter(|user| !user.is_unclaimed_placeholder()))
+        .map_err(db_error)
 }
 
 // ============================================================================
@@ -537,20 +535,12 @@ pub async fn magic_link_verify(
 
     let email = row.email.as_str();
     // Settle who owns the address before looking it up: no unproven claim may answer.
-    // An email is never a placeholder's number: `ClaimRequired` cannot come back.
-    super::proven_identifier::settle_proven(
-        &state,
-        &headers,
-        CredentialType::Email,
-        email,
-        email,
-        super::proven_identifier::ClaimAnswer::Unasked,
-    )
-    .await
-    .map_err(|e| {
-        tracing::error!(error = %e, "settle proven email failed");
-        internal()
-    })?;
+    super::proven_identifier::settle_proven(&state, &headers, CredentialType::Email, email, email)
+        .await
+        .map_err(|e| {
+            tracing::error!(error = %e, "settle proven email failed");
+            internal()
+        })?;
     let (user, is_new_user) = match row.purpose {
         OneTimeTokenPurpose::SignIn => {
             let user = find_user_by_email(&state, email)
@@ -1490,76 +1480,5 @@ mod tests {
         })
         .await;
         let _ = state.storage.users().delete(user.id).await;
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    async fn a_placeholder_address_proven_by_link_signs_nobody_in_and_changes_nothing() {
-        // DB-backed. A clinic-registered placeholder's `placeholder-<id>@treato.local` address
-        // proven by a link is an unknown address: no sign-in, and the placeholder is not taken
-        // over (before, `settle_proven` reset it and the link signed in on it).
-        if test_database_url().is_none() {
-            return;
-        }
-        let (state, _mails) = state_with_mail().await;
-        let app = app_for(state.clone()).await;
-        let id = Uuid::new_v4();
-        let phone = format!("+9197{:08}", Uuid::new_v4().as_u128() % 100_000_000);
-        state
-            .storage
-            .placeholders()
-            .create(&treato_storage::placeholders::NewPlaceholder {
-                id,
-                phone: &phone,
-                given_name: "Lakshmi",
-                family_name: None,
-                clinic_id: Uuid::new_v4(),
-                client_id: BACKEND_CLIENT_ID,
-            })
-            .await
-            .unwrap();
-        let email = format!("placeholder-{id}@treato.local");
-        let before = state.storage.users().get(id).await.unwrap().unwrap();
-
-        with_row(&state, true, true, |st| async move {
-            let link = st
-                .storage
-                .one_time_tokens()
-                .create(NewOneTimeToken {
-                    email: &email,
-                    purpose: OneTimeTokenPurpose::SignIn,
-                    client_id: None,
-                    app_source: None,
-                    request_ip: None,
-                    ttl: std::time::Duration::from_secs(900),
-                })
-                .await
-                .unwrap();
-            let res = call(&app, "/magic-link/verify", json!({"token": link})).await;
-            assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
-            assert_eq!(res.json(), json!({"error": "invalid_or_expired_link"}));
-        })
-        .await;
-
-        let after = state.storage.users().get(id).await.unwrap().unwrap();
-        assert!(after.is_unclaimed_placeholder());
-        assert_eq!(after.email, before.email);
-        assert!(!after.email_verified);
-        assert_eq!(after.placeholder_phone.as_deref(), Some(phone.as_str()));
-        assert_eq!(after.status, UserStatus::Active);
-        assert_eq!(after.last_login, before.last_login);
-        assert_eq!(after.updated_at, before.updated_at);
-        let settled = state
-            .storage
-            .audit()
-            .list_events(&treato_storage::audit::AuditEventFilter {
-                target_id: Some(id.to_string()),
-                key_prefix: Some(audit_key::IDENTIFIER_UNPROVEN_CLAIM_SETTLED.to_string()),
-                limit: 10,
-                ..Default::default()
-            })
-            .await
-            .unwrap();
-        assert!(settled.events.is_empty(), "the placeholder was not settled");
-        let _ = state.storage.users().delete(id).await;
     }
 }

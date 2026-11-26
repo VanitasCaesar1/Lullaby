@@ -98,8 +98,6 @@ pub const ERASED_TABLES: &[(&str, &str)] = &[
     ("organization_members", "user_id"),
     ("step_up_proofs", "user_id"),
     ("account_deletion_otp_challenges", "user_id"),
-    // Claim tickets of a placeholder (migration 110): bound to its number.
-    ("identity_claim_tickets", "user_id"),
     ("user_metadata", "user_id"),
     ("user_suspensions", "user_id"),
     ("user_invitations", "user_id"),
@@ -721,8 +719,7 @@ impl ErasureStore {
                  password_history = '[]'::jsonb, recovery_email = NULL, \
                  recovery_email_verified = FALSE, locked_until = NULL, failed_login_attempts = 0, \
                  must_reset_password = FALSE, guardian_user_id = NULL, erasure_pending = FALSE, \
-                 has_password = FALSE, passkey_count = 0, placeholder_phone = NULL, \
-                 registered_by = NULL, updated_at = $3 WHERE id = $1",
+                 has_password = FALSE, passkey_count = 0, updated_at = $3 WHERE id = $1",
         )
         .bind(job.user_id)
         .bind(format!("erased+{}@erased.invalid", job.user_id))

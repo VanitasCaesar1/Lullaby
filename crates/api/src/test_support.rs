@@ -288,7 +288,6 @@ async fn build_test_state(
         admin_rate_limiter: Arc::new(ratelimit::AdminRateLimiter::new(30, 60)),
         api_key_rate_limiter: Arc::new(ratelimit::AdminRateLimiter::named("apikeys", 600, 60)),
         events_rate_limiter: Arc::new(ratelimit::AdminRateLimiter::named("events", 120, 60)),
-        identity_rate_limiter: Arc::new(ratelimit::AdminRateLimiter::named("identities", 600, 60)),
         directory_items_limiter: Arc::new(ratelimit::AdminRateLimiter::named(
             "directory_items",
             ratelimit::DIRECTORY_ITEMS_PER_MINUTE,

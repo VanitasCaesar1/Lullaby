@@ -40,7 +40,7 @@ pub use credential::{
 };
 pub use crypto::{sha256_hex, CryptoError, SecretBox};
 pub use email::{EmailConfig, EmailTemplate};
-pub use error::{ClaimName, Error, Result};
+pub use error::{Error, Result};
 pub use group::{Group, GroupMember, GroupRole};
 pub use lockout::{AccountLockout, ImpersonationLog, UserKnownIp};
 pub use oauth::{
