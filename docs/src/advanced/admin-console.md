@@ -1,7 +1,7 @@
 # Admin console
 
 The console is the operator's tool: users, organizations, applications, sign-in settings, email and SMS providers,
-security, audit, webhooks, log streams, keys and secrets. It lives at `/dashboard` in the same web app as the hosted sign-in, and its API is the
+branding, security, audit, webhooks, log streams, keys and secrets. It lives at `/dashboard` in the same web app as the hosted sign-in, and its API is the
 `/admin/*`, `/clients*` and `/metrics` routes.
 
 ## The first Owner
@@ -59,6 +59,11 @@ cookie and by the server only as a hash. Every console request:
   email or SMS provider, and similar. The console
   asks for the authenticator code or the passkey and sends the proof as `X-Lullaby-Step-Up`.
   `CONSOLE_STEP_UP_REQUIRED=false` turns it off.
+
+## Branding
+
+**Branding** edits the deployment's brand and each app's, with a live preview of the sign-in page; publishing needs
+a step-up proof. See [Branding your sign-in](./branding.md).
 
 ## Impersonation
 

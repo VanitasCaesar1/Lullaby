@@ -26,6 +26,17 @@ Nothing in the code or the seeded data is tied to one company, country or provid
 - **Upgrades.** Lullaby has one baseline migration and no deployment that applied it. From the first release on,
   migrations are append-only; add an upgrade test that applies release N's schema and data, then N+1's migrations.
 
+### Branding
+
+- **Per-organization branding.** An organization's members see its logo and colours (selected by an
+  `organization_id` sign-in parameter or the organization's SSO domain), as a layer between the app's and the
+  deployment's. The resolution already layers; it needs a column, an API, the console section and the selector.
+- **Texts in more languages from the console.** The API stores overrides per language and the pages pick by
+  `ui_locales` / `Accept-Language`; the console edits English only. Emails always use English overrides.
+- **Per-app texts.** Words are deployment-wide; an app can change its name and login message, not every key.
+- **Every email body line by key.** Each kind's subject and an opening line can be changed; the rest of a body is the
+  built-in text.
+
 ### Correctness and hardening
 
 - **Flaky tests.** The suite passes, but a few DB-backed tests are flaky only when the whole suite shares one database

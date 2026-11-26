@@ -1,0 +1,181 @@
+# Branding your sign-in
+
+Lullaby's hosted pages (sign-in, sign-up, codes, consent, device, recovery), its emails and its console carry your
+brand: your name in every tab title and message, your logo, colours, typeface and layout, and your words. You set a
+brand for the whole deployment and, where an app needs its own look, a brand for that app over it.
+
+![A deployment brand: navy primary, split layout with a panel image, custom heading](../images/branding/acme-split-light.png)
+
+## Where a brand comes from
+
+Each field is taken from the first of these that sets it:
+
+1. **The app's branding** (console: Branding, then the app; or `PUT /admin/clients/:id/branding`), while that app is
+   signing someone in (`?client_id=` on the page).
+2. **The app's registration**: its logo, privacy and terms links, and the older colour fields of `oauth_clients`.
+3. **The deployment's branding** (console: Branding; `PUT /admin/branding`).
+4. **`[branding]` in config.toml** and the environment, so a fresh deployment is branded with no database edits.
+5. Lullaby's defaults.
+
+An empty value in the console means "inherit". Through the API, an empty string means "none here, do not inherit"
+(an app that wants no login message although the deployment has one).
+
+The console and the account pages always use the deployment's brand, never an app's.
+
+```toml
+[branding]
+product_name = "Acme"            # PRODUCT_NAME; no colon (authenticator apps put the name before one)
+primary_color = "#0b1f4d"        # BRAND_PRIMARY_COLOR
+logo_url = "https://cdn.acme.example/logo.svg"   # BRAND_LOGO_URL
+icon_url = "https://cdn.acme.example/icon.png"   # BRAND_ICON_URL
+layout = "split"
+privacy_url = "https://acme.example/privacy"     # BRAND_PRIVACY_URL
+```
+
+Any field below can go in `[branding]`; the environment variables are `PRODUCT_NAME`, `BRAND_LOGO_URL`,
+`BRAND_LOGO_DARK_URL`, `BRAND_ICON_URL`, `BRAND_PRIMARY_COLOR`, `BRAND_PRIMARY_COLOR_DARK`, `BRAND_BACKGROUND_COLOR`,
+`BRAND_PRIVACY_URL`, `BRAND_TERMS_URL` and `BRAND_SUPPORT_URL`. The server refuses to start on a value it would refuse
+from the console.
+
+## What you can set
+
+| Field | Effect |
+|---|---|
+| `product_name` | The name in tab titles (`Sign in · Acme`), emails, SMS codes, the authenticator app's issuer and the passkey prompt (unless `[webauthn] rp_name` is set). For an app, the name its pages show. |
+| `logo_url`, `logo_dark_url` | The logo above the card, and the one used on the dark theme (default: the light one). Without a logo the page shows the icon and the name. |
+| `icon_url` | The square icon: the browser tab, the console's sidebar, the mark beside the name. Without one the console shows your name's initial. |
+| `primary_color`, `primary_color_dark` | Buttons, links, focus rings and selection. The dark one defaults to the light one, lightened until it stands out on the dark card. Labels on it are white or dark, whichever reads better. |
+| `background_color`, `background_color_dark`, `accent_color` | The page behind the card, light and dark, and the glow behind the card. |
+| `layout` | `centered` (one card), `split` (a panel beside the card on wide screens: the background image, or the primary colour with the login message), `full_bleed` (the background image behind the whole page). |
+| `background_image_url` | The split panel or the full page. |
+| `corners` | `square`, `subtle`, `rounded` (default), `pill`. |
+| `button_style` | `solid` (default), `soft` (a tint with the primary's text), `outline`. |
+| `font` | `default` (the bundled Manrope), `system`, `humanist`, `geometric`, `serif`, `rounded`, `mono`: stacks of fonts the visitor's device already has. `custom` uses an uploaded WOFF or WOFF2 file (`custom_font_url`). No font is ever loaded from a third party. |
+| `color_scheme` | `auto` (the visitor's choice), `light` or `dark`, on the hosted pages. |
+| `login_message` | One line above the card (280 characters, plain text). |
+| `privacy_url`, `terms_url`, `support_url` | The links under the card (Privacy, Terms, Help). |
+| `show_powered_by` | "Powered by Lullaby" under the card. Off unless you turn it on. |
+| `custom_css` | A stylesheet for the hosted pages (see below). |
+
+Colours are `#rgb` or `#rrggbb`. Images are an uploaded file or an `https://` address. The console warns when a
+colour is hard to read (a button label under 4.5:1, a primary under 3:1 against the card).
+
+![The console's Branding page with its live preview](../images/branding/console-branding.png)
+
+## The console
+
+**Branding** in the console (Admin role) edits the deployment's brand, or one app's (pick it at the top, or open it
+from **Applications**). Each field shows what it would inherit. The preview beside it is the real sign-in page at
+desktop or phone width, light or dark, and follows every keystroke; nothing changes for visitors until you
+**Publish**, which asks you to confirm it is you (step-up `console_branding_change`). **Reset** removes what the
+console set; the pages go back to `[branding]` (for an app: to the deployment's brand).
+
+A change takes effect at once on the server that saved it and within ten seconds on every other one. Each save,
+reset, upload and delete is in the audit log (`Branding.Updated`, `Branding.Reset`, `Branding.App.Updated`,
+`Branding.App.Reset`, `Branding.Asset.Uploaded`, `Branding.Asset.Deleted`), naming the fields that changed, never
+their values.
+
+![An app's own brand over the deployment's: teal, full-page image, soft pill buttons](../images/branding/app-full-page.png)
+
+## Words
+
+Every heading, line and button of the sign-in, sign-up, code, password, two-step, consent and device screens, the
+footer links, and each email's subject and an opening line (by the message kind, see
+[SMS and email delivery](./messaging.md)) and the email footer can be changed. `GET /admin/branding` lists every key
+(`text_keys`) with its English default and the placeholders it may use: `{product}` (the product name) and, on the
+sign-in pages, `{app}` (the app's name). Texts are plain text: no markup, no line breaks.
+
+Texts are stored per language (`{"en": {"sign_in.title": "Welcome to {product}"}}`); the console edits English. A page
+uses English overrides, then those of the first language the browser asks for (`ui_locales` on the page, else
+`Accept-Language`) that has any. Emails use English.
+
+## Files
+
+Logos, icons, background images and fonts can be uploaded (`POST /admin/branding/assets` with the file as the body)
+instead of linked. Lullaby reads the type from the bytes (PNG, JPEG, GIF, WebP, ICO, SVG, WOFF2, WOFF), never from the
+name, and keeps images up to 512 KB and fonts up to 1 MB, 200 files in all. A file is addressed by the SHA-256 of its
+bytes (`/branding/assets/<sha256>.svg`), so it is served with `Cache-Control: immutable` and a new version is a new
+address. A file in use cannot be deleted.
+
+An SVG is checked element by element before it is stored: only elements and attributes that draw are accepted; no
+script, no event handler, no `foreignObject`, no link outside the file, no DTD, and no namespace other than SVG, XLink
+and the inert editor metadata of Inkscape, Sodipodi and RDF. Every file is also served with
+`Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox` and `nosniff`, so a file opened on
+its own address can run nothing.
+
+## Custom CSS
+
+Custom CSS is for the hosted pages only: the console and the account pages never load it, so a broken stylesheet
+cannot lock an administrator out. It is served by Lullaby (`/branding/custom.css`, and
+`/branding/apps/<client_id>/custom.css` after it for an app) with a versioned address.
+
+CSS cannot run script in any browser Lullaby supports, but it can load things and leak what a page shows (a selector
+on a field's value paired with a background image is a key logger). So a stylesheet may load nothing but your uploaded
+files:
+
+- `url()` may name only an uploaded file (`/branding/assets/...`) or a `#fragment`;
+- `@import`, `image-set()`, `image()`, `cross-fade()`, `element()`, `@charset` and `@namespace` are refused;
+- backslash escapes and `<` are refused, and comments are removed before the check, so nothing can be hidden;
+- the page's Content-Security-Policy is the second wall: images and fonts may come only from Lullaby and from the
+  origins of the brand's own image addresses.
+
+The check refuses rather than rewrites, and saving needs a step-up proof. Stable hooks to style against: `.sf` (the
+page) with `data-layout`, `data-corners` and `data-buttons`, and `[data-brand-part]` on `page`, `panel`, `logo`,
+`message`, `card`, `footer` and `powered-by`. The design tokens in `web/src/styles/tokens.css` can be redefined on
+`.sf`.
+
+## What the server does with it
+
+`index.html` is never served as a plain file. For every page the server writes the brand into it before any script
+runs: the `<title>` (`Sign in · Acme`, `Admin console · Acme`), the description, the theme colours, the icon, Open
+Graph tags (`og:title`, `og:site_name`, `og:image` from the logo), the brand's colours and font as CSS variables, the
+resolved brand as JSON for the app, and on the hosted pages the custom stylesheets and a forced light or dark. So the
+first paint, a link preview and a client that runs no script all show your brand, and nothing flashes. The page's
+Content-Security-Policy allows the inline theme script by its hash and adds only the origins of the brand's external
+images and stylesheets.
+
+Emails take the primary colour for buttons and codes (dark ink when the colour would not read on white), the logo at
+the top (an uploaded logo is linked under `[email] base_url`), and your subject, opening line and footer.
+
+## API
+
+- `GET /branding?client_id=&ui_locales=` (public): the resolved brand of the deployment or an app, as the pages use it.
+- `GET /clients/:client_id/branding` (public): the older per-app answer, from the same resolution, with the whole brand
+  in `brand`.
+- `GET /admin/branding`: the saved settings and texts, what `[branding]` gives (`defaults`), the resolved brand,
+  contrast warnings, the text keys and the fonts.
+- `PUT /admin/branding` `{"settings": {...}, "texts": {...}}`, `DELETE /admin/branding`: save or reset (step-up).
+- `GET`, `PUT` `{"settings": {...}}` and `DELETE /admin/clients/:client_id/branding`: an app's own brand (`inherited`
+  is what it gets without one). Saving and removing need a step-up proof.
+- `GET /admin/branding/assets`, `POST /admin/branding/assets`, `DELETE /admin/branding/assets/:id`.
+
+A refused body answers `400 invalid_branding` with `problems: [{"field", "message"}]`, one per field.
+
+## How this compares
+
+| | Lullaby | WorkOS AuthKit | Clerk | Auth0 | Logto | Zitadel |
+|---|---|---|---|---|---|---|
+| Light and dark colours | yes | yes | CSS variables | unknown | brand colour | yes |
+| Dark logo | yes | no | no | no | yes | yes |
+| Uploaded files | yes (checked SVG) | yes | no | URLs only | yes | yes |
+| Fonts | system stacks or an upload, never a CDN | Google Fonts | any (your code) | WOFF URL | via CSS | TTF upload |
+| Layouts | centred, split, full page | centred, split | per component | widget position | via CSS | no |
+| Custom CSS | yes, loads nothing from elsewhere | yes | your own code | via page templates | yes | no |
+| Per app | yes | yes | per component | via templates | yes | per project |
+| Per organization | not yet | unknown | no | yes | yes | yes |
+| Texts by key and language | yes | some | yes | per prompt | yes | per screen |
+| Live preview | yes | yes | theme editor | yes | yes | preview, then apply |
+| "Powered by" off | default off | unknown | paid plan | unknown | yes | yes |
+
+Deliberately left out: a page template language (Auth0's Liquid templates): it is an HTML injection surface that
+breaks on every change of the page's structure; and uploading your own sign-in app (Logto's "bring your UI"): an app
+that wants its own UI calls the API directly.
+
+![The identifier field offers a fix for a comma in the address](../images/branding/identifier-hint.png)
+
+## The identifier field
+
+The sign-in and sign-up field is forgiving: spaces around the address are dropped. A comma in the domain
+(`ana@acme,com`), a mistyped ending (`.con`) or a common mail provider one or two keys away (`gmial.com`) is offered
+under the field ("Did you mean ana@acme.com?") as a one-tap fix. Nothing is changed without that tap: an unusual
+domain may be exactly right.

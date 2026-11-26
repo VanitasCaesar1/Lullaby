@@ -14,9 +14,10 @@ none decorative; a state change under 250 ms.
 ## Kit (all under `web/src/`)
 
 - **Tokens:** `styles/tokens.css` is the only palette. Light on `:root`, dark on `<html data-theme="dark">`
-  (`lib/color-mode.ts`). Every brand colour derives from `--primary-fill`; an app's branding
-  (`GET /clients/:id/branding`: primary, background, accent, logo, custom CSS URL) is written onto `<html>` by
-  `lib/branding.ts`, so pages must use tokens, never fixed colours. `--primary-fill` is the one primary action and the
+  (`lib/color-mode.ts`); `.light` / `.dark` force one on a subtree. Every brand colour derives from `--primary-fill`.
+  The deployment's brand is injected by the server (`#lullaby-brand-data`, `:root` variables); an app's brand goes on
+  the sign-in frame itself (`lib/branding.ts`, `frameVars`), so pages must use tokens, never fixed colours. Words a
+  brand may change go through `brandText(brand, key, default)`. `--primary-fill` is the one primary action and the
   selection; blue-as-text is `--primary-text`. Font: Manrope (`--font-sans`).
 - **Controls:** shadcn on `@base-ui/react`, in `components/shadcn/` only (local changes in its `UPSTREAM.md`). Do not
   run the shadcn CLI.
@@ -28,12 +29,12 @@ none decorative; a state change under 250 ms.
 - **Shell:** `components/shell/AppShell.tsx` (`ConsoleLayout`, `AccountLayout`), sidebar, top bar, environment badge.
   Pages render `SoftPage` + `SoftPageHeader`; do not rebuild chrome in a page.
 - **Sign-in frame:** `components/auth/SignInFrame.tsx` + `styles/signin-frame.css`. Every hosted page (sign-in,
-  consent, device, codes, recovery, link and status pages) sits in one centred card: above it the signing-in app's logo
-  (else the product mark and name from `/sign-in-experience`), the app's `login_message`, and below it the app's privacy
-  and terms links. `size="wide"` for consent and device pages. No mascot, no illustration, no country or
+  consent, device, codes, recovery, link and status pages) sits in one card in the brand's layout (centred, split or
+  full page): above it the brand's logo (else its icon or the product mark and name), the `login_message`, and below it
+  the help, privacy and terms links (docs: `advanced/branding.md`). `size="wide"` for consent and device pages. No mascot, no illustration, no country or
   industry-specific copy.
-- **App name:** show the app's display name, never the client id (`lib/branding.ts`, from
-  `GET /clients/:id/branding`).
+- **App name:** show the app's display name, never the client id (`lib/branding.ts`, from the injected brand or
+  `GET /branding?client_id=`).
 - **Toasts:** `lib/toast.ts` (sonner).
 
 ## Registers

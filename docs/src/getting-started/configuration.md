@@ -30,7 +30,7 @@ retention schedule, global roles and the organization role template.
 | `[keys]` | key file paths (`KEYS_PATH` moves them all) |
 | `[password_policy]` | length, character classes, history, expiry, breach check (`PASSWORD_BREACH_CHECK_MODE`) |
 | `[conditional_access]` | IP allow-list, MFA from untrusted networks, allowed countries |
-| `[branding]` | `product_name` (`PRODUCT_NAME`): emails, SMS, authenticator issuer, passkey prompt |
+| `[branding]` | `product_name` (`PRODUCT_NAME`) and the defaults of the deployment's look: logo, icon, colours, layout, links (`BRAND_*`); the console's Branding page overrides them ([Branding your sign-in](../advanced/branding.md)) |
 | `[sms]`, `[email]` | message providers: see [SMS and email delivery](../advanced/messaging.md) |
 | `[cors]` | browser origins (`CORS_ALLOWED_ORIGINS`, comma-separated) |
 | `[webauthn]` | passkey relying party: `rp_id`, origins, Android key hashes (`WEBAUTHN_*`) |

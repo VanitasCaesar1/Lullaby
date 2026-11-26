@@ -126,26 +126,22 @@ returned by `GET /clients/:client_id`.
 
 ### Branding on the hosted pages
 
-The hosted sign-in, consent and device pages take each client's look from the public
-`GET /clients/:client_id/branding`, which answers `name`, `logo_url`, `primary_color`,
-`background_color`, `accent_color`, `custom_css_url`, `favicon_url`, `login_message`,
-`privacy_policy_url` and `terms_url` (each `null` when unset). Without them the pages use
-Lullaby's neutral look.
+While a client is signing someone in (`?client_id=` on the page), the hosted pages wear its brand: its own branding
+(console: Branding, then the app; `PUT /admin/clients/:id/branding`) over its registration over the deployment's
+brand. See [Branding your sign-in](./branding.md) for every field.
+
+The registration fields below are the bottom of the app's layer: they apply when the app's own branding does not set
+the same thing. A value that is not a hex colour or an https URL is ignored.
 
 | Field | On the hosted pages |
 |-------|---------------------|
-| `name` | "to continue to &lt;name&gt;" and the consent heading |
-| `logo_url` | Above the card, instead of the product mark (https only) |
-| `primary_color` | Buttons, focus and selection, light and dark (`#rgb` or `#rrggbb`); the label on it is white or dark, whichever reads better |
-| `background_color`, `accent_color` | The page background and the tint behind the card, light mode only |
-| `login_message` | One line above the card |
-| `privacy_policy_url`, `terms_url` | The links under the card and in "By continuing, you agree to..." (shown only when set) |
-| `custom_css_url` | A stylesheet loaded on the page; it may redefine any token in `web/src/styles/tokens.css` (https only) |
-| `favicon_url` | The tab icon (https only) |
+| `name` | "to continue to &lt;name&gt;", the consent heading, and the name on its pages |
+| `logo_url` | The logo above the card |
+| `privacy_policy_url`, `terms_url` | The links under the card and in "By continuing, you agree to..." |
+| `primary_color`, `background_color`, `accent_color`, `favicon_url`, `login_message`, `custom_css_url` | Older per-app fields (set in SQL), still read: the primary, the page background, the glow, the tab icon, the line above the card, and an https stylesheet (its origin is added to the page's `style-src`) |
 
-A value that is not a hex colour or an https URL is ignored. The product name in titles and copy
-comes from `[branding] product_name` through `GET /sign-in-experience` (`product_name`), which also
-says whether the directory sign-in is on (`ldap_sign_in`).
+The public `GET /clients/:client_id/branding` answers these fields as the pages resolve them, and the whole brand in
+`brand`; `GET /branding?client_id=` answers the brand alone.
 
 ## Security Recommendations
 

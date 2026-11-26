@@ -195,6 +195,12 @@ Authorization: Bearer <admin_token>
 
 ---
 
+## Branding
+
+`GET`, `PUT`, `DELETE /admin/branding`; `GET`, `PUT`, `DELETE /admin/clients/:client_id/branding`;
+`GET`, `POST /admin/branding/assets` and `DELETE /admin/branding/assets/:id`. Saving and resetting need a
+`console_branding_change` step-up proof. See [Branding your sign-in](../advanced/branding.md#api).
+
 ## Roles and Scopes
 
 Global roles, organization scopes and the organization role template:

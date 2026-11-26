@@ -107,7 +107,7 @@ an insecure setting.
 
 ## Branding
 
-Every message names the product from `[branding]`:
+Every message names the product: the deployment's brand (console: Branding), else `[branding]`:
 
 ```toml
 [branding]
@@ -117,8 +117,11 @@ product_name = "Acme ID"   # default "Lullaby"; env PRODUCT_NAME; no colon
 The same name is the sender name of mail (unless `[email] from_name` is set), the `{product}` in
 the SMS text, the issuer authenticator apps show next to a TOTP code, the passkey prompt's
 relying-party name (unless `[webauthn] rp_name` is set), the title of the consent screen, and the
-name the hosted pages and the console show (read from `GET /sign-in-experience`). Links
-in mail point at `[email] base_url` (env `BASE_URL`), the public origin of the hosted pages.
+name in every tab title of the hosted pages and the console. A name changed in the console reaches
+all of them without a restart. Mail also takes the brand's primary colour, its logo and the
+operator's subject, opening line and footer per message kind; see
+[Branding your sign-in](./branding.md). Links in mail point at `[email] base_url` (env
+`BASE_URL`), the public origin of the hosted pages.
 
 ## SMS
 
