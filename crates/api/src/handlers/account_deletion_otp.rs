@@ -22,7 +22,7 @@ use axum::{
 };
 use chrono::{Duration, Utc};
 use serde::{Deserialize, Serialize};
-use treato_auth_core::{Channel, Claims, JwtService, PasswordService};
+use treato_auth_core::{Claims, JwtService, PasswordService};
 use treato_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
 use treato_common::EmailTemplate;
 use treato_common::OtpAction;
@@ -228,12 +228,7 @@ pub async fn start_deletion_otp(
     let delivered = match (&destination, email_code) {
         (DeletionOtpDestination::Sms { phone_e164 }, _) => state
             .sms_service
-            .send_otp_with_channel(
-                phone_e164,
-                OtpAction::Verify,
-                CHALLENGE_TTL_SECS,
-                Some(Channel::Sms),
-            )
+            .send_otp(phone_e164, OtpAction::Verify, CHALLENGE_TTL_SECS)
             .await
             .map(|pending| pending.request_id.to_string())
             .ok(),

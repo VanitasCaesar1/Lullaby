@@ -1317,7 +1317,7 @@ mod handler_tests {
         assert!(
             !sent[0]
                 .to_string()
-                .contains("A security change on your Treato account"),
+                .contains("A security change on your Lullaby account"),
             "the existing new-sign-in notice, not the alert: {}",
             sent[0]
         );

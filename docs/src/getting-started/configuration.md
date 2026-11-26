@@ -138,6 +138,37 @@ RUST_LOG=info ./treato-api
 RUST_LOG=treato_api=debug,treato_auth_core=info ./treato-api
 ```
 
+## Branding
+
+The name people see in mail, SMS codes, authenticator apps, passkey prompts and the consent
+screen comes from one setting (default `Lullaby`; env `PRODUCT_NAME`):
+
+```toml
+[branding]
+product_name = "Acme ID"
+```
+
+## SMS and Email
+
+Neither is sent until you choose a provider. SMS: `twilio`, `webhook` (your own gateway),
+`message_central` or `log` (development only). Email: `smtp`, `resend`, `webhook` or `log`.
+Phone numbers are E.164; no country is assumed. Secrets come from the environment only.
+
+```toml
+[sms]
+enabled = true
+provider = "twilio"        # TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM
+
+[email]
+provider = "smtp"          # SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD
+from_email = "no-reply@example.com"
+base_url = "https://auth.example.com"   # links in mail; BASE_URL overrides
+```
+
+The server refuses to start when a chosen provider lacks what it needs, and refuses the `log`
+providers on `DEPLOYMENT_NAME=production`. Every key and variable, the webhook payloads and their
+signatures: [SMS and Email Delivery](../advanced/messaging.md).
+
 ## WebAuthn Configuration
 
 For passkey support, configure your relying party:
@@ -145,8 +176,8 @@ For passkey support, configure your relying party:
 ```toml
 [webauthn]
 rp_id = "yourdomain.com"           # Your domain (no protocol)
-rp_origin = "https://yourdomain.com"
-rp_name = "Your App Name"
+origins = ["https://yourdomain.com"]
+# rp_name = "Your App Name"        # default: [branding] product_name
 ```
 
 ## Example Configurations

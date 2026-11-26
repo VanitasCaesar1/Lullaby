@@ -1764,10 +1764,10 @@ async fn send_invitation_email(
     }
 }
 
-/// SMS delivery of an invitation. `SmsService` can only start provider-generated verification
-/// codes (Message Central verification API); it has no plain-text send, and transactional
-/// text in India needs a DLT-registered template. Until it gains one, phone invitations
-/// report `failed` and the inviter shares the link from the response.
+/// SMS delivery of an invitation. `SmsService` sends only sign-in codes; it has no invitation
+/// text yet (and some providers, such as Message Central, send only their own code messages).
+/// Until it gains one, phone invitations report `failed` and the inviter shares the link from
+/// the response.
 async fn send_invitation_sms(state: &AppState, _phone: &str) -> bool {
     if !state.sms_service.is_enabled() {
         tracing::warn!("Invitation SMS not sent: SMS provider is not configured");

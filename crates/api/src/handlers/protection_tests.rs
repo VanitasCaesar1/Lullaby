@@ -527,8 +527,7 @@ async fn a_wrong_code_at_a_verify_route_counts_to_s4_and_s2_and_never_to_s1() {
     };
     let state = crate::test_support::test_state_with_cache(redis.cache.clone(), |c| {
         c.sms.enabled = true;
-        c.sms.customer_id = "test-customer".into();
-        c.sms.password = "test-password".into();
+        c.sms.provider = Some(treato_common::SmsProviderKind::Log);
     })
     .await;
     let app = app_for(state.clone()).await;

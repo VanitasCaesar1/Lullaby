@@ -158,7 +158,12 @@ impl WebAuthnService {
 
         let mut builder = WebauthnBuilder::new(&config.rp_id, &primary)
             .map_err(|e| WebAuthnError::Config(format!("Failed to create builder: {}", e)))?
-            .rp_name(&config.rp_name)
+            .rp_name(
+                config
+                    .rp_name
+                    .as_deref()
+                    .unwrap_or(treato_common::branding::DEFAULT_PRODUCT_NAME),
+            )
             .allow_subdomains(config.allow_subdomains);
 
         let mut origin_count = 1;
@@ -398,7 +403,7 @@ mod tests {
     fn treato_config() -> WebauthnConfig {
         WebauthnConfig {
             rp_id: "treatoapp.com".to_string(),
-            rp_name: "Treato ID".to_string(),
+            rp_name: Some("Lullaby".to_string()),
             origins: vec![
                 "https://treatoapp.com".to_string(),
                 "https://auth.treatoapp.com".to_string(),

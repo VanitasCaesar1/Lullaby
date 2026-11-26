@@ -210,6 +210,7 @@ pub async fn authorize(
                 &params,
                 &user.email,
                 user.name.as_deref().unwrap_or(""),
+                &state.config.branding.product_name,
             )))
         }
         None => {
@@ -956,7 +957,9 @@ fn render_consent_screen(
     params: &AuthorizeRequest,
     user_email: &str,
     user_name: &str,
+    product_name: &str,
 ) -> Html<String> {
+    let product = html_escape(product_name);
     let display_name = if user_name.is_empty() {
         user_email
     } else {
@@ -1024,7 +1027,7 @@ fn render_consent_screen(
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Authorize {app_name} - Treato ID</title>
+    <title>Authorize {app_name} - {product}</title>
     <style>{LIGHT_THEME_CSS}
         .app-logo {{ width: 56px; height: 56px; border-radius: 14px; margin-bottom: 16px; object-fit: cover; }}
         .app-logo-placeholder {{ width: 56px; height: 56px; border-radius: 14px; background: #77bc1f; display: inline-flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; color: #fff; margin-bottom: 16px; }}
@@ -1078,7 +1081,7 @@ fn render_consent_screen(
         </form>
 
         {policy_section}
-        <p class="footer">Powered by Treato ID · You can revoke access anytime in your account settings</p>
+        <p class="footer">Powered by {product} · You can revoke access anytime in your account settings</p>
     </div>
 </body>
 </html>"#,

@@ -615,7 +615,7 @@ fn not_usable(hook: &treato_storage::webhooks::Webhook) -> Option<ApiError> {
         Some(coded(
             StatusCode::CONFLICT,
             "webhook_suspended",
-            "This webhook is suspended. Ask Treato support to lift the suspension.",
+            "This webhook is suspended. Ask your administrator to lift the suspension.",
         ))
     } else if !hook.enabled {
         Some(coded(

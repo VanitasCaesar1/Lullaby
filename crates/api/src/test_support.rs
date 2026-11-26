@@ -98,6 +98,7 @@ pub fn test_config() -> Config {
             scim_enabled: false,
             platform_alert_email: String::new(),
         },
+        branding: Default::default(),
         sms: Default::default(),
         email: Default::default(),
         password_policy: PasswordPolicy::default(),
@@ -351,12 +352,16 @@ async fn build_test_state(
     // verified by `kid`, like production.
     let key_ring = KeyRing::new_static(shared_rsa_key().expect("generate RSA key"));
     jwt_service.set_key_ring(Arc::clone(&key_ring));
-    let webauthn = WebAuthnService::new("localhost", "http://localhost:3005", "Treato ID")
+    let webauthn = WebAuthnService::new("localhost", "http://localhost:3005", "Lullaby")
         .expect("webauthn service");
 
     let cache = Arc::new(cache);
-    let email_service = Arc::new(EmailService::new(config.email.clone()));
-    let sms_service = SmsService::new(config.sms.clone()).with_cache(Arc::clone(&cache));
+    let email_service = Arc::new(EmailService::new(
+        config.email.clone(),
+        &config.branding.product_name,
+    ));
+    let sms_service = SmsService::new(config.sms.clone(), &config.branding.product_name)
+        .with_cache(Arc::clone(&cache));
     let email_otp_service =
         EmailOtpService::new(Arc::clone(&email_service), config.sms.otp_expiry_secs)
             .with_cache(Arc::clone(&cache));

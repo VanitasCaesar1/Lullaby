@@ -1,38 +1,76 @@
 use serde::{Deserialize, Serialize};
 
-/// Email configuration (Resend provider)
+use crate::sms::{check_endpoint_url, MessageWebhookConfig};
+
+/// Which provider sends email.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EmailProviderKind {
+    /// Any SMTP server (`[email.smtp]`).
+    Smtp,
+    /// Resend's HTTP API (`RESEND_API_KEY`).
+    Resend,
+    /// A signed HTTPS POST to a mailer of your own (`[email.webhook]`).
+    Webhook,
+    /// Development only: the mail (links and codes included) goes to the server log and nowhere
+    /// else. Refused on a production deployment.
+    Log,
+}
+
+impl EmailProviderKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Smtp => "smtp",
+            Self::Resend => "resend",
+            Self::Webhook => "webhook",
+            Self::Log => "log",
+        }
+    }
+
+    /// Parse a provider name (`EMAIL_PROVIDER`). Unknown names are `None`.
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "smtp" => Some(Self::Smtp),
+            "resend" => Some(Self::Resend),
+            "webhook" => Some(Self::Webhook),
+            "log" => Some(Self::Log),
+            _ => None,
+        }
+    }
+}
+
+/// Email configuration (`[email]`). See `docs/src/advanced/messaging.md`.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct EmailConfig {
-    /// Provider name (currently only "resend")
-    #[serde(default = "default_email_provider")]
-    pub provider: String,
-    /// Resend API key (override via RESEND_API_KEY or RESEND_API env)
+    /// Which provider sends mail (`EMAIL_PROVIDER`). Unset: Resend when `RESEND_API_KEY` is set,
+    /// otherwise email is off.
     #[serde(default)]
+    pub provider: Option<EmailProviderKind>,
+    /// Resend API key (`RESEND_API_KEY`). Never written out.
+    #[serde(default, skip_serializing)]
     pub api_key: String,
-    /// From email address
-    #[serde(default = "default_from_email")]
+    /// Sender address (`EMAIL_FROM`). Required once a provider is set.
+    #[serde(default)]
     pub from_email: String,
-    /// From name
-    #[serde(default = "default_from_name")]
-    pub from_name: String,
-    /// Base URL for links in emails (e.g. verification links)
+    /// Sender display name (`EMAIL_FROM_NAME`). Unset: `[branding] product_name`.
+    #[serde(default)]
+    pub from_name: Option<String>,
+    /// The public origin of the hosted pages, used in every link a mail carries (`BASE_URL`).
     #[serde(default = "default_base_url")]
     pub base_url: String,
     /// Resend API origin (override via RESEND_API_BASE). Only changed for
     /// local testing against a mail catcher.
     #[serde(default = "default_api_base")]
     pub api_base: String,
+    #[serde(default)]
+    pub smtp: SmtpConfig,
+    #[serde(default)]
+    pub webhook: MessageWebhookConfig,
+    /// An environment value that names no provider or security mode; `problems` refuses it.
+    #[serde(skip)]
+    pub env_error: Option<String>,
 }
 
-fn default_email_provider() -> String {
-    "resend".to_string()
-}
-fn default_from_email() -> String {
-    "noreply@treatoapp.com".to_string()
-}
-fn default_from_name() -> String {
-    "Treato ID".to_string()
-}
 fn default_base_url() -> String {
     "http://localhost:3005".to_string()
 }
@@ -43,13 +81,221 @@ fn default_api_base() -> String {
 impl Default for EmailConfig {
     fn default() -> Self {
         Self {
-            provider: default_email_provider(),
+            provider: None,
             api_key: String::new(),
-            from_email: default_from_email(),
-            from_name: default_from_name(),
+            from_email: String::new(),
+            from_name: None,
             base_url: default_base_url(),
             api_base: default_api_base(),
+            smtp: SmtpConfig::default(),
+            webhook: MessageWebhookConfig::default(),
+            env_error: None,
         }
+    }
+}
+
+/// How an SMTP connection is protected.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SmtpSecurity {
+    /// Plain connection upgraded with STARTTLS, which must succeed (port 587 by default).
+    #[default]
+    Starttls,
+    /// TLS from the first byte (port 465 by default).
+    Tls,
+    /// No encryption. Only to a loopback host (a local mail catcher); port 25 by default.
+    None,
+}
+
+/// `[email.smtp]`.
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+pub struct SmtpConfig {
+    /// Server host name (`SMTP_HOST`).
+    #[serde(default)]
+    pub host: String,
+    /// Port (`SMTP_PORT`). Unset: 587, 465 or 25 by `security`.
+    #[serde(default)]
+    pub port: Option<u16>,
+    /// `starttls` (default), `tls` or `none` (`SMTP_SECURITY`).
+    #[serde(default)]
+    pub security: SmtpSecurity,
+    /// User name (`SMTP_USERNAME`). Empty: no authentication.
+    #[serde(default)]
+    pub username: String,
+    /// Password. Environment only (`SMTP_PASSWORD`).
+    #[serde(skip)]
+    pub password: String,
+}
+
+impl SmtpConfig {
+    /// The configured port, or the usual one for `security`.
+    pub fn effective_port(&self) -> u16 {
+        self.port.unwrap_or(match self.security {
+            SmtpSecurity::Starttls => 587,
+            SmtpSecurity::Tls => 465,
+            SmtpSecurity::None => 25,
+        })
+    }
+}
+
+fn is_loopback_name(host: &str) -> bool {
+    let host = host.trim().trim_start_matches('[').trim_end_matches(']');
+    host.eq_ignore_ascii_case("localhost")
+        || host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback())
+}
+
+/// A plausible mailbox: one `@`, a non-empty local part, a dotted or `localhost` domain, no
+/// spaces or angle brackets. The provider does the real check.
+fn is_plain_address(raw: &str) -> bool {
+    let Some((local, domain)) = raw.split_once('@') else {
+        return false;
+    };
+    !local.is_empty()
+        && !domain.is_empty()
+        && !domain.contains('@')
+        && (domain.contains('.') || domain == "localhost")
+        && !raw
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control() || matches!(c, '<' | '>' | ',' | '"'))
+}
+
+impl EmailConfig {
+    /// The provider in use: the configured one, or Resend when only an API key is set.
+    pub fn effective_provider(&self) -> Option<EmailProviderKind> {
+        self.provider
+            .or_else(|| (!self.api_key.trim().is_empty()).then_some(EmailProviderKind::Resend))
+    }
+
+    /// Apply `EMAIL_*`, `SMTP_*`, `RESEND_*` and `BASE_URL`. Secrets come only from here.
+    pub fn apply_env(&mut self, env: &dyn Fn(&str) -> Option<String>) {
+        let get = |k: &str| {
+            env(k)
+                .map(|v| v.trim().to_string())
+                .filter(|v| !v.is_empty())
+        };
+        if let Some(v) = get("EMAIL_PROVIDER") {
+            match EmailProviderKind::parse(&v) {
+                Some(kind) => self.provider = Some(kind),
+                // Refused by `problems` rather than silently replaced.
+                None => self.env_error = Some(v),
+            }
+        }
+        if let Some(v) = get("RESEND_API_KEY").or_else(|| get("RESEND_API")) {
+            self.api_key = v;
+        }
+        if let Some(v) = get("RESEND_API_BASE") {
+            self.api_base = v;
+        }
+        if let Some(v) = get("EMAIL_FROM") {
+            self.from_email = v;
+        }
+        if let Some(v) = get("EMAIL_FROM_NAME") {
+            self.from_name = Some(v);
+        }
+        // BASE_URL is the public origin of the service (also used by WebAuthn and social
+        // callbacks); links in mail must point at the same externally reachable origin.
+        if let Some(v) = get("BASE_URL") {
+            self.base_url = v.trim_end_matches('/').to_string();
+        }
+        if let Some(v) = get("SMTP_HOST") {
+            self.smtp.host = v;
+        }
+        if let Some(v) = get("SMTP_PORT").and_then(|v| v.parse().ok()) {
+            self.smtp.port = Some(v);
+        }
+        if let Some(v) = get("SMTP_SECURITY") {
+            match v.to_ascii_lowercase().as_str() {
+                "starttls" => self.smtp.security = SmtpSecurity::Starttls,
+                "tls" => self.smtp.security = SmtpSecurity::Tls,
+                "none" => self.smtp.security = SmtpSecurity::None,
+                _ => self.env_error = Some(format!("SMTP_SECURITY={v}")),
+            }
+        }
+        if let Some(v) = get("SMTP_USERNAME") {
+            self.smtp.username = v;
+        }
+        if let Some(v) = get("SMTP_PASSWORD") {
+            self.smtp.password = v;
+        }
+        if let Some(v) = get("EMAIL_WEBHOOK_URL") {
+            self.webhook.url = v;
+        }
+        if let Some(v) = get("EMAIL_WEBHOOK_SECRET") {
+            self.webhook.secret = v;
+        }
+    }
+
+    /// The problems that refuse boot. Nothing is checked while email is off. `production` is the
+    /// production deployment, where the `log` provider is refused.
+    pub fn problems(&self, production: bool) -> Vec<String> {
+        let mut problems = Vec::new();
+        if let Some(raw) = &self.env_error {
+            problems.push(format!(
+                "unknown email setting {raw:?} (EMAIL_PROVIDER is one of smtp, resend, webhook                  or log; SMTP_SECURITY one of starttls, tls or none)"
+            ));
+        }
+        let Some(provider) = self.effective_provider() else {
+            return problems;
+        };
+        if !is_plain_address(self.from_email.trim()) {
+            problems.push("email.from_email is not a valid address (set EMAIL_FROM)".to_string());
+        }
+        if self.from_name.as_deref().is_some_and(|n| {
+            n.chars()
+                .any(|c| c.is_control() || matches!(c, '<' | '>' | '"'))
+        }) {
+            problems.push(
+                "email.from_name must not contain <, >, \" or control characters".to_string(),
+            );
+        }
+        match provider {
+            EmailProviderKind::Log => {
+                if production {
+                    problems.push(
+                        "email.provider = \"log\" writes mail to the log and is refused on a \
+                         production deployment"
+                            .to_string(),
+                    );
+                }
+            }
+            EmailProviderKind::Resend => {
+                if self.api_key.trim().is_empty() {
+                    problems.push("RESEND_API_KEY is not set".to_string());
+                }
+                if let Err(e) = check_endpoint_url(&self.api_base) {
+                    problems.push(format!("email.api_base {e}"));
+                }
+            }
+            EmailProviderKind::Webhook => {
+                problems.extend(
+                    self.webhook
+                        .problems("email.webhook", "EMAIL_WEBHOOK_SECRET"),
+                );
+            }
+            EmailProviderKind::Smtp => {
+                let host = self.smtp.host.trim();
+                if host.is_empty() {
+                    problems.push("SMTP_HOST is not set".to_string());
+                } else if self.smtp.security == SmtpSecurity::None && !is_loopback_name(host) {
+                    problems.push(
+                        "email.smtp.security = \"none\" is allowed only to a loopback host; use \
+                         starttls or tls"
+                            .to_string(),
+                    );
+                }
+                if !self.smtp.username.is_empty() && self.smtp.password.is_empty() {
+                    problems.push("SMTP_USERNAME is set but SMTP_PASSWORD is not".to_string());
+                }
+            }
+        }
+        problems
+    }
+
+    /// Whether the provider in use is the development `log` provider.
+    pub fn is_log_provider(&self) -> bool {
+        self.effective_provider() == Some(EmailProviderKind::Log)
     }
 }
 
@@ -128,7 +374,7 @@ pub enum EmailTemplate {
         expires_in_minutes: u32,
     },
     /// The code that opens an organization's IT setup link (enterprise SSO phase D): sent to the
-    /// contact the link names, who has no Treato account, so there is no name to greet.
+    /// contact the link names, who has no account, so there is no name to greet.
     SetupLinkCode {
         otp_code: String,
         expires_in_minutes: u32,
@@ -166,7 +412,7 @@ pub enum EmailTemplate {
         /// The expiry date as people read it (`30 Nov 2026`).
         expires_on: String,
         days_left: Option<i64>,
-        /// Whose certificate: the identity provider's (phase B) or Treato ID's own for the
+        /// Whose certificate: the identity provider's (phase B) or the service's own for the
         /// connection (the SP key's, phase C).
         kind: CertificateKind,
     },
@@ -208,7 +454,7 @@ pub fn generate_one_time_token() -> String {
 
 /// Escape text for HTML element content and double-quoted attributes.
 /// What the IdP certificate notice says next to the advice (B8).
-const SSO_CERTIFICATE_ADVICE: &str = "When it runs out, nobody can sign in through your organization's single sign-on. Ask whoever runs your identity provider for the new certificate, then add it to the connection in Treato and have an owner approve the change.";
+const SSO_CERTIFICATE_ADVICE: &str = "When it runs out, nobody can sign in through your organization's single sign-on. Ask whoever runs your identity provider for the new certificate, then add it to the connection in {product} and have an owner approve the change.";
 
 /// Whose certificate a notice is about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -216,15 +462,16 @@ const SSO_CERTIFICATE_ADVICE: &str = "When it runs out, nobody can sign in throu
 pub enum CertificateKind {
     /// The identity provider's signing certificate.
     Idp,
-    /// The certificate of Treato ID's service-provider key for the connection.
+    /// The certificate of the service's own service-provider key for the connection.
     Sp,
 }
 
 /// What an owner does about a service-provider certificate that is running out.
-const SP_CERTIFICATE_ADVICE: &str = "When it runs out, signed requests and encrypted assertions stop working for the connection. Open the connection's SAML settings in Treato, publish a new key, give the new metadata to whoever runs your identity provider, and then switch to the new key.";
+const SP_CERTIFICATE_ADVICE: &str = "When it runs out, signed requests and encrypted assertions stop working for the connection. Open the connection's SAML settings in {product}, publish a new key, give the new metadata to whoever runs your identity provider, and then switch to the new key.";
 
 /// The first line of the IdP certificate notice: when the certificate runs out, or that it has.
 fn sso_certificate_headline(
+    product: &str,
     org_name: &str,
     expires_on: &str,
     days_left: Option<i64>,
@@ -233,13 +480,13 @@ fn sso_certificate_headline(
     if kind == CertificateKind::Sp {
         return match days_left {
             None => format!(
-                "The service certificate Treato ID uses for the single sign-on of {org_name} ran out on {expires_on}."
+                "The service certificate {product} uses for the single sign-on of {org_name} ran out on {expires_on}."
             ),
             Some(1) => format!(
-                "The service certificate Treato ID uses for the single sign-on of {org_name} runs out tomorrow, {expires_on}."
+                "The service certificate {product} uses for the single sign-on of {org_name} runs out tomorrow, {expires_on}."
             ),
             Some(n) => format!(
-                "The service certificate Treato ID uses for the single sign-on of {org_name} runs out in {n} days, on {expires_on}."
+                "The service certificate {product} uses for the single sign-on of {org_name} runs out in {n} days, on {expires_on}."
             ),
         };
     }
@@ -271,9 +518,23 @@ fn escape_html(raw: &str) -> String {
     out
 }
 
+/// Who a mail is from and where its links point: `[branding] product_name` and the public
+/// origin of the hosted pages (`[email] base_url`).
+#[derive(Debug, Clone, Copy)]
+pub struct EmailBrand<'a> {
+    pub product_name: &'a str,
+    pub base_url: &'a str,
+}
+
+/// The account's security page, where "this was not me" leads.
+fn account_security_url(base_url: &str) -> String {
+    format!("{}/account/security", base_url.trim_end_matches('/'))
+}
+
 impl EmailTemplate {
-    pub fn subject(&self) -> &'static str {
-        match self {
+    /// The subject line. `{product}` in it is the product name.
+    pub fn subject(&self, brand: &EmailBrand<'_>) -> String {
+        let subject = match self {
             Self::Verification { .. } => "Verify your email address",
             Self::PasswordReset { .. } => "Reset your password",
             Self::LoginNotification { .. } => "New login to your account",
@@ -281,16 +542,16 @@ impl EmailTemplate {
             Self::TwoFactorEnabled { .. } => "Two-factor authentication enabled",
             Self::TwoFactorDisabled { .. } => "Two-factor authentication disabled",
             Self::AccountDeletionScheduled { .. } => "Account deletion scheduled",
-            Self::Welcome { .. } => "Welcome to Treato ID",
+            Self::Welcome { .. } => "Welcome to {product}",
             Self::EmailChange { .. } => "Confirm your new email address",
             Self::AccountRecovery { .. } => "Account recovery request",
             Self::OrganizationInvitation { .. } => "You have been invited to join an organization",
-            Self::UserInvitation { .. } => "You have been invited to Treato",
-            Self::EmailOtp { .. } => "Your Treato login code",
-            Self::AccountLinkCode { .. } => "Your code to link your Treato account",
+            Self::UserInvitation { .. } => "You have been invited to {product}",
+            Self::EmailOtp { .. } => "Your {product} login code",
+            Self::AccountLinkCode { .. } => "Your code to link your {product} account",
             Self::SetupLinkCode { .. } => "Your code to open the setup link",
             Self::SetupLinkInvite { .. } => "Set up single sign-on for an organization",
-            Self::SecurityNotice { .. } => "A security change on your Treato account",
+            Self::SecurityNotice { .. } => "A security change on your {product} account",
             Self::SsoChangeRequested { .. } => {
                 "Approve a change to your organization's single sign-on"
             }
@@ -314,14 +575,18 @@ impl EmailTemplate {
                 kind: CertificateKind::Sp,
                 ..
             } => "Your single sign-on service certificate has run out",
-            Self::MagicLink { .. } => "Your Treato sign-in link",
-            Self::MagicLinkSignUp { .. } => "Finish creating your Treato account",
+            Self::MagicLink { .. } => "Your {product} sign-in link",
+            Self::MagicLinkSignUp { .. } => "Finish creating your {product} account",
             Self::AccountDeletionCode { .. } => "Your code to delete your account",
-            Self::ErasureNotice { .. } => "Your Treato account will be erased in 48 hours",
-        }
+            Self::ErasureNotice { .. } => "Your {product} account will be erased in 48 hours",
+        };
+        subject.replace("{product}", brand.product_name)
     }
 
-    pub fn render_html(&self) -> String {
+    /// The HTML body.
+    pub fn render_html(&self, brand: &EmailBrand<'_>) -> String {
+        let product = escape_html(brand.product_name);
+        let security_url = escape_html(&account_security_url(brand.base_url));
         let body = match self {
             Self::Verification {
                 user_name,
@@ -384,7 +649,7 @@ impl EmailTemplate {
                 format!(
                     r#"
                     <p>{greeting}</p>
-                    <p>We detected a new sign-in to your Treato account:</p>
+                    <p>We detected a new sign-in to your {product} account:</p>
                     <table style="margin: 20px 0; border-collapse: collapse; width: 100%; background: #f9fafb; border-radius: 8px;">
                         <tr><td style="padding: 8px 16px; color: #666;">Time:</td><td style="padding: 8px 16px; font-weight: 500;">{timestamp}</td></tr>
                         <tr><td style="padding: 8px 16px; color: #666;">Device:</td><td style="padding: 8px 16px; font-weight: 500;">{user_agent}</td></tr>
@@ -394,7 +659,7 @@ impl EmailTemplate {
                     <p>If this was you, no action is needed.</p>
                     <p><strong>If you don't recognize this sign-in</strong>, secure your account immediately:</p>
                     <p style="text-align: center; margin: 24px 0;">
-                        <a href="https://id.treatoapp.com/account/security" style="background-color: #DC2626; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: 600;">Secure My Account</a>
+                        <a href="{security_url}" style="background-color: #DC2626; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: 600;">Secure My Account</a>
                     </p>
                 "#
                 )
@@ -469,8 +734,8 @@ impl EmailTemplate {
                 format!(
                     r#"
                     <p>{greeting}</p>
-                    <p>Welcome to Treato ID! Your account has been created successfully.</p>
-                    <p>You can now use it to sign in to every app that accepts Treato ID.</p>
+                    <p>Welcome to {product}! Your account has been created successfully.</p>
+                    <p>You can now use it to sign in to every app that accepts {product}.</p>
                 "#
                 )
             }
@@ -481,7 +746,7 @@ impl EmailTemplate {
                 format!(
                     r#"
                     <p>Hi,</p>
-                    <p>A request was made to change the email on the Treato ID account using <strong>{old_email}</strong> to this address.</p>
+                    <p>A request was made to change the email on the {product} account using <strong>{old_email}</strong> to this address.</p>
                     <p style="text-align: center; margin: 30px 0;">
                         <a href="{verify_url}" style="background-color: #0071E3; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Confirm Email Change</a>
                     </p>
@@ -496,7 +761,7 @@ impl EmailTemplate {
                 format!(
                     r#"
                     <p>Hi,</p>
-                    <p>A recovery request was made for the Treato ID account <strong>{account_email}</strong>.</p>
+                    <p>A recovery request was made for the {product} account <strong>{account_email}</strong>.</p>
                     <p style="text-align: center; margin: 30px 0;">
                         <a href="{recovery_url}" style="background-color: #0071E3; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Recover Account</a>
                     </p>
@@ -517,7 +782,7 @@ impl EmailTemplate {
                 format!(
                     r#"
                     <p>Hi,</p>
-                    <p><strong>{inviter_name}</strong> invited you to join <strong>{org_name}</strong> on Treato.</p>
+                    <p><strong>{inviter_name}</strong> invited you to join <strong>{org_name}</strong> on {product}.</p>
                     <p style="text-align: center; margin: 30px 0;">
                         <a href="{accept_url}" style="background-color: #0071E3; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Accept Invitation</a>
                     </p>
@@ -541,7 +806,7 @@ impl EmailTemplate {
                 format!(
                     r#"
                     <p>{greeting}</p>
-                    <p>An administrator created a Treato account for this email address. Choose a password to start using it.</p>
+                    <p>An administrator created a {product} account for this email address. Choose a password to start using it.</p>
                     <p style="text-align: center; margin: 30px 0;">
                         <a href="{link}" style="background-color: #0071E3; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Set my password</a>
                     </p>
@@ -586,7 +851,7 @@ impl EmailTemplate {
                 format!(
                     r#"
                     <p>{greeting}</p>
-                    <p>Your code to link your Treato account to your organization's sign-in is:</p>
+                    <p>Your code to link your {product} account to your organization's sign-in is:</p>
                     <p style="text-align: center; margin: 30px 0;">
                         <span style="font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #0071E3; font-family: monospace;">{otp_code}</span>
                     </p>
@@ -613,7 +878,7 @@ impl EmailTemplate {
                 format!(
                     r#"
                     <p>Hi,</p>
-                    <p>An owner of <strong>{org_name}</strong> asked you to set up the organization's single sign-on with Treato.</p>
+                    <p>An owner of <strong>{org_name}</strong> asked you to set up the organization's single sign-on with {product}.</p>
                     <p style="text-align: center; margin: 30px 0;"><a href="{link_url}">Open the setup page</a></p>
                     <p>With this link you can:</p>
                     <ul>{items}</ul>
@@ -654,7 +919,7 @@ impl EmailTemplate {
                     <p>{greeting}</p>
                     <p><strong>{headline}</strong></p>
                     <p>{detail}</p>
-                    <p>If this was you, no action is needed. If it was not, sign in to your Treato account and review your security settings, or contact your organization's administrators.</p>
+                    <p>If this was you, no action is needed. If it was not, sign in to your {product} account and review your security settings, or contact your organization's administrators.</p>
                 "#
                 )
             }
@@ -677,7 +942,7 @@ impl EmailTemplate {
                     <p>{greeting}</p>
                     <p><strong>A change to the single sign-on of {org_name} is waiting for an owner's approval.</strong></p>
                     <ul>{items}</ul>
-                    <p>Nothing changes until an owner approves it. Sign in to Treato and open the organization's single sign-on page to review it with your passkey or authenticator app. If you did not expect this, do not approve it and check who administers the organization.</p>
+                    <p>Nothing changes until an owner approves it. Sign in to {product} and open the organization's single sign-on page to review it with your passkey or authenticator app. If you did not expect this, do not approve it and check who administers the organization.</p>
                 "#
                 )
             }
@@ -693,6 +958,7 @@ impl EmailTemplate {
                     .map(|n| format!("Hi {},", escape_html(n)))
                     .unwrap_or_else(|| "Hi,".to_string());
                 let headline = sso_certificate_headline(
+                    &product,
                     &escape_html(org_name),
                     &escape_html(expires_on),
                     *days_left,
@@ -701,7 +967,8 @@ impl EmailTemplate {
                 let advice = match kind {
                     CertificateKind::Idp => SSO_CERTIFICATE_ADVICE,
                     CertificateKind::Sp => SP_CERTIFICATE_ADVICE,
-                };
+                }
+                .replace("{product}", &product);
                 format!(
                     r#"
                     <p>{greeting}</p>
@@ -723,7 +990,7 @@ impl EmailTemplate {
                 format!(
                     r#"
                     <p>{greeting}</p>
-                    <p>Use the button below to sign in to Treato. No password needed.</p>
+                    <p>Use the button below to sign in to {product}. No password needed.</p>
                     <p style="text-align: center; margin: 30px 0;">
                         <a href="{link}" style="background-color: #0071E3; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Sign in</a>
                     </p>
@@ -742,7 +1009,7 @@ impl EmailTemplate {
                 format!(
                     r#"
                     <p>Hi,</p>
-                    <p>Someone asked to sign in to Treato with this email address, and there is no account for it yet. Use the button below to create one.</p>
+                    <p>Someone asked to sign in to {product} with this email address, and there is no account for it yet. Use the button below to create one.</p>
                     <p style="text-align: center; margin: 30px 0;">
                         <a href="{link}" style="background-color: #0071E3; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Create my account</a>
                     </p>
@@ -789,7 +1056,7 @@ impl EmailTemplate {
                 format!(
                     r#"
                     <p>{greeting}</p>
-                    <p>You have not used your Treato account for a long time. We keep personal data only while it is needed, so we will erase this account and its data on <strong>{scheduled_for}</strong>.</p>
+                    <p>You have not used your {product} account for a long time. We keep personal data only while it is needed, so we will erase this account and its data on <strong>{scheduled_for}</strong>.</p>
                     <p>If you want to keep it, do nothing more than use it: signing in, or contacting us, cancels the erasure. {cancel_hint}</p>
                     <p>Once erased, the account cannot be recovered. If you no longer want it, you don't need to do anything.</p>
                 "#
@@ -803,21 +1070,23 @@ impl EmailTemplate {
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
 <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
     <div style="text-align: center; margin-bottom: 30px;">
-        <h1 style="color: #0071E3; font-size: 24px; margin: 0;">Treato ID</h1>
+        <h1 style="color: #0071E3; font-size: 24px; margin: 0;">{product}</h1>
     </div>
     <div style="background: #fff; border: 1px solid #e5e5e5; border-radius: 8px; padding: 30px;">
         {body}
     </div>
     <div style="text-align: center; margin-top: 30px; color: #999; font-size: 12px;">
-        <p>This email was sent by Treato ID</p>
-        <p>© 2025 Treato. All rights reserved.</p>
-    </div>
+        <p>This email was sent by {product}</p>
+            </div>
 </body>
 </html>"#
         )
     }
 
-    pub fn render_text(&self) -> String {
+    /// The plain-text body.
+    pub fn render_text(&self, brand: &EmailBrand<'_>) -> String {
+        let product = brand.product_name;
+        let security_url = account_security_url(brand.base_url);
         match self {
             Self::Verification {
                 user_name,
@@ -856,7 +1125,7 @@ impl EmailTemplate {
                     .as_ref()
                     .map(|l| format!("\nLocation: {l}"))
                     .unwrap_or_default();
-                format!("{g}\n\nNew sign-in detected:\nTime: {timestamp}\nDevice: {user_agent}\nIP: {ip_address}{loc}\n\nIf this wasn't you, secure your account: https://id.treatoapp.com/account/security")
+                format!("{g}\n\nNew sign-in detected:\nTime: {timestamp}\nDevice: {user_agent}\nIP: {ip_address}{loc}\n\nIf this wasn't you, secure your account: {security_url}")
             }
             Self::PasswordChanged {
                 user_name,
@@ -900,7 +1169,7 @@ impl EmailTemplate {
                     .as_ref()
                     .map(|n| format!("Hi {},", n))
                     .unwrap_or_else(|| "Hi,".to_string());
-                format!("{g}\n\nWelcome to Treato ID!")
+                format!("{g}\n\nWelcome to {product}!")
             }
             Self::EmailChange {
                 old_email,
@@ -920,7 +1189,7 @@ impl EmailTemplate {
                 accept_url,
                 expires_in_hours,
             } => {
-                format!("{inviter_name} invited you to join {org_name} on Treato.\n\nAccept: {accept_url}\n\nExpires in {expires_in_hours} hours. Sign in with this email address to accept it.")
+                format!("{inviter_name} invited you to join {org_name} on {product}.\n\nAccept: {accept_url}\n\nExpires in {expires_in_hours} hours. Sign in with this email address to accept it.")
             }
             Self::UserInvitation {
                 user_name,
@@ -931,7 +1200,7 @@ impl EmailTemplate {
                     .as_ref()
                     .map(|n| format!("Hi {},", n))
                     .unwrap_or_else(|| "Hi,".to_string());
-                format!("{g}\n\nAn administrator created a Treato account for this email address. Choose a password: {set_password_url}\n\nThe link expires in {expires_in_days} days and works once. If you were not expecting this, ignore this email.")
+                format!("{g}\n\nAn administrator created a {product} account for this email address. Choose a password: {set_password_url}\n\nThe link expires in {expires_in_days} days and works once. If you were not expecting this, ignore this email.")
             }
             Self::EmailOtp {
                 user_name,
@@ -953,7 +1222,7 @@ impl EmailTemplate {
                     .as_ref()
                     .map(|n| format!("Hi {},", n))
                     .unwrap_or_else(|| "Hi,".to_string());
-                format!("{g}\n\nYour code to link your Treato account to your organization's sign-in: {otp_code}\n\nExpires in {expires_in_minutes} minutes. If you did not try to sign in through your organization, do not share this code.")
+                format!("{g}\n\nYour code to link your {product} account to your organization's sign-in: {otp_code}\n\nExpires in {expires_in_minutes} minutes. If you did not try to sign in through your organization, do not share this code.")
             }
             Self::SetupLinkInvite {
                 org_name,
@@ -963,7 +1232,7 @@ impl EmailTemplate {
             } => {
                 let items: String = allows.iter().map(|a| format!("- {a}\n")).collect();
                 format!(
-                    "Hi,\n\nAn owner of {org_name} asked you to set up the organization's single sign-on with Treato.\n\nOpen the setup page: {link_url}\n\nWith this link you can:\n{items}\nNothing you enter goes live until an owner of {org_name} approves it. We will send a code to this address when you open the link. The link works until {expires_on}.\n\nIf you did not expect this, ignore this email; the link does nothing without the code."
+                    "Hi,\n\nAn owner of {org_name} asked you to set up the organization's single sign-on with {product}.\n\nOpen the setup page: {link_url}\n\nWith this link you can:\n{items}\nNothing you enter goes live until an owner of {org_name} approves it. We will send a code to this address when you open the link. The link works until {expires_on}.\n\nIf you did not expect this, ignore this email; the link does nothing without the code."
                 )
             }
             Self::SetupLinkCode {
@@ -981,7 +1250,7 @@ impl EmailTemplate {
                     .as_ref()
                     .map(|n| format!("Hi {},", n))
                     .unwrap_or_else(|| "Hi,".to_string());
-                format!("{g}\n\n{headline}\n\n{detail}\n\nIf this was you, no action is needed. If it was not, sign in to your Treato account and review your security settings, or contact your organization's administrators.")
+                format!("{g}\n\n{headline}\n\n{detail}\n\nIf this was you, no action is needed. If it was not, sign in to your {product} account and review your security settings, or contact your organization's administrators.")
             }
             Self::SsoChangeRequested {
                 user_name,
@@ -993,7 +1262,7 @@ impl EmailTemplate {
                     .map(|n| format!("Hi {},", n))
                     .unwrap_or_else(|| "Hi,".to_string());
                 let lines: String = changes.iter().map(|c| format!("- {c}\n")).collect();
-                format!("{g}\n\nA change to the single sign-on of {org_name} is waiting for an owner's approval:\n\n{lines}\nNothing changes until an owner approves it. Sign in to Treato and open the organization's single sign-on page to review it with your passkey or authenticator app. If you did not expect this, do not approve it and check who administers the organization.")
+                format!("{g}\n\nA change to the single sign-on of {org_name} is waiting for an owner's approval:\n\n{lines}\nNothing changes until an owner approves it. Sign in to {product} and open the organization's single sign-on page to review it with your passkey or authenticator app. If you did not expect this, do not approve it and check who administers the organization.")
             }
             Self::SsoCertificateExpiring {
                 user_name,
@@ -1006,11 +1275,13 @@ impl EmailTemplate {
                     .as_ref()
                     .map(|n| format!("Hi {},", n))
                     .unwrap_or_else(|| "Hi,".to_string());
-                let headline = sso_certificate_headline(org_name, expires_on, *days_left, *kind);
+                let headline =
+                    sso_certificate_headline(product, org_name, expires_on, *days_left, *kind);
                 let advice = match kind {
                     CertificateKind::Idp => SSO_CERTIFICATE_ADVICE,
                     CertificateKind::Sp => SP_CERTIFICATE_ADVICE,
-                };
+                }
+                .replace("{product}", product);
                 format!("{g}\n\n{headline}\n\n{advice}")
             }
             Self::MagicLink {
@@ -1022,13 +1293,13 @@ impl EmailTemplate {
                     .as_ref()
                     .map(|n| format!("Hi {},", n))
                     .unwrap_or_else(|| "Hi,".to_string());
-                format!("{g}\n\nSign in to Treato: {link}\n\nExpires in {expires_in_minutes} minutes and works once. If you didn't request it, ignore this email. Don't forward it: anyone with the link can sign in.")
+                format!("{g}\n\nSign in to {product}: {link}\n\nExpires in {expires_in_minutes} minutes and works once. If you didn't request it, ignore this email. Don't forward it: anyone with the link can sign in.")
             }
             Self::MagicLinkSignUp {
                 link,
                 expires_in_minutes,
             } => {
-                format!("Hi,\n\nSomeone asked to sign in to Treato with this email address and there is no account for it yet. Create one: {link}\n\nExpires in {expires_in_minutes} minutes and works once. If it wasn't you, ignore this email. Don't forward it: anyone with the link can use it.")
+                format!("Hi,\n\nSomeone asked to sign in to {product} with this email address and there is no account for it yet. Create one: {link}\n\nExpires in {expires_in_minutes} minutes and works once. If it wasn't you, ignore this email. Don't forward it: anyone with the link can use it.")
             }
             Self::AccountDeletionCode {
                 user_name,
@@ -1050,7 +1321,7 @@ impl EmailTemplate {
                     .as_ref()
                     .map(|n| format!("Hi {},", n))
                     .unwrap_or_else(|| "Hi,".to_string());
-                format!("{g}\n\nYou have not used your Treato account for a long time. We keep personal data only while it is needed, so we will erase this account and its data on {scheduled_for}.\n\nTo keep it, sign in or contact us before then; either cancels the erasure. {cancel_hint}\n\nOnce erased, the account cannot be recovered. If you no longer want it, you don't need to do anything.")
+                format!("{g}\n\nYou have not used your {product} account for a long time. We keep personal data only while it is needed, so we will erase this account and its data on {scheduled_for}.\n\nTo keep it, sign in or contact us before then; either cancels the erasure. {cancel_hint}\n\nOnce erased, the account cannot be recovered. If you no longer want it, you don't need to do anything.")
             }
         }
     }
@@ -1058,7 +1329,46 @@ impl EmailTemplate {
 
 #[cfg(test)]
 mod tests {
-    use super::EmailTemplate;
+    use super::{EmailBrand, EmailTemplate};
+
+    const B: EmailBrand<'static> = EmailBrand {
+        product_name: "Lullaby",
+        base_url: "https://id.example.test/",
+    };
+
+    /// The product name and the public origin come from configuration: a sign-in notice names
+    /// the configured product, links to the configured origin's security page, and no template
+    /// is left with a placeholder or another product's name.
+    #[test]
+    fn the_product_name_and_links_come_from_the_brand() {
+        let brand = EmailBrand {
+            product_name: "Acme <ID>",
+            base_url: "https://login.acme.example",
+        };
+        let t = EmailTemplate::LoginNotification {
+            user_name: None,
+            ip_address: "203.0.113.5".into(),
+            user_agent: "Firefox".into(),
+            timestamp: "now".into(),
+            location: None,
+        };
+        let html = t.render_html(&brand);
+        assert!(html.contains("Acme &lt;ID&gt;"), "escaped in HTML");
+        assert!(html.contains("https://login.acme.example/account/security"));
+        assert!(t
+            .render_text(&brand)
+            .contains("https://login.acme.example/account/security"));
+        let welcome = EmailTemplate::Welcome { user_name: None };
+        assert_eq!(welcome.subject(&brand), "Welcome to Acme <ID>");
+        for out in [
+            welcome.render_html(&brand),
+            welcome.render_text(&brand),
+            html,
+        ] {
+            assert!(!out.contains("{product}"), "{out}");
+            assert!(!out.contains("Lullaby"), "{out}");
+        }
+    }
 
     fn invitation(org: &str, inviter: &str) -> EmailTemplate {
         EmailTemplate::OrganizationInvitation {
@@ -1076,19 +1386,22 @@ mod tests {
             set_password_url: "https://auth.example.test/password/reset/tok".to_string(),
             expires_in_days: 7,
         };
-        assert_eq!(t.subject(), "You have been invited to Treato");
-        for out in [t.render_html(), t.render_text()] {
+        assert_eq!(t.subject(&B), "You have been invited to Lullaby");
+        for out in [t.render_html(&B), t.render_text(&B)] {
             assert!(out.contains("https://auth.example.test/password/reset/tok"));
             assert!(out.contains("7 days"));
         }
-        assert!(!t.render_html().contains("<b>Asha"));
+        assert!(!t.render_html(&B).contains("<b>Asha"));
     }
 
     #[test]
     fn organization_invitation_carries_names_link_and_expiry() {
         let t = invitation("Acme Corp", "Asha Rao");
-        assert_eq!(t.subject(), "You have been invited to join an organization");
-        for out in [t.render_html(), t.render_text()] {
+        assert_eq!(
+            t.subject(&B),
+            "You have been invited to join an organization"
+        );
+        for out in [t.render_html(&B), t.render_text(&B)] {
             assert!(out.contains("Acme Corp"));
             assert!(out.contains("Asha Rao"));
             assert!(out.contains("https://auth.example.test/invite/abc123"));
@@ -1099,7 +1412,7 @@ mod tests {
     #[test]
     fn organization_invitation_escapes_names_in_html() {
         let t = invitation("<script>alert(1)</script>", "A & \"B\"");
-        let html = t.render_html();
+        let html = t.render_html(&B);
         assert!(!html.contains("<script>"));
         assert!(html.contains("&lt;script&gt;"));
         assert!(html.contains("A &amp; &quot;B&quot;"));
@@ -1116,14 +1429,14 @@ mod tests {
                 "Set up single sign-on".to_string(),
             ],
         };
-        assert_eq!(t.subject(), "Set up single sign-on for an organization");
-        for out in [t.render_html(), t.render_text()] {
+        assert_eq!(t.subject(&B), "Set up single sign-on for an organization");
+        for out in [t.render_html(&B), t.render_text(&B)] {
             assert!(out.contains("org-setup#t=tsl_abc"));
             assert!(out.contains("8 Nov 2026"));
             assert!(out.contains("owner of Apollo"));
             assert!(out.contains("approves it"));
         }
-        let html = t.render_html();
+        let html = t.render_html(&B);
         assert!(
             !html.contains("<script>") && !html.contains("<b>domains"),
             "{html}"
@@ -1136,20 +1449,20 @@ mod tests {
             otp_code: "482913".to_string(),
             expires_in_minutes: 10,
         };
-        assert_eq!(t.subject(), "Your code to open the setup link");
-        for out in [t.render_html(), t.render_text()] {
+        assert_eq!(t.subject(&B), "Your code to open the setup link");
+        for out in [t.render_html(&B), t.render_text(&B)] {
             assert!(out.contains("482913"));
             assert!(out.contains("10 minutes"));
             assert!(out.contains("setup link"));
         }
         assert_ne!(
-            t.subject(),
+            t.subject(&B),
             EmailTemplate::AccountLinkCode {
                 user_name: None,
                 otp_code: String::new(),
                 expires_in_minutes: 1
             }
-            .subject()
+            .subject(&B)
         );
     }
 
@@ -1160,21 +1473,21 @@ mod tests {
             otp_code: "482913".to_string(),
             expires_in_minutes: 10,
         };
-        assert_eq!(t.subject(), "Your code to link your Treato account");
-        for out in [t.render_html(), t.render_text()] {
+        assert_eq!(t.subject(&B), "Your code to link your Lullaby account");
+        for out in [t.render_html(&B), t.render_text(&B)] {
             assert!(out.contains("482913"));
             assert!(out.contains("10 minutes"));
         }
-        assert!(!t.render_html().contains("<b>Asha"));
+        assert!(!t.render_html(&B).contains("<b>Asha"));
         // It is not the sign-in mail.
         assert_ne!(
-            t.subject(),
+            t.subject(&B),
             EmailTemplate::EmailOtp {
                 user_name: None,
                 otp_code: "482913".to_string(),
                 expires_in_minutes: 10,
             }
-            .subject()
+            .subject(&B)
         );
     }
 
@@ -1185,12 +1498,12 @@ mod tests {
             headline: "Your account was linked to Apollo's sign-in".to_string(),
             detail: "A passkey proved the account.".to_string(),
         };
-        assert_eq!(t.subject(), "A security change on your Treato account");
-        for out in [t.render_html(), t.render_text()] {
+        assert_eq!(t.subject(&B), "A security change on your Lullaby account");
+        for out in [t.render_html(&B), t.render_text(&B)] {
             assert!(out.contains("linked to Apollo"));
             assert!(out.contains("A passkey proved the account."));
         }
-        assert!(!t.render_html().contains("<b>Asha"));
+        assert!(!t.render_html(&B).contains("<b>Asha"));
     }
 
     #[test]
@@ -1204,14 +1517,14 @@ mod tests {
             ],
         };
         assert_eq!(
-            t.subject(),
+            t.subject(&B),
             "Approve a change to your organization's single sign-on"
         );
-        for out in [t.render_html(), t.render_text()] {
+        for out in [t.render_html(&B), t.render_text(&B)] {
             assert!(out.contains("client_secret: changed"));
             assert!(out.contains("waiting for an owner's approval"));
         }
-        let html = t.render_html();
+        let html = t.render_html(&B);
         assert!(!html.contains("<script>") && !html.contains("<b>Asha") && !html.contains("<i>"));
     }
 
@@ -1222,20 +1535,20 @@ mod tests {
             link: "https://auth.example.test/magic/tok_en-1".to_string(),
             expires_in_minutes: 15,
         };
-        assert_eq!(t.subject(), "Your Treato sign-in link");
-        for out in [t.render_html(), t.render_text()] {
+        assert_eq!(t.subject(&B), "Your Lullaby sign-in link");
+        for out in [t.render_html(&B), t.render_text(&B)] {
             assert!(out.contains("https://auth.example.test/magic/tok_en-1"));
             assert!(out.contains("15 minutes"));
         }
-        assert!(!t.render_html().contains("<b>Asha"));
+        assert!(!t.render_html(&B).contains("<b>Asha"));
 
         let up = EmailTemplate::MagicLinkSignUp {
             link: "https://auth.example.test/magic/tok_en-2".to_string(),
             expires_in_minutes: 15,
         };
-        assert_eq!(up.subject(), "Finish creating your Treato account");
-        assert!(up.render_html().contains("magic/tok_en-2"));
-        assert!(up.render_text().contains("magic/tok_en-2"));
+        assert_eq!(up.subject(&B), "Finish creating your Lullaby account");
+        assert!(up.render_html(&B).contains("magic/tok_en-2"));
+        assert!(up.render_text(&B).contains("magic/tok_en-2"));
     }
 
     #[test]
@@ -1246,15 +1559,15 @@ mod tests {
             cancel_hint: "Sign in at https://auth.example.test to keep it.".to_string(),
         };
         assert_eq!(
-            t.subject(),
-            "Your Treato account will be erased in 48 hours"
+            t.subject(&B),
+            "Your Lullaby account will be erased in 48 hours"
         );
-        for out in [t.render_html(), t.render_text()] {
+        for out in [t.render_html(&B), t.render_text(&B)] {
             assert!(out.contains("23 October 2026, 12:00 UTC"));
             assert!(out.contains("https://auth.example.test"));
             assert!(out.contains("cannot be recovered"));
         }
-        assert!(!t.render_html().contains("<b>Asha"));
+        assert!(!t.render_html(&B).contains("<b>Asha"));
     }
 
     #[test]

@@ -64,7 +64,13 @@ pub(crate) async fn accept_totp_code(
     secret: &str,
     code: &str,
 ) -> treato_common::Result<bool> {
-    let Some(step) = TotpService::matching_step(secret, code, &user.email, "Treato ID")? else {
+    let Some(step) = TotpService::matching_step(
+        secret,
+        code,
+        &user.email,
+        &state.config.branding.product_name,
+    )?
+    else {
         return Ok(false);
     };
     let step = i64::try_from(step)
@@ -265,8 +271,9 @@ pub async fn totp_setup(
     let secret = TotpService::generate_secret().map_err(ApiError::internal_from)?;
 
     // Generate QR URI
-    let qr_uri = TotpService::generate_qr_uri(&secret, &user.email, "Treato ID")
-        .map_err(ApiError::internal_from)?;
+    let qr_uri =
+        TotpService::generate_qr_uri(&secret, &user.email, &state.config.branding.product_name)
+            .map_err(ApiError::internal_from)?;
 
     // Store the secret. `totp_enabled` is never touched here: an account that is not enabled
     // keeps a dated pending secret (15 minutes, and whether a proof was spent for it), an
@@ -379,8 +386,13 @@ pub(super) async fn enable_for(
 
     // Checked, not used up: enabling proves the app holds the new secret, it signs nobody in.
     // The sign-in page sends this same code to `/login/mfa` right after, which uses it up.
-    let valid = TotpService::verify(secret, &req.code, &user.email, "Treato ID")
-        .map_err(ApiError::internal_from)?;
+    let valid = TotpService::verify(
+        secret,
+        &req.code,
+        &user.email,
+        &state.config.branding.product_name,
+    )
+    .map_err(ApiError::internal_from)?;
 
     if !valid {
         return Err(ApiError::bad_request("invalid_code", "Invalid code"));

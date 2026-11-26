@@ -25,6 +25,7 @@ mod saml_slo_tests;
 #[cfg(test)]
 mod saml_spike_tests;
 pub mod sms;
+pub mod sms_provider;
 pub mod totp;
 pub mod upstream_oidc;
 pub mod webauthn;
@@ -43,7 +44,7 @@ pub use keys::RsaKeyPair;
 pub use ldap::{
     LdapConfig, LdapError, LdapIdentity, LdapPoolConfig, LdapService, LdapSyncStatus, LdapTlsConfig,
 };
-pub use message_central::{Channel, MessageCentralClient};
+pub use message_central::MessageCentralClient;
 pub use password::PasswordService;
 pub use pkce::{generate_code_challenge, generate_code_verifier, verify_pkce};
 pub use saml_keys::SamlKeys;

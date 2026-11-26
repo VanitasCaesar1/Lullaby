@@ -86,7 +86,7 @@ pub(crate) enum AlertKind {
     SetupLinkRevoked,
     /// The contact finished the setup through a link (phase D). Owners.
     SetupLinkCompleted,
-    /// An owner changed the person's role in the Treato ID console (account scope). Never
+    /// An owner changed the person's role in the admin console (account scope). Never
     /// de-duplicated: a role is not changed silently, however often it changes.
     ConsoleRoleChanged,
     /// A recovery of the account was started or its first rung proven (account scope; the
@@ -323,12 +323,12 @@ impl AlertKind {
         match self {
             Self::LinkAdded => (
                 "Your account was linked to your organization's sign-in",
-                "Someone proved they hold your Treato account while signing in through your \
+                "Someone proved they hold your account while signing in through your \
                  organization, so that sign-in now opens it.",
             ),
             Self::ProofFailed => (
                 "A proof for linking your account to your organization's sign-in failed",
-                "Someone signing in through your organization tried to link your Treato account \
+                "Someone signing in through your organization tried to link your account \
                  and could not prove they hold it.",
             ),
             Self::LinkProofsPaused => (
@@ -354,7 +354,7 @@ impl AlertKind {
             ),
             Self::LinkRemoved => (
                 "Your account was unlinked from your organization's sign-in",
-                "The link between your Treato account and your organization's sign-in was removed. \
+                "The link between your account and your organization's sign-in was removed. \
                  Signing in through your organization will ask you to confirm the account again. If \
                  this was not you, change your password and check your passkeys.",
             ),
@@ -385,14 +385,14 @@ impl AlertKind {
             ),
             Self::SpKeyRotated => (
                 "Your organization's single sign-on service key was rotated",
-                "The key and certificate Treato ID uses for your organization's SAML connection \
+                "The key and certificate we use for your organization's SAML connection \
                  changed: a new one was published or made current. Your identity provider must \
                  import the new certificate from the metadata. If this was not expected, check \
                  the owners of the organization.",
             ),
             Self::SpKeyRevoked => (
                 "Your organization's single sign-on service key was revoked",
-                "The key and certificate Treato ID uses for your organization's SAML connection \
+                "The key and certificate we use for your organization's SAML connection \
                  were revoked and a new one was made. Until your identity provider imports the \
                  new certificate from the metadata, signed requests and encrypted assertions will \
                  not work. If this was not expected, check the owners of the organization.",
@@ -405,8 +405,8 @@ impl AlertKind {
             ),
             Self::WebhookSuspended => (
                 "A webhook of your organization was suspended",
-                "One of your organization's webhooks failed fifty deliveries in a row, so Treato ID \
-                 stopped sending to it. Check that the endpoint is up, then ask Treato support to \
+                "One of your organization's webhooks failed fifty deliveries in a row, so we stopped \
+                 sending to it. Check that the endpoint is up, then ask your administrator to \
                  lift the suspension. Nothing is lost: deliveries that are waiting stay queued, \
                  and you can replay any of them from the organization's Developers page.",
             ),
@@ -418,19 +418,19 @@ impl AlertKind {
             ),
             Self::AccountLocked => (
                 "Your account was temporarily locked",
-                "There were several failed attempts to sign in to your Treato account, so sign-in \
+                "There were several failed attempts to sign in to your account, so sign-in \
                  is paused for a short while. If that was you, wait and try again. If it was not \
                  you, change your password once you are back in.",
             ),
             Self::ManyIpsFailed => (
                 "Several failed sign-in attempts on your account",
-                "Someone tried to sign in to your Treato account from several different places \
+                "Someone tried to sign in to your account from several different places \
                  and did not get in. If that was not you, change your password and check your \
                  passkeys and authenticator app.",
             ),
             Self::SignedInAfterFailures => (
                 "A sign-in followed failed attempts on your account",
-                "Your Treato account was signed in to after failed attempts from several \
+                "Your account was signed in to after failed attempts from several \
                  different places. If that was not you, change your password and sign out of \
                  your other devices.",
             ),
@@ -441,7 +441,7 @@ impl AlertKind {
             ),
             Self::AdaptiveSignal => (
                 "A sign-in to your account looked unusual",
-                "A recent sign-in to your Treato account did not match how you usually sign in. \
+                "A recent sign-in to your account did not match how you usually sign in. \
                  If that was not you, change your password and check your passkeys.",
             ),
             Self::SigninSpike => (
@@ -483,26 +483,26 @@ impl AlertKind {
                  this, revoke the link and issue a new one.",
             ),
             Self::ConsoleRoleChanged => (
-                "Your role in the Treato ID console changed",
-                "An owner changed your role in the Treato ID admin console. If you did not expect \
+                "Your role in the admin console changed",
+                "An owner changed your role in the admin console. If you did not expect \
                  this, contact the owners of the console.",
             ),
             Self::RecoveryStarted => (
                 "Someone is recovering your account",
-                "Someone started to recover your Treato account with a code sent to your phone or \
+                "Someone started to recover your account with a code sent to your phone or \
                  email. If that was not you, act now. Sign in with your passkey or authenticator \
                  app to stop it, or use the link in this email.",
             ),
             Self::RecoveryFactorHold => (
                 "Your sign-in methods will be removed after a wait",
-                "Your Treato account was recovered and its password reset. Your passkeys, \
+                "Your account was recovered and its password reset. Your passkeys, \
                  authenticator app and backup codes are removed after a wait of three days. If \
                  this was not you, act now. Sign in with your passkey or authenticator app to \
                  stop it, or use the link in this email.",
             ),
             Self::RecoveryCancelled => (
                 "A recovery of your account was cancelled",
-                "A recovery of your Treato account and the removal of your sign-in methods were \
+                "A recovery of your account and the removal of your sign-in methods were \
                  cancelled.",
             ),
             Self::DirectoryCreated => (

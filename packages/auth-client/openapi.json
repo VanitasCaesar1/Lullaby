@@ -7885,7 +7885,7 @@
           },
           "identifier": {
             "type": "string",
-            "description": "Phone number in E.164 format (e.g. +919876543210)"
+            "description": "Phone number in E.164 format (e.g. +14155552671)"
           }
         }
       },
@@ -8319,7 +8319,7 @@
             "properties": {
               "phone": {
                 "type": "string",
-                "description": "Phone number in E.164 format (e.g. +919876543210)."
+                "description": "Phone number in E.164 format (e.g. +14155552671)."
               }
             }
           }
@@ -8889,7 +8889,7 @@
           },
           "phone": {
             "type": "string",
-            "description": "Phone number in E.164 format (+919876543210)"
+            "description": "Phone number in E.164 format (+14155552671)"
           }
         }
       },

@@ -148,6 +148,8 @@ pub mod sign_in_breach;
 mod sign_in_breach_tests;
 pub mod sign_in_experience;
 #[cfg(test)]
+mod sms_delivery_tests;
+#[cfg(test)]
 mod social_tests;
 pub mod sso;
 pub mod sso_approval;

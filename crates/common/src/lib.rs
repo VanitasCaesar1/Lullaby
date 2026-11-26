@@ -2,6 +2,7 @@ pub mod amr;
 pub mod audit;
 pub mod b64;
 pub mod bootstrap_client;
+pub mod branding;
 pub mod conditional_access;
 pub mod config;
 pub mod consent;
@@ -34,13 +35,14 @@ pub mod webhook;
 pub use audit::{
     AuditAction, AuditLog, LoginAttempt, LoginFailureReason, LoginMethod, TwoFactorMethod,
 };
+pub use branding::BrandingConfig;
 pub use conditional_access::ConditionalAccessPolicy;
 pub use config::{CacheConfig, Config, CorsConfig, RetentionConfig};
 pub use credential::{
     AccountMerge, Credential, CredentialChange, CredentialType, RecoveryAttempt, RecoveryContact,
 };
 pub use crypto::{sha256_hex, CryptoError, SecretBox};
-pub use email::{EmailConfig, EmailTemplate};
+pub use email::{EmailBrand, EmailConfig, EmailProviderKind, EmailTemplate};
 pub use error::{Error, Result};
 pub use group::{Group, GroupMember, GroupRole};
 pub use lockout::{AccountLockout, ImpersonationLog, UserKnownIp};
@@ -64,10 +66,7 @@ pub use sign_in_experience::{
     AdaptiveMfa, CaptchaSettings, MfaPolicy, MfaSettings, SignInExperience, SignInMethod,
     SignUpSettings,
 };
-pub use sms::{
-    OtpAction, OtpError, PendingOtp, SendOtpRequest, SendOtpResponse, SmsChannel, SmsConfig,
-    SmsWebhookConfig, VerifyOtpRequest, VerifyOtpResponse,
-};
+pub use sms::{OtpAction, PendingOtp, SmsConfig, SmsProviderKind};
 pub use social::{SocialAccount, SocialLoginState, SocialProvider};
 pub use user::{SecurityAlerts, User, UserStatus, WebAuthnCredential};
 pub use verification::{ConsoleRole, EmailVerificationToken, PasswordResetToken, UserRole};

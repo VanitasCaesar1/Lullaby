@@ -279,6 +279,17 @@ async fn main() -> anyhow::Result<()> {
         tracing::error!("{msg}");
         anyhow::bail!(msg);
     }
+    // Branding and the SMS and email providers refuse boot on any bind when they cannot work
+    // (a provider without its credentials, an unknown name, a `log` provider on production).
+    let messaging = config.messaging_problems();
+    if !messaging.is_empty() {
+        let msg = format!(
+            "refusing to start with this messaging configuration: {}",
+            messaging.join("; ")
+        );
+        tracing::error!("{msg}");
+        anyhow::bail!(msg);
+    }
     tracing::info!(
         deployment = config.deployment.effective_name().as_str(),
         named = config.deployment.name.is_some(),
@@ -412,12 +423,17 @@ async fn main() -> anyhow::Result<()> {
         "Initialized WebAuthn service"
     );
 
-    // Initialize Email service (Resend)
-    let email_service = Arc::new(EmailService::new(config.email.clone()));
-    if email_service.is_enabled() {
-        tracing::info!("Initialized email service (Resend)");
-    } else {
-        tracing::info!("Email service disabled (RESEND_API_KEY not set)");
+    // Initialize Email service (the configured provider)
+    let email_service = Arc::new(EmailService::new(
+        config.email.clone(),
+        &config.branding.product_name,
+    ));
+    if let Some(reason) = email_service.setup_error() {
+        anyhow::bail!("email provider cannot be set up: {reason}");
+    }
+    match email_service.provider_name() {
+        Some(provider) => tracing::info!(provider, "Initialized email service"),
+        None => tracing::info!("Email service disabled (no [email] provider configured)"),
     }
 
     // Initialize Webhook service — load persistent configs from DB
@@ -448,29 +464,31 @@ async fn main() -> anyhow::Result<()> {
         cache_arc.is_available().await
     );
 
-    // Initialize SMS service (Message Central) — OTP state stored in Redis
-    let sms_service = SmsService::new(config.sms.clone()).with_cache(Arc::clone(&cache_arc));
+    // Initialize SMS service (the configured provider) — OTP state stored in Redis
+    let sms_service = SmsService::new(config.sms.clone(), &config.branding.product_name)
+        .with_cache(Arc::clone(&cache_arc));
     if sms_service.is_enabled() {
         sms_service.warmup().await;
         tracing::info!(
-            "Initialized SMS service (Message Central, phone auth enabled, Redis-backed OTP)"
+            provider = sms_service.provider_name().unwrap_or("none"),
+            "Initialized SMS service (phone auth enabled, Redis-backed OTP)"
         );
     } else {
-        tracing::info!("SMS service disabled (MESSAGE_CENTRAL credentials not set)");
+        tracing::info!("SMS service disabled ([sms] is off or has no provider)");
     }
 
     // Initialize Rate limiter
 
-    // Initialize Email OTP service (uses Resend for sending, Redis for pending OTPs)
+    // Initialize Email OTP service (the email provider for sending, Redis for pending OTPs)
     let email_otp_service = EmailOtpService::new(
         Arc::clone(&email_service),
         config.sms.otp_expiry_secs, // reuse same TTL as phone OTP (default 300s)
     )
     .with_cache(Arc::clone(&cache_arc));
     if email_otp_service.is_enabled() {
-        tracing::info!("Initialized email OTP service (Resend, Redis-backed OTP)");
+        tracing::info!("Initialized email OTP service (Redis-backed OTP)");
     } else {
-        tracing::info!("Email OTP service disabled (Resend not configured)");
+        tracing::info!("Email OTP service disabled (no email provider)");
     }
 
     // OAuth clients declared in configuration (`[[clients]]`; none by default): every entry is

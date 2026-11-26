@@ -96,28 +96,53 @@ require_mfa_untrusted = false     # Set true to require MFA from non-trusted IPs
 trusted_ips = []                  # IPs that skip the untrusted-MFA check
 allowed_countries = []            # ISO 3166-1 alpha-2 codes, empty = all
 
-# SMS/OTP via Message Central (direct API integration)
-# Set MESSAGE_CENTRAL_CUSTOMER_ID, MESSAGE_CENTRAL_PASSWORD, MESSAGE_CENTRAL_EMAIL
-# env vars to enable. Auto-enables when credentials are present.
+# What the service calls itself where people see it: email subjects, bodies and sender name,
+# the text of an SMS code, the issuer in authenticator apps, and the passkey prompt (unless
+# [webauthn] rp_name is set). Env override: PRODUCT_NAME. No colon allowed.
+[branding]
+product_name = "Lullaby"
+
+# SMS codes (phone sign-in, phone verification, recovery). Off until a provider is chosen.
+# See docs/src/advanced/messaging.md. Numbers are E.164 (+ and the country code); no country
+# is assumed. Env overrides: SMS_ENABLED, SMS_PROVIDER.
+#   provider = "twilio"          Twilio Messages API: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and
+#                                TWILIO_FROM or TWILIO_MESSAGING_SERVICE_SID
+#   provider = "webhook"         signed JSON POST to your own gateway: SMS_WEBHOOK_URL,
+#                                SMS_WEBHOOK_SECRET (32+ bytes)
+#   provider = "message_central" Message Central verification API (it makes and checks codes):
+#                                MESSAGE_CENTRAL_CUSTOMER_ID, MESSAGE_CENTRAL_PASSWORD,
+#                                MESSAGE_CENTRAL_COUNTRY (the account's country calling code)
+#   provider = "log"             development only: codes go to the server log; refused on
+#                                DEPLOYMENT_NAME=production
+# Secrets are read from the environment only, never from this file.
 [sms]
 enabled = false
-provider = "message_central"
-customer_id = ""              # Set via MESSAGE_CENTRAL_CUSTOMER_ID env var
-password = ""                 # Set via MESSAGE_CENTRAL_PASSWORD env var
-email = ""                    # Set via MESSAGE_CENTRAL_EMAIL env var
+# provider = "twilio"
 otp_length = 6
 otp_expiry_secs = 300
-default_country_code = "91"
+# {code}, {product} and {minutes} are filled in. Not used by message_central.
+message = "{code} is your {product} verification code. It expires in {minutes} minutes."
 
-# Email via Resend (HTTP API)
-# Set RESEND_API_KEY env var to enable. Auto-enables when key is present.
+# Email. Off until a provider is chosen (or RESEND_API_KEY is set, which selects Resend).
+# See docs/src/advanced/messaging.md. Env overrides: EMAIL_PROVIDER, EMAIL_FROM, EMAIL_FROM_NAME.
+#   provider = "smtp"     any SMTP server: SMTP_HOST, SMTP_PORT, SMTP_SECURITY, SMTP_USERNAME,
+#                         SMTP_PASSWORD
+#   provider = "resend"   Resend HTTP API: RESEND_API_KEY
+#   provider = "webhook"  signed JSON POST to your own mailer: EMAIL_WEBHOOK_URL,
+#                         EMAIL_WEBHOOK_SECRET (32+ bytes)
+#   provider = "log"      development only: mail goes to the server log; refused on
+#                         DEPLOYMENT_NAME=production
 [email]
-enabled = false
-provider = "resend"
-api_key = ""                  # Set via RESEND_API_KEY env var
-from_email = "noreply@treatoapp.com"
-from_name = "Treato ID"
-base_url = "http://localhost:3005"
+# provider = "smtp"
+from_email = ""               # required once a provider is set, e.g. "no-reply@example.com"
+# from_name = "Lullaby"       # default: [branding] product_name
+base_url = "http://localhost:3005"   # public origin used in links; BASE_URL overrides
+
+[email.smtp]
+host = ""
+# port = 587                  # default by security: starttls 587, tls 465, none 25
+security = "starttls"         # "starttls" | "tls" | "none" (none only to a loopback host)
+username = ""
 
 # CORS — controls which origins can call Treato Auth APIs
 # Empty allowed_origins = allow all (development default), but the service refuses
@@ -135,16 +160,16 @@ max_age_secs = 3600
 # Legacy WEBAUTHN_RP_ORIGIN and BASE_URL still work: when WEBAUTHN_RP_ORIGINS is unset
 # the legacy value becomes the first origin.
 [webauthn]
-rp_id = "localhost"                       # production: "treatoapp.com"
-rp_name = "Treato ID"
+rp_id = "localhost"                       # production: your registrable domain, e.g. "example.com"
+# rp_name = "Lullaby"                     # default: [branding] product_name
 # First entry is the primary origin. iOS native sends https://<rp_id>, so list it.
-# Production example: ["https://treatoapp.com", "https://auth.treatoapp.com", "https://devauth.treatoapp.com"]
+# Production example: ["https://example.com", "https://auth.example.com"]
 origins = ["http://localhost:3005"]
 # SHA-256 fingerprints of the Android app signing certificate (keytool -list -v),
 # colon-separated hex. The service turns each into android:apk-key-hash:<base64url>.
 # Include the Play App Signing key and any upload/debug key you want to accept.
 android_apk_key_hashes = []
-# When true, https://auth.treatoapp.com also matches an origin of https://treatoapp.com.
+# When true, https://auth.example.com also matches an origin of https://example.com.
 allow_subdomains = true
 # Reject passkey assertions made without biometric or PIN.
 require_user_verification = true

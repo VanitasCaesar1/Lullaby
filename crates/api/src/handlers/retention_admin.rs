@@ -597,7 +597,7 @@ async fn send_notice(
         user_name: name.map(str::to_string),
         scheduled_for: erased_on.format("%d %B %Y, %H:%M UTC").to_string(),
         cancel_hint: format!(
-            "Sign in at {} or contact Treato support to keep your account.",
+            "Sign in at {} or contact support to keep your account.",
             base_url.trim_end_matches('/')
         ),
     };

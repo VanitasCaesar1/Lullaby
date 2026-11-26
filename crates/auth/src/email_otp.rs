@@ -1,7 +1,7 @@
 //! Email OTP service
 //!
 //! Generates 6-digit OTP codes, stores them in Dragonfly/Redis (via `CacheStore`)
-//! for multi-replica safety, and sends via the Resend-backed `EmailService`.
+//! for multi-replica safety, and sends through `EmailService` (the configured email provider).
 //!
 //! Every code has a [`EmailOtpPurpose`] (enterprise SSO design §A.10). A code only verifies for
 //! the purpose it was sent for, so a code mailed to confirm an SSO link cannot sign anyone in at
@@ -46,7 +46,7 @@ pub enum EmailOtpPurpose {
     /// The donor-ownership code of an account merge (`merge`), bound to one merge.
     Merge,
     /// Opening, or confirming a fresh state in, an organization's IT setup link (phase D). The
-    /// address is the link's contact, who has no Treato account.
+    /// address is the link's contact, who has no account.
     SetupLink,
 }
 
@@ -446,11 +446,14 @@ mod tests {
     /// port, so a regression that sends before storing fails with the email
     /// error below instead of reaching Resend.
     fn enabled_email_service() -> Arc<EmailService> {
-        Arc::new(EmailService::new(EmailConfig {
-            api_key: "test-key".to_string(),
-            api_base: "http://127.0.0.1:9".to_string(),
-            ..EmailConfig::default()
-        }))
+        Arc::new(EmailService::new(
+            EmailConfig {
+                api_key: "test-key".to_string(),
+                api_base: "http://127.0.0.1:9".to_string(),
+                ..EmailConfig::default()
+            },
+            "Lullaby",
+        ))
     }
 
     async fn disconnected_cache() -> Arc<CacheStore> {
@@ -488,7 +491,10 @@ mod tests {
 
     #[tokio::test]
     async fn send_otp_still_reports_unconfigured_email_first() {
-        let svc = EmailOtpService::new(Arc::new(EmailService::new(EmailConfig::default())), 600);
+        let svc = EmailOtpService::new(
+            Arc::new(EmailService::new(EmailConfig::default(), "Lullaby")),
+            600,
+        );
         let err = svc
             .send_otp("a@example.com", None, EmailOtpPurpose::SignIn)
             .await
@@ -752,16 +758,20 @@ mod tests {
     /// Only the sign-in mail is the "login code" mail; the SSO link code has its own.
     #[test]
     fn the_sso_link_code_has_its_own_mail() {
-        let subject = |p: EmailOtpPurpose| p.template(None, "123456".into(), 10).subject();
+        let brand = treato_common::EmailBrand {
+            product_name: "Lullaby",
+            base_url: "https://id.example.test",
+        };
+        let subject = |p: EmailOtpPurpose| p.template(None, "123456".into(), 10).subject(&brand);
         for p in [
             EmailOtpPurpose::SignIn,
             EmailOtpPurpose::SignUp,
             EmailOtpPurpose::Reauth,
             EmailOtpPurpose::Recovery,
         ] {
-            assert_eq!(subject(p), "Your Treato login code", "{p:?}");
+            assert_eq!(subject(p), "Your Lullaby login code", "{p:?}");
         }
-        assert_ne!(subject(EmailOtpPurpose::SsoLink), "Your Treato login code");
+        assert_ne!(subject(EmailOtpPurpose::SsoLink), "Your Lullaby login code");
     }
 
     /// A code verifies only for its purpose. A code of another purpose answers as if it did not

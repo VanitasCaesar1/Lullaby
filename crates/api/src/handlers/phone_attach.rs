@@ -185,7 +185,7 @@ async fn phone_taken_elsewhere(
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct PhoneAttachSendRequest {
-    /// Phone number in E.164 format (e.g. +919876543210).
+    /// Phone number in E.164 format (e.g. +14155552671).
     pub phone: String,
     /// Proof of account ownership (see the module docs).
     #[serde(flatten)]
@@ -232,7 +232,7 @@ pub async fn phone_attach_send(
     let phone = super::otp::phone_input(&req.phone);
     if !phone.starts_with('+') || !is_valid_phone(&phone) {
         return Err(bad(
-            "Enter a valid phone number in E.164 format (+919876543210)",
+            "Enter a valid phone number in E.164 format (+14155552671)",
         ));
     }
 

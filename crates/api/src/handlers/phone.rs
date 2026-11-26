@@ -62,7 +62,7 @@ pub(super) async fn audit_message_rate_limited(state: &AppState, channel: &str) 
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct RequestOtpRequest {
-    /// Phone number in E.164 format (+919876543210)
+    /// Phone number in E.164 format (+14155552671)
     pub phone: String,
     /// Turnstile token; required when the sign-in experience enables captcha.
     #[serde(default)]
@@ -121,7 +121,7 @@ pub async fn request_otp(
         return Err((
             StatusCode::BAD_REQUEST,
             Json(ErrorResponse {
-                error: "Invalid phone number format. Use E.164 format (+919876543210)".to_string(),
+                error: "Invalid phone number format. Use E.164 format (+14155552671)".to_string(),
             }),
         ));
     }

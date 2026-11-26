@@ -1,13 +1,26 @@
-//! Email service using Resend HTTP API
+//! Email service over a configurable provider (`[email] provider`).
 //!
-//! Sends transactional emails (verification, password reset, login notifications)
-//! via the Resend API (`https://api.resend.com/emails`).
+//! - `smtp`: any SMTP server (STARTTLS or TLS; plaintext only to a loopback mail catcher).
+//! - `resend`: Resend's HTTP API.
+//! - `webhook`: a signed JSON POST to a mailer of your own (same signing as the SMS webhook).
+//! - `log`: development only; the mail goes to the log. Refused in production by the config check.
+//!
+//! Every mail names `[branding] product_name` and links to `[email] base_url`.
 
+use std::time::Duration;
+
+use lettre::message::{Mailbox, MultiPart};
+use lettre::transport::smtp::authentication::Credentials;
+use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 use reqwest::Client;
 use serde::Serialize;
-use std::time::Duration;
-use tracing::{debug, error, info};
-use treato_common::{EmailConfig, EmailTemplate, Error, Result};
+use tracing::{debug, error, info, warn};
+use treato_common::email::{EmailProviderKind, SmtpSecurity};
+use treato_common::redact::redact;
+use treato_common::{EmailBrand, EmailConfig, EmailTemplate, Error, Result};
+
+/// How long one send may take.
+const SEND_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Domain of the placeholder address `User::new_with_phone` generates for an
 /// account that has no real email (`phone_<digits>@treato.local`). Nothing can
@@ -23,9 +36,23 @@ pub fn is_placeholder_address(address: &str) -> bool {
         .ends_with(PLACEHOLDER_EMAIL_DOMAIN)
 }
 
-/// Email service backed by Resend
+/// How mail leaves the service.
+enum Transport {
+    /// No provider: sends are skipped.
+    Off,
+    Resend,
+    Smtp(Box<AsyncSmtpTransport<Tokio1Executor>>),
+    Webhook,
+    Log,
+    /// A provider was chosen but could not be set up (the reason); every send fails.
+    Unusable(String),
+}
+
+/// Email service
 pub struct EmailService {
     config: EmailConfig,
+    product_name: String,
+    transport: Transport,
     client: Client,
 }
 
@@ -47,21 +74,96 @@ fn password_reset_url(base_url: &str, token: &str) -> String {
 
 #[derive(Serialize)]
 struct ResendRequest<'a> {
-    from: String,
+    from: &'a str,
     to: Vec<&'a str>,
     subject: &'a str,
+    html: &'a str,
+    text: &'a str,
+}
+
+/// The JSON a mail webhook receives.
+#[derive(Serialize)]
+struct WebhookEmail<'a> {
+    /// Always `email`.
+    r#type: &'static str,
+    to: &'a str,
+    from_email: &'a str,
+    from_name: &'a str,
+    subject: &'a str,
+    html: &'a str,
+    text: &'a str,
+}
+
+/// One rendered mail.
+struct Rendered<'a> {
+    to: &'a str,
+    subject: String,
     html: String,
     text: String,
 }
 
-impl EmailService {
-    pub fn new(config: EmailConfig) -> Self {
-        let client = Client::builder()
-            .timeout(Duration::from_secs(10))
-            .build()
-            .expect("Failed to create HTTP client for email");
+fn smtp_transport(config: &EmailConfig) -> std::result::Result<Transport, String> {
+    let smtp = &config.smtp;
+    let host = smtp.host.trim();
+    let builder = match smtp.security {
+        SmtpSecurity::Starttls => AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(host)
+            .map_err(|e| format!("SMTP setup failed: {e}"))?,
+        SmtpSecurity::Tls => AsyncSmtpTransport::<Tokio1Executor>::relay(host)
+            .map_err(|e| format!("SMTP setup failed: {e}"))?,
+        // Plaintext: the config check allows it only to a loopback host.
+        SmtpSecurity::None => AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(host),
+    };
+    let mut builder = builder
+        .port(smtp.effective_port())
+        .timeout(Some(SEND_TIMEOUT));
+    if !smtp.username.is_empty() {
+        builder = builder.credentials(Credentials::new(
+            smtp.username.clone(),
+            smtp.password.clone(),
+        ));
+    }
+    Ok(Transport::Smtp(Box::new(builder.build())))
+}
 
-        Self { config, client }
+impl EmailService {
+    /// The service for `config` (checked first by `EmailConfig::problems`). `product_name` is
+    /// `[branding] product_name`: the sender name unless `from_name` is set, and the name in
+    /// every template.
+    pub fn new(config: EmailConfig, product_name: &str) -> Self {
+        let transport = match config.effective_provider() {
+            None => Transport::Off,
+            Some(EmailProviderKind::Resend) => Transport::Resend,
+            Some(EmailProviderKind::Webhook) => Transport::Webhook,
+            Some(EmailProviderKind::Log) => Transport::Log,
+            Some(EmailProviderKind::Smtp) => {
+                smtp_transport(&config).unwrap_or_else(Transport::Unusable)
+            }
+        };
+        let client = Client::builder()
+            .timeout(SEND_TIMEOUT)
+            .build()
+            .unwrap_or_default();
+        Self {
+            config,
+            product_name: product_name.to_string(),
+            transport,
+            client,
+        }
+    }
+
+    /// Why the chosen provider cannot send, if it cannot (boot refuses then).
+    pub fn setup_error(&self) -> Option<&str> {
+        match &self.transport {
+            Transport::Unusable(reason) => Some(reason),
+            _ => None,
+        }
+    }
+
+    /// The provider's config name, for the boot log (`None` when email is off).
+    pub fn provider_name(&self) -> Option<&'static str> {
+        self.config
+            .effective_provider()
+            .map(EmailProviderKind::as_str)
     }
 
     /// The page that cancels a recovery of the account (`POST /recovery/hold/cancel` with the
@@ -70,24 +172,37 @@ impl EmailService {
         recovery_cancel_url(&self.config.base_url, token)
     }
 
-    /// Whether email sending is enabled (API key present)
+    /// Whether email sending is enabled (a provider is set)
     pub fn is_enabled(&self) -> bool {
-        !self.config.api_key.is_empty()
+        !matches!(self.transport, Transport::Off)
     }
 
-    /// Send an email using a template via Resend API
+    fn sender_name(&self) -> &str {
+        self.config
+            .from_name
+            .as_deref()
+            .filter(|n| !n.trim().is_empty())
+            .unwrap_or(&self.product_name)
+    }
+
+    /// Send an email using a template through the configured provider
     pub async fn send(
         &self,
         to_email: &str,
         _to_name: Option<&str>,
         template: EmailTemplate,
     ) -> Result<()> {
+        let brand = EmailBrand {
+            product_name: &self.product_name,
+            base_url: &self.config.base_url,
+        };
+        let subject = template.subject(&brand);
         // A phone-only account's placeholder address is not a mailbox: sending would bounce
         // and leak the account's phone digits to the provider. Not an error for the caller.
         if is_placeholder_address(to_email) {
             debug!(
-                template = template.subject(),
-                to = %treato_common::redact::redact(to_email),
+                template = %subject,
+                to = %redact(to_email),
                 "Email skipped (placeholder address)"
             );
             return Ok(());
@@ -95,20 +210,48 @@ impl EmailService {
 
         if !self.is_enabled() {
             info!(
-                template = template.subject(),
-                to = %treato_common::redact::redact(to_email),
-                "Email skipped (Resend not configured)"
+                template = %subject,
+                to = %redact(to_email),
+                "Email skipped (no email provider configured)"
             );
             return Ok(());
         }
 
-        let from = format!("{} <{}>", self.config.from_name, self.config.from_email);
+        let mail = Rendered {
+            to: to_email,
+            html: template.render_html(&brand),
+            text: template.render_text(&brand),
+            subject,
+        };
+        match &self.transport {
+            Transport::Off => Ok(()),
+            Transport::Resend => self.send_resend(&mail).await,
+            Transport::Smtp(smtp) => self.send_smtp(smtp, &mail).await,
+            Transport::Webhook => self.send_webhook(&mail).await,
+            Transport::Log => {
+                warn!(
+                    to = %redact(mail.to),
+                    subject = %mail.subject,
+                    "Email not delivered (log provider, development only):\n{}",
+                    mail.text
+                );
+                Ok(())
+            }
+            Transport::Unusable(reason) => {
+                error!(reason = %reason, "Email provider unusable");
+                Err(Error::Internal("email provider unusable".to_string()))
+            }
+        }
+    }
+
+    async fn send_resend(&self, mail: &Rendered<'_>) -> Result<()> {
+        let from = format!("{} <{}>", self.sender_name(), self.config.from_email);
         let body = ResendRequest {
-            from,
-            to: vec![to_email],
-            subject: template.subject(),
-            html: template.render_html(),
-            text: template.render_text(),
+            from: &from,
+            to: vec![mail.to],
+            subject: &mail.subject,
+            html: &mail.html,
+            text: &mail.text,
         };
 
         let resp = self
@@ -121,13 +264,13 @@ impl EmailService {
             .json(&body)
             .send()
             .await
-            .map_err(|e| Error::Internal(format!("Resend request failed: {e}")))?;
+            .map_err(|e| Error::Internal(format!("Resend request failed: {}", e.without_url())))?;
 
         let status = resp.status();
         if status.is_success() {
             info!(
-                to = %treato_common::redact::redact(to_email),
-                subject = template.subject(),
+                to = %redact(mail.to),
+                subject = %mail.subject,
                 "Email sent via Resend"
             );
             Ok(())
@@ -140,7 +283,7 @@ impl EmailService {
                 .and_then(|v| v.get("name").and_then(|n| n.as_str().map(str::to_owned)))
                 .unwrap_or_else(|| "unknown".to_owned());
             error!(
-                to = %treato_common::redact::redact(to_email),
+                to = %redact(mail.to),
                 status = %status,
                 error_name = %error_name,
                 "Resend API error"
@@ -151,6 +294,79 @@ impl EmailService {
         }
     }
 
+    /// The SMTP message: plain text and HTML alternatives.
+    fn smtp_message(&self, mail: &Rendered<'_>) -> Result<Message> {
+        let from_address = self
+            .config
+            .from_email
+            .trim()
+            .parse()
+            .map_err(|_| Error::Internal("email.from_email is not a valid address".into()))?;
+        let to_address = mail
+            .to
+            .trim()
+            .parse()
+            .map_err(|_| Error::Validation("not a deliverable email address".into()))?;
+        Message::builder()
+            .from(Mailbox::new(
+                Some(self.sender_name().to_string()),
+                from_address,
+            ))
+            .to(Mailbox::new(None, to_address))
+            .subject(mail.subject.clone())
+            .multipart(MultiPart::alternative_plain_html(
+                mail.text.clone(),
+                mail.html.clone(),
+            ))
+            .map_err(|e| Error::Internal(format!("could not build the message: {e}")))
+    }
+
+    async fn send_smtp(
+        &self,
+        smtp: &AsyncSmtpTransport<Tokio1Executor>,
+        mail: &Rendered<'_>,
+    ) -> Result<()> {
+        let message = self.smtp_message(mail)?;
+        match smtp.send(message).await {
+            Ok(_) => {
+                info!(to = %redact(mail.to), subject = %mail.subject, "Email sent via SMTP");
+                Ok(())
+            }
+            Err(e) => {
+                // A server's reply can echo the recipient; keep only its status code.
+                let code = e.status().map(|c| c.to_string()).unwrap_or_default();
+                error!(
+                    to = %redact(mail.to),
+                    smtp_code = %code,
+                    permanent = e.is_permanent(),
+                    "SMTP send failed"
+                );
+                Err(Error::Internal(format!("SMTP send failed ({code})")))
+            }
+        }
+    }
+
+    async fn send_webhook(&self, mail: &Rendered<'_>) -> Result<()> {
+        let body = serde_json::to_vec(&WebhookEmail {
+            r#type: "email",
+            to: mail.to,
+            from_email: self.config.from_email.trim(),
+            from_name: self.sender_name(),
+            subject: &mail.subject,
+            html: &mail.html,
+            text: &mail.text,
+        })
+        .map_err(|e| Error::Internal(format!("could not encode the mail: {e}")))?;
+        crate::sms_provider::post_signed(&self.client, &self.config.webhook, body)
+            .await
+            .map_err(|e| {
+                error!(to = %redact(mail.to), error = %e, "Email webhook failed");
+                Error::Internal(format!("email webhook failed: {e}"))
+            })?;
+        info!(to = %redact(mail.to), subject = %mail.subject, "Email handed to the webhook");
+        Ok(())
+    }
+
     /// Send verification email
     pub async fn send_verification(
         &self,
@@ -158,7 +374,11 @@ impl EmailService {
         user_name: Option<&str>,
         token: &str,
     ) -> Result<()> {
-        let verification_url = format!("{}/verify-email?token={}", self.config.base_url, token);
+        let verification_url = format!(
+            "{}/verify-email?token={}",
+            self.config.base_url.trim_end_matches('/'),
+            token
+        );
         let template = EmailTemplate::Verification {
             user_name: user_name.map(String::from),
             verification_url,
@@ -379,11 +599,14 @@ mod tests {
     /// A service that is "configured" but whose provider is unreachable: a send that reaches
     /// the network fails, one that is skipped returns `Ok`.
     fn unreachable_service() -> EmailService {
-        EmailService::new(EmailConfig {
-            api_key: "test-key".to_string(),
-            api_base: "http://127.0.0.1:1".to_string(),
-            ..EmailConfig::default()
-        })
+        EmailService::new(
+            EmailConfig {
+                api_key: "test-key".to_string(),
+                api_base: "http://127.0.0.1:1".to_string(),
+                ..EmailConfig::default()
+            },
+            "Lullaby",
+        )
     }
 
     #[test]
@@ -425,9 +648,184 @@ mod tests {
             expires_in_hours: 24,
         };
 
-        assert_eq!(template.subject(), "Verify your email address");
-        assert!(template.render_html().contains("John"));
-        assert!(template.render_html().contains("abc123"));
-        assert!(template.render_text().contains("John"));
+        let brand = treato_common::EmailBrand {
+            product_name: "Lullaby",
+            base_url: "https://id.example.test",
+        };
+        assert_eq!(template.subject(&brand), "Verify your email address");
+        assert!(template.render_html(&brand).contains("John"));
+        assert!(template.render_html(&brand).contains("abc123"));
+        assert!(template.render_text(&brand).contains("John"));
+    }
+
+    use std::sync::{Arc, Mutex};
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+    use treato_common::email::{EmailProviderKind, SmtpConfig, SmtpSecurity};
+
+    /// A minimal SMTP server on 127.0.0.1 (no TLS, no auth) that keeps each message's DATA and
+    /// refuses any recipient whose address contains `reject`, echoing the address as real
+    /// servers do.
+    async fn smtp_stub() -> (u16, Arc<Mutex<Vec<String>>>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let mails: Arc<Mutex<Vec<String>>> = Arc::default();
+        let kept = Arc::clone(&mails);
+        tokio::spawn(async move {
+            while let Ok((sock, _)) = listener.accept().await {
+                let mails = Arc::clone(&kept);
+                tokio::spawn(async move {
+                    let (r, mut w) = sock.into_split();
+                    let mut lines = BufReader::new(r).lines();
+                    let _ = w.write_all(b"220 stub ESMTP\r\n").await;
+                    let (mut in_data, mut data) = (false, String::new());
+                    while let Ok(Some(line)) = lines.next_line().await {
+                        if in_data {
+                            if line == "." {
+                                in_data = false;
+                                mails.lock().unwrap().push(std::mem::take(&mut data));
+                                let _ = w.write_all(b"250 2.0.0 queued\r\n").await;
+                            } else {
+                                data.push_str(&line);
+                                data.push('\n');
+                            }
+                            continue;
+                        }
+                        let upper = line.to_ascii_uppercase();
+                        let reply = if upper.starts_with("EHLO") || upper.starts_with("HELO") {
+                            "250-stub\r\n250 8BITMIME\r\n".to_string()
+                        } else if upper.starts_with("RCPT") && line.contains("reject") {
+                            format!("550 5.1.1 {} no such user\r\n", &line[8..])
+                        } else if upper.starts_with("DATA") {
+                            in_data = true;
+                            "354 go ahead\r\n".to_string()
+                        } else if upper.starts_with("QUIT") {
+                            let _ = w.write_all(b"221 bye\r\n").await;
+                            break;
+                        } else {
+                            "250 OK\r\n".to_string()
+                        };
+                        let _ = w.write_all(reply.as_bytes()).await;
+                    }
+                });
+            }
+        });
+        (port, mails)
+    }
+
+    fn smtp_service(port: u16) -> EmailService {
+        EmailService::new(
+            EmailConfig {
+                provider: Some(EmailProviderKind::Smtp),
+                from_email: "id@example.com".into(),
+                base_url: "https://login.acme.example".into(),
+                smtp: SmtpConfig {
+                    host: "127.0.0.1".into(),
+                    port: Some(port),
+                    security: SmtpSecurity::None,
+                    ..SmtpConfig::default()
+                },
+                ..EmailConfig::default()
+            },
+            "Acme ID",
+        )
+    }
+
+    #[tokio::test]
+    async fn smtp_sends_a_branded_two_part_mail() {
+        let (port, mails) = smtp_stub().await;
+        let svc = smtp_service(port);
+        assert!(svc.is_enabled());
+        assert_eq!(svc.provider_name(), Some("smtp"));
+        assert!(svc.setup_error().is_none());
+        svc.send_password_reset("person@example.com", Some("Asha"), "tok123")
+            .await
+            .unwrap();
+        let mail = mails.lock().unwrap()[0].clone();
+        assert!(
+            mail.contains("From: \"Acme ID\" <id@example.com>"),
+            "{mail}"
+        );
+        assert!(mail.contains("To: person@example.com"), "{mail}");
+        assert!(mail.contains("Subject: Reset your password"), "{mail}");
+        assert!(mail.contains("multipart/alternative"), "{mail}");
+        assert!(
+            mail.contains("text/plain") && mail.contains("text/html"),
+            "{mail}"
+        );
+        assert!(
+            mail.contains("https://login.acme.example/password/reset/tok123"),
+            "{mail}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_smtp_refusal_is_an_error_without_the_address() {
+        let (port, _) = smtp_stub().await;
+        let err = smtp_service(port)
+            .send_welcome("reject-me@example.com", None)
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("550"), "{err}");
+        assert!(!err.contains("reject-me"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn the_webhook_gets_signed_json_with_the_rendered_mail() {
+        let (base, inbox) =
+            crate::sms_provider::tests::stub(axum::http::StatusCode::ACCEPTED).await;
+        let secret = "y".repeat(32);
+        let svc = EmailService::new(
+            EmailConfig {
+                provider: Some(EmailProviderKind::Webhook),
+                from_email: "id@example.com".into(),
+                from_name: Some("Acme Accounts".into()),
+                webhook: treato_common::sms::MessageWebhookConfig {
+                    url: format!("{base}/mail"),
+                    secret: secret.clone(),
+                },
+                ..EmailConfig::default()
+            },
+            "Acme ID",
+        );
+        svc.send_welcome("person@example.com", None).await.unwrap();
+        let got = inbox.lock().unwrap()[0].clone();
+        assert_eq!(got.path, "/mail");
+        let json: serde_json::Value = serde_json::from_slice(&got.body).unwrap();
+        assert_eq!(json["type"], "email");
+        assert_eq!(json["to"], "person@example.com");
+        assert_eq!(json["from_email"], "id@example.com");
+        assert_eq!(json["from_name"], "Acme Accounts");
+        assert_eq!(json["subject"], "Welcome to Acme ID");
+        assert!(json["text"]
+            .as_str()
+            .unwrap()
+            .contains("Welcome to Acme ID!"));
+        assert!(json["html"].as_str().unwrap().contains("Acme ID"));
+        let id = got.headers["webhook-id"].to_str().unwrap();
+        let ts: i64 = got.headers["webhook-timestamp"]
+            .to_str()
+            .unwrap()
+            .parse()
+            .unwrap();
+        let sig = got.headers["webhook-signature"].to_str().unwrap();
+        assert!(crate::webhook::verify_v1(&secret, id, ts, &got.body, sig));
+    }
+
+    #[tokio::test]
+    async fn the_log_provider_sends_nothing_and_no_provider_skips() {
+        let log = EmailService::new(
+            EmailConfig {
+                provider: Some(EmailProviderKind::Log),
+                ..EmailConfig::default()
+            },
+            "Acme",
+        );
+        assert!(log.is_enabled());
+        assert!(log.send_welcome("person@example.com", None).await.is_ok());
+        let off = EmailService::new(EmailConfig::default(), "Acme");
+        assert!(!off.is_enabled());
+        assert_eq!(off.provider_name(), None);
+        assert!(off.send_welcome("person@example.com", None).await.is_ok());
     }
 }

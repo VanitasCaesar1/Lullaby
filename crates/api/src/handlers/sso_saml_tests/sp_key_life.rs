@@ -578,7 +578,8 @@ async fn revoke_alerts_owners_with_fixed_text() {
     let mut email = env.state.config.email.clone();
     email.api_key = "test-key".into();
     email.api_base = base;
-    env.state.email_service = std::sync::Arc::new(treato_auth_core::EmailService::new(email));
+    env.state.email_service =
+        std::sync::Arc::new(treato_auth_core::EmailService::new(email, "Lullaby"));
     env.app = app_for(env.state.clone()).await;
     let fx = fixture(&env, verified()).await;
     let (mut boss, _) = user_with_token(&env.state, UserRole::User).await;

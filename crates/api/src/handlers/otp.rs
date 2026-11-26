@@ -29,7 +29,7 @@ use crate::AppState;
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct OtpSendRequest {
-    /// Phone number in E.164 format (e.g. +919876543210)
+    /// Phone number in E.164 format (e.g. +14155552671)
     pub identifier: String,
     /// Turnstile token; required when the sign-in experience enables captcha.
     #[serde(default)]
@@ -98,7 +98,7 @@ pub async fn otp_send(
         return Err((
             StatusCode::BAD_REQUEST,
             Json(ErrorResponse {
-                error: "Identifier must be a phone number in E.164 format (+919876543210)"
+                error: "Identifier must be a phone number in E.164 format (+14155552671)"
                     .to_string(),
             }),
         ));
@@ -562,15 +562,8 @@ pub(crate) fn is_valid_phone(phone: &str) -> bool {
     let Some(digits) = phone.strip_prefix('+') else {
         return false;
     };
-    if !digits.bytes().all(|b| b.is_ascii_digit()) || !(10..=15).contains(&digits.len()) {
-        return false;
-    }
-    // Indian mobiles: +91 then exactly 10 digits starting 6-9.
-    // (Country codes are prefix-free, so a leading 91 is always India.)
-    match digits.strip_prefix("91") {
-        Some(local) => local.len() == 10 && local.starts_with(['6', '7', '8', '9']),
-        None => true,
-    }
+    // Every country is checked the same way: no national numbering plan is built in.
+    digits.bytes().all(|b| b.is_ascii_digit()) && (10..=15).contains(&digits.len())
 }
 
 /// Resolve an existing user by phone or create a new one (a code proved the phone).
@@ -808,8 +801,7 @@ mod tests {
         };
         let state = test_state_with_cache(redis.cache.clone(), |c| {
             c.sms.enabled = true;
-            c.sms.customer_id = "test-customer".into();
-            c.sms.password = "test-password".into();
+            c.sms.provider = Some(treato_common::SmsProviderKind::Log);
         })
         .await;
         let app = app_for(state).await;
@@ -863,8 +855,7 @@ mod tests {
         };
         let state = test_state_with_cache(redis.cache.clone(), |c| {
             c.sms.enabled = true;
-            c.sms.customer_id = "test-customer".into();
-            c.sms.password = "test-password".into();
+            c.sms.provider = Some(treato_common::SmsProviderKind::Log);
         })
         .await;
         let app = app_for(state).await;
@@ -946,12 +937,23 @@ mod tests {
     }
 
     #[test]
-    fn indian_numbers_must_be_real_mobiles() {
-        assert!(super::is_valid_phone("+919876543210"));
-        assert!(super::is_valid_phone("+916000000000"));
-        assert!(!super::is_valid_phone("+913034153267"));
-        assert!(!super::is_valid_phone("+91987654321"));
-        assert!(super::is_valid_phone("+14155552671"));
+    fn no_country_has_its_own_rule() {
+        for ok in [
+            "+919876543210",
+            "+913034153267",
+            "+14155552671",
+            "+447911123456",
+        ] {
+            assert!(super::is_valid_phone(ok), "{ok}");
+        }
+        for bad in [
+            "+123456789",
+            "+1234567890123456",
+            "14155552671",
+            "+1415555267x",
+        ] {
+            assert!(!super::is_valid_phone(bad), "{bad}");
+        }
     }
 }
 

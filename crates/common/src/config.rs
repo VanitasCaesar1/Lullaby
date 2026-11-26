@@ -129,6 +129,9 @@ pub struct Config {
     pub jwt: JwtConfig,
     pub storage: StorageConfig,
     pub security: SecurityConfig,
+    /// The product name people see (`[branding]`).
+    #[serde(default)]
+    pub branding: crate::branding::BrandingConfig,
     #[serde(default)]
     pub sms: SmsConfig,
     #[serde(default)]
@@ -426,9 +429,9 @@ pub struct WebauthnConfig {
     /// Relying-party ID: the registrable domain shared by every client (e.g. `treatoapp.com`).
     #[serde(default = "default_webauthn_rp_id")]
     pub rp_id: String,
-    /// Relying-party display name shown by authenticators.
-    #[serde(default = "default_webauthn_rp_name")]
-    pub rp_name: String,
+    /// Relying-party display name shown by authenticators. Unset: `[branding] product_name`.
+    #[serde(default)]
+    pub rp_name: Option<String>,
     /// Allowed web origins. The first is the primary origin; the rest are appended.
     #[serde(default = "default_webauthn_origins")]
     pub origins: Vec<String>,
@@ -449,7 +452,7 @@ impl Default for WebauthnConfig {
     fn default() -> Self {
         Self {
             rp_id: default_webauthn_rp_id(),
-            rp_name: default_webauthn_rp_name(),
+            rp_name: None,
             origins: default_webauthn_origins(),
             android_apk_key_hashes: Vec::new(),
             allow_subdomains: true,
@@ -460,10 +463,6 @@ impl Default for WebauthnConfig {
 
 fn default_webauthn_rp_id() -> String {
     DEFAULT_WEBAUTHN_RP_ID.to_string()
-}
-
-fn default_webauthn_rp_name() -> String {
-    "Treato ID".to_string()
 }
 
 fn default_webauthn_origins() -> Vec<String> {
@@ -485,7 +484,7 @@ impl WebauthnConfig {
             self.rp_id = v.trim().to_string();
         }
         if let Some(v) = env("WEBAUTHN_RP_NAME").filter(|v| !v.trim().is_empty()) {
-            self.rp_name = v.trim().to_string();
+            self.rp_name = Some(v.trim().to_string());
         }
         if let Some(v) = env("WEBAUTHN_RP_ORIGINS") {
             let list = split_csv(&v);
@@ -758,39 +757,40 @@ impl Config {
             config.security.platform_alert_email = v.trim().to_string();
         }
 
-        // SMS (Message Central) credentials from env
-        if let Ok(v) = std::env::var("MESSAGE_CENTRAL_CUSTOMER_ID") {
-            config.sms.customer_id = v;
-        }
-        if let Ok(v) = std::env::var("MESSAGE_CENTRAL_PASSWORD") {
-            config.sms.password = v;
-        }
-        if let Ok(v) = std::env::var("MESSAGE_CENTRAL_EMAIL") {
-            config.sms.email = v;
-        }
-        // Auto-enable SMS if credentials are present
-        if !config.sms.customer_id.is_empty() && !config.sms.password.is_empty() {
-            config.sms.enabled = true;
-        }
-
-        // Email (Resend) credentials from env
-        // Supports both RESEND_API_KEY and RESEND_API env var names
-        if let Ok(v) = std::env::var("RESEND_API_KEY") {
-            config.email.api_key = v;
-        } else if let Ok(v) = std::env::var("RESEND_API") {
-            config.email.api_key = v;
-        }
-        if let Ok(v) = std::env::var("RESEND_API_BASE") {
-            config.email.api_base = v;
-        }
-        // BASE_URL is already the canonical public Treato ID origin used by
-        // WebAuthn and social callbacks. Password-reset links must use the same
-        // externally reachable origin rather than the local config default.
-        if let Ok(v) = std::env::var("BASE_URL") {
-            config.email.base_url = v.trim_end_matches('/').to_string();
-        }
+        // Messaging and branding: providers, their secrets (environment only) and the product
+        // name people see.
+        config.branding.apply_env(&|k| std::env::var(k).ok());
+        config.sms.apply_env(&|k| std::env::var(k).ok());
+        config.email.apply_env(&|k| std::env::var(k).ok());
+        config.apply_branding_defaults();
 
         Ok(config)
+    }
+
+    /// Fill the settings that default to the product name (the passkey relying-party name).
+    pub fn apply_branding_defaults(&mut self) {
+        if self
+            .webauthn
+            .rp_name
+            .as_deref()
+            .is_none_or(|n| n.trim().is_empty())
+        {
+            self.webauthn.rp_name = Some(self.branding.product_name.clone());
+        }
+    }
+
+    /// Branding, SMS and email settings that refuse boot on any deployment: an enabled provider
+    /// without its credentials, an unknown provider, a product name an authenticator cannot show,
+    /// and the development `log` providers on the production deployment.
+    pub fn messaging_problems(&self) -> Vec<String> {
+        let production = self.deployment.is_production();
+        let mut problems = Vec::new();
+        if let Err(e) = self.branding.validate() {
+            problems.push(e);
+        }
+        problems.extend(self.sms.problems(production));
+        problems.extend(self.email.problems(production));
+        problems
     }
 
     /// True when `TREATO_ALLOW_INSECURE` is set to `1` or `true`. Local Docker runs
@@ -906,6 +906,20 @@ impl Config {
             problems.push(
                 "PEER_CONSOLE_URL is not set to an https URL (the other deployment's console, \
                  e.g. https://devauth.treatoapp.com on production)"
+                    .to_string(),
+            );
+        }
+        if self.sms.is_log_provider() {
+            problems.push(
+                "sms.provider is \"log\": codes go to the server log, not to phones (pick a real \
+                 provider)"
+                    .to_string(),
+            );
+        }
+        if self.email.is_log_provider() {
+            problems.push(
+                "email.provider is \"log\": mail goes to the server log, not to inboxes (pick a \
+                 real provider)"
                     .to_string(),
             );
         }
@@ -1753,7 +1767,7 @@ lockout_duration_secs = 900
     fn webauthn_defaults_when_section_absent() {
         let c: Config = toml::from_str(BASE).expect("base config parses");
         assert_eq!(c.webauthn.rp_id, "localhost");
-        assert_eq!(c.webauthn.rp_name, "Treato ID");
+        assert_eq!(c.webauthn.rp_name, None);
         assert_eq!(
             c.webauthn.origins,
             vec!["http://localhost:3005".to_string()]
@@ -1794,7 +1808,7 @@ lockout_duration_secs = 900
             ("WEBAUTHN_ALLOW_SUBDOMAINS", "false"),
         ]));
         assert_eq!(w.rp_id, "treatoapp.com");
-        assert_eq!(w.rp_name, "Treato");
+        assert_eq!(w.rp_name.as_deref(), Some("Treato"));
         assert_eq!(
             w.origins,
             vec![
@@ -1812,5 +1826,112 @@ lockout_duration_secs = 900
         w.apply_env(&no_env);
         assert_eq!(w.rp_id, "localhost");
         assert_eq!(w.origins, default_webauthn_origins());
+    }
+
+    /// No product name is built in: the passkey prompt, like the mails and the authenticator
+    /// app, shows `[branding] product_name` (default `Lullaby`) unless `rp_name` says otherwise.
+    #[test]
+    fn the_passkey_name_follows_the_product_name() {
+        let mut c: Config = toml::from_str(BASE).expect("base config parses");
+        assert_eq!(c.branding.product_name, "Lullaby");
+        c.apply_branding_defaults();
+        assert_eq!(c.webauthn.rp_name.as_deref(), Some("Lullaby"));
+
+        let mut c: Config =
+            toml::from_str(&format!("{BASE}\n[branding]\nproduct_name = \"Acme ID\"\n")).unwrap();
+        c.apply_branding_defaults();
+        assert_eq!(c.webauthn.rp_name.as_deref(), Some("Acme ID"));
+
+        let mut c: Config = toml::from_str(&format!(
+            "{BASE}\n[branding]\nproduct_name = \"Acme ID\"\n[webauthn]\nrp_name = \"Acme\"\n"
+        ))
+        .unwrap();
+        c.apply_branding_defaults();
+        assert_eq!(c.webauthn.rp_name.as_deref(), Some("Acme"));
+    }
+
+    /// The development `log` providers are refused outright on the production deployment and
+    /// reported as an insecure setting on any public bind.
+    #[test]
+    fn log_providers_are_refused_in_production() {
+        let mut c = prod_config();
+        c.sms.enabled = true;
+        c.sms.provider = Some(crate::sms::SmsProviderKind::Log);
+        c.email.provider = Some(crate::email::EmailProviderKind::Log);
+        c.email.from_email = "no-reply@example.com".into();
+        assert!(
+            c.messaging_problems().is_empty(),
+            "{:?}",
+            c.messaging_problems()
+        );
+
+        let problems = c.problems_with_env("0.0.0.0", &no_env).join("; ");
+        assert!(problems.contains("sms.provider is \"log\""), "{problems}");
+        assert!(problems.contains("email.provider is \"log\""), "{problems}");
+        assert!(c.problems_with_env("127.0.0.1", &no_env).is_empty());
+
+        c.deployment.name = Some(DeploymentName::Production);
+        let problems = c.messaging_problems().join("; ");
+        assert!(problems.contains("sms.provider = \"log\""), "{problems}");
+        assert!(problems.contains("email.provider = \"log\""), "{problems}");
+    }
+
+    /// An enabled provider without what it needs refuses boot; email that is off checks nothing.
+    #[test]
+    fn a_provider_without_its_settings_refuses_boot() {
+        let mut c = prod_config();
+        assert!(c.messaging_problems().is_empty());
+        c.email.provider = Some(crate::email::EmailProviderKind::Smtp);
+        let problems = c.messaging_problems().join("; ");
+        assert!(problems.contains("SMTP_HOST"), "{problems}");
+        assert!(problems.contains("EMAIL_FROM"), "{problems}");
+        c.email.smtp.host = "smtp.example.com".into();
+        c.email.from_email = "no-reply@example.com".into();
+        assert!(c.messaging_problems().is_empty());
+        c.email.smtp.security = crate::email::SmtpSecurity::None;
+        assert!(c.messaging_problems()[0].contains("loopback"));
+        c.email.smtp.host = "127.0.0.1".into();
+        assert!(c.messaging_problems().is_empty());
+
+        c.branding.product_name = "Acme: ID".into();
+        assert!(c.messaging_problems()[0].contains("colon"));
+    }
+
+    /// A Resend key alone still selects Resend; `EMAIL_PROVIDER` picks another, and an unknown
+    /// name is refused rather than ignored.
+    #[test]
+    fn email_provider_selection() {
+        let mut e = crate::email::EmailConfig::default();
+        assert_eq!(e.effective_provider(), None);
+        e.apply_env(&env_of(&[("RESEND_API_KEY", "re_test")]));
+        assert_eq!(
+            e.effective_provider(),
+            Some(crate::email::EmailProviderKind::Resend)
+        );
+        e.apply_env(&env_of(&[
+            ("EMAIL_PROVIDER", "smtp"),
+            ("SMTP_HOST", "mail.example.com"),
+            ("SMTP_PORT", "2525"),
+            ("SMTP_SECURITY", "tls"),
+            ("SMTP_USERNAME", "u"),
+            ("SMTP_PASSWORD", "p"),
+            ("EMAIL_FROM", "id@example.com"),
+            ("EMAIL_FROM_NAME", "Acme"),
+        ]));
+        assert_eq!(
+            e.effective_provider(),
+            Some(crate::email::EmailProviderKind::Smtp)
+        );
+        assert_eq!(e.smtp.effective_port(), 2525);
+        assert_eq!(e.smtp.password, "p");
+        assert!(e.problems(true).is_empty(), "{:?}", e.problems(true));
+        let written = toml::to_string(&e).unwrap();
+        assert!(
+            !written.contains("re_test") && !written.contains("password"),
+            "{written}"
+        );
+
+        e.apply_env(&env_of(&[("EMAIL_PROVIDER", "pigeon")]));
+        assert!(e.problems(false)[0].contains("pigeon"));
     }
 }

@@ -20,8 +20,8 @@
 //! Notices ([`notify`]): a push through the `Security.Alert` hook (account alert path) and an
 //! e-mail with the cancel link to every address of the account, when a recovery starts (only for
 //! an account that has a second factor), when its first rung is proven, and when the hold is
-//! placed. There is no SMS notice: the SMS provider (Message Central) is wired for verification
-//! codes only, with no free-text message.
+//! placed. There is no SMS notice: the SMS service sends verification codes only, with no
+//! free-text message.
 
 use axum::{extract::State, Extension, Json};
 use chrono::{DateTime, Duration, Utc};
@@ -74,7 +74,7 @@ impl Stage {
     pub(crate) fn text(self, cancel_url: &str) -> (String, String) {
         match self {
             Stage::Started => (
-                "Someone started to recover your Treato account".to_string(),
+                "Someone started to recover your account".to_string(),
                 format!(
                     "Someone asked to recover your account with a code sent to your phone or \
                      email. If that was you, carry on. If it was not you, act now. Sign in with \
@@ -83,7 +83,7 @@ impl Stage {
                 ),
             ),
             Stage::FirstRung => (
-                "A recovery of your Treato account is under way".to_string(),
+                "A recovery of your account is under way".to_string(),
                 format!(
                     "Someone has proven a code sent to your phone or email while recovering your \
                      account. If it was not you, act now. Sign in with your passkey or \
@@ -419,7 +419,7 @@ async fn after_removal(state: &AppState, user_id: Uuid, removed: treato_storage:
         state,
         &user,
         "Your sign-in methods were removed",
-        "The wait after the recovery of your Treato account is over, so your passkeys, \
+        "The wait after the recovery of your account is over, so your passkeys, \
          authenticator app and backup codes were removed. Sign in with your new password and set \
          them up again. If this was not you, change your password now and contact support.",
     )

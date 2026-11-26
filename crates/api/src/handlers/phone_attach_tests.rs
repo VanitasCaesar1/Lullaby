@@ -78,8 +78,7 @@ fn phone_credential(user_id: Uuid, phone: &str) -> Credential {
 async fn sms_enabled_state(redis: &TestRedis) -> AppState {
     test_state_with_cache(redis.cache.clone(), |c| {
         c.sms.enabled = true;
-        c.sms.customer_id = "test-customer".into();
-        c.sms.password = "test-password".into();
+        c.sms.provider = Some(treato_common::SmsProviderKind::Log);
     })
     .await
 }
@@ -467,8 +466,7 @@ async fn send_is_capped_per_user_and_fails_closed_without_a_cache() {
         .await,
         |c| {
             c.sms.enabled = true;
-            c.sms.customer_id = "test-customer".into();
-            c.sms.password = "test-password".into();
+            c.sms.provider = Some(treato_common::SmsProviderKind::Log);
         },
     )
     .await;

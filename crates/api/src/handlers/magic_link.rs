@@ -879,7 +879,7 @@ mod tests {
             wait_for_mails(&m2, 1).await;
             let mail = m2.lock().unwrap()[0].clone();
             assert_eq!(mail["to"], json!([e2]));
-            assert_eq!(mail["subject"], "Your Treato sign-in link");
+            assert_eq!(mail["subject"], "Your Lullaby sign-in link");
             let token = token_in(&mail);
             assert_eq!(token.len(), 43);
             assert!(mail["html"].as_str().unwrap().contains(&token));
@@ -1014,7 +1014,7 @@ mod tests {
             assert_eq!(res.json(), json!({"sent": true}));
             wait_for_mails(&m2, 1).await;
             let mail = m2.lock().unwrap()[0].clone();
-            assert_eq!(mail["subject"], "Finish creating your Treato account");
+            assert_eq!(mail["subject"], "Finish creating your Lullaby account");
             let token = token_in(&mail);
 
             let res = call(&app, "/magic-link/verify", json!({"token": token})).await;
@@ -1156,7 +1156,7 @@ mod tests {
             assert_eq!(m2.lock().unwrap().len(), 1);
             let mail = m2.lock().unwrap()[0].clone();
             assert_eq!(mail["to"], json!([email2.clone()]));
-            assert_eq!(mail["subject"], "Your Treato sign-in link");
+            assert_eq!(mail["subject"], "Your Lullaby sign-in link");
             let token = token_in(&mail);
             assert!(!res.text().contains(&token), "the link is never returned");
             assert!(

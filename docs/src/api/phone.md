@@ -1,6 +1,6 @@
 # Phone Authentication API
 
-Treato ID supports phone-based authentication using a "bring your own OTP" model. You configure webhooks to your SMS provider, and Treato ID handles the auth flow.
+Phone sign-in sends a one-time code by SMS through the provider set in `[sms]` (Twilio, a signed webhook to your own gateway, Message Central, or a development log). See [SMS and Email Delivery](../advanced/messaging.md). Numbers are E.164; no country is assumed.
 
 ## Overview
 
@@ -25,7 +25,7 @@ POST /phone/otp/request
 Content-Type: application/json
 
 {
-  "phone": "+919876543210"
+  "phone": "+14155552671"
 }
 ```
 
@@ -40,7 +40,7 @@ Content-Type: application/json
 The `request_id` is required for verification. Store it client-side.
 
 **Errors:**
-- `400` - Invalid phone format (use E.164: +919876543210)
+- `400` - Invalid phone format (use E.164: +14155552671)
 - `503` - Phone auth not configured
 
 ### Verify OTP
@@ -53,7 +53,7 @@ Content-Type: application/json
 
 {
   "request_id": "550e8400-e29b-41d4-a716-446655440000",
-  "phone": "+919876543210",
+  "phone": "+14155552671",
   "otp": "123456"
 }
 ```
@@ -85,7 +85,7 @@ POST /login/phone
 Content-Type: application/json
 
 {
-  "phone": "+919876543210",
+  "phone": "+14155552671",
   "password": "SecurePassword123!"
 }
 ```
@@ -127,12 +127,12 @@ Content-Type: application/json
 ### New User Registration (Phone)
 
 ```
-1. POST /phone/otp/request {phone: "+91..."}
+1. POST /phone/otp/request {phone: "+1..."}
    → {request_id: "abc"}
 
 2. User receives SMS with OTP
 
-3. POST /phone/otp/verify {request_id: "abc", phone: "+91...", otp: "123456"}
+3. POST /phone/otp/verify {request_id: "abc", phone: "+1...", otp: "123456"}
    → {access_token: "...", is_new_user: true}
 
 4. (Optional) POST /phone/password {password: "..."}
@@ -142,28 +142,28 @@ Content-Type: application/json
 ### Existing User Login (OTP)
 
 ```
-1. POST /phone/otp/request {phone: "+91..."}
+1. POST /phone/otp/request {phone: "+1..."}
    → {request_id: "abc"}
 
-2. POST /phone/otp/verify {request_id: "abc", phone: "+91...", otp: "123456"}
+2. POST /phone/otp/verify {request_id: "abc", phone: "+1...", otp: "123456"}
    → {access_token: "...", is_new_user: false}
 ```
 
 ### Existing User Login (Password)
 
 ```
-1. POST /login/phone {phone: "+91...", password: "..."}
+1. POST /login/phone {phone: "+1...", password: "..."}
    → {access_token: "..."}
 ```
 
 ## Phone Number Format
 
 Use E.164 format:
-- ✅ `+919876543210` (India)
-- ✅ `+14155551234` (USA)
-- ❌ `9876543210` (missing country code)
-- ❌ `+91 98765 43210` (spaces not allowed)
+- ✅ `+14155551234`
+- ✅ `+447911123456`
+- ❌ `4155551234` (missing country code)
+- ❌ `+1 415 555 1234` (spaces not allowed in stored form; the sign-in routes strip them)
 
-## Webhook Configuration
+## Provider Configuration
 
-See [Webhooks Documentation](../advanced/webhooks.md) for setting up your OTP provider integration.
+See [SMS and Email Delivery](../advanced/messaging.md) for choosing and configuring the SMS provider.
