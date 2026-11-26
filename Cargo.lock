@@ -2253,6 +2253,7 @@ dependencies = [
  "lullaby-core",
  "lullaby-storage",
  "openssl",
+ "quick-xml",
  "rand 0.8.5",
  "reqwest",
  "samael",

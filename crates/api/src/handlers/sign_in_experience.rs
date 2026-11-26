@@ -391,7 +391,7 @@ pub async fn get_public_sign_in_experience(
 ) -> Result<Json<PublicSignInExperience>, ApiError> {
     let exp = state.storage.sign_in_experience().get().await?;
     let mut public = PublicSignInExperience::from(exp);
-    public.product_name = state.config.branding.product_name.clone();
+    public.product_name = crate::branding_runtime::product_name(&state);
     public.ldap_sign_in = state.config.ldap.as_ref().is_some_and(|l| l.enabled);
     Ok(Json(public))
 }

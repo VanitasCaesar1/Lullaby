@@ -11,7 +11,9 @@
 #   + PKCE through /authorize the way the hosted sign-in page drives it; the code exchange,
 #   userinfo, refresh, introspection and revocation; a client-credentials token for a machine
 #   client calling an /internal route; and, with python3, an email provider saved in the console
-#   (a signed webhook to a local receiver) that the next sign-in code goes through.
+#   (a signed webhook to a local receiver) that the next sign-in code goes through; and the
+#   branding: the served page's title follows PRODUCT_NAME, then a brand saved in the console
+#   (an uploaded icon, a colour, a text) is in the page at once, and a reset goes back.
 #
 # Everything is torn down at the end (server, redis, the database), pass or fail.
 #
@@ -166,6 +168,7 @@ run_env=(
   PROTECTION_KEY="$(rand 32)"
   DEPLOYMENT_NAME=development
   ADMIN_MFA_REQUIRED=false
+  PRODUCT_NAME="Smoke ID"
   SMOKE_WEB_SECRET="$web_secret" SMOKE_MACHINE_SECRET="$machine_secret"
 )
 
@@ -387,14 +390,14 @@ PY
     done
     return 1
   }
-  # A step-up proof for the console's messaging writes: a code to the Owner's inbox.
-  step_up_proof() { # step_up_proof <code source: log|hook>
-    local m h req code proof
+  # A step-up proof for a console write: a code to the Owner's inbox.
+  step_up_proof() { # step_up_proof <code source: log|hook> [purpose]
+    local m h req code proof purpose="${2:-console_messaging_change}"
     m="$(mark)"; h="$(hook_mark)"
     req="$(curl -sS -X POST "$base/account/step-up/otp" -H "authorization: Bearer $access" -H 'content-type: application/json' -d '{}')"
     if [ "$1" = log ]; then code="$(code_since "$m" || true)"; else code="$(hook_code email_code "$h" || true)"; fi
     proof="$(curl -sS -X POST "$base/account/step-up" -H "authorization: Bearer $access" -H 'content-type: application/json' \
-      -d "$(jq -n --arg r "$(jq -r '.request_id // empty' <<< "$req")" --arg c "$code" '{purpose: "console_messaging_change", method: "otp", request_id: $r, otp: $c}')")"
+      -d "$(jq -n --arg r "$(jq -r '.request_id // empty' <<< "$req")" --arg c "$code" --arg p "$purpose" '{purpose: $p, method: "otp", request_id: $r, otp: $c}')")"
     jq -r '.proof_token // empty' <<< "$proof"
   }
   console() { curl -sS -H "origin: $base" -H "cookie: $cookie" "$@"; }
@@ -423,6 +426,29 @@ PY
   proof="$(step_up_proof hook)"
   reset="$(console -X DELETE "$base/admin/messaging/email" -H "x-lullaby-step-up: $proof")"
   check "DELETE /admin/messaging/email falls back to the environment" jqt '.source == "environment" and .provider == "log"' <<< "$reset"
+
+  echo "== branding: the served page follows the product name and the console's brand"
+  title_of() { curl -sS "$base$1" | sed -n 's:.*<title>\(.*\)</title>.*:\1:p' | head -1; }
+  check "the sign-in page's title names PRODUCT_NAME before any script runs" test "$(title_of /universal-login)" = "Sign in · Smoke ID"
+  check "the console's title names PRODUCT_NAME too" test "$(title_of /dashboard)" = "Admin console · Smoke ID"
+  printf '\x89PNG\r\n\x1a\n%s' "$(rand 16)" > "$work/icon.png"
+  icon="$(console -X POST "$base/admin/branding/assets" --data-binary @"$work/icon.png" -H 'content-type: image/png')"
+  icon_url="$(jq -r '.url // empty' <<< "$icon")"
+  check "POST /admin/branding/assets stores a PNG" test -n "$icon_url"
+  check "the file is served as image/png, cached for good" \
+    sh -c "curl -sS -D - -o /dev/null '$base$icon_url' | grep -qi 'cache-control: public, max-age=31536000, immutable'"
+  proof="$(step_up_proof log console_branding_change)"
+  branded="$(console -X PUT "$base/admin/branding" -H "x-lullaby-step-up: $proof" -H 'content-type: application/json' \
+    -d "$(jq -n --arg i "$icon_url" '{settings: {product_name: "Acme", primary_color: "#0b1f4d", icon_url: $i, layout: "split"}, texts: {en: {"sign_in.title": "Welcome to {product}"}}}')")"
+  check "PUT /admin/branding saves the brand" jqt '.resolved.product_name == "Acme" and .resolved.colors.primary == "#0b1f4d"' <<< "$branded"
+  check "the page title follows at once" test "$(title_of /universal-login)" = "Sign in · Acme"
+  page="$(curl -sS "$base/universal-login")"
+  check "the page's icon is the uploaded file" grep -q "rel=\"icon\" type=\"image/png\" href=\"$icon_url\"" <<< "$page"
+  check "the brand's colour is in the page before any script runs" grep -q -- "--primary-fill:#0b1f4d" <<< "$page"
+  check "GET /branding answers the brand" jqt '.display_name == "Acme" and .layout == "split"' <<< "$(curl -sS "$base/branding")"
+  proof="$(step_up_proof log console_branding_change)"
+  console -o /dev/null -X DELETE "$base/admin/branding" -H "x-lullaby-step-up: $proof"
+  check "DELETE /admin/branding goes back to PRODUCT_NAME" test "$(title_of /universal-login)" = "Sign in · Smoke ID"
 else
   note "python3 not found: the messaging section is skipped"
 fi

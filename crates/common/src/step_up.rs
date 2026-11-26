@@ -201,6 +201,7 @@ pub fn valid_step_up_purpose(value: &str) -> bool {
             | "console_metadata_change"
             | "console_user_minor_change"
             | "console_messaging_change"
+            | "console_branding_change"
     )
 }
 

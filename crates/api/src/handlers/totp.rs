@@ -68,7 +68,7 @@ pub(crate) async fn accept_totp_code(
         secret,
         code,
         &user.email,
-        &state.config.branding.product_name,
+        &crate::branding_runtime::product_name(state),
     )?
     else {
         return Ok(false);
@@ -271,9 +271,12 @@ pub async fn totp_setup(
     let secret = TotpService::generate_secret().map_err(ApiError::internal_from)?;
 
     // Generate QR URI
-    let qr_uri =
-        TotpService::generate_qr_uri(&secret, &user.email, &state.config.branding.product_name)
-            .map_err(ApiError::internal_from)?;
+    let qr_uri = TotpService::generate_qr_uri(
+        &secret,
+        &user.email,
+        &crate::branding_runtime::product_name(&state),
+    )
+    .map_err(ApiError::internal_from)?;
 
     // Store the secret. `totp_enabled` is never touched here: an account that is not enabled
     // keeps a dated pending secret (15 minutes, and whether a proof was spent for it), an
@@ -391,7 +394,7 @@ pub(super) async fn enable_for(
         secret,
         &req.code,
         &user.email,
-        &state.config.branding.product_name,
+        &crate::branding_runtime::product_name(state),
     )
     .map_err(ApiError::internal_from)?;
 

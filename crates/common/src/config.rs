@@ -484,6 +484,10 @@ pub struct WebauthnConfig {
     /// Reject assertions that lack user verification (biometric or PIN).
     #[serde(default = "default_true")]
     pub require_user_verification: bool,
+    /// Set when `rp_name` was filled from the product name (not configured): the passkey prompt
+    /// then follows the brand's product name when it is changed in the console.
+    #[serde(skip)]
+    pub rp_name_follows_brand: bool,
 }
 
 impl Default for WebauthnConfig {
@@ -495,6 +499,7 @@ impl Default for WebauthnConfig {
             android_apk_key_hashes: Vec::new(),
             allow_subdomains: true,
             require_user_verification: true,
+            rp_name_follows_brand: false,
         }
     }
 }
@@ -887,6 +892,7 @@ impl Config {
             .is_none_or(|n| n.trim().is_empty())
         {
             self.webauthn.rp_name = Some(self.branding.product_name.clone());
+            self.webauthn.rp_name_follows_brand = true;
         }
     }
 

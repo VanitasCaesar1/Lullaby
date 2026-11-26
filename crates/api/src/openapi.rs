@@ -265,6 +265,7 @@ pub const APP_CALLED_PREFIXES: &[&str] = &[
         crate::handlers::password::complete_reset,
         crate::handlers::password::validate_reset_token,
         crate::handlers::password::get_password_policy,
+        crate::handlers::branding::get_branding,
         crate::handlers::passkey_login::passkey_login_start,
         crate::handlers::passkey_login::passkey_login_finish,
         crate::handlers::login::login_ldap,

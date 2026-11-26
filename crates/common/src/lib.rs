@@ -43,7 +43,7 @@ pub use credential::{
     AccountMerge, Credential, CredentialChange, CredentialType, RecoveryAttempt, RecoveryContact,
 };
 pub use crypto::{sha256_hex, CryptoError, SecretBox};
-pub use email::{EmailBrand, EmailConfig, EmailProviderKind, EmailTemplate};
+pub use email::{EmailBrand, EmailConfig, EmailLook, EmailProviderKind, EmailTemplate};
 pub use error::{Error, Result};
 pub use group::{Group, GroupMember, GroupRole};
 pub use lockout::{AccountLockout, ImpersonationLog, UserKnownIp};

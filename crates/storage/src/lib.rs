@@ -3,6 +3,7 @@ pub mod account_deletion;
 pub mod analytics;
 pub mod audit;
 pub mod authz_outbox;
+pub mod branding;
 pub mod cache;
 pub mod clients;
 pub mod codes;
@@ -430,6 +431,9 @@ impl Storage {
     }
 
     /// The email and SMS providers saved in the console, and the last delivery outcomes.
+    pub fn branding(&self) -> branding::BrandingStore {
+        branding::BrandingStore::new(self.pool.clone())
+    }
     pub fn messaging(&self) -> messaging::MessagingStore {
         messaging::MessagingStore::new(self.pool.clone(), Arc::clone(&self.secrets))
     }

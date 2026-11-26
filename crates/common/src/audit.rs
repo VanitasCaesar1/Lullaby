@@ -632,6 +632,21 @@ pub mod key {
     /// An administrator sent a test message (`metadata.channel`, `provider`, `ok`,
     /// `error_class`); never the address or number.
     pub const MESSAGING_TEST_SENT: &str = "Messaging.Test.Sent";
+    // Branding edited in the console. Targets `branding:deployment`, `branding:client:<id>` and
+    // `branding_asset:<sha256>`; `metadata` names fields and text keys, never the CSS or a text.
+    // Audit only: none fires a hook.
+    /// The deployment's branding was saved (`metadata.changed` field names, `texts_changed` keys).
+    pub const BRANDING_UPDATED: &str = "Branding.Updated";
+    /// The deployment's branding was reset to `[branding]` and the defaults.
+    pub const BRANDING_RESET: &str = "Branding.Reset";
+    /// An app's branding was saved (`metadata.client_id`, `changed`).
+    pub const BRANDING_APP_UPDATED: &str = "Branding.App.Updated";
+    /// An app's branding was removed; it inherits the deployment's (`metadata.client_id`).
+    pub const BRANDING_APP_RESET: &str = "Branding.App.Reset";
+    /// A brand file was uploaded (`metadata.content_type`, `byte_size`).
+    pub const BRANDING_ASSET_UPLOADED: &str = "Branding.Asset.Uploaded";
+    /// A brand file was deleted.
+    pub const BRANDING_ASSET_DELETED: &str = "Branding.Asset.Deleted";
     // Machine apps and the developer scope registry. Targets `machine_app:<client_id>`
     // and `developer_scope:<name>`, organization set for apps; `metadata` never holds a secret or
     // its digest. Audit only: none fires a hook. Organization API keys use the existing
@@ -867,6 +882,12 @@ pub mod key {
         MESSAGING_PROVIDER_SAVED,
         MESSAGING_PROVIDER_REMOVED,
         MESSAGING_TEST_SENT,
+        BRANDING_UPDATED,
+        BRANDING_RESET,
+        BRANDING_APP_UPDATED,
+        BRANDING_APP_RESET,
+        BRANDING_ASSET_UPLOADED,
+        BRANDING_ASSET_DELETED,
     ];
 
     /// Every key above, for docs, tests and filter validation.
@@ -996,6 +1017,10 @@ pub mod key {
         LOG_STREAM_DELETED,
         MESSAGING_PROVIDER_SAVED,
         MESSAGING_PROVIDER_REMOVED,
+        BRANDING_UPDATED,
+        BRANDING_RESET,
+        BRANDING_APP_UPDATED,
+        BRANDING_APP_RESET,
         CONSENT_NOTICE_PUBLISHED,
     ];
 

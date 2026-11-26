@@ -17,6 +17,7 @@ pub mod authorize;
 pub mod authz_admin;
 pub mod backup;
 pub mod branding;
+pub mod branding_admin;
 #[cfg(test)]
 mod captcha_risk_tests;
 pub mod claims;

@@ -218,7 +218,9 @@ fn sender_failure(e: &SmsError) -> DeliveryFailure {
 /// ([`SmsService::reconfigure`]): a send or a check takes the provider of the moment it starts.
 pub struct SmsService {
     active: RwLock<Arc<Active>>,
-    product_name: String,
+    /// The name in each code's text; replaced when the brand changes
+    /// ([`SmsService::set_product_name`]).
+    product_name: RwLock<String>,
     cache: Option<Arc<CacheStore>>,
     observer: Option<Arc<dyn DeliveryObserver>>,
 }
@@ -229,9 +231,25 @@ impl SmsService {
     pub fn new(config: SmsConfig, product_name: &str) -> Self {
         Self {
             active: RwLock::new(Arc::new(Active::new(config))),
-            product_name: product_name.to_string(),
+            product_name: RwLock::new(product_name.to_string()),
             cache: None,
             observer: None,
+        }
+    }
+
+    /// The product name each code's text carries now.
+    pub fn product_name(&self) -> String {
+        match self.product_name.read() {
+            Ok(g) => g.clone(),
+            Err(p) => p.into_inner().clone(),
+        }
+    }
+
+    /// Name `product_name` in every code's text from now on (the brand changed).
+    pub fn set_product_name(&self, product_name: &str) {
+        match self.product_name.write() {
+            Ok(mut g) => *g = product_name.to_string(),
+            Err(p) => *p.into_inner() = product_name.to_string(),
         }
     }
 
@@ -313,7 +331,7 @@ impl SmsService {
             Backend::Delivery(sender) => {
                 let body = format!(
                     "Test message from {}: SMS delivery works. No action is needed.",
-                    self.product_name
+                    self.product_name()
                 );
                 sender
                     .send(&SmsMessage {
@@ -392,7 +410,7 @@ impl SmsService {
                 pending.verification_id = stored_code(pending.request_id, &code);
                 // Stored before it is sent: a code that went out is always checkable.
                 store_record(cache, &pending, ttl_secs).await?;
-                let body = render_message(&config.message, &code, &self.product_name, ttl_secs);
+                let body = render_message(&config.message, &code, &self.product_name(), ttl_secs);
                 let message = SmsMessage {
                     to: phone,
                     body: &body,

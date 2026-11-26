@@ -204,14 +204,24 @@ pub async fn authorize(
                 ApiError::internal()
             })?;
 
-            Ok(AuthorizeResponse::Html(render_consent_screen(
+            // The consent page carries the app's branding over the deployment's.
+            let brand = crate::branding_runtime::resolve(&state, Some(&client.id), &[])
+                .await
+                .unwrap_or_else(|e| {
+                    tracing::warn!(error = %e, "Branding: the app's brand could not be read; the deployment's is used");
+                    crate::branding_runtime::resolve_with(&state, &state.brand.deployment(), None, &[])
+                });
+            let Html(html) = render_consent_screen(
                 &client,
                 &scopes,
                 &params,
                 &user.email,
                 user.name.as_deref().unwrap_or(""),
-                &state.config.branding.product_name,
-            )))
+                &brand,
+            );
+            let csp =
+                crate::brand_page::page_csp(&html, crate::brand_page::PageKind::Hosted, &brand);
+            Ok(AuthorizeResponse::Page(Html(html), csp))
         }
         None => {
             // Redirect to SolidJS Universal Login page — it handles all login methods
@@ -821,14 +831,22 @@ pub async fn authorize_consent(
 
 pub enum AuthorizeResponse {
     Redirect(Redirect),
-    Html(Html<String>),
+    /// A page and its Content-Security-Policy (the brand's image origins allowed).
+    Page(Html<String>, String),
 }
 
 impl axum::response::IntoResponse for AuthorizeResponse {
     fn into_response(self) -> axum::response::Response {
         match self {
             AuthorizeResponse::Redirect(r) => r.into_response(),
-            AuthorizeResponse::Html(h) => h.into_response(),
+            AuthorizeResponse::Page(h, csp) => {
+                let mut resp = h.into_response();
+                if let Ok(v) = axum::http::HeaderValue::from_str(&csp) {
+                    resp.headers_mut()
+                        .insert(axum::http::header::CONTENT_SECURITY_POLICY, v);
+                }
+                resp
+            }
         }
     }
 }
@@ -957,9 +975,25 @@ fn render_consent_screen(
     params: &AuthorizeRequest,
     user_email: &str,
     user_name: &str,
-    product_name: &str,
+    brand: &lullaby_common::branding::ResolvedBrand,
 ) -> Html<String> {
-    let product = html_escape(product_name);
+    let product = html_escape(&brand.product_name);
+    let primary = brand.colors.primary.clone();
+    let on_primary = brand.colors.on_primary.clone();
+    // Links take the primary colour when it reads on the white card, else dark ink.
+    let link = match lullaby_common::branding::color::Rgb::parse(&primary) {
+        Some(rgb)
+            if lullaby_common::branding::color::contrast(
+                rgb,
+                lullaby_common::branding::color::Rgb(255, 255, 255),
+            ) >= 4.5 =>
+        {
+            primary.clone()
+        }
+        _ => lullaby_common::branding::color::DARK_INK.to_string(),
+    };
+    let allow = html_escape(&brand.text("consent.allow", "Allow"));
+    let deny = html_escape(&brand.text("consent.deny", "Deny"));
     let display_name = if user_name.is_empty() {
         user_email
     } else {
@@ -1027,10 +1061,11 @@ fn render_consent_screen(
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Authorize {app_name} - {product}</title>
+    <title>Allow access · {display}</title>
     <style>{LIGHT_THEME_CSS}
+        .aurora-bg {{ background: {page_bg}; background-image: radial-gradient(120% 60% at 50% 0%, color-mix(in srgb, {primary} 9%, transparent), transparent 70%); }}
         .app-logo {{ width: 56px; height: 56px; border-radius: 14px; margin-bottom: 16px; object-fit: cover; }}
-        .app-logo-placeholder {{ width: 56px; height: 56px; border-radius: 14px; background: #77bc1f; display: inline-flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; color: #fff; margin-bottom: 16px; }}
+        .app-logo-placeholder {{ width: 56px; height: 56px; border-radius: 14px; background: {primary}; display: inline-flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; color: {on_primary}; margin-bottom: 16px; }}
         .app-desc {{ color: var(--text-secondary); font-size: 14px; margin-top: 8px; }}
         .user-info {{ color: var(--text-secondary); font-size: 14px; margin-top: 8px; }}
         .user-info strong {{ color: var(--text-primary); }}
@@ -1043,10 +1078,10 @@ fn render_consent_screen(
         .btn {{ flex: 1; padding: 13px; border: none; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.15s; }}
         .btn-deny {{ background: var(--surface); color: var(--text-primary); border: 1px solid var(--border); }}
         .btn-deny:hover {{ background: #f0f2f5; }}
-        .btn-allow {{ background: #77bc1f; color: #fff; }}
-        .btn-allow:hover {{ background: #6aaa1a; }}
+        .btn-allow {{ background: {primary}; color: {on_primary}; }}
+        .btn-allow:hover {{ filter: brightness(0.92); }}
         .policy-links {{ text-align: center; margin-top: 20px; font-size: 13px; }}
-        .policy-links a {{ color: #77bc1f; text-decoration: none; }}
+        .policy-links a {{ color: {link}; text-decoration: none; }}
         .policy-links a:hover {{ text-decoration: underline; }}
         .footer {{ text-align: center; margin-top: 20px; font-size: 12px; color: var(--text-muted); }}
     </style>
@@ -1075,8 +1110,8 @@ fn render_consent_screen(
             <input type="hidden" name="code_challenge_method" value="{code_challenge_method}">
             <input type="hidden" name="nonce" value="{nonce}">
             <div class="actions">
-                <button type="submit" name="action" value="deny" class="btn btn-deny">Deny</button>
-                <button type="submit" name="action" value="allow" class="btn btn-allow">Allow</button>
+                <button type="submit" name="action" value="deny" class="btn btn-deny">{deny}</button>
+                <button type="submit" name="action" value="allow" class="btn btn-allow">{allow}</button>
             </div>
         </form>
 
@@ -1086,6 +1121,8 @@ fn render_consent_screen(
 </body>
 </html>"#,
         LIGHT_THEME_CSS = LIGHT_THEME_CSS,
+        display = html_escape(&brand.display_name),
+        page_bg = brand.colors.background.as_deref().unwrap_or("#f7f7f9"),
         consent_action = "/authorize/consent",
         app_name = html_escape(&client.name),
         logo_html = logo_html,

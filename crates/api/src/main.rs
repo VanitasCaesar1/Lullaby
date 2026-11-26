@@ -1,5 +1,10 @@
 #[cfg(feature = "openfga")]
 mod authz_sync;
+mod brand_assets;
+mod brand_page;
+#[cfg(test)]
+mod branding_routes_tests;
+mod branding_runtime;
 mod client_bootstrap;
 mod client_ip;
 mod cookies;
@@ -120,6 +125,8 @@ pub struct AppState {
     /// Which email and SMS provider each channel runs on, and where it comes from
     /// (`messaging_settings`).
     pub messaging: Arc<messaging_settings::Runtime>,
+    /// The deployment's branding as the console saved it (`branding_runtime`).
+    pub brand: Arc<branding_runtime::BrandRuntime>,
 }
 
 impl AppState {
@@ -665,7 +672,14 @@ async fn main() -> anyhow::Result<()> {
         domain_probe: Arc::new(lullaby_core::HickoryProbe::from_system()),
         protection_key: Arc::new(protection_key),
         messaging,
+        brand: Arc::new(branding_runtime::BrandRuntime::new()),
     };
+    // Branding: the deployment's row exists (empty: `[branding]` fills what it leaves unset), and
+    // its product name and look reach the emails, SMS and the passkey prompt before anything is
+    // sent.
+    state.storage.branding().ensure_deployment_row().await?;
+    branding_runtime::apply(&state).await?;
+    tracing::info!(product_name = %branding_runtime::product_name(&state), "Branding");
     // Email and SMS providers saved in the console win over the environment's (each channel
     // falls back to the environment while none is saved, or when the saved one cannot be used).
     messaging_settings::apply(&state.messaging_targets()).await?;
@@ -868,7 +882,10 @@ async fn main() -> anyhow::Result<()> {
     );
     // Messaging providers: every 10 seconds, reload when one was saved or removed on any
     // instance.
-    let messaging_refresh = messaging_settings::spawn_refresh(state.clone(), webhook_shutdown_rx);
+    let messaging_refresh =
+        messaging_settings::spawn_refresh(state.clone(), webhook_shutdown_rx.clone());
+    // Branding: every 10 seconds, reload when the console saved it on any instance.
+    let branding_refresh = branding_runtime::spawn_refresh(state.clone(), webhook_shutdown_rx);
 
     // Signing-key promotion: every minute, activate a rotation whose 30-minute wait
     // is over, retire the old signer for the longest token life plus 15 minutes, and expire what
@@ -923,6 +940,7 @@ async fn main() -> anyhow::Result<()> {
         .chain(key_promotion)
         .chain(Some(log_streams))
         .chain(Some(messaging_refresh))
+        .chain(Some(branding_refresh))
     {
         let _ = tokio::time::timeout(std::time::Duration::from_secs(5), task).await;
     }

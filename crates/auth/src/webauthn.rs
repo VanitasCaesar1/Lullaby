@@ -76,7 +76,13 @@ pub struct AuthenticationOutcome {
 
 /// WebAuthn service for passkey registration and authentication
 pub struct WebAuthnService {
-    webauthn: Arc<Webauthn>,
+    /// Swapped as a whole when the relying-party name changes ([`Self::set_rp_name`]).
+    webauthn: std::sync::RwLock<Arc<Webauthn>>,
+    /// What the service was built from, to build it again with another name: every allowed
+    /// origin (the primary first) and whether subdomains are allowed.
+    origins: Vec<url::Url>,
+    allow_subdomains: bool,
+    rp_name: std::sync::RwLock<String>,
     rp_id: String,
     require_user_verification: bool,
     origin_count: usize,
@@ -102,6 +108,31 @@ pub fn android_origin_from_fingerprint(fingerprint: &str) -> Result<String, WebA
         "android:apk-key-hash:{}",
         base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
     ))
+}
+
+/// Build the ceremony helper for `rp_id`: the first origin is the primary one, the rest are
+/// appended.
+fn build(
+    rp_id: &str,
+    origins: &[url::Url],
+    allow_subdomains: bool,
+    rp_name: &str,
+) -> Result<Webauthn, WebAuthnError> {
+    let Some((primary, rest)) = origins.split_first() else {
+        return Err(WebAuthnError::Config(
+            "No WebAuthn origin configured".to_string(),
+        ));
+    };
+    let mut builder = WebauthnBuilder::new(rp_id, primary)
+        .map_err(|e| WebAuthnError::Config(format!("Failed to create builder: {}", e)))?
+        .rp_name(rp_name)
+        .allow_subdomains(allow_subdomains);
+    for origin in rest {
+        builder = builder.append_allowed_origin(origin);
+    }
+    builder
+        .build()
+        .map_err(|e| WebAuthnError::Config(format!("Failed to build WebAuthn: {}", e)))
 }
 
 fn parse_origin(origin: &str) -> Result<url::Url, WebAuthnError> {
@@ -131,16 +162,14 @@ impl WebAuthnService {
     pub fn new(rp_id: &str, rp_origin: &str, rp_name: &str) -> Result<Self, WebAuthnError> {
         let rp_origin = parse_origin(rp_origin)?;
 
-        let builder = WebauthnBuilder::new(rp_id, &rp_origin)
-            .map_err(|e| WebAuthnError::Config(format!("Failed to create builder: {}", e)))?
-            .rp_name(rp_name);
-
-        let webauthn = builder
-            .build()
-            .map_err(|e| WebAuthnError::Config(format!("Failed to build WebAuthn: {}", e)))?;
+        let origins = vec![rp_origin];
+        let webauthn = build(rp_id, &origins, false, rp_name)?;
 
         Ok(Self {
-            webauthn: Arc::new(webauthn),
+            webauthn: std::sync::RwLock::new(Arc::new(webauthn)),
+            origins,
+            allow_subdomains: false,
+            rp_name: std::sync::RwLock::new(rp_name.to_string()),
             rp_id: rp_id.to_string(),
             require_user_verification: true,
             origin_count: 1,
@@ -156,40 +185,78 @@ impl WebAuthnService {
             .next()
             .ok_or_else(|| WebAuthnError::Config("No WebAuthn origin configured".to_string()))??;
 
-        let mut builder = WebauthnBuilder::new(&config.rp_id, &primary)
-            .map_err(|e| WebAuthnError::Config(format!("Failed to create builder: {}", e)))?
-            .rp_name(
-                config
-                    .rp_name
-                    .as_deref()
-                    .unwrap_or(lullaby_common::branding::DEFAULT_PRODUCT_NAME),
-            )
-            .allow_subdomains(config.allow_subdomains);
-
+        let rp_name = config
+            .rp_name
+            .as_deref()
+            .unwrap_or(lullaby_common::branding::DEFAULT_PRODUCT_NAME);
+        let mut all = vec![primary];
         let mut origin_count = 1;
         for origin in origins {
-            builder = builder.append_allowed_origin(&origin?);
+            all.push(origin?);
             origin_count += 1;
         }
 
         let mut android_origin_count = 0;
         for fingerprint in &config.android_apk_key_hashes {
-            let origin = parse_origin(&android_origin_from_fingerprint(fingerprint)?)?;
-            builder = builder.append_allowed_origin(&origin);
+            all.push(parse_origin(&android_origin_from_fingerprint(
+                fingerprint,
+            )?)?);
             android_origin_count += 1;
         }
 
-        let webauthn = builder
-            .build()
-            .map_err(|e| WebAuthnError::Config(format!("Failed to build WebAuthn: {}", e)))?;
+        let webauthn = build(&config.rp_id, &all, config.allow_subdomains, rp_name)?;
 
         Ok(Self {
-            webauthn: Arc::new(webauthn),
+            webauthn: std::sync::RwLock::new(Arc::new(webauthn)),
+            origins: all,
+            allow_subdomains: config.allow_subdomains,
+            rp_name: std::sync::RwLock::new(rp_name.to_string()),
             rp_id: config.rp_id.clone(),
             require_user_verification: config.require_user_verification,
             origin_count,
             android_origin_count,
         })
+    }
+
+    /// The ceremony builder in use now. A poisoned lock still holds a whole one (a swap is one
+    /// assignment), so it is used as it is.
+    fn current(&self) -> Arc<Webauthn> {
+        match self.webauthn.read() {
+            Ok(g) => Arc::clone(&g),
+            Err(p) => Arc::clone(&p.into_inner()),
+        }
+    }
+
+    /// The name authenticators show for this relying party.
+    pub fn rp_name(&self) -> String {
+        match self.rp_name.read() {
+            Ok(g) => g.clone(),
+            Err(p) => p.into_inner().clone(),
+        }
+    }
+
+    /// Show `name` in passkey prompts from now on (the brand's product name changed). The
+    /// relying-party id and origins are unchanged, so existing passkeys keep working; a name that
+    /// cannot be built is refused and the one in use is kept.
+    pub fn set_rp_name(&self, name: &str) -> Result<(), WebAuthnError> {
+        if self.rp_name() == name {
+            return Ok(());
+        }
+        let next = Arc::new(build(
+            &self.rp_id,
+            &self.origins,
+            self.allow_subdomains,
+            name,
+        )?);
+        match self.webauthn.write() {
+            Ok(mut g) => *g = next,
+            Err(p) => *p.into_inner() = next,
+        }
+        match self.rp_name.write() {
+            Ok(mut g) => *g = name.to_string(),
+            Err(p) => *p.into_inner() = name.to_string(),
+        }
+        Ok(())
     }
 
     /// Start passkey registration for a user
@@ -209,7 +276,7 @@ impl WebAuthnService {
             .map(|p| p.credential.cred_id().clone())
             .collect();
 
-        let (mut ccr, reg_state) = self.webauthn.start_passkey_registration(
+        let (mut ccr, reg_state) = self.current().start_passkey_registration(
             user_uuid,
             username,
             display_name,
@@ -246,7 +313,7 @@ impl WebAuthnService {
         passkey_name: &str,
     ) -> Result<StoredPasskey, WebAuthnError> {
         let passkey = self
-            .webauthn
+            .current()
             .finish_passkey_registration(response, &reg_state.state)?;
 
         let stored = StoredPasskey {
@@ -272,7 +339,7 @@ impl WebAuthnService {
 
         let passkeys: Vec<Passkey> = credentials.iter().map(|p| p.credential.clone()).collect();
 
-        let (rcr, auth_state) = self.webauthn.start_passkey_authentication(&passkeys)?;
+        let (rcr, auth_state) = self.current().start_passkey_authentication(&passkeys)?;
 
         let state = AuthenticationState {
             state: auth_state,
@@ -293,7 +360,7 @@ impl WebAuthnService {
     ) -> Result<AuthenticationOutcome, WebAuthnError> {
         ensure_not_expired(auth_state.expires_at)?;
         let result = self
-            .webauthn
+            .current()
             .finish_passkey_authentication(response, &auth_state.state)?;
         self.outcome(&result, credentials)
     }
@@ -303,7 +370,7 @@ impl WebAuthnService {
     pub fn start_discoverable_authentication(
         &self,
     ) -> Result<(RequestChallengeResponse, DiscoverableState), WebAuthnError> {
-        let (rcr, state) = self.webauthn.start_discoverable_authentication()?;
+        let (rcr, state) = self.current().start_discoverable_authentication()?;
         Ok((
             rcr,
             DiscoverableState {
@@ -320,7 +387,7 @@ impl WebAuthnService {
         response: &PublicKeyCredential,
     ) -> Result<(Uuid, Vec<u8>), WebAuthnError> {
         let (user_id, cred_id) = self
-            .webauthn
+            .current()
             .identify_discoverable_authentication(response)?;
         Ok((user_id, cred_id.to_vec()))
     }
@@ -338,7 +405,7 @@ impl WebAuthnService {
             .iter()
             .map(|p| DiscoverableKey::from(&p.credential))
             .collect();
-        let result = self.webauthn.finish_discoverable_authentication(
+        let result = self.current().finish_discoverable_authentication(
             response,
             state.state.clone(),
             &keys,
@@ -412,7 +479,33 @@ mod tests {
             android_apk_key_hashes: vec![GOOGLE_FINGERPRINT.to_string()],
             allow_subdomains: true,
             require_user_verification: true,
+            rp_name_follows_brand: false,
         }
+    }
+
+    /// A new product name reaches the passkey prompt, and a passkey made before the change still
+    /// signs in: the relying-party id and origins do not change.
+    #[test]
+    fn the_rp_name_follows_the_brand_and_old_passkeys_keep_working() {
+        let service = WebAuthnService::from_config(&lullaby_config()).unwrap();
+        let mut wa = authenticator();
+        let stored = register(&service, &mut wa, "https://lullaby.test");
+
+        service.set_rp_name("Acme ID").unwrap();
+        assert_eq!(service.rp_name(), "Acme ID");
+        let (ccr, _) = service
+            .start_registration(USER_ID, "user@example.invalid", "Test User", &[])
+            .unwrap();
+        assert_eq!(ccr.public_key.rp.name, "Acme ID");
+
+        let stored = vec![stored];
+        let (rcr, auth_state) = service.start_authentication(USER_ID, &stored).unwrap();
+        let response = wa
+            .do_authentication(origin("https://lullaby.test"), rcr)
+            .expect("soft passkey answers");
+        assert!(service
+            .finish_authentication(&auth_state, &response, &stored)
+            .is_ok());
     }
 
     fn origin(s: &str) -> url::Url {

@@ -521,17 +521,116 @@ fn escape_html(raw: &str) -> String {
     out
 }
 
-/// Who a mail is from and where its links point: `[branding] product_name` and the public
-/// origin of the hosted pages (`[email] base_url`).
+/// Who a mail is from and where its links point: the brand's product name and the public
+/// origin of the hosted pages (`[email] base_url`), and optionally its look and changed words.
 #[derive(Debug, Clone, Copy)]
 pub struct EmailBrand<'a> {
     pub product_name: &'a str,
     pub base_url: &'a str,
+    /// The brand's colour, logo and text overrides; `None` is Lullaby's default look.
+    pub look: Option<&'a EmailLook>,
+}
+
+/// How mails look: the brand's primary colour (buttons, codes), its logo and the operator's
+/// words (`email.<kind>.subject`, `email.<kind>.intro`, `email.footer`; see
+/// `branding::texts`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EmailLook {
+    /// `#rrggbb`.
+    pub primary_color: String,
+    /// The label colour on `primary_color`.
+    pub on_primary: String,
+    /// An absolute https address of the logo shown at the top (mail clients need an absolute
+    /// address).
+    pub logo_url: Option<String>,
+    pub texts: std::collections::BTreeMap<String, String>,
+}
+
+/// The button colour of the default look.
+const DEFAULT_BUTTON: &str = "#0071E3";
+
+impl EmailBrand<'_> {
+    fn text(&self, key: &str) -> Option<String> {
+        self.look
+            .and_then(|l| l.texts.get(key))
+            .filter(|t| !t.trim().is_empty())
+            .map(|t| t.replace("{product}", self.product_name))
+    }
+
+    /// The button fill and its label colour.
+    fn button(&self) -> (String, String) {
+        match self.look {
+            Some(l) if crate::branding::color::normalize_hex(&l.primary_color).is_some() => {
+                (l.primary_color.clone(), l.on_primary.clone())
+            }
+            _ => (DEFAULT_BUTTON.to_string(), "white".to_string()),
+        }
+    }
+
+    /// The colour of a code or the name in the header on the white card: the primary colour
+    /// when it reads on white (4.5:1), else dark ink.
+    fn accent_text(&self) -> String {
+        let (fill, _) = self.button();
+        match crate::branding::color::Rgb::parse(&fill) {
+            Some(rgb)
+                if crate::branding::color::contrast(
+                    rgb,
+                    crate::branding::color::Rgb(255, 255, 255),
+                ) >= 4.5 =>
+            {
+                fill
+            }
+            Some(_) => crate::branding::color::DARK_INK.to_string(),
+            None => DEFAULT_BUTTON.to_string(),
+        }
+    }
+}
+
+/// The default subject of the emails of `kind` (`EmailTemplate::kind`), for the console's text
+/// editor; `{product}` stands for the product name.
+pub fn default_subject(kind: &str) -> Option<&'static str> {
+    Some(match kind {
+        "email_verification" => "Verify your email address",
+        "password_reset" => "Reset your password",
+        "new_sign_in" => "New login to your account",
+        "password_changed" => "Your password was changed",
+        "two_factor_enabled" => "Two-factor authentication enabled",
+        "two_factor_disabled" => "Two-factor authentication disabled",
+        "account_deletion_scheduled" => "Account deletion scheduled",
+        "welcome" => "Welcome to {product}",
+        "email_change" => "Confirm your new email address",
+        "account_recovery" => "Account recovery request",
+        "organization_invitation" => "You have been invited to join an organization",
+        "user_invitation" => "You have been invited to {product}",
+        "email_code" => "Your {product} login code",
+        "account_link_code" => "Your code to link your {product} account",
+        "setup_link_code" => "Your code to open the setup link",
+        "setup_link_invite" => "Set up single sign-on for an organization",
+        "security_notice" => "A security change on your {product} account",
+        "sso_change_requested" => "Approve a change to your organization's single sign-on",
+        "sso_certificate_expiring" => "Your identity provider's certificate runs out soon",
+        "magic_link" => "Your {product} sign-in link",
+        "account_deletion_code" => "Your code to delete your account",
+        "erasure_notice" => "Your {product} account will be erased in 48 hours",
+        "test" => "Test email from {product}",
+        _ => return None,
+    })
 }
 
 /// The account's security page, where "this was not me" leads.
 fn account_security_url(base_url: &str) -> String {
     format!("{}/account/security", base_url.trim_end_matches('/'))
+}
+
+/// `text` with `insert` after the first `marker`, or at the start when there is none.
+fn insert_after_first(text: &str, marker: &str, insert: &str) -> String {
+    match text.find(marker) {
+        Some(at) => {
+            let cut = at + marker.len();
+            format!("{}{}{}", &text[..cut], insert, &text[cut..])
+        }
+        None => format!("{insert}{text}"),
+    }
 }
 
 impl EmailTemplate {
@@ -584,11 +683,66 @@ impl EmailTemplate {
             Self::ErasureNotice { .. } => "Your {product} account will be erased in 48 hours",
             Self::TestMessage => "Test email from {product}",
         };
-        subject.replace("{product}", brand.product_name)
+        brand
+            .text(&format!("email.{}.subject", self.kind()))
+            .unwrap_or_else(|| subject.replace("{product}", brand.product_name))
     }
 
     /// The HTML body.
     pub fn render_html(&self, brand: &EmailBrand<'_>) -> String {
+        let body = self.render_html_body(brand);
+        let (button, on_button) = brand.button();
+        let accent = brand.accent_text();
+        let body = body
+            .replace(
+                "background-color: #0071E3; color: white;",
+                &format!("background-color: {button}; color: {on_button};"),
+            )
+            .replace("#0071E3", &accent);
+        let body = match brand.text(&format!("email.{}.intro", self.kind())) {
+            Some(intro) => insert_after_first(
+                &body,
+                "</p>",
+                &format!("\n                    <p>{}</p>", escape_html(&intro)),
+            ),
+            None => body,
+        };
+        let product = escape_html(brand.product_name);
+        let header = match brand.look.and_then(|l| l.logo_url.as_deref()) {
+            Some(logo) => format!(
+                r#"<img src="{}" alt="{product}" style="max-height: 40px; max-width: 200px;">"#,
+                escape_html(logo)
+            ),
+            None => format!(
+                r#"<h1 style="color: {accent}; font-size: 24px; margin: 0;">{product}</h1>"#
+            ),
+        };
+        let footer = escape_html(
+            &brand
+                .text("email.footer")
+                .unwrap_or_else(|| format!("This email was sent by {}", brand.product_name)),
+        );
+        format!(
+            r#"<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+    <div style="text-align: center; margin-bottom: 30px;">
+        {header}
+    </div>
+    <div style="background: #fff; border: 1px solid #e5e5e5; border-radius: 8px; padding: 30px;">
+        {body}
+    </div>
+    <div style="text-align: center; margin-top: 30px; color: #999; font-size: 12px;">
+        <p>{footer}</p>
+            </div>
+</body>
+</html>"#
+        )
+    }
+
+    /// The card's content of the HTML body, in the default colours.
+    fn render_html_body(&self, brand: &EmailBrand<'_>) -> String {
         let product = escape_html(brand.product_name);
         let security_url = escape_html(&account_security_url(brand.base_url));
         let body = match self {
@@ -1074,27 +1228,19 @@ impl EmailTemplate {
             ),
         };
 
-        format!(
-            r#"<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-    <div style="text-align: center; margin-bottom: 30px;">
-        <h1 style="color: #0071E3; font-size: 24px; margin: 0;">{product}</h1>
-    </div>
-    <div style="background: #fff; border: 1px solid #e5e5e5; border-radius: 8px; padding: 30px;">
-        {body}
-    </div>
-    <div style="text-align: center; margin-top: 30px; color: #999; font-size: 12px;">
-        <p>This email was sent by {product}</p>
-            </div>
-</body>
-</html>"#
-        )
+        body
     }
 
     /// The plain-text body.
     pub fn render_text(&self, brand: &EmailBrand<'_>) -> String {
+        let text = self.render_text_body(brand);
+        match brand.text(&format!("email.{}.intro", self.kind())) {
+            Some(intro) => insert_after_first(&text, "\n\n", &format!("{intro}\n\n")),
+            None => text,
+        }
+    }
+
+    fn render_text_body(&self, brand: &EmailBrand<'_>) -> String {
         let product = brand.product_name;
         let security_url = account_security_url(brand.base_url);
         match self {
@@ -1377,6 +1523,7 @@ mod tests {
     const B: EmailBrand<'static> = EmailBrand {
         product_name: "Lullaby",
         base_url: "https://id.example.test/",
+        look: None,
     };
 
     /// The product name and the public origin come from configuration: a sign-in notice names
@@ -1387,6 +1534,7 @@ mod tests {
         let brand = EmailBrand {
             product_name: "Acme <ID>",
             base_url: "https://login.acme.example",
+            look: None,
         };
         let t = EmailTemplate::LoginNotification {
             user_name: None,
@@ -1410,6 +1558,98 @@ mod tests {
         ] {
             assert!(!out.contains("{product}"), "{out}");
             assert!(!out.contains("Lullaby"), "{out}");
+        }
+    }
+
+    /// The brand's colour, logo and words reach every mail: the button and the code take the
+    /// primary colour (a pale one falls back to dark ink for the code), the logo replaces the
+    /// name, the subject, the opening line and the footer follow the overrides, escaped.
+    #[test]
+    fn the_brands_look_and_words_reach_the_mail() {
+        let mut texts = std::collections::BTreeMap::new();
+        texts.insert(
+            "email.email_code.subject".to_string(),
+            "{product} code inside".to_string(),
+        );
+        texts.insert(
+            "email.email_code.intro".to_string(),
+            "Thanks for using <Acme>.".to_string(),
+        );
+        texts.insert(
+            "email.footer".to_string(),
+            "Acme Inc, 1 Main St".to_string(),
+        );
+        let look = super::EmailLook {
+            primary_color: "#0b1f4d".into(),
+            on_primary: "#ffffff".into(),
+            logo_url: Some("https://id.acme.example/branding/assets/abc.png".into()),
+            texts,
+        };
+        let brand = EmailBrand {
+            product_name: "Acme",
+            base_url: "https://id.acme.example",
+            look: Some(&look),
+        };
+        let code = EmailTemplate::EmailOtp {
+            user_name: None,
+            otp_code: "123456".into(),
+            expires_in_minutes: 10,
+        };
+        assert_eq!(code.subject(&brand), "Acme code inside");
+        let html = code.render_html(&brand);
+        assert!(
+            html.contains("color: #0b1f4d; font-family: monospace"),
+            "{html}"
+        );
+        assert!(!html.contains("#0071E3"));
+        assert!(html
+            .contains(r#"<img src="https://id.acme.example/branding/assets/abc.png" alt="Acme""#));
+        assert!(
+            html.contains("<p>Hi,</p>\n                    <p>Thanks for using &lt;Acme&gt;.</p>"),
+            "{html}"
+        );
+        assert!(html.contains("<p>Acme Inc, 1 Main St</p>"));
+        assert!(code
+            .render_text(&brand)
+            .starts_with("Hi,\n\nThanks for using <Acme>.\n\n"));
+
+        let reset = EmailTemplate::PasswordReset {
+            user_name: None,
+            reset_url: "https://id.acme.example/r".into(),
+            expires_in_hours: 1,
+        };
+        let html = reset.render_html(&brand);
+        assert!(html.contains("background-color: #0b1f4d; color: #ffffff;"));
+        assert_eq!(
+            reset.subject(&brand),
+            "Reset your password",
+            "no override, the default"
+        );
+
+        let pale = super::EmailLook {
+            primary_color: "#fde68a".into(),
+            on_primary: "#1a1a22".into(),
+            ..super::EmailLook::default()
+        };
+        let brand = EmailBrand {
+            look: Some(&pale),
+            ..brand
+        };
+        let html = code.render_html(&brand);
+        assert!(
+            html.contains("color: #1a1a22; font-family: monospace"),
+            "a pale colour is not used for text"
+        );
+        assert!(html.contains(r#"<h1 style="color: #1a1a22;"#));
+    }
+
+    #[test]
+    fn every_kind_has_a_default_subject() {
+        for kind in crate::messaging::MESSAGE_KINDS
+            .iter()
+            .filter(|k| k.channel == crate::messaging::Channel::Email)
+        {
+            assert!(super::default_subject(kind.id).is_some(), "{}", kind.id);
         }
     }
 

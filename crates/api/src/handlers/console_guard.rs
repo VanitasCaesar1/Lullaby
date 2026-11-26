@@ -281,6 +281,27 @@ pub const CONSOLE_ROUTE_ROLES: &[(&str, &str, ConsoleRole)] = &[
     ("PUT", "/admin/messaging/:channel", ConsoleRole::Admin),
     ("DELETE", "/admin/messaging/:channel", ConsoleRole::Admin),
     ("POST", "/admin/messaging/:channel/test", ConsoleRole::Admin),
+    ("GET", "/admin/branding", ConsoleRole::Admin),
+    ("PUT", "/admin/branding", ConsoleRole::Admin),
+    ("DELETE", "/admin/branding", ConsoleRole::Admin),
+    ("GET", "/admin/branding/assets", ConsoleRole::Admin),
+    ("POST", "/admin/branding/assets", ConsoleRole::Admin),
+    ("DELETE", "/admin/branding/assets/:id", ConsoleRole::Admin),
+    (
+        "GET",
+        "/admin/clients/:client_id/branding",
+        ConsoleRole::Admin,
+    ),
+    (
+        "PUT",
+        "/admin/clients/:client_id/branding",
+        ConsoleRole::Admin,
+    ),
+    (
+        "DELETE",
+        "/admin/clients/:client_id/branding",
+        ConsoleRole::Admin,
+    ),
     ("GET", "/admin/ldap/status", ConsoleRole::Admin),
     (
         "POST",
@@ -485,11 +506,14 @@ pub enum ConsolePurpose {
     /// Saving or removing the email or SMS provider (`PUT`/`DELETE /admin/messaging/:channel`):
     /// whoever sets it receives every sign-in code and link.
     MessagingChange,
+    /// Saving or resetting the deployment's or an app's branding (`PUT`/`DELETE /admin/branding`,
+    /// `/admin/clients/:id/branding`): it changes what every sign-in page shows and says.
+    BrandingChange,
 }
 
 impl ConsolePurpose {
     #[cfg(test)]
-    pub const ALL: [ConsolePurpose; 37] = [
+    pub const ALL: [ConsolePurpose; 38] = [
         ConsolePurpose::UserDelete,
         ConsolePurpose::UserBan,
         ConsolePurpose::OrgDelete,
@@ -527,6 +551,7 @@ impl ConsolePurpose {
         ConsolePurpose::MetadataChange,
         ConsolePurpose::UserMinorChange,
         ConsolePurpose::MessagingChange,
+        ConsolePurpose::BrandingChange,
     ];
 
     /// The purpose string the proof is minted and spent under.
@@ -569,6 +594,7 @@ impl ConsolePurpose {
             ConsolePurpose::MetadataChange => "console_metadata_change",
             ConsolePurpose::UserMinorChange => "console_user_minor_change",
             ConsolePurpose::MessagingChange => "console_messaging_change",
+            ConsolePurpose::BrandingChange => "console_branding_change",
         }
     }
 }

@@ -48,6 +48,7 @@ pub const CAPABILITIES: &[(&str, &str, &str)] = &[
     ("settings.read", "GET", "/admin/sign-in-experience"),
     ("log_streams.read", "GET", "/admin/log-streams"),
     ("messaging.read", "GET", "/admin/messaging"),
+    ("branding.read", "GET", "/admin/branding"),
     ("authz.read", "GET", "/admin/authz/outbox"),
     // Controls on a person
     ("users.unlock", "POST", "/admin/users/:id/unlock"),
@@ -85,6 +86,7 @@ pub const CAPABILITIES: &[(&str, &str, &str)] = &[
     ("signing_keys.rotate", "POST", "/admin/signing-keys/rotate"),
     ("log_streams.write", "POST", "/admin/log-streams"),
     ("messaging.write", "PUT", "/admin/messaging/:channel"),
+    ("branding.write", "PUT", "/admin/branding"),
     ("authz.repair", "POST", "/admin/authz/reconcile"),
     ("access_catalog.write", "POST", "/admin/organization-roles"),
 ];

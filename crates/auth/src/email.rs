@@ -20,7 +20,7 @@ use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 use lullaby_common::email::{EmailProviderKind, SmtpSecurity};
 use lullaby_common::messaging::{Channel, DeliveryFailure, FailureClass};
 use lullaby_common::redact::redact;
-use lullaby_common::{EmailBrand, EmailConfig, EmailTemplate, Error, Result};
+use lullaby_common::{EmailBrand, EmailConfig, EmailLook, EmailTemplate, Error, Result};
 use reqwest::Client;
 use serde::Serialize;
 use tracing::{debug, error, info, warn};
@@ -86,10 +86,19 @@ impl Active {
 
 /// Email service
 pub struct EmailService {
-    product_name: String,
+    /// The product name and look every mail carries; replaced when the brand changes
+    /// ([`EmailService::set_brand`]).
+    brand: RwLock<Arc<MailBrand>>,
     active: RwLock<Arc<Active>>,
     client: Client,
     observer: Option<Arc<dyn DeliveryObserver>>,
+}
+
+/// The brand a mail is rendered with.
+#[derive(Debug, Clone, Default)]
+struct MailBrand {
+    product_name: String,
+    look: Option<EmailLook>,
 }
 
 /// Why a send did not go out: the request itself was not sendable (not recorded as a delivery),
@@ -198,7 +207,10 @@ impl EmailService {
             .build()
             .unwrap_or_default();
         Self {
-            product_name: product_name.to_string(),
+            brand: RwLock::new(Arc::new(MailBrand {
+                product_name: product_name.to_string(),
+                look: None,
+            })),
             active: RwLock::new(Arc::new(Active::new(config))),
             client,
             observer: None,
@@ -218,6 +230,32 @@ impl EmailService {
             Ok(guard) => Arc::clone(&guard),
             Err(poisoned) => Arc::clone(&poisoned.into_inner()),
         }
+    }
+
+    /// The brand in use now.
+    fn brand(&self) -> Arc<MailBrand> {
+        match self.brand.read() {
+            Ok(guard) => Arc::clone(&guard),
+            Err(poisoned) => Arc::clone(&poisoned.into_inner()),
+        }
+    }
+
+    /// Render every mail from now on with `product_name` (also the sender name unless
+    /// `from_name` is set) and `look` (colour, logo, changed words).
+    pub fn set_brand(&self, product_name: &str, look: Option<EmailLook>) {
+        let next = Arc::new(MailBrand {
+            product_name: product_name.to_string(),
+            look,
+        });
+        match self.brand.write() {
+            Ok(mut guard) => *guard = next,
+            Err(poisoned) => *poisoned.into_inner() = next,
+        }
+    }
+
+    /// The product name mails carry now.
+    pub fn product_name(&self) -> String {
+        self.brand().product_name.clone()
     }
 
     /// Why `config`'s provider could not be set up (an SMTP host the client refuses), if so.
@@ -267,12 +305,13 @@ impl EmailService {
         !matches!(self.current().transport, Transport::Off)
     }
 
-    fn sender_name<'a>(&'a self, config: &'a EmailConfig) -> &'a str {
+    fn sender_name(&self, config: &EmailConfig) -> String {
         config
             .from_name
             .as_deref()
             .filter(|n| !n.trim().is_empty())
-            .unwrap_or(&self.product_name)
+            .map(str::to_string)
+            .unwrap_or_else(|| self.product_name())
     }
 
     fn observe(
@@ -293,9 +332,11 @@ impl EmailService {
         template: EmailTemplate,
     ) -> Result<()> {
         let active = self.current();
+        let mail_brand = self.brand();
         let brand = EmailBrand {
-            product_name: &self.product_name,
+            product_name: &mail_brand.product_name,
             base_url: &active.config.base_url,
+            look: mail_brand.look.as_ref(),
         };
         let subject = template.subject(&brand);
         // A phone-only account's placeholder address is not a mailbox: sending would bounce
@@ -349,9 +390,11 @@ impl EmailService {
                 "No email provider is configured",
             ));
         };
+        let mail_brand = self.brand();
         let brand = EmailBrand {
-            product_name: &self.product_name,
+            product_name: &mail_brand.product_name,
             base_url: &active.config.base_url,
+            look: mail_brand.look.as_ref(),
         };
         let template = EmailTemplate::TestMessage;
         let mail = Rendered {
@@ -490,10 +533,7 @@ impl EmailService {
             SendError::Invalid(Error::Validation("not a deliverable email address".into()))
         })?;
         Message::builder()
-            .from(Mailbox::new(
-                Some(self.sender_name(config).to_string()),
-                from_address,
-            ))
+            .from(Mailbox::new(Some(self.sender_name(config)), from_address))
             .to(Mailbox::new(None, to_address))
             .subject(mail.subject.clone())
             .multipart(MultiPart::alternative_plain_html(
@@ -549,7 +589,7 @@ impl EmailService {
             kind: mail.kind,
             to: mail.to,
             from_email: config.from_email.trim(),
-            from_name: self.sender_name(config),
+            from_name: &self.sender_name(config),
             subject: &mail.subject,
             html: &mail.html,
             text: &mail.text,
@@ -854,6 +894,7 @@ pub(crate) mod tests {
         let brand = lullaby_common::EmailBrand {
             product_name: "Lullaby",
             base_url: "https://id.example.test",
+            look: None,
         };
         assert_eq!(template.subject(&brand), "Verify your email address");
         assert!(template.render_html(&brand).contains("John"));

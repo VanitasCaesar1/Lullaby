@@ -761,6 +761,7 @@ mod tests {
         let brand = lullaby_common::EmailBrand {
             product_name: "Lullaby",
             base_url: "https://id.example.test",
+            look: None,
         };
         let subject = |p: EmailOtpPurpose| p.template(None, "123456".into(), 10).subject(&brand);
         for p in [

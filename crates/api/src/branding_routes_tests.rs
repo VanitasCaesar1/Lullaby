@@ -1,0 +1,670 @@
+//! The branding routes end to end: who may change a brand (Admin, a step-up proof to save or
+//! reset), what a brand may hold, that a saved brand reaches the served HTML (title, icon,
+//! colours, CSP) on this instance at once and on another after its poll, that an app's branding
+//! applies to its sign-in pages only, the files (types, sizes, SVG checks, headers, deletion of a
+//! file in use), the custom stylesheet, and that emails, SMS and the passkey prompt follow the
+//! product name.
+//!
+//! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`. The deployment row is
+//! one for the whole database, so every test here holds `LOCK` and leaves it empty.
+
+use axum::{
+    body::Body,
+    http::{header, Method, Request, StatusCode},
+    Router,
+};
+use chrono::{Duration, Utc};
+use lullaby_common::audit::{key, StoredAuditEvent};
+use lullaby_common::{OAuthClient, User, UserRole, UserStatus};
+use lullaby_core::JwtService;
+use lullaby_storage::audit::AuditEventFilter;
+use serde_json::{json, Value};
+use uuid::Uuid;
+
+use crate::branding_runtime::{apply, apply_if_changed};
+use crate::handlers::console_guard::{ConsolePurpose, STEP_UP_HEADER};
+use crate::middleware::suspension_tests::{make_user, session_token};
+use crate::test_support::{app_for, send, test_database_url, test_state_with, TestResponse};
+use crate::AppState;
+
+static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// A 1x1 PNG.
+const PNG: &[u8] = &[
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+    0x89, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x60, 0x00, 0x02, 0x00,
+    0x00, 0x05, 0x00, 0x01, 0xe9, 0xfa, 0xdc, 0xd8, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44,
+    0xae, 0x42, 0x60, 0x82,
+];
+
+struct Fx {
+    state: AppState,
+    app: Router,
+    admin: User,
+    token: String,
+    session: Uuid,
+}
+
+async fn wipe(state: &AppState) {
+    let pool = sqlx::PgPool::connect(&test_database_url().unwrap())
+        .await
+        .unwrap();
+    sqlx::query("UPDATE branding_settings SET settings = '{}', texts = '{}', version = nextval('branding_version_seq')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let _ = state.storage.branding().ensure_deployment_row().await;
+}
+
+async fn fx() -> Option<Fx> {
+    test_database_url()?;
+    let state = test_state_with(|c| {
+        c.security.console_step_up_required = true;
+        c.email.base_url = "https://id.acme.example".into();
+        c.branding.product_name = "Lullaby".into();
+    })
+    .await;
+    wipe(&state).await;
+    apply(&state).await.unwrap();
+    let app = app_for(state.clone()).await;
+    let admin = make_user(&state, UserStatus::Active, UserRole::Admin).await;
+    let (token, session) = session_token(&state, &admin).await;
+    Some(Fx {
+        state,
+        app,
+        admin,
+        token,
+        session,
+    })
+}
+
+async fn mint(state: &AppState, user: &User, session: Uuid) -> String {
+    let proof = format!("spt_{}", Uuid::new_v4());
+    state
+        .storage
+        .step_up_proofs()
+        .insert_step_up_proof(
+            &JwtService::hash_refresh_token(&proof),
+            user.id,
+            session,
+            ConsolePurpose::BrandingChange.as_str(),
+            Utc::now() + Duration::seconds(300),
+        )
+        .await
+        .unwrap();
+    proof
+}
+
+enum Payload {
+    None,
+    Json(Value),
+    Bytes(Vec<u8>),
+}
+
+async fn call(
+    app: &Router,
+    method: Method,
+    uri: &str,
+    token: Option<&str>,
+    proof: Option<&str>,
+    body: Payload,
+) -> TestResponse {
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let mut b = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header(
+            "x-real-ip",
+            format!("10.62.{}.{}", (n / 250) % 250, n % 250 + 1),
+        )
+        .header(header::ACCEPT, "text/html,application/json");
+    if let Some(t) = token {
+        b = b.header(header::AUTHORIZATION, format!("Bearer {t}"));
+    }
+    if let Some(p) = proof {
+        b = b.header(STEP_UP_HEADER, p);
+    }
+    let body = match body {
+        Payload::None => Body::empty(),
+        Payload::Json(v) => {
+            b = b.header(header::CONTENT_TYPE, "application/json");
+            Body::from(v.to_string())
+        }
+        Payload::Bytes(bytes) => {
+            b = b.header(header::CONTENT_TYPE, "application/octet-stream");
+            Body::from(bytes)
+        }
+    };
+    send(app, b.body(body).unwrap()).await
+}
+
+impl Fx {
+    async fn admin(&self, method: Method, uri: &str, body: Payload) -> TestResponse {
+        call(&self.app, method, uri, Some(&self.token), None, body).await
+    }
+
+    async fn proven(&self, method: Method, uri: &str, body: Payload) -> TestResponse {
+        let proof = mint(&self.state, &self.admin, self.session).await;
+        call(
+            &self.app,
+            method,
+            uri,
+            Some(&self.token),
+            Some(&proof),
+            body,
+        )
+        .await
+    }
+
+    async fn page(&self, uri: &str) -> TestResponse {
+        call(&self.app, Method::GET, uri, None, None, Payload::None).await
+    }
+
+    async fn upload(&self, bytes: &[u8]) -> TestResponse {
+        self.admin(
+            Method::POST,
+            "/admin/branding/assets",
+            Payload::Bytes(bytes.to_vec()),
+        )
+        .await
+    }
+
+    async fn events(&self, key: &str) -> Vec<StoredAuditEvent> {
+        let filter = AuditEventFilter {
+            key_prefix: Some(key.to_string()),
+            actor_id: Some(self.admin.id.to_string()),
+            limit: 20,
+            ..AuditEventFilter::default()
+        };
+        self.state
+            .storage
+            .audit()
+            .list_events(&filter)
+            .await
+            .unwrap()
+            .events
+    }
+
+    async fn done(&self) {
+        wipe(&self.state).await;
+    }
+}
+
+fn title_of(html: &str) -> String {
+    let a = html.find("<title>").unwrap() + "<title>".len();
+    let b = html.find("</title>").unwrap();
+    html[a..b].to_string()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_an_admin_with_a_proof_changes_the_brand() {
+    let _g = LOCK.lock().await;
+    let Some(f) = fx().await else { return };
+    let member = make_user(&f.state, UserStatus::Active, UserRole::User).await;
+    let (member_token, _) = session_token(&f.state, &member).await;
+    let res = call(
+        &f.app,
+        Method::GET,
+        "/admin/branding",
+        Some(&member_token),
+        None,
+        Payload::None,
+    )
+    .await;
+    assert_eq!(res.status, StatusCode::FORBIDDEN);
+
+    let res = f.admin(Method::GET, "/admin/branding", Payload::None).await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    let view = res.json();
+    assert_eq!(view["resolved"]["product_name"], "Lullaby");
+    assert!(view["text_keys"].as_array().unwrap().len() > 20);
+    assert!(view["fonts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|f| f["id"] == "serif"));
+
+    let body = json!({ "settings": { "product_name": "Acme" } });
+    let res = f
+        .admin(Method::PUT, "/admin/branding", Payload::Json(body.clone()))
+        .await;
+    assert_eq!(res.status, StatusCode::FORBIDDEN);
+    assert_eq!(res.json()["error"], "step_up_required");
+    let res = f
+        .admin(Method::DELETE, "/admin/branding", Payload::None)
+        .await;
+    assert_eq!(res.status, StatusCode::FORBIDDEN);
+
+    let res = f
+        .proven(Method::PUT, "/admin/branding", Payload::Json(body))
+        .await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    assert_eq!(res.json()["resolved"]["product_name"], "Acme");
+    f.done().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn bad_values_are_refused_field_by_field() {
+    let _g = LOCK.lock().await;
+    let Some(f) = fx().await else { return };
+    let missing = format!("/branding/assets/{}.png", "a".repeat(64));
+    for (body, field) in [
+        (
+            json!({ "settings": { "primary_color": "navy" } }),
+            "primary_color",
+        ),
+        (json!({ "settings": { "layout": "diagonal" } }), "layout"),
+        (json!({ "settings": { "nope": 1 } }), "nope"),
+        (
+            json!({ "settings": { "logo_url": "http://acme.example/l.png" } }),
+            "logo_url",
+        ),
+        (
+            json!({ "settings": { "product_name": "Acme: ID" } }),
+            "product_name",
+        ),
+        (
+            json!({ "settings": { "custom_css": "@import url(https://evil.example/x.css);" } }),
+            "custom_css",
+        ),
+        (json!({ "settings": { "logo_url": missing } }), "settings"),
+        (
+            json!({ "texts": { "en": { "sign_in.title": "Hi {user}" } } }),
+            "texts.en.sign_in.title",
+        ),
+        (
+            json!({ "texts": { "en": { "sign_in.nope": "x" } } }),
+            "texts.en.sign_in.nope",
+        ),
+        (json!({ "colour": "x" }), "colour"),
+    ] {
+        let res = f
+            .proven(Method::PUT, "/admin/branding", Payload::Json(body.clone()))
+            .await;
+        assert_eq!(
+            res.status,
+            StatusCode::BAD_REQUEST,
+            "{body}: {}",
+            res.text()
+        );
+        let json = res.json();
+        assert_eq!(json["error"], "invalid_branding", "{body}");
+        assert_eq!(json["problems"][0]["field"], field, "{body}: {json}");
+    }
+    let res = f.page("/universal-login").await;
+    assert_eq!(
+        title_of(&res.text()),
+        "Sign in · Lullaby",
+        "nothing was saved"
+    );
+    f.done().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_saved_brand_is_in_the_html_emails_sms_and_passkey_prompt() {
+    let _g = LOCK.lock().await;
+    let Some(f) = fx().await else { return };
+    let before = f.page("/universal-login").await;
+    assert_eq!(title_of(&before.text()), "Sign in · Lullaby");
+
+    let res = f.upload(PNG).await;
+    assert!(
+        matches!(res.status, StatusCode::CREATED | StatusCode::OK),
+        "{}",
+        res.text()
+    );
+    let icon = res.json()["url"].as_str().unwrap().to_string();
+    let icon_id = res.json()["id"].as_str().unwrap().to_string();
+    let body = json!({
+        "settings": {
+            "product_name": "Acme",
+            "primary_color": "#0B1F4D",
+            "icon_url": icon,
+            "logo_url": icon,
+            "layout": "split",
+            "privacy_url": "https://acme.example/privacy",
+            "custom_css": ".sf__card { outline: 1px solid var(--primary-fill); }"
+        },
+        "texts": { "en": { "sign_in.title": "Welcome to {product}", "email.email_code.subject": "Your Acme code" } }
+    });
+    let res = f
+        .proven(Method::PUT, "/admin/branding", Payload::Json(body))
+        .await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    let saved = res.json();
+    assert_eq!(saved["settings"]["primary_color"], "#0b1f4d", "normalised");
+    assert_eq!(
+        saved["resolved"]["texts"]["sign_in.title"],
+        "Welcome to {product}"
+    );
+
+    // The served page, before any script runs.
+    let page = f.page("/universal-login").await;
+    let html = page.text();
+    assert_eq!(page.status, StatusCode::OK);
+    assert_eq!(title_of(&html), "Sign in · Acme");
+    assert!(!html.contains("<title>Lullaby"));
+    assert!(
+        html.contains(&format!(
+            r#"<link rel="icon" type="image/png" href="{icon}" />"#
+        )),
+        "{html}"
+    );
+    assert!(html.contains("--primary-fill:#0b1f4d;"));
+    assert!(html.contains(
+        r#"<meta property="og:image" content="https://id.acme.example/branding/assets/"#
+    ));
+    assert!(
+        html.contains("/branding/custom.css?v="),
+        "custom CSS on the sign-in page"
+    );
+    let csp = page
+        .headers
+        .get(header::CONTENT_SECURITY_POLICY)
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_string();
+    assert!(
+        csp.contains("'sha256-"),
+        "the theme script is allowed by hash: {csp}"
+    );
+    assert!(!csp.contains("'unsafe-inline' https://challenges"), "{csp}");
+    // GET / and /index.html are branded too; so is a GET on a POST-only path.
+    assert_eq!(title_of(&f.page("/").await.text()), "Acme");
+    assert_eq!(title_of(&f.page("/index.html").await.text()), "Acme");
+    assert_eq!(title_of(&f.page("/login").await.text()), "Sign in · Acme");
+    // The console keeps the brand's name, without the custom CSS.
+    let console = f.page("/dashboard/users").await.text();
+    assert_eq!(title_of(&console), "Admin console · Acme");
+    assert!(
+        !console.contains("data-brand-css"),
+        "no custom stylesheet on the console"
+    );
+
+    // The stylesheet itself.
+    let v = saved["resolved"]["custom_css_urls"][0]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let css = f.page(&v).await;
+    assert_eq!(css.status, StatusCode::OK);
+    assert!(css.content_type().starts_with("text/css"));
+    assert!(css.headers[header::CACHE_CONTROL]
+        .to_str()
+        .unwrap()
+        .contains("immutable"));
+    assert!(css.text().contains(".sf__card"));
+
+    // Emails, SMS and the passkey prompt.
+    assert_eq!(f.state.email_service.product_name(), "Acme");
+    assert_eq!(f.state.sms_service.product_name(), "Acme");
+    if f.state.config.webauthn.rp_name_follows_brand {
+        assert_eq!(f.state.webauthn.rp_name(), "Acme");
+    }
+    let public = f.page("/sign-in-experience").await;
+    assert_eq!(public.json()["product_name"], "Acme");
+
+    // Audit: field names and text keys, never values.
+    let events = f.events(key::BRANDING_UPDATED).await;
+    let meta = events
+        .first()
+        .expect("an audit event")
+        .metadata
+        .clone()
+        .unwrap_or_default();
+    let changed: Vec<String> = serde_json::from_value(meta["changed"].clone()).unwrap();
+    assert!(changed.contains(&"product_name".to_string()));
+    assert!(changed.contains(&"custom_css".to_string()));
+    assert!(
+        !meta.to_string().contains("outline"),
+        "no CSS in the audit log"
+    );
+    assert!(meta["texts_changed"]
+        .to_string()
+        .contains("en.sign_in.title"));
+
+    // Reset: back to config.
+    let res = f
+        .proven(Method::DELETE, "/admin/branding", Payload::None)
+        .await;
+    assert_eq!(res.status, StatusCode::OK);
+    assert_eq!(
+        title_of(&f.page("/universal-login").await.text()),
+        "Sign in · Lullaby"
+    );
+    assert_eq!(f.state.email_service.product_name(), "Lullaby");
+    assert_eq!(f.events(key::BRANDING_RESET).await.len(), 1);
+    let res = f
+        .admin(
+            Method::DELETE,
+            &format!("/admin/branding/assets/{icon_id}"),
+            Payload::None,
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::NO_CONTENT, "unused once reset");
+    f.done().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn another_instance_picks_the_change_up_on_its_poll() {
+    let _g = LOCK.lock().await;
+    let Some(f) = fx().await else { return };
+    let other = test_state_with(|c| c.branding.product_name = "Lullaby".into()).await;
+    apply(&other).await.unwrap();
+    let other_app = app_for(other.clone()).await;
+    let res = f
+        .proven(
+            Method::PUT,
+            "/admin/branding",
+            Payload::Json(json!({ "settings": { "product_name": "Acme" } })),
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::OK);
+    let page = |app: Router| async move {
+        call(
+            &app,
+            Method::GET,
+            "/universal-login",
+            None,
+            None,
+            Payload::None,
+        )
+        .await
+        .text()
+    };
+    assert_eq!(
+        title_of(&page(other_app.clone()).await),
+        "Sign in · Lullaby",
+        "not yet polled"
+    );
+    apply_if_changed(&other).await;
+    assert_eq!(title_of(&page(other_app).await), "Sign in · Acme");
+    assert_eq!(other.email_service.product_name(), "Acme");
+    f.done().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_apps_branding_applies_to_its_sign_in_pages_only() {
+    let _g = LOCK.lock().await;
+    let Some(f) = fx().await else { return };
+    let id = format!("brand-app-{}", Uuid::new_v4());
+    let client = OAuthClient::new(
+        id.clone(),
+        "Acme Notes".into(),
+        vec!["https://notes.example.invalid/cb".into()],
+        vec!["openid".into()],
+    );
+    f.state.storage.clients().upsert(&client).await.unwrap();
+
+    let res = f
+        .admin(
+            Method::GET,
+            &format!("/admin/clients/{id}/branding"),
+            Payload::None,
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    assert_eq!(res.json()["inherited"]["display_name"], "Acme Notes");
+
+    let body = json!({ "settings": { "primary_color": "#0f766e", "login_message": "Notes for teams", "layout": "full_bleed" } });
+    let res = f
+        .admin(
+            Method::PUT,
+            &format!("/admin/clients/{id}/branding"),
+            Payload::Json(body.clone()),
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::FORBIDDEN, "a proof is needed");
+    let res = f
+        .proven(
+            Method::PUT,
+            &format!("/admin/clients/{id}/branding"),
+            Payload::Json(body),
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    assert_eq!(res.json()["resolved"]["colors"]["primary"], "#0f766e");
+
+    let html = f
+        .page(&format!("/universal-login?client_id={id}&redirect_uri=x"))
+        .await
+        .text();
+    assert_eq!(title_of(&html), "Sign in · Acme Notes");
+    assert!(html.contains(r#""login_message":"Notes for teams""#));
+    assert!(html.contains(r#""layout":"full_bleed""#));
+    // The `:root` colours stay the deployment's; the app's travel in the JSON for the sign-in frame.
+    assert!(html.contains("--primary-fill:#5b5bd6;"));
+    let console = f.page(&format!("/dashboard?client_id={id}")).await.text();
+    assert_eq!(
+        title_of(&console),
+        "Admin console · Lullaby",
+        "the console never takes an app's brand"
+    );
+
+    let res = f
+        .proven(
+            Method::PUT,
+            "/admin/clients/no-such-app/branding",
+            Payload::Json(json!({ "settings": {} })),
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::NOT_FOUND);
+    assert_eq!(f.events(key::BRANDING_APP_UPDATED).await.len(), 1);
+
+    let res = f
+        .proven(
+            Method::DELETE,
+            &format!("/admin/clients/{id}/branding"),
+            Payload::None,
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::OK);
+    assert_eq!(res.json()["resolved"]["colors"]["primary"], "#5b5bd6");
+    f.state.storage.clients().delete(&id).await.unwrap();
+    f.done().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn files_are_checked_served_safely_and_kept_while_used() {
+    let _g = LOCK.lock().await;
+    let Some(f) = fx().await else { return };
+    // Refused: not an accepted type, script in an SVG, too large.
+    let res = f.upload(b"<html><script>alert(1)</script></html>").await;
+    assert_eq!(res.status, StatusCode::BAD_REQUEST);
+    assert_eq!(res.json()["error"], "invalid_asset");
+    let res = f
+        .upload(br#"<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><rect/></svg>"#)
+        .await;
+    assert_eq!(res.status, StatusCode::BAD_REQUEST);
+    let mut big = PNG.to_vec();
+    big.resize(crate::brand_assets::MAX_IMAGE_BYTES + 1, 0);
+    let res = f.upload(&big).await;
+    assert_eq!(res.status, StatusCode::BAD_REQUEST);
+    assert!(res.json()["message"].as_str().unwrap().contains("512 KB"));
+    assert!(f.events(key::BRANDING_ASSET_UPLOADED).await.is_empty());
+
+    // An SVG logo: stored, served with its type, cached for good, sandboxed.
+    let svg = format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4" fill="#0b1f4d"/><desc>{}</desc></svg>"##,
+        Uuid::new_v4()
+    );
+    let res = f.upload(svg.as_bytes()).await;
+    assert_eq!(res.status, StatusCode::CREATED, "{}", res.text());
+    let asset = res.json();
+    let url = asset["url"].as_str().unwrap().to_string();
+    assert!(url.ends_with(".svg"));
+    let again = f.upload(svg.as_bytes()).await;
+    assert_eq!(
+        again.status,
+        StatusCode::OK,
+        "the same bytes are the same file"
+    );
+    let served = f.page(&url).await;
+    assert_eq!(served.status, StatusCode::OK);
+    assert_eq!(served.content_type(), "image/svg+xml");
+    assert_eq!(served.body, svg.as_bytes());
+    assert_eq!(
+        served.headers[header::CACHE_CONTROL],
+        "public, max-age=31536000, immutable"
+    );
+    let csp = served.headers[header::CONTENT_SECURITY_POLICY]
+        .to_str()
+        .unwrap();
+    assert!(
+        csp.contains("default-src 'none'") && csp.contains("sandbox"),
+        "{csp}"
+    );
+    assert_eq!(served.headers["x-content-type-options"], "nosniff");
+    assert_eq!(
+        f.page(&url.replace(".svg", ".png")).await.status,
+        StatusCode::NOT_FOUND
+    );
+
+    // In use: listed so, and not deletable until the branding stops naming it.
+    let res = f
+        .proven(
+            Method::PUT,
+            "/admin/branding",
+            Payload::Json(json!({ "settings": { "logo_url": url } })),
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    let list = f
+        .admin(Method::GET, "/admin/branding/assets", Payload::None)
+        .await
+        .json();
+    let row = list["assets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["url"] == url.as_str())
+        .unwrap()
+        .clone();
+    assert_eq!(row["in_use"], true);
+    let id = asset["id"].as_str().unwrap();
+    let res = f
+        .admin(
+            Method::DELETE,
+            &format!("/admin/branding/assets/{id}"),
+            Payload::None,
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::CONFLICT);
+    assert_eq!(res.json()["error"], "asset_in_use");
+    f.proven(Method::DELETE, "/admin/branding", Payload::None)
+        .await;
+    let res = f
+        .admin(
+            Method::DELETE,
+            &format!("/admin/branding/assets/{id}"),
+            Payload::None,
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::NO_CONTENT);
+    assert_eq!(f.page(&url).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(f.events(key::BRANDING_ASSET_DELETED).await.len(), 1);
+    f.done().await;
+}

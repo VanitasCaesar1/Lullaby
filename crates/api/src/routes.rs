@@ -1,14 +1,15 @@
 use std::path::{Path, PathBuf};
 
 use axum::{
-    http::{header, HeaderMap, HeaderName, HeaderValue, Method, StatusCode},
+    body::Body,
+    http::{header, HeaderMap, HeaderName, HeaderValue, Method, Request, StatusCode, Uri},
     middleware,
     response::{Html, IntoResponse, Response},
     routing::MethodRouter,
     Router,
 };
 use tower_http::cors::{Any, CorsLayer};
-use tower_http::services::{ServeDir, ServeFile};
+use tower_http::services::ServeDir;
 use tower_http::trace::TraceLayer;
 
 use crate::{
@@ -189,6 +190,14 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
         .post("/login/ldap", handlers::login_ldap)
         // Pushed Authorization Requests (RFC 9126)
         .post("/par", handlers::pushed_authorization_request)
+        // Branding (public): the resolved brand, the custom stylesheets and the uploaded files
+        .get("/branding", handlers::branding::get_branding)
+        .get("/branding/custom.css", handlers::branding::deployment_css)
+        .get(
+            "/branding/apps/:client_id/custom.css",
+            handlers::branding::app_css,
+        )
+        .get("/branding/assets/:file", handlers::branding::asset)
         // Client branding (public — for login page theming)
         .get(
             "/clients/:client_id/branding",
@@ -1078,6 +1087,45 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             "/admin/messaging/:channel/test",
             handlers::messaging_admin::test_messaging,
         )
+        // Branding: reading and files need Admin; saving or resetting a brand needs a step-up
+        // proof (it changes what every sign-in page shows and says).
+        .get("/admin/branding", handlers::branding_admin::get_branding)
+        .put_with(
+            "/admin/branding",
+            handlers::branding_admin::save_branding,
+            step_up(&state, ConsolePurpose::BrandingChange),
+        )
+        .delete_with(
+            "/admin/branding",
+            handlers::branding_admin::reset_branding,
+            step_up(&state, ConsolePurpose::BrandingChange),
+        )
+        .get(
+            "/admin/branding/assets",
+            handlers::branding_admin::list_assets,
+        )
+        .post(
+            "/admin/branding/assets",
+            handlers::branding_admin::upload_asset,
+        )
+        .delete(
+            "/admin/branding/assets/:id",
+            handlers::branding_admin::delete_asset,
+        )
+        .get(
+            "/admin/clients/:client_id/branding",
+            handlers::branding_admin::get_app_branding,
+        )
+        .put_with(
+            "/admin/clients/:client_id/branding",
+            handlers::branding_admin::save_app_branding,
+            step_up(&state, ConsolePurpose::BrandingChange),
+        )
+        .delete_with(
+            "/admin/clients/:client_id/branding",
+            handlers::branding_admin::reset_app_branding,
+            step_up(&state, ConsolePurpose::BrandingChange),
+        )
         // Secrets at rest: key status and rotation
         .get(
             "/admin/secrets/status",
@@ -1709,19 +1757,61 @@ pub async fn build_app(state: AppState, static_dir: &Path) -> Router {
         cors
     };
 
-    // Serve static files — SPA fallback to index.html for unmatched GET requests
+    // Static files; every other GET is the single-page app's `index.html`, branded per request
+    // (`brand_page`): a directory and `/index.html` itself too, so no path serves the bare file.
     let index_path = static_dir.join("index.html");
-    let static_service = ServeDir::new(static_dir).fallback(ServeFile::new(&index_path));
+    let static_dir = static_dir.to_path_buf();
+    let fallback_state = state.clone();
+    let fallback_index = index_path.clone();
+    let static_or_index = move |uri: Uri, req: Request<Body>| {
+        let state = fallback_state.clone();
+        let index = fallback_index.clone();
+        let dir = static_dir.clone();
+        async move {
+            let page = tower::service_fn(move |req: Request<Body>| {
+                let state = state.clone();
+                let index = index.clone();
+                async move {
+                    let (parts, _) = req.into_parts();
+                    let resp = crate::brand_page::serve(
+                        &state,
+                        &index,
+                        &parts.method,
+                        &parts.uri,
+                        &parts.headers,
+                    )
+                    .await;
+                    Ok::<_, std::convert::Infallible>(resp)
+                }
+            });
+            let result = if uri.path() == "/index.html" {
+                tower::ServiceExt::oneshot(page, req).await
+            } else {
+                let files = ServeDir::new(&dir)
+                    .append_index_html_on_directories(false)
+                    .fallback(page);
+                tower::ServiceExt::oneshot(files, req)
+                    .await
+                    .map(|resp| resp.map(Body::new))
+            };
+            match result {
+                Ok(resp) => resp,
+                Err(never) => match never {},
+            }
+        }
+    };
 
     // The method-not-allowed fallback must be attached AFTER every merge so it
     // reaches all registered MethodRouters.
+    let spa_state = state.clone();
     let spa_index = index_path.clone();
     let app = create_router(state)
-        .method_not_allowed_fallback(move |method: Method, headers: HeaderMap| {
+        .method_not_allowed_fallback(move |method: Method, uri: Uri, headers: HeaderMap| {
             let index = spa_index.clone();
-            async move { method_not_allowed(method, headers, index).await }
+            let state = spa_state.clone();
+            async move { method_not_allowed(&state, method, uri, headers, index).await }
         })
-        .fallback_service(static_service);
+        .fallback(static_or_index);
 
     // API routes take priority, static files are the fallback
     // Layers run outermost-last: request id first, so the trace span carries it.
@@ -1765,26 +1855,15 @@ fn accepts_html(headers: &HeaderMap) -> bool {
 /// Browser navigation (GET/HEAD with `Accept: text/html`) gets the SPA shell;
 /// everything else gets a JSON 405. axum appends the route's real `Allow`
 /// header to whatever this returns, so it is not set here.
-async fn method_not_allowed(method: Method, headers: HeaderMap, index: PathBuf) -> Response {
+async fn method_not_allowed(
+    state: &AppState,
+    method: Method,
+    uri: Uri,
+    headers: HeaderMap,
+    index: PathBuf,
+) -> Response {
     if (method == Method::GET || method == Method::HEAD) && accepts_html(&headers) {
-        return match tokio::fs::read(&index).await {
-            Ok(bytes) => {
-                let body = if method == Method::HEAD {
-                    axum::body::Body::empty()
-                } else {
-                    axum::body::Body::from(bytes)
-                };
-                let mut resp = Response::new(body);
-                resp.headers_mut().insert(
-                    header::CONTENT_TYPE,
-                    HeaderValue::from_static("text/html; charset=utf-8"),
-                );
-                resp.headers_mut()
-                    .insert(header::VARY, HeaderValue::from_static("Accept"));
-                resp
-            }
-            Err(_) => StatusCode::NOT_FOUND.into_response(),
-        };
+        return crate::brand_page::serve(state, &index, &method, &uri, &headers).await;
     }
     (
         StatusCode::METHOD_NOT_ALLOWED,

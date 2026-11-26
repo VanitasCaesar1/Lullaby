@@ -2454,6 +2454,59 @@
         ]
       }
     },
+    "/branding": {
+      "get": {
+        "tags": [
+          "Branding"
+        ],
+        "summary": "GET /branding",
+        "operationId": "get_branding",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "description": "The app whose branding to use; unknown or absent: the deployment's.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "ui_locales",
+            "in": "path",
+            "description": "Space-separated language tags, best first (as in OpenID Connect); else `Accept-Language`.\nRead from the address by `brand_page::wanted_of`; here for the document.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The brand a hosted page uses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedBrand"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/EmptyRefusal"
+          },
+          "500": {
+            "$ref": "#/components/responses/EmptyRefusal"
+          }
+        }
+      }
+    },
     "/developer/v1/events": {
       "get": {
         "tags": [
@@ -6487,6 +6540,48 @@
           }
         }
       },
+      "BrandColors": {
+        "type": "object",
+        "description": "The colours a page uses, every one filled.",
+        "required": [
+          "primary",
+          "on_primary",
+          "primary_dark",
+          "on_primary_dark"
+        ],
+        "properties": {
+          "accent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "background": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "background_dark": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "on_primary": {
+            "type": "string"
+          },
+          "on_primary_dark": {
+            "type": "string"
+          },
+          "primary": {
+            "type": "string"
+          },
+          "primary_dark": {
+            "type": "string"
+          }
+        }
+      },
       "CancelledResponse": {
         "type": "object",
         "description": "`{\"cancelled\": true}`.",
@@ -9016,6 +9111,141 @@
           },
           "message": {
             "type": "string"
+          }
+        }
+      },
+      "ResolvedBrand": {
+        "type": "object",
+        "description": "The brand a page or a message uses: every layer merged, every colour filled.",
+        "required": [
+          "product_name",
+          "display_name",
+          "colors",
+          "layout",
+          "corners",
+          "font",
+          "font_stack",
+          "button_style",
+          "color_scheme",
+          "show_powered_by"
+        ],
+        "properties": {
+          "app_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "background_image_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "button_style": {
+            "type": "string"
+          },
+          "client_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The app the page is for, when there is one."
+          },
+          "color_scheme": {
+            "type": "string"
+          },
+          "colors": {
+            "$ref": "#/components/schemas/BrandColors"
+          },
+          "corners": {
+            "type": "string"
+          },
+          "custom_css_urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The stylesheets of the hosted sign-in pages, in order: the deployment's, the app's, and an\nhttps stylesheet named by the app's registration."
+          },
+          "custom_font_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "type": "string",
+            "description": "The name the page shows: the app's branded name, else the product name."
+          },
+          "font": {
+            "type": "string"
+          },
+          "font_stack": {
+            "type": "string",
+            "description": "The CSS `font-family` of `font`."
+          },
+          "icon_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "layout": {
+            "type": "string"
+          },
+          "login_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "logo_dark_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "logo_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "privacy_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "product_name": {
+            "type": "string",
+            "description": "The deployment's product name."
+          },
+          "show_powered_by": {
+            "type": "boolean"
+          },
+          "support_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "terms_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "texts": {
+            "type": "object",
+            "description": "The changed words, by key (see [`texts`]).",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
           }
         }
       },

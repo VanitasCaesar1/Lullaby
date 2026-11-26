@@ -1,13 +1,29 @@
+//! The brand, publicly: what a sign-in page looks like and the files it uses.
+//!
+//! - `GET /branding?client_id=` the resolved brand of the deployment, or of an app (its own
+//!   branding over the deployment's); the language from `ui_locales` or `Accept-Language` picks
+//!   the text overrides.
+//! - `GET /clients/:client_id/branding` the older per-app answer, now from the same resolution.
+//! - `GET /branding/custom.css`, `GET /branding/apps/:client_id/custom.css` the custom
+//!   stylesheets (checked when saved, see `branding::css`).
+//! - `GET /branding/assets/:file` an uploaded file (`<sha256>.<ext>`), cached for good: its
+//!   address is its content.
+
 use axum::{
-    extract::{Path, State},
-    http::StatusCode,
+    body::Body,
+    extract::{Path, Query, State},
+    http::{header, HeaderMap, HeaderValue, StatusCode, Uri},
+    response::{IntoResponse, Response},
     Json,
 };
-use serde::Serialize;
+use lullaby_common::branding::{css_version, ResolvedBrand};
+use serde::{Deserialize, Serialize};
 
 use super::register::ErrorResponse;
+use crate::error::ApiError;
 use crate::AppState;
 
+/// The older answer of `GET /clients/:client_id/branding`.
 #[derive(Serialize)]
 pub struct ClientBranding {
     pub client_id: String,
@@ -22,48 +38,185 @@ pub struct ClientBranding {
     /// The app's own privacy policy and terms, which the hosted sign-in links to when set.
     pub privacy_policy_url: Option<String>,
     pub terms_url: Option<String>,
+    /// The whole resolved brand (what `GET /branding?client_id=` answers).
+    pub brand: ResolvedBrand,
+}
+
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+pub struct BrandingQuery {
+    /// The app whose branding to use; unknown or absent: the deployment's.
+    pub client_id: Option<String>,
+    /// Space-separated language tags, best first (as in OpenID Connect); else `Accept-Language`.
+    /// Read from the address by `brand_page::wanted_of`; here for the document.
+    #[allow(dead_code)]
+    pub ui_locales: Option<String>,
+}
+
+/// GET /branding
+#[utoipa::path(
+    get,
+    path = "/branding",
+    tag = "Branding",
+    operation_id = "get_branding",
+    params(BrandingQuery),
+    responses(
+        (status = 200, description = "The brand a hosted page uses", body = ResolvedBrand),
+        (status = 429, response = crate::openapi::EmptyRefusal),
+        (status = 500, response = crate::openapi::EmptyRefusal)
+    )
+)]
+pub async fn get_branding(
+    State(state): State<AppState>,
+    uri: Uri,
+    headers: HeaderMap,
+    Query(q): Query<BrandingQuery>,
+) -> Result<Json<ResolvedBrand>, ApiError> {
+    let wanted = crate::brand_page::wanted_of(&uri, &headers);
+    let brand = crate::branding_runtime::resolve(&state, q.client_id.as_deref(), &wanted).await?;
+    Ok(Json(brand))
 }
 
 /// GET /clients/:client_id/branding - Public endpoint for login page theming
 pub async fn get_client_branding(
     State(state): State<AppState>,
     Path(client_id): Path<String>,
+    uri: Uri,
+    headers: HeaderMap,
 ) -> Result<Json<ClientBranding>, (StatusCode, Json<ErrorResponse>)> {
-    let client = state
+    let internal = || {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: "Internal error".into(),
+            }),
+        )
+    };
+    let exists = state
         .storage
         .clients()
         .get(&client_id)
         .await
-        .map_err(|_| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".into(),
-                }),
-            )
-        })?
-        .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(ErrorResponse {
-                    error: "Client not found".into(),
-                }),
-            )
-        })?;
-
+        .map_err(|_| internal())?
+        .is_some();
+    if !exists {
+        return Err((
+            StatusCode::NOT_FOUND,
+            Json(ErrorResponse {
+                error: "Client not found".into(),
+            }),
+        ));
+    }
+    let wanted = crate::brand_page::wanted_of(&uri, &headers);
+    let brand = crate::branding_runtime::resolve(&state, Some(&client_id), &wanted)
+        .await
+        .map_err(|_| internal())?;
+    let external_css = brand
+        .custom_css_urls
+        .iter()
+        .find(|u| u.starts_with("https://"))
+        .cloned();
     Ok(Json(ClientBranding {
-        client_id: client.id,
-        name: client.name,
-        logo_url: client.logo_url,
-        primary_color: client.primary_color,
-        background_color: client.background_color,
-        accent_color: client.accent_color,
-        custom_css_url: client.custom_css_url,
-        favicon_url: client.favicon_url,
-        login_message: client.login_message,
-        privacy_policy_url: client.privacy_policy_url,
-        terms_url: client.terms_url,
+        client_id,
+        name: brand.display_name.clone(),
+        logo_url: brand.logo_url.clone(),
+        primary_color: Some(brand.colors.primary.clone()),
+        background_color: brand.colors.background.clone(),
+        accent_color: brand.colors.accent.clone(),
+        custom_css_url: external_css,
+        favicon_url: brand.icon_url.clone(),
+        login_message: brand.login_message.clone(),
+        privacy_policy_url: brand.privacy_url.clone(),
+        terms_url: brand.terms_url.clone(),
+        brand,
     }))
+}
+
+/// A stylesheet answer: `text/css`, cached for a year when the address carries the sheet's
+/// current version, else for a minute.
+fn stylesheet(css: Option<String>, uri: &Uri) -> Response {
+    let Some(css) = css.filter(|c| !c.trim().is_empty()) else {
+        return (StatusCode::NOT_FOUND, "").into_response();
+    };
+    let current = uri
+        .query()
+        .and_then(|q| q.strip_prefix("v="))
+        .is_some_and(|v| v == css_version(&css));
+    let cache = if current {
+        "public, max-age=31536000, immutable"
+    } else {
+        "public, max-age=60"
+    };
+    let mut resp = Response::new(Body::from(css));
+    let h = resp.headers_mut();
+    h.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/css; charset=utf-8"),
+    );
+    h.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
+    resp
+}
+
+/// GET /branding/custom.css
+pub async fn deployment_css(State(state): State<AppState>, uri: Uri) -> Response {
+    stylesheet(
+        state.brand.deployment().settings.look.custom_css.clone(),
+        &uri,
+    )
+}
+
+/// GET /branding/apps/:client_id/custom.css
+pub async fn app_css(
+    State(state): State<AppState>,
+    Path(client_id): Path<String>,
+    uri: Uri,
+) -> Result<Response, ApiError> {
+    let row = state.storage.branding().client(&client_id).await?;
+    Ok(stylesheet(
+        row.and_then(|r| r.settings.look.custom_css),
+        &uri,
+    ))
+}
+
+/// GET /branding/assets/:file
+pub async fn asset(
+    State(state): State<AppState>,
+    Path(file): Path<String>,
+) -> Result<Response, ApiError> {
+    let not_found = || ApiError::not_found("asset_not_found", "No such file");
+    let path = format!("/branding/assets/{file}");
+    if !lullaby_common::branding::css::is_asset_path(&path) {
+        return Err(not_found());
+    }
+    let (id, ext) = file.split_once('.').ok_or_else(not_found)?;
+    let (meta, bytes) = state
+        .storage
+        .branding()
+        .asset(id)
+        .await?
+        .ok_or_else(not_found)?;
+    if meta.extension != ext {
+        return Err(not_found());
+    }
+    let mut resp = Response::new(Body::from(bytes));
+    let h = resp.headers_mut();
+    if let Ok(v) = HeaderValue::from_str(&meta.content_type) {
+        h.insert(header::CONTENT_TYPE, v);
+    }
+    h.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("public, max-age=31536000, immutable"),
+    );
+    // Opened on its own, a file can run nothing and load nothing (an SVG's script, were one ever
+    // let through), and other sites may embed it (a mail client shows the logo).
+    h.insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static("default-src 'none'; style-src 'unsafe-inline'; sandbox"),
+    );
+    h.insert(
+        header::HeaderName::from_static("cross-origin-resource-policy"),
+        HeaderValue::from_static("cross-origin"),
+    );
+    Ok(resp)
 }
 
 #[cfg(test)]
@@ -108,13 +261,26 @@ mod tests {
             "https://notes.example.invalid/privacy"
         );
         assert_eq!(body["terms_url"], "https://notes.example.invalid/terms");
+        assert_eq!(body["brand"]["colors"]["primary"], "#0f766e");
         assert!(
             body.get("secret_hash").is_none(),
             "no secret material is public"
         );
 
+        let res = get(&app, &format!("/branding?client_id={id}")).await;
+        assert_eq!(res.status, StatusCode::OK);
+        assert_eq!(res.json()["display_name"], "Acme Notes");
+        assert_eq!(res.json()["client_id"], id.as_str());
+
         let res = get(&app, "/clients/no-such-client/branding").await;
         assert_eq!(res.status, StatusCode::NOT_FOUND);
+        let res = get(&app, "/branding?client_id=no-such-client").await;
+        assert_eq!(
+            res.status,
+            StatusCode::OK,
+            "an unknown app gets the deployment's brand"
+        );
+        assert!(res.json().get("client_id").is_none());
 
         state.storage.clients().delete(&id).await.unwrap();
     }

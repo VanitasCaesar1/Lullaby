@@ -423,6 +423,9 @@ async fn build_test_state(
                 .expect("the test protection key is long enough"),
         ),
         messaging,
+        // `[branding]` only: a test that wants the saved branding calls `branding_runtime::apply`
+        // itself (the row is shared by every test).
+        brand: Arc::new(crate::branding_runtime::BrandRuntime::new()),
     }
 }
 
