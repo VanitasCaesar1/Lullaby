@@ -126,17 +126,6 @@ pub async fn introspect(
         return Ok(inactive());
     }
 
-    let user = state
-        .storage
-        .users()
-        .get(token_info.user_id)
-        .await
-        .ok()
-        .flatten();
-    let username = user.as_ref().map(|u| u.email.clone());
-    let email = user.as_ref().map(|u| u.email.clone());
-    let name = user.as_ref().and_then(|u| u.name.clone());
-
     // An organization machine app's token (`m2m_` client id): the subject, audience and issuer
     // it carries (design D10), not the nil UUID and the plain issuer a machine client has.
     if token_info
@@ -180,20 +169,107 @@ pub async fn introspect(
         lullaby_common::TokenType::Refresh => "refresh_token",
     };
 
+    // A machine client's own token (client credentials) has no person behind it.
+    if token_info.user_id.is_nil() {
+        return Ok(Json(IntrospectResponse {
+            active: true,
+            scope: Some(token_info.scopes.join(" ")),
+            client_id: Some(token_info.client_id),
+            username: None,
+            token_type: Some(token_type_str.to_string()),
+            exp: Some(token_info.expires_at.timestamp()),
+            iat: Some(token_info.created_at.timestamp()),
+            sub: Some(token_info.user_id.to_string()),
+            aud: None,
+            iss: Some(state.config.jwt.issuer.clone()),
+            email: None,
+            name: None,
+        }));
+    }
+
+    // A person's token is active only while what it was issued under is: the record is not
+    // revoked when its session is (signing out, a revoked device, a suspension), so the session
+    // and the account are checked here the same way the bearer routes check them.
+    let user = match person_token_standing(&state, &req.token, &token_info).await {
+        Ok(Some(user)) => user,
+        Ok(None) => return Ok(inactive()),
+        Err(status) => return Err(status.into_response()),
+    };
+
     Ok(Json(IntrospectResponse {
         active: true,
         scope: Some(token_info.scopes.join(" ")),
         client_id: Some(token_info.client_id),
-        username,
+        username: Some(user.email.clone()),
         token_type: Some(token_type_str.to_string()),
         exp: Some(token_info.expires_at.timestamp()),
         iat: Some(token_info.created_at.timestamp()),
         sub: Some(token_info.user_id.to_string()),
         aud: None,
         iss: Some(state.config.jwt.issuer.clone()),
-        email,
-        name,
+        email: Some(user.email),
+        name: user.name,
     }))
+}
+
+/// The account behind a person's stored, unrevoked, unexpired token when the token is still
+/// live, `None` when it is not.
+///
+/// - An access token: its signature and claims verify, its subject is the record's user, and
+///   [`crate::middleware::token_standing`] passes it (account not deleted or suspended; its
+///   session, if it names one, the user's and neither revoked nor expired).
+/// - A refresh token: the session it refreshes is the user's and neither revoked nor expired,
+///   which is what the refresh grant needs, and the account is active.
+///
+/// `Err` only when a lookup failed.
+async fn person_token_standing(
+    state: &AppState,
+    token: &str,
+    token_info: &lullaby_common::TokenInfo,
+) -> Result<Option<lullaby_common::User>, StatusCode> {
+    use crate::middleware::{token_standing, TokenStanding};
+    match token_info.token_type {
+        lullaby_common::TokenType::Access => {
+            let Ok(claims) = state.verify_bearer(token).await else {
+                return Ok(None);
+            };
+            if claims.sub != token_info.user_id.to_string() {
+                return Ok(None);
+            }
+            match token_standing(state, &claims, token_info.user_id).await {
+                Ok(TokenStanding::Live(user, _)) => Ok(Some(*user)),
+                Ok(TokenStanding::Suspended) | Err(StatusCode::UNAUTHORIZED) => Ok(None),
+                Err(status) => Err(status),
+            }
+        }
+        lullaby_common::TokenType::Refresh => {
+            let session = state
+                .storage
+                .sessions()
+                .get_by_refresh_hash(&token_info.token_hash)
+                .await
+                .map_err(|e| {
+                    tracing::error!("Failed to load the session of a refresh token: {}", e);
+                    StatusCode::INTERNAL_SERVER_ERROR
+                })?;
+            let live = session.is_some_and(|s| {
+                s.user_id == token_info.user_id && !s.is_revoked && !s.is_expired()
+            });
+            if !live {
+                return Ok(None);
+            }
+            let user = state
+                .storage
+                .users()
+                .get(token_info.user_id)
+                .await
+                .map_err(|e| {
+                    tracing::error!("Failed to load the user of a refresh token: {}", e);
+                    StatusCode::INTERNAL_SERVER_ERROR
+                })?;
+            Ok(user.filter(|u| u.status == lullaby_common::UserStatus::Active))
+        }
+    }
 }
 
 #[cfg(test)]
@@ -366,5 +442,124 @@ mod tests {
 
         assert_eq!(body_resp.status, StatusCode::OK);
         assert_eq!(body_resp.json(), serde_json::json!({ "active": false }));
+    }
+
+    /// A person's access and refresh tokens introspect as active only while their session is
+    /// live and their account is active: the stored records are not revoked when the session is
+    /// revoked or the account suspended, so introspection checks both.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_persons_token_is_inactive_once_its_session_or_account_is_not() {
+        use crate::middleware::suspension_tests::make_user;
+        use lullaby_common::{Session, TokenInfo, TokenType, UserRole, UserStatus};
+
+        let Some(_) = test_database_url() else {
+            return;
+        };
+        let state = test_state().await;
+        let app = app_for(state.clone()).await;
+
+        let client_id = format!("introspect-test-standing-{}", Uuid::new_v4());
+        let secret = "s3cret-introspect-standing";
+        let mut client = OAuthClient::new(
+            client_id.clone(),
+            "Introspect standing test".to_string(),
+            Vec::new(),
+            Vec::new(),
+        );
+        client.client_type = ClientType::Confidential;
+        client.secret_hash = Some(JwtService::hash_refresh_token(secret));
+        state.storage.clients().upsert(&client).await.unwrap();
+        let auth = basic(&client_id, secret);
+
+        // A user, a session with its refresh token, an access token bound to it, and the
+        // records the token endpoint stores for both.
+        let user = make_user(&state, UserStatus::Active, UserRole::User).await;
+        let refresh = format!("introspect-refresh-{}", Uuid::new_v4());
+        let session = Session::new(
+            user.id,
+            JwtService::hash_refresh_token(&refresh),
+            chrono::Utc::now() + chrono::Duration::hours(1),
+        );
+        state.storage.sessions().create(&session).await.unwrap();
+        let access = state
+            .jwt_service
+            .create_access_token_with_session(
+                user.id,
+                &user.email,
+                None,
+                None,
+                None,
+                None,
+                None,
+                session.id,
+            )
+            .unwrap();
+        for (token, token_type) in [(&access, TokenType::Access), (&refresh, TokenType::Refresh)] {
+            let record = TokenInfo {
+                token_hash: JwtService::hash_refresh_token(token),
+                token_type,
+                client_id: client_id.clone(),
+                user_id: user.id,
+                scopes: vec!["openid".to_string()],
+                created_at: chrono::Utc::now(),
+                expires_at: chrono::Utc::now() + chrono::Duration::hours(1),
+                revoked: false,
+            };
+            state.storage.tokens().create(&record).await.unwrap();
+        }
+
+        let active = |token: &str| {
+            let app = app.clone();
+            let body = format!("token={}", urlencoding::encode(token));
+            let auth = auth.clone();
+            async move {
+                let resp = send(&app, form_request(&body, Some(&auth))).await;
+                assert_eq!(resp.status, StatusCode::OK, "{}", resp.text());
+                resp.json()["active"]
+                    .as_bool()
+                    .expect("active is a boolean")
+            }
+        };
+
+        assert!(active(&access).await, "live access token");
+        assert!(active(&refresh).await, "live refresh token");
+
+        // Suspended: both inactive; reinstated: both active again.
+        state
+            .storage
+            .users()
+            .set_status(user.id, UserStatus::Suspended)
+            .await
+            .unwrap();
+        assert!(
+            !active(&access).await,
+            "access token of a suspended account"
+        );
+        assert!(
+            !active(&refresh).await,
+            "refresh token of a suspended account"
+        );
+        state
+            .storage
+            .users()
+            .set_status(user.id, UserStatus::Active)
+            .await
+            .unwrap();
+        assert!(active(&access).await);
+        assert!(active(&refresh).await);
+
+        // The session revoked: both inactive although their records were never revoked.
+        assert!(state
+            .storage
+            .sessions()
+            .revoke_session(session.id)
+            .await
+            .unwrap());
+        let inactive_access = active(&access).await;
+        let inactive_refresh = active(&refresh).await;
+
+        state.storage.clients().delete(&client_id).await.unwrap();
+        assert!(!inactive_access, "access token of a revoked session");
+        assert!(!inactive_refresh, "refresh token of a revoked session");
     }
 }

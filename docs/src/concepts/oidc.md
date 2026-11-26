@@ -108,6 +108,11 @@ curl https://auth.example.com/userinfo \
 }
 ```
 
+The endpoint checks the token the way the account routes do: it answers `401` once the session the token was
+issued under is revoked or ended, once the token itself was revoked (`POST /token/revoke`), or for a deleted account,
+and `403 {"error":"account_suspended"}` for a suspended account whose session is still open. An access token is not
+honoured until it expires just because its signature is valid.
+
 ## Standard Claims
 
 | Claim | Scope | Description |

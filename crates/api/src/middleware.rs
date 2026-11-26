@@ -67,30 +67,32 @@ async fn require_live_impersonation(
     }
 }
 
-/// The outcome of [`bearer_checks`]: the user behind the token, or the response to send instead.
-enum BearerGate {
+/// Where a verified user access token stands: the token's account and session are live, or the
+/// account is suspended. A dead token (unknown or deleted account; missing, foreign, revoked or
+/// expired session; ended impersonation) is `Err(401)`.
+pub(crate) enum TokenStanding {
     /// The user, and the binding of the session the token is bound to (none for a token with no
     /// session, such as an impersonation token).
-    Pass(Box<lullaby_common::User>, SessionBinding),
-    Respond(Response),
+    Live(Box<lullaby_common::User>, SessionBinding),
+    /// The token is otherwise live but its account is suspended.
+    Suspended,
 }
 
-/// The checks every route that takes a user's access token shares, after the signature and
-/// claims verified: the account still exists, the session the token is bound to (`sid`) is the
-/// user's and is neither revoked nor expired, the account is not suspended, and an impersonation
-/// token only performs read-only actions. `auth_middleware` and `admin_middleware` both run it,
-/// so a revoked session or an impersonation token is treated the same on every bearer route.
+/// The revocation and account checks every consumer of a user's access token shares, after the
+/// signature and claims verified: the account still exists and is not deleted or merged, the
+/// session the token is bound to (`sid`) is the user's and is neither revoked nor expired, an
+/// impersonation token's impersonation session is still open, and then whether the account is
+/// suspended. The bearer routes (`auth_middleware`, `admin_middleware`, `/userinfo`) and token
+/// introspection all run it, so a revoked session stops its access tokens everywhere at once.
 ///
-/// - `401`: the user is unknown or deleted, or the session is missing, foreign, revoked or expired.
-/// - `403 {"error":"account_suspended"}` (as `Respond`): the account is suspended.
-/// - `403`: an impersonation token on a write.
-/// - `500`: a lookup failed (nothing is let through).
-async fn bearer_checks(
+/// - `Err(401)`: the user is unknown or deleted, the session is missing, foreign, revoked or
+///   expired, or the impersonation session has ended.
+/// - `Err(500)`: a lookup failed (nothing is let through).
+pub(crate) async fn token_standing(
     state: &AppState,
-    request: RequestFacts,
     claims: &lullaby_core::Claims,
     user_id: Uuid,
-) -> Result<BearerGate, StatusCode> {
+) -> Result<TokenStanding, StatusCode> {
     // JWTs remain cryptographically valid until expiry. Consult the identity
     // tombstone on every authenticated request so a final deletion cannot
     // continue through account APIs with an already-issued access token.
@@ -125,11 +127,41 @@ async fn bearer_checks(
     // Ending or revoking it must stop the token at once, not at expiry.
     require_live_impersonation(state, claims).await?;
 
-    // A suspended account is refused after the session check, so a session the suspension
+    // A suspended account is reported after the session check, so a session the suspension
     // revoked answers 401 and a token with no session answers 403.
     if user.status == lullaby_common::UserStatus::Suspended {
-        return Ok(BearerGate::Respond(account_suspended()));
+        return Ok(TokenStanding::Suspended);
     }
+    Ok(TokenStanding::Live(Box::new(user), binding))
+}
+
+/// The outcome of [`bearer_checks`]: the user behind the token, or the response to send instead.
+enum BearerGate {
+    /// The user, and the binding of the session the token is bound to (none for a token with no
+    /// session, such as an impersonation token).
+    Pass(Box<lullaby_common::User>, SessionBinding),
+    Respond(Response),
+}
+
+/// The checks every route that takes a user's access token shares: [`token_standing`], then an
+/// impersonation token only performs read-only actions. `auth_middleware`, `admin_middleware`
+/// and `userinfo_middleware` all run it, so a revoked session or an impersonation token is
+/// treated the same on every bearer route.
+///
+/// - `401`: as [`token_standing`].
+/// - `403 {"error":"account_suspended"}` (as `Respond`): the account is suspended.
+/// - `403`: an impersonation token on a write.
+/// - `500`: a lookup failed (nothing is let through).
+async fn bearer_checks(
+    state: &AppState,
+    request: RequestFacts,
+    claims: &lullaby_core::Claims,
+    user_id: Uuid,
+) -> Result<BearerGate, StatusCode> {
+    let (user, binding) = match token_standing(state, claims, user_id).await? {
+        TokenStanding::Live(user, binding) => (user, binding),
+        TokenStanding::Suspended => return Ok(BearerGate::Respond(account_suspended())),
+    };
 
     // Impersonation guard: only allow safe read-only actions when impersonating
     if let Some(ref impersonator) = claims.impersonator_id {
@@ -145,7 +177,7 @@ async fn bearer_checks(
         }
     }
 
-    Ok(BearerGate::Pass(Box::new(user), binding))
+    Ok(BearerGate::Pass(user, binding))
 }
 
 /// How a request was authenticated, put in the request extensions by `auth_middleware` and
@@ -640,7 +672,10 @@ pub async fn setup_middleware(
         .await
 }
 
-/// Middleware for userinfo endpoint - extracts user ID and scopes from token
+/// Authenticate `GET /userinfo`: a user's access token in the `Authorization` header, with the
+/// same revocation and account checks as the account routes ([`bearer_checks`]), so a revoked
+/// session's access token is refused here at once rather than at its expiry. Puts the user id
+/// and the token's scopes in the request extensions.
 pub async fn userinfo_middleware(
     State(state): State<AppState>,
     mut request: Request,
@@ -666,40 +701,32 @@ pub async fn userinfo_middleware(
         return Err(StatusCode::UNAUTHORIZED);
     }
     let user_id = Uuid::parse_str(&claims.sub).map_err(|_| StatusCode::UNAUTHORIZED)?;
-
-    let user = state
-        .storage
-        .users()
-        .get(user_id)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-        .ok_or(StatusCode::UNAUTHORIZED)?;
-    match user.status {
-        lullaby_common::UserStatus::Active => {}
-        lullaby_common::UserStatus::Suspended => return Ok(account_suspended()),
-        lullaby_common::UserStatus::Deleted | lullaby_common::UserStatus::Merged => {
-            return Err(StatusCode::UNAUTHORIZED)
-        }
+    let token = token.to_string();
+    match bearer_checks(&state, RequestFacts::of(&request), &claims, user_id).await? {
+        BearerGate::Pass(..) => {}
+        BearerGate::Respond(response) => return Ok(response),
     }
-    require_live_impersonation(&state, &claims).await?;
 
-    // Look up token info to get scopes
-    let token_hash = JwtService::hash_refresh_token(token);
-    let scopes = state
+    // The stored record of an OAuth access token carries its scopes, and says whether the token
+    // itself was revoked (`POST /token/revoke` with the access token). A token issued outside
+    // the OAuth flows has no record and gets the default scopes.
+    let token_hash = JwtService::hash_refresh_token(&token);
+    let record = state
         .storage
         .tokens()
         .get(&token_hash)
         .await
-        .ok()
-        .flatten()
-        .map(|info| info.scopes)
-        .unwrap_or_else(|| {
-            vec![
-                "openid".to_string(),
-                "profile".to_string(),
-                "email".to_string(),
-            ]
-        });
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    if record.as_ref().is_some_and(|info| !info.is_active()) {
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+    let scopes = record.map(|info| info.scopes).unwrap_or_else(|| {
+        vec![
+            "openid".to_string(),
+            "profile".to_string(),
+            "email".to_string(),
+        ]
+    });
 
     // Add user_id and scopes to request extensions
     request.extensions_mut().insert(user_id);
@@ -1341,6 +1368,71 @@ pub(crate) mod suspension_tests {
         }
     }
 
+    /// `/userinfo` refuses an access token as soon as its session is revoked or gone, exactly
+    /// as the account routes do, and refuses an access token whose own record was revoked.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn userinfo_refuses_a_revoked_session_or_token_at_once() {
+        if test_database_url().is_none() {
+            return;
+        }
+        let state = test_state().await;
+        let app = app_for(state.clone()).await;
+        let user = make_user(&state, UserStatus::Active, UserRole::User).await;
+
+        // A revoked session: both the account route and userinfo answer 401.
+        let (token, session_id) = session_token(&state, &user).await;
+        for uri in ["/profile", "/userinfo"] {
+            let res = call(&app, Method::GET, uri, &token, None).await;
+            assert_eq!(res.status, StatusCode::OK, "{uri}: {}", res.text());
+        }
+        assert!(state
+            .storage
+            .sessions()
+            .revoke_session(session_id)
+            .await
+            .unwrap());
+        for uri in ["/profile", "/userinfo"] {
+            let res = call(&app, Method::GET, uri, &token, None).await;
+            assert_eq!(
+                res.status,
+                StatusCode::UNAUTHORIZED,
+                "{uri}: {}",
+                res.text()
+            );
+        }
+
+        // A session that was deleted (signing out with the refresh token deletes it).
+        let (token, session_id) = session_token(&state, &user).await;
+        state.storage.sessions().delete(session_id).await.unwrap();
+        let res = call(&app, Method::GET, "/userinfo", &token, None).await;
+        assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
+
+        // An OAuth access token revoked by itself (RFC 7009) while its session lives on.
+        let (token, _) = session_token(&state, &user).await;
+        let stored = TokenInfo {
+            token_hash: lullaby_core::JwtService::hash_refresh_token(&token),
+            token_type: TokenType::Access,
+            client_id: "example-web".to_string(),
+            user_id: user.id,
+            scopes: vec!["openid".to_string(), "email".to_string()],
+            created_at: chrono::Utc::now(),
+            expires_at: chrono::Utc::now() + chrono::Duration::hours(1),
+            revoked: false,
+        };
+        state.storage.tokens().create(&stored).await.unwrap();
+        let res = call(&app, Method::GET, "/userinfo", &token, None).await;
+        assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+        assert_eq!(res.json()["email"], json!(user.email));
+        assert!(state
+            .storage
+            .tokens()
+            .revoke(&stored.token_hash)
+            .await
+            .unwrap());
+        let res = call(&app, Method::GET, "/userinfo", &token, None).await;
+        assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
+    }
+
     #[tokio::test(flavor = "multi_thread")]
     async fn suspending_through_the_admin_route_revokes_sessions_and_tokens() {
         if test_database_url().is_none() {
@@ -1390,9 +1482,16 @@ pub(crate) mod suspension_tests {
             .await
             .unwrap()
             .is_none());
-        let res = call(&app, Method::GET, "/profile", &old_token, None).await;
-        assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
-        assert_suspended(&call(&app, Method::GET, "/profile", &unbound, None).await);
+        for uri in ["/profile", "/userinfo"] {
+            let res = call(&app, Method::GET, uri, &old_token, None).await;
+            assert_eq!(
+                res.status,
+                StatusCode::UNAUTHORIZED,
+                "{uri}: {}",
+                res.text()
+            );
+            assert_suspended(&call(&app, Method::GET, uri, &unbound, None).await);
+        }
 
         let after = state
             .storage

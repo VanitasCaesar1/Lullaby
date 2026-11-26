@@ -156,6 +156,10 @@ curl -X POST http://localhost:3005/token/introspect \
   -d "client_secret=secret456"
 ```
 
+The caller authenticates as a confidential client. A person's access or refresh token is `"active": true` only while
+its record is unrevoked and unexpired, the session it was issued under is neither revoked nor expired, and the account
+is neither deleted nor suspended; otherwise the answer is `{"active": false}`.
+
 ## Token Revocation
 
 Revoke a token:
