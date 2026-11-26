@@ -1,11 +1,20 @@
-# Configuration
+Lullaby reads one `config.toml`, then applies environment variables on top. Secrets are never
+read from the file: every secret is an environment variable (or a variable that a `*_env` key names). The file is,
+in this order:
 
-Lullaby reads `config.toml` from its working directory, then applies environment variables on top. Secrets are never
-read from the file: every secret is an environment variable (or a variable that a `*_env` key names). The repository's
+1. the path `LULLABY_CONFIG` (or `CONFIG_PATH`) names; it must exist;
+2. `config.toml` next to the `lullaby` executable;
+3. `config.toml` in the working directory.
+
+The server and every command (`lullaby grant-owner`) find it the same way, so they work from any directory; when none
+exists the error names every path tried. The image sets `LULLABY_CONFIG=/app/config.toml`. The web app is served from
+`static/` next to that file.
+
 `config.toml` is a commented example of every section, and `.env.example` lists the environment.
 
 Some settings are data rather than configuration and live in the database, changed in the console or through the admin
-API: the sign-in experience (which methods are offered, captcha, adaptive MFA, branding per app), OAuth clients
+API: the sign-in experience (which methods are offered, captcha, adaptive MFA, branding per app), the email and SMS
+providers (which win over `[email]` and `[sms]`, see [SMS and email delivery](../advanced/messaging.md)), OAuth clients
 created in the console, upstream OIDC providers, organizations and their SSO connections, webhooks, log streams, the
 retention schedule, global roles and the organization role template.
 

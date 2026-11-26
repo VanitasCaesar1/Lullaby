@@ -87,7 +87,8 @@ RUN groupadd -r lullaby && useradd -r -g lullaby -s /usr/sbin/nologin lullaby
 
 COPY --from=rust-builder /usr/local/bin/lullaby /app/lullaby
 # config.toml is the commented example; every deployment setting can be overridden by environment
-# variables (or mount your own file over /app/config.toml).
+# variables (or mount your own file over /app/config.toml, or point LULLABY_CONFIG at another).
+# The server and `lullaby grant-owner` read the file LULLABY_CONFIG names from any directory.
 COPY config.toml /app/config.toml
 # The tracked static files (index.html, docs, favicon), then the freshly built bundle over them.
 COPY static/ /app/static/
@@ -103,7 +104,8 @@ USER lullaby
 ENV HOST=0.0.0.0 \
     PORT=3005 \
     LOG_FORMAT=json \
-    KEYS_PATH=/app/keys
+    KEYS_PATH=/app/keys \
+    LULLABY_CONFIG=/app/config.toml
 
 EXPOSE 3005
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

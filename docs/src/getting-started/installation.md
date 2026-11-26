@@ -55,15 +55,17 @@ cargo build --release --bin lullaby            # target/release/lullaby
 cargo build --release --bin lullaby --features openfga   # optional OpenFGA mirror
 ```
 
-Run the binary from a directory that holds `config.toml` and `static/` (the repository root works). Migrations are
-compiled into the binary and applied at start-up; there is no separate migration step.
+The binary reads the `config.toml` that `LULLABY_CONFIG` names, else the one next to the executable, else the one in
+the working directory, and serves `static/` from beside it (see [Configuration](configuration.md)); from the
+repository root the defaults work. Migrations are compiled into the binary and applied at start-up; there is no
+separate migration step.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `lullaby` | Runs the server |
-| `lullaby grant-owner <email>` | Makes the account with this verified address a console Owner, then exits (the first Owner of a new deployment) |
+| `lullaby grant-owner <email>` | Makes the account with this verified address a console Owner, then exits (the first Owner of a new deployment). Reads the same configuration as the server, from any directory |
 | `lullaby --healthcheck` | Calls `GET /health` on `127.0.0.1:$PORT` and exits 0 on `200` |
 
 ## Health and metrics

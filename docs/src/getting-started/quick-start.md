@@ -41,8 +41,8 @@ export EMAIL_PROVIDER=log EMAIL_FROM=no-reply@example.com
 cargo run --release --bin lullaby
 ```
 
-Run it from the repository root: it reads `config.toml` and serves `static/` from the working directory. Migrations
-run at start-up. On `127.0.0.1` the production checks do not apply, and missing keys are generated into `keys/`.
+Run it from the repository root: it reads `config.toml` there and serves `static/` beside it (`LULLABY_CONFIG`
+names another file). Migrations run at start-up. On `127.0.0.1` the production checks do not apply, and missing keys are generated into `keys/`.
 
 ## Check that it runs
 

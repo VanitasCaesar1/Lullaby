@@ -1,5 +1,5 @@
 use serde::Deserialize;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::conditional_access::ConditionalAccessPolicy;
 use crate::email::EmailConfig;
@@ -731,9 +731,79 @@ fn protection_key(env: &dyn Fn(&str) -> Option<String>) -> Result<Option<Vec<u8>
     Ok(Some(raw.into_bytes()))
 }
 
+/// The environment variables that name the configuration file, in the order they are read.
+pub const CONFIG_PATH_VARS: [&str; 2] = ["LULLABY_CONFIG", "CONFIG_PATH"];
+
+/// The configuration file's name when no variable names one.
+pub const CONFIG_FILE_NAME: &str = "config.toml";
+
+/// Which `config.toml` the server and every subcommand read: the file `LULLABY_CONFIG` (or
+/// `CONFIG_PATH`) names, which must exist; else `config.toml` next to the executable, when there
+/// is one; else `config.toml` in the working directory. So `/app/lullaby grant-owner ...` works
+/// from any directory. The error names every path tried.
+pub fn resolve_config_path(
+    env: &dyn Fn(&str) -> Option<String>,
+    exe_dir: Option<&Path>,
+    cwd: &Path,
+) -> std::result::Result<PathBuf, String> {
+    let exists = |p: &Path| p.is_file();
+    for var in CONFIG_PATH_VARS {
+        if let Some(raw) = env(var)
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+        {
+            let path = PathBuf::from(&raw);
+            let path = if path.is_absolute() {
+                path
+            } else {
+                cwd.join(path)
+            };
+            return if exists(&path) {
+                Ok(path)
+            } else {
+                Err(format!(
+                    "{var} names {}, which is not a readable file",
+                    path.display()
+                ))
+            };
+        }
+    }
+    let mut tried = Vec::new();
+    if let Some(dir) = exe_dir {
+        let beside = dir.join(CONFIG_FILE_NAME);
+        if exists(&beside) {
+            return Ok(beside);
+        }
+        tried.push(format!("{} (next to the executable)", beside.display()));
+    }
+    let here = cwd.join(CONFIG_FILE_NAME);
+    if exists(&here) {
+        return Ok(here);
+    }
+    tried.push(format!("{} (the working directory)", here.display()));
+    Err(format!(
+        "no configuration file found: tried {}. Set LULLABY_CONFIG to its path",
+        tried.join(" and ")
+    ))
+}
+
+/// [`resolve_config_path`] for this process: its environment, its executable's directory and its
+/// working directory.
+pub fn config_path_from_env() -> std::result::Result<PathBuf, String> {
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.canonicalize().ok())
+        .and_then(|exe| exe.parent().map(Path::to_path_buf));
+    let cwd =
+        std::env::current_dir().map_err(|e| format!("cannot read the working directory: {e}"))?;
+    resolve_config_path(&|k| std::env::var(k).ok(), exe_dir.as_deref(), &cwd)
+}
+
 impl Config {
     pub fn load(path: impl AsRef<Path>) -> crate::Result<Self> {
-        let content = std::fs::read_to_string(path)?;
+        let path = path.as_ref();
+        let content = std::fs::read_to_string(path)
+            .map_err(|e| crate::Error::Config(format!("cannot read {}: {e}", path.display())))?;
         let mut config: Config = toml::from_str(&content)?;
 
         // Environment variable overrides (secrets should NEVER be in config.toml)
@@ -2082,5 +2152,68 @@ lockout_duration_secs = 900
 
         e.apply_env(&env_of(&[("EMAIL_PROVIDER", "pigeon")]));
         assert!(e.problems(false)[0].contains("pigeon"));
+    }
+
+    #[test]
+    fn the_config_file_is_found_by_variable_then_beside_the_binary_then_here() {
+        let root = std::env::temp_dir().join(format!("lullaby-config-{}", uuid::Uuid::new_v4()));
+        let (app, cwd, other) = (root.join("app"), root.join("cwd"), root.join("etc"));
+        for d in [&app, &cwd, &other] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        let none = |_: &str| None;
+
+        // Nothing anywhere: the error names both places tried.
+        let err = resolve_config_path(&none, Some(&app), &cwd).unwrap_err();
+        assert!(
+            err.contains(&app.join("config.toml").display().to_string()),
+            "{err}"
+        );
+        assert!(
+            err.contains(&cwd.join("config.toml").display().to_string()),
+            "{err}"
+        );
+        assert!(err.contains("LULLABY_CONFIG"), "{err}");
+
+        // The working directory's.
+        std::fs::write(cwd.join("config.toml"), "").unwrap();
+        assert_eq!(
+            resolve_config_path(&none, Some(&app), &cwd).unwrap(),
+            cwd.join("config.toml")
+        );
+        // Next to the executable wins over the working directory (`/app/lullaby` run from `/`).
+        std::fs::write(app.join("config.toml"), "").unwrap();
+        assert_eq!(
+            resolve_config_path(&none, Some(&app), &cwd).unwrap(),
+            app.join("config.toml")
+        );
+
+        // A variable wins over both, relative paths from the working directory; one that names a
+        // missing file is an error that names it, never a silent fallback.
+        std::fs::write(other.join("lullaby.toml"), "").unwrap();
+        let named = other.join("lullaby.toml").display().to_string();
+        let env = |k: &str| (k == "LULLABY_CONFIG").then(|| named.clone());
+        assert_eq!(
+            resolve_config_path(&env, Some(&app), &cwd).unwrap(),
+            other.join("lullaby.toml")
+        );
+        let env = |k: &str| (k == "CONFIG_PATH").then(|| "../etc/lullaby.toml".to_string());
+        assert_eq!(
+            resolve_config_path(&env, Some(&app), &cwd).unwrap(),
+            cwd.join("../etc/lullaby.toml")
+        );
+        let env = |k: &str| (k == "LULLABY_CONFIG").then(|| "/nowhere/config.toml".to_string());
+        let err = resolve_config_path(&env, Some(&app), &cwd).unwrap_err();
+        assert!(
+            err.contains("LULLABY_CONFIG names /nowhere/config.toml"),
+            "{err}"
+        );
+
+        // A file that cannot be read says which.
+        let err = Config::load(root.join("missing.toml"))
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("missing.toml"), "{err}");
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

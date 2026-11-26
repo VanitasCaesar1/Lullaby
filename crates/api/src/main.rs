@@ -266,9 +266,15 @@ async fn main() -> anyhow::Result<()> {
             .init();
     }
 
-    // Load config
-    let mut config = Config::load("config.toml")?;
-    tracing::info!("Loaded configuration");
+    // Load config: the file LULLABY_CONFIG (or CONFIG_PATH) names, else config.toml next to the
+    // executable, else in the working directory. The server and every subcommand read the same one.
+    let config_path =
+        lullaby_common::config::config_path_from_env().map_err(|e| anyhow::anyhow!(e))?;
+    let mut config = Config::load(&config_path)?;
+    tracing::info!(path = %config_path.display(), "Loaded configuration");
+    // The web app is served from `static/` beside the configuration file (the repository root, or
+    // /app in the image), so the working directory does not matter.
+    let static_dir = static_dir_for(&config_path);
 
     // Override key paths from env (persistent volume: /lullaby/auth-data/keys/)
     if let Ok(keys_dir) = std::env::var("KEYS_PATH") {
@@ -689,7 +695,7 @@ async fn main() -> anyhow::Result<()> {
     routes::verify_protected_routes(&state).map_err(|e| anyhow::anyhow!(e))?;
 
     // Build router — API routes take priority, static files are the fallback
-    let app = routes::build_app(state.clone(), std::path::Path::new("static")).await;
+    let app = routes::build_app(state.clone(), &static_dir).await;
 
     // Start server on the host resolved (and validated) at boot
     // Spawn data retention worker. The schedule (days per data class) is read from the
@@ -882,6 +888,16 @@ async fn main() -> anyhow::Result<()> {
 
     tracing::info!("Server shut down gracefully");
     Ok(())
+}
+
+/// `static/` beside the configuration file when there is one, else `static/` in the working
+/// directory (as before).
+fn static_dir_for(config_path: &std::path::Path) -> std::path::PathBuf {
+    config_path
+        .parent()
+        .map(|dir| dir.join("static"))
+        .filter(|dir| dir.is_dir())
+        .unwrap_or_else(|| std::path::PathBuf::from("static"))
 }
 
 /// Graceful shutdown signal handler.
