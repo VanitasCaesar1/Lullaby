@@ -1,6 +1,8 @@
+# syntax=docker/dockerfile:1.7
 # Lullaby: the server binary plus the hosted pages and console (web/, built into static/).
 #   docker build -t lullaby .
 #   docker build --build-arg CARGO_FEATURES=openfga -t lullaby .   # with the OpenFGA mirror
+#   docker build --build-arg RUN_CHECKS=0 -t lullaby .             # skip fmt/clippy/tests (local try-out)
 # Example stack: deploy/docker-compose.yml. Configuration: docs/src/getting-started/configuration.md.
 
 # ── Stage 1: Build the web app (hosted sign-in, account pages, console) ─────
@@ -11,6 +13,9 @@ COPY web/ ./web/
 RUN mkdir -p static
 WORKDIR /build/web
 RUN npm ci --ignore-scripts
+# The web checks gate the image (RUN_CHECKS=0 skips them, e.g. for a quick local try-out).
+ARG RUN_CHECKS=1
+RUN if [ "$RUN_CHECKS" = "1" ]; then npm run typecheck && npm test; fi
 # vite writes to ../static, i.e. /build/static.
 RUN npm run build
 
@@ -30,15 +35,39 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     clang \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy everything needed for the build
+RUN rustup component add rustfmt clippy
+
+# Copy everything needed for the build. docs/, config.toml, static/ and the OpenAPI snapshots in
+# packages/ are read by tests (docs checks, the shipped config, the served pages, the snapshot).
 COPY Cargo.toml Cargo.lock ./
+COPY .cargo/ .cargo/
 COPY crates/ crates/
 COPY migrations/ migrations/
+COPY docs/ docs/
+COPY config.toml ./
+COPY static/ static/
+COPY packages/auth-client/openapi.json packages/auth-client/openapi.internal.json packages/auth-client/
 
-# Build the binary. Optional cargo features, e.g. `--build-arg CARGO_FEATURES=openfga` for the
-# OpenFGA mirror (docs/src/advanced/openfga.md).
+# Optional cargo features for the binary (the checks run the default features), e.g. `--build-arg CARGO_FEATURES=openfga` for the OpenFGA mirror
+# (docs/src/advanced/openfga.md).
 ARG CARGO_FEATURES=""
-RUN cargo build --release --bin lullaby ${CARGO_FEATURES:+--features "$CARGO_FEATURES"}
+ARG RUN_CHECKS=1
+
+# The checks gate the image: formatting, clippy with warnings as errors, and the test suite. With
+# no LULLABY_TEST_DATABASE_URL the database-backed tests skip, so this runs the unit tests; the
+# full suite needs PostgreSQL (see README). A failing check fails the build, so a deployment keeps
+# the container it already runs. Tests build in the release profile so the binary below reuses
+# their compiled dependencies. The cache mounts keep the registry and target directory between
+# builds on the same builder; the binary is copied out of the cache into the image.
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/app/target \
+    if [ "$RUN_CHECKS" = "1" ]; then \
+      cargo fmt --all --check \
+      && cargo clippy --workspace --all-targets -- -D warnings \
+      && cargo test --workspace --release; \
+    fi \
+    && cargo build --release --bin lullaby ${CARGO_FEATURES:+--features "$CARGO_FEATURES"} \
+    && cp /app/target/release/lullaby /usr/local/bin/lullaby
 
 # ── Stage 3: Runtime ────────────────────────────────────────────────────────
 FROM debian:bookworm-slim AS runtime
@@ -56,7 +85,7 @@ WORKDIR /app
 # Run as an unprivileged user.
 RUN groupadd -r lullaby && useradd -r -g lullaby -s /usr/sbin/nologin lullaby
 
-COPY --from=rust-builder /app/target/release/lullaby /app/lullaby
+COPY --from=rust-builder /usr/local/bin/lullaby /app/lullaby
 # config.toml is the commented example; every deployment setting can be overridden by environment
 # variables (or mount your own file over /app/config.toml).
 COPY config.toml /app/config.toml

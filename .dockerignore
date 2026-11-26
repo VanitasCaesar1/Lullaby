@@ -1,19 +1,21 @@
+# Build context for the Dockerfile. The check stage runs the test suite, which reads docs/ and the
+# OpenAPI snapshot in packages/, so those stay in the context; the runtime image copies only the
+# binary, config.toml and static/.
 target/
 data/
 keys/
 .git/
 .env
-.env.production
-.env.local
-.env.example
-web/node_modules/
+.env.*
+!.env.example
+**/node_modules/
 web/dist/
-crates/frontend/
-*.md
-docs/
-tests/
+packages/*/dist/
+docs/book/
 scripts/
 deploy/
 .idea/
 .vscode/
+.claude/
+.cursor/
 .DS_Store
