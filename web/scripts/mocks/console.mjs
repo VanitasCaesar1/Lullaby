@@ -213,7 +213,7 @@ export const consoleRoutes = [
       'stats.read': 'read_only', 'analytics.read': 'read_only', 'users.read': 'support', 'organizations.list': 'support',
       'organizations.read': 'admin', 'clients.read': 'read_only', 'audit.read': 'support', 'security_events.read': 'support',
       'sessions.read': 'support', 'webhooks.read': 'read_only', 'providers.read': 'read_only', 'secrets.read': 'read_only',
-      'signing_keys.read': 'read_only', 'authz.read': 'admin', 'authz.repair': 'admin', 'developer_scopes.read': 'read_only', 'settings.read': 'read_only', 'log_streams.read': 'admin',
+      'signing_keys.read': 'read_only', 'authz.read': 'admin', 'authz.repair': 'admin', 'developer_scopes.read': 'read_only', 'access_catalog.read': 'read_only', 'access_catalog.write': 'admin', 'settings.read': 'read_only', 'log_streams.read': 'admin',
       'users.unlock': 'support', 'users.sessions_revoke': 'support', 'users.password_reset': 'support',
       'users.verification_email': 'support', 'users.invite': 'support', 'users.status': 'admin', 'users.contact': 'admin',
       'users.metadata': 'admin', 'users.mfa_remove': 'admin', 'users.export': 'admin', 'users.role': 'super_admin',
@@ -313,6 +313,24 @@ export const consoleRoutes = [
     { name: 'events:read', description: "Read the organization's event feed", created_by: null, created_at: ago(60 * 24 * 3), retired_at: null },
     { name: 'org:members:read', description: "Read the organization's members", created_by: null, created_at: ago(60 * 24 * 3), retired_at: null },
     { name: 'billing:read', description: 'Read invoices', created_by: 'u-cx-1', created_at: ago(60 * 24 * 2), retired_at: ago(60 * 24) },
+  ] })],
+  ['GET', /^\/admin\/global-roles$/, () => ok({ roles: [
+    { name: 'admin', display_name: 'Admin', description: 'Platform administrator', built_in: true, holders: 2, created_at: ago(60 * 24 * 30) },
+    { name: 'reviewer', display_name: 'Reviewer', description: 'Reviews submitted content', built_in: false, holders: 14, created_at: ago(60 * 24 * 3) },
+  ] })],
+  ['GET', /^\/admin\/organization-roles$/, () => ok({ roles: [
+    { name: 'owner', display_name: 'Owner', description: 'Full control of the organization, billing included', built_in: true, scopes: ['org:billing:write', 'org:credentials:write', 'org:members:read', 'org:members:write', 'org:settings:write'], holders: 31, created_at: ago(60 * 24 * 30) },
+    { name: 'admin', display_name: 'Admin', description: 'Manage members, settings and credentials; no billing', built_in: true, scopes: ['org:credentials:write', 'org:members:read', 'org:members:write', 'org:settings:write'], holders: 12, created_at: ago(60 * 24 * 30) },
+    { name: 'member', display_name: 'Member', description: "See the organization's members", built_in: true, scopes: ['org:members:read'], holders: 208, created_at: ago(60 * 24 * 30) },
+    { name: 'editor', display_name: 'Editor', description: 'Edits projects', built_in: false, scopes: ['org:members:read', 'projects:write'], holders: 0, created_at: ago(60 * 24 * 2) },
+  ] })],
+  ['GET', /^\/admin\/organization-scopes$/, () => ok({ scopes: [
+    { name: 'org:billing:write', description: 'Manage billing and payment details', built_in: true, roles: ['owner'], custom_roles: 0, created_at: ago(60 * 24 * 30) },
+    { name: 'org:credentials:write', description: 'Create API keys and machine apps', built_in: true, roles: ['admin', 'owner'], custom_roles: 1, created_at: ago(60 * 24 * 30) },
+    { name: 'org:members:read', description: "See the organization's members and their roles", built_in: true, roles: ['admin', 'editor', 'member', 'owner'], custom_roles: 3, created_at: ago(60 * 24 * 30) },
+    { name: 'org:members:write', description: 'Invite members, change member roles, remove members', built_in: true, roles: ['admin', 'owner'], custom_roles: 0, created_at: ago(60 * 24 * 30) },
+    { name: 'org:settings:write', description: 'Change organization settings', built_in: true, roles: ['admin', 'owner'], custom_roles: 0, created_at: ago(60 * 24 * 30) },
+    { name: 'projects:write', description: 'Edit projects', built_in: false, roles: ['editor'], custom_roles: 2, created_at: ago(60 * 24 * 2) },
   ] })],
   ['GET', /^\/admin\/signing-keys$/, () => ok({
     keys: [

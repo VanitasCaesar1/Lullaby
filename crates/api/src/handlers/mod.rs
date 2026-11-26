@@ -1,3 +1,6 @@
+pub mod access_catalog;
+#[cfg(test)]
+mod access_catalog_tests;
 pub mod account;
 pub mod account_deletion_otp;
 #[cfg(test)]

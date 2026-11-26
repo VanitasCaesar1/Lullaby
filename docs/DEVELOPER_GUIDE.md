@@ -244,6 +244,12 @@ curl https://your-treato-id-instance/userinfo \
 | `/admin/signing-keys` | GET | The signing keys, their state and age in days (never key material). Console Admin role |
 | `/admin/signing-keys/rotate` | POST | Publish a new key as `pending`; it signs 30 minutes later. Console Owner role and a step-up proof (`console_signing_key_rotate`). `409 rotation_in_progress`, `409 secrets_master_key_required` |
 | `/admin/signing-keys/:kid/revoke` | POST | `{reason, replace}`: wipe a key. The active key needs `replace` (the pending key, else a newly generated one, becomes active), else `409 no_signing_key_left`. Owner and a step-up proof (`console_signing_key_revoke`). On production `409 revocation_not_enabled` until `SIGNING_KEY_REVOKE_ENABLED=1` |
+| `/admin/global-roles` | GET / POST | Global roles with their holder counts; define one `{name, display_name?, description?}`. Writes: console Admin role and a step-up proof (`console_access_catalog_change`) |
+| `/admin/global-roles/:name` | PUT / DELETE | `{display_name?, description?}`; delete only a role nobody holds (`409 built_in`, `409 role_in_use`) |
+| `/admin/organization-scopes` | GET / POST | Organization scopes with the template roles holding each; define one `{name, description?}` (`org:` names reserved) |
+| `/admin/organization-scopes/:name` | PUT / DELETE | `{description}`; delete takes it from template roles, refused while a custom role carries it (`409 scope_in_use`) or for a built-in scope |
+| `/admin/organization-roles` | GET / POST | The organization role template; define a role `{name, display_name, description?, scopes}` |
+| `/admin/organization-roles/:name` | PUT / DELETE | `{display_name?, description?, scopes?}` (`scopes` replaces the set; `owner` keeps every built-in scope). Delete only an unused, non-built-in role. Rules: `docs/src/concepts/organizations.md` |
 | `/admin/clients/:client_id/jwt-template` | GET | The application's JWT template (`{version, template, limits}`; `version` 0 and `template: null` when none). Console Admin role |
 | `/admin/clients/:client_id/jwt-template` | PUT | `{claims, expected_version}`: create (`0`) or replace a template. Step-up `console_client_change`. `400 template_invalid` (with `field` and `reason`), `400 template_too_large`, `409 template_version_mismatch` (with `current_version`) |
 | `/admin/clients/:client_id/jwt-template` | DELETE | Delete it; `?expected_version=n` optional. Step-up `console_client_change`. `404 template_not_found` |

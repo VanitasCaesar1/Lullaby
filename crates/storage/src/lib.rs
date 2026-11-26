@@ -1,3 +1,4 @@
+pub mod access_catalog;
 pub mod account_deletion;
 pub mod analytics;
 pub mod audit;
@@ -255,6 +256,11 @@ impl Storage {
     /// SAML service-provider keys: the sealed private halves and their lifecycle (migration 088).
     pub fn saml_sp_keys(&self) -> saml_sp_keys::SamlSpKeyStore {
         saml_sp_keys::SamlSpKeyStore::new(self.pool.clone())
+    }
+
+    /// Global roles, organization scopes and the organization role template (operator-managed).
+    pub fn access_catalog(&self) -> access_catalog::AccessCatalogStore {
+        access_catalog::AccessCatalogStore::new(self.pool.clone())
     }
 
     /// The scopes a key or a machine app may hold (migration 080).

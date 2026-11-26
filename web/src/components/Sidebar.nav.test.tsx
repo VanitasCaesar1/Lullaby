@@ -17,6 +17,7 @@ const caps: Capabilities = {
   'signing_keys.read': 'read_only',
   'authz.read': 'admin',
   'developer_scopes.read': 'read_only',
+  'access_catalog.read': 'read_only',
   'settings.read': 'read_only',
 }
 

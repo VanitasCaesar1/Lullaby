@@ -44,6 +44,7 @@ pub const CAPABILITIES: &[(&str, &str, &str)] = &[
     ("secrets.read", "GET", "/admin/secrets/status"),
     ("signing_keys.read", "GET", "/admin/signing-keys"),
     ("developer_scopes.read", "GET", "/admin/developer-scopes"),
+    ("access_catalog.read", "GET", "/admin/organization-roles"),
     ("settings.read", "GET", "/admin/sign-in-experience"),
     ("log_streams.read", "GET", "/admin/log-streams"),
     ("authz.read", "GET", "/admin/authz/outbox"),
@@ -83,6 +84,7 @@ pub const CAPABILITIES: &[(&str, &str, &str)] = &[
     ("signing_keys.rotate", "POST", "/admin/signing-keys/rotate"),
     ("log_streams.write", "POST", "/admin/log-streams"),
     ("authz.repair", "POST", "/admin/authz/reconcile"),
+    ("access_catalog.write", "POST", "/admin/organization-roles"),
 ];
 
 /// The minimum console role of `capability`, or `None` for a name this list does not have or a

@@ -8,6 +8,7 @@ import { ApiError, authApi, authedFetch, errorFromResponse } from '@/lib/api'
 import { consoleErrorText, stepUpHeaders } from '@/lib/api/console'
 import type { EnvironmentInfo } from '@/lib/environment'
 import type { CustomRole, MemberCustomRole } from '@/lib/customRoles'
+import type { GlobalRole, OrgScope, TemplateRole } from '@/lib/accessCatalog'
 import type {
   CreateBody as OrgWebhookCreateBody, CreatedOrgWebhook, OrgWebhook, OrgWebhookList, UpdateBody as OrgWebhookUpdateBody,
 } from '@/lib/orgWebhooks'
@@ -1194,6 +1195,37 @@ export const createDeveloperScope = (body: { name: string; description: string }
   adminJson<{ scope: DeveloperScope }>('POST', '/admin/developer-scopes', body, stepUpHeaders(proof))
 export const updateDeveloperScope = (name: string, body: { description?: string; retired?: boolean }, proof?: string) =>
   adminJson<{ scope: DeveloperScope }>('PUT', `/admin/developer-scopes/${encodeURIComponent(name)}`, body, stepUpHeaders(proof))
+
+// ── Admin: access catalog (global roles, organization scopes, the role template) ──
+
+/** Every write needs a `console_access_catalog_change` step-up proof (`stepUpHeaders`). */
+export const listGlobalRoles = () => adminJson<{ roles: GlobalRole[] }>('GET', '/admin/global-roles')
+export const createGlobalRole = (body: { name: string; display_name?: string; description?: string }, proof?: string) =>
+  adminJson<{ role: GlobalRole }>('POST', '/admin/global-roles', body, stepUpHeaders(proof))
+export const updateGlobalRole = (name: string, body: { display_name?: string; description?: string | null }, proof?: string) =>
+  adminJson<{ role: GlobalRole }>('PUT', `/admin/global-roles/${encodeURIComponent(name)}`, body, stepUpHeaders(proof))
+export const deleteGlobalRole = (name: string, proof?: string) =>
+  adminJson<void>('DELETE', `/admin/global-roles/${encodeURIComponent(name)}`, undefined, stepUpHeaders(proof))
+
+export const listOrgScopes = () => adminJson<{ scopes: OrgScope[] }>('GET', '/admin/organization-scopes')
+export const createOrgScope = (body: { name: string; description: string }, proof?: string) =>
+  adminJson<{ scope: OrgScope }>('POST', '/admin/organization-scopes', body, stepUpHeaders(proof))
+export const updateOrgScope = (name: string, body: { description: string }, proof?: string) =>
+  adminJson<{ scope: OrgScope }>('PUT', `/admin/organization-scopes/${encodeURIComponent(name)}`, body, stepUpHeaders(proof))
+export const deleteOrgScope = (name: string, proof?: string) =>
+  adminJson<void>('DELETE', `/admin/organization-scopes/${encodeURIComponent(name)}`, undefined, stepUpHeaders(proof))
+
+export const listTemplateRoles = () => adminJson<{ roles: TemplateRole[] }>('GET', '/admin/organization-roles')
+export const createTemplateRole = (
+  body: { name: string; display_name: string; description?: string; scopes: string[] }, proof?: string,
+) => adminJson<{ role: TemplateRole }>('POST', '/admin/organization-roles', body, stepUpHeaders(proof))
+export const updateTemplateRole = (
+  name: string, body: { display_name?: string; description?: string | null; scopes?: string[] }, proof?: string,
+) => adminJson<{ role: TemplateRole; added: string[]; removed: string[] }>(
+  'PUT', `/admin/organization-roles/${encodeURIComponent(name)}`, body, stepUpHeaders(proof),
+)
+export const deleteTemplateRole = (name: string, proof?: string) =>
+  adminJson<void>('DELETE', `/admin/organization-roles/${encodeURIComponent(name)}`, undefined, stepUpHeaders(proof))
 
 // ── Admin: log streams (Wave 4, E3d) ────────────────────────────────
 

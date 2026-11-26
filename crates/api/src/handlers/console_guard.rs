@@ -146,6 +146,9 @@ pub const CONSOLE_ROUTE_ROLES: &[(&str, &str, ConsoleRole)] = &[
         ConsoleRole::ReadOnly,
     ),
     ("GET", "/admin/developer-scopes", ConsoleRole::ReadOnly),
+    ("GET", "/admin/global-roles", ConsoleRole::ReadOnly),
+    ("GET", "/admin/organization-scopes", ConsoleRole::ReadOnly),
+    ("GET", "/admin/organization-roles", ConsoleRole::ReadOnly),
     ("GET", "/admin/stats/enhanced", ConsoleRole::ReadOnly),
     ("GET", "/admin/analytics/signups", ConsoleRole::ReadOnly),
     (
@@ -302,6 +305,27 @@ pub const CONSOLE_ROUTE_ROLES: &[(&str, &str, ConsoleRole)] = &[
         "/admin/developer-scopes/:name",
         ConsoleRole::Admin,
     ),
+    ("POST", "/admin/global-roles", ConsoleRole::Admin),
+    ("PUT", "/admin/global-roles/:name", ConsoleRole::Admin),
+    ("DELETE", "/admin/global-roles/:name", ConsoleRole::Admin),
+    ("POST", "/admin/organization-scopes", ConsoleRole::Admin),
+    (
+        "PUT",
+        "/admin/organization-scopes/:name",
+        ConsoleRole::Admin,
+    ),
+    (
+        "DELETE",
+        "/admin/organization-scopes/:name",
+        ConsoleRole::Admin,
+    ),
+    ("POST", "/admin/organization-roles", ConsoleRole::Admin),
+    ("PUT", "/admin/organization-roles/:name", ConsoleRole::Admin),
+    (
+        "DELETE",
+        "/admin/organization-roles/:name",
+        ConsoleRole::Admin,
+    ),
     ("GET", "/admin/organizations/:org_id", ConsoleRole::Admin),
     (
         "PUT",
@@ -440,6 +464,10 @@ pub enum ConsolePurpose {
     /// Creating, changing or retiring a developer scope (`/admin/developer-scopes`): the registry
     /// of what a key or a machine app may hold.
     DeveloperScopeChange,
+    /// Creating, changing or deleting a global role, an organization scope or a role of the
+    /// organization role template (`/admin/global-roles`, `/admin/organization-scopes`,
+    /// `/admin/organization-roles`): what roles and scopes tokens can carry.
+    AccessCatalogChange,
     /// Publishing a consent notice (`POST /admin/consent-notices`): every account sees it and may
     /// have to accept it again.
     ConsentNoticePublish,
@@ -454,7 +482,7 @@ pub enum ConsolePurpose {
 
 impl ConsolePurpose {
     #[cfg(test)]
-    pub const ALL: [ConsolePurpose; 35] = [
+    pub const ALL: [ConsolePurpose; 36] = [
         ConsolePurpose::UserDelete,
         ConsolePurpose::UserBan,
         ConsolePurpose::OrgDelete,
@@ -486,6 +514,7 @@ impl ConsolePurpose {
         ConsolePurpose::OrgSpKeyChange,
         ConsolePurpose::AuthzRepair,
         ConsolePurpose::DeveloperScopeChange,
+        ConsolePurpose::AccessCatalogChange,
         ConsolePurpose::ConsentNoticePublish,
         ConsolePurpose::ErasureCancel,
         ConsolePurpose::MetadataChange,
@@ -526,6 +555,7 @@ impl ConsolePurpose {
             ConsolePurpose::OrgSpKeyChange => "console_org_sp_key_change",
             ConsolePurpose::AuthzRepair => "console_authz_repair",
             ConsolePurpose::DeveloperScopeChange => "console_developer_scope_change",
+            ConsolePurpose::AccessCatalogChange => "console_access_catalog_change",
             ConsolePurpose::ConsentNoticePublish => "console_consent_notice_publish",
             ConsolePurpose::ErasureCancel => "console_erasure_cancel",
             ConsolePurpose::MetadataChange => "console_metadata_change",

@@ -169,6 +169,21 @@ The server refuses to start when a chosen provider lacks what it needs, and refu
 providers on `DEPLOYMENT_NAME=production`. Every key and variable, the webhook payloads and their
 signatures: [SMS and Email Delivery](../advanced/messaging.md).
 
+## Step-up Purposes for Your Apps
+
+An app that wants a person to prove themselves again before a sensitive action of its own names
+the purpose here. The person mints a proof at `POST /account/step-up` with that `purpose` (a
+passkey, the authenticator app or a code), and the app spends it once at
+`POST /internal/step-up/consume`. A session bound to an organization's IdP cannot mint one.
+
+```toml
+[step_up]
+app_purposes = ["payout_approve", "data_export"]
+```
+
+Names are 3 to 64 lowercase letters, digits or `_`, at most 32 of them, and never one of
+Lullaby's own purposes or a `console_` name; the server refuses to start otherwise.
+
 ## WebAuthn Configuration
 
 For passkey support, configure your relying party:

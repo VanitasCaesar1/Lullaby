@@ -634,6 +634,26 @@ pub mod key {
     /// A platform admin changed a scope's description or retired or restored it
     /// (`metadata.changed`, `metadata.retired`).
     pub const DEVELOPER_SCOPE_UPDATED: &str = "DeveloperScope.Updated";
+    // The access catalog (`handlers/access_catalog.rs`): global roles, organization scopes and the
+    // organization role template, managed by platform admins. Targets `global_role:<name>`,
+    // `organization_scope:<name>` and `template_role:<name>`. Audit only: none fires a hook.
+    /// A global role was created (`metadata.display_name`).
+    pub const ACCESS_CATALOG_GLOBAL_ROLE_CREATED: &str = "AccessCatalog.GlobalRole.Created";
+    /// A global role's display name or description changed (`metadata.changed`).
+    pub const ACCESS_CATALOG_GLOBAL_ROLE_UPDATED: &str = "AccessCatalog.GlobalRole.Updated";
+    pub const ACCESS_CATALOG_GLOBAL_ROLE_DELETED: &str = "AccessCatalog.GlobalRole.Deleted";
+    /// An organization scope was added to the vocabulary.
+    pub const ACCESS_CATALOG_SCOPE_CREATED: &str = "AccessCatalog.Scope.Created";
+    /// An organization scope's description changed.
+    pub const ACCESS_CATALOG_SCOPE_UPDATED: &str = "AccessCatalog.Scope.Updated";
+    /// An organization scope was deleted (`metadata.roles`: the template roles that lost it).
+    pub const ACCESS_CATALOG_SCOPE_DELETED: &str = "AccessCatalog.Scope.Deleted";
+    /// A template role was added (`metadata.scopes`).
+    pub const ACCESS_CATALOG_TEMPLATE_ROLE_CREATED: &str = "AccessCatalog.TemplateRole.Created";
+    /// A template role changed (`metadata.changed`, `metadata.added`, `metadata.removed`).
+    pub const ACCESS_CATALOG_TEMPLATE_ROLE_UPDATED: &str = "AccessCatalog.TemplateRole.Updated";
+    /// A template role was deleted (`metadata.scopes` it held).
+    pub const ACCESS_CATALOG_TEMPLATE_ROLE_DELETED: &str = "AccessCatalog.TemplateRole.Deleted";
     /// A protection signal (`protection.rs`) delayed, challenged or refused a request. Audit
     /// only: `metadata` carries `signal`, `level` and `surface`; the target is the account when
     /// there is one. Never an address, an identifier or a count. Fires no hook.
@@ -811,6 +831,15 @@ pub mod key {
         MACHINE_APP_CREDENTIAL_REVOKED,
         DEVELOPER_SCOPE_CREATED,
         DEVELOPER_SCOPE_UPDATED,
+        ACCESS_CATALOG_GLOBAL_ROLE_CREATED,
+        ACCESS_CATALOG_GLOBAL_ROLE_UPDATED,
+        ACCESS_CATALOG_GLOBAL_ROLE_DELETED,
+        ACCESS_CATALOG_SCOPE_CREATED,
+        ACCESS_CATALOG_SCOPE_UPDATED,
+        ACCESS_CATALOG_SCOPE_DELETED,
+        ACCESS_CATALOG_TEMPLATE_ROLE_CREATED,
+        ACCESS_CATALOG_TEMPLATE_ROLE_UPDATED,
+        ACCESS_CATALOG_TEMPLATE_ROLE_DELETED,
         LOG_STREAM_CREATED,
         LOG_STREAM_UPDATED,
         LOG_STREAM_DELETED,
@@ -924,6 +953,15 @@ pub mod key {
         JWT_TEMPLATE_DELETED,
         DEVELOPER_SCOPE_CREATED,
         DEVELOPER_SCOPE_UPDATED,
+        ACCESS_CATALOG_GLOBAL_ROLE_CREATED,
+        ACCESS_CATALOG_GLOBAL_ROLE_UPDATED,
+        ACCESS_CATALOG_GLOBAL_ROLE_DELETED,
+        ACCESS_CATALOG_SCOPE_CREATED,
+        ACCESS_CATALOG_SCOPE_UPDATED,
+        ACCESS_CATALOG_SCOPE_DELETED,
+        ACCESS_CATALOG_TEMPLATE_ROLE_CREATED,
+        ACCESS_CATALOG_TEMPLATE_ROLE_UPDATED,
+        ACCESS_CATALOG_TEMPLATE_ROLE_DELETED,
         WEBHOOK_CREATED,
         WEBHOOK_UPDATED,
         WEBHOOK_DELETED,

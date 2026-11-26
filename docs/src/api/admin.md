@@ -195,6 +195,16 @@ Authorization: Bearer <admin_token>
 
 ---
 
+## Roles and Scopes
+
+Global roles, organization scopes and the organization role template:
+`/admin/global-roles`, `/admin/organization-scopes` and `/admin/organization-roles` (`GET`, `POST`,
+and `PUT`/`DELETE` on `/:name`). Writes need the console Admin role and a
+`console_access_catalog_change` step-up proof. The routes, their bodies and the rules that refuse a
+change are in [Organizations and Roles](../concepts/organizations.md#managing-roles-and-scopes).
+
+---
+
 ## Role Permissions
 
 | Action | User | Admin | SuperAdmin |

@@ -38,6 +38,14 @@ const TEMPLATE_HOLDER_READERS: &[(&str, &str)] = &[
         "storage/src/scim.rs",
         "unchanged (template only, idp provenance)",
     ),
+    // The access catalog counts a template role's seats (list, "in use" on delete) and bumps
+    // its holders' `authz_version` when its scopes change: about the template role itself, so
+    // custom roles are not unioned in, unchanged on purpose. Its scope rules read the custom
+    // role scope table, never the holder table.
+    (
+        "storage/src/access_catalog.rs",
+        "unchanged (template role holders only)",
+    ),
     // Action strings, not SQL.
     ("storage/src/audit.rs", "n/a"),
     // A doc comment.

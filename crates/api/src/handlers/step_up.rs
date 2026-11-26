@@ -31,9 +31,7 @@ use axum::{
 use chrono::{Duration, Utc};
 use serde::{Deserialize, Serialize};
 use treato_auth_core::{AuthenticationState, Claims, JwtService};
-use treato_common::step_up::{
-    valid_step_up_purpose, ANCHORED_STEP_UP_PURPOSES, FACTOR_ONLY_STEP_UP_PURPOSES,
-};
+use treato_common::step_up::{ANCHORED_STEP_UP_PURPOSES, FACTOR_ONLY_STEP_UP_PURPOSES};
 use treato_storage::NewStepUpProof;
 use uuid::Uuid;
 
@@ -333,7 +331,7 @@ pub async fn complete_step_up(
     Extension(claims): Extension<Claims>,
     Json(request): Json<StepUpRequest>,
 ) -> Result<(StatusCode, Json<StepUpResponse>), ApiError> {
-    if !valid_step_up_purpose(&request.purpose) {
+    if !state.config.step_up.allows(&request.purpose) {
         return Err(invalid_purpose());
     }
     let session_id = session_of(&claims)?;
@@ -664,7 +662,7 @@ pub async fn consume_step_up(
     Json(request): Json<ConsumeRequest>,
 ) -> Result<Response, ApiError> {
     let token = request.proof_token.trim();
-    if token.is_empty() || !valid_step_up_purpose(&request.purpose) {
+    if token.is_empty() || !state.config.step_up.allows(&request.purpose) {
         return Err(ApiError::forbidden(
             "proof_invalid",
             "Step-up proof invalid",
@@ -706,6 +704,7 @@ mod tests {
 
     use axum::http::Method;
     use serde_json::json;
+    use treato_common::step_up::valid_step_up_purpose;
     use treato_common::{UserRole, UserStatus};
 
     use super::*;
@@ -856,6 +855,83 @@ mod tests {
         )
         .await;
         assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_app_purpose_from_config_is_minted_and_spent_like_a_built_in_one() {
+        if test_database_url().is_none() {
+            return;
+        }
+        let body = json!({
+            "purpose": "payout_approve",
+            "method": "passkey",
+            "challenge_id": "spk_unknown",
+            "credential": {}
+        });
+        // Unconfigured: an unknown purpose.
+        let plain = test_state().await;
+        let user = make_user(&plain, UserStatus::Active, UserRole::User).await;
+        let (token, _sid) = session_token(&plain, &user).await;
+        let app = app_for(plain.clone()).await;
+        let res = call(
+            &app,
+            Method::POST,
+            "/account/step-up",
+            &token,
+            Some(body.clone()),
+        )
+        .await;
+        assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
+        assert!(
+            res.text().contains("Unknown step-up purpose"),
+            "{}",
+            res.text()
+        );
+
+        // Configured: the purpose is accepted and the proof is what decides.
+        let state = crate::test_support::test_state_with(|c| {
+            c.step_up.app_purposes = vec!["payout_approve".to_string()];
+        })
+        .await;
+        let app = app_for(state.clone()).await;
+        let (token, session) = session_token(&state, &user).await;
+        let res = call(&app, Method::POST, "/account/step-up", &token, Some(body)).await;
+        assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
+
+        let proof = format!("spt_{}", Uuid::new_v4());
+        state
+            .storage
+            .step_up_proofs()
+            .insert_step_up_proof(
+                &JwtService::hash_refresh_token(&proof),
+                user.id,
+                session,
+                "payout_approve",
+                Utc::now() + Duration::seconds(PROOF_TTL_SECS),
+            )
+            .await
+            .unwrap();
+        let subject = user.id;
+        let consume = |state: AppState| {
+            let proof = proof.clone();
+            async move {
+                consume_step_up(
+                    State(state),
+                    Json(ConsumeRequest {
+                        proof_token: proof,
+                        subject,
+                        session_id: session,
+                        purpose: "payout_approve".to_string(),
+                    }),
+                )
+                .await
+                .map(|response| response.status())
+                .map_err(|e| e.status())
+            }
+        };
+        assert_eq!(consume(plain.clone()).await, Err(StatusCode::FORBIDDEN));
+        assert_eq!(consume(state.clone()).await, Ok(StatusCode::NO_CONTENT));
+        assert_eq!(consume(state).await, Err(StatusCode::FORBIDDEN));
     }
 
     #[tokio::test(flavor = "multi_thread")]

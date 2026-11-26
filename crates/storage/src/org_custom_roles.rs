@@ -324,25 +324,30 @@ async fn lock_org(conn: &mut PgConnection, org_id: Uuid) -> Result<(), RoleError
 }
 
 /// The ids of `names` when every one is in the organization's vocabulary, else the first name
-/// that is not.
+/// that is not. The template rows that make a scope part of the vocabulary are read `FOR SHARE`,
+/// so an operator taking the scope from the template (`access_catalog`) waits for this write and
+/// then sees the custom role that carries it.
 async fn scope_ids(
     conn: &mut PgConnection,
     org_id: Uuid,
     names: &[String],
 ) -> Result<Vec<(Uuid, String)>, RoleError> {
     let sql = format!(
-        "SELECT DISTINCT s.id, s.name FROM organizations o \
+        "SELECT s.id, s.name FROM organizations o \
            JOIN roles r ON r.org_type = {ORG_TEMPLATE_SQL} \
            JOIN organization_role_scopes rs ON rs.org_role_id = r.id \
            JOIN organization_scopes s ON s.id = rs.scope_id \
-          WHERE o.id = $1 AND s.name = ANY($2)"
+          WHERE o.id = $1 AND s.name = ANY($2) \
+          ORDER BY rs.org_role_id, rs.scope_id FOR SHARE OF rs"
     );
-    let found: Vec<(Uuid, String)> = sqlx::query_as(&sql)
+    let mut found: Vec<(Uuid, String)> = sqlx::query_as(&sql)
         .bind(org_id)
         .bind(names)
         .fetch_all(&mut *conn)
         .await
         .map_err(db("check the scope vocabulary"))?;
+    found.sort();
+    found.dedup();
     if let Some(missing) = names.iter().find(|n| !found.iter().any(|(_, f)| f == *n)) {
         return Err(RoleError::InvalidScope(missing.clone()));
     }

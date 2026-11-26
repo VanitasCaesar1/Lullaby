@@ -112,6 +112,7 @@ pub fn test_config() -> Config {
         webauthn: Default::default(),
         social: Default::default(),
         clients: Vec::new(),
+        step_up: Default::default(),
         openfga: None,
         deployment: Default::default(),
     }

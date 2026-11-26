@@ -160,6 +160,9 @@ pub struct Config {
     /// [`crate::bootstrap_client`].
     #[serde(default)]
     pub clients: Vec<crate::bootstrap_client::BootstrapClient>,
+    /// Step-up purposes the operator's apps add (`[step_up]`). See [`crate::step_up`].
+    #[serde(default)]
+    pub step_up: crate::step_up::StepUpConfig,
     /// The optional OpenFGA mirror (`[openfga]`; absent by default, and then nothing is
     /// mirrored). See [`crate::openfga`].
     #[serde(default)]
@@ -779,9 +782,10 @@ impl Config {
         }
     }
 
-    /// Branding, SMS and email settings that refuse boot on any deployment: an enabled provider
-    /// without its credentials, an unknown provider, a product name an authenticator cannot show,
-    /// and the development `log` providers on the production deployment.
+    /// Branding, SMS, email and step-up settings that refuse boot on any deployment: an enabled
+    /// provider without its credentials, an unknown provider, a product name an authenticator
+    /// cannot show, the development `log` providers on the production deployment, and a malformed
+    /// `[step_up] app_purposes`.
     pub fn messaging_problems(&self) -> Vec<String> {
         let production = self.deployment.is_production();
         let mut problems = Vec::new();
@@ -790,6 +794,7 @@ impl Config {
         }
         problems.extend(self.sms.problems(production));
         problems.extend(self.email.problems(production));
+        problems.extend(self.step_up.problems());
         problems
     }
 

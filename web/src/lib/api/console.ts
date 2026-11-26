@@ -68,6 +68,8 @@ export type StepUpPurpose =
   | 'console_authz_repair'
   /** POST, PUT and DELETE /admin/developer-scopes (W9.1). */
   | 'console_developer_scope_change'
+  /** POST, PUT and DELETE /admin/global-roles, /admin/organization-scopes and /admin/organization-roles. */
+  | 'console_access_catalog_change'
   /** POST /admin/consent-notices (W9.1). */
   | 'console_consent_notice_publish'
   /** POST /admin/erasure-jobs/:id/cancel (W9.1). */

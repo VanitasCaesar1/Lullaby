@@ -61,6 +61,57 @@ pub const ANCHORED_STEP_UP_PURPOSES: &[&str] = &[
     "org_webhook_change",
 ];
 
+/// `[step_up]`: what an operator's apps add to the step-up purposes.
+#[derive(Debug, Clone, Default, serde::Deserialize)]
+pub struct StepUpConfig {
+    /// Purposes an app defines for its own sensitive actions (`app_purposes = ["payout_approve"]`):
+    /// a person mints a proof for one at `POST /account/step-up` and the app spends it at
+    /// `POST /internal/step-up/consume`, like the built-in `emergency_access`. Any factor the
+    /// person has may mint one (passkey, authenticator app or a code); a session bound to an
+    /// organization's IdP may not. Lowercase letters, digits and `_`, 3 to 64 characters,
+    /// starting with a letter; never a built-in purpose and never `console_...`.
+    #[serde(default)]
+    pub app_purposes: Vec<String>,
+}
+
+/// The most app purposes `[step_up]` may name.
+pub const MAX_APP_PURPOSES: usize = 32;
+
+impl StepUpConfig {
+    /// A purpose a proof may be minted for and spent on: a built-in one or one of `app_purposes`.
+    pub fn allows(&self, purpose: &str) -> bool {
+        valid_step_up_purpose(purpose) || self.app_purposes.iter().any(|p| p == purpose)
+    }
+
+    /// What refuses boot: a malformed name, a built-in or console purpose, a duplicate, too many.
+    pub fn problems(&self) -> Vec<String> {
+        let mut problems = Vec::new();
+        if self.app_purposes.len() > MAX_APP_PURPOSES {
+            problems.push(format!(
+                "step_up.app_purposes names more than {MAX_APP_PURPOSES} purposes"
+            ));
+        }
+        for (i, p) in self.app_purposes.iter().enumerate() {
+            let mut chars = p.chars();
+            let well_formed = (3..=64).contains(&p.len())
+                && chars.next().is_some_and(|c| c.is_ascii_lowercase())
+                && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+            if !well_formed {
+                problems.push(format!(
+                    "step_up.app_purposes: {p:?} is not 3 to 64 lowercase letters, digits or _"
+                ));
+            } else if valid_step_up_purpose(p) || p.starts_with("console_") {
+                problems.push(format!(
+                    "step_up.app_purposes: {p} is one of Lullaby's own purposes"
+                ));
+            } else if self.app_purposes[..i].contains(p) {
+                problems.push(format!("step_up.app_purposes: {p} is listed twice"));
+            }
+        }
+        problems
+    }
+}
+
 pub fn valid_step_up_purpose(value: &str) -> bool {
     matches!(
         value,
@@ -144,6 +195,7 @@ pub fn valid_step_up_purpose(value: &str) -> bool {
             | "console_org_sp_key_change"
             | "console_authz_repair"
             | "console_developer_scope_change"
+            | "console_access_catalog_change"
             | "console_consent_notice_publish"
             | "console_erasure_cancel"
             | "console_metadata_change"
@@ -154,6 +206,28 @@ pub fn valid_step_up_purpose(value: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn app_purposes_extend_the_allowlist_and_are_checked() {
+        let config = StepUpConfig {
+            app_purposes: vec!["payout_approve".into()],
+        };
+        assert!(config.problems().is_empty());
+        assert!(config.allows("payout_approve"));
+        assert!(config.allows("account_delete"));
+        assert!(!config.allows("payout"));
+        assert!(!StepUpConfig::default().allows("payout_approve"));
+        for bad in ["Payout", "x", "account_delete", "console_thing", "a-b"] {
+            let config = StepUpConfig {
+                app_purposes: vec![bad.into()],
+            };
+            assert_eq!(config.problems().len(), 1, "{bad}");
+        }
+        let twice = StepUpConfig {
+            app_purposes: vec!["payout_approve".into(), "payout_approve".into()],
+        };
+        assert_eq!(twice.problems().len(), 1);
+    }
 
     #[test]
     fn step_up_inputs_are_allowlisted() {

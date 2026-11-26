@@ -1187,6 +1187,65 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             handlers::developer_scopes::retire,
             step_up(&state, ConsolePurpose::DeveloperScopeChange),
         )
+        // The access catalog: global roles, organization scopes and the organization role
+        // template. Every write needs a `console_access_catalog_change` proof.
+        .get(
+            "/admin/global-roles",
+            handlers::access_catalog::list_global_roles,
+        )
+        .post_with(
+            "/admin/global-roles",
+            handlers::access_catalog::create_global_role,
+            step_up(&state, ConsolePurpose::AccessCatalogChange),
+        )
+        .put_with(
+            "/admin/global-roles/:name",
+            handlers::access_catalog::update_global_role,
+            step_up(&state, ConsolePurpose::AccessCatalogChange),
+        )
+        .delete_with(
+            "/admin/global-roles/:name",
+            handlers::access_catalog::delete_global_role,
+            step_up(&state, ConsolePurpose::AccessCatalogChange),
+        )
+        .get(
+            "/admin/organization-scopes",
+            handlers::access_catalog::list_scopes,
+        )
+        .post_with(
+            "/admin/organization-scopes",
+            handlers::access_catalog::create_scope,
+            step_up(&state, ConsolePurpose::AccessCatalogChange),
+        )
+        .put_with(
+            "/admin/organization-scopes/:name",
+            handlers::access_catalog::update_scope,
+            step_up(&state, ConsolePurpose::AccessCatalogChange),
+        )
+        .delete_with(
+            "/admin/organization-scopes/:name",
+            handlers::access_catalog::delete_scope,
+            step_up(&state, ConsolePurpose::AccessCatalogChange),
+        )
+        .get(
+            "/admin/organization-roles",
+            handlers::access_catalog::list_template_roles,
+        )
+        .post_with(
+            "/admin/organization-roles",
+            handlers::access_catalog::create_template_role,
+            step_up(&state, ConsolePurpose::AccessCatalogChange),
+        )
+        .put_with(
+            "/admin/organization-roles/:name",
+            handlers::access_catalog::update_template_role,
+            step_up(&state, ConsolePurpose::AccessCatalogChange),
+        )
+        .delete_with(
+            "/admin/organization-roles/:name",
+            handlers::access_catalog::delete_template_role,
+            step_up(&state, ConsolePurpose::AccessCatalogChange),
+        )
         // Enhanced admin stats
         .get("/admin/stats/enhanced", handlers::get_enhanced_stats)
         // Console analytics: time series over a date range
