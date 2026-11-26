@@ -1693,7 +1693,17 @@ async fn codes_issued_before_104_still_work_after_it() {
         .unwrap();
     }
 
-    FULL.run(&pool).await.expect("104 applies");
+    // Through 112: 113 drops the Health tables and exchange columns this test reads.
+    let through_112: Vec<_> = FULL.iter().filter(|m| m.version < 113).cloned().collect();
+    Migrator {
+        migrations: Cow::Owned(through_112),
+        ignore_missing: FULL.ignore_missing,
+        locking: FULL.locking,
+        no_tx: FULL.no_tx,
+    }
+    .run(&pool)
+    .await
+    .expect("104 applies");
 
     // Each store finds the old row by the raw value a client holds.
     let codes = treato_storage::CodeStore::new(pool.clone());
@@ -1743,6 +1753,92 @@ async fn codes_issued_before_104_still_work_after_it() {
     .await
     .unwrap();
     assert_eq!(responses, 0, "the jsonb response is nulled");
+
+    pool.close().await;
+    drop_database(&url, name).await;
+}
+
+/// Migration 113 drops the Treato Health tables and the code-exchange columns only Health used.
+/// A code issued before it still redeems, step-up proofs stay, and the two retention classes of
+/// the dropped tables go.
+#[tokio::test]
+async fn migration_113_drops_the_health_tables_and_keeps_codes_and_step_up_proofs() {
+    let Some(url) = support::test_url() else {
+        return;
+    };
+    let name = "treato_test_upgrade_health_113";
+    let pool = fresh_database(&url, name).await;
+
+    let before: Vec<_> = FULL.iter().filter(|m| m.version < 113).cloned().collect();
+    Migrator {
+        migrations: Cow::Owned(before),
+        ignore_missing: FULL.ignore_missing,
+        locking: FULL.locking,
+        no_tx: FULL.no_tx,
+    }
+    .run(&pool)
+    .await
+    .expect("migrations before 113 apply");
+
+    let user_id = uuid::Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO authorization_codes (code, client_id, user_id, redirect_uri, expires_at) \
+         VALUES ($1, 'app', $2, 'x://cb', NOW() + INTERVAL '2 minutes')",
+    )
+    .bind(treato_common::sha256_hex("code-before-113"))
+    .bind(user_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let tables = |pool: PgPool| async move {
+        let names: Vec<String> = sqlx::query_scalar(
+            "SELECT table_name::text FROM information_schema.tables \
+             WHERE table_schema = 'public' \
+               AND (table_name LIKE 'health\\_%' OR table_name = 'step_up_proofs') \
+             ORDER BY table_name",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        names
+    };
+    assert_eq!(
+        tables(pool.clone()).await,
+        [
+            "health_idempotency",
+            "health_otp_challenges",
+            "health_refresh_tokens",
+            "health_security_transactions",
+            "health_session_metadata",
+            "step_up_proofs",
+        ]
+    );
+
+    FULL.run(&pool).await.expect("113 applies");
+
+    assert_eq!(tables(pool.clone()).await, ["step_up_proofs"]);
+    let dropped_columns: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM information_schema.columns \
+         WHERE table_name = 'authorization_codes' \
+           AND (column_name LIKE 'exchange\\_%' \
+                OR column_name IN ('security_transaction_id', 'authentication_method', \
+                                   'assurance_level'))",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(dropped_columns, 0);
+    let classes: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM retention_policies \
+         WHERE data_class IN ('otp_challenges', 'idempotency_keys')",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(classes, 0);
+    let codes = treato_storage::CodeStore::new(pool.clone());
+    let issued = codes.consume("code-before-113").await.unwrap();
+    assert_eq!(issued.map(|c| c.user_id), Some(user_id));
 
     pool.close().await;
     drop_database(&url, name).await;

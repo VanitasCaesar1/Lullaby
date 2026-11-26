@@ -983,12 +983,13 @@ fn the_console_purpose_list_has_the_new_purpose() {
     assert!(ConsolePurpose::ALL.contains(&ConsolePurpose::OrgSpKeyChange));
     for purpose in ["console_org_sp_key_change", "sso_sp_key_change"] {
         assert!(
-            treato_common::mobile_auth::valid_step_up_purpose(purpose),
+            treato_common::step_up::valid_step_up_purpose(purpose),
             "{purpose}"
         );
     }
     // The owners' purpose is an anchored one: a passkey or the authenticator app only.
-    assert!(treato_common::mobile_auth::ANCHORED_STEP_UP_PURPOSES.contains(&"sso_sp_key_change"));
-    assert!(!treato_common::mobile_auth::ANCHORED_STEP_UP_PURPOSES
-        .contains(&"console_org_sp_key_change"));
+    assert!(treato_common::step_up::ANCHORED_STEP_UP_PURPOSES.contains(&"sso_sp_key_change"));
+    assert!(
+        !treato_common::step_up::ANCHORED_STEP_UP_PURPOSES.contains(&"console_org_sp_key_change")
+    );
 }

@@ -13,7 +13,7 @@ use treato_storage::scim::ScimDirectory;
 use treato_storage::Storage;
 use uuid::Uuid;
 
-use crate::handlers::health_otp::opaque;
+use crate::handlers::coded_error::opaque;
 use crate::middleware::suspension_tests::{make_user, session_token};
 use crate::test_support::{
     app_for, send, test_database_url, test_state, test_state_with_redis, TestRedis, TestResponse,

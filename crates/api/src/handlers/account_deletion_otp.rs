@@ -12,7 +12,7 @@ use treato_storage::{DeletionOtpChallenge, DeletionOtpDestination, OtpReservatio
 use uuid::Uuid;
 
 use crate::{
-    handlers::health_otp::{error, opaque, required_header, HealthError},
+    handlers::coded_error::{error, opaque, required_header, CodedError},
     AppState,
 };
 
@@ -68,12 +68,12 @@ pub struct DeletionOtpVerifyResponse {
     responses(
         (status = 200, description = "Success", body = DeletionOtpStartResponse),
         (status = 201, description = "Success", body = DeletionOtpStartResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::HealthError),
-        (status = 401, description = "Unauthorized", body = crate::openapi::HealthError),
-        (status = 409, description = "Conflict", body = crate::openapi::HealthError),
-        (status = 428, description = "Precondition required", body = crate::openapi::HealthError),
-        (status = 429, description = "Too many requests", body = crate::openapi::HealthError),
-        (status = 503, description = "Unavailable", body = crate::openapi::HealthError)
+        (status = 400, description = "Bad request", body = crate::openapi::CodedError),
+        (status = 401, description = "Unauthorized", body = crate::openapi::CodedError),
+        (status = 409, description = "Conflict", body = crate::openapi::CodedError),
+        (status = 428, description = "Precondition required", body = crate::openapi::CodedError),
+        (status = 429, description = "Too many requests", body = crate::openapi::CodedError),
+        (status = 503, description = "Unavailable", body = crate::openapi::CodedError)
     ),
     security(("bearer" = []))
 )]
@@ -82,7 +82,7 @@ pub async fn start_deletion_otp(
     Extension(claims): Extension<Claims>,
     headers: HeaderMap,
     Json(request): Json<DeletionOtpStartRequest>,
-) -> Result<(StatusCode, Json<DeletionOtpStartResponse>), HealthError> {
+) -> Result<(StatusCode, Json<DeletionOtpStartResponse>), CodedError> {
     reject_impersonation(&claims)?;
     let idempotency_key = required_header(&headers, "idempotency-key")?;
     let user_id = subject(&claims)?;
@@ -95,7 +95,7 @@ pub async fn start_deletion_otp(
         .users()
         .get(user_id)
         .await
-        .map_err(|_| HealthError::unavailable())?
+        .map_err(|_| CodedError::unavailable())?
         .filter(|user| user.status == treato_common::UserStatus::Active)
         .ok_or_else(|| error(StatusCode::UNAUTHORIZED, "account_disabled"))?;
     let (phone, email) = verified_contacts(&user);
@@ -103,7 +103,7 @@ pub async fn start_deletion_otp(
         None => phone.is_none(),
         Some("sms") => false,
         Some("email") => true,
-        Some(_) => return Err(HealthError::invalid_request()),
+        Some(_) => return Err(CodedError::invalid_request()),
     };
     let (channel, other_channel) = match (wants_email, &phone, &email) {
         (false, Some(_), _) => ("sms", email.as_ref().map(|_| "email")),
@@ -131,7 +131,7 @@ pub async fn start_deletion_otp(
     if sending_email && !state.email_service.is_enabled()
         || !sending_email && !state.sms_service.is_enabled()
     {
-        return Err(HealthError::unavailable());
+        return Err(CodedError::unavailable());
     }
 
     let challenge_id = Uuid::new_v4();
@@ -145,7 +145,7 @@ pub async fn start_deletion_otp(
         (None, Some(phone), _) => DeletionOtpDestination::Sms {
             phone_e164: phone.clone(),
         },
-        _ => return Err(HealthError::unavailable()),
+        _ => return Err(CodedError::unavailable()),
     };
     let destination_value = match &destination {
         DeletionOtpDestination::Sms { phone_e164 } => phone_e164.clone(),
@@ -166,31 +166,31 @@ pub async fn start_deletion_otp(
             expires_at,
         )
         .await
-        .map_err(|_| HealthError::unavailable())?;
+        .map_err(|_| CodedError::unavailable())?;
 
     match reservation {
         OtpReservation::RateLimited => {
-            return Err(HealthError::new(
+            return Err(CodedError::new(
                 StatusCode::TOO_MANY_REQUESTS,
                 "rate_limited",
                 "Too many requests. Try again later.",
             )
             .retry_after(60))
         }
-        OtpReservation::InProgress => return Err(HealthError::new(
+        OtpReservation::InProgress => return Err(CodedError::new(
             StatusCode::CONFLICT,
             "challenge_in_progress",
             "This OTP request is still being sent. Retry with the same idempotency key shortly.",
         )),
         OtpReservation::Conflict => {
-            return Err(HealthError::new(
+            return Err(CodedError::new(
                 StatusCode::CONFLICT,
                 "idempotency_key_conflict",
                 "This idempotency key belongs to a different request. Start with a new key.",
             ))
         }
         OtpReservation::RestartWithNewKey => {
-            return Err(HealthError::new(
+            return Err(CodedError::new(
                 StatusCode::CONFLICT,
                 "new_idempotency_key_required",
                 "This OTP request is no longer active. Start a new request with a new idempotency key.",
@@ -246,16 +246,16 @@ pub async fn start_deletion_otp(
             .account_deletion()
             .finish_otp_delivery(challenge_id, None)
             .await;
-        return Err(HealthError::unavailable());
+        return Err(CodedError::unavailable());
     };
     if !state
         .storage
         .account_deletion()
         .finish_otp_delivery(challenge_id, Some(&provider_request_id))
         .await
-        .map_err(|_| HealthError::unavailable())?
+        .map_err(|_| CodedError::unavailable())?
     {
-        return Err(HealthError::unavailable());
+        return Err(CodedError::unavailable());
     }
 
     let hint = mask_destination(&destination_value);
@@ -281,9 +281,9 @@ pub async fn start_deletion_otp(
     params(("challenge_id" = String, Path)),
     responses(
         (status = 200, description = "Success", body = DeletionOtpVerifyResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::HealthError),
-        (status = 401, description = "Unauthorized", body = crate::openapi::HealthError),
-        (status = 503, description = "Unavailable", body = crate::openapi::HealthError)
+        (status = 400, description = "Bad request", body = crate::openapi::CodedError),
+        (status = 401, description = "Unauthorized", body = crate::openapi::CodedError),
+        (status = 503, description = "Unavailable", body = crate::openapi::CodedError)
     ),
     security(("bearer" = []))
 )]
@@ -292,13 +292,12 @@ pub async fn verify_deletion_otp(
     Extension(claims): Extension<Claims>,
     Path(challenge_id): Path<String>,
     Json(request): Json<DeletionOtpVerifyRequest>,
-) -> Result<Json<DeletionOtpVerifyResponse>, HealthError> {
+) -> Result<Json<DeletionOtpVerifyResponse>, CodedError> {
     reject_impersonation(&claims)?;
     let user_id = subject(&claims)?;
     let session_id = session_id(&claims)?;
     ensure_live_session(&state, user_id, session_id).await?;
-    let challenge_id =
-        Uuid::parse_str(&challenge_id).map_err(|_| HealthError::invalid_request())?;
+    let challenge_id = Uuid::parse_str(&challenge_id).map_err(|_| CodedError::invalid_request())?;
     if !(4..=10).contains(&request.code.len())
         || !request.code.bytes().all(|byte| byte.is_ascii_digit())
     {
@@ -309,14 +308,14 @@ pub async fn verify_deletion_otp(
         .account_deletion()
         .begin_otp_verification(challenge_id, user_id, session_id)
         .await
-        .map_err(|_| HealthError::unavailable())?
-        .ok_or_else(HealthError::invalid_grant)?;
+        .map_err(|_| CodedError::unavailable())?
+        .ok_or_else(CodedError::invalid_grant)?;
     let verified = match challenge.channel.as_str() {
         "email" => {
             let stored = challenge
                 .code_hash
                 .as_deref()
-                .ok_or_else(HealthError::invalid_grant)?;
+                .ok_or_else(CodedError::invalid_grant)?;
             constant_time_eq(
                 stored.as_bytes(),
                 code_digest(challenge.id, &request.code).as_bytes(),
@@ -326,11 +325,11 @@ pub async fn verify_deletion_otp(
             let provider_request_id = challenge
                 .provider_request_id
                 .as_deref()
-                .ok_or_else(HealthError::invalid_grant)?;
+                .ok_or_else(CodedError::invalid_grant)?;
             let phone = challenge
                 .phone_e164
                 .as_deref()
-                .ok_or_else(HealthError::invalid_grant)?;
+                .ok_or_else(CodedError::invalid_grant)?;
             state
                 .sms_service
                 .verify_otp(
@@ -340,7 +339,7 @@ pub async fn verify_deletion_otp(
                     &[OtpAction::Verify],
                 )
                 .await
-                .map_err(|_| HealthError::invalid_grant())?
+                .map_err(|_| CodedError::invalid_grant())?
         }
     };
     if !verified {
@@ -360,9 +359,9 @@ pub async fn verify_deletion_otp(
             Utc::now() + Duration::seconds(PROOF_TTL_SECS as i64),
         )
         .await
-        .map_err(|_| HealthError::unavailable())?;
+        .map_err(|_| CodedError::unavailable())?;
     if !stored {
-        return Err(HealthError::invalid_grant());
+        return Err(CodedError::invalid_grant());
     }
     Ok(Json(DeletionOtpVerifyResponse {
         proof_token: proof,
@@ -398,7 +397,7 @@ pub struct DeletionMethodsResponse {
 pub async fn deletion_methods(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
-) -> Result<Json<DeletionMethodsResponse>, HealthError> {
+) -> Result<Json<DeletionMethodsResponse>, CodedError> {
     reject_impersonation(&claims)?;
     let user_id = subject(&claims)?;
     let session_id = session_id(&claims)?;
@@ -435,10 +434,10 @@ pub struct DeletionPasswordRequest {
     request_body = DeletionPasswordRequest,
     responses(
         (status = 200, description = "Success", body = DeletionOtpVerifyResponse),
-        (status = 401, description = "Unauthorized", body = crate::openapi::HealthError),
-        (status = 428, description = "Precondition required", body = crate::openapi::HealthError),
-        (status = 429, description = "Too many requests", body = crate::openapi::HealthError),
-        (status = 503, description = "Unavailable", body = crate::openapi::HealthError)
+        (status = 401, description = "Unauthorized", body = crate::openapi::CodedError),
+        (status = 428, description = "Precondition required", body = crate::openapi::CodedError),
+        (status = 429, description = "Too many requests", body = crate::openapi::CodedError),
+        (status = 503, description = "Unavailable", body = crate::openapi::CodedError)
     ),
     security(("bearer" = []))
 )]
@@ -446,7 +445,7 @@ pub async fn verify_deletion_password(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Json(request): Json<DeletionPasswordRequest>,
-) -> Result<Json<DeletionOtpVerifyResponse>, HealthError> {
+) -> Result<Json<DeletionOtpVerifyResponse>, CodedError> {
     reject_impersonation(&claims)?;
     let user_id = subject(&claims)?;
     let session_id = session_id(&claims)?;
@@ -475,9 +474,9 @@ pub async fn verify_deletion_password(
             expires_at,
         )
         .await
-        .map_err(|_| HealthError::unavailable())?;
+        .map_err(|_| CodedError::unavailable())?;
     if recorded.is_none() {
-        return Err(HealthError::new(
+        return Err(CodedError::new(
             StatusCode::TOO_MANY_REQUESTS,
             "rate_limited",
             "Too many tries. Wait 15 minutes, or confirm with a code instead.",
@@ -486,7 +485,7 @@ pub async fn verify_deletion_password(
     }
     let matches = PasswordService::verify_async(request.password, user.password_hash.clone())
         .await
-        .map_err(|_| HealthError::unavailable())?;
+        .map_err(|_| CodedError::unavailable())?;
     if !matches {
         return Err(error(StatusCode::UNAUTHORIZED, "invalid_password"));
     }
@@ -502,9 +501,9 @@ pub async fn verify_deletion_password(
             Utc::now() + Duration::seconds(PROOF_TTL_SECS as i64),
         )
         .await
-        .map_err(|_| HealthError::unavailable())?;
+        .map_err(|_| CodedError::unavailable())?;
     if !stored {
-        return Err(HealthError::invalid_grant());
+        return Err(CodedError::invalid_grant());
     }
     Ok(Json(DeletionOtpVerifyResponse {
         proof_token: proof,
@@ -514,13 +513,13 @@ pub async fn verify_deletion_password(
     }))
 }
 
-async fn active_user(state: &AppState, user_id: Uuid) -> Result<treato_common::User, HealthError> {
+async fn active_user(state: &AppState, user_id: Uuid) -> Result<treato_common::User, CodedError> {
     state
         .storage
         .users()
         .get(user_id)
         .await
-        .map_err(|_| HealthError::unavailable())?
+        .map_err(|_| CodedError::unavailable())?
         .filter(|user| user.status == treato_common::UserStatus::Active)
         .ok_or_else(|| error(StatusCode::UNAUTHORIZED, "account_disabled"))
 }
@@ -542,7 +541,7 @@ fn verified_contacts(user: &treato_common::User) -> (Option<String>, Option<Stri
     (phone, email)
 }
 
-fn reject_impersonation(claims: &Claims) -> Result<(), HealthError> {
+fn reject_impersonation(claims: &Claims) -> Result<(), CodedError> {
     if claims.act.is_some() || claims.impersonator_id.is_some() {
         return Err(error(StatusCode::FORBIDDEN, "impersonation_not_allowed"));
     }
@@ -553,13 +552,13 @@ async fn ensure_live_session(
     state: &AppState,
     user_id: Uuid,
     session_id: Uuid,
-) -> Result<(), HealthError> {
+) -> Result<(), CodedError> {
     let session = state
         .storage
         .sessions()
         .get(session_id)
         .await
-        .map_err(|_| HealthError::unavailable())?
+        .map_err(|_| CodedError::unavailable())?
         .filter(|session| {
             session.user_id == user_id && !session.is_revoked && session.expires_at > Utc::now()
         })
@@ -596,11 +595,11 @@ fn start_response(
     }
 }
 
-fn subject(claims: &Claims) -> Result<Uuid, HealthError> {
-    Uuid::parse_str(&claims.sub).map_err(|_| HealthError::invalid_request())
+fn subject(claims: &Claims) -> Result<Uuid, CodedError> {
+    Uuid::parse_str(&claims.sub).map_err(|_| CodedError::invalid_request())
 }
 
-fn session_id(claims: &Claims) -> Result<Uuid, HealthError> {
+fn session_id(claims: &Claims) -> Result<Uuid, CodedError> {
     claims
         .sid
         .as_deref()
@@ -617,13 +616,13 @@ fn session_id(claims: &Claims) -> Result<Uuid, HealthError> {
 /// the `account` scope and nothing else (no Health-only or family proof from that app).
 const LIKEN_AUDIENCE: &str = "liken";
 
-fn client_scope_allowed(claims: &Claims, scope: &str) -> Result<(), HealthError> {
+fn client_scope_allowed(claims: &Claims, scope: &str) -> Result<(), CodedError> {
     let liken = claims
         .aud
         .as_ref()
         .is_some_and(|aud| aud.iter().any(|a| a == LIKEN_AUDIENCE));
     if liken && scope != "account" {
-        return Err(HealthError::invalid_request());
+        return Err(CodedError::invalid_request());
     }
     Ok(())
 }
@@ -631,14 +630,14 @@ fn client_scope_allowed(claims: &Claims, scope: &str) -> Result<(), HealthError>
 fn validate_scope_action(
     scope: &str,
     action: &str,
-) -> Result<(&'static str, &'static str), HealthError> {
+) -> Result<(&'static str, &'static str), CodedError> {
     // "family" deletes one managed family profile; it is never cancelled with
     // a proof (undo needs none), so it exists only for "request".
     if !matches!(scope, "health" | "account" | "family")
         || !matches!(action, "request" | "cancel")
         || (scope == "family" && action != "request")
     {
-        return Err(HealthError::invalid_request());
+        return Err(CodedError::invalid_request());
     }
     Ok((
         match scope {

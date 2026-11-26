@@ -660,12 +660,12 @@ async fn execute_due(storage: &Storage, now: DateTime<Utc>) -> u64 {
     erased
 }
 
-/// The retention steps of migrations 036, 043 and 087, run after each `run_retention_cycle`: null old
-/// merge snapshots (`merge_snapshots`), delete closed invitations (`invitations`), old Health OTP
-/// challenges (`otp_challenges`), expired idempotency keys (`idempotency_keys`), closed recovery
-/// attempts (`recovery_attempts`) stale sign-in addresses (`known_ips`) and the contact addresses of ended setup links
-/// (`setup_links`, scrubbed, the row kept). A class set to 0 is kept forever. A failing step is logged and
-/// the next one still runs. Logs counts only, never the data.
+/// The retention steps of migrations 036, 043 and 087, run after each `run_retention_cycle`: null
+/// old merge snapshots (`merge_snapshots`), delete closed invitations (`invitations`), closed
+/// recovery attempts (`recovery_attempts`), stale sign-in addresses (`known_ips`) and the contact
+/// addresses of ended setup links (`setup_links`, scrubbed, the row kept). A class set to 0 is
+/// kept forever. A failing step is logged and the next one still runs. Logs counts only, never
+/// the data.
 pub async fn run_contact_data_retention(
     storage: &Storage,
     config: &treato_common::config::RetentionConfig,
@@ -697,19 +697,7 @@ pub async fn run_contact_data_retention(
             storage.organizations().purge_closed_invitations(c).await,
         );
     }
-    if let Some(c) = cutoff(schedule.otp_challenges) {
-        report(
-            class::OTP_CHALLENGES,
-            storage.health().purge_otp_challenges(c).await,
-        );
-    }
     let retention = storage.retention();
-    if let Some(c) = cutoff(schedule.idempotency_keys) {
-        report(
-            class::IDEMPOTENCY_KEYS,
-            retention.purge_idempotency_keys(c).await,
-        );
-    }
     if let Some(c) = cutoff(schedule.recovery_attempts) {
         report(
             class::RECOVERY_ATTEMPTS,

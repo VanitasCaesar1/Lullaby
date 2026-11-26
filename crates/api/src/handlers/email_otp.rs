@@ -533,38 +533,6 @@ pub(super) async fn complete_email_login(
     } else {
         resolved_ip.as_str()
     };
-    let dn = headers.get("x-device-name").and_then(|v| v.to_str().ok());
-    let dos = headers.get("x-device-os").and_then(|v| v.to_str().ok());
-
-    if super::login::uses_health_direct_session(client_id) {
-        let (access_token, refresh_token, expires_in, session_id) =
-            super::login::issue_health_direct_tokens(
-                state,
-                &user,
-                ua,
-                ip,
-                dn,
-                dos,
-                Some(vec!["email".to_string()]),
-            )
-            .await?;
-        super::login::fire_login_events_with(
-            state,
-            &user,
-            super::login::LoginEvent::new(ip, ua, proof.login_method(), client_id, Some("health"))
-                .flagged(adaptive),
-        )
-        .await;
-        return Ok(SignInOutcome::Tokens(EmailOtpVerifyResponse {
-            user_id: user.id.to_string(),
-            access_token,
-            refresh_token,
-            token_type: "Bearer".to_string(),
-            expires_in,
-            is_new_user: false,
-            session_id,
-        }));
-    }
 
     // Create tokens with RBAC claims
     let treato_claims = super::claims::build_treato_claims_for_session(
@@ -682,7 +650,7 @@ fn is_valid_email(email: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{map_send_error, map_verify_error, EmailOtpVerifyRequest};
+    use super::{map_send_error, map_verify_error};
     use crate::test_support::{app_for, request_json, test_state_with_cache};
     use crate::AppState;
     use axum::http::{Method, StatusCode};
@@ -793,30 +761,5 @@ mod tests {
     fn other_send_errors_stay_500() {
         let (status, _) = map_send_error("Failed to send verification code");
         assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
-    }
-
-    #[test]
-    fn email_otp_selects_health_sessions_without_changing_mobile() {
-        let health: EmailOtpVerifyRequest = serde_json::from_value(serde_json::json!({
-            "email": "patient@example.com",
-            "code": "000000",
-            "client_id": "treato-health",
-            "app_source": "health"
-        }))
-        .unwrap();
-        let mobile: EmailOtpVerifyRequest = serde_json::from_value(serde_json::json!({
-            "email": "patient@example.com",
-            "code": "000000",
-            "client_id": "test-native",
-            "app_source": "test-native"
-        }))
-        .unwrap();
-
-        assert!(super::super::login::uses_health_direct_session(
-            health.client_id.as_deref()
-        ));
-        assert!(!super::super::login::uses_health_direct_session(
-            mobile.client_id.as_deref()
-        ));
     }
 }

@@ -448,7 +448,7 @@ async fn start_session(
     store.record_success(link.id).await?;
     // Best effort: the code is already consumed; the binding only goes with it.
     let _ = state.cache.delete(&limits::open_key(link.id)).await;
-    let secret = super::health_otp::opaque("");
+    let secret = super::coded_error::opaque("");
     let session = store
         .create_session(link.id, &JwtService::hash_refresh_token(&secret))
         .await?;

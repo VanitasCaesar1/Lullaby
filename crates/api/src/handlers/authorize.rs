@@ -43,8 +43,6 @@ pub struct AuthorizeRequest {
     pub prompt: Option<String>,
     /// PAR request_uri (RFC 9126)
     pub request_uri: Option<String>,
-    pub acr_values: Option<String>,
-    pub purpose: Option<String>,
 }
 
 /// OIDC `prompt` is a space-separated list. `login` means the person must sign in again, even
@@ -116,32 +114,6 @@ pub async fn authorize(
             "unsupported_response_type",
             format!("Unsupported response_type: {}", params.response_type),
         ));
-    }
-
-    if params.client_id == treato_common::mobile_auth::HEALTH_CLIENT_ID {
-        if params.code_challenge_method.as_deref() != Some("S256") {
-            return Err(ApiError::bad_request(
-                "s256_pkce_is_required",
-                "S256 PKCE is required",
-            ));
-        }
-        if params
-            .acr_values
-            .as_deref()
-            .is_some_and(|acr| !matches!(acr, "urn:treato:baseline" | "urn:treato:strong"))
-        {
-            return Err(ApiError::bad_request(
-                "invalid_acr_values",
-                "Invalid acr_values",
-            ));
-        }
-        if params
-            .purpose
-            .as_deref()
-            .is_some_and(|purpose| !matches!(purpose, "sign_in" | "step_up" | "recovery"))
-        {
-            return Err(ApiError::bad_request("invalid_purpose", "Invalid purpose"));
-        }
     }
 
     let client = state
@@ -372,18 +344,6 @@ async fn authorize_with_token(
         .await
         .map_err(login_server_error)?;
 
-    // Treato Health does not take SSO (design §A.8): a session bound to an organization's IdP
-    // gets no Health code, whatever else the request says. `exchange_health_code` refuses a
-    // bound code again.
-    if form.client_id == treato_common::mobile_auth::HEALTH_CLIENT_ID && sso_org_id.is_some() {
-        let err = ApiError::coded(
-            StatusCode::FORBIDDEN,
-            "sso_not_for_health",
-            "Treato Health does not support single sign-on",
-        );
-        return Err((err.status(), err.into_response()));
-    }
-
     // Validate client
     let client = state
         .storage
@@ -407,63 +367,6 @@ async fn authorize_with_token(
         return Err((StatusCode::BAD_REQUEST, axum::Json(body).into_response()));
     }
 
-    let step_up = if form.client_id == treato_common::mobile_auth::HEALTH_CLIENT_ID {
-        match (&form.state, &form.code_challenge) {
-            (Some(oauth_state), Some(challenge)) => state
-                .storage
-                .health()
-                .find_step_up_transaction(user_id, &form.redirect_uri, oauth_state, challenge)
-                .await
-                .map_err(|_| {
-                    let body = serde_json::json!({ "error": "temporarily_unavailable" });
-                    (
-                        StatusCode::SERVICE_UNAVAILABLE,
-                        axum::Json(body).into_response(),
-                    )
-                })?,
-            _ => None,
-        }
-    } else {
-        None
-    };
-    if let Some(transaction) = step_up.as_ref() {
-        let session_id = claims
-            .sid
-            .as_deref()
-            .and_then(|sid| Uuid::parse_str(sid).ok());
-        let metadata = if session_id == Some(transaction.session_id) {
-            state
-                .storage
-                .health()
-                .health_session_metadata(transaction.session_id)
-                .await
-                .map_err(|_| {
-                    let body = serde_json::json!({ "error": "temporarily_unavailable" });
-                    (
-                        StatusCode::SERVICE_UNAVAILABLE,
-                        axum::Json(body).into_response(),
-                    )
-                })?
-        } else {
-            None
-        };
-        let verified_fresh_strong_auth = claims.acr.as_deref() == Some("urn:treato:strong")
-            && claims
-                .auth_time
-                .is_some_and(|auth_time| auth_time >= transaction.created_at.timestamp())
-            && metadata.as_ref().is_some_and(|metadata| {
-                metadata.assurance_level == "strong"
-                    && metadata.authenticated_at >= transaction.created_at
-                    && metadata
-                        .strong_until
-                        .is_some_and(|until| until > Utc::now())
-            });
-        if !verified_fresh_strong_auth {
-            let body = serde_json::json!({ "error": "insufficient_assurance" });
-            return Err((StatusCode::FORBIDDEN, axum::Json(body).into_response()));
-        }
-    }
-
     // First-party apps skip consent
     if client.first_party {
         let code = generate_code();
@@ -478,46 +381,20 @@ async fn authorize_with_token(
             code_challenge_method: form.code_challenge_method.clone(),
             nonce: form.nonce.clone(),
             created_at: now,
-            expires_at: now
-                + if form.client_id == treato_common::mobile_auth::HEALTH_CLIENT_ID {
-                    Duration::seconds(120)
-                } else {
-                    Duration::minutes(5)
-                },
+            expires_at: now + Duration::minutes(5),
             used: false,
-            authentication_method: None,
-            assurance_level: None,
-            security_transaction_id: step_up.as_ref().map(|transaction| transaction.id.clone()),
             amr: Vec::new(),
             acr: None,
             auth_time: None,
             sso_org_id: None,
         }
-        .with_session_assurance(&assurance, sso_org_id, now);
+        .with_session_assurance(&assurance, sso_org_id);
         state
             .storage
             .codes()
             .create(&auth_code)
             .await
             .map_err(login_server_error)?;
-        if let Some(transaction) = step_up {
-            state
-                .storage
-                .health()
-                .set_security_completion_code(
-                    &transaction.id,
-                    &treato_auth_core::JwtService::hash_refresh_token(&code),
-                )
-                .await
-                .map_err(|_| {
-                    let body = serde_json::json!({ "error": "temporarily_unavailable" });
-                    (
-                        StatusCode::SERVICE_UNAVAILABLE,
-                        axum::Json(body).into_response(),
-                    )
-                })?;
-        }
-
         tracing::info!(user_id = %user_id, client_id = %form.client_id, "Authorization code issued via Universal Login");
 
         // Return redirect URL as JSON (SPA uses fetch with redirect: 'manual')
@@ -526,12 +403,6 @@ async fn authorize_with_token(
         redirect_url.push_str(&format!("code={}", code));
         if let Some(ref s) = form.state {
             redirect_url.push_str(&format!("&state={}", s));
-        }
-        if form.client_id == treato_common::mobile_auth::HEALTH_CLIENT_ID {
-            redirect_url.push_str(&format!(
-                "&iss={}",
-                urlencoding::encode(state.config.jwt.issuer.trim_end_matches('/')),
-            ));
         }
 
         let body = serde_json::json!({ "redirect_uri": redirect_url });
@@ -556,15 +427,12 @@ async fn authorize_with_token(
                 created_at: now,
                 expires_at: now + Duration::minutes(5),
                 used: false,
-                authentication_method: None,
-                assurance_level: None,
-                security_transaction_id: None,
                 amr: Vec::new(),
                 acr: None,
                 auth_time: None,
                 sso_org_id: None,
             }
-            .with_session_assurance(&assurance, sso_org_id, now);
+            .with_session_assurance(&assurance, sso_org_id);
             state
                 .storage
                 .codes()
@@ -920,15 +788,12 @@ pub async fn authorize_consent(
         created_at: now,
         expires_at: now + Duration::minutes(5),
         used: false,
-        authentication_method: None,
-        assurance_level: None,
-        security_transaction_id: None,
         amr: Vec::new(),
         acr: None,
         auth_time: None,
         sso_org_id: None,
     }
-    .with_session_assurance(&assurance, sso_org_id, now);
+    .with_session_assurance(&assurance, sso_org_id);
 
     state
         .storage
@@ -1002,15 +867,12 @@ async fn generate_auth_code(
         created_at: now,
         expires_at: now + Duration::minutes(5),
         used: false,
-        authentication_method: None,
-        assurance_level: None,
-        security_transaction_id: None,
         amr: Vec::new(),
         acr: None,
         auth_time: None,
         sso_org_id: None,
     }
-    .with_session_assurance(&assurance, sso_org_id, now);
+    .with_session_assurance(&assurance, sso_org_id);
 
     state.storage.codes().create(&auth_code).await?;
 

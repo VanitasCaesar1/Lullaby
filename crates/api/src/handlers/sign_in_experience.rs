@@ -130,7 +130,7 @@ const MAX_CAPTCHA_TOKEN_LEN: usize = 2048;
 const MAX_CLIENT_ID_LEN: usize = 128;
 
 /// Whether `client` is a registered first-party public native client: no secret, first party,
-/// and at least one custom-scheme redirect URI (`com.treatoapp.health://...`, not `https://`).
+/// and at least one custom-scheme redirect URI (`com.example.app://...`, not `https://`).
 /// A first-party single-page app with only `https` redirects is not native.
 pub(crate) fn is_native_public_client(client: &treato_common::OAuthClient) -> bool {
     client.client_type == treato_common::ClientType::Public
@@ -152,7 +152,7 @@ pub(crate) fn is_native_public_client(client: &treato_common::OAuthClient) -> bo
 /// body's `client_id` names a registered public native client ([`is_native_public_client`]).
 ///
 /// This is a product choice, not a security boundary. A `client_id` is public, so a bot that
-/// sends `client_id: "treato-health"` skips the captcha. That is accepted because the native
+/// sends a native client's `client_id` skips the captcha. That is accepted because the native
 /// apps have no web widget, the per-identifier and per-IP rate limits still apply, and the
 /// `X-Treato-App` / device headers are just as forgeable, so they are deliberately not used.
 /// Turn `exempt_native_clients` off to remove the exemption entirely.
@@ -964,13 +964,6 @@ pub(crate) mod tests {
 
         let phone = json!({"identifier": "+919876543210"});
         let email = json!({"email": "gate-test@example.invalid"});
-        let health_body = |channel: &str, destination: &str| {
-            json!({
-                "client_id": "treato-health", "channel": channel, "destination": destination,
-                "purpose": "sign_in", "redirect_uri": "treato-health://auth",
-                "code_challenge": "x", "code_challenge_method": "S256", "state": "x"
-            })
-        };
 
         // Seed row: every gate lets the request through to its own checks. The test config has
         // no SMS or email provider, so "through" shows up as 503 "not configured", never 403.
@@ -1071,25 +1064,6 @@ pub(crate) mod tests {
         )
         .await;
         assert_eq!(res.status, StatusCode::UNAUTHORIZED);
-
-        // Health routes keep their own error shape.
-        let res = request_json(
-            &app,
-            Method::POST,
-            "/v1/mobile-auth/otp/challenges",
-            &health_body("sms", "+919876543210"),
-        )
-        .await;
-        assert_eq!(res.status, StatusCode::FORBIDDEN);
-        assert_eq!(res.json()["error"]["code"], "method_disabled");
-        let res = request_json(
-            &app,
-            Method::POST,
-            "/v1/mobile-auth/otp/challenges",
-            &health_body("email", "gate-test@example.invalid"),
-        )
-        .await;
-        assert_ne!(res.json()["error"]["code"], "method_disabled");
 
         // Phone password off now.
         put_row(&app, &token, &state, |e| {
@@ -1443,7 +1417,7 @@ mod captcha_tests {
     };
     use serde_json::{json, Value};
     use treato_auth_core::TurnstileVerifier;
-    use treato_common::{mobile_auth::HEALTH_CLIENT_ID, OAuthClient, SignInExperience, UserRole};
+    use treato_common::{OAuthClient, SignInExperience, UserRole};
     use uuid::Uuid;
 
     use super::tests::{authed, user_with_token, ROW_LOCK};
@@ -1515,7 +1489,7 @@ mod captcha_tests {
     fn only_first_party_public_clients_with_a_custom_scheme_are_native() {
         assert!(is_native_public_client(&client(
             "a",
-            "com.treatoapp.health://oauth2redirect"
+            "com.example.app://oauth2redirect"
         )));
         // A first-party SPA with https redirects is not native.
         assert!(!is_native_public_client(&client(
@@ -1559,7 +1533,7 @@ mod captcha_tests {
     /// Status each plain-shape start endpoint answers once it is past the captcha gate in the
     /// test config (no SMS or email provider, unknown account): 503 not configured, 401 for the
     /// password logins, and 400 for `/register` (its password is too short, so it fails validation
-    /// before any write). The Health challenge has its own shape and is tested below.
+    /// before any write).
     const ENDPOINTS: [(&str, u16); 7] = [
         ("/otp/send", 503),
         ("/email/otp/send", 503),
@@ -1577,16 +1551,6 @@ mod captcha_tests {
             "/phone/otp/request" => json!({"phone": "+919876543210"}),
             "/login/phone" => json!({"phone": "+919876543210", "password": "Whatever1"}),
             "/register" => json!({"email": "captcha-test@example.invalid", "password": "short"}),
-            "/v1/mobile-auth/otp/challenges" => json!({
-                "client_id": HEALTH_CLIENT_ID,
-                "channel": "sms",
-                "destination": "+15551230192",
-                "purpose": "sign_in",
-                "redirect_uri": "com.treatoapp.health://oauth2redirect",
-                "code_challenge": "x",
-                "code_challenge_method": "S256",
-                "state": "x",
-            }),
             _ => json!({"email": "captcha-test@example.invalid"}),
         };
         if let (Some(base), Some(extra)) = (body.as_object_mut(), extra.as_object()) {
@@ -1774,7 +1738,7 @@ mod captcha_tests {
                         .method(Method::POST)
                         .uri(uri)
                         .header("content-type", "application/json")
-                        .header("x-treato-app", "treato-health")
+                        .header("x-treato-app", "test-native")
                         .header("x-device-name", "iPhone")
                         .header("x-device-os", "iOS 19")
                         .body(Body::from(body_for(uri, json!({})).to_string()))
@@ -1877,233 +1841,6 @@ mod captcha_tests {
         state.storage.clients().delete(&native_id).await.unwrap();
         state.storage.clients().delete(&spa_id).await.unwrap();
         state.storage.users().delete(admin.id).await.unwrap();
-        outcome.unwrap();
-    }
-
-    /// The Health challenge answers in its own error shape. Its exemption is the fixed
-    /// `treato-health` client id rather than the body's `client_id`. DB-backed, like the test above.
-    #[tokio::test(flavor = "multi_thread")]
-    async fn health_challenge_enforces_turnstile_and_exempts_treato_health() {
-        // DB-backed.
-        if test_database_url().is_none() {
-            return;
-        }
-        let _row = ROW_LOCK.lock().await;
-        let (base, forms) = start_stub().await;
-        let mut state = test_state_with(|c| c.security.test_account_register = true).await;
-        state.captcha_verifier = Some(Arc::new(TurnstileVerifier::with_base_url(
-            "test-secret",
-            &base,
-        )));
-        let original = state.storage.sign_in_experience().get().await.unwrap();
-        // treato-health is seeded at boot, not by the harness: keep whatever row is there and put
-        // it back. The test needs it to be a native public client.
-        let prior = state.storage.clients().get(HEALTH_CLIENT_ID).await.unwrap();
-        state
-            .storage
-            .clients()
-            .upsert(&client(
-                HEALTH_CLIENT_ID,
-                "com.treatoapp.health://oauth2redirect",
-            ))
-            .await
-            .unwrap();
-
-        // Runs in its own task so a failed assertion still reaches the cleanup below.
-        let scenario = tokio::spawn({
-            let (state, forms) = (state.clone(), Arc::clone(&forms));
-            let original = original.clone();
-            async move {
-                let app = app_for(state.clone()).await;
-                let uri = "/v1/mobile-auth/otp/challenges";
-                let hits = |forms: &Forms| forms.lock().unwrap().len();
-                let refused = |code: &str| {
-                    let message = if code == "captcha_required" {
-                        "Complete the verification check and try again."
-                    } else {
-                        "The verification check failed. Try again."
-                    };
-                    json!({"error": {"code": code, "message": message}})
-                };
-                // Past the gate, the request stops at the missing idempotency and installation
-                // headers: a 400 in the Health shape means the captcha let it through.
-                let past_gate = json!({"error": {"code": "invalid_request", "message": "The request is invalid."}});
-                let mut turnstile = original.clone();
-                turnstile.captcha.provider = "turnstile".to_string();
-                turnstile.captcha.site_key = Some("0x4AAAAAAAsite".to_string());
-                let mut strict = turnstile.clone();
-                strict.captcha.exempt_native_clients = false;
-
-                // Provider none: unchanged, and Turnstile is never called.
-                state
-                    .storage
-                    .sign_in_experience()
-                    .update(&original, None)
-                    .await
-                    .unwrap();
-                let res = send_post(&app, Method::POST, uri, &body_for(uri, json!({}))).await;
-                assert_eq!(
-                    (res.status.as_u16(), res.json()),
-                    (400, past_gate.clone()),
-                    "none: {}",
-                    res.text()
-                );
-                assert_eq!(hits(&forms), 0);
-
-                // Turnstile on, exemption on (default): the native treato-health client needs no token.
-                state
-                    .storage
-                    .sign_in_experience()
-                    .update(&turnstile, None)
-                    .await
-                    .unwrap();
-                let res = send_post(&app, Method::POST, uri, &body_for(uri, json!({}))).await;
-                assert_eq!(
-                    (res.status.as_u16(), res.json()),
-                    (400, past_gate.clone()),
-                    "native exemption: {}",
-                    res.text()
-                );
-                assert_eq!(hits(&forms), 0);
-
-                // The same client, registered as a web (https) client, is not exempt.
-                state
-                    .storage
-                    .clients()
-                    .upsert(&client(
-                        HEALTH_CLIENT_ID,
-                        "https://health.example.invalid/cb",
-                    ))
-                    .await
-                    .unwrap();
-                let res = send_post(&app, Method::POST, uri, &body_for(uri, json!({}))).await;
-                assert_eq!(
-                    (res.status.as_u16(), res.json()),
-                    (403, refused("captcha_required")),
-                    "not native: {}",
-                    res.text()
-                );
-                state
-                    .storage
-                    .clients()
-                    .upsert(&client(
-                        HEALTH_CLIENT_ID,
-                        "com.treatoapp.health://oauth2redirect",
-                    ))
-                    .await
-                    .unwrap();
-
-                // Exemption off: missing and blank tokens are captcha_required in the Health shape.
-                state
-                    .storage
-                    .sign_in_experience()
-                    .update(&strict, None)
-                    .await
-                    .unwrap();
-                for extra in [
-                    json!({}),
-                    json!({"captcha_token": ""}),
-                    json!({"captcha_token": "  "}),
-                ] {
-                    let res = send_post(&app, Method::POST, uri, &body_for(uri, extra)).await;
-                    assert_eq!(
-                        (res.status.as_u16(), res.json()),
-                        (403, refused("captcha_required")),
-                        "{}",
-                        res.text()
-                    );
-                }
-                assert_eq!(hits(&forms), 0, "no token never reaches Cloudflare");
-
-                // A rejected token is captcha_failed; a good one gets past the gate.
-                let res = send_post(
-                    &app,
-                    Method::POST,
-                    uri,
-                    &body_for(uri, json!({"captcha_token": "bad"})),
-                )
-                .await;
-                assert_eq!(
-                    (res.status.as_u16(), res.json()),
-                    (403, refused("captcha_failed")),
-                    "bad token"
-                );
-                assert_eq!(hits(&forms), 1);
-                let res = send_post(
-                    &app,
-                    Method::POST,
-                    uri,
-                    &body_for(uri, json!({"captcha_token": "good-token"})),
-                )
-                .await;
-                assert_eq!(
-                    (res.status.as_u16(), res.json()),
-                    (400, past_gate.clone()),
-                    "good token: {}",
-                    res.text()
-                );
-                assert_eq!(hits(&forms), 2);
-
-                // An oversized token is refused without a call to Cloudflare.
-                let huge = "x".repeat(2049);
-                let res = send_post(
-                    &app,
-                    Method::POST,
-                    uri,
-                    &body_for(uri, json!({"captcha_token": huge})),
-                )
-                .await;
-                assert_eq!(
-                    (res.status.as_u16(), res.json()),
-                    (403, refused("captcha_failed")),
-                    "oversized"
-                );
-                assert_eq!(hits(&forms), 2, "oversized token is not forwarded");
-
-                // Fail closed: Cloudflare unreachable, and no secret configured.
-                let mut down = state.clone();
-                down.captcha_verifier = Some(Arc::new(TurnstileVerifier::with_base_url(
-                    "s",
-                    "http://127.0.0.1:1",
-                )));
-                let down_app = app_for(down).await;
-                let mut unset = state.clone();
-                unset.captcha_verifier = None;
-                let unset_app = app_for(unset).await;
-                for broken in [&down_app, &unset_app] {
-                    let res = send_post(
-                        broken,
-                        Method::POST,
-                        uri,
-                        &body_for(uri, json!({"captcha_token": "good-token"})),
-                    )
-                    .await;
-                    assert_eq!(
-                        (res.status.as_u16(), res.json()),
-                        (403, refused("captcha_failed")),
-                        "fail closed"
-                    );
-                }
-            }
-        });
-        let outcome = scenario.await;
-
-        // Put everything back, pass or fail.
-        state
-            .storage
-            .sign_in_experience()
-            .update(&original, None)
-            .await
-            .unwrap();
-        match prior {
-            Some(prior) => state.storage.clients().upsert(&prior).await.unwrap(),
-            None => state
-                .storage
-                .clients()
-                .delete(HEALTH_CLIENT_ID)
-                .await
-                .unwrap(),
-        }
         outcome.unwrap();
     }
 }

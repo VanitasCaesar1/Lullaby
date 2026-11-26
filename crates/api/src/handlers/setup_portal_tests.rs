@@ -104,7 +104,7 @@ pub(super) async fn issue_link(
     contact: &str,
     intents: &[&str],
 ) -> (SetupLink, String) {
-    let token = super::health_otp::opaque("tsl_");
+    let token = super::coded_error::opaque("tsl_");
     let hash = JwtService::hash_refresh_token(&token);
     let mut tx = state.storage.begin().await.unwrap();
     let link = state
@@ -395,7 +395,7 @@ async fn a_revoked_expired_or_unknown_token_is_410() {
         return;
     };
     let fx = seed(state, mail, Some(redis), &["domain"]).await;
-    let unknown = fx.open_with(&super::health_otp::opaque("tsl_")).await;
+    let unknown = fx.open_with(&super::coded_error::opaque("tsl_")).await;
     assert_eq!(unknown.status, StatusCode::GONE, "{}", unknown.text());
     assert_eq!(error_code(&unknown), "setup_link_unavailable");
 

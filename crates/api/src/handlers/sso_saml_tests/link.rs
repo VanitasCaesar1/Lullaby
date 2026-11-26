@@ -31,7 +31,7 @@ struct Portal {
 /// A link with `intents` for the fixture's organization and a live portal session.
 async fn portal(env: &Env, fx: &Fixture, intents: &[&str]) -> Portal {
     let (link, _token) = issue_link(&env.state, &fx.org, fx.owner.id, CONTACT, intents).await;
-    let cookie = crate::handlers::health_otp::opaque("");
+    let cookie = crate::handlers::coded_error::opaque("");
     env.state
         .storage
         .setup_links()

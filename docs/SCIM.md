@@ -139,7 +139,7 @@ with `role: owner` for somebody who is not already an owner is `409 directory_au
 In an authoritative directory the request that turns a person inactive (`PATCH`, `PUT` or `DELETE`) runs one transaction: the
 seat is suspended (`suspended_source = directory`; the `authz_outbox` queues the seat key), their sessions through or bound
 to the organization end, the account is suspended only when this organization manages it, they hold no active seat elsewhere,
-no phone credential and no live Health session or consent (then every session, token and Health refresh token ends), and
+no phone credential and no active Health-app consent (then every session and token ends), and
 the audit row is the last statement. Reactivation lifts only what the directory made, and the seat only when the seat rule gives the person one: under
 `mapped_groups` a person in no mapped group stays suspended and the worker decides (no `directory_seat_lifted` is sent). An administrator's suspension is never
 relabelled or lifted. An exempt person (an owner) is left alone and the owners are alerted. `observing` records only.

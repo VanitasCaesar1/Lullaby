@@ -320,8 +320,8 @@ pub(super) async fn passkey_sign_in(
 }
 
 /// A passkey enrolled in an SSO-bound session is the IdP's doing, not the person's: it cannot
-/// sign in, for any client, Treato Health included. One enrolled in an ordinary session signs in
-/// and its session records the passkey as the factor.
+/// sign in, for any client. One enrolled in an ordinary session signs in and its session records
+/// the passkey as the factor.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_passkey_enrolled_in_a_bound_session_cannot_sign_in() {
     if test_database_url().is_none() {
@@ -329,8 +329,6 @@ async fn a_passkey_enrolled_in_a_bound_session_cannot_sign_in() {
     }
     let state = test_state().await;
     state.jwt_service.add_expected_audience("test-native");
-    state.jwt_service.add_expected_audience("treato-health");
-    super::health_sso_tests::with_health_client(&state).await;
     let app = app_for(state.clone()).await;
 
     // Enrolled in a bound session (a legacy passkey, or one the IdP admin got in).
@@ -346,7 +344,7 @@ async fn a_passkey_enrolled_in_a_bound_session_cannot_sign_in() {
         .await
         .unwrap();
     assert_eq!(rows[0].enrolled_sso_org_id, Some(org));
-    for client in ["test-native", "treato-health"] {
+    for client in ["test-native", "test-web"] {
         let res = passkey_sign_in(&app, &bound_user, &mut bound_key, client).await;
         assert!(
             res.status.is_client_error(),
@@ -379,15 +377,6 @@ async fn a_passkey_enrolled_in_a_bound_session_cannot_sign_in() {
     );
     assert_eq!(session.sso_org_id, None);
 
-    // Treato Health's direct passkey sign-in records it too.
-    let res = passkey_sign_in(&app, &user, &mut key, "treato-health").await;
-    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
-    let sid = Uuid::parse_str(res.json()["session_id"].as_str().unwrap()).unwrap();
-    let session = state.storage.sessions().get(sid).await.unwrap().unwrap();
-    assert_eq!(
-        session.auth_factor_ref,
-        Some(format!("passkey:{credential_id}"))
-    );
     for id in [bound_user.id, user.id] {
         let _ = state.storage.users().delete(id).await;
     }
@@ -609,226 +598,5 @@ async fn phone_sign_up_is_sms_signup_and_a_legacy_phone_has_no_proof() {
     }
     for id in [user.id, user2.id] {
         let _ = state.storage.users().delete(id).await;
-    }
-}
-
-/// A passkey enrolled through Treato Health's hosted page keeps the methods of the Health session
-/// that started it: a session signed in by an email code (recorded `email` before A11) is the
-/// mailbox's doing, so the passkey is not anchored after an enterprise start.
-#[tokio::test(flavor = "multi_thread")]
-async fn a_health_hosted_enrolment_records_the_health_session() {
-    use super::health_sso_tests::{request_health_exchange, with_health_client, HEALTH_REDIRECT};
-    use treato_common::mobile_auth::{HealthSecurityTransaction, HEALTH_CLIENT_ID};
-    use treato_common::AuthorizationCode;
-
-    if test_database_url().is_none() {
-        return;
-    }
-    let state = test_state().await;
-    with_health_client(&state).await;
-    let app = app_for(state.clone()).await;
-    let user = passkey_user(&state).await;
-
-    // A Health session, made the way the app makes it: a code exchanged at `/token`.
-    let (verifier, challenge) = crate::handlers::sso_binding_tests::pkce();
-    let now = Utc::now();
-    let code = super::health_otp::opaque("ac_");
-    state
-        .storage
-        .codes()
-        .create(&AuthorizationCode {
-            code: code.clone(),
-            client_id: HEALTH_CLIENT_ID.into(),
-            user_id: user.id,
-            redirect_uri: HEALTH_REDIRECT.into(),
-            scopes: vec!["health.session".into(), "offline_access".into()],
-            code_challenge: Some(challenge),
-            code_challenge_method: Some("S256".into()),
-            nonce: None,
-            created_at: now,
-            expires_at: now + Duration::seconds(120),
-            used: false,
-            authentication_method: Some("email".into()),
-            assurance_level: Some("baseline".into()),
-            security_transaction_id: None,
-            amr: vec!["email_otp".into()],
-            acr: None,
-            auth_time: Some(now),
-            sso_org_id: None,
-        })
-        .await
-        .unwrap();
-    let res = request_health_exchange(&app, &code, &verifier).await;
-    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
-    let session_id = Uuid::parse_str(res.json()["session_id"].as_str().unwrap()).unwrap();
-
-    // The enrolment the app started (`start_enrollment`), reserved by hand, then finished.
-    let (options, registration_state) = state
-        .webauthn
-        .start_registration(&user.id.to_string(), &user.email, "Test", &[])
-        .unwrap();
-    let transaction = HealthSecurityTransaction {
-        id: super::health_otp::opaque("pke_"),
-        kind: "passkey_enrollment".into(),
-        user_id: user.id,
-        session_id,
-        purpose: None,
-        redirect_uri: HEALTH_REDIRECT.into(),
-        code_challenge: "a".repeat(43),
-        state: "b".repeat(22),
-        start_idempotency_key: super::health_otp::opaque("idem_"),
-        webauthn_state: Some(json!({
-            "challenge": options,
-            "registration_state": registration_state,
-        })),
-        completion_code_hash: None,
-        completion_idempotency_key: None,
-        completion_response: None,
-        completed_at: None,
-        expires_at: now + Duration::minutes(5),
-        created_at: now,
-    };
-    state
-        .storage
-        .health()
-        .reserve_security_transaction(&transaction)
-        .await
-        .unwrap();
-    let origin = webauthn_rs::prelude::Url::parse("http://localhost:3005").unwrap();
-    let mut authenticator = WebauthnAuthenticator::new(SoftPasskey::new(true));
-    let created = authenticator
-        .do_registration(
-            origin,
-            serde_json::from_value(
-                transaction.webauthn_state.as_ref().unwrap()["challenge"].clone(),
-            )
-            .unwrap(),
-        )
-        .unwrap();
-    let res = request_json(
-        &app,
-        Method::POST,
-        "/passkeys/enroll/finish",
-        &json!({
-            "transaction_id": transaction.id,
-            "credential": serde_json::to_value(&created).unwrap(),
-        }),
-    )
-    .await;
-    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
-
-    let rows = state
-        .storage
-        .passkeys()
-        .provenance_for_user(user.id)
-        .await
-        .unwrap();
-    assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0].record.amr, Some(vec!["email".to_string()]));
-    assert_eq!(rows[0].record.sso_org_id, None);
-    assert!(!rows[0].record.via_enrol_token);
-    let _ = state.storage.users().delete(user.id).await;
-}
-
-/// Treato Health's code sign-in records its channel's own method on the code: `sms` for a phone
-/// code, `email_otp` for an email code (it recorded `email` before A11). A new account made by a
-/// phone code has an `sms_signup` phone; one made by an email code has no phone.
-#[tokio::test(flavor = "multi_thread")]
-async fn health_code_sign_in_records_its_channels_method() {
-    use super::health_sso_tests::{with_health_client, HEALTH_REDIRECT};
-    use treato_common::mobile_auth::HEALTH_CLIENT_ID;
-    use treato_common::{HealthOtpChallenge, OtpChannel};
-
-    if test_database_url().is_none() {
-        return;
-    }
-    let _row = crate::handlers::sign_in_experience::tests::ROW_LOCK
-        .lock()
-        .await;
-    let state = test_state().await;
-    with_health_client(&state).await;
-    let app = app_for(state.clone()).await;
-
-    for (channel, destination, amr) in [
-        (
-            OtpChannel::Email,
-            format!("health-{}@example.invalid", Uuid::new_v4()),
-            "email_otp",
-        ),
-        (OtpChannel::Sms, phone_number(), "sms"),
-    ] {
-        let now = Utc::now();
-        let challenge = HealthOtpChallenge {
-            id: super::health_otp::opaque("och_"),
-            client_id: HEALTH_CLIENT_ID.into(),
-            channel,
-            destination: destination.clone(),
-            destination_hint: "hint".into(),
-            provider_request_id: Some(Uuid::new_v4().to_string()),
-            purpose: "sign_in".into(),
-            redirect_uri: HEALTH_REDIRECT.into(),
-            code_challenge: "a".repeat(43),
-            code_challenge_method: "S256".into(),
-            state: "b".repeat(22),
-            installation_hash: "hash".into(),
-            create_idempotency_key: super::health_otp::opaque("idem_"),
-            resend_idempotency_key: None,
-            verify_idempotency_key: None,
-            authorization_code: None,
-            replaced_by: None,
-            possession_verified_at: None,
-            created_at: now,
-            expires_at: now + Duration::minutes(5),
-            resend_at: now + Duration::seconds(30),
-        };
-        let health = state.storage.health();
-        health.reserve_otp_challenge(&challenge).await.unwrap();
-        // The provider already vouched for the code.
-        health.mark_otp_verified(&challenge.id).await.unwrap();
-
-        let res = crate::test_support::request_json_with(
-            &app,
-            Method::POST,
-            &format!("/v1/mobile-auth/otp/challenges/{}/verify", challenge.id),
-            &json!({ "code": "123456" }),
-            &[(
-                "idempotency-key",
-                super::health_otp::opaque("idem_").as_str(),
-            )],
-        )
-        .await;
-        assert_eq!(res.status, StatusCode::OK, "{channel:?}: {}", res.text());
-        let code = res.json()["authorization_code"]
-            .as_str()
-            .unwrap()
-            .to_string();
-        let stored = state.storage.codes().get(&code).await.unwrap().unwrap();
-        assert_eq!(stored.amr, vec![amr.to_string()], "{channel:?}");
-
-        // The account the sign-up made.
-        let user = match channel {
-            OtpChannel::Email => state.storage.users().get_by_email(&destination).await,
-            OtpChannel::Sms => state.storage.users().get_by_phone(&destination).await,
-        }
-        .unwrap()
-        .expect("the sign-in created the account");
-        let phones = state
-            .storage
-            .credentials()
-            .phone_provenance(user.id)
-            .await
-            .unwrap();
-        match channel {
-            OtpChannel::Sms => {
-                assert_eq!(phones.len(), 1);
-                assert_eq!(
-                    phones[0].attachment.as_ref().unwrap().proof,
-                    AttachProof::SmsSignup
-                );
-            }
-            OtpChannel::Email => assert!(phones.is_empty()),
-        }
-        let _ = health.delete_otp_challenge(&challenge.id).await;
-        let _ = state.storage.users().delete(user.id).await;
     }
 }

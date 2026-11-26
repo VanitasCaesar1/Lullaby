@@ -250,11 +250,10 @@ async fn a_verified_domain_governs_nothing_until_an_owner_approves_it() {
         .unwrap(),
         Verdict::Refused("sso_domain_not_allowed")
     );
-    assert!(
-        !super::org_sign_in::is_sso_governed_address(&fx.state, &address)
-            .await
-            .unwrap()
-    );
+    assert!(super::org_sign_in::sso_org_for_address(&fx.state, &address)
+        .await
+        .unwrap()
+        .is_none());
     assert_eq!(orgs.jit_org_for_email_domain(&domain).await.unwrap(), None);
     assert_eq!(
         orgs.verified_domain_owner(&domain).await.unwrap(),
@@ -296,11 +295,10 @@ async fn a_verified_domain_governs_nothing_until_an_owner_approves_it() {
         .unwrap(),
         Verdict::Refused("sso_domain_not_allowed")
     );
-    assert!(
-        super::org_sign_in::is_sso_governed_address(&fx.state, &address)
-            .await
-            .unwrap()
-    );
+    assert!(super::org_sign_in::sso_org_for_address(&fx.state, &address)
+        .await
+        .unwrap()
+        .is_some());
     assert_eq!(
         orgs.jit_org_for_email_domain(&domain).await.unwrap(),
         Some(fx.org.id)

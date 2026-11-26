@@ -259,27 +259,6 @@ pub(crate) async fn governing(
     }
 }
 
-/// Whether `address` (an email address) is on a verified domain of an active organization that
-/// has a live SSO connection. Treato Health refuses an email code for such an address (design
-/// §A.8): the hospital's mailbox must not reach Health.
-///
-/// # Errors
-/// `503` when the lookup fails: the refusal must not turn off when the database blips.
-pub(crate) async fn is_sso_governed_address(
-    state: &AppState,
-    address: &str,
-) -> Result<bool, ApiError> {
-    let Some((_, domain)) = address.trim().rsplit_once('@') else {
-        return Ok(false);
-    };
-    let Ok(domain) = normalize_domain(domain) else {
-        return Ok(false);
-    };
-    Ok(governing_for_domain(state, &domain)
-        .await?
-        .is_some_and(|g| g.org.status == OrganizationStatus::Active && g.org.has_sso()))
-}
-
 /// The organization whose SSO an address on a verified domain signs in with: active, with a live
 /// connection (`sso_config` present; phase B adds approval). `None` for anything else, including
 /// an address without a usable domain. Two indexed reads: the domain owner, then the organization.

@@ -15,7 +15,6 @@ pub mod directory;
 pub mod erasure;
 pub mod geoip;
 pub mod groups;
-pub mod health;
 pub mod incidents;
 pub mod jwt_templates;
 pub mod lockout;
@@ -80,7 +79,6 @@ pub use directory::{DirectoryStore, GlobalRolesChange, Membership, SeatPut};
 pub use erasure::{ErasureJob, ErasureStore, ExecuteOutcome, JobStatus};
 pub use geoip::{GeoInfo, GeoIpResolver};
 pub use groups::GroupStore;
-pub use health::{CodeExchangeOutcome, HealthStore, IdempotentActionOutcome, RefreshOutcome};
 pub use incidents::{Incident, IncidentStore, IncidentUpdate, NewIncident};
 pub use lockout::{ImpersonationLogWithEmails, LockoutStore, RecordedFailure};
 pub use merges::MergeStore;
@@ -439,9 +437,6 @@ impl Storage {
     }
     pub fn step_up_proofs(&self) -> StepUpProofStore {
         StepUpProofStore::new(self.pool.clone())
-    }
-    pub fn health(&self) -> HealthStore {
-        HealthStore::new(self.pool.clone(), Arc::clone(&self.secrets))
     }
     pub fn authz_outbox(&self) -> authz_outbox::AuthzOutboxStore {
         authz_outbox::AuthzOutboxStore::new(self.pool.clone())

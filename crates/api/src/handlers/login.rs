@@ -8,17 +8,11 @@ use axum::{
     http::{HeaderMap, StatusCode},
     Json,
 };
-use chrono::{Duration, Utc};
+use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use treato_auth_core::{verify_backup_code, AuthenticationState, JwtService, PasswordService};
 use treato_common::protection::Surface;
-use treato_common::{
-    mobile_auth::{
-        HEALTH_ACCESS_TTL_SECS, HEALTH_CLIENT_ID, HEALTH_REFRESH_ABSOLUTE_SECS,
-        HEALTH_REFRESH_INACTIVITY_SECS,
-    },
-    HealthRefreshToken, HealthSessionMetadata, Session, TokenInfo, TokenType,
-};
+use treato_common::Session;
 use uuid::Uuid;
 
 use crate::error::ApiError;
@@ -398,8 +392,8 @@ pub(super) async fn lockout_gate(
 
 /// Whether the challenge `mfa_token` began with a password (`/login`, `/login/phone`,
 /// `/login/ldap`). Only then do its second-factor failures count toward the lockout (D4): a
-/// stranger can start one with a guessed password, but a challenge a phone code, a link, a
-/// social or a Health sign-in started needs the phone, the mailbox or the account first.
+/// stranger can start one with a guessed password, but a challenge a phone code, a link or a
+/// social sign-in started needs the phone, the mailbox or the account first.
 async fn begins_with_a_password(state: &AppState, mfa_token: &str) -> bool {
     super::mfa_policy::peek_first_factor(state, mfa_token)
         .await
@@ -1509,9 +1503,7 @@ fn new_ldap_user(identity: &treato_auth_core::LdapIdentity) -> treato_common::Us
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        effective_app_source, new_ldap_user, should_send_login_alert, uses_health_direct_session,
-    };
+    use super::{effective_app_source, new_ldap_user, should_send_login_alert};
 
     #[test]
     fn a_directory_group_never_makes_a_new_account_a_console_admin() {
@@ -1548,8 +1540,8 @@ mod tests {
     #[test]
     fn every_session_lands_in_a_capped_bucket() {
         assert_eq!(
-            effective_app_source(Some("health"), Some("treato-health")),
-            "health"
+            effective_app_source(Some("mobile"), Some("test-native")),
+            "mobile"
         );
         // The website's password login sends only a client_id.
         assert_eq!(effective_app_source(None, Some("test-web")), "test-web");
@@ -1558,41 +1550,6 @@ mod tests {
             "test-web"
         );
         assert_eq!(effective_app_source(None, None), "other");
-    }
-    use crate::handlers::token::uses_health_token_path;
-
-    #[test]
-    fn health_direct_tokens_refresh_through_health_rotation_and_mobile_stays_legacy() {
-        assert!(uses_health_direct_session(Some("treato-health")));
-        assert!(uses_health_token_path(
-            "refresh_token",
-            Some("treato-health"),
-            false
-        ));
-        assert!(!uses_health_direct_session(Some("test-native")));
-        assert!(!uses_health_token_path(
-            "refresh_token",
-            Some("test-native"),
-            false
-        ));
-        assert!(!uses_health_direct_session(None));
-    }
-
-    #[test]
-    fn health_jwt_metadata_and_refresh_share_sessions_pk() {
-        use chrono::Utc;
-        use treato_common::Session;
-        use uuid::Uuid;
-
-        let session =
-            Session::new(Uuid::new_v4(), "hash".into(), Utc::now()).with_family(Uuid::new_v4());
-        let jwt_sid = session.id;
-        let metadata_sid = session.id;
-        let refresh_sid = session.id;
-        assert_eq!(jwt_sid, session.id);
-        assert_eq!(metadata_sid, session.id);
-        assert_eq!(refresh_sid, session.id);
-        assert_ne!(session.id, Uuid::new_v4());
     }
 }
 
@@ -1609,19 +1566,6 @@ async fn issue_tokens_with_app(
     strong_methods: Option<Vec<String>>,
     auth_factor: Option<treato_common::factor::FactorRef>,
 ) -> Result<(String, String, u64, String), (StatusCode, Json<ErrorResponse>)> {
-    if uses_health_direct_session(client_id) {
-        return issue_health_direct_tokens(
-            state,
-            user,
-            user_agent,
-            ip_address,
-            device_name_header,
-            device_os_header,
-            strong_methods,
-        )
-        .await;
-    }
-
     // Only this argument, the methods a ceremony verified, can establish assurance; `mfa` is
     // added only when they are two factor classes (treato_common::amr). The session and the
     // token record the same assurance from one clock read, so a code minted from the session
@@ -1746,172 +1690,6 @@ async fn issue_tokens_with_app(
         state.config.jwt.access_token_ttl_secs,
         session.id.to_string(),
     ))
-}
-
-pub(crate) fn uses_health_direct_session(client_id: Option<&str>) -> bool {
-    client_id == Some(HEALTH_CLIENT_ID)
-}
-
-type IssuedHealthTokens = Result<(String, String, u64, String), (StatusCode, Json<ErrorResponse>)>;
-
-pub(crate) async fn issue_health_direct_tokens(
-    state: &AppState,
-    user: &treato_common::User,
-    user_agent: &str,
-    ip_address: &str,
-    device_name_header: Option<&str>,
-    device_os_header: Option<&str>,
-    strong_methods: Option<Vec<String>>,
-) -> IssuedHealthTokens {
-    let now = Utc::now();
-    let family_id = Uuid::new_v4();
-    let inactivity_expires_at = now + Duration::seconds(HEALTH_REFRESH_INACTIVITY_SECS);
-    let methods = strong_methods.unwrap_or_else(|| vec!["password".to_string()]);
-    let assurance = if methods.len() > 1 {
-        "strong"
-    } else {
-        "baseline"
-    };
-    let refresh_token = state.jwt_service.create_refresh_token();
-    let refresh_hash = JwtService::hash_refresh_token(&refresh_token);
-    let device =
-        treato_storage::device_info_from_headers(user_agent, device_name_header, device_os_header);
-    let geo = state.geoip.lookup(ip_address);
-
-    enforce_session_limit(state, user.id, "health").await;
-
-    let session = Session::new(user.id, refresh_hash, inactivity_expires_at)
-        .with_family(family_id)
-        .with_metadata(
-            if user_agent.is_empty() {
-                None
-            } else {
-                Some(user_agent.to_string())
-            },
-            if ip_address.is_empty() {
-                None
-            } else {
-                Some(ip_address.to_string())
-            },
-        )
-        .with_app_source(Some("health".into()), Some(HEALTH_CLIENT_ID.into()))
-        .with_device_info(
-            device.device_name,
-            device.device_type,
-            device.os,
-            device.browser,
-        )
-        .with_geo_info(
-            geo.as_ref().and_then(|value| value.country.clone()),
-            geo.as_ref().and_then(|value| value.country_code.clone()),
-            geo.as_ref().and_then(|value| value.city.clone()),
-        );
-    let session_id = session.id;
-    let access_token = state
-        .jwt_service
-        .create_health_access_token(user.id, session_id, assurance, &methods, now)
-        .map_err(|e| {
-            tracing::error!("Failed to create Health access token: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to create session".to_string(),
-                }),
-            )
-        })?;
-    persist_health_direct_session(
-        state,
-        user,
-        &session,
-        &access_token,
-        methods,
-        assurance,
-        now,
-    )
-    .await?;
-
-    Ok((
-        access_token,
-        refresh_token,
-        HEALTH_ACCESS_TTL_SECS,
-        session_id.to_string(),
-    ))
-}
-
-pub(crate) async fn persist_health_direct_session(
-    state: &AppState,
-    user: &treato_common::User,
-    session: &Session,
-    access_token: &str,
-    methods: Vec<String>,
-    assurance: &str,
-    now: chrono::DateTime<Utc>,
-) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
-    let session_id = session.id;
-    let family_id = session.family_id.unwrap_or(session_id);
-    let absolute_expires_at = now + Duration::seconds(HEALTH_REFRESH_ABSOLUTE_SECS);
-    let strong_until = (assurance == "strong").then_some(now + Duration::minutes(5));
-    let scopes = vec!["health.session".to_string()];
-    let refresh_hash = session.refresh_token_hash.clone();
-    let metadata = HealthSessionMetadata {
-        session_id,
-        family_id,
-        assurance_level: assurance.into(),
-        authentication_methods: methods,
-        authenticated_at: now,
-        strong_until,
-        absolute_expires_at,
-    };
-    let access_info = TokenInfo {
-        token_hash: JwtService::hash_refresh_token(access_token),
-        token_type: TokenType::Access,
-        client_id: HEALTH_CLIENT_ID.into(),
-        user_id: user.id,
-        scopes: scopes.clone(),
-        created_at: now,
-        expires_at: now + Duration::seconds(HEALTH_ACCESS_TTL_SECS as i64),
-        revoked: false,
-    };
-    let refresh_info = TokenInfo {
-        token_hash: refresh_hash.clone(),
-        token_type: TokenType::Refresh,
-        client_id: HEALTH_CLIENT_ID.into(),
-        user_id: user.id,
-        scopes: scopes.clone(),
-        created_at: now,
-        expires_at: absolute_expires_at,
-        revoked: false,
-    };
-    let refresh = HealthRefreshToken {
-        token_hash: refresh_hash,
-        session_id,
-        family_id,
-        client_id: HEALTH_CLIENT_ID.into(),
-        user_id: user.id,
-        scopes,
-        issued_at: now,
-        inactivity_expires_at: session.expires_at,
-        absolute_expires_at,
-        spent_at: None,
-        refresh_attempt_id: None,
-        successor_response: None,
-        recovery_expires_at: None,
-    };
-
-    state
-        .storage
-        .health()
-        .issue_direct_session(session, &metadata, &access_info, &refresh_info, &refresh)
-        .await
-        .map_err(|e| {
-            tracing::error!("Failed to persist Health session: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to create session".to_string(),
-                }),
-            )
-        })
 }
 
 // ── Passkey MFA types ───────────────────────────────────────────────

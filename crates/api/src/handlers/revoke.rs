@@ -12,7 +12,8 @@ pub struct RevokeRequest {
     pub client_id: Option<String>,
 }
 
-/// POST /oauth/revoke - Health public-client revocation endpoint.
+/// POST /oauth/revoke - the same revocation as `POST /token/revoke` (RFC 7009), answered with an
+/// empty JSON object for clients that expect a body.
 #[utoipa::path(
     post,
     path = "/oauth/revoke",
@@ -28,18 +29,7 @@ pub async fn oauth_revoke(
     State(state): State<AppState>,
     axum::Form(req): axum::Form<RevokeRequest>,
 ) -> axum::Json<serde_json::Value> {
-    if req.client_id.as_deref() == Some(treato_common::mobile_auth::HEALTH_CLIENT_ID) {
-        let token_hash = JwtService::hash_refresh_token(&req.token);
-        if state
-            .storage
-            .health()
-            .revoke_health_token(&token_hash)
-            .await
-            .is_err()
-        {
-            tracing::error!("Health refresh revocation failed");
-        }
-    }
+    revoke_token(&state, &req.token).await;
     axum::Json(serde_json::json!({}))
 }
 
@@ -59,7 +49,15 @@ pub async fn revoke(
     State(state): State<AppState>,
     axum::Form(req): axum::Form<RevokeRequest>,
 ) -> StatusCode {
-    let token_hash = JwtService::hash_refresh_token(&req.token);
+    revoke_token(&state, &req.token).await;
+    // Always return 200 OK per RFC 7009
+    StatusCode::OK
+}
+
+/// End whatever `token` is: the session whose refresh token it is, and the stored OAuth token.
+/// Failures are logged, never reported: RFC 7009 answers 200 either way.
+async fn revoke_token(state: &AppState, token: &str) {
+    let token_hash = JwtService::hash_refresh_token(token);
 
     // Direct mobile logins store refresh tokens on the session row rather than
     // in the OAuth token table. RFC 7009 still applies to both storage models.
@@ -109,7 +107,4 @@ pub async fn revoke(
             // Per RFC 7009, we should still return 200 even on errors
         }
     }
-
-    // Always return 200 OK per RFC 7009
-    StatusCode::OK
 }

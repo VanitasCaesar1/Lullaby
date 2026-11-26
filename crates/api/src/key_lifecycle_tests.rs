@@ -27,13 +27,13 @@ const OTHER_PEM: &str = include_str!("testdata/wave4_other_key.pem");
 
 #[test]
 fn retire_window_is_the_longest_token_life_plus_fifteen_minutes() {
-    // Today: access 900 s, impersonation 900 s, Health 900 s: 15 + 15 minutes.
+    // Access 900 s, impersonation 900 s: 15 + 15 minutes.
     assert_eq!(retire_window(900, 900), Duration::from_secs(1800));
     // A longer access TTL or impersonation TTL wins.
     assert_eq!(retire_window(3600, 900), Duration::from_secs(3600 + 900));
     assert_eq!(retire_window(900, 7200), Duration::from_secs(7200 + 900));
-    // The Health token life (900 s) is the floor.
-    assert_eq!(retire_window(60, 60), Duration::from_secs(900 + 900));
+    // Short lives get a short window: the longest life plus the margin, no floor.
+    assert_eq!(retire_window(60, 60), Duration::from_secs(60 + 900));
 }
 
 struct Db {

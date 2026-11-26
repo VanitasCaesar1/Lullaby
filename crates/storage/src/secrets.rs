@@ -34,12 +34,6 @@ pub const STORE_SAML_SP_KEY: &str = "saml_sp_keys.private_sealed";
 /// The sealed API key, HEC token or HMAC key of a log stream (Wave 4, E3a). Walked like
 /// `webhooks.secret`, paged by id.
 pub const STORE_LOG_STREAM: &str = "log_streams.secret";
-/// The sealed raw authorization code of a completed Health OTP challenge (migration 104), kept so
-/// a repeated verify returns the same code. Walked like `webhooks.secret`, paged by challenge id.
-pub const STORE_HEALTH_OTP_CODE: &str = "health_otp_challenges.authorization_code_sealed";
-/// The sealed token pair of a Health code exchange for its 120-second recovery window
-/// (migration 104). Walked like `webhooks.secret`, paged by the code's hash.
-pub const STORE_EXCHANGE_RESPONSE: &str = "authorization_codes.exchange_response_sealed";
 
 /// Associated data of `users.totp_secret`.
 pub fn aad_totp_secret(user_id: Uuid) -> String {
@@ -84,19 +78,6 @@ pub fn aad_saml_sp_key(org_id: Uuid, key_id: Uuid) -> String {
 /// Associated data of `log_streams.secret`: a blob sealed for one stream does not open for another.
 pub fn aad_log_stream_secret(stream_id: Uuid) -> String {
     format!("log_stream_secret:{stream_id}")
-}
-
-/// Associated data of `health_otp_challenges.authorization_code_sealed`: a blob sealed for one
-/// challenge does not open for another.
-pub fn aad_health_otp_code(challenge_id: &str) -> String {
-    format!("health_otp_challenges.authorization_code:{challenge_id}")
-}
-
-/// Associated data of `authorization_codes.exchange_response_sealed`: `code_hash` is the stored
-/// primary key of the code (`sha256_hex` of the code), so a blob sealed for one code does not open
-/// for another.
-pub fn aad_exchange_response(code_hash: &str) -> String {
-    format!("authorization_codes.exchange_response:{code_hash}")
 }
 
 /// Storage error for a failed seal or open. The text names no value and no key bytes.
@@ -245,20 +226,6 @@ impl SecretsStore {
             self.count_text(STORE_LOG_STREAM, "log_streams", "secret", &prefix)
                 .await?,
             self.count_saml_sp_keys(&prefix).await?,
-            self.count_text(
-                STORE_HEALTH_OTP_CODE,
-                "health_otp_challenges",
-                "authorization_code_sealed",
-                &prefix,
-            )
-            .await?,
-            self.count_text(
-                STORE_EXCHANGE_RESPONSE,
-                "authorization_codes",
-                "exchange_response_sealed",
-                &prefix,
-            )
-            .await?,
         ];
         let key_versions: Vec<KeyVersion> = sqlx::query_as(
             "SELECT kid, activated_at, retired_at FROM secret_key_versions \
@@ -468,26 +435,6 @@ impl SecretsStore {
             self.rotate_signing_keys().await?,
             self.rotate_log_streams().await?,
             self.rotate_saml_sp_keys().await?,
-            self.rotate_text_by_key(
-                STORE_HEALTH_OTP_CODE,
-                TextColumn {
-                    table: "health_otp_challenges",
-                    key: "id",
-                    value: "authorization_code_sealed",
-                },
-                aad_health_otp_code,
-            )
-            .await?,
-            self.rotate_text_by_key(
-                STORE_EXCHANGE_RESPONSE,
-                TextColumn {
-                    table: "authorization_codes",
-                    key: "code",
-                    value: "exchange_response_sealed",
-                },
-                aad_exchange_response,
-            )
-            .await?,
         ];
         tracing::info!(
             active_kid = %active,
@@ -748,62 +695,6 @@ impl SecretsStore {
         }
     }
 
-    /// A text column sealed under an associated data built from the row's text key
-    /// (`health_otp_challenges.authorization_code_sealed` by challenge id,
-    /// `authorization_codes.exchange_response_sealed` by the code's hash), paged by that key like
-    /// `webhooks.secret`: a plaintext value is sealed, a blob on another key moves to the active
-    /// one, and a blob that does not open under its own row's associated data is `failed` and left
-    /// as it was.
-    async fn rotate_text_by_key(
-        &self,
-        store: &'static str,
-        column: TextColumn,
-        aad: fn(&str) -> String,
-    ) -> Result<RotateCounts> {
-        let prefix = self.active_prefix();
-        let TextColumn { table, key, value } = column;
-        let mut counts = RotateCounts {
-            store,
-            ..Default::default()
-        };
-        let mut last = String::new();
-        // `table`, `key` and `value` are constants of this module, never request input.
-        let read = format!(
-            "SELECT {key}, {value} FROM {table} \
-             WHERE {key} > $1 AND {value} IS NOT NULL AND {value} <> '' \
-               AND NOT starts_with({value}, $2) ORDER BY {key} LIMIT $3"
-        );
-        let swap = format!("UPDATE {table} SET {value} = $3 WHERE {key} = $1 AND {value} = $2");
-        loop {
-            let page: Vec<(String, String)> = sqlx::query_as(&read)
-                .bind(&last)
-                .bind(&prefix)
-                .bind(ROTATE_BATCH)
-                .fetch_all(&self.pool)
-                .await
-                .map_err(db_err("read sealed one-time values"))?;
-            for (row_key, old) in &page {
-                last = row_key.clone();
-                match self.secrets.rotate(old, &aad(row_key)) {
-                    Ok(new) => {
-                        let done = sqlx::query(&swap)
-                            .bind(row_key)
-                            .bind(old)
-                            .bind(&new)
-                            .execute(&self.pool)
-                            .await
-                            .map_err(db_err("rotate sealed one-time value"))?;
-                        counts.tally(done.rows_affected());
-                    }
-                    Err(_) => counts.failed += 1,
-                }
-            }
-            if (page.len() as i64) < ROTATE_BATCH {
-                return Ok(counts);
-            }
-        }
-    }
-
     /// `signing_keys.private_sealed`, paged by `kid`. Unlike the other columns this walk re-seals
     /// only a value that is already a `v1.` blob (`starts_with 'v1.'`, and the full blob shape), so
     /// a plaintext PEM planted in the column is never sealed by a master-key rotation and so never
@@ -957,14 +848,6 @@ impl SecretsStore {
             }
         }
     }
-}
-
-/// A sealed text column and the text column that keys its rows, for
-/// [`SecretsStore::rotate_text_by_key`].
-struct TextColumn {
-    table: &'static str,
-    key: &'static str,
-    value: &'static str,
 }
 
 /// Which SSO column a page query reads.

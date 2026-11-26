@@ -256,11 +256,6 @@ async fn end_all_sessions(state: &AppState, user_id: Uuid) -> Result<u64, ApiErr
         .delete_all_for_user(user_id)
         .await?;
     let revoked = state.storage.tokens().revoke_all_for_user(user_id).await?;
-    state
-        .storage
-        .health()
-        .revoke_all_refresh_for_user(user_id)
-        .await?;
     Ok(revoked as u64)
 }
 

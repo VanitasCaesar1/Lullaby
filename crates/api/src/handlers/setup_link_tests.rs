@@ -568,7 +568,7 @@ async fn a_bound_session_and_a_setup_link_are_refused() {
         &["sso"],
     )
     .await;
-    let secret = super::health_otp::opaque("");
+    let secret = super::coded_error::opaque("");
     fx.state
         .storage
         .setup_links()
@@ -817,7 +817,7 @@ async fn revoke_ends_the_link_and_alerts_owners_with_the_revoker_as_actor() {
     fx.issue_as(&fx.owner, request(&contact)).await;
     let link = fx.active().await.unwrap();
     // A live portal session of the link.
-    let secret = super::health_otp::opaque("");
+    let secret = super::coded_error::opaque("");
     fx.state
         .storage
         .setup_links()

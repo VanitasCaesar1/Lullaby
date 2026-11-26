@@ -378,7 +378,7 @@ pub fn admin_mfa_sign_in_required_response() -> Response {
 }
 
 /// The destructive console actions that need a proof. Each is one step-up purpose
-/// (`treato_common::mobile_auth::valid_step_up_purpose` lists the same strings).
+/// (`treato_common::step_up::valid_step_up_purpose` lists the same strings).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConsolePurpose {
     UserDelete,
@@ -787,7 +787,7 @@ mod tests {
     use chrono::{Duration, Utc};
     use serde_json::{json, Value};
     use treato_auth_core::TotpService;
-    use treato_common::mobile_auth::valid_step_up_purpose;
+    use treato_common::step_up::valid_step_up_purpose;
     use treato_common::{UserRole, UserStatus};
 
     use super::*;
@@ -819,8 +819,9 @@ mod tests {
         );
         assert!(ConsolePurpose::ALL.contains(&ConsolePurpose::OrgRoleChange));
         assert!(valid_step_up_purpose("console_org_role_change"));
-        assert!(!treato_common::mobile_auth::ANCHORED_STEP_UP_PURPOSES
-            .contains(&"console_org_role_change"));
+        assert!(
+            !treato_common::step_up::ANCHORED_STEP_UP_PURPOSES.contains(&"console_org_role_change")
+        );
     }
 
     /// `call` with an `X-Treato-Step-Up` header.

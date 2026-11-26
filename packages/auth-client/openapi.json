@@ -2181,22 +2181,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "acr_values",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "purpose",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -3594,22 +3578,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "acr_values",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "purpose",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -3729,7 +3697,7 @@
         "tags": [
           "OAuth"
         ],
-        "summary": "POST /oauth/revoke - Health public-client revocation endpoint.",
+        "summary": "POST /oauth/revoke - the same revocation as `POST /token/revoke` (RFC 7009), answered with an\nempty JSON object for clients that expect a body.",
         "operationId": "oauth_revoke",
         "requestBody": {
           "content": {
@@ -5757,229 +5725,6 @@
         }
       }
     },
-    "/v1/mobile-auth/otp/challenges": {
-      "post": {
-        "tags": [
-          "Health sign-in"
-        ],
-        "operationId": "create_challenge",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateChallengeRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "description": "The code was sent",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChallengeResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests (`Retry-After`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/mobile-auth/otp/challenges/{challenge_id}/resend": {
-      "post": {
-        "tags": [
-          "Health sign-in"
-        ],
-        "operationId": "resend_challenge",
-        "parameters": [
-          {
-            "name": "challenge_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "202": {
-            "description": "The code was sent again",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChallengeResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "The challenge expired",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests (`Retry-After`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/mobile-auth/otp/challenges/{challenge_id}/verify": {
-      "post": {
-        "tags": [
-          "Health sign-in"
-        ],
-        "operationId": "verify_challenge",
-        "parameters": [
-          {
-            "name": "challenge_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VerifyChallengeRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SignInOutcome_VerifyChallengeResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "Gone",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          },
-          "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
-          },
-          "503": {
-            "description": "Unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/security/deletion-methods": {
       "get": {
         "tags": [
@@ -6051,7 +5796,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthError"
+                  "$ref": "#/components/schemas/CodedError"
                 }
               }
             }
@@ -6061,7 +5806,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthError"
+                  "$ref": "#/components/schemas/CodedError"
                 }
               }
             }
@@ -6071,7 +5816,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthError"
+                  "$ref": "#/components/schemas/CodedError"
                 }
               }
             }
@@ -6081,7 +5826,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthError"
+                  "$ref": "#/components/schemas/CodedError"
                 }
               }
             }
@@ -6091,7 +5836,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthError"
+                  "$ref": "#/components/schemas/CodedError"
                 }
               }
             }
@@ -6101,7 +5846,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthError"
+                  "$ref": "#/components/schemas/CodedError"
                 }
               }
             }
@@ -6156,7 +5901,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthError"
+                  "$ref": "#/components/schemas/CodedError"
                 }
               }
             }
@@ -6166,7 +5911,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthError"
+                  "$ref": "#/components/schemas/CodedError"
                 }
               }
             }
@@ -6176,7 +5921,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthError"
+                  "$ref": "#/components/schemas/CodedError"
                 }
               }
             }
@@ -6222,7 +5967,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthError"
+                  "$ref": "#/components/schemas/CodedError"
                 }
               }
             }
@@ -6232,7 +5977,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthError"
+                  "$ref": "#/components/schemas/CodedError"
                 }
               }
             }
@@ -6242,7 +5987,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthError"
+                  "$ref": "#/components/schemas/CodedError"
                 }
               }
             }
@@ -6252,437 +5997,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/v1/security/passkey-enrollments": {
-      "post": {
-        "tags": [
-          "Health security"
-        ],
-        "operationId": "start_enrollment",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EnrollmentStartRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Open `authorization_url` in the system browser",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EnrollmentStartResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`insufficient_assurance` (no recent sign-in), or `step_up_required` with `purpose: factor_enrol`: the account already has a passkey or an authenticator app, so a `factor_enrol` proof made by one of them (`POST /account/step-up`, `X-Treato-Step-Up`) is needed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/v1/security/passkey-enrollments/{transaction_id}/complete": {
-      "post": {
-        "tags": [
-          "Health security"
-        ],
-        "operationId": "complete_enrollment",
-        "parameters": [
-          {
-            "name": "transaction_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EnrollmentCompleteRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EnrollmentCompleteResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "Gone",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/v1/security/step-up": {
-      "post": {
-        "tags": [
-          "Health security"
-        ],
-        "operationId": "start_step_up",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StepUpStartRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Open `authorization_url` in the system browser",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpStartResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/v1/security/step-up/{transaction_id}/complete": {
-      "post": {
-        "tags": [
-          "Health security"
-        ],
-        "operationId": "complete_health_step_up",
-        "parameters": [
-          {
-            "name": "transaction_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StepUpCompleteRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpCompleteResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "Gone",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/v1/sessions": {
-      "get": {
-        "tags": [
-          "Health sessions"
-        ],
-        "operationId": "get_health_sessions",
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthDeviceSessionsResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
-          },
-          "503": {
-            "description": "Unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/v1/sessions/revoke-others": {
-      "post": {
-        "tags": [
-          "Health sessions"
-        ],
-        "operationId": "revoke_other_health_sessions",
-        "responses": {
-          "204": {
-            "description": "Success"
-          },
-          "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/v1/sessions/{session_id}": {
-      "delete": {
-        "tags": [
-          "Health sessions"
-        ],
-        "operationId": "revoke_health_session",
-        "parameters": [
-          {
-            "name": "session_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Success"
-          },
-          "400": {
-            "description": "Bad request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
-          },
-          "403": {
-            "description": "A recovery hold is active and no `session_revoke_held` proof was sent (`insufficient_assurance`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HealthError"
+                  "$ref": "#/components/schemas/CodedError"
                 }
               }
             }
@@ -7097,46 +6412,6 @@
           }
         }
       },
-      "ChallengeResponse": {
-        "type": "object",
-        "required": [
-          "challenge_id",
-          "channel",
-          "destination_hint",
-          "code_length",
-          "expires_at",
-          "resend_at",
-          "server_time"
-        ],
-        "properties": {
-          "challenge_id": {
-            "type": "string"
-          },
-          "channel": {
-            "$ref": "#/components/schemas/OtpChannel"
-          },
-          "code_length": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
-          },
-          "destination_hint": {
-            "type": "string"
-          },
-          "expires_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "resend_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "server_time": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
       "ChangePasswordRequest": {
         "type": "object",
         "required": [
@@ -7188,6 +6463,42 @@
           },
           "purpose": {
             "type": "string"
+          }
+        }
+      },
+      "CodedError": {
+        "type": "object",
+        "description": "`{\"error\": {\"code\": \"<code>\", \"message\": \"<text>\"}}`: the account-deletion routes\n(`/v1/security/*`).",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/CodedErrorBody"
+          }
+        }
+      },
+      "CodedErrorBody": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "retry_after_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Seconds to wait; also sent as `Retry-After`.",
+            "minimum": 0
           }
         }
       },
@@ -7327,52 +6638,6 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
-          }
-        }
-      },
-      "CreateChallengeRequest": {
-        "type": "object",
-        "required": [
-          "client_id",
-          "channel",
-          "destination",
-          "purpose",
-          "redirect_uri",
-          "code_challenge",
-          "code_challenge_method",
-          "state"
-        ],
-        "properties": {
-          "captcha_token": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Turnstile token; required when the sign-in experience enables captcha. The native\nexemption is the fixed `treato-health` id, so the body's `client_id` plays no part in it."
-          },
-          "channel": {
-            "$ref": "#/components/schemas/OtpChannel"
-          },
-          "client_id": {
-            "type": "string"
-          },
-          "code_challenge": {
-            "type": "string"
-          },
-          "code_challenge_method": {
-            "type": "string"
-          },
-          "destination": {
-            "type": "string"
-          },
-          "purpose": {
-            "type": "string"
-          },
-          "redirect_uri": {
-            "type": "string"
-          },
-          "state": {
-            "type": "string"
           }
         }
       },
@@ -7765,84 +7030,6 @@
         "type": "object",
         "description": "`{}`: the answer of `POST /oauth/revoke`."
       },
-      "EnrollmentCompleteRequest": {
-        "type": "object",
-        "required": [
-          "enrollment_code",
-          "code_verifier"
-        ],
-        "properties": {
-          "code_verifier": {
-            "type": "string"
-          },
-          "enrollment_code": {
-            "type": "string"
-          }
-        }
-      },
-      "EnrollmentCompleteResponse": {
-        "type": "object",
-        "required": [
-          "enrolled",
-          "enrolled_at"
-        ],
-        "properties": {
-          "enrolled": {
-            "type": "boolean"
-          },
-          "enrolled_at": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "EnrollmentStartRequest": {
-        "type": "object",
-        "required": [
-          "client_id",
-          "redirect_uri",
-          "code_challenge",
-          "code_challenge_method",
-          "state"
-        ],
-        "properties": {
-          "client_id": {
-            "type": "string"
-          },
-          "code_challenge": {
-            "type": "string"
-          },
-          "code_challenge_method": {
-            "type": "string"
-          },
-          "redirect_uri": {
-            "type": "string"
-          },
-          "state": {
-            "type": "string"
-          }
-        }
-      },
-      "EnrollmentStartResponse": {
-        "type": "object",
-        "required": [
-          "transaction_id",
-          "authorization_url",
-          "expires_at"
-        ],
-        "properties": {
-          "authorization_url": {
-            "type": "string"
-          },
-          "expires_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "transaction_id": {
-            "type": "string"
-          }
-        }
-      },
       "FeedItem": {
         "type": "object",
         "description": "One event of the feed: the body a webhook gets, in a wrapper.",
@@ -7935,109 +7122,6 @@
           "created": {
             "type": "boolean",
             "description": "False when the same notice was already granted and nothing was written."
-          }
-        }
-      },
-      "HealthDeviceSession": {
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "platform",
-          "created_at",
-          "last_activity_at",
-          "authentication_methods",
-          "current"
-        ],
-        "properties": {
-          "approximate_location": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "authentication_methods": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "current": {
-            "type": "boolean"
-          },
-          "id": {
-            "type": "string"
-          },
-          "last_activity_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "name": {
-            "type": "string"
-          },
-          "platform": {
-            "type": "string"
-          }
-        }
-      },
-      "HealthDeviceSessionsResponse": {
-        "type": "object",
-        "required": [
-          "sessions"
-        ],
-        "properties": {
-          "sessions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/HealthDeviceSession"
-            }
-          }
-        }
-      },
-      "HealthError": {
-        "type": "object",
-        "description": "`{\"error\": {\"code\": \"<code>\", \"message\": \"<text>\"}}`: the Health routes (`/v1/*`).",
-        "required": [
-          "error"
-        ],
-        "properties": {
-          "error": {
-            "$ref": "#/components/schemas/HealthErrorBody"
-          }
-        }
-      },
-      "HealthErrorBody": {
-        "type": "object",
-        "required": [
-          "code",
-          "message"
-        ],
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          },
-          "purpose": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "With `step_up_required`: the purpose of the proof to mint at `POST /account/step-up`."
-          },
-          "retry_after_seconds": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int64",
-            "description": "Seconds to wait; also sent as `Retry-After`.",
-            "minimum": 0
           }
         }
       },
@@ -8700,13 +7784,6 @@
             "description": "Where to send the user: `/sso/<slug>/login` (relative to this service), only with\n[`SSO_REQUIRED`]."
           }
         }
-      },
-      "OtpChannel": {
-        "type": "string",
-        "enum": [
-          "sms",
-          "email"
-        ]
       },
       "OtpSendRequest": {
         "type": "object",
@@ -10427,42 +9504,6 @@
         ],
         "description": "A passwordless sign-in's answer: tokens in the route's own shape, or the `POST /login`\nchallenge (`requires_mfa`, `mfa_token`, `mfa_methods`, maybe `enrollment_required`) when a\nsecond factor is owed. Both are 200, as `POST /login/phone` already answers; a client that\ndoes not know the challenge finds no tokens and stops. `/login/mfa` finishes the sign-in."
       },
-      "SignInOutcome_VerifyChallengeResponse": {
-        "oneOf": [
-          {
-            "type": "object",
-            "required": [
-              "result",
-              "authorization_code",
-              "state",
-              "issuer",
-              "expires_at"
-            ],
-            "properties": {
-              "authorization_code": {
-                "type": "string"
-              },
-              "expires_at": {
-                "type": "string",
-                "format": "date-time"
-              },
-              "issuer": {
-                "type": "string"
-              },
-              "result": {
-                "type": "string"
-              },
-              "state": {
-                "type": "string"
-              }
-            }
-          },
-          {
-            "$ref": "#/components/schemas/LoginResponse"
-          }
-        ],
-        "description": "A passwordless sign-in's answer: tokens in the route's own shape, or the `POST /login`\nchallenge (`requires_mfa`, `mfa_token`, `mfa_methods`, maybe `enrollment_required`) when a\nsecond factor is owed. Both are 200, as `POST /login/phone` already answers; a client that\ndoes not know the challenge finds no tokens and stops. `/login/mfa` finishes the sign-in."
-      },
       "SignInOutcome_VerifyOtpResponse": {
         "oneOf": [
           {
@@ -10770,42 +9811,6 @@
           }
         }
       },
-      "StepUpCompleteRequest": {
-        "type": "object",
-        "required": [
-          "authorization_code",
-          "code_verifier"
-        ],
-        "properties": {
-          "authorization_code": {
-            "type": "string"
-          },
-          "code_verifier": {
-            "type": "string"
-          }
-        }
-      },
-      "StepUpCompleteResponse": {
-        "type": "object",
-        "required": [
-          "proof_token",
-          "purpose",
-          "expires_in"
-        ],
-        "properties": {
-          "expires_in": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 0
-          },
-          "proof_token": {
-            "type": "string"
-          },
-          "purpose": {
-            "type": "string"
-          }
-        }
-      },
       "StepUpMethod": {
         "type": "string",
         "enum": [
@@ -10892,57 +9897,6 @@
             "type": "string"
           },
           "purpose": {
-            "type": "string"
-          }
-        }
-      },
-      "StepUpStartRequest": {
-        "type": "object",
-        "required": [
-          "purpose",
-          "redirect_uri",
-          "code_challenge",
-          "code_challenge_method",
-          "state"
-        ],
-        "properties": {
-          "code_challenge": {
-            "type": "string"
-          },
-          "code_challenge_method": {
-            "type": "string"
-          },
-          "purpose": {
-            "type": "string"
-          },
-          "redirect_uri": {
-            "type": "string"
-          },
-          "state": {
-            "type": "string"
-          }
-        }
-      },
-      "StepUpStartResponse": {
-        "type": "object",
-        "required": [
-          "transaction_id",
-          "authorization_url",
-          "required_acr",
-          "expires_at"
-        ],
-        "properties": {
-          "authorization_url": {
-            "type": "string"
-          },
-          "expires_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "required_acr": {
-            "type": "string"
-          },
-          "transaction_id": {
             "type": "string"
           }
         }
@@ -11076,12 +10030,6 @@
               "null"
             ],
             "format": "date-time"
-          },
-          "refresh_family_id": {
-            "type": [
-              "string",
-              "null"
-            ]
           },
           "refresh_inactivity_expires_in": {
             "type": [
@@ -11517,45 +10465,6 @@
           },
           "valid": {
             "type": "boolean"
-          }
-        }
-      },
-      "VerifyChallengeRequest": {
-        "type": "object",
-        "required": [
-          "code"
-        ],
-        "properties": {
-          "code": {
-            "type": "string"
-          }
-        }
-      },
-      "VerifyChallengeResponse": {
-        "type": "object",
-        "required": [
-          "result",
-          "authorization_code",
-          "state",
-          "issuer",
-          "expires_at"
-        ],
-        "properties": {
-          "authorization_code": {
-            "type": "string"
-          },
-          "expires_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "issuer": {
-            "type": "string"
-          },
-          "result": {
-            "type": "string"
-          },
-          "state": {
-            "type": "string"
           }
         }
       },

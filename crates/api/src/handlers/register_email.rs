@@ -558,41 +558,6 @@ async fn complete_registration(
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
     let ip = super::login::extract_ip(&headers);
-    let dn = headers.get("x-device-name").and_then(|v| v.to_str().ok());
-    let dos = headers.get("x-device-os").and_then(|v| v.to_str().ok());
-
-    if super::login::uses_health_direct_session(req.client_id.as_deref()) {
-        let (access_token, refresh_token, expires_in, session_id) =
-            super::login::issue_health_direct_tokens(
-                &state,
-                &user,
-                ua,
-                &ip,
-                dn,
-                dos,
-                Some(vec!["email".to_string()]),
-            )
-            .await?;
-        super::login::fire_login_events(
-            &state,
-            &user,
-            &ip,
-            ua,
-            LoginMethod::EmailOtp,
-            req.client_id.as_deref(),
-            Some("health"),
-        )
-        .await;
-        return Ok(Json(RegisterEmailCompleteResponse {
-            user_id: user.id.to_string(),
-            access_token,
-            refresh_token,
-            token_type: "Bearer".to_string(),
-            expires_in,
-            is_new_user: true,
-            session_id,
-        }));
-    }
 
     // Issue Treato tokens (mirrors the email-OTP verify path).
     let treato_claims = super::claims::build_treato_claims_for_session(
@@ -808,7 +773,7 @@ fn internal(msg: &str) -> (StatusCode, Json<ErrorResponse>) {
 
 #[cfg(test)]
 mod tests {
-    use super::{verify_emailed_code, RegisterEmailCompleteRequest};
+    use super::verify_emailed_code;
     use crate::test_support::{app_for, request_json, test_state_with_cache};
     use crate::AppState;
     use axum::http::{Method, StatusCode};
@@ -874,28 +839,5 @@ mod tests {
             resp.text()
         );
         assert_eq!(resp.json(), serde_json::json!({"error": "otp_unavailable"}));
-    }
-
-    #[test]
-    fn email_registration_selects_health_sessions_without_changing_mobile() {
-        let health: RegisterEmailCompleteRequest = serde_json::from_value(serde_json::json!({
-            "signup_token": "opaque-token",
-            "client_id": "treato-health",
-            "app_source": "health"
-        }))
-        .unwrap();
-        let mobile: RegisterEmailCompleteRequest = serde_json::from_value(serde_json::json!({
-            "signup_token": "opaque-token",
-            "client_id": "test-native",
-            "app_source": "test-native"
-        }))
-        .unwrap();
-
-        assert!(super::super::login::uses_health_direct_session(
-            health.client_id.as_deref()
-        ));
-        assert!(!super::super::login::uses_health_direct_session(
-            mobile.client_id.as_deref()
-        ));
     }
 }

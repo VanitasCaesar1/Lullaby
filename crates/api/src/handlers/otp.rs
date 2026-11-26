@@ -431,42 +431,6 @@ pub(super) async fn sign_in_proven(
     let dn = headers.get("x-device-name").and_then(|v| v.to_str().ok());
     let dos = headers.get("x-device-os").and_then(|v| v.to_str().ok());
 
-    if super::login::uses_health_direct_session(req.client_id.as_deref()) {
-        let (access_token, refresh_token, expires_in, session_id) =
-            super::login::issue_health_direct_tokens(
-                state,
-                &user,
-                ua,
-                &ip,
-                dn,
-                dos,
-                Some(vec!["sms".to_string()]),
-            )
-            .await?;
-        super::login::fire_login_events_with(
-            state,
-            &user,
-            super::login::LoginEvent::new(
-                &ip,
-                ua,
-                treato_common::LoginMethod::PhoneOtp,
-                req.client_id.as_deref(),
-                Some("health"),
-            )
-            .flagged(adaptive),
-        )
-        .await;
-        return Ok(Json(SignInOutcome::Tokens(OtpVerifyResponse {
-            user_id: user.id.to_string(),
-            access_token,
-            refresh_token,
-            token_type: "Bearer".to_string(),
-            expires_in,
-            is_new_user: is_new,
-            session_id,
-        })));
-    }
-
     // Create tokens
     let treato_claims = super::claims::build_treato_claims_for_session(
         state,
@@ -594,7 +558,7 @@ fn plain(status: StatusCode, message: &str) -> SignInError {
 
 /// Whether the caller is Treato Health (`client_id` or `app_source`).
 fn names_treato_health(req: &OtpVerifyRequest) -> bool {
-    super::login::uses_health_direct_session(req.client_id.as_deref())
+    req.client_id.as_deref() == Some("treato-health")
         || matches!(req.app_source.as_deref(), Some("health" | "treato-health"))
 }
 
@@ -1090,7 +1054,6 @@ pub(crate) fn phone_tail(phone: &str) -> &str {
 
 #[cfg(test)]
 mod tests {
-    use super::OtpVerifyRequest;
     use crate::test_support::{app_for, request_json, test_redis, test_state_with_cache};
     use axum::http::{Method, StatusCode};
     use treato_common::{OtpAction, PendingOtp};
@@ -1215,31 +1178,6 @@ mod tests {
         assert!(!is_valid_phone(&phone_input("+91 98765 4321x")));
         assert!(!is_valid_phone(&phone_input("919876543210")));
         assert!(!is_valid_phone("+91 98765 43210"), "unformatted only");
-    }
-
-    #[test]
-    fn phone_otp_selects_health_sessions_without_changing_mobile() {
-        let health: OtpVerifyRequest = serde_json::from_value(serde_json::json!({
-            "identifier": "+919876543210",
-            "code": "000000",
-            "client_id": "treato-health",
-            "app_source": "health"
-        }))
-        .unwrap();
-        let mobile: OtpVerifyRequest = serde_json::from_value(serde_json::json!({
-            "identifier": "+919876543210",
-            "code": "000000",
-            "client_id": "test-native",
-            "app_source": "test-native"
-        }))
-        .unwrap();
-
-        assert!(super::super::login::uses_health_direct_session(
-            health.client_id.as_deref()
-        ));
-        assert!(!super::super::login::uses_health_direct_session(
-            mobile.client_id.as_deref()
-        ));
     }
 
     #[test]

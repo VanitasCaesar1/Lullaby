@@ -26,7 +26,7 @@ use chrono::{SecondsFormat, Utc};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use treato_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
-use treato_common::mobile_auth::valid_idempotency_key;
+use treato_common::step_up::valid_idempotency_key;
 use treato_storage::erasure::{ErasureReason, ExecutedErasure, RequestOutcome};
 use uuid::Uuid;
 

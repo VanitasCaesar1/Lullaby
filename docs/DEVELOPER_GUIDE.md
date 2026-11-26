@@ -471,7 +471,7 @@ const { data } = await identify({ client: auth.client, body: { identifier }, thr
 ```
 
 - **Errors.** A failed call rejects with `AuthApiError` (with `throwOnError: true`). Its `kind` says
-  which body arrived: `health` (`{error: {code, message}}`, the `/v1/*` routes), `coded`
+  which body arrived: `health` (`{error: {code, message}}`, the `/v1/security/*` routes), `coded`
   (`{error: code, message}`), `oauth` (`{error, error_description}`), `plain` (`{error: message}`,
   no code), `empty` (no body: a 401, 403 or 429 from a middleware layer; `retryAfterSeconds` is
   read from `Retry-After`) or `unknown`. An OAuth error without a description has the plain

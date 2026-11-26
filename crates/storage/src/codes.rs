@@ -28,9 +28,8 @@ impl CodeStore {
         sqlx::query(
             "INSERT INTO authorization_codes (code, client_id, user_id, redirect_uri, scopes, \
              code_challenge, code_challenge_method, nonce, created_at, expires_at, used, \
-             authentication_method, assurance_level, security_transaction_id, \
              amr, acr, auth_time, sso_org_id) \
-              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)",
+              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)",
         )
         .bind(sha256_hex(&code.code))
         .bind(&code.client_id)
@@ -43,9 +42,6 @@ impl CodeStore {
         .bind(code.created_at)
         .bind(code.expires_at)
         .bind(code.used)
-        .bind(&code.authentication_method)
-        .bind(&code.assurance_level)
-        .bind(&code.security_transaction_id)
         .bind(&code.amr)
         .bind(&code.acr)
         .bind(code.auth_time)
@@ -109,25 +105,19 @@ impl CodeStore {
     /// Delete expired and used authorization codes
     pub async fn cleanup_expired(&self) -> Result<usize> {
         let now = chrono::Utc::now();
-        let result = sqlx::query(
-            "DELETE FROM authorization_codes \
-             WHERE (used = FALSE AND expires_at < $1) \
-             OR (used = TRUE AND exchange_response_sealed IS NULL) \
-             OR (used = TRUE AND exchange_recovery_expires_at < $1)",
-        )
-        .bind(now)
-        .execute(&self.pool)
-        .await
-        .map_err(|e| Error::Storage(format!("Failed to cleanup auth codes: {}", e)))?;
+        let result =
+            sqlx::query("DELETE FROM authorization_codes WHERE used = TRUE OR expires_at < $1")
+                .bind(now)
+                .execute(&self.pool)
+                .await
+                .map_err(|e| Error::Storage(format!("Failed to cleanup auth codes: {}", e)))?;
         Ok(result.rows_affected() as usize)
     }
 }
 
-/// Every `authorization_codes` column [`CodeRow`] reads, in struct order (no `SELECT *`). The
-/// Health exchange-recovery columns are read by `HealthStore`, not here.
+/// Every `authorization_codes` column [`CodeRow`] reads, in struct order (no `SELECT *`).
 const CODE_COLUMNS: &str = "code, client_id, user_id, redirect_uri, scopes, code_challenge, \
-     code_challenge_method, nonce, created_at, expires_at, used, authentication_method, \
-     assurance_level, security_transaction_id, amr, acr, auth_time, sso_org_id";
+     code_challenge_method, nonce, created_at, expires_at, used, amr, acr, auth_time, sso_org_id";
 
 #[derive(sqlx::FromRow)]
 struct CodeRow {
@@ -142,9 +132,6 @@ struct CodeRow {
     created_at: chrono::DateTime<chrono::Utc>,
     expires_at: chrono::DateTime<chrono::Utc>,
     used: bool,
-    authentication_method: Option<String>,
-    assurance_level: Option<String>,
-    security_transaction_id: Option<String>,
     amr: Vec<String>,
     acr: Option<String>,
     auth_time: Option<chrono::DateTime<chrono::Utc>>,
@@ -174,9 +161,6 @@ impl From<CodeRow> for AuthorizationCode {
             created_at: r.created_at,
             expires_at: r.expires_at,
             used: r.used,
-            authentication_method: r.authentication_method,
-            assurance_level: r.assurance_level,
-            security_transaction_id: r.security_transaction_id,
             amr: r.amr,
             acr: r.acr,
             auth_time: r.auth_time,

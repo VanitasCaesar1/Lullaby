@@ -473,7 +473,7 @@ pub(crate) fn glob_key(kind: &str, bucket: u64) -> String {
 pub enum Send {
     /// An e-mail code, a magic link or an e-mail reset or recovery code: counted by S5 only.
     Email,
-    /// An SMS sign-in code (`/otp/send`, `/phone/otp/request`, the Health challenge): counted by
+    /// An SMS sign-in code (`/otp/send`, `/phone/otp/request`): counted by
     /// the budget, and delayed (never refused) at the ceiling.
     SignInSms,
     /// The SMS of a password reset: counted, and refused at the ceiling by the route.

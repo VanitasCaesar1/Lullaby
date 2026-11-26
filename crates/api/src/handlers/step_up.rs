@@ -6,9 +6,6 @@
 //! session and one purpose. The proof is spent once, either by Treato ID itself or by backendgo
 //! through `POST /internal/step-up/consume`.
 //!
-//! Health keeps its hosted-page flow (`/v1/security/step-up`); both write the same proof table,
-//! so one consumer serves both.
-//!
 //! Routes (signed-in):
 //! - `POST /account/step-up/otp`: send a code; `{request_id, channel, destination_hint}`.
 //! - `POST /account/step-up/passkey/start`: `{challenge_id, challenge}` for
@@ -34,18 +31,18 @@ use axum::{
 use chrono::{Duration, Utc};
 use serde::{Deserialize, Serialize};
 use treato_auth_core::{AuthenticationState, Claims, JwtService};
-use treato_common::mobile_auth::{
+use treato_common::step_up::{
     valid_step_up_purpose, ANCHORED_STEP_UP_PURPOSES, FACTOR_ONLY_STEP_UP_PURPOSES,
 };
 use treato_storage::NewStepUpProof;
 use uuid::Uuid;
 
+use super::coded_error::opaque;
 use super::factor_anchor::{is_anchored_for_org, FactorId};
-use super::health_otp::opaque;
 use super::reauth::{self, ReauthOtpResponse};
 use crate::{error::ApiError, AppState};
 
-/// Lifetime of a proof, the same as Health's.
+/// Lifetime of a proof.
 pub const PROOF_TTL_SECS: i64 = 300;
 /// Lifetime of a passkey challenge.
 const PASSKEY_CHALLENGE_TTL: u64 = 300;

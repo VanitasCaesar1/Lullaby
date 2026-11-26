@@ -14,7 +14,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use treato_common::audit::{key as audit_key, AuditActor, AuditEvent, AuditTarget};
-use treato_common::mobile_auth::HEALTH_ACCESS_TTL_SECS;
 use treato_common::{Error, Result, SecretBox};
 use treato_storage::signing_keys::NewKey;
 use treato_storage::Storage;
@@ -28,12 +27,10 @@ pub const PROMOTION_EVERY: Duration = Duration::from_secs(60);
 const RETIRE_MARGIN: Duration = Duration::from_secs(15 * 60);
 
 /// How long a retired key stays in the JWKS (design D3): the longest access-token life
-/// (`access_ttl_secs`, `impersonation_ttl_secs` or the Health token's) plus 15 minutes, so a token
-/// signed just before the switch verifies until its `exp`.
+/// (`access_ttl_secs` or `impersonation_ttl_secs`) plus 15 minutes, so a token signed just before
+/// the switch verifies until its `exp`.
 pub fn retire_window(access_ttl_secs: u64, impersonation_ttl_secs: u64) -> Duration {
-    let longest = access_ttl_secs
-        .max(impersonation_ttl_secs)
-        .max(HEALTH_ACCESS_TTL_SECS);
+    let longest = access_ttl_secs.max(impersonation_ttl_secs);
     Duration::from_secs(longest) + RETIRE_MARGIN
 }
 

@@ -703,11 +703,10 @@ async fn revoke_all_grants(
     tx.commit()
         .await
         .map_err(|e| fail("commit", treato_common::Error::Storage(e.to_string())))?;
-    let (revoked_tokens, health_spent) = (revoked.tokens_revoked, revoked.health_refresh_spent);
+    let revoked_tokens = revoked.tokens_revoked;
     tracing::info!(
         user_id = %user_id,
         tokens_revoked = revoked_tokens,
-        health_refresh_spent = health_spent,
         "Revoked a suspended account's stored tokens"
     );
 

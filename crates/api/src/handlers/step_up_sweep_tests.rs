@@ -152,7 +152,7 @@ async fn every_console_write_has_a_step_up_row() {
             Exempt(reason) => assert!(reason.len() > 15, "{m} {p}: say why"),
             When(purpose, reason) => {
                 assert!(reason.len() > 15, "{m} {p}: say which calls");
-                assert!(treato_common::mobile_auth::valid_step_up_purpose(
+                assert!(treato_common::step_up::valid_step_up_purpose(
                     purpose.as_str()
                 ));
             }

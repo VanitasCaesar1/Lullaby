@@ -40,7 +40,7 @@ pub fn suspends_account(reach: &AccountReach) -> bool {
     reach.managed_by_this_org
         && !reach.other_active_seat
         && !reach.has_phone
-        && !reach.health_session_or_consent
+        && !reach.health_app_consent
 }
 
 /// What a deactivation did.
@@ -273,7 +273,7 @@ mod tests {
             managed_by_this_org: managed,
             other_active_seat: other,
             has_phone: phone,
-            health_session_or_consent: health,
+            health_app_consent: health,
         }
     }
 

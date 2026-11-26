@@ -41,8 +41,6 @@ pub enum EmailOtpPurpose {
     Reauth,
     /// One rung of account recovery (`recovery_ladder`).
     Recovery,
-    /// Treato Health's code sign-in (`/v1/mobile-auth/otp`).
-    HealthSignIn,
     /// The first-link proof of an SSO sign-in (design §A.11).
     SsoLink,
     /// The donor-ownership code of an account merge (`merge`), bound to one merge.
@@ -60,7 +58,6 @@ impl EmailOtpPurpose {
             Self::SignUp => "sign_up",
             Self::Reauth => "reauth",
             Self::Recovery => "recovery",
-            Self::HealthSignIn => "health_sign_in",
             Self::SsoLink => "sso_link",
             Self::SetupLink => "setup_link",
             Self::Merge => "merge",
@@ -77,16 +74,13 @@ impl EmailOtpPurpose {
     ) -> EmailTemplate {
         let user_name = user_name.map(String::from);
         match self {
-            Self::SignIn
-            | Self::SignUp
-            | Self::Reauth
-            | Self::Recovery
-            | Self::HealthSignIn
-            | Self::Merge => EmailTemplate::EmailOtp {
-                user_name,
-                otp_code,
-                expires_in_minutes,
-            },
+            Self::SignIn | Self::SignUp | Self::Reauth | Self::Recovery | Self::Merge => {
+                EmailTemplate::EmailOtp {
+                    user_name,
+                    otp_code,
+                    expires_in_minutes,
+                }
+            }
             Self::SsoLink => EmailTemplate::AccountLinkCode {
                 user_name,
                 otp_code,
@@ -736,7 +730,6 @@ mod tests {
             EmailOtpPurpose::SignUp,
             EmailOtpPurpose::Reauth,
             EmailOtpPurpose::Recovery,
-            EmailOtpPurpose::HealthSignIn,
             EmailOtpPurpose::SsoLink,
         ];
         let mut names: Vec<_> = all.iter().map(|p| p.as_str()).collect();
@@ -765,7 +758,6 @@ mod tests {
             EmailOtpPurpose::SignUp,
             EmailOtpPurpose::Reauth,
             EmailOtpPurpose::Recovery,
-            EmailOtpPurpose::HealthSignIn,
         ] {
             assert_eq!(subject(p), "Your Treato login code", "{p:?}");
         }
@@ -791,7 +783,6 @@ mod tests {
                 EmailOtpPurpose::SignUp,
                 EmailOtpPurpose::Reauth,
                 EmailOtpPurpose::Recovery,
-                EmailOtpPurpose::HealthSignIn,
             ] {
                 let err = svc
                     .verify_otp(&id, &email, "123456", wrong)

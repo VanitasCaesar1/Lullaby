@@ -1,130 +1,9 @@
-use chrono::{DateTime, Utc};
-use serde::{Deserialize, Serialize};
-use uuid::Uuid;
+//! Step-up purposes (what a proof minted at `POST /account/step-up` may be spent on) and the
+//! idempotency-key rule the routes that take an `Idempotency-Key` share.
 
-pub const HEALTH_CLIENT_ID: &str = "treato-health";
-pub const HEALTH_ACCESS_TTL_SECS: u64 = 900;
-pub const HEALTH_REFRESH_INACTIVITY_SECS: i64 = 7 * 24 * 60 * 60;
-pub const HEALTH_REFRESH_ABSOLUTE_SECS: i64 = 30 * 24 * 60 * 60;
-pub const HEALTH_RECOVERY_WINDOW_SECS: i64 = 120;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
-#[serde(rename_all = "lowercase")]
-pub enum OtpChannel {
-    Sms,
-    Email,
-}
-
-impl OtpChannel {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Sms => "sms",
-            Self::Email => "email",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct HealthOtpChallenge {
-    pub id: String,
-    pub client_id: String,
-    pub channel: OtpChannel,
-    pub destination: String,
-    pub destination_hint: String,
-    pub provider_request_id: Option<String>,
-    pub purpose: String,
-    pub redirect_uri: String,
-    pub code_challenge: String,
-    pub code_challenge_method: String,
-    pub state: String,
-    pub installation_hash: String,
-    pub create_idempotency_key: String,
-    pub resend_idempotency_key: Option<String>,
-    pub verify_idempotency_key: Option<String>,
-    /// The raw code of a completed challenge, opened from the sealed column (the table holds only
-    /// its hash, migration 104). `None` until completed, and for a challenge completed before 104.
-    pub authorization_code: Option<String>,
-    pub replaced_by: Option<String>,
-    pub possession_verified_at: Option<DateTime<Utc>>,
-    pub created_at: DateTime<Utc>,
-    pub expires_at: DateTime<Utc>,
-    pub resend_at: DateTime<Utc>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct HealthSessionMetadata {
-    pub session_id: Uuid,
-    pub family_id: Uuid,
-    pub assurance_level: String,
-    pub authentication_methods: Vec<String>,
-    pub authenticated_at: DateTime<Utc>,
-    pub strong_until: Option<DateTime<Utc>>,
-    pub absolute_expires_at: DateTime<Utc>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct HealthRefreshToken {
-    pub token_hash: String,
-    pub session_id: Uuid,
-    pub family_id: Uuid,
-    pub client_id: String,
-    pub user_id: Uuid,
-    pub scopes: Vec<String>,
-    pub issued_at: DateTime<Utc>,
-    pub inactivity_expires_at: DateTime<Utc>,
-    pub absolute_expires_at: DateTime<Utc>,
-    pub spent_at: Option<DateTime<Utc>>,
-    pub refresh_attempt_id: Option<String>,
-    pub successor_response: Option<serde_json::Value>,
-    pub recovery_expires_at: Option<DateTime<Utc>>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct HealthTokenResponse {
-    pub token_type: String,
-    pub access_token: String,
-    pub expires_in: u64,
-    pub refresh_token: String,
-    pub refresh_inactivity_expires_in: u64,
-    pub refresh_absolute_expires_at: DateTime<Utc>,
-    pub scope: String,
-    pub session_id: String,
-    pub refresh_family_id: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct HealthSecurityTransaction {
-    pub id: String,
-    pub kind: String,
-    pub user_id: Uuid,
-    pub session_id: Uuid,
-    pub purpose: Option<String>,
-    pub redirect_uri: String,
-    pub code_challenge: String,
-    pub state: String,
-    pub start_idempotency_key: String,
-    pub webauthn_state: Option<serde_json::Value>,
-    pub completion_code_hash: Option<String>,
-    pub completion_idempotency_key: Option<String>,
-    pub completion_response: Option<serde_json::Value>,
-    pub completed_at: Option<DateTime<Utc>>,
-    pub expires_at: DateTime<Utc>,
-    pub created_at: DateTime<Utc>,
-}
-
+/// An `Idempotency-Key` (or a key of the same shape): 22 to 200 printable ASCII characters.
 pub fn valid_idempotency_key(value: &str) -> bool {
     (22..=200).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_graphic())
-}
-
-pub fn valid_pkce_challenge(value: &str) -> bool {
-    (43..=128).contains(&value.len())
-        && value
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~'))
-}
-
-pub fn valid_oauth_state(value: &str) -> bool {
-    valid_idempotency_key(value)
 }
 
 /// The step-up purposes whose proof is minted only by a passkey assertion or a current
@@ -132,9 +11,8 @@ pub fn valid_oauth_state(value: &str) -> bool {
 /// GitHub): changing the authentication factors themselves. Whoever holds the phone or inbox
 /// (a SIM swap, a mailbox takeover) must not be able to replace the factors that protect the
 /// account. `POST /account/step-up` refuses `method: "otp"` for them (`400 factor_proof_required`),
-/// Health's hosted step-up page (`POST /v1/security/step-up`, which records no method) refuses
-/// them too, and every route that spends one (`spend_account_proof_in`, always on, never the
-/// console guard) refuses a proof whose recorded method is not `passkey` or `totp`.
+/// and every route that spends one (`spend_account_proof_in`, always on, never the console guard)
+/// refuses a proof whose recorded method is not `passkey` or `totp`.
 ///
 /// Not here: `password_change`, which still takes a code, because an account whose only sign-in
 /// is a phone or an inbox has nothing else to prove with when it sets its first password.
@@ -277,9 +155,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn health_security_inputs_are_allowlisted() {
+    fn step_up_inputs_are_allowlisted() {
         assert!(valid_idempotency_key("0123456789abcdef012345"));
-        assert!(valid_pkce_challenge(&"a".repeat(43)));
+        assert!(!valid_idempotency_key("short"));
         assert!(valid_step_up_purpose("health_data_export"));
         assert!(!valid_step_up_purpose("anything"));
         for purpose in ANCHORED_STEP_UP_PURPOSES {

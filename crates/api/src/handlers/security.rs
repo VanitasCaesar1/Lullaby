@@ -7,11 +7,8 @@ use axum::{
 };
 use chrono::{DateTime, Utc};
 use serde::Serialize;
-use treato_auth_core::{Claims, JwtService};
+use treato_auth_core::Claims;
 use uuid::Uuid;
-
-use super::health_otp::{error as health_error, required_header, HealthError};
-use super::health_passkey::health_identity;
 
 use crate::error::ApiError;
 use crate::AppState;
@@ -168,7 +165,7 @@ pub async fn get_sessions(
         .get_active_for_user(user_id)
         .await?;
     // A bound session lists only the sessions its own organization's IdP signed in: the
-    // person's other sessions (Health, other organizations, ordinary sign-ins) are not shown.
+    // person's other sessions (other organizations, ordinary sign-ins) are not shown.
     if let Some(org) = crate::sso_binding::current_or_none().sso_org_id {
         sessions.retain(|s| s.sso_org_id == Some(org));
     }
@@ -298,210 +295,6 @@ pub async fn revoke_session(
     let _ = state.storage.audit().record_audit(&audit).await;
 
     Ok(StatusCode::NO_CONTENT)
-}
-
-#[derive(Debug, Serialize, utoipa::ToSchema)]
-pub struct HealthDeviceSession {
-    pub id: String,
-    pub name: String,
-    pub platform: String,
-    pub approximate_location: Option<String>,
-    pub created_at: DateTime<Utc>,
-    pub last_activity_at: DateTime<Utc>,
-    pub authentication_methods: Vec<String>,
-    pub current: bool,
-}
-
-#[derive(Debug, Serialize, utoipa::ToSchema)]
-pub struct HealthDeviceSessionsResponse {
-    pub sessions: Vec<HealthDeviceSession>,
-}
-
-#[utoipa::path(
-    get,
-    path = "/v1/sessions",
-    tag = "Health sessions",
-    operation_id = "get_health_sessions",
-    responses(
-        (status = 200, description = "Success", body = HealthDeviceSessionsResponse),
-        (status = 503, description = "Unavailable", body = crate::openapi::HealthError),
-        (status = 401, response = crate::openapi::EmptyRefusal)
-    ),
-    security(("bearer" = []))
-)]
-pub async fn get_health_sessions(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
-) -> Result<Json<HealthDeviceSessionsResponse>, HealthError> {
-    let (user_id, current_session_id) = health_identity(&claims)?;
-    let sessions = state
-        .storage
-        .sessions()
-        .get_active_for_user(user_id)
-        .await
-        .map_err(|_| HealthError::unavailable())?;
-    let mut health_sessions = Vec::new();
-    for session in sessions.into_iter().filter(|session| {
-        session.client_id.as_deref() == Some(treato_common::mobile_auth::HEALTH_CLIENT_ID)
-    }) {
-        let methods = state
-            .storage
-            .health()
-            .health_session_metadata(session.id)
-            .await
-            .ok()
-            .flatten()
-            .map(|metadata| metadata.authentication_methods)
-            .unwrap_or_default();
-        let approximate_location = match (&session.city, &session.country) {
-            (Some(city), Some(country)) => Some(format!("{city}, {country}")),
-            (Some(city), None) => Some(city.clone()),
-            (None, Some(country)) => Some(country.clone()),
-            _ => None,
-        };
-        health_sessions.push(HealthDeviceSession {
-            id: session.id.to_string(),
-            name: session
-                .device_name
-                .unwrap_or_else(|| "Treato Health device".into()),
-            platform: health_platform(session.os.as_deref(), session.device_type.as_deref()).into(),
-            approximate_location,
-            created_at: session.created_at,
-            last_activity_at: session.last_used,
-            authentication_methods: methods,
-            current: session.id == current_session_id,
-        });
-    }
-    let sessions = health_sessions;
-    Ok(Json(HealthDeviceSessionsResponse { sessions }))
-}
-
-#[utoipa::path(
-    delete,
-    path = "/v1/sessions/{session_id}",
-    tag = "Health sessions",
-    operation_id = "revoke_health_session",
-    params(("session_id" = String, Path)),
-    responses(
-        (status = 204, description = "Success"),
-        (status = 400, description = "Bad request", body = crate::openapi::HealthError),
-        (status = 403, description = "A recovery hold is active and no `session_revoke_held` proof was sent (`insufficient_assurance`)", body = crate::openapi::HealthError),
-        (status = 503, description = "Unavailable", body = crate::openapi::HealthError),
-        (status = 401, response = crate::openapi::EmptyRefusal)
-    ),
-    security(("bearer" = []))
-)]
-pub async fn revoke_health_session(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
-    headers: axum::http::HeaderMap,
-    Path(session_id): Path<String>,
-) -> Result<StatusCode, HealthError> {
-    let (user_id, current_session_id) = health_identity(&claims)?;
-    let target_id = Uuid::parse_str(&session_id).map_err(|_| HealthError::invalid_request())?;
-    if target_id == current_session_id {
-        return Err(HealthError::invalid_request());
-    }
-    let mut session = state
-        .storage
-        .sessions()
-        .get(target_id)
-        .await
-        .map_err(|_| HealthError::unavailable())?
-        .filter(|session| session.user_id == user_id)
-        .ok_or_else(HealthError::invalid_request)?;
-    // While a recovery hold is active, signing another session out needs a factor-made proof.
-    super::recovery_hold::require_proof_to_sign_others_out(
-        &state,
-        &headers,
-        user_id,
-        Some(&claims),
-    )
-    .await
-    .map_err(|e| {
-        if e.code() == super::console_guard::STEP_UP_REQUIRED {
-            health_error(StatusCode::FORBIDDEN, "insufficient_assurance")
-        } else {
-            HealthError::unavailable()
-        }
-    })?;
-    if let Some(family_id) = session.family_id {
-        state
-            .storage
-            .sessions()
-            .revoke_family(family_id)
-            .await
-            .map_err(|_| HealthError::unavailable())?;
-    } else {
-        session.is_revoked = true;
-        state
-            .storage
-            .sessions()
-            .update(&session)
-            .await
-            .map_err(|_| HealthError::unavailable())?;
-    }
-    Ok(StatusCode::NO_CONTENT)
-}
-
-#[utoipa::path(
-    post,
-    path = "/v1/sessions/revoke-others",
-    tag = "Health sessions",
-    operation_id = "revoke_other_health_sessions",
-    responses(
-        (status = 204, description = "Success"),
-        (status = 403, description = "Forbidden", body = crate::openapi::HealthError),
-        (status = 503, description = "Unavailable", body = crate::openapi::HealthError),
-        (status = 401, response = crate::openapi::EmptyRefusal)
-    ),
-    security(("bearer" = []))
-)]
-pub async fn revoke_other_health_sessions(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
-    headers: axum::http::HeaderMap,
-) -> Result<StatusCode, HealthError> {
-    let (user_id, current_session_id) = health_identity(&claims)?;
-    let idempotency_key = required_header(&headers, "idempotency-key")?;
-    let proof = headers
-        .get("x-treato-step-up")
-        .and_then(|value| value.to_str().ok())
-        .filter(|value| !value.is_empty())
-        .ok_or_else(|| health_error(StatusCode::FORBIDDEN, "insufficient_assurance"))?;
-    let operation_key = JwtService::hash_refresh_token(&format!("{user_id}\0{idempotency_key}"));
-    match state
-        .storage
-        .health()
-        .revoke_other_sessions(
-            user_id,
-            current_session_id,
-            &JwtService::hash_refresh_token(proof),
-            &operation_key,
-        )
-        .await
-        .map_err(|_| HealthError::unavailable())?
-    {
-        treato_storage::IdempotentActionOutcome::Executed
-        | treato_storage::IdempotentActionOutcome::Recovered => Ok(StatusCode::NO_CONTENT),
-        treato_storage::IdempotentActionOutcome::InvalidProof => Err(health_error(
-            StatusCode::FORBIDDEN,
-            "insufficient_assurance",
-        )),
-    }
-}
-
-fn health_platform(os: Option<&str>, device_type: Option<&str>) -> &'static str {
-    let value = os.or(device_type).unwrap_or("").to_ascii_lowercase();
-    if value.contains("ios") || value.contains("iphone") || value.contains("ipad") {
-        "ios"
-    } else if value.contains("android") {
-        "android"
-    } else if value.contains("web") || value.contains("desktop") {
-        "web"
-    } else {
-        "unknown"
-    }
 }
 
 /// Revoke all sessions except the caller's own (see [`caller_session_id`]). A token with no

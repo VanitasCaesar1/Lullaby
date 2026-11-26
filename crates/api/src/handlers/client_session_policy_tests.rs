@@ -109,9 +109,6 @@ async fn code_sign_in(state: &AppState, app: &Router, user: &User, client_id: &s
             created_at: now,
             expires_at: now + Duration::seconds(120),
             used: false,
-            authentication_method: Some("pwd".into()),
-            assurance_level: Some("baseline".into()),
-            security_transaction_id: None,
             amr: vec!["pwd".into()],
             acr: None,
             auth_time: Some(now),
@@ -289,6 +286,49 @@ async fn refresh_rotates_or_keeps_the_token_as_the_client_says() {
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
     assert!(res.json()["refresh_token"].is_string());
     cleanup(&state, &user, &[&kept, &rotating]).await;
+}
+
+/// `POST /oauth/revoke` (the discovery document's `revocation_endpoint`) ends the refresh token of
+/// any client, not only one app's: it answers `{}` and the token no longer refreshes.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_advertised_revocation_endpoint_revokes_any_clients_refresh_token() {
+    if test_database_url().is_none() {
+        return;
+    }
+    let state = test_state().await;
+    let app = app_for(state.clone()).await;
+    let user = user(&state).await;
+    let kept = client(&state, OAuthClient::without_refresh_rotation).await;
+    let body = code_sign_in(&state, &app, &user, &kept).await;
+    let token = body["refresh_token"].as_str().unwrap().to_string();
+    assert_eq!(refresh(&app, &kept, &token).await.status, StatusCode::OK);
+
+    let encoded = format!(
+        "token={}&token_type_hint=refresh_token&client_id={}",
+        urlencoding::encode(&token),
+        urlencoding::encode(&kept)
+    );
+    let res = send(
+        &app,
+        Request::builder()
+            .method(Method::POST)
+            .uri("/oauth/revoke")
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .body(Body::from(encoded))
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    assert_eq!(res.json(), json!({}));
+    let res = refresh(&app, &kept, &token).await;
+    assert!(
+        res.status.is_client_error(),
+        "{} {}",
+        res.status,
+        res.text()
+    );
+    assert!(res.json().get("access_token").is_none());
+    cleanup(&state, &user, &[&kept]).await;
 }
 
 #[test]

@@ -1,5 +1,5 @@
 //! Email codes have a purpose (enterprise SSO design §A.10, commit A12): a code only verifies for
-//! what it was sent for, and each of the five handlers that send one says what that is.
+//! what it was sent for, and each of the four handlers that send one says what that is.
 //!
 //! DB-backed, with a local Redis for the codes and a stand-in for the mail provider: every test
 //! returns at once without `TREATO_TEST_DATABASE_URL` or without a `redis-server`.
@@ -18,12 +18,11 @@ use crate::test_support::{
 };
 use crate::AppState;
 
-const ALL: [EmailOtpPurpose; 8] = [
+const ALL: [EmailOtpPurpose; 7] = [
     EmailOtpPurpose::SignIn,
     EmailOtpPurpose::SignUp,
     EmailOtpPurpose::Reauth,
     EmailOtpPurpose::Recovery,
-    EmailOtpPurpose::HealthSignIn,
     EmailOtpPurpose::SsoLink,
     EmailOtpPurpose::SetupLink,
     EmailOtpPurpose::Merge,
@@ -164,7 +163,7 @@ async fn a_sign_in_code_still_signs_in() {
 
 /// Each sender stores the purpose that is its own, and only that one is pending for the address.
 #[tokio::test(flavor = "multi_thread")]
-async fn each_of_the_five_senders_sends_its_own_purpose() {
+async fn each_of_the_four_senders_sends_its_own_purpose() {
     let Some(h) = harness().await else { return };
     let _row = ROW_LOCK.lock().await;
 
@@ -242,58 +241,23 @@ async fn each_of_the_five_senders_sends_its_own_purpose() {
     assert_eq!(res.status, StatusCode::ACCEPTED, "{}", res.text());
     assert_eq!(pending_purposes(&h, &address).await, ["recovery"]);
     let _ = h.state.storage.users().delete(user.id).await;
-
-    // `health_sign_in`: Treato Health's challenge for an email destination.
-    super::health_sso_tests::with_health_client(&h.state).await;
-    let address = email();
-    let res = post_health_challenge(&h, &address).await;
-    assert_eq!(res.status, StatusCode::ACCEPTED, "{}", res.text());
-    assert_eq!(pending_purposes(&h, &address).await, ["health_sign_in"]);
 }
 
-async fn post_health_challenge(h: &Harness, destination: &str) -> TestResponse {
-    request_json_with(
-        &h.app,
-        Method::POST,
-        "/v1/mobile-auth/otp/challenges",
-        &json!({
-            "client_id": treato_common::mobile_auth::HEALTH_CLIENT_ID,
-            "channel": "email",
-            "destination": destination,
-            "purpose": "sign_in",
-            "redirect_uri": super::health_sso_tests::HEALTH_REDIRECT,
-            "code_challenge": "a".repeat(43),
-            "code_challenge_method": "S256",
-            "state": "b".repeat(22),
-        }),
-        &[
-            (
-                "idempotency-key",
-                super::health_otp::opaque("idem_").as_str(),
-            ),
-            (
-                "x-installation-id",
-                super::health_otp::opaque("inst_").as_str(),
-            ),
-            ("x-real-ip", crate::test_http::own_ip().as_str()),
-        ],
-    )
-    .await
-}
-
-/// A code from one sender does not verify at another: Health's challenge code is not a
-/// sign-in code, and a sign-in code is not Health's.
+/// A code from one sender does not verify at another: a recovery code is not a sign-in code, and
+/// a sign-in code is not a recovery code.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_code_from_one_sender_does_not_verify_at_another() {
     let Some(h) = harness().await else { return };
     let _row = ROW_LOCK.lock().await;
-    super::health_sso_tests::with_health_client(&h.state).await;
 
-    // Health's code at `/email/otp/verify`.
+    // A recovery code at `/email/otp/verify`.
     let address = email();
     let user = user_with_email(&h, &address).await;
-    let res = post_health_challenge(&h, &address).await;
-    assert_eq!(res.status, StatusCode::ACCEPTED, "{}", res.text());
+    h.state
+        .email_otp_service
+        .send_otp(&address, None, EmailOtpPurpose::Recovery)
+        .await
+        .unwrap();
     let code = h.stub.last_code().expect("the code was mailed");
     let res = post(
         &h,
@@ -303,7 +267,7 @@ async fn a_code_from_one_sender_does_not_verify_at_another() {
     .await;
     assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
 
-    // A sign-in code at Health's challenge: the provider check fails, so no code is issued.
+    // A sign-in code where a recovery code is expected: the provider check fails.
     let id = h
         .state
         .email_otp_service
@@ -318,7 +282,7 @@ async fn a_code_from_one_sender_does_not_verify_at_another() {
             &id.to_string(),
             &address,
             &sign_in_code,
-            EmailOtpPurpose::HealthSignIn,
+            EmailOtpPurpose::Recovery,
         )
         .await
         .unwrap_err();

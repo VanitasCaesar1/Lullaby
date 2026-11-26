@@ -102,8 +102,6 @@ pub struct Session {
 
 /// `acr` of a sign-in with two factor classes.
 pub const ACR_MFA: &str = "urn:treato:mfa";
-/// `acr` of Treato Health's strong sign-in.
-pub const ACR_STRONG: &str = "urn:treato:strong";
 
 /// How a session was signed in: the methods (`amr`), the class (`acr`) and when (`auth_time`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

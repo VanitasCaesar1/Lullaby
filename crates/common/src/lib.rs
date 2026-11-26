@@ -13,7 +13,6 @@ pub mod factor;
 pub mod group;
 pub mod jwt_template;
 pub mod lockout;
-pub mod mobile_auth;
 pub mod oauth;
 pub mod oidc;
 pub mod organization;
@@ -26,6 +25,7 @@ pub mod session;
 pub mod sign_in_experience;
 pub mod sms;
 pub mod social;
+pub mod step_up;
 pub mod user;
 pub mod verification;
 pub mod webhook;
@@ -43,10 +43,6 @@ pub use email::{EmailConfig, EmailTemplate};
 pub use error::{ClaimName, Error, Result};
 pub use group::{Group, GroupMember, GroupRole};
 pub use lockout::{AccountLockout, ImpersonationLog, UserKnownIp};
-pub use mobile_auth::{
-    HealthOtpChallenge, HealthRefreshToken, HealthSecurityTransaction, HealthSessionMetadata,
-    HealthTokenResponse, OtpChannel,
-};
 pub use oauth::{
     AuthorizationCode, ClientType, DeviceCode, DeviceCodeStatus, OAuthClient, TokenInfo, TokenType,
     UserConsent,
@@ -62,9 +58,7 @@ pub use organization::{
 pub use password_policy::{BreachCheckMode, PasswordHistory, PasswordHistoryEntry, PasswordPolicy};
 pub use ratelimit::{EndpointLimit, RateLimitConfig, RateLimitEntry, RateLimitResult};
 pub use scope::{all_scopes, is_valid_scope, ScopeCategory, ScopeDefinition};
-pub use session::{
-    is_hosted_sign_in_client, Session, SessionAssurance, SessionLifetime, ACR_MFA, ACR_STRONG,
-};
+pub use session::{is_hosted_sign_in_client, Session, SessionAssurance, SessionLifetime, ACR_MFA};
 pub use sign_in_experience::{
     AdaptiveMfa, CaptchaSettings, MfaPolicy, MfaSettings, SignInExperience, SignInMethod,
     SignUpSettings,

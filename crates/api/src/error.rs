@@ -11,7 +11,7 @@
 //! refusals the web matches). All other constructors keep `{"error": "<message>"}`.
 //!
 //! Endpoints with their own wire shapes (OAuth `{"error","error_description"}`,
-//! Health `{"error":{"code","message"}}`) keep building those bodies themselves.
+//! `handlers::coded_error`'s `{"error":{"code","message"}}`) keep building those bodies themselves.
 
 use std::fmt::Display;
 

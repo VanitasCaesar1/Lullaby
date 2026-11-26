@@ -212,7 +212,6 @@ async fn password_and_totp_assurance_survives_the_code_the_id_token_and_both_ref
         .unwrap()
         .unwrap();
     assert_eq!(stored.amr, want_amr(), "the code carries the session's amr");
-    assert_eq!(stored.authentication_method.as_deref(), Some("password"));
 
     // Code exchange: access token, ID token and the app session.
     let tokens = form(

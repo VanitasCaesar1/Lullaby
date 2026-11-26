@@ -198,20 +198,6 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
         .get("/scopes", handlers::list_scopes)
         // Identifier-first flow (Universal Login)
         .post("/identify", handlers::identify)
-        .post("/v1/mobile-auth/otp/challenges", handlers::create_challenge)
-        .post(
-            "/v1/mobile-auth/otp/challenges/:challenge_id/resend",
-            handlers::resend_challenge,
-        )
-        .post(
-            "/v1/mobile-auth/otp/challenges/:challenge_id/verify",
-            handlers::verify_challenge,
-        )
-        .get("/passkeys/enroll", handlers::hosted_enrollment)
-        .post(
-            "/passkeys/enroll/finish",
-            handlers::hosted_enrollment_finish,
-        )
         // Recovery ladder (Section 18: Account Integrity — public, user is locked out)
         .post("/recovery/initiate", handlers::initiate_recovery)
         .post("/recovery/send", handlers::send_recovery_code)
@@ -469,19 +455,6 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
         .get("/sessions", handlers::get_sessions)
         .delete("/sessions/:id", handlers::revoke_session)
         .post("/sessions/revoke-all", handlers::revoke_all_sessions)
-        .post(
-            "/v1/security/passkey-enrollments",
-            handlers::start_enrollment,
-        )
-        .post(
-            "/v1/security/passkey-enrollments/:transaction_id/complete",
-            handlers::complete_enrollment,
-        )
-        .post("/v1/security/step-up", handlers::start_step_up)
-        .post(
-            "/v1/security/step-up/:transaction_id/complete",
-            handlers::complete_step_up,
-        )
         .post("/v1/security/deletion-otp", handlers::start_deletion_otp)
         .post(
             "/v1/security/deletion-otp/:challenge_id/verify",
@@ -491,12 +464,6 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
         .post(
             "/v1/security/deletion-password",
             handlers::verify_deletion_password,
-        )
-        .get("/v1/sessions", handlers::get_health_sessions)
-        .delete("/v1/sessions/:session_id", handlers::revoke_health_session)
-        .post(
-            "/v1/sessions/revoke-others",
-            handlers::revoke_other_health_sessions,
         )
         // Security - Login History
         .get("/security/login-history", handlers::get_login_history)

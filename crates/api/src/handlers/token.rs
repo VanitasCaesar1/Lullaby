@@ -7,13 +7,6 @@ use chrono::{Duration, Utc};
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 use treato_auth_core::{verify_pkce, JwtService, TreatoClaims};
-use treato_common::{
-    mobile_auth::{
-        valid_idempotency_key, HEALTH_ACCESS_TTL_SECS, HEALTH_CLIENT_ID,
-        HEALTH_REFRESH_ABSOLUTE_SECS, HEALTH_REFRESH_INACTIVITY_SECS,
-    },
-    HealthRefreshToken, HealthSessionMetadata, HealthTokenResponse,
-};
 use treato_common::{oauth::scopes, IdTokenClaims, Session, TokenInfo, TokenType};
 
 use crate::sso_binding::SessionBinding;
@@ -58,8 +51,6 @@ pub struct TokenResponse {
     pub refresh_absolute_expires_at: Option<chrono::DateTime<Utc>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub session_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub refresh_family_id: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -87,20 +78,6 @@ pub async fn token(
     headers: HeaderMap,
     axum::Form(req): axum::Form<TokenRequest>,
 ) -> Result<Json<TokenResponse>, (StatusCode, Json<TokenErrorResponse>)> {
-    let health_code = match req.code.as_deref() {
-        Some(code) if req.grant_type == "authorization_code" => state
-            .storage
-            .codes()
-            .get(code)
-            .await
-            .ok()
-            .flatten()
-            .is_some_and(|stored| stored.client_id == HEALTH_CLIENT_ID),
-        _ => false,
-    };
-    if uses_health_token_path(&req.grant_type, req.client_id.as_deref(), health_code) {
-        return handle_health_token(&state, &headers, &req).await;
-    }
     match req.grant_type.as_str() {
         "authorization_code" => handle_authorization_code(&state, &headers, &req).await,
         "refresh_token" => handle_refresh_token(&state, &headers, &req).await,
@@ -150,7 +127,6 @@ pub async fn token(
                     refresh_inactivity_expires_in: None,
                     refresh_absolute_expires_at: None,
                     session_id: None,
-                    refresh_family_id: None,
                 })),
                 Err((status, err_json)) => Err(token_error(
                     status,
@@ -165,14 +141,6 @@ pub async fn token(
             Some("Grant type not supported"),
         )),
     }
-}
-
-pub(crate) fn uses_health_token_path(
-    grant_type: &str,
-    client_id: Option<&str>,
-    health_code: bool,
-) -> bool {
-    health_code || (client_id == Some(HEALTH_CLIENT_ID) && grant_type == "refresh_token")
 }
 
 async fn handle_authorization_code(
@@ -621,7 +589,6 @@ async fn handle_authorization_code(
         refresh_inactivity_expires_in: None,
         refresh_absolute_expires_at: None,
         session_id: Some(session_id.to_string()),
-        refresh_family_id: None,
     }))
 }
 
@@ -771,7 +738,6 @@ async fn handle_client_credentials(
         refresh_inactivity_expires_in: None,
         refresh_absolute_expires_at: None,
         session_id: None,
-        refresh_family_id: None,
     }))
 }
 
@@ -1124,437 +1090,7 @@ async fn handle_refresh_token(
         ),
         refresh_absolute_expires_at: Some(absolute_deadline),
         session_id: Some(session.id.to_string()),
-        refresh_family_id: None,
     }))
-}
-
-async fn handle_health_token(
-    state: &AppState,
-    headers: &HeaderMap,
-    req: &TokenRequest,
-) -> Result<Json<TokenResponse>, (StatusCode, Json<TokenErrorResponse>)> {
-    let attempt_id = headers
-        .get("idempotency-key")
-        .and_then(|value| value.to_str().ok())
-        .filter(|value| valid_idempotency_key(value))
-        .ok_or_else(|| {
-            token_error(
-                StatusCode::BAD_REQUEST,
-                "invalid_request",
-                Some("Idempotency-Key is required"),
-            )
-        })?;
-
-    let response = match req.grant_type.as_str() {
-        "authorization_code" => exchange_health_code(state, req, attempt_id).await?,
-        "refresh_token" => rotate_health_refresh(state, req, attempt_id).await?,
-        _ => unreachable!(),
-    };
-    Ok(Json(health_token_response(response)))
-}
-
-async fn exchange_health_code(
-    state: &AppState,
-    req: &TokenRequest,
-    attempt_id: &str,
-) -> Result<HealthTokenResponse, (StatusCode, Json<TokenErrorResponse>)> {
-    let code = req.code.as_deref().ok_or_else(|| {
-        token_error(
-            StatusCode::BAD_REQUEST,
-            "invalid_request",
-            Some("code is required"),
-        )
-    })?;
-    let redirect_uri = req.redirect_uri.as_deref().ok_or_else(|| {
-        token_error(
-            StatusCode::BAD_REQUEST,
-            "invalid_request",
-            Some("redirect_uri is required"),
-        )
-    })?;
-    let verifier = req.code_verifier.as_deref().ok_or_else(|| {
-        token_error(
-            StatusCode::BAD_REQUEST,
-            "invalid_request",
-            Some("code_verifier is required"),
-        )
-    })?;
-    if req.client_secret.is_some() {
-        return Err(token_error(
-            StatusCode::UNAUTHORIZED,
-            "invalid_client",
-            Some("Public clients must not authenticate with a secret"),
-        ));
-    }
-    if req.client_id.as_deref() != Some(HEALTH_CLIENT_ID) {
-        return Err(token_error(
-            StatusCode::UNAUTHORIZED,
-            "invalid_client",
-            None,
-        ));
-    }
-
-    let auth_code = state
-        .storage
-        .codes()
-        .get(code)
-        .await
-        .map_err(|_| {
-            token_error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "temporarily_unavailable",
-                None,
-            )
-        })?
-        .ok_or_else(|| token_error(StatusCode::UNAUTHORIZED, "invalid_grant", None))?;
-    if auth_code.client_id != HEALTH_CLIENT_ID
-        || auth_code.redirect_uri != redirect_uri
-        || auth_code.expires_at <= Utc::now()
-        || auth_code.security_transaction_id.is_some()
-        || auth_code.code_challenge_method.as_deref() != Some("S256")
-        || !verify_pkce(
-            verifier,
-            auth_code.code_challenge.as_deref().unwrap_or(""),
-            "S256",
-        )
-        .unwrap_or(false)
-    {
-        return Err(token_error(StatusCode::UNAUTHORIZED, "invalid_grant", None));
-    }
-    // Treato Health does not take SSO (design §A.8): a code that carries an organization binding
-    // is refused whatever minted it. The code is left to expire, as for any other invalid code.
-    if auth_code.sso_org_id.is_some() {
-        return Err(token_error(
-            StatusCode::FORBIDDEN,
-            "sso_not_for_health",
-            Some("Treato Health does not support single sign-on"),
-        ));
-    }
-    // The code's redirect_uri must be registered for the Health client.
-    let health_client = state
-        .storage
-        .clients()
-        .get(HEALTH_CLIENT_ID)
-        .await
-        .map_err(|_| {
-            token_error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "temporarily_unavailable",
-                None,
-            )
-        })?
-        .ok_or_else(|| token_error(StatusCode::UNAUTHORIZED, "invalid_client", None))?;
-    if !health_client.is_redirect_uri_valid(&auth_code.redirect_uri) {
-        return Err(token_error(StatusCode::UNAUTHORIZED, "invalid_grant", None));
-    }
-    let user = state
-        .storage
-        .users()
-        .get(auth_code.user_id)
-        .await
-        .map_err(|_| {
-            token_error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "temporarily_unavailable",
-                None,
-            )
-        })?
-        .ok_or_else(|| token_error(StatusCode::UNAUTHORIZED, "invalid_grant", None))?;
-
-    let now = Utc::now();
-    let absolute_expires_at = now + Duration::seconds(HEALTH_REFRESH_ABSOLUTE_SECS);
-    let inactivity_expires_at = now + Duration::seconds(HEALTH_REFRESH_INACTIVITY_SECS);
-    let family_id = uuid::Uuid::new_v4();
-    let method = auth_code
-        .authentication_method
-        .clone()
-        .unwrap_or_else(|| "password".into());
-    let assurance = auth_code
-        .assurance_level
-        .clone()
-        .unwrap_or_else(|| "baseline".into());
-    let strong_until = (assurance == "strong").then_some(now + Duration::minutes(5));
-    let methods = vec![method];
-    let refresh = state.jwt_service.create_refresh_token();
-    let refresh_hash = JwtService::hash_refresh_token(&refresh);
-    let session = Session::new(user.id, refresh_hash.clone(), inactivity_expires_at)
-        .with_family(family_id)
-        .with_app_source(Some("health".into()), Some(HEALTH_CLIENT_ID.into()));
-    let session_id = session.id;
-    let access = state
-        .jwt_service
-        .create_health_access_token(user.id, session_id, &assurance, &methods, now)
-        .map_err(|_| {
-            token_error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "temporarily_unavailable",
-                None,
-            )
-        })?;
-    let metadata = HealthSessionMetadata {
-        session_id,
-        family_id,
-        assurance_level: assurance,
-        authentication_methods: methods,
-        authenticated_at: now,
-        strong_until,
-        absolute_expires_at,
-    };
-    let token_scopes = vec!["health.session".to_string()];
-    let access_info = TokenInfo {
-        token_hash: JwtService::hash_refresh_token(&access),
-        token_type: TokenType::Access,
-        client_id: HEALTH_CLIENT_ID.into(),
-        user_id: user.id,
-        scopes: token_scopes.clone(),
-        created_at: now,
-        expires_at: now + Duration::seconds(HEALTH_ACCESS_TTL_SECS as i64),
-        revoked: false,
-    };
-    let refresh_info = TokenInfo {
-        token_hash: refresh_hash.clone(),
-        token_type: TokenType::Refresh,
-        client_id: HEALTH_CLIENT_ID.into(),
-        user_id: user.id,
-        scopes: token_scopes.clone(),
-        created_at: now,
-        expires_at: absolute_expires_at,
-        revoked: false,
-    };
-    let refresh_record = HealthRefreshToken {
-        token_hash: refresh_hash,
-        session_id,
-        family_id,
-        client_id: HEALTH_CLIENT_ID.into(),
-        user_id: user.id,
-        scopes: token_scopes,
-        issued_at: now,
-        inactivity_expires_at,
-        absolute_expires_at,
-        spent_at: None,
-        refresh_attempt_id: None,
-        successor_response: None,
-        recovery_expires_at: None,
-    };
-    let response = HealthTokenResponse {
-        token_type: "Bearer".into(),
-        access_token: access,
-        expires_in: HEALTH_ACCESS_TTL_SECS,
-        refresh_token: refresh,
-        refresh_inactivity_expires_in: HEALTH_REFRESH_INACTIVITY_SECS as u64,
-        refresh_absolute_expires_at: absolute_expires_at,
-        scope: "health.session".into(),
-        session_id: session_id.to_string(),
-        refresh_family_id: family_id.to_string(),
-    };
-    let request_hash = JwtService::hash_refresh_token(&format!(
-        "{}\0{}\0{}\0{}",
-        HEALTH_CLIENT_ID, code, redirect_uri, verifier,
-    ));
-    match state
-        .storage
-        .health()
-        .complete_code_exchange(
-            code,
-            attempt_id,
-            &request_hash,
-            &session,
-            &metadata,
-            &access_info,
-            &refresh_info,
-            &refresh_record,
-            &response,
-        )
-        .await
-        .map_err(|_| {
-            token_error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "temporarily_unavailable",
-                None,
-            )
-        })? {
-        treato_storage::CodeExchangeOutcome::Issued => Ok(response),
-        treato_storage::CodeExchangeOutcome::Recovered(response) => Ok(response),
-        treato_storage::CodeExchangeOutcome::Invalid => {
-            Err(token_error(StatusCode::UNAUTHORIZED, "invalid_grant", None))
-        }
-    }
-}
-
-async fn rotate_health_refresh(
-    state: &AppState,
-    req: &TokenRequest,
-    attempt_id: &str,
-) -> Result<HealthTokenResponse, (StatusCode, Json<TokenErrorResponse>)> {
-    if req.client_secret.is_some() {
-        return Err(token_error(
-            StatusCode::UNAUTHORIZED,
-            "invalid_client",
-            None,
-        ));
-    }
-    let raw = req.refresh_token.as_deref().ok_or_else(|| {
-        token_error(
-            StatusCode::BAD_REQUEST,
-            "invalid_request",
-            Some("refresh_token is required"),
-        )
-    })?;
-    let predecessor_hash = JwtService::hash_refresh_token(raw);
-    let predecessor = state
-        .storage
-        .health()
-        .get_health_refresh(&predecessor_hash)
-        .await
-        .map_err(|_| {
-            token_error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "temporarily_unavailable",
-                None,
-            )
-        })?
-        .ok_or_else(|| token_error(StatusCode::UNAUTHORIZED, "invalid_grant", None))?;
-    if predecessor.client_id != HEALTH_CLIENT_ID {
-        return Err(token_error(StatusCode::UNAUTHORIZED, "invalid_grant", None));
-    }
-    let metadata = state
-        .storage
-        .health()
-        .health_session_metadata(predecessor.session_id)
-        .await
-        .map_err(|_| {
-            token_error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "temporarily_unavailable",
-                None,
-            )
-        })?
-        .ok_or_else(|| token_error(StatusCode::UNAUTHORIZED, "invalid_grant", None))?;
-    let user = state
-        .storage
-        .users()
-        .get(predecessor.user_id)
-        .await
-        .map_err(|_| {
-            token_error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "temporarily_unavailable",
-                None,
-            )
-        })?
-        .ok_or_else(|| token_error(StatusCode::UNAUTHORIZED, "invalid_grant", None))?;
-    // A suspended or deleted account cannot rotate a Health refresh token.
-    let user = super::ensure_user_active(user)
-        .map_err(|e| token_error(e.status(), super::ACCOUNT_SUSPENDED, None))?;
-    let now = Utc::now();
-    let inactivity_expires_at = std::cmp::min(
-        now + Duration::seconds(HEALTH_REFRESH_INACTIVITY_SECS),
-        predecessor.absolute_expires_at,
-    );
-    let access = state
-        .jwt_service
-        .create_health_access_token(
-            user.id,
-            predecessor.session_id,
-            &metadata.assurance_level,
-            &metadata.authentication_methods,
-            metadata.authenticated_at,
-        )
-        .map_err(|_| {
-            token_error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "temporarily_unavailable",
-                None,
-            )
-        })?;
-    let refresh = state.jwt_service.create_refresh_token();
-    let successor_hash = JwtService::hash_refresh_token(&refresh);
-    let successor = HealthRefreshToken {
-        token_hash: successor_hash.clone(),
-        session_id: predecessor.session_id,
-        family_id: predecessor.family_id,
-        client_id: HEALTH_CLIENT_ID.into(),
-        user_id: user.id,
-        scopes: predecessor.scopes.clone(),
-        issued_at: now,
-        inactivity_expires_at,
-        absolute_expires_at: predecessor.absolute_expires_at,
-        spent_at: None,
-        refresh_attempt_id: None,
-        successor_response: None,
-        recovery_expires_at: None,
-    };
-    let access_info = TokenInfo {
-        token_hash: JwtService::hash_refresh_token(&access),
-        token_type: TokenType::Access,
-        client_id: HEALTH_CLIENT_ID.into(),
-        user_id: user.id,
-        scopes: predecessor.scopes.clone(),
-        created_at: now,
-        expires_at: now + Duration::seconds(HEALTH_ACCESS_TTL_SECS as i64),
-        revoked: false,
-    };
-    let refresh_info = TokenInfo {
-        token_hash: successor_hash,
-        token_type: TokenType::Refresh,
-        client_id: HEALTH_CLIENT_ID.into(),
-        user_id: user.id,
-        scopes: predecessor.scopes,
-        created_at: now,
-        expires_at: predecessor.absolute_expires_at,
-        revoked: false,
-    };
-    let response = HealthTokenResponse {
-        token_type: "Bearer".into(),
-        access_token: access,
-        expires_in: HEALTH_ACCESS_TTL_SECS,
-        refresh_token: refresh,
-        refresh_inactivity_expires_in: (inactivity_expires_at - now).num_seconds().max(0) as u64,
-        refresh_absolute_expires_at: predecessor.absolute_expires_at,
-        scope: "health.session".into(),
-        session_id: predecessor.session_id.to_string(),
-        refresh_family_id: predecessor.family_id.to_string(),
-    };
-    match state
-        .storage
-        .health()
-        .rotate_refresh(
-            &predecessor_hash,
-            attempt_id,
-            &successor,
-            &access_info,
-            &refresh_info,
-            &response,
-        )
-        .await
-        .map_err(|_| {
-            token_error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "temporarily_unavailable",
-                None,
-            )
-        })? {
-        treato_storage::RefreshOutcome::Rotated => Ok(response),
-        treato_storage::RefreshOutcome::Recovered(response) => Ok(response),
-        treato_storage::RefreshOutcome::Invalid | treato_storage::RefreshOutcome::ReuseDetected => {
-            Err(token_error(StatusCode::UNAUTHORIZED, "invalid_grant", None))
-        }
-    }
-}
-
-fn health_token_response(value: HealthTokenResponse) -> TokenResponse {
-    TokenResponse {
-        access_token: value.access_token,
-        token_type: value.token_type,
-        expires_in: value.expires_in,
-        refresh_token: Some(value.refresh_token),
-        id_token: None,
-        scope: Some(value.scope),
-        refresh_inactivity_expires_in: Some(value.refresh_inactivity_expires_in),
-        refresh_absolute_expires_at: Some(value.refresh_absolute_expires_at),
-        session_id: Some(value.session_id),
-        refresh_family_id: Some(value.refresh_family_id),
-    }
 }
 
 fn extract_client_credentials(
@@ -1629,7 +1165,7 @@ fn base64_decode(input: &str) -> Result<Vec<u8>, ()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{extract_client_credentials, uses_health_token_path, TokenRequest};
+    use super::{extract_client_credentials, TokenRequest};
     use axum::http::{header::AUTHORIZATION, HeaderMap, HeaderValue};
 
     fn empty_request() -> TokenRequest {
@@ -1674,19 +1210,5 @@ mod tests {
             HeaderValue::from_static("Basic !!!not-base64!!!"),
         );
         assert!(extract_client_credentials(&headers, &empty_request()).is_err());
-    }
-
-    #[test]
-    fn treato_health_uses_its_own_token_path() {
-        assert!(uses_health_token_path(
-            "refresh_token",
-            Some("treato-health"),
-            false,
-        ));
-        assert!(!uses_health_token_path(
-            "refresh_token",
-            Some("test-native"),
-            false,
-        ));
     }
 }

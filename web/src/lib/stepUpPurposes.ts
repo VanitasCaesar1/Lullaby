@@ -1,6 +1,6 @@
 /**
  * Which step-up purposes a code sent to the phone or inbox can never mint. The server refuses `method: "otp"` for
- * every purpose in `ANCHORED_STEP_UP_PURPOSES` (`crates/common/src/mobile_auth.rs`) and for `factor_enrol`, `mfa_change` and `passkey_change` (`FACTOR_ONLY_STEP_UP_PURPOSES`), so the
+ * every purpose in `ANCHORED_STEP_UP_PURPOSES` (`crates/common/src/step_up.rs`) and for `factor_enrol`, `mfa_change` and `passkey_change` (`FACTOR_ONLY_STEP_UP_PURPOSES`), so the
  * dialog offers only the authenticator app and passkeys for them. Kept here, apart from the dialog, so a test can read
  * it and a new anchored purpose cannot be forgotten in the UI.
  */

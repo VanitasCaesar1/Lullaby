@@ -21,9 +21,7 @@ use sqlx::PgPool;
 use treato_common::config::DatabaseConfig;
 use treato_common::{OidcClaimMapping, OidcConfig, Organization, SecretBox, SsoConfig, User};
 use treato_storage::secrets::{
-    aad_exchange_response, aad_health_otp_code, aad_log_stream_secret, aad_signing_key,
-    STORE_EXCHANGE_RESPONSE, STORE_HEALTH_OTP_CODE, STORE_LOG_STREAM, STORE_SAML_SP_KEY,
-    STORE_SIGNING_KEY,
+    aad_log_stream_secret, aad_signing_key, STORE_LOG_STREAM, STORE_SAML_SP_KEY, STORE_SIGNING_KEY,
 };
 use treato_storage::webhooks::NewWebhook;
 use treato_storage::SaveOutcome;
@@ -37,14 +35,7 @@ const T2: &str = "t2:ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=";
 /// Whether a status entry is one of the five columns the main status and rotation test plants
 /// rows in (the others have their own tests below).
 fn own_test_store(store: &str) -> bool {
-    ![
-        STORE_SIGNING_KEY,
-        STORE_LOG_STREAM,
-        STORE_SAML_SP_KEY,
-        STORE_HEALTH_OTP_CODE,
-        STORE_EXCHANGE_RESPONSE,
-    ]
-    .contains(&store)
+    ![STORE_SIGNING_KEY, STORE_LOG_STREAM, STORE_SAML_SP_KEY].contains(&store)
 }
 
 static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -441,9 +432,9 @@ async fn rotation_moves_every_row_to_the_active_key_and_status_reports_no_stragg
     assert!(before.enabled);
     assert_eq!(before.active_kid.as_deref(), Some("t2"));
     assert_eq!(before.kids, ["t2", "t1"]);
-    assert_eq!(before.stores.len(), 10);
-    // The five columns above have rows on both counts; `signing_keys`, `log_streams`,
-    // `saml_sp_keys` and the two sealed one-time values are covered by their own tests.
+    assert_eq!(before.stores.len(), 8);
+    // The five columns above have rows on both counts; `signing_keys`, `log_streams` and
+    // `saml_sp_keys` are covered by their own tests.
     for s in before.stores.iter().filter(|s| own_test_store(s.store)) {
         assert!(s.other_kid >= 1, "{s:?}");
         assert!(s.plaintext >= 1, "{s:?}");
@@ -1075,234 +1066,4 @@ async fn rotate_all_reseals_log_streams() {
     let back = storage(&url, &format!("{T1},{T2}")).await;
     back.secrets().rotate_all().await.unwrap();
     wipe_log_streams(&pool).await;
-}
-
-// ---- sealed one-time values (migration 104): `authorization_codes.exchange_response_sealed`
-// under `authorization_codes.exchange_response:<code hash>` and
-// `health_otp_challenges.authorization_code_sealed` under
-// `health_otp_challenges.authorization_code:<challenge id>` ----
-
-async fn wipe_sealed_one_time_values(pool: &PgPool) {
-    for sql in [
-        "DELETE FROM authorization_codes WHERE client_id = 'sealed-test'",
-        "DELETE FROM health_otp_challenges WHERE client_id = 'sealed-test'",
-        "DELETE FROM oauth_clients WHERE id = 'sealed-test'",
-    ] {
-        sqlx::query(sql).execute(pool).await.unwrap();
-    }
-    sqlx::query("INSERT INTO oauth_clients (id, name) VALUES ('sealed-test', 'Sealed test')")
-        .execute(pool)
-        .await
-        .unwrap();
-}
-
-/// An exchanged code row holding `sealed` exactly as given, keyed by `code_hash`.
-async fn plant_exchange_response(pool: &PgPool, code_hash: &str, sealed: &str) {
-    sqlx::query(
-        "INSERT INTO authorization_codes (code, client_id, user_id, redirect_uri, expires_at, \
-                                          used, exchange_response_sealed) \
-         VALUES ($1, 'sealed-test', $2, 'x://cb', NOW() + INTERVAL '2 minutes', TRUE, $3)",
-    )
-    .bind(code_hash)
-    .bind(Uuid::new_v4())
-    .bind(sealed)
-    .execute(pool)
-    .await
-    .unwrap();
-}
-
-/// A completed challenge holding `sealed` exactly as given.
-async fn plant_sealed_otp_code(pool: &PgPool, id: &str, sealed: &str) {
-    sqlx::query(
-        "INSERT INTO health_otp_challenges (id, client_id, channel, destination, \
-             destination_hint, purpose, redirect_uri, code_challenge, code_challenge_method, \
-             oauth_state, installation_hash, create_idempotency_key, authorization_code, \
-             authorization_code_sealed, expires_at, resend_at) \
-         VALUES ($1, 'sealed-test', 'sms', '+910000000000', '+91 ••••00', 'sign_in', 'x://cb', \
-             'c', 'S256', 's', 'h', $1, 'a-hash', $2, NOW() + INTERVAL '1 hour', NOW())",
-    )
-    .bind(id)
-    .bind(sealed)
-    .execute(pool)
-    .await
-    .unwrap();
-}
-
-async fn counts_of(store: &Storage, name: &str) -> treato_storage::secrets::StoreCounts {
-    store
-        .secrets()
-        .status()
-        .await
-        .unwrap()
-        .stores
-        .into_iter()
-        .find(|s| s.store == name)
-        .unwrap_or_else(|| panic!("a {name} entry in the status"))
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn secrets_status_counts_the_sealed_one_time_values() {
-    let Some(url) = test_url() else {
-        return;
-    };
-    let _guard = LOCK.lock().await;
-    let pool = pool(&url).await;
-    wipe_sealed_one_time_values(&pool).await;
-    // Other tests leave sealed rows in these tables, so the counts are read as deltas.
-    let t1 = storage(&url, T1).await;
-    let both = storage(&url, &format!("{T2},{T1}")).await;
-    let base_t1 = (
-        counts_of(&t1, STORE_EXCHANGE_RESPONSE).await,
-        counts_of(&t1, STORE_HEALTH_OTP_CODE).await,
-    );
-    let base_both = (
-        counts_of(&both, STORE_EXCHANGE_RESPONSE).await,
-        counts_of(&both, STORE_HEALTH_OTP_CODE).await,
-    );
-    let seal = |keys: &str, aad: &str, value: &str| {
-        SecretBox::parse(keys).unwrap().encrypt(value, aad).unwrap()
-    };
-    let (a, b) = ("hash-a".to_string(), "hash-b".to_string());
-    plant_exchange_response(
-        &pool,
-        &a,
-        &seal(T1, &aad_exchange_response(&a), "{\"x\":1}"),
-    )
-    .await;
-    plant_exchange_response(&pool, &b, "{\"legacy\":\"plaintext\"}").await;
-    plant_sealed_otp_code(
-        &pool,
-        "chal-a",
-        &seal(T1, &aad_health_otp_code("chal-a"), "ac_one"),
-    )
-    .await;
-
-    // Under t1 alone: the exchange table gains a blob and a plaintext straggler, the OTP table a blob.
-    let delta = |now: &treato_storage::secrets::StoreCounts,
-                 base: &treato_storage::secrets::StoreCounts| {
-        (
-            now.total - base.total,
-            now.plaintext - base.plaintext,
-            now.other_kid - base.other_kid,
-        )
-    };
-    let counts = counts_of(&t1, STORE_EXCHANGE_RESPONSE).await;
-    assert_eq!(delta(&counts, &base_t1.0), (2, 1, 0));
-    let counts = counts_of(&t1, STORE_HEALTH_OTP_CODE).await;
-    assert_eq!(delta(&counts, &base_t1.1), (1, 0, 0));
-    // With t2 active the blobs are on the old key.
-    let counts = counts_of(&both, STORE_EXCHANGE_RESPONSE).await;
-    assert_eq!(delta(&counts, &base_both.0), (2, 1, 1));
-    let counts = counts_of(&both, STORE_HEALTH_OTP_CODE).await;
-    assert_eq!(delta(&counts, &base_both.1), (1, 0, 1));
-    wipe_sealed_one_time_values(&pool).await;
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn rotate_all_reseals_the_sealed_one_time_values() {
-    let Some(url) = test_url() else {
-        return;
-    };
-    let _guard = LOCK.lock().await;
-    let pool = pool(&url).await;
-    wipe_sealed_one_time_values(&pool).await;
-    let t1 = SecretBox::parse(T1).unwrap();
-    let t2_only = SecretBox::parse(T2).unwrap();
-    // More than one page, paged by the text key; a plaintext row; a blob sealed for another row.
-    let n = treato_storage::secrets::ROTATE_BATCH as usize + 20;
-    let hashes: Vec<String> = (0..n)
-        .map(|_| Uuid::new_v4().simple().to_string())
-        .collect();
-    for (i, hash) in hashes.iter().enumerate() {
-        let sealed = t1
-            .encrypt(&format!("response-{i}"), &aad_exchange_response(hash))
-            .unwrap();
-        plant_exchange_response(&pool, hash, &sealed).await;
-    }
-    let plain_hash = Uuid::new_v4().simple().to_string();
-    plant_exchange_response(&pool, &plain_hash, "plain-response").await;
-    let stranger_hash = Uuid::new_v4().simple().to_string();
-    let foreign = t1
-        .encrypt("not-yours", &aad_exchange_response("another-code"))
-        .unwrap();
-    plant_exchange_response(&pool, &stranger_hash, &foreign).await;
-    let challenge = format!("chal-{}", Uuid::new_v4().simple());
-    plant_sealed_otp_code(
-        &pool,
-        &challenge,
-        &t1.encrypt("ac_code", &aad_health_otp_code(&challenge))
-            .unwrap(),
-    )
-    .await;
-
-    let both = storage(&url, &format!("{T2},{T1}")).await;
-    let report = both.secrets().rotate_all().await.unwrap();
-    let exchange = report
-        .stores
-        .iter()
-        .find(|s| s.store == STORE_EXCHANGE_RESPONSE)
-        .expect("the exchange store in the report");
-    // The plaintext row is sealed (like webhooks), the foreign blob cannot open and stays.
-    assert!(exchange.rotated > n as i64, "{exchange:?}");
-    assert_eq!(exchange.failed, 1, "{exchange:?}");
-    let otp = report
-        .stores
-        .iter()
-        .find(|s| s.store == STORE_HEALTH_OTP_CODE)
-        .expect("the OTP store in the report");
-    assert!(otp.rotated >= 1, "{otp:?}");
-    assert_eq!(otp.failed, 0, "{otp:?}");
-
-    let read = |sql: &'static str, key: String| {
-        let pool = pool.clone();
-        async move {
-            sqlx::query_scalar::<_, String>(sql)
-                .bind(key)
-                .fetch_one(&pool)
-                .await
-                .unwrap()
-        }
-    };
-    const EXCHANGE: &str =
-        "SELECT exchange_response_sealed FROM authorization_codes WHERE code = $1";
-    for (i, hash) in hashes.iter().enumerate() {
-        let blob = read(EXCHANGE, hash.clone()).await;
-        assert!(blob.starts_with("v1.t2."), "{hash}");
-        assert_eq!(
-            t2_only
-                .decrypt(&blob, &aad_exchange_response(hash))
-                .unwrap(),
-            format!("response-{i}")
-        );
-    }
-    let sealed = read(EXCHANGE, plain_hash.clone()).await;
-    assert_eq!(
-        t2_only
-            .decrypt(&sealed, &aad_exchange_response(&plain_hash))
-            .unwrap(),
-        "plain-response"
-    );
-    assert_eq!(read(EXCHANGE, stranger_hash).await, foreign);
-    let blob = read(
-        "SELECT authorization_code_sealed FROM health_otp_challenges WHERE id = $1",
-        challenge.clone(),
-    )
-    .await;
-    assert_eq!(
-        t2_only
-            .decrypt(&blob, &aad_health_otp_code(&challenge))
-            .unwrap(),
-        "ac_code"
-    );
-
-    // The foreign row is what keeps a drop of the old key unsafe, and a second pass moves nothing.
-    let again = both.secrets().rotate_all().await.unwrap();
-    for name in [STORE_EXCHANGE_RESPONSE, STORE_HEALTH_OTP_CODE] {
-        let s = again.stores.iter().find(|s| s.store == name).unwrap();
-        assert_eq!(s.rotated, 0, "{s:?}");
-    }
-    // Back under t1, which every other test binary uses.
-    let back = storage(&url, &format!("{T1},{T2}")).await;
-    back.secrets().rotate_all().await.unwrap();
-    wipe_sealed_one_time_values(&pool).await;
 }

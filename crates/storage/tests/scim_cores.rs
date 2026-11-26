@@ -171,11 +171,6 @@ async fn a_rolled_back_deactivation_leaves_the_user_active_the_sessions_alive_an
         .revoke_all_for_user_in(&mut tx, person.id)
         .await
         .unwrap();
-    env.storage
-        .health()
-        .revoke_all_refresh_for_user_in(&mut tx, person.id)
-        .await
-        .unwrap();
     let pending = env
         .storage
         .audit()
@@ -427,7 +422,7 @@ async fn the_reach_facts_read_the_four_things_the_account_rule_needs() {
             facts.managed_by_this_org,
             facts.other_active_seat,
             facts.has_phone,
-            facts.health_session_or_consent
+            facts.health_app_consent
         ),
         (false, false, false, false)
     );
@@ -516,14 +511,14 @@ async fn the_reach_facts_read_the_four_things_the_account_rule_needs() {
             .has_phone
     );
 
-    // A Health consent (active, not withdrawn) and a live Health refresh token.
+    // A Health-app consent (active, not withdrawn).
     sqlx::query("INSERT INTO consents (id, user_id, purpose, granted_at, channel) VALUES ($1, $2, 'account', NOW(), 'health_app')")
         .bind(Uuid::new_v4()).bind(person.id).execute(&env.raw).await.unwrap();
     assert!(
         scim.account_reach(org.id, person.id)
             .await
             .unwrap()
-            .health_session_or_consent
+            .health_app_consent
     );
     sqlx::query("UPDATE consents SET withdrawn_at = NOW() WHERE user_id = $1")
         .bind(person.id)
@@ -535,7 +530,7 @@ async fn the_reach_facts_read_the_four_things_the_account_rule_needs() {
             .account_reach(org.id, person.id)
             .await
             .unwrap()
-            .health_session_or_consent
+            .health_app_consent
     );
     for o in [&org, &other] {
         let _ = env.storage.organizations().delete_organization(o.id).await;

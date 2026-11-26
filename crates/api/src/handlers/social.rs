@@ -1337,9 +1337,6 @@ pub(crate) async fn complete_social_web_login(
         created_at: now,
         expires_at: now + Duration::seconds(120),
         used: false,
-        authentication_method: None,
-        assurance_level: None,
-        security_transaction_id: None,
         // Minted straight from the provider callback, with no session: no assurance recorded,
         // as the social sign-in's own tokens record none.
         amr: Vec::new(),

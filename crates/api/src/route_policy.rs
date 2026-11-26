@@ -80,22 +80,6 @@ pub static PROTECTED_ROUTES: &[RouteDecl] = &[
     route("GET", "/sessions", BoundPolicy::AllowBoundView),
     route("DELETE", "/sessions/:id", BoundPolicy::AllowBoundView),
     route("POST", "/sessions/revoke-all", BoundPolicy::Refuse),
-    route(
-        "POST",
-        "/v1/security/passkey-enrollments",
-        BoundPolicy::Refuse,
-    ),
-    route(
-        "POST",
-        "/v1/security/passkey-enrollments/:transaction_id/complete",
-        BoundPolicy::Refuse,
-    ),
-    route("POST", "/v1/security/step-up", BoundPolicy::Refuse),
-    route(
-        "POST",
-        "/v1/security/step-up/:transaction_id/complete",
-        BoundPolicy::Refuse,
-    ),
     route("POST", "/v1/security/deletion-otp", BoundPolicy::Refuse),
     route(
         "POST",
@@ -108,9 +92,6 @@ pub static PROTECTED_ROUTES: &[RouteDecl] = &[
         "/v1/security/deletion-password",
         BoundPolicy::Refuse,
     ),
-    route("GET", "/v1/sessions", BoundPolicy::Refuse),
-    route("DELETE", "/v1/sessions/:session_id", BoundPolicy::Refuse),
-    route("POST", "/v1/sessions/revoke-others", BoundPolicy::Refuse),
     route("GET", "/security/login-history", BoundPolicy::Refuse),
     route("GET", "/security/activity", BoundPolicy::Refuse),
     route("GET", "/apps", BoundPolicy::Refuse),

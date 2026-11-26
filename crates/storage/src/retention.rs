@@ -33,10 +33,6 @@ pub mod class {
     pub const MERGE_SNAPSHOTS: &str = "merge_snapshots";
     /// Migration 034: closed `organization_invitations`.
     pub const INVITATIONS: &str = "invitations";
-    /// Migration 034: `health_otp_challenges`.
-    pub const OTP_CHALLENGES: &str = "otp_challenges";
-    /// Migration 043: expired `health_idempotency` keys.
-    pub const IDEMPOTENCY_KEYS: &str = "idempotency_keys";
     /// Migration 043: closed `recovery_attempts`.
     pub const RECOVERY_ATTEMPTS: &str = "recovery_attempts";
     /// Migration 043: stale `user_known_ips`.
@@ -49,7 +45,7 @@ pub mod class {
     pub const SCIM_REQUEST_ERRORS: &str = "scim_request_errors";
 
     /// Every class, in the order the admin list shows them.
-    pub const ALL: [&str; 17] = [
+    pub const ALL: [&str; 15] = [
         LOGIN_HISTORY,
         AUDIT_LOG,
         EXPIRED_SESSIONS,
@@ -60,8 +56,6 @@ pub mod class {
         DELETED_ACCOUNT_TOMBSTONE,
         MERGE_SNAPSHOTS,
         INVITATIONS,
-        OTP_CHALLENGES,
-        IDEMPOTENCY_KEYS,
         RECOVERY_ATTEMPTS,
         KNOWN_IPS,
         SETUP_LINKS,
@@ -82,10 +76,6 @@ pub const DEFAULT_TOMBSTONE_DAYS: u32 = 365;
 pub const DEFAULT_MERGE_SNAPSHOT_DAYS: u32 = 90;
 /// Default for `invitations`.
 pub const DEFAULT_INVITATION_DAYS: u32 = 90;
-/// Default for `otp_challenges`.
-pub const DEFAULT_OTP_CHALLENGE_DAYS: u32 = 1;
-/// Default for `idempotency_keys`.
-pub const DEFAULT_IDEMPOTENCY_KEY_DAYS: u32 = 1;
 /// Default for `recovery_attempts`.
 pub const DEFAULT_RECOVERY_ATTEMPT_DAYS: u32 = 365;
 /// Default for `known_ips`.
@@ -163,8 +153,6 @@ pub struct RetentionSchedule {
     pub deleted_account_tombstone: u32,
     pub merge_snapshots: u32,
     pub invitations: u32,
-    pub otp_challenges: u32,
-    pub idempotency_keys: u32,
     pub recovery_attempts: u32,
     pub known_ips: u32,
     pub setup_links: u32,
@@ -188,8 +176,6 @@ impl RetentionSchedule {
             deleted_account_tombstone: DEFAULT_TOMBSTONE_DAYS,
             merge_snapshots: DEFAULT_MERGE_SNAPSHOT_DAYS,
             invitations: DEFAULT_INVITATION_DAYS,
-            otp_challenges: DEFAULT_OTP_CHALLENGE_DAYS,
-            idempotency_keys: DEFAULT_IDEMPOTENCY_KEY_DAYS,
             recovery_attempts: DEFAULT_RECOVERY_ATTEMPT_DAYS,
             known_ips: DEFAULT_KNOWN_IP_DAYS,
             setup_links: DEFAULT_SETUP_LINK_DAYS,
@@ -216,8 +202,6 @@ impl RetentionSchedule {
                 class::DELETED_ACCOUNT_TOMBSTONE => out.deleted_account_tombstone = days,
                 class::MERGE_SNAPSHOTS => out.merge_snapshots = days,
                 class::INVITATIONS => out.invitations = days,
-                class::OTP_CHALLENGES => out.otp_challenges = days,
-                class::IDEMPOTENCY_KEYS => out.idempotency_keys = days,
                 class::RECOVERY_ATTEMPTS => out.recovery_attempts = days,
                 class::KNOWN_IPS => out.known_ips = days,
                 class::SETUP_LINKS => out.setup_links = days,
@@ -242,8 +226,6 @@ impl RetentionSchedule {
             class::DELETED_ACCOUNT_TOMBSTONE => self.deleted_account_tombstone,
             class::MERGE_SNAPSHOTS => self.merge_snapshots,
             class::INVITATIONS => self.invitations,
-            class::OTP_CHALLENGES => self.otp_challenges,
-            class::IDEMPOTENCY_KEYS => self.idempotency_keys,
             class::RECOVERY_ATTEMPTS => self.recovery_attempts,
             class::KNOWN_IPS => self.known_ips,
             class::SETUP_LINKS => self.setup_links,
@@ -358,16 +340,6 @@ impl RetentionStore {
     ) -> Result<Option<DateTime<Utc>>> {
         let schedule = self.schedule(config).await?;
         Ok(RetentionSchedule::cutoff(now, schedule.audit_log))
-    }
-
-    /// Delete Health idempotency keys that expired before `cutoff` (`idempotency_keys`).
-    pub async fn purge_idempotency_keys(&self, cutoff: DateTime<Utc>) -> Result<u64> {
-        let r = sqlx::query("DELETE FROM health_idempotency WHERE expires_at < $1")
-            .bind(cutoff)
-            .execute(&self.pool)
-            .await
-            .map_err(|e| Error::Storage(format!("Failed to purge idempotency keys: {e}")))?;
-        Ok(r.rows_affected())
     }
 
     /// Delete closed recovery attempts resolved (or, never resolved, created) before `cutoff`
@@ -496,7 +468,6 @@ mod tests {
         assert_eq!(schedule.deleted_account_tombstone, 365);
         assert_eq!(schedule.merge_snapshots, 90);
         assert_eq!(schedule.invitations, 90);
-        assert_eq!(schedule.otp_challenges, 1);
     }
 
     #[test]
@@ -504,8 +475,6 @@ mod tests {
         for c in [
             class::MERGE_SNAPSHOTS,
             class::INVITATIONS,
-            class::OTP_CHALLENGES,
-            class::IDEMPOTENCY_KEYS,
             class::RECOVERY_ATTEMPTS,
             class::KNOWN_IPS,
             class::SETUP_LINKS,
@@ -523,23 +492,23 @@ mod tests {
             &[
                 policy(class::MERGE_SNAPSHOTS, 30),
                 policy(class::INVITATIONS, 0),
-                policy(class::OTP_CHALLENGES, 3),
+                policy(class::RECOVERY_ATTEMPTS, 3),
             ],
             fallback,
         );
         assert_eq!(s.days(class::MERGE_SNAPSHOTS), Some(30));
         assert_eq!(s.days(class::INVITATIONS), Some(0));
-        assert_eq!(s.days(class::OTP_CHALLENGES), Some(3));
+        assert_eq!(s.days(class::RECOVERY_ATTEMPTS), Some(3));
     }
 
     #[test]
-    fn the_class_is_known_unguarded_and_overridable_and_all_has_seventeen() {
-        assert_eq!(class::ALL.len(), 17);
-        assert_eq!(class::ALL[14], class::SETUP_LINKS);
-        assert_eq!(class::ALL[15], class::SCIM_DELETED_RESOURCES);
-        assert_eq!(class::ALL[16], class::SCIM_REQUEST_ERRORS);
+    fn the_class_is_known_unguarded_and_overridable_and_all_has_fifteen() {
+        assert_eq!(class::ALL.len(), 15);
+        assert_eq!(class::ALL[12], class::SETUP_LINKS);
+        assert_eq!(class::ALL[13], class::SCIM_DELETED_RESOURCES);
+        assert_eq!(class::ALL[14], class::SCIM_REQUEST_ERRORS);
         let unique: std::collections::BTreeSet<_> = class::ALL.iter().collect();
-        assert_eq!(unique.len(), 17, "no class twice");
+        assert_eq!(unique.len(), 15, "no class twice");
         assert!(!is_guarded(class::SETUP_LINKS));
         assert!(validate_days(class::SETUP_LINKS, 0).is_ok());
         assert!(validate_days(class::SETUP_LINKS, 7).is_ok());

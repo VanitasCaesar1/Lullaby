@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use treato_auth_core::{
     AuthenticationOutcome, AuthenticationState, DiscoverableState, JwtService, StoredPasskey,
 };
-use treato_common::{Session, User, UserStatus};
+use treato_common::{User, UserStatus};
 use uuid::Uuid;
 
 use super::login::{extract_ip, extract_ua};
@@ -708,86 +708,39 @@ async fn complete_login(
     // Resolve geographic info from IP
     let geo = state.geoip.lookup(&client_ip);
 
-    let is_health = client_id == Some(treato_common::mobile_auth::HEALTH_CLIENT_ID);
-    let app_source = if is_health {
-        "health".to_string()
-    } else {
-        super::login::effective_app_source(app_source_hint, client_id).to_string()
-    };
+    let app_source = super::login::effective_app_source(app_source_hint, client_id).to_string();
     super::login::enforce_session_limit_for_app(state, user.id, &app_source).await;
 
     let now = Utc::now();
-    let mut session = if is_health {
-        Session::new(
-            user.id,
-            refresh_token_hash,
-            now + chrono::Duration::seconds(
-                treato_common::mobile_auth::HEALTH_REFRESH_INACTIVITY_SECS,
-            ),
+    let mut session = super::login::new_session(state, user.id, refresh_token_hash, client_id)
+        .await
+        .with_metadata(
+            if user_agent.is_empty() {
+                None
+            } else {
+                Some(user_agent.to_string())
+            },
+            if client_ip.is_empty() {
+                None
+            } else {
+                Some(client_ip.to_string())
+            },
         )
-        .with_family(Uuid::new_v4())
-    } else {
-        super::login::new_session(state, user.id, refresh_token_hash, client_id).await
-    }
-    .with_metadata(
-        if user_agent.is_empty() {
-            None
-        } else {
-            Some(user_agent.to_string())
-        },
-        if client_ip.is_empty() {
-            None
-        } else {
-            Some(client_ip.to_string())
-        },
-    )
-    .with_app_source(Some(app_source.clone()), client_id.map(str::to_string))
-    .with_device_info(
-        device.device_name,
-        device.device_type,
-        device.os,
-        device.browser,
-    )
-    .with_geo_info(
-        geo.as_ref().and_then(|g| g.country.clone()),
-        geo.as_ref().and_then(|g| g.country_code.clone()),
-        geo.as_ref().and_then(|g| g.city.clone()),
-    )
-    .with_auth_factor_ref(Some(factor));
+        .with_app_source(Some(app_source.clone()), client_id.map(str::to_string))
+        .with_device_info(
+            device.device_name,
+            device.device_type,
+            device.os,
+            device.browser,
+        )
+        .with_geo_info(
+            geo.as_ref().and_then(|g| g.country.clone()),
+            geo.as_ref().and_then(|g| g.country_code.clone()),
+            geo.as_ref().and_then(|g| g.city.clone()),
+        )
+        .with_auth_factor_ref(Some(factor));
 
-    let (access_token, expires_in) = if is_health {
-        let access_token = state
-            .jwt_service
-            .create_health_access_token(
-                user.id,
-                session.id,
-                "strong",
-                &["passkey".to_string()],
-                now,
-            )
-            .map_err(|_| {
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse {
-                        error: "Failed to create session".to_string(),
-                    }),
-                )
-            })?;
-        super::login::persist_health_direct_session(
-            state,
-            &user,
-            &session,
-            &access_token,
-            vec!["passkey".to_string()],
-            "strong",
-            now,
-        )
-        .await?;
-        (
-            access_token,
-            treato_common::mobile_auth::HEALTH_ACCESS_TTL_SECS,
-        )
-    } else {
+    let (access_token, expires_in) = {
         let methods = treato_common::amr::passkey_methods(user_verified);
         let access_token = state
             .jwt_service

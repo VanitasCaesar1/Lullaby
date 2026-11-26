@@ -163,7 +163,6 @@ pub(super) async fn grant(
         refresh_inactivity_expires_in: None,
         refresh_absolute_expires_at: None,
         session_id: None,
-        refresh_family_id: None,
     }))
 }
 

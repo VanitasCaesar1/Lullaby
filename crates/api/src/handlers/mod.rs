@@ -19,6 +19,7 @@ pub mod client_auth;
 #[cfg(test)]
 mod client_session_policy_tests;
 pub mod clients;
+pub mod coded_error;
 pub mod consents;
 pub mod console_audit;
 pub mod console_guard;
@@ -41,9 +42,6 @@ pub mod events_feed;
 mod events_feed_tests;
 pub mod grants;
 pub mod groups;
-pub mod health_otp;
-pub mod health_passkey;
-pub mod health_step_up;
 pub mod identify;
 pub mod incidents_admin;
 pub mod internal_api_keys;
@@ -283,11 +281,6 @@ pub use discovery::{jwks, oauth_authorization_server, openid_configuration};
 pub use dynamic_registration::dynamic_register_client;
 pub use email::{resend_verification, send_verification, verify_email};
 pub use email_change::{confirm_email_change, request_email_change, send_email_change_otp};
-pub use health_otp::{create_challenge, resend_challenge, verify_challenge};
-pub use health_passkey::{
-    complete_enrollment, hosted_enrollment, hosted_enrollment_finish, start_enrollment,
-};
-pub use health_step_up::{complete_step_up, start_step_up};
 pub use introspect::introspect;
 pub use login::{login, login_ldap, login_mfa, login_mfa_passkey_finish, login_mfa_passkey_start};
 pub use logout::logout;
@@ -302,9 +295,8 @@ pub use refresh::refresh;
 pub use register::register;
 pub use revoke::{oauth_revoke, revoke};
 pub use security::{
-    get_connected_apps, get_health_sessions, get_login_history, get_security_activity,
-    get_sessions, revoke_all_sessions, revoke_app, revoke_health_session,
-    revoke_other_health_sessions, revoke_session,
+    get_connected_apps, get_login_history, get_security_activity, get_sessions,
+    revoke_all_sessions, revoke_app, revoke_session,
 };
 pub use sign_in_experience::{
     admin_get_sign_in_experience, admin_put_sign_in_experience, admin_set_org_mfa_required,
@@ -463,8 +455,6 @@ mod email_otp_purpose_tests;
 mod factor_pending_tests;
 #[cfg(test)]
 mod factor_provenance_tests;
-#[cfg(test)]
-pub(crate) mod health_sso_tests;
 #[cfg(test)]
 mod jwt_template_claims_tests;
 pub mod phone_attach;

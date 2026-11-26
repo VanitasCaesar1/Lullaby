@@ -8,10 +8,10 @@
 //! generated from: `openapi_document_matches_committed_file` fails on any difference and
 //! rewrites the file when `UPDATE_OPENAPI=1`.
 //!
-//! Errors. Four body shapes are in use (`error.rs`, the OAuth and Health handlers), so there are
-//! four schemas, and one empty response for the middleware refusals that send no body
-//! (`middleware.rs`: 401, 403 and 429 with no JSON). Each operation lists the ones its route
-//! can send.
+//! Errors. Four body shapes are in use (`error.rs`, the OAuth handlers and `coded_error.rs`),
+//! so there are four schemas, and one empty response for the middleware refusals that send no
+//! body (`middleware.rs`: 401, 403 and 429 with no JSON). Each operation lists the ones its
+//! route can send.
 
 use std::collections::HashMap;
 
@@ -46,22 +46,21 @@ pub struct ApiErrorCoded {
     pub extra: HashMap<String, serde_json::Value>,
 }
 
-/// `{"error": {"code": "<code>", "message": "<text>"}}`: the Health routes (`/v1/*`).
+/// `{"error": {"code": "<code>", "message": "<text>"}}`: the account-deletion routes
+/// (`/v1/security/*`).
 #[derive(ToSchema)]
 #[allow(dead_code)]
-pub struct HealthError {
-    pub error: HealthErrorBody,
+pub struct CodedError {
+    pub error: CodedErrorBody,
 }
 
 #[derive(ToSchema)]
 #[allow(dead_code)]
-pub struct HealthErrorBody {
+pub struct CodedErrorBody {
     pub code: String,
     pub message: String,
     /// Seconds to wait; also sent as `Retry-After`.
     pub retry_after_seconds: Option<u64>,
-    /// With `step_up_required`: the purpose of the proof to mint at `POST /account/step-up`.
-    pub purpose: Option<String>,
 }
 
 /// `{"error": "<code>", "error_description": "<text>"}`: RFC 6749 section 5.2, `/token` and the
@@ -222,9 +221,7 @@ pub const APP_CALLED_PREFIXES: &[&str] = &[
     "/social/",
     "/account/",
     "/2fa/",
-    "/v1/mobile-auth/",
     "/v1/security/",
-    "/v1/sessions",
 ];
 
 #[derive(OpenApi)]
@@ -272,9 +269,6 @@ pub const APP_CALLED_PREFIXES: &[&str] = &[
         crate::handlers::passkey_login::passkey_login_finish,
         crate::handlers::login::login_ldap,
         crate::handlers::identify::identify,
-        crate::handlers::health_otp::create_challenge,
-        crate::handlers::health_otp::resend_challenge,
-        crate::handlers::health_otp::verify_challenge,
         crate::handlers::authorize::authorize_consent,
         crate::handlers::profile::get_profile,
         crate::handlers::account::update_profile,
@@ -297,17 +291,10 @@ pub const APP_CALLED_PREFIXES: &[&str] = &[
         crate::handlers::security::get_sessions,
         crate::handlers::security::revoke_session,
         crate::handlers::security::revoke_all_sessions,
-        crate::handlers::health_passkey::start_enrollment,
-        crate::handlers::health_passkey::complete_enrollment,
-        crate::handlers::health_step_up::start_step_up,
-        crate::handlers::health_step_up::complete_step_up,
         crate::handlers::account_deletion_otp::start_deletion_otp,
         crate::handlers::account_deletion_otp::verify_deletion_otp,
         crate::handlers::account_deletion_otp::deletion_methods,
         crate::handlers::account_deletion_otp::verify_deletion_password,
-        crate::handlers::security::get_health_sessions,
-        crate::handlers::security::revoke_health_session,
-        crate::handlers::security::revoke_other_health_sessions,
         crate::handlers::account::export_data,
         crate::handlers::activity::get_account_activity,
         crate::handlers::reauth::send_reauth_otp,
@@ -349,7 +336,7 @@ pub const APP_CALLED_PREFIXES: &[&str] = &[
         license(name = "Proprietary")
     ),
     components(
-        schemas(ApiErrorPlain, ApiErrorCoded, HealthError, HealthErrorBody, OAuthError),
+        schemas(ApiErrorPlain, ApiErrorCoded, CodedError, CodedErrorBody, OAuthError),
         responses(EmptyRefusal)
     ),
     modifiers(&BearerScheme)
@@ -529,12 +516,7 @@ mod tests {
     fn openapi_has_the_four_error_schemas() {
         let doc = serde_json::to_value(ApiDoc::openapi()).unwrap();
         let schemas = &doc["components"]["schemas"];
-        for name in [
-            "ApiErrorPlain",
-            "ApiErrorCoded",
-            "HealthError",
-            "OAuthError",
-        ] {
+        for name in ["ApiErrorPlain", "ApiErrorCoded", "CodedError", "OAuthError"] {
             assert!(schemas.get(name).is_some(), "{name} missing");
         }
         assert!(doc["components"]["responses"].get("EmptyRefusal").is_some());

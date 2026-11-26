@@ -158,7 +158,7 @@ pub(crate) async fn create_token(
     directory_id: Uuid,
     label: Option<&str>,
 ) -> Result<(NewToken, Change), ApiError> {
-    let secret = super::health_otp::opaque("tscim_");
+    let secret = super::coded_error::opaque("tscim_");
     let hash = JwtService::hash_refresh_token(&secret);
     let scim = state.storage.scim();
     // A link's token names the link, never a user; a person's names the person.

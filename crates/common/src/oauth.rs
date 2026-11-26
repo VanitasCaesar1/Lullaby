@@ -211,12 +211,6 @@ pub struct AuthorizationCode {
     pub created_at: DateTime<Utc>,
     pub expires_at: DateTime<Utc>,
     pub used: bool,
-    #[serde(default)]
-    pub authentication_method: Option<String>,
-    #[serde(default)]
-    pub assurance_level: Option<String>,
-    #[serde(default)]
-    pub security_transaction_id: Option<String>,
     /// The assurance of the session the code was minted for (`SessionAssurance`): the session
     /// `/token` creates from the code copies it.
     #[serde(default)]
@@ -230,32 +224,17 @@ pub struct AuthorizationCode {
     pub sso_org_id: Option<uuid::Uuid>,
 }
 
-/// How recent a strong sign-in must be for a code to be marked `strong` (Treato Health's
-/// `strong_until` window).
-pub const STRONG_ASSURANCE_FRESHNESS_SECS: i64 = 300;
-
 impl AuthorizationCode {
     pub fn is_expired(&self) -> bool {
         Utc::now() > self.expires_at
     }
 
-    /// Carry the assurance and binding of the session the code is minted for. The older
-    /// fields are derived for their readers: `authentication_method` is the first method,
-    /// `assurance_level` is `strong` only for a [`crate::ACR_STRONG`] sign-in at most
-    /// [`STRONG_ASSURANCE_FRESHNESS_SECS`] old at `now`, else `baseline`.
+    /// Carry the assurance and binding of the session the code is minted for.
     pub fn with_session_assurance(
         mut self,
         assurance: &crate::SessionAssurance,
         sso_org_id: Option<uuid::Uuid>,
-        now: DateTime<Utc>,
     ) -> Self {
-        let fresh = assurance.auth_time.is_some_and(|t| {
-            t <= now + chrono::Duration::seconds(5)
-                && now - t <= chrono::Duration::seconds(STRONG_ASSURANCE_FRESHNESS_SECS)
-        });
-        let strong = assurance.acr.as_deref() == Some(crate::ACR_STRONG) && fresh;
-        self.authentication_method = assurance.amr.first().cloned();
-        self.assurance_level = Some(if strong { "strong" } else { "baseline" }.to_string());
         self.amr = assurance.amr.clone();
         self.acr = assurance.acr.clone();
         self.auth_time = assurance.auth_time;
@@ -359,9 +338,6 @@ mod assurance_tests {
             created_at: now,
             expires_at: now + Duration::minutes(5),
             used: false,
-            authentication_method: None,
-            assurance_level: None,
-            security_transaction_id: None,
             amr: Vec::new(),
             acr: None,
             auth_time: None,
@@ -370,46 +346,19 @@ mod assurance_tests {
     }
 
     #[test]
-    fn a_code_carries_the_session_assurance_and_derives_the_old_fields() {
+    fn a_code_carries_the_session_assurance() {
         let now = Utc::now();
         let org = uuid::Uuid::new_v4();
         let assurance = SessionAssurance::verified(
             Some(&["password".to_string(), "totp".to_string()]),
             now - Duration::hours(3),
         );
-        let c = code().with_session_assurance(&assurance, Some(org), now);
+        let c = code().with_session_assurance(&assurance, Some(org));
         assert_eq!(c.amr, vec!["password", "totp", "mfa"]);
         assert_eq!(c.acr.as_deref(), Some(crate::ACR_MFA));
         assert_eq!(c.auth_time, assurance.auth_time);
         assert_eq!(c.sso_org_id, Some(org));
-        assert_eq!(c.authentication_method.as_deref(), Some("password"));
-        assert_eq!(c.assurance_level.as_deref(), Some("baseline"));
         assert_eq!(c.session_assurance(), assurance);
-    }
-
-    #[test]
-    fn strong_needs_a_fresh_strong_sign_in() {
-        let now = Utc::now();
-        let strong = |age: Duration| SessionAssurance {
-            amr: vec!["passkey".into()],
-            acr: Some(crate::ACR_STRONG.into()),
-            auth_time: Some(now - age),
-        };
-        let level = |a: &SessionAssurance| {
-            code()
-                .with_session_assurance(a, None, now)
-                .assurance_level
-                .unwrap()
-        };
-        assert_eq!(level(&strong(Duration::seconds(30))), "strong");
-        assert_eq!(level(&strong(Duration::minutes(6))), "baseline", "stale");
-        let mut no_time = strong(Duration::zero());
-        no_time.auth_time = None;
-        assert_eq!(level(&no_time), "baseline", "no auth_time");
-        assert_eq!(level(&strong(-Duration::hours(1))), "baseline", "future");
-        let mut mfa = strong(Duration::zero());
-        mfa.acr = Some(crate::ACR_MFA.into());
-        assert_eq!(level(&mfa), "baseline", "mfa is not strong");
     }
 
     #[test]

@@ -31,10 +31,6 @@
 //! `user_id` alone, and counts each in the proof under its table name
 //! ([`ERASURE_EXTRA_TABLES`]):
 //!
-//! - `health_otp_challenges`: the Health sign-in challenges that ended in one of the person's
-//!   authorization codes (they hold the phone or email the code went to) are deleted. Done
-//!   before the codes are, since the codes are the only link. The backend's old purge worker
-//!   did this too; the first version of this store did not.
 //! - `account_merges`: `donor_snapshot` (a whole `users` row) is set to NULL for every merge
 //!   the person took part in, as donor or survivor; the merge row stays as the audit trail.
 //! - `one_time_tokens`: the magic-link tokens issued to the person's email are deleted.
@@ -100,10 +96,7 @@ pub const ERASED_TABLES: &[(&str, &str)] = &[
     // person's, and stay.
     ("organization_member_custom_roles", "user_id"),
     ("organization_members", "user_id"),
-    ("health_refresh_tokens", "user_id"),
-    ("health_security_transactions", "user_id"),
     ("step_up_proofs", "user_id"),
-    ("health_idempotency", "user_id"),
     ("account_deletion_otp_challenges", "user_id"),
     // Claim tickets of a placeholder (migration 110): bound to its number.
     ("identity_claim_tickets", "user_id"),
@@ -115,7 +108,6 @@ pub const ERASED_TABLES: &[(&str, &str)] = &[
 /// Tables `execute` cleans without deleting the person's row (see the module docs); each is a
 /// key of `proof.tables`.
 pub const ERASURE_EXTRA_TABLES: &[&str] = &[
-    "health_otp_challenges",
     "account_merges",
     "one_time_tokens",
     "rights_requests",
@@ -708,9 +700,6 @@ impl ErasureStore {
         }
 
         let mut tables = BTreeMap::new();
-        // Before the codes go: they are the only link from a challenge to the person.
-        let challenges = Self::erase_otp_challenges(tx, job.user_id).await?;
-        tables.insert("health_otp_challenges".to_string(), challenges as i64);
         for (table, column) in ERASED_TABLES {
             // Both names come from the constant above, never from input.
             let r = sqlx::query(&format!("DELETE FROM {table} WHERE {column} = $1"))
@@ -891,30 +880,6 @@ impl ErasureStore {
         .await
         .map_err(storage("read erasure by key"))?;
         row.map(ExecutedErasure::try_from).transpose()
-    }
-
-    /// Delete the Health OTP challenges tied to the person's authorization codes. Challenges
-    /// point at their successor (`replaced_by`, a foreign key), so those links are cut first.
-    async fn erase_otp_challenges(
-        tx: &mut Transaction<'static, Postgres>,
-        user_id: Uuid,
-    ) -> Result<u64> {
-        const OWN: &str = "authorization_code IN \
-            (SELECT code FROM authorization_codes WHERE user_id = $1)";
-        sqlx::query(&format!(
-            "UPDATE health_otp_challenges SET replaced_by = NULL \
-             WHERE replaced_by IN (SELECT id FROM health_otp_challenges WHERE {OWN})"
-        ))
-        .bind(user_id)
-        .execute(&mut **tx)
-        .await
-        .map_err(storage("unlink otp challenges"))?;
-        let r = sqlx::query(&format!("DELETE FROM health_otp_challenges WHERE {OWN}"))
-            .bind(user_id)
-            .execute(&mut **tx)
-            .await
-            .map_err(storage("erase otp challenges"))?;
-        Ok(r.rows_affected())
     }
 
     /// The other places of [`ERASURE_EXTRA_TABLES`], inside `execute`'s transaction and before

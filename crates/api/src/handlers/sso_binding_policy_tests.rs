@@ -384,12 +384,6 @@ async fn every_refused_by_name_route_is_refused() {
             None,
         ),
         (
-            "revoke_other_health_sessions",
-            Method::POST,
-            "/v1/sessions/revoke-others".into(),
-            None,
-        ),
-        (
             "withdraw_consent",
             Method::DELETE,
             "/account/consents/marketing".into(),
@@ -453,12 +447,6 @@ async fn every_refused_by_name_route_is_refused() {
             Method::GET,
             "/passkey/promote".into(),
             None,
-        ),
-        (
-            "start_enrollment",
-            Method::POST,
-            "/v1/security/passkey-enrollments".into(),
-            empty(),
         ),
         ("change_password", Method::PUT, "/password".into(), empty()),
         (

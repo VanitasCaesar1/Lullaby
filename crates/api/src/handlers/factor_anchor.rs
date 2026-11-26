@@ -281,22 +281,6 @@ pub(crate) async fn enrolment_record(state: &AppState, claims: Option<&Claims>) 
     }
 }
 
-/// [`enrolment_record`] for an enrolment made through Health's session `session_id`, whose
-/// methods are `amr`.
-pub(crate) async fn enrolment_record_for_session(
-    state: &AppState,
-    session_id: Uuid,
-    amr: Vec<String>,
-) -> EnrolmentRecord {
-    let (sso_org_id, via_factor) = session_provenance(state, Some(session_id)).await;
-    EnrolmentRecord {
-        amr: Some(amr),
-        sso_org_id,
-        via_factor,
-        via_enrol_token: false,
-    }
-}
-
 /// How a phone is being attached by the request carrying `claims`, proved by `proof`.
 pub(crate) async fn phone_attachment(
     state: &AppState,

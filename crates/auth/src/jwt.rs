@@ -144,7 +144,7 @@ pub struct Claims {
     /// JWT ID — unique identifier for this token (used for blocklist on early termination)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub jti: Option<String>,
-    /// OAuth session and assurance context used by Treato Health.
+    /// The session the token was issued for (`sessions.id`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sid: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -221,19 +221,16 @@ pub struct JwtService {
     refresh_ttl_secs: u64,
     /// Refresh token TTL for native mobile clients (longer, no rotation)
     mobile_refresh_ttl_secs: u64,
-    /// Audiences accepted by `verify_access_token`: the issuer, the Health
-    /// client and every registered OAuth client id. Guarded by a std lock that
+    /// Audiences accepted by `verify_access_token`: the issuer and every
+    /// registered OAuth client id. Guarded by a std lock that
     /// is never held across an await point.
     expected_audiences: Arc<RwLock<HashSet<String>>>,
 }
 
 /// Baseline audiences every verifier accepts: the issuer itself (tokens minted
-/// without a client and impersonation tokens) and the Treato Health client.
+/// without a client and impersonation tokens).
 fn base_audiences(issuer: &str) -> HashSet<String> {
-    HashSet::from([
-        issuer.to_string(),
-        treato_common::mobile_auth::HEALTH_CLIENT_ID.to_string(),
-    ])
+    HashSet::from([issuer.to_string()])
 }
 
 impl JwtService {
@@ -277,7 +274,7 @@ impl JwtService {
     }
 
     /// Replace the set of accepted audiences with `audiences` plus the
-    /// always-accepted issuer and Health client id.
+    /// always-accepted issuer.
     pub fn set_expected_audiences<I, S>(&self, audiences: I)
     where
         I: IntoIterator<Item = S>,
@@ -639,50 +636,6 @@ impl JwtService {
         self.sign_access(&claims)
     }
 
-    /// Create a minimal, audience-bound access token for the Health public client.
-    pub fn create_health_access_token(
-        &self,
-        user_id: Uuid,
-        session_id: Uuid,
-        assurance_level: &str,
-        methods: &[String],
-        authenticated_at: chrono::DateTime<Utc>,
-    ) -> Result<String> {
-        let now = Utc::now();
-        let claims = Claims {
-            sub: user_id.to_string(),
-            email: String::new(),
-            email_verified: None,
-            name: None,
-            iss: self.issuer.clone(),
-            iat: now.timestamp(),
-            exp: (now
-                + Duration::seconds(treato_common::mobile_auth::HEALTH_ACCESS_TTL_SECS as i64))
-            .timestamp(),
-            aud: Some(vec![
-                treato_common::mobile_auth::HEALTH_CLIENT_ID.to_string()
-            ]),
-            phone: None,
-            phone_verified: None,
-            roles: None,
-            org_id: None,
-            impersonator_id: None,
-            treato: None,
-            act: None,
-            jti: Some(Uuid::new_v4().to_string()),
-            sid: Some(session_id.to_string()),
-            scope: Some("health.session".to_string()),
-            acr: Some(format!("urn:treato:{assurance_level}")),
-            amr: methods.to_vec(),
-            auth_time: Some(authenticated_at.timestamp()),
-        };
-        self.encode_access_claims(&claims)
-    }
-
-    fn encode_access_claims(&self, claims: &Claims) -> Result<String> {
-        self.sign_access(claims)
-    }
-
     /// Create an impersonation access token with RFC 8693 `act` claim.
     ///
     /// The token's `sub` is the target user (so downstream services treat it as the target).
@@ -767,7 +720,7 @@ impl JwtService {
     /// * Anything else (`none`, `HS512`, ...) is [`Error::InvalidToken`].
     ///
     /// The `aud` claim is required and must be one of the expected audiences
-    /// (issuer, Health client, registered OAuth clients).
+    /// (issuer, registered OAuth clients).
     pub fn verify_access_token(&self, token: &str) -> Result<Claims> {
         let audiences = self.audience_snapshot();
         let header = jsonwebtoken::decode_header(token).map_err(|_| Error::InvalidToken)?;
@@ -1370,6 +1323,18 @@ mod tests {
         assert!(svc.verify_access_token(&token).is_ok());
     }
 
+    /// The baseline is the issuer alone: no built-in client id is accepted without being
+    /// registered (a client named like a former first-party app included).
+    #[test]
+    fn the_baseline_audience_is_the_issuer_alone() {
+        let svc = test_jwt_service();
+        assert_eq!(svc.audience_snapshot(), vec![TEST_ISSUER.to_string()]);
+        assert!(matches!(
+            svc.verify_access_token(&mint(&svc, Some("treato-health"))),
+            Err(Error::InvalidToken)
+        ));
+    }
+
     #[test]
     fn set_expected_audiences_replaces_but_keeps_baseline() {
         let svc = test_jwt_service();
@@ -1426,25 +1391,6 @@ mod tests {
             svc.verify_access_token(&hs256_token(&claims)),
             Err(Error::TokenExpired)
         ));
-    }
-
-    #[test]
-    fn health_token_verifies_without_registration() {
-        let svc = test_jwt_service();
-        let token = svc
-            .create_health_access_token(
-                Uuid::new_v4(),
-                Uuid::new_v4(),
-                "aal1",
-                &["otp".to_string()],
-                Utc::now(),
-            )
-            .unwrap();
-        assert_eq!(
-            aud_of(&token),
-            vec![treato_common::mobile_auth::HEALTH_CLIENT_ID.to_string()]
-        );
-        assert!(svc.verify_access_token(&token).is_ok());
     }
 
     #[test]
@@ -1529,22 +1475,16 @@ mod tests {
         ));
 
         // RS256-signed token with no aud claim at all.
-        let no_aud = svc.encode_access_claims(&claims_with_aud(None)).unwrap();
+        let no_aud = svc.sign_access(&claims_with_aud(None)).unwrap();
         assert!(matches!(
             svc.verify_access_token(&no_aud),
             Err(Error::InvalidToken)
         ));
 
-        // Health + impersonation tokens verify on the RS256 path too.
-        let health = svc
-            .create_health_access_token(Uuid::new_v4(), Uuid::new_v4(), "aal1", &[], Utc::now())
-            .unwrap();
-        assert!(svc.verify_access_token(&health).is_ok());
-
         // Expired RS256 token with a valid audience is still reported as expired.
         let mut expired = claims_with_aud(Some(vec![TEST_ISSUER.to_string()]));
         expired.exp = (Utc::now() - Duration::hours(1)).timestamp();
-        let expired_token = svc.encode_access_claims(&expired).unwrap();
+        let expired_token = svc.sign_access(&expired).unwrap();
         assert!(matches!(
             svc.verify_access_token(&expired_token),
             Err(Error::TokenExpired)

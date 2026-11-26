@@ -444,7 +444,6 @@ pub(crate) async fn redeem_device_code(
                 refresh_inactivity_expires_in: None,
                 refresh_absolute_expires_at: None,
                 session_id: Some(session_id.to_string()),
-                refresh_family_id: None,
             }))
         }
     }

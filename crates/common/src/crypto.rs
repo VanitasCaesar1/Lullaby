@@ -41,7 +41,7 @@ use serde_json::Value;
 /// Lowercase hex SHA-256 of `s`'s UTF-8 bytes. The same output as Postgres
 /// `encode(sha256(convert_to(s, 'UTF8')), 'hex')`, which migration 104 used to hash the one-time
 /// codes already stored (`authorization_codes.code`, `email_verifications.token`,
-/// `device_codes.device_code`, `health_otp_challenges.authorization_code`).
+/// `device_codes.device_code`).
 ///
 /// The rule for store methods: a value that came from a client is hashed inside the store; a
 /// value read back from the database is already a hash and is passed through, in a method named

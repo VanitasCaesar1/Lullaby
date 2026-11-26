@@ -865,14 +865,7 @@ async fn m2m_token_refused_on_every_route() {
     // The controls: on the same route a person's token, an administrator's and the backend's get
     // past the middleware, so a refusal of the M2M token is the middleware's, not the handler's.
     let user = make_user(&f.state, UserStatus::Active, UserRole::User).await;
-    let (user_token, user_session) = session_token(&f.state, &user).await;
-    // The `/v1/*` routes are Treato Health's: they take a Health access token, which an ordinary
-    // person's token is refused for by design, so that is the control there.
-    let health_token = f
-        .state
-        .jwt_service
-        .create_health_access_token(user.id, user_session, "baseline", &[], chrono::Utc::now())
-        .unwrap();
+    let (user_token, _) = session_token(&f.state, &user).await;
     let admin = make_user(&f.state, UserStatus::Active, UserRole::SuperAdmin).await;
     let (admin_token, _) = session_token(&f.state, &admin).await;
     let backend = crate::test_http::backend_client(JwtService::hash_refresh_token(BACKEND_SECRET));
@@ -914,9 +907,7 @@ async fn m2m_token_refused_on_every_route() {
                     RouteClass::Protected | RouteClass::Userinfo => {
                         // A person's token passes the middleware. A write uses a person of its
                         // own, so one that removes the account cannot end the walk.
-                        let bearer = if route.path.starts_with("/v1/") {
-                            health_token.clone()
-                        } else if safe {
+                        let bearer = if safe {
                             user_token.clone()
                         } else {
                             let who = make_user(&f.state, UserStatus::Active, UserRole::User).await;

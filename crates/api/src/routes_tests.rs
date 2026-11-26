@@ -97,3 +97,36 @@ fn routes_rs_registers_only_through_the_class_builders() {
         .collect();
     assert!(raw.is_empty(), "raw route registrations: {raw:?}");
 }
+
+/// The client-specific native API of one former first-party app is gone: no OTP challenges under
+/// `/v1/mobile-auth`, no hosted passkey enrolment or step-up under `/v1/security`, no `/v1/sessions`
+/// list. Sessions, step-up and passkeys are served by the generic routes.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_removed_native_app_api_is_not_routed() {
+    let (_, recorded) = crate::routes::create_router_recorded(test_state().await);
+    for r in &recorded {
+        assert!(
+            !r.path.starts_with("/v1/mobile-auth")
+                && !r.path.starts_with("/v1/sessions")
+                && !r.path.starts_with("/v1/security/step-up")
+                && !r.path.starts_with("/v1/security/passkey-enrollments")
+                && !r.path.starts_with("/passkeys/enroll"),
+            "{} {} is still routed",
+            r.method,
+            r.path
+        );
+    }
+    assert!(has(&recorded, RouteClass::Protected, "GET", "/sessions"));
+    assert!(has(
+        &recorded,
+        RouteClass::Protected,
+        "POST",
+        "/account/step-up"
+    ));
+    assert!(has(
+        &recorded,
+        RouteClass::Protected,
+        "POST",
+        "/2fa/passkey/register/start"
+    ));
+}

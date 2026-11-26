@@ -293,7 +293,9 @@ async fn book(state: &AppState, user: &User) -> Option<AccountLockout> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn wrong_passwords_do_not_lock_otp_sign_in() {
-    use treato_common::{HealthOtpChallenge, OtpChannel};
+    use super::mfa_policy::SignInOutcome;
+    use super::otp::{sign_in_proven, OtpVerifyRequest};
+    use super::proven_identifier::ClaimAnswer;
     if test_database_url().is_none() {
         return;
     }
@@ -309,66 +311,28 @@ async fn wrong_passwords_do_not_lock_otp_sign_in() {
         StatusCode::FORBIDDEN
     );
 
-    // The Treato Health client (the code references oauth_clients).
-    super::health_sso_tests::with_health_client(&state).await;
-    let client_id = treato_common::mobile_auth::HEALTH_CLIENT_ID.to_string();
-    let now = Utc::now();
-    let challenge = HealthOtpChallenge {
-        id: super::health_otp::opaque("och_"),
-        client_id: client_id.clone(),
-        channel: OtpChannel::Email,
-        destination: user.email.clone(),
-        destination_hint: "l***@example.invalid".into(),
-        provider_request_id: None,
-        purpose: "sign_in".into(),
-        redirect_uri: super::health_sso_tests::HEALTH_REDIRECT.into(),
-        code_challenge: "a".repeat(43),
-        code_challenge_method: "S256".into(),
-        state: "b".repeat(22),
-        installation_hash: "hash".into(),
-        create_idempotency_key: super::health_otp::opaque("idem_"),
-        resend_idempotency_key: None,
-        verify_idempotency_key: None,
-        authorization_code: None,
-        replaced_by: None,
-        // The code was already proven; only the account rules are left.
-        possession_verified_at: Some(now),
-        created_at: now,
-        expires_at: now + Duration::minutes(5),
-        resend_at: now + Duration::seconds(30),
+    // A phone code the provider accepted: only the account rules are left.
+    let phone = user.phone.clone().unwrap();
+    let req = OtpVerifyRequest {
+        identifier: phone.clone(),
+        code: Some("123456".to_string()),
+        client_id: None,
+        app_source: None,
+        claim_token: None,
+        claim: None,
     };
-    state
-        .storage
-        .health()
-        .reserve_otp_challenge(&challenge)
-        .await
-        .unwrap();
-    // The code was proven; only the account rules are left.
-    state
-        .storage
-        .health()
-        .mark_otp_verified(&challenge.id)
-        .await
-        .unwrap();
-
-    let res = request_json_with(
-        &app,
-        Method::POST,
-        &format!("/v1/mobile-auth/otp/challenges/{}/verify", challenge.id),
-        &json!({ "code": "123456" }),
-        &[(
-            "idempotency-key",
-            super::health_otp::opaque("idem_").as_str(),
-        )],
+    let outcome = sign_in_proven(
+        &state,
+        &axum::http::HeaderMap::new(),
+        &req,
+        &phone,
+        ClaimAnswer::Unasked,
     )
     .await;
-    let _ = state
-        .storage
-        .health()
-        .delete_otp_challenge(&challenge.id)
-        .await;
-    assert_ne!(res.status, StatusCode::LOCKED, "{}", res.text());
-    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    assert!(
+        matches!(outcome, Ok(axum::Json(SignInOutcome::Tokens(_)))),
+        "the code signs in despite the password lockout"
+    );
     // The code sign-in completed, so it also cleared the book.
     assert!(book(&state, &user).await.is_none());
     state.storage.users().delete(user.id).await.unwrap();

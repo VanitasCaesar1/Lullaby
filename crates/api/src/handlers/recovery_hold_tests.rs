@@ -857,18 +857,6 @@ async fn while_a_hold_is_active_signing_other_sessions_out_needs_a_factor_proof(
     assert_eq!(res.status, StatusCode::NO_CONTENT, "{}", res.text());
     assert!(!session_exists(&h, again).await);
 
-    // Health's single revoke is the same route in another shape.
-    let (_, health_other) = session_token(&h.state, &user).await;
-    let health_bearer = h
-        .state
-        .jwt_service
-        .create_health_access_token(user.id, mine, "aal2", &[], Utc::now())
-        .unwrap();
-    let uri = format!("/v1/sessions/{health_other}");
-    let res = call(&h, Method::DELETE, &uri, &health_bearer, None).await;
-    assert_eq!(res.status, StatusCode::FORBIDDEN, "{}", res.text());
-    assert!(session_exists(&h, health_other).await);
-
     // The caller's own session may always be signed out.
     let res = call(
         &h,

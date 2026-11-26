@@ -165,9 +165,7 @@ mod tests {
                 "sso_config_drafts.config",
                 "signing_keys.private_sealed",
                 "log_streams.secret",
-                "saml_sp_keys.private_sealed",
-                "health_otp_challenges.authorization_code_sealed",
-                "authorization_codes.exchange_response_sealed"
+                "saml_sp_keys.private_sealed"
             ]
         );
         // Counts, never values.
@@ -178,7 +176,7 @@ mod tests {
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
         let body = res.json();
         assert_eq!(body["active_kid"], "t1");
-        assert_eq!(body["stores"].as_array().unwrap().len(), 10);
+        assert_eq!(body["stores"].as_array().unwrap().len(), 8);
         // Whatever is left cannot be opened with the listed keys (rows from another run).
         assert_eq!(body["status"]["stragglers"], body["failed"]);
 

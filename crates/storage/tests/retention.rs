@@ -17,7 +17,7 @@ use sqlx::PgPool;
 use treato_common::config::{DatabaseConfig, RetentionConfig};
 use treato_common::user::UserStatus;
 use treato_common::verification::UserRole;
-use treato_common::{AccountMerge, HealthOtpChallenge, Organization, OtpChannel, SecretBox, User};
+use treato_common::{AccountMerge, Organization, SecretBox, User};
 use treato_storage::erasure::{ExecuteOutcome, JobStatus};
 use treato_storage::retention::class;
 use treato_storage::Storage;
@@ -685,11 +685,7 @@ fn merge(survivor: Uuid, donor: Uuid, age_days: i64) -> AccountMerge {
 async fn contact_data_classes_are_seeded_and_in_the_schedule() {
     let Some(env) = setup().await else { return };
     let store = env.storage.retention();
-    for c in [
-        class::MERGE_SNAPSHOTS,
-        class::INVITATIONS,
-        class::OTP_CHALLENGES,
-    ] {
+    for c in [class::MERGE_SNAPSHOTS, class::INVITATIONS] {
         let p = store
             .get(c)
             .await
@@ -812,92 +808,6 @@ async fn closed_invitations_are_pruned_after_their_age_and_pending_ones_stay() {
     }
     let _ = sqlx::query("DELETE FROM organizations WHERE id = $1")
         .bind(org.id)
-        .execute(&env.pool)
-        .await;
-    env.finish().await;
-}
-
-fn challenge(client: &str, age: Duration) -> HealthOtpChallenge {
-    let created_at = micros(Utc::now() - age);
-    HealthOtpChallenge {
-        id: format!("otp-{}", Uuid::new_v4()),
-        client_id: client.to_string(),
-        channel: OtpChannel::Sms,
-        destination: "+919000000001".into(),
-        destination_hint: "+91 ••••••0001".into(),
-        provider_request_id: None,
-        purpose: "sign_in".into(),
-        redirect_uri: "treato://callback".into(),
-        code_challenge: "c".into(),
-        code_challenge_method: "S256".into(),
-        state: "s".into(),
-        installation_hash: "i".into(),
-        create_idempotency_key: format!("key-{}", Uuid::new_v4()),
-        resend_idempotency_key: None,
-        verify_idempotency_key: None,
-        authorization_code: None,
-        replaced_by: None,
-        possession_verified_at: None,
-        created_at,
-        expires_at: created_at + Duration::minutes(10),
-        resend_at: created_at + Duration::minutes(1),
-    }
-}
-
-#[tokio::test]
-async fn otp_challenges_older_than_the_class_are_deleted() {
-    let Some(env) = setup().await else { return };
-    let health = env.storage.health();
-    let client = format!("otp-retention-{}", Uuid::new_v4().simple());
-    sqlx::query("INSERT INTO oauth_clients (id, name) VALUES ($1, 'OTP retention test')")
-        .bind(&client)
-        .execute(&env.pool)
-        .await
-        .unwrap();
-
-    let old = challenge(&client, Duration::days(3));
-    let old_replaced = challenge(&client, Duration::days(2));
-    let fresh = challenge(&client, Duration::hours(1));
-    for c in [&old, &old_replaced, &fresh] {
-        health.reserve_otp_challenge(c).await.unwrap();
-    }
-    // `fresh` replaced `old_replaced`: deleting the old one would break the foreign key, so the
-    // prune keeps it until `fresh` goes too.
-    sqlx::query("UPDATE health_otp_challenges SET replaced_by = $2 WHERE id = $1")
-        .bind(&fresh.id)
-        .bind(&old_replaced.id)
-        .execute(&env.pool)
-        .await
-        .unwrap();
-
-    let cutoff = Utc::now() - Duration::days(1);
-    let n = health.purge_otp_challenges(cutoff).await.unwrap();
-    assert!(n >= 1, "the old challenge went, got {n}");
-    assert!(health.get_otp_challenge(&old.id).await.unwrap().is_none());
-    assert!(health
-        .get_otp_challenge(&old_replaced.id)
-        .await
-        .unwrap()
-        .is_some());
-    assert!(health.get_otp_challenge(&fresh.id).await.unwrap().is_some());
-
-    // Once the newer challenge is old too, both go (one statement, no FK error).
-    sqlx::query("UPDATE health_otp_challenges SET created_at = $2 WHERE id = $1")
-        .bind(&fresh.id)
-        .bind(Utc::now() - Duration::days(2))
-        .execute(&env.pool)
-        .await
-        .unwrap();
-    health.purge_otp_challenges(cutoff).await.unwrap();
-    assert!(health.get_otp_challenge(&fresh.id).await.unwrap().is_none());
-    assert!(health
-        .get_otp_challenge(&old_replaced.id)
-        .await
-        .unwrap()
-        .is_none());
-
-    let _ = sqlx::query("DELETE FROM oauth_clients WHERE id = $1")
-        .bind(&client)
         .execute(&env.pool)
         .await;
     env.finish().await;
@@ -1051,18 +961,14 @@ async fn the_setup_links_class_is_seeded_at_thirty_days_and_is_in_the_schedule()
     env.finish().await;
 }
 
-// ---- migration 043: idempotency keys, recovery attempts, known IPs ------------------------
+// ---- migration 043: recovery attempts, known IPs ------------------------
 
 #[tokio::test]
-async fn idempotency_recovery_and_ip_classes_are_seeded_and_purge_only_old_rows() {
+async fn recovery_and_ip_classes_are_seeded_and_purge_only_old_rows() {
     let Some(env) = setup().await else { return };
     let store = env.storage.retention();
     let schedule = store.schedule(&RetentionConfig::default()).await.unwrap();
-    for c in [
-        class::IDEMPOTENCY_KEYS,
-        class::RECOVERY_ATTEMPTS,
-        class::KNOWN_IPS,
-    ] {
+    for c in [class::RECOVERY_ATTEMPTS, class::KNOWN_IPS] {
         let p = store
             .get(c)
             .await
@@ -1078,19 +984,6 @@ async fn idempotency_recovery_and_ip_classes_are_seeded_and_purge_only_old_rows(
     let old = now - Duration::days(400);
     let recent = now - Duration::days(2);
 
-    // Idempotency keys: one expired long ago, one still live.
-    for (key, expires) in [("old", old), ("live", now + Duration::hours(1))] {
-        sqlx::query(
-            "INSERT INTO health_idempotency (idempotency_key, user_id, operation, expires_at) \
-             VALUES ($1, $2, 'test', $3)",
-        )
-        .bind(format!("{key}-{}", user.id))
-        .bind(user.id)
-        .bind(expires)
-        .execute(&env.pool)
-        .await
-        .unwrap();
-    }
     // Recovery attempts: closed and old, closed and recent, pending and old.
     for (status, created, resolved) in [
         ("rejected", old, Some(old)),
@@ -1123,11 +1016,9 @@ async fn idempotency_recovery_and_ip_classes_are_seeded_and_purge_only_old_rows(
         .unwrap();
     }
 
-    assert!(store.purge_idempotency_keys(cutoff).await.unwrap() >= 1);
     assert!(store.purge_recovery_attempts(cutoff).await.unwrap() >= 1);
     assert!(store.purge_known_ips(cutoff).await.unwrap() >= 1);
 
-    assert_eq!(env.row_count("health_idempotency", user.id).await, 1);
     let statuses: Vec<(String,)> =
         sqlx::query_as("SELECT status FROM recovery_attempts WHERE user_id = $1 ORDER BY status")
             .bind(user.id)

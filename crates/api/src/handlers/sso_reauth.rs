@@ -371,7 +371,7 @@ pub async fn reauth_claim(
         return Err(invalid_claim());
     }
 
-    let proof = super::health_otp::opaque("spt_");
+    let proof = super::coded_error::opaque("spt_");
     state
         .storage
         .step_up_proofs()
@@ -475,7 +475,7 @@ mod tests {
             assert!(!IDP_REAUTH_PURPOSES.contains(&never), "{never}");
         }
         for purpose in IDP_REAUTH_PURPOSES {
-            assert!(treato_common::mobile_auth::valid_step_up_purpose(purpose));
+            assert!(treato_common::step_up::valid_step_up_purpose(purpose));
         }
     }
 }
