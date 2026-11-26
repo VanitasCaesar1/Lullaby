@@ -9,7 +9,7 @@ Desktop apps use OAuth 2.0 with PKCE and either:
 - Localhost redirect (`http://localhost:PORT/callback`)
 
 When the redirect is a custom scheme and the browser is on a computer, the hosted sign-in ends on
-`/signed-in`: it says the sign-in worked, opens the app once, and offers an "Open <app>" button (a
+`/signed-in`: it says the sign-in worked, opens the app once, and offers an "Open &lt;app&gt;" button (a
 real click, which browsers allow without asking again). The link with the code stays in the page's
 memory only. Phones and tablets get the direct redirect, which their in-app browser sessions catch.
 

@@ -1,75 +1,63 @@
 # Lullaby
 
-**Lullaby** is a Rust-native authentication and identity service for the Lullaby ecosystem. One account, everywhere.
+Lullaby is a self-hostable identity and sign-in service: an OAuth 2.0 authorization server and OpenID Connect
+provider with its own hosted sign-in pages, account pages and admin console. Your apps send people to Lullaby to sign
+in and get standard tokens back; Lullaby keeps the accounts, credentials, sessions, organizations and audit trail.
 
-## What is Lullaby?
+It is one Rust binary (`lullaby`) backed by PostgreSQL and Redis (or Dragonfly). Nothing in it is tied to one product,
+country or provider: names, sign-in methods, message providers, clients and retention periods are configuration.
 
-Lullaby is what Google Account is to Google - the unified identity layer that connects all Lullaby services:
+> **Status: pre-1.0.** The features below are built and covered by tests, and a scripted end-to-end run
+> ([Smoke test](contributing/development.md#smoke-test)) exercises the main paths against a real server. It has not run
+> in production under its current name, wire formats may still change before 1.0, and the licence is still to be
+> decided. See `ROADMAP.md` in the repository for what is missing.
 
-- **Lullaby Web** - Web search engine
-- **Ripple Browser** - Privacy-focused browser
-- **Tide Mail** - Email service
-- **Droplet** - Cloud storage
-- **Flow** - Document collaboration
-- **Current** - Calendar
-- **Dew** - Notes
+## What it does
 
-## Features
+**Sign-in methods**
+- Email and password, email one-time codes, magic links, SMS one-time codes and phone + password
+- Passkeys (WebAuthn) for sign-in and as a second factor; authenticator apps (TOTP); backup codes
+- Social sign-in with Google and Apple ID tokens; upstream OpenID Connect providers (for example Microsoft Entra ID)
+- LDAP / Active Directory for staff
+- Account recovery, trusted devices, adaptive MFA (new country, new device, inactivity, impossible travel)
 
-### Authentication
-- Email/password registration and login
-- JWT access tokens with refresh token rotation
-- Session management with device tracking
-- Account lockout protection
+**Standards**
+- OAuth 2.0 authorization code flow with PKCE, refresh tokens with rotation, client credentials, device authorization
+  (RFC 8628), token introspection (RFC 7662) and revocation (RFC 7009), dynamic client registration
+- OpenID Connect discovery, JWKS, ID tokens and userinfo; RS256 signing keys with rotation from the console
+- SAML 2.0 and OIDC single sign-on per organization, with verified domains; SCIM 2.0 directory sync
 
-### OAuth 2.0 & OpenID Connect
-- Full OAuth 2.0 authorization code flow
-- PKCE support for public clients
-- OpenID Connect with ID tokens
-- Standard discovery endpoints
+**Organizations and access**
+- Organizations with departments and teams, invitations, member roles and scopes, custom roles per organization
+- Global roles, JWT templates (custom claims per app), user metadata
+- Machine clients for your own services, organization API keys and machine apps
+- An optional mirror of organizations and roles into OpenFGA
 
-### Two-Factor Authentication
-- TOTP (Google Authenticator, Authy)
-- WebAuthn / Passkeys (hardware keys, biometrics)
-- Backup codes for recovery
+**Operations**
+- An admin console with team roles (owner, admin, support, read-only), MFA for administrators and step-up proofs before
+  destructive actions
+- A tamper-evident audit log, webhooks (platform and per organization), an events API and log streams
+- Rate limits, captcha (Cloudflare Turnstile), credential-stuffing detection, lockouts and security alerts
+- Retention schedules, erasure with proof, consent records and data-subject rights requests (optional privacy features
+  you configure for your jurisdiction)
+- SMS through Twilio, your own webhook gateway or Message Central; email through SMTP, Resend or your own webhook
 
-### Security
-- Argon2 password hashing
-- Rate limiting (IP and email based)
-- Audit logging
-- Login history tracking
+## How it fits together
 
-### Privacy
-- Minimal data collection
-- GDPR-compliant data export
-- Account deletion
-- No tracking or analytics
-
-## Why Rust?
-
-Lullaby is built entirely in Rust for:
-
-- **Memory safety** - No buffer overflows or data races
-- **Performance** - Fast startup, low memory usage
-- **Reliability** - Strong type system catches bugs at compile time
-- **Single binary** - Easy deployment, no runtime dependencies
-
-## Quick Example
-
-```bash
-# Register a new user
-curl -X POST http://localhost:3005/register \
-  -H "Content-Type: application/json" \
-  -d '{"email": "user@example.com", "password": "securepassword123"}'
-
-# Login
-curl -X POST http://localhost:3005/login \
-  -H "Content-Type: application/json" \
-  -d '{"email": "user@example.com", "password": "securepassword123"}'
+```text
+ your web app ──┐                         ┌── PostgreSQL (accounts, sessions, audit, config)
+ your mobile app├─ OAuth 2.0 / OIDC ──► lullaby ──┤
+ your services ─┘  (/authorize, /token,   │        └── Redis / Dragonfly (codes, rate limits, caches)
+                    /userinfo, /internal) │
+                                           └── SMS and email providers, webhooks, log streams
 ```
 
-## Next Steps
+The hosted pages (sign-in, consent, account, console) are a React app built into `static/` and served by the same
+binary. Apps either redirect to `/authorize` (web and native apps) or call the sign-in APIs directly.
 
-- [Quick Start](./getting-started/quick-start.md) - Get Lullaby running in 5 minutes
-- [API Reference](./api/authentication.md) - Explore all endpoints
-- [Integration Guides](./guides/web-apps.md) - Add Lullaby to your app
+## Where to go next
+
+- [Quick start](getting-started/quick-start.md): run it with Docker Compose or Cargo and sign in.
+- [Configuration](getting-started/configuration.md): `config.toml` and the environment.
+- [OAuth clients](advanced/custom-clients.md) and the [developer guide](guides/developer-guide.md): connect an app.
+- [API reference](api/openapi.md): the OpenAPI document and the endpoint pages.

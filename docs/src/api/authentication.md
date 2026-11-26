@@ -1,81 +1,96 @@
-# Authentication API
+# Sign-in and sign-up API
 
-## Register
+These are the routes the hosted sign-in page calls, and that a native app or a backend-for-frontend can call directly.
+Web apps usually redirect to `/authorize` instead and let the hosted page do this (see
+[OAuth 2.0 endpoints](oauth.md)). Which methods are offered is the sign-in experience's setting
+(`GET /sign-in-experience`); a method that is off answers `403 method_disabled`. When captcha is on, the start routes
+need a `captcha_token` ([Abuse protection](../advanced/protection.md#captcha)). Every request may carry `client_id`
+(the app the person is signing in to) and `app_source`; a session created without a client belongs to the hosted
+pages themselves.
 
-Create a new user account.
+## Identify
 
 ```http
-POST /register
+POST /identify
 Content-Type: application/json
 
-{
-  "email": "user@example.com",
-  "password": "SecurePassword123!"
-}
+{"identifier": "user@example.com", "supports": ["sso"]}
 ```
 
-### Response
+Answers `{"status": "new_user" | "existing_user" | "sso", "methods": [...], ...}`: whether to show sign-up or sign-in,
+which methods the account has (`password`, `email_otp`, `otp`, `passkey`), and, for an address on a domain whose
+organization uses SSO (only when the caller sent `supports: ["sso"]`), where to start SSO. It never returns a name.
 
-```json
-{
-  "id": "550e8400-e29b-41d4-a716-446655440000",
-  "email": "user@example.com",
-  "message": "User registered successfully"
-}
+## Sign up with email
+
+Resumable: nothing is created until the last step, and the pending sign-up lives 24 hours.
+
+| Step | Request | Answer |
+|---|---|---|
+| 1 | `POST /register/email/start` `{email}` | `{signup_token}`; a code is mailed (`409` if the address already has an account) |
+| 2 | `POST /register/email/verify` `{signup_token, code}` | the address is verified |
+| 3 | `POST /register/email/password` `{signup_token, password}` | the password is checked against the policy and stored on the pending sign-up |
+| 4 | `POST /register/email/complete` `{signup_token, name?, client_id?}` | the account and a session: `{access_token, refresh_token, ...}` |
+| any | `POST /register/email/resume` `{signup_token}` | which step to show |
+
+Phone sign-up goes through the phone code routes ([Phone sign-in](phone.md)).
+
+## Email code
+
+```http
+POST /email/otp/send     {"email": "user@example.com", "client_id": "my-app"}
+POST /email/otp/verify   {"email": "user@example.com", "code": "123456", "client_id": "my-app"}
 ```
 
-### Errors
+`send` answers `{request_id, message}` for an existing account. `verify` answers
+`{user_id, access_token, refresh_token, token_type, expires_in, is_new_user, session_id}`, or the MFA challenge below
+when the account needs its second factor.
 
-| Status | Error | Description |
-|--------|-------|-------------|
-| 400 | `invalid_email` | Email format invalid |
-| 400 | `weak_password` | Password too short (min 8 chars) |
-| 409 | `user_exists` | Email already registered |
+## Magic link
 
----
+```http
+POST /magic-link/send     {"email": "user@example.com", "client_id": "my-app"}
+POST /magic-link/verify   {"token": "<the token from the link>"}
+```
 
-## Login
+The link opens the hosted page `/magic/:token`, which calls `verify`. A link lives 15 minutes and works once.
 
-Authenticate and receive tokens.
+## Password
 
 ```http
 POST /login
 Content-Type: application/json
 
-{
-  "email": "user@example.com",
-  "password": "SecurePassword123!"
-}
+{"email": "user@example.com", "password": "...", "client_id": "my-app"}
 ```
 
-### Response (Success)
+Success:
 
 ```json
-{
-  "access_token": "eyJhbGciOiJIUzI1NiIs...",
-  "refresh_token": "dGhpcyBpcyBhIHJlZnJlc2g...",
-  "token_type": "Bearer",
-  "expires_in": 900
-}
+{"access_token": "eyJ...", "refresh_token": "...", "token_type": "Bearer", "expires_in": 900, "session_id": "..."}
 ```
 
-### Response (2FA Required)
+Second factor needed:
 
 ```json
-{
-  "requires_2fa": true,
-  "methods": ["totp", "webauthn"],
-  "session_token": "temp_session_token..."
-}
+{"requires_mfa": true, "mfa_token": "...", "mfa_methods": ["totp", "passkey", "backup"], "reason": "new_country"}
 ```
 
-### Errors
+Finish with `POST /login/mfa` (`{mfa_token, code, method: "totp" | "backup", trust_device?}`) or the passkey routes `/login/mfa/passkey/start|finish`. With
+`enrollment_required: true` the account has no second factor and the policy requires one: the `mfa_token` then only
+opens the enrolment routes. A starting password set by an administrator answers a password-change token instead of
+tokens (`POST /login/password-change`). Wrong credentials are `401`; a locked account is `403` with the time to wait;
+a suspended one `403 account_suspended`.
 
-| Status | Error | Description |
-|--------|-------|-------------|
-| 401 | `invalid_credentials` | Wrong email or password |
-| 403 | `account_locked` | Too many failed attempts |
-| 403 | `account_suspended` | Account suspended by admin |
+## Passkey
+
+`POST /login/passkey/start` (optionally `{identifier}`) answers the WebAuthn request options;
+`POST /login/passkey/finish` with the assertion answers tokens. A passkey with user verification counts as two factors.
+
+## TOTP enrolment and recovery
+
+See [Two-factor authentication](2fa.md). Account recovery when every factor is lost is `/recovery/initiate`,
+`/recovery/send` and `/recovery/verify`.
 
 ---
 

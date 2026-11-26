@@ -1,17 +1,51 @@
-# Custom OAuth Clients
+# OAuth clients
 
-Register and manage OAuth clients for your applications.
+Every app that signs people in through Lullaby, and every service that calls it, is an OAuth client. No client exists
+until you create one, in one of three ways:
 
-No client exists until you create one: here, in the console, or declared as `[[clients]]` in
-`config.toml` so it is registered at boot (see
-[Configuration](../getting-started/configuration.md#oauth-clients-at-boot)).
+- **Console** (**Applications**) or its API, `POST /clients` (an administrator's console session; a bearer token is
+  refused). A confidential client's secret is shown once. Creating a first-party client needs a step-up proof.
+- **`[[clients]]` in `config.toml`**, created or brought back to the declared fields at every boot (see below).
+- **Dynamic client registration** (`POST /clients/register`, RFC 7591).
 
-## Client Types
+## Client types
 
-| Type | Description | Use Case |
+| Type | Description | Use case |
 |------|-------------|----------|
-| `confidential` | Can securely store secrets | Server-side apps |
-| `public` | Cannot store secrets | SPAs, mobile, desktop |
+| `confidential` | Holds a secret | server-side apps, backends-for-frontends, machine clients |
+| `public` | Cannot hold a secret; PKCE is required | single-page apps, mobile and desktop apps |
+
+Per-client settings: `first_party` (skip the consent screen), `native` (installed-app session lifetime),
+`rotate_refresh_tokens` (default on), `max_sessions_per_user` (1 to 100, default 5), `require_pkce` (default on),
+token lifetimes, allowed browser origins, and branding (name, logo, colours, privacy and terms links) that the hosted
+sign-in shows while that app is signing someone in (`GET /clients/:id/branding`).
+
+## Clients at boot (`[[clients]]`)
+
+```toml
+[[clients]]
+id = "my-web"                      # A-Z a-z 0-9 . _ - (1 to 128)
+name = "My web app"
+type = "confidential"              # or "public"
+secret_env = "MY_WEB_CLIENT_SECRET" # the environment variable holding the secret (32+ bytes)
+redirect_uris = ["https://app.example.com/api/auth/callback"]
+allowed_origins = ["https://app.example.com"]
+scopes = ["openid", "profile", "email", "offline_access"]
+first_party = true
+# native = false
+# rotate_refresh_tokens = true
+# max_sessions_per_user = 5
+# require_pkce = true
+# access_token_ttl_secs = 900
+# refresh_inactivity_ttl_secs = 604800
+# refresh_absolute_ttl_secs = 2592000
+```
+
+Every entry is validated before anything is written, and an invalid entry refuses boot. A missing client is created;
+an existing one gets the declared fields back at every boot (a console edit to one of them lasts until the next
+restart), while its branding and description stay the console's. Removing an entry does not delete the client. A
+literal `secret = ...` key is refused: secrets live in the environment. A client with no redirect URIs, confidential
+and first-party, is a [machine client](machine-clients.md).
 
 ## Register a Client
 
@@ -100,7 +134,7 @@ Lullaby's neutral look.
 
 | Field | On the hosted pages |
 |-------|---------------------|
-| `name` | "to continue to <name>" and the consent heading |
+| `name` | "to continue to &lt;name&gt;" and the consent heading |
 | `logo_url` | Above the card, instead of the product mark (https only) |
 | `primary_color` | Buttons, focus and selection, light and dark (`#rgb` or `#rrggbb`); the label on it is white or dark, whichever reads better |
 | `background_color`, `accent_color` | The page background and the tint behind the card, light mode only |

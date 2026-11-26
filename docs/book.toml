@@ -1,9 +1,8 @@
 [book]
 title = "Lullaby Documentation"
 authors = ["Lullaby Team"]
-description = "Complete documentation for Lullaby authentication service"
+description = "Lullaby: a self-hostable identity and sign-in service (OAuth 2.0, OpenID Connect, SAML, SCIM)"
 language = "en"
-multilingual = false
 src = "src"
 
 [build]
@@ -15,8 +14,6 @@ default-theme = "navy"
 preferred-dark-theme = "navy"
 git-repository-url = "https://github.com/VanitasCaesar1/Lullaby"
 edit-url-template = "https://github.com/VanitasCaesar1/Lullaby/edit/main/docs/{path}"
-site-url = "/lullaby/"
-cname = "docs.example.com"
 additional-css = ["theme/custom.css"]
 
 [output.html.fold]
@@ -31,4 +28,3 @@ copyable = true
 enable = true
 limit-results = 30
 teaser-word-count = 30
-use-hierarchical-headings = true

@@ -35,8 +35,8 @@ When you request the `openid` scope, you receive an ID token - a JWT containing 
 |----------|--------------|
 | For your app | For API calls |
 | Contains user info | Contains authorization |
-| RS256 signed | HS256 signed |
-| Verify locally | Verify with introspection |
+| RS256 signed (JWKS) | RS256 signed (JWKS) |
+| Verify locally | Verify locally, or introspect to see revocation |
 
 ## Discovery Document
 

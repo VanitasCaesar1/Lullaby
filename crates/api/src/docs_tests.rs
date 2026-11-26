@@ -1,5 +1,5 @@
-//! The developer documents: the developer guide's sections and the links between the documents.
-//! Reads the files in `docs/`; needs no database.
+//! The book in `docs/src`: every page is in `SUMMARY.md`, every relative link resolves, and the
+//! developer guide keeps the sections callers depend on. Reads the files; needs no database.
 
 use std::path::{Path, PathBuf};
 
@@ -29,24 +29,82 @@ fn relative_links(text: &str) -> Vec<String> {
     out
 }
 
-/// Every relative link of the developer documents points at a file that exists.
+/// Every page under `docs/src`, as paths relative to it.
+fn book_pages() -> Vec<String> {
+    fn walk(dir: &Path, base: &Path, out: &mut Vec<String>) {
+        for entry in std::fs::read_dir(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display())) {
+            let path = entry.expect("dir entry").path();
+            if path.is_dir() {
+                walk(&path, base, out);
+            } else if path.extension().is_some_and(|e| e == "md") {
+                let rel = path.strip_prefix(base).expect("under base");
+                out.push(rel.to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    let base = docs_dir().join("src");
+    let mut out = Vec::new();
+    walk(&base, &base, &mut out);
+    out.sort();
+    out
+}
+
+/// Every relative link in the book points at a file that exists.
 #[test]
-fn developer_docs_links_resolve() {
-    for name in ["DEVELOPER_GUIDE.md", "USER_METADATA.md"] {
-        let base = docs_dir().join(name);
-        for link in relative_links(&read(name)) {
-            let target = base.parent().unwrap().join(&link);
+fn book_links_resolve() {
+    let base = docs_dir().join("src");
+    for page in book_pages() {
+        let path = base.join(&page);
+        let text = read(&format!("src/{page}"));
+        for link in relative_links(&text) {
+            let target = path.parent().expect("parent").join(&link);
             assert!(
                 target.exists(),
-                "{name} links to {link}, which does not exist"
+                "{page} links to {link}, which does not exist"
             );
         }
     }
 }
 
+/// `SUMMARY.md` lists every page, so none is left out of the built book.
 #[test]
-fn the_developer_guide_covers_the_wave4_surface() {
-    let guide = read("DEVELOPER_GUIDE.md");
+fn the_summary_lists_every_page() {
+    let summary = read("src/SUMMARY.md");
+    for page in book_pages() {
+        if page == "SUMMARY.md" {
+            continue;
+        }
+        assert!(
+            summary.contains(&format!("](./{page})")),
+            "SUMMARY.md does not list {page}"
+        );
+    }
+}
+
+/// The book reads as Lullaby's own product documentation: no history of the service it was
+/// copied from, and no design documents left behind.
+#[test]
+fn the_docs_carry_no_history_of_another_product() {
+    assert!(
+        !docs_dir().join("designs").exists(),
+        "docs/designs is gone: current behaviour lives in docs/src"
+    );
+    for page in book_pages() {
+        let text = read(&format!("src/{page}")).to_lowercase();
+        // The names are split so that a search of the repository for them finds nothing.
+        for word in [
+            concat!("tre", "ato"),
+            concat!("backend", "go"),
+            concat!("dok", "ploy"),
+        ] {
+            assert!(!text.contains(word), "{page} mentions {word}");
+        }
+    }
+}
+
+#[test]
+fn the_developer_guide_covers_the_developer_surface() {
+    let guide = read("src/guides/developer-guide.md");
     for heading in [
         "## API keys and machine apps",
         "## Events API",
@@ -55,11 +113,9 @@ fn the_developer_guide_covers_the_wave4_surface() {
     ] {
         assert!(
             guide.contains(heading),
-            "DEVELOPER_GUIDE.md has no section {heading:?}"
+            "developer-guide.md has no section {heading:?}"
         );
     }
-    // The design is the long form; the guide points at it.
-    assert!(guide.contains("](designs/tokens-developers-wave4.md)"));
     // The facts a caller needs from each section.
     for needle in [
         "lsk_",
@@ -75,7 +131,7 @@ fn the_developer_guide_covers_the_wave4_surface() {
     ] {
         assert!(
             guide.contains(needle),
-            "DEVELOPER_GUIDE.md never mentions {needle}"
+            "developer-guide.md never mentions {needle}"
         );
     }
 }
@@ -83,7 +139,7 @@ fn the_developer_guide_covers_the_wave4_surface() {
 #[test]
 fn user_metadata_points_at_the_templates() {
     assert!(
-        read("USER_METADATA.md").contains("](DEVELOPER_GUIDE.md"),
-        "USER_METADATA.md does not link to the JWT templates in the developer guide"
+        read("src/concepts/user-metadata.md").contains("](../guides/developer-guide.md"),
+        "user-metadata.md does not link to the JWT templates in the developer guide"
     );
 }

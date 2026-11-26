@@ -1,52 +1,34 @@
-# Lullaby Developer Guide
+# Developer guide
 
-How to integrate your application with Lullaby as an OAuth 2.0 / OpenID Connect identity provider.
+How to integrate an application with Lullaby as an OAuth 2.0 / OpenID Connect identity provider, and the developer
+surface around it: endpoints, API keys and machine apps, organization webhooks, the events API, log streams, and the
+TypeScript client.
 
-## What Lullaby Is
+## Quick start: "Sign in with Lullaby"
 
-Lullaby is a self-hosted identity provider (IdP) — like Google Accounts, but yours. It handles:
+### 1. Register your app
 
-- User registration, login, password management
-- Multi-factor authentication (TOTP, passkeys, backup codes)
-- OAuth 2.0 Authorization Code flow with PKCE
-- OpenID Connect (OIDC) for identity tokens
-- Token introspection and revocation (RFC 7662, RFC 7009)
-- Session management, login history, audit logs
-- Phone-based OTP login (bring your own SMS provider)
-- Enterprise SSO (SAML, OIDC federation)
-- Organization and member management
+An administrator registers the application in the console (**Applications**), or the operator declares it in
+`config.toml` so it exists at every boot (see [OAuth clients](../advanced/custom-clients.md)):
 
-## Quick Start: "Sign in with Lullaby"
+```toml
+[[clients]]
+id = "my-app"
+name = "My application"
+type = "public"                 # a native app or SPA: no secret, PKCE required
+redirect_uris = ["https://myapp.example.com/callback", "http://localhost:3000/callback"]
+scopes = ["openid", "profile", "email", "offline_access"]
 
-### 1. Register Your App
-
-```bash
-curl -X POST https://your-lullaby-instance/clients \
-  -H "Content-Type: application/json" \
-  -d '{
-    "client_id": "my-app",
-    "name": "My Application",
-    "redirect_uris": ["https://myapp.com/callback", "http://localhost:3000/callback"],
-    "scopes": ["openid", "profile", "email"],
-    "client_type": "public"
-  }'
+[[clients]]
+id = "my-backend"
+name = "My backend (BFF)"
+type = "confidential"
+secret_env = "MY_BACKEND_CLIENT_SECRET"   # the secret is read from this environment variable
+redirect_uris = ["https://myapp.example.com/api/auth/callback"]
+scopes = ["openid", "profile", "email", "offline_access"]
 ```
 
-For server-side apps that can keep a secret:
-
-```bash
-curl -X POST https://your-lullaby-instance/clients \
-  -H "Content-Type: application/json" \
-  -d '{
-    "client_id": "my-backend",
-    "name": "My Backend Service",
-    "redirect_uris": ["https://myapp.com/api/auth/callback"],
-    "scopes": ["openid", "profile", "email", "offline_access"],
-    "client_type": "confidential"
-  }'
-```
-
-The response for confidential clients includes a `client_secret` — save it, it's only shown once.
+A client created in the console shows a confidential client's secret once.
 
 ### 2. Redirect User to Lullaby
 
@@ -257,14 +239,13 @@ curl https://your-lullaby-instance/userinfo \
 
 **Custom claims (JWT templates).** An application can have a template: up to 16 named claims, each a literal (a string of at most 128 characters, a number or a boolean) or a source, `{"from": "...", "default": ...}`. The sources are closed: `user.public_metadata[.path]`, `org.public_metadata[.path]`, `org.id`, `org.slug`, `org.kind`, `membership.role` and `membership.roles` (`org` and `membership` mean the session's active organization; with none, a claim takes its default or is left out). Private metadata, email, phone and name cannot be named. The rendered claims are in `lullaby.custom` of that application's access tokens, and only there (not ID tokens, userinfo, impersonation, hosted-page sessions or M2M tokens; a switch-organization token has no client, so it has none either). A claim name cannot shadow a registered or Lullaby claim, because they are keys of `custom`. `custom` is at most 1,024 bytes and must fit the token's size budget after `public_metadata`; otherwise it is left out and `lullaby.custom_truncated` is `true`. A change shows in tokens minted after it, refresh included.
 
-**Deployments.** DEV (`devauth.example.com`) and production (`auth.example.com`) are separate processes with separate databases. Each sets `DEPLOYMENT_NAME` (`development` or `production`) and `PEER_CONSOLE_URL` (an `https://` URL: the other deployment's console). On a public bind (`HOST=0.0.0.0`) the process refuses to start without both, unless `LULLABY_ALLOW_INSECURE=1`. The console shows the name in its header and links to the peer; nothing is copied between deployments.
+**Deployments.** A development deployment and a production one are separate processes with separate databases. Each sets `DEPLOYMENT_NAME` (`development` or `production`) and `PEER_CONSOLE_URL` (an `https://` URL: the other deployment's console). On a public bind (`HOST=0.0.0.0`) the process refuses to start without both, unless `LULLABY_ALLOW_INSECURE=1`. The console shows the name in its header and links to the peer; nothing is copied between deployments.
 
 ## API keys and machine apps
 
 Both belong to an organization, never to a person (personal keys still answer `501`). They serve
 two needs: a **key** for a service that can call Lullaby to check it (a revoked key stops at
 once), and a **machine app** for a service that must verify a token offline (a 15-minute JWT).
-Long form: [the Wave 4 design](designs/tokens-developers-wave4.md), Item 3.
 
 Who manages them: an owner or admin who holds the seat in that organization directly (not through
 a parent organization). Creating needs a fresh proof (`org_credential_create`: a passkey,
@@ -304,8 +285,8 @@ for at most 60 seconds. The route has its own limit (600 a minute per address).
 `client_secret=lsm_...` and optionally `scope` (a subset of the app's). The token has
 `iss = <issuer>/m2m`, `sub = m2m:<client_id>`, `aud = ["lullaby-api"]`, `azp`, `org_id`, `scope`,
 and no `lullaby` block. Verify it with the JWKS and that issuer string. No user-facing verifier
-accepts it: `verify_access_token`, backendgo and example-chat pin the plain issuer, so a machine
-token is refused there by design. Every refusal at `/token` is the same `401 invalid_client`.
+accepts it: `verify_access_token` (and any verifier that pins the plain issuer) refuses it, so a
+machine token cannot stand in for a person. Every refusal at `/token` is the same `401 invalid_client`.
 Failures are counted per client id **and** address (10 in 15 minutes), so a stranger cannot lock an
 integration out.
 
@@ -326,15 +307,13 @@ Any machine client holding the scope may call it. Refusals, each with its code i
 `502 send_failed`; `400 invalid_request`. It shares the strict internal bucket (30 a minute per
 address). Audited as `User.SignInLink.Sent` with the machine client as actor and the user as
 target, never an address; it fires no webhook. The console twin is
-`POST /admin/users/:id/sign-in-link` (Console support and up). Design:
-`docs/designs/sign-in-tokens.md`.
+`POST /admin/users/:id/sign-in-link` (Console support and up).
 
 ## Webhooks for an organization
 
 An organization's own endpoint for its own events: members, invitations, roles, sign-in policy,
-domains, directory sync and the owner-audience security notices. Design:
-`docs/designs/org-webhooks.md`. Platform webhooks (the console's `/admin/webhooks`, for Lullaby's own
-backend) are unchanged and still receive every event they select.
+domains, directory sync and the owner-audience security notices. Platform webhooks (the
+console's `/admin/webhooks`, for the operator's own backend) are unchanged and still receive every event they select.
 
 Routes, under `/organizations/:org_id/webhooks`, session cookie or bearer of a person who holds
 `org:credentials:write` **directly** in that organization (an Owner or Admin seat; a parent
@@ -466,7 +445,7 @@ const { data } = await identify({ client: auth.client, body: { identifier }, thr
 ```
 
 - **Errors.** A failed call rejects with `AuthApiError` (with `throwOnError: true`). Its `kind` says
-  which body arrived: `health` (`{error: {code, message}}`, the `/v1/security/*` routes), `coded`
+  which body arrived: `nested` (`{error: {code, message}}`, the account-deletion routes), `coded`
   (`{error: code, message}`), `oauth` (`{error, error_description}`), `plain` (`{error: message}`,
   no code), `empty` (no body: a 401, 403 or 429 from a middleware layer; `retryAfterSeconds` is
   read from `Retry-After`) or `unknown`. An OAuth error without a description has the plain
@@ -510,7 +489,7 @@ to that client:
 | `api_keys:verify` | `POST /internal/api-keys/verify` |
 | `events:read` | `GET /internal/events` |
 
-Bodies, answers and limits: `docs/src/advanced/machine-clients.md`.
+Bodies, answers and limits: [Machine clients](../advanced/machine-clients.md).
 
 ## Scopes
 

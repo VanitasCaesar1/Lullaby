@@ -1,0 +1,36 @@
+# Sign-in methods
+
+Which ways in the hosted sign-in offers is the **sign-in experience**, one row in the database edited in the console
+(**Settings**) or with `PUT /admin/sign-in-experience`. Apps read the public part at `GET /sign-in-experience`. A
+method that is off is refused by its routes too (`403 method_disabled`), not only hidden.
+
+| Method | Setting | Needs | Routes |
+|---|---|---|---|
+| Email + password | `sign_in[identifier=email].password` | an email provider for sign-up and resets | `/login`, `/register/email/*` |
+| Email code | `sign_in[identifier=email].verification_code` | an email provider | `/email/otp/*` |
+| Magic link | `sign_in[identifier=email].magic_link` | an email provider | `/magic-link/*` |
+| SMS code | `sign_in[identifier=phone].verification_code` | an SMS provider | `/phone/otp/*`, `/otp/*` |
+| Phone + password | `sign_in[identifier=phone].password` | an SMS provider for verification | `/login/phone` |
+| Passkey | `passkey_sign_in` | `[webauthn]` set for your domain | `/login/passkey/*` |
+| Google, Apple | `social` | `[social.*]` client ids | `/social/token` (native ID token), `/social/*/authorize` |
+| Upstream OIDC (e.g. Microsoft Entra ID) | `social` (`microsoft`) and an upstream provider row | the provider's client secret in `UPSTREAM_SECRET_*` | `/upstream/:provider/*` |
+| Organization SSO (SAML, OIDC) | per organization | `ENTERPRISE_SSO_ENABLED=true` | `/sso/*`, see [SSO](../advanced/sso.md) |
+| LDAP / Active Directory | `[ldap]` | a directory | `/login/ldap` |
+
+Sign-up has its own settings (`sign_up`): which identifiers may create an account, whether a password is asked for,
+whether the identifier must be verified first, and which apps must show the terms before continuing.
+
+## Second factors
+
+`mfa.factors` lists what people may enrol: `totp` (authenticator apps), `webauthn` (passkeys) and `backup_code`.
+`mfa.policy` says when the hosted pages ask for one: never prompt, prompt at sign-in, prompt at sign-in and sign-up, or
+mandatory (a person without a factor must enrol one before getting tokens). Adaptive rules can force the step on a
+risky sign-in ([Abuse protection](../advanced/protection.md#adaptive-mfa)), and an organization can require MFA for
+its members. A passkey with user verification counts as two factors on its own.
+
+## Messages
+
+Codes and links go out through the providers in `[sms]` and `[email]`: Twilio, a signed webhook to your own gateway,
+Message Central, SMTP, Resend, or the development-only `log` provider. See
+[SMS and email delivery](../advanced/messaging.md). With no provider, the methods that need one cannot work; the
+server refuses a provider that is enabled without its credentials.

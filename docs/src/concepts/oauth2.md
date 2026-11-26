@@ -168,16 +168,8 @@ curl -X POST http://localhost:3005/token/revoke \
   -d "client_secret=secret456"
 ```
 
-## Pre-registered Clients
+## Registered clients
 
-The Lullaby ecosystem apps are pre-registered:
-
-| Client ID | Application |
-|-----------|-------------|
-| `example-web` | Lullaby Web |
-| `ripple-browser` | Ripple Browser |
-| `tide-mail` | Tide Mail |
-| `droplet-storage` | Droplet Storage |
-| `flow-docs` | Flow Docs |
-| `current-calendar` | Current Calendar |
-| `dew-notes` | Dew Notes |
+No client exists until you create one: in the console (**Applications**), with `[[clients]]` in `config.toml` (created
+or updated at every boot), or through dynamic client registration (`POST /clients/register`) when you allow it. See
+[OAuth clients](../advanced/custom-clients.md).

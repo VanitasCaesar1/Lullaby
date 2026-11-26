@@ -125,14 +125,14 @@ Authorization: Bearer <access_token>
   "apps": [
     {
       "client_id": "example-web",
-      "name": "Lullaby Web",
+      "name": "Example web app",
       "scopes": ["openid", "profile", "email"],
       "authorized_at": "2024-01-10T10:00:00Z",
       "last_used": "2024-01-20T15:00:00Z"
     },
     {
-      "client_id": "ripple-browser",
-      "name": "Ripple Browser",
+      "client_id": "notes-app",
+      "name": "Notes",
       "scopes": ["openid", "profile"],
       "authorized_at": "2024-01-15T08:00:00Z",
       "last_used": "2024-01-18T12:00:00Z"

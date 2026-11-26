@@ -1,7 +1,7 @@
 # User metadata and the users console API
 
-Wave 2, item 1 of `docs/PARITY_PLAN.md`. Source evidence: `crates/api/src/handlers/admin_users.rs`,
-`crates/storage/src/user_admin.rs`, `migrations/001_baseline.sql`. Built and tested locally; not deployed.
+What an administrator can store on an account, and the console's user routes around it (`handlers/admin_users.rs`,
+`storage/src/user_admin.rs`).
 
 ## Metadata
 
@@ -24,8 +24,7 @@ issues a new one). Tokens built outside the builder (impersonation, SSO callback
 **Custom claims.** An application can also have a JWT template that builds claims of its own from
 this metadata (and from the organization's); they arrive in `lullaby.custom`, never in
 `lullaby.public_metadata`. See "Custom claims (JWT templates)" in
-[the developer guide](DEVELOPER_GUIDE.md#admin-admin-role-required) and Item 2 of
-[the Wave 4 design](designs/tokens-developers-wave4.md).
+[the developer guide](../guides/developer-guide.md#admin-admin-role-required).
 
 **Private metadata never leaves the admin API.** The storage method used for tokens
 (`UserAdminStore::public_metadata`) does not select the private column. Userinfo, account pages,
@@ -45,8 +44,8 @@ attempts is separate (`locked`, `locked_until`); `POST /admin/users/:id/unlock` 
 
 `POST /admin/users` with `invite: true` creates the account and, for an email, sends a one-time
 link (seven days) to choose a password, using the password-reset page. The record is in
-`user_invitations` (051). A phone-only invitation sends nothing yet: an invitation text needs a
-DLT-registered SMS template. The person signs in with the code sent at sign-in, which finds the
+`user_invitations` (051). A phone-only invitation sends nothing yet (an invitation text is not
+built). The person signs in with the code sent at sign-in, which finds the
 account by its phone number.
 
 ## Who may act on whom

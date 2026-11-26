@@ -118,7 +118,7 @@ Authorization: Bearer <access_token>
   "connected_apps": [
     {
       "client_id": "example-web",
-      "client_name": "Lullaby Web",
+      "client_name": "Example web app",
       "scopes": ["openid", "profile", "email"]
     }
   ],

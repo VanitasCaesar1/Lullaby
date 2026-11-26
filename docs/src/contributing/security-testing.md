@@ -121,8 +121,8 @@ fn locks_after_n_failed_attempts() {
 
 #[test]
 fn rate_limits_otp_requests_per_phone() {
-    for _ in 0..3 { request_otp("+91xxx"); }
-    assert_eq!(request_otp("+91xxx").status(), 429);
+    for _ in 0..3 { request_otp("+1555xxx"); }
+    assert_eq!(request_otp("+1555xxx").status(), 429);
 }
 ```
 
@@ -251,49 +251,18 @@ Test Suite: Auth Security Integration
     └── Rate limit responses include Retry-After header
 ```
 
-### 4.1 Ignored tests: what became of them (6 Nov 2026)
+### 4.1 Ignored tests
 
-Every `#[ignore]` in the repo was triaged. Rule: a test runs in process through `test_support`
-(`app_for`, a `lullaby_test_*` database, a test Redis), is covered by one that does, or says in its
-`#[ignore = "..."]` what outside service it needs. A black-box test against a server on :3005 is
-not kept: it needs the server, drifts (these did: `/register` is now a `.invalid`-only test route)
-and tends to accept two or three statuses.
+A test runs in process through `test_support` (`app_for`, a `lullaby_test_*` database, a test Redis), is covered by
+one that does, or says in its `#[ignore = "..."]` which outside service it needs. A black-box test against a server on
+a port is not kept: it needs the server, drifts, and tends to accept two or three statuses. The ones kept ignored:
 
-49 ignored tests: **5 deleted** (covered by a test that already ran), **41 converted** (into the
-tests of `crates/api/src/security_flow_tests.rs`, each asserting one exact answer; several old
-tests merged into one), **3 kept** (external service).
+- `scim::flow_tests::scim_harness_server`: not a test but a harness that starts a server and waits, for `scim2-cli`
+  and other conformance tools ([Directory sync](../advanced/scim.md)); needs a test database and `redis-server`.
+- `auth::domain_verification::tests::live_resolver_reads_txt_cname_and_nxdomain`: needs real DNS
+  (`cargo test -p lullaby-core live_ -- --ignored`).
 
-| Old test | Disposition | Where it lives now |
-|---|---|---|
-| `security_tests::token_no_auth_header_rejected` | (a) deleted | `test_support::tests::protected_get_route_without_token_is_401` |
-| `security_tests::password_change_wrong_current_rejected` | (a) deleted | `session_revoke_on_change_tests::wrong_current_password_is_capped_at_five_tries` (exact 401) |
-| `security_tests::session_listed_after_login` | (a) deleted | `contracts::web::sign_in_refresh_and_sessions_for_each_web_client` |
-| `integration_tests::test_login_success` | (a) deleted | `contracts::web::sign_in_refresh_and_sessions_for_each_web_client` |
-| `integration_tests::test_list_sessions` | (a) deleted | same, and `profile_sessions_and_totp_setup_follow_a_sign_in` |
-| `brute_force_registration_rate_limited`, `rate_limit_response_includes_retry_after`, `test_rate_limiting` | (b) converted | `login_and_register_are_limited_per_address_with_retry_after` (no database) |
-| `token_garbage_rejected`, `token_empty_rejected`, `token_forged_jwt_rejected`, `error_responses_are_json` (401 half) | (b) converted | `profile_refuses_tokens_that_are_not_ours` (adds `alg:none`), no database |
-| `error_responses_are_json` (404 half) | (b) converted | `an_api_call_to_an_unknown_path_is_a_json_error` |
-| `register_rejects_empty_body`, `login_rejects_empty_body` | (b) converted | `empty_and_malformed_bodies_are_refused_as_input` (no database) |
-| `refresh_rejects_empty_token` | (b) converted | `an_empty_or_unknown_refresh_token_is_refused` |
-| `jwks_returns_valid_keys`, `openid_config_has_required_fields`, `test_jwks`, `test_openid_configuration` | (b) converted | `discovery_and_jwks_have_the_fields_a_verifier_needs` (also asserts no private key part is published) |
-| `test_health_check` | (b) converted | `health_answers_ok` |
-| `test_register_success`, `test_register_duplicate_email`, `test_register_weak_password`, `register_rejects_invalid_email` | (b) converted | `registration_answers_alike_for_a_taken_address_and_refuses_bad_input` |
-| `login_does_not_leak_user_existence`, `test_login_wrong_password`, `test_login_nonexistent_user` | (b) converted | `a_wrong_password_and_an_unknown_email_cannot_be_told_apart` (identical body, not only status) |
-| `password_reset_enforces_policy` (it only checked a 200) | (b) converted | `a_password_reset_request_answers_alike_for_known_and_unknown_addresses` |
-| `test_get_profile`, `test_update_profile`, `test_totp_setup` | (b) converted | `profile_sessions_and_totp_setup_follow_a_sign_in` |
-| `token_forged_jwt_rejected` (signature half) | (b) converted | `a_tampered_access_token_is_refused_and_the_real_one_is_not` |
-| `refresh_token_reuse_revokes_family`, `test_refresh_token` | (b) converted | `a_replayed_refresh_token_is_refused_and_revokes_the_family` (the old test never asserted the family revocation) |
-| `refresh_token_after_logout_rejected`, `revoked_session_token_rejected`, `test_logout` | (b) converted | `logout_ends_the_session_so_its_refresh_token_stops_working` |
-| `password_change_weak_new_rejected`, `test_change_password` | (b) converted | `changing_a_password_needs_the_current_one_and_a_strong_new_one` |
-| `user_a_cannot_access_user_b_sessions` | (b) converted | `one_person_cannot_end_anothers_session` (also checks the session survives) |
-| `non_admin_cannot_access_admin_endpoints`, `oauth_client_crud_requires_admin`, `test_list_clients_needs_a_signed_in_admin` | (b) converted | `an_ordinary_account_is_refused_on_the_console_routes` |
-| `non_member_cannot_switch_to_org`, `test_create_organization` | (b) converted | `a_person_creates_an_organization_and_a_non_member_cannot_switch_into_it` |
-| `oauth_pkce_plain_rejected`, `oauth_redirect_uri_mismatch_rejected` | (b) converted | `authorize_refuses_plain_pkce_and_an_unregistered_redirect_uri` (`GET /authorize` had no test) |
-| `scim::flow_tests::scim_harness_server` | (c) kept ignored | Not a test: a harness that starts a server and waits, for `scim2-cli test` and other conformance tools (`docs/SCIM.md`). Needs a test database and a `redis-server`. |
-| `auth::domain_verification::tests::live_resolver_reads_txt_cname_and_nxdomain` | (c) kept ignored | Needs real DNS: `cargo test -p lullaby-core live_ -- --ignored`. |
-
-`scripts/e2e.sh` no longer runs the two deleted files; it still starts the server and runs the
-TypeScript client round trip (`packages/auth-client`).
+The end-to-end check against a real server is `scripts/smoke.sh` ([Development](development.md#smoke-test)).
 
 ---
 

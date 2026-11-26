@@ -48,19 +48,22 @@ Content-Type: application/json
 }
 ```
 
-### Verify TOTP (Login)
+### Verify TOTP (sign-in)
 
-Complete login when 2FA is required.
+Complete a sign-in that answered `requires_mfa: true`.
 
 ```http
-POST /2fa/totp/verify
+POST /login/mfa
 Content-Type: application/json
 
 {
-  "session_token": "temp_session...",
-  "code": "123456"
+  "mfa_token": "...",
+  "code": "123456",
+  "method": "totp"
 }
 ```
+
+(`POST /2fa/totp/verify` with `{code}` and a bearer token checks a code for an already signed-in account.)
 
 **Response:**
 ```json
@@ -171,15 +174,16 @@ Authorization: Bearer <access_token>
 
 ## Backup Codes
 
-### Verify Backup Code (Login)
+### Verify Backup Code (sign-in)
 
 ```http
-POST /2fa/backup/verify
+POST /login/mfa
 Content-Type: application/json
 
 {
-  "session_token": "temp_session...",
-  "code": "ABCD-1234-EFGH"
+  "mfa_token": "...",
+  "code": "ABCD-1234-EFGH",
+  "method": "backup"
 }
 ```
 

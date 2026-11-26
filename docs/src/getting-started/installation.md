@@ -1,112 +1,73 @@
 # Installation
 
-## From Source
+Lullaby ships as one binary, `lullaby`, plus the built web app in `static/`. Run it from a container image or build it
+from source.
+
+## Container image
+
+The repository's `Dockerfile` builds the web app, the binary and a small Debian runtime image that runs as the
+unprivileged user `lullaby`, listens on `0.0.0.0:3005` and has a `HEALTHCHECK` (`lullaby --healthcheck`, which calls
+`/health` on loopback, so the image needs no curl).
+
+```bash
+docker build -t lullaby .
+docker build --build-arg CARGO_FEATURES=openfga -t lullaby .   # with the optional OpenFGA mirror
+```
+
+`deploy/docker-compose.yml` is a minimal example stack (PostgreSQL, Redis, Lullaby) reading its settings from `.env`;
+see the [Quick start](quick-start.md). For production, put a TLS-terminating reverse proxy in front, set
+`TRUSTED_PROXY_CIDRS` to the proxy's network so client addresses are read from its headers, and mount a volume at
+`/app/keys` (or keep the signing key in the database with `SECRETS_MASTER_KEYS`).
+
+## From source
 
 ### Requirements
 
-| Dependency | Version | Notes |
-|------------|---------|-------|
-| Rust | 1.70+ | `rustup update stable` |
-| OpenSSL | 1.1+ | Required for WebAuthn |
+| Dependency | Version | Why |
+|---|---|---|
+| Rust | 1.95+ | the workspace's `rust-version` |
+| Node.js | 22 | builds the web app (`web/`) into `static/` |
+| pkg-config, OpenSSL | | TLS, WebAuthn |
+| libxml2, libxmlsec1, libclang | | SAML (`samael` links libxmlsec1 through bindgen) |
+| PostgreSQL | 14+ | the database (tested on 17 and 18) |
+| Redis or Dragonfly | Redis 6+ | codes, ceremony state, rate limits |
 
-### Build Steps
-
-```bash
-# Clone
-git clone https://github.com/VanitasCaesar1/Lullaby.git
-cd Lullaby
-
-# Build release binary
-cargo build --release
-
-# Binary location
-./target/release/lullaby
-```
-
-### Platform-Specific Notes
-
-#### Windows
-
-Install OpenSSL from [slproweb.com](https://slproweb.com/products/Win64OpenSSL.html), then set environment variables:
-
-```powershell
-$env:OPENSSL_LIB_DIR = "C:\Program Files\OpenSSL-Win64\lib\VC\x64\MD"
-$env:OPENSSL_INCLUDE_DIR = "C:\Program Files\OpenSSL-Win64\include"
-cargo build --release
-```
-
-#### macOS
+macOS:
 
 ```bash
-brew install openssl
-export OPENSSL_DIR=$(brew --prefix openssl)
-cargo build --release
+brew install pkg-config openssl libxml2 libxmlsec1
 ```
 
-#### Linux (Debian/Ubuntu)
+`.cargo/config.toml` puts Homebrew's libxml2 first on the link path: a binary that links the system libxml2 next to
+Homebrew's crashes as soon as SAML code runs.
+
+Debian and Ubuntu:
 
 ```bash
-sudo apt update
-sudo apt install build-essential libssl-dev pkg-config
-cargo build --release
+sudo apt-get install -y build-essential pkg-config libssl-dev libxml2-dev libxmlsec1-dev libclang-dev clang
 ```
 
-#### Linux (Fedora/RHEL)
+### Build
 
 ```bash
-sudo dnf install gcc openssl-devel
-cargo build --release
+(cd web && npm ci && npm run build)            # writes static/
+cargo build --release --bin lullaby            # target/release/lullaby
+cargo build --release --bin lullaby --features openfga   # optional OpenFGA mirror
 ```
 
-## Docker
+Run the binary from a directory that holds `config.toml` and `static/` (the repository root works). Migrations are
+compiled into the binary and applied at start-up; there is no separate migration step.
 
-```bash
-# Build image
-docker build -t lullaby .
+## Commands
 
-# Run container
-docker run -d \
-  --name lullaby \
-  -p 3005:3005 \
-  -v lullaby-data:/app/data \
-  lullaby
-```
+| Command | What it does |
+|---|---|
+| `lullaby` | Runs the server |
+| `lullaby grant-owner <email>` | Makes the account with this verified address a console Owner, then exits (the first Owner of a new deployment) |
+| `lullaby --healthcheck` | Calls `GET /health` on `127.0.0.1:$PORT` and exits 0 on `200` |
 
-See [Docker Deployment](../self-hosting/docker.md) for production setup.
+## Health and metrics
 
-## Pre-built Binaries
-
-Coming soon - we'll provide pre-built binaries for:
-- Windows x64
-- macOS x64 (Intel)
-- macOS arm64 (Apple Silicon)
-- Linux x64
-
-## Verify Installation
-
-```bash
-# Check version
-./lullaby --version
-
-# Health check
-curl http://localhost:3005/health
-```
-
-## Directory Structure
-
-After running, Lullaby creates:
-
-```
-lullaby/
-├── config.toml      # Configuration file
-└── data/            # RocksDB database
-    ├── users/
-    ├── sessions/
-    ├── tokens/
-    └── audit/
-```
-
-## Next Steps
-
-- [Configuration](./configuration.md) - Customize settings
-- [Quick Start](./quick-start.md) - Create your first user
+- `GET /health`: `200` when the process answers (liveness).
+- `GET /health/detailed`: database and cache status.
+- `GET /metrics`: Prometheus metrics, behind the console session (Admin role).

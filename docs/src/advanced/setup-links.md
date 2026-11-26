@@ -1,8 +1,7 @@
-# Setup links (enterprise SSO phase D)
+# Setup links
 
-An organization's owner invites one outside IT contact to set up the organization's single sign-on without a Lullaby
-account. Design: `docs/designs/enterprise-sso-phase-d.md` (rev 2, approved for build 31 Oct 2026). This file is what
-was built, how to run it, and which test covers which promise.
+An organization's owner invites one outside IT contact to set up the organization's single sign-on without an account.
+This page is how it works, how to run it, and which test covers which promise.
 
 ## What exists
 
@@ -31,17 +30,17 @@ was built, how to run it, and which test covers which promise.
 5. `POST /setup/complete` ends the link; a daily task expires old ones; 30 days after a link ends the contact's address is
    scrubbed (retention class `setup_links`), and `POST /admin/setup-links/scrub-contact` removes an address on request.
 
-## Directory sync step (D8)
+## Directory sync step
 
 Intent `scim`, offered on the issue card only while `SCIM_ENABLED` is on (`served_intents`; with the switch off it is
-`400 intent_unavailable` at issue, before the proof is spent). Routes, all through phase E's Actor-taking cores
+`400 intent_unavailable` at issue, before the proof is spent). Routes, all through the directory's Actor-taking cores
 (`handlers/scim_admin.rs`) with `Actor::SetupLink`, in `handlers/setup_scim.rs`:
 
 | Route | Needs | Does |
 |---|---|---|
 | `GET /setup/scim` (and a `scim` key on `/setup/state`) | session | counts, this link's own tokens, the number of other live tokens, the last twenty request errors. No person, no group |
 | `POST /setup/scim/directory` | session + **fresh code** | the directory, `observing`; `409 directory_exists` when there is one |
-| `POST /setup/scim/tokens {label?}` | fresh code | one `tscim_` token, in this answer only, SHA-256 at rest; `409 token_limit` at two live tokens; **only while the directory is `observing`** (`409 directory_not_observing` otherwise, read under the directory's row lock) |
+| `POST /setup/scim/tokens {label?}` | fresh code | one `lscim_` token, in this answer only, SHA-256 at rest; `409 token_limit` at two live tokens; **only while the directory is `observing`** (`409 directory_not_observing` otherwise, read under the directory's row lock) |
 | `DELETE /setup/scim/tokens/:id` | fresh code | revokes a token **this link made**; any other is `404 token_not_found` |
 
 - **Fresh code:** `POST /setup/fresh-code` then `/setup/fresh-code/verify`; good for five minutes. Without it a write is
@@ -81,7 +80,7 @@ it. `audit_stream` is always refused at issue (`400 intent_unavailable`); `scim`
 
 ## Threat table to tests
 
-| Threat (design) | Tests |
+| Threat | Tests |
 |---|---|
 | T-D1 forwarded link, masked address, nothing before the code | `a_forwarded_link_shows_only_a_masked_address`, `the_org_name_appears_only_after_the_code_verifies`, `a_revoked_expired_or_unknown_token_is_410` |
 | T-D2 mailbox compromise: every change is a draft, no authority | `a_link_saves_a_draft_and_the_live_connection_does_not_change`, `a_domain_verified_through_a_link_waits_for_owner_approval`, `a_link_cannot_call_approve_remove_carry_or_policy`, `a_full_setup_runs_end_to_end_in_process` |
@@ -101,18 +100,17 @@ it. `audit_stream` is always refused at issue (`400 intent_unavailable`); `scim`
 | T-D2 / T-D9 for the directory: a token adds no seat, a link switches nothing | `a_link_with_scim_creates_an_observing_directory_and_one_token_after_a_fresh_code`, `without_a_fresh_code_it_is_403_fresh_code_required`, `the_token_is_shown_once_and_stored_hashed`, `a_link_cannot_switch_the_directory_to_authoritative_or_map_groups`, `a_link_sees_counts_and_twenty_errors_and_no_users`, `scim_enabled_false_answers_409_scim_unavailable`, `the_third_live_token_is_refused`, `a_link_cannot_mint_a_token_for_an_authoritative_or_paused_directory`, `a_link_revokes_only_the_tokens_it_created`, `a_link_makes_a_few_tokens_in_all` (`handlers/setup_scim_tests.rs`), `the_cores_scope_a_link_actor_to_the_tokens_it_made`, `the_switch_is_refused_while_a_link_made_token_is_live_and_allowed_once_it_is_revoked`, `the_dry_run_lists_the_tokens_a_setup_link_made`, `a_resume_and_a_seat_rule_change_are_refused_while_a_link_made_token_is_live` (`handlers/scim_authority_tests.rs`), storage `scim_link_tokens.rs` |
 | T-D17 request cannon, mail bomb, shared budget | `a_link_fetches_idp_metadata_once_per_thirty_seconds_and_100_a_day`, `a_resubmit_inside_ten_minutes_mails_no_owner_again`, `a_submit_that_fails_does_not_take_the_owners_mail_slot`, `the_eleventh_test_start_of_a_link_in_an_hour_is_429`, `a_links_tests_never_consume_the_organizations_budget` |
 
-## Where this differs from the design
+## Behaviour worth knowing
 
 - **Expiry is `Organization.SetupLink.Expired`**, not `Revoked` with a `system` actor: a `Revoked` key fires `Security.Alert`
-  webhooks, and the design says expiry raises no alert. The event is still the `system` actor's, with `revoked_reason: expired`.
+  webhooks, and expiry raises no alert. The event is still the `system` actor's, with `revoked_reason: expired`.
 - **A completion** is recorded through the alert path with `email: false` and the summary mail is sent by the portal, so the
   one `Completed` event also reaches the webhook once.
 - **Concurrent issues** are serialized by the organization row (issuing updates `enterprise_started_at`), so the second
   one replaces the first instead of failing; `409 setup_link_conflict` stays as the guard for the active-link index and is
   tested with a trigger.
-- **D8 is built** (see above). Two additions the design did not state: a link may make five tokens in all
-  (`LINK_TOKEN_CAP`), and the issue route refuses `scim` while `SCIM_ENABLED` is off, as well as the portal answering `409`.
-- The Directory step is shown with an explanation when the switch is off for a link that already carries `scim` (the design's
-  wording), not hidden.
+- A link may make five directory tokens in all (`LINK_TOKEN_CAP`), and the issue route refuses `scim` while
+  `SCIM_ENABLED` is off, as well as the portal answering `409`.
+- The Directory step is shown with an explanation when the switch is off for a link that already carries `scim`, not
+  hidden.
 - The audit-log stream step is not built (reserved intent, always refused).
-- `static/` (the tracked bundle) was not rebuilt; build with `cd web && npm run build` when releasing.

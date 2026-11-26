@@ -1,80 +1,43 @@
-# Rate Limiting
+# Rate limiting
 
-Lullaby implements rate limiting to prevent abuse.
+Public routes are limited per client address in fixed windows. Counts live in the cache (`rl:<tier>:<client>:<window>`),
+so they hold across restarts and replicas; if the cache is unreachable each tier falls back to an in-process counter.
+Production refuses to start without a cache URL.
 
-## Default Limits
+## Tiers
 
-| Endpoint | Limit | Window |
-|----------|-------|--------|
-| `/login` | 5 attempts | 15 minutes |
-| `/register` | 10 requests | 1 hour |
-| `/password/reset/request` | 5 requests | 1 hour |
-| `/email/resend` | 3 requests | 1 hour |
-| General API | 100 requests | 1 minute |
+| Tier | Routes | Limit per address |
+|---|---|---|
+| `auth` | `/login*`, `/register*` | 10 a minute |
+| `otp` | `/phone/otp/request`, `*/otp/send`, `/reset-password/initiate` | 5 a minute (per-number SMS budgets apply as well) |
+| `lookup` | `/identify`, `/password/reset/request`, `/recovery/initiate`, `/recovery/send` | 20 a minute |
+| `token` | `/token`, `/refresh` and other token routes | 30 a minute |
+| `sso` | SSO start, SAML ACS, OIDC callback, `/sso/handoff` | 120 a minute, plus 1,200 a minute per organization |
+| `general` | every other public route | 60 a minute |
 
-## Rate Limit Response
+Other budgets: console routes 30 a minute per address; `/internal/*` routes have their own tiers (see
+[Machine clients](machine-clients.md)); SCIM 600 a minute per token and 1,200 per directory; an organization machine
+app's bad credentials at `/token` 10 in 15 minutes per client and address.
 
-When rate limited, you receive:
+## When a limit is hit
 
-```http
-HTTP/1.1 429 Too Many Requests
-Retry-After: 60
-
-{
-  "error": "rate_limited",
-  "message": "Too many requests",
-  "retry_after": 60
-}
-```
-
-## Rate Limit Headers
-
-Responses include rate limit info:
-
-```http
-X-RateLimit-Limit: 100
-X-RateLimit-Remaining: 95
-X-RateLimit-Reset: 1699900060
-```
-
-## Account Lockout
-
-After 5 failed login attempts:
-- Account locked for 15 minutes
-- Lockout duration increases with repeated failures
-- Admin can unlock via `/admin/users/:id/unlock`
-
-## IP-Based Limiting
-
-Rate limits apply per IP address:
-- Prevents distributed attacks
-- Shared IPs may hit limits faster
-
-## Handling Rate Limits
+The answer is `429 Too Many Requests` with a `Retry-After` header (seconds until the window ends) and no body.
+Clients should wait that long; the TypeScript client exposes it as `retryAfterSeconds`.
 
 ```javascript
-async function fetchWithRetry(url, options, maxRetries = 3) {
-  for (let i = 0; i < maxRetries; i++) {
-    const response = await fetch(url, options);
-    
-    if (response.status === 429) {
-      const retryAfter = response.headers.get('Retry-After') || 60;
-      await sleep(retryAfter * 1000);
-      continue;
-    }
-    
-    return response;
-  }
-  throw new Error('Rate limited');
+async function withRetry(doRequest) {
+  const res = await doRequest();
+  if (res.status !== 429) return res;
+  const wait = Number(res.headers.get('Retry-After') ?? 60);
+  await new Promise((r) => setTimeout(r, wait * 1000));
+  return doRequest();
 }
 ```
 
-## Configuration
+## Addresses behind a proxy
 
-Adjust limits in `config.toml`:
+The client address is read from forwarding headers only from a trusted proxy (`TRUSTED_PROXY_CIDRS`); see
+[Abuse protection](protection.md#trusted-proxies). Without that, every request seems to come from the proxy and shares
+one budget.
 
-```toml
-[security]
-max_login_attempts = 5
-lockout_duration_secs = 900
-```
+Lockouts, captcha and stuffing detection are on [Abuse protection](protection.md).

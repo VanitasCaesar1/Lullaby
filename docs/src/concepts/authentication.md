@@ -31,7 +31,7 @@ Lullaby uses JWT (JSON Web Tokens) for stateless authentication with refresh tok
 ## Token Types
 
 ### Access Token
-- **Format**: JWT (HS256 signed)
+- **Format**: JWT, RS256-signed with the key published in the JWKS
 - **Lifetime**: 15 minutes (configurable)
 - **Usage**: Include in `Authorization: Bearer <token>` header
 - **Contains**: User ID, email, issued/expiry times
@@ -53,18 +53,10 @@ Lullaby uses JWT (JSON Web Tokens) for stateless authentication with refresh tok
 
 ## Registration
 
-```bash
-curl -X POST http://localhost:3005/register \
-  -H "Content-Type: application/json" \
-  -d '{
-    "email": "user@example.com",
-    "password": "SecurePassword123!"
-  }'
-```
-
-**Password Requirements:**
-- Minimum 8 characters
-- Stored using Argon2 hashing
+Sign-up proves the address before an account exists: `POST /register/email/start` mails a code, `verify` checks it,
+`password` sets the password (checked against `[password_policy]` and, by default, known breaches), and `complete`
+creates the account and its first session. See [Sign-in and sign-up](../api/authentication.md#sign-up-with-email).
+Passwords are hashed with Argon2id.
 
 ## Login
 
@@ -144,13 +136,13 @@ After 5 failed login attempts (configurable), the account is locked for 15 minut
 
 ## Two-Factor Authentication
 
-If 2FA is enabled, login returns a partial response:
+If the account needs its second factor, sign-in returns a challenge instead of tokens:
 
 ```json
 {
-  "requires_2fa": true,
-  "methods": ["totp", "webauthn"],
-  "session_token": "temporary_session_token..."
+  "requires_mfa": true,
+  "mfa_token": "...",
+  "mfa_methods": ["totp", "passkey", "backup"]
 }
 ```
 

@@ -1,14 +1,13 @@
 # Custom roles per organization
 
-Design: `docs/designs/console-team-roles-and-custom-roles.md`, Part B. Tables `organization_custom_roles`,
-`organization_custom_role_scopes`, `organization_member_custom_roles` and `organization_invitations.custom_role_ids`
-(`migrations/001_baseline.sql`, "Roles and scopes"). Nothing in this
-file is deployment proof: it describes the source, and each claim names the test that pins it.
+Tables `organization_custom_roles`, `organization_custom_role_scopes`, `organization_member_custom_roles` and
+`organization_invitations.custom_role_ids` (`migrations/001_baseline.sql`, "Roles and scopes"). Each claim below names
+the test that pins it.
 
 An organization's owner or admin can define roles of its own as named bundles of the scopes that already exist
 (`org:members:read`, `org:billing:write`, ...), give them to members next to the template roles (`owner`, `admin`,
 `member`), and see them in tokens **only as scopes**. The template and the scope vocabulary are described in
-`docs/src/concepts/organizations.md`.
+[Organizations and roles](organizations.md).
 
 ## What a custom role is not
 

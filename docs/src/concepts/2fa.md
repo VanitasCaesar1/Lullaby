@@ -49,24 +49,25 @@ curl -X POST http://localhost:3005/2fa/totp/enable \
 
 ### Verify TOTP on Login
 
-When 2FA is enabled, login returns:
+When the account needs its second factor, sign-in returns:
 
 ```json
 {
-  "requires_2fa": true,
-  "methods": ["totp"],
-  "session_token": "temp_session..."
+  "requires_mfa": true,
+  "mfa_token": "...",
+  "mfa_methods": ["totp", "passkey", "backup"]
 }
 ```
 
-Complete with TOTP code:
+Complete with the authenticator code:
 
 ```bash
-curl -X POST http://localhost:3005/2fa/totp/verify \
+curl -X POST http://localhost:3005/login/mfa \
   -H "Content-Type: application/json" \
   -d '{
-    "session_token": "temp_session...",
-    "code": "123456"
+    "mfa_token": "...",
+    "code": "123456",
+    "method": "totp"
   }'
 ```
 
@@ -169,12 +170,15 @@ curl -X POST http://localhost:3005/2fa/backup/regenerate \
 
 ### Use a Backup Code
 
+At sign-in, instead of the authenticator code:
+
 ```bash
-curl -X POST http://localhost:3005/2fa/backup/verify \
+curl -X POST http://localhost:3005/login/mfa \
   -H "Content-Type: application/json" \
   -d '{
-    "session_token": "temp_session...",
-    "code": "ABCD-1234-EFGH"
+    "mfa_token": "...",
+    "code": "ABCD-1234-EFGH",
+    "method": "backup"
   }'
 ```
 
