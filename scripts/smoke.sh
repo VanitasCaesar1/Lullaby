@@ -302,10 +302,10 @@ after="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$base/token" -u "smoke
 check "the revoked refresh token is refused" test "$after" != 200
 gone="$(curl -sS -o /dev/null -w '%{http_code}' "$base/profile" -H "authorization: Bearer $new_access")"
 check "the revoked session's access token is refused on an account route (401)" test "$gone" = 401
-# /userinfo checks the token's signature and lifetime only, so an access token outlives the
-# revocation of its session there until it expires (access_token_ttl_secs, 15 minutes by default).
 ui_after="$(curl -sS -o /dev/null -w '%{http_code}' "$base/userinfo" -H "authorization: Bearer $new_access")"
-note "GET /userinfo with that access token answers $ui_after (stateless until the token expires)"
+check "the revoked session's access token is refused at /userinfo (401)" test "$ui_after" = 401
+intro_after="$(curl -sS -X POST "$base/token/introspect" -u "smoke-web:$web_secret" --data-urlencode "token=$new_access")"
+check "introspection says the revoked session's access token is inactive" jqt '.active == false' <<< "$intro_after"
 
 echo "== machine client: client credentials and an /internal route"
 m2m="$(curl -sS -X POST "$base/token" --data-urlencode grant_type=client_credentials \

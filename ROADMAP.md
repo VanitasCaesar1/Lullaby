@@ -10,7 +10,8 @@ Built and covered by tests: every feature listed in `README.md` (sign-in methods
 organizations, SAML and OIDC SSO, SCIM, machine clients and API keys, webhooks, events, log streams, the admin console,
 abuse protection, privacy features, the optional OpenFGA mirror). The workspace has a large in-process and
 database-backed test suite, and `scripts/smoke.sh` drives a real server end to end (sign-up, sign-in, the first
-Owner, the console session, authorization code with PKCE, refresh, introspection, revocation, a machine client).
+Owner, the console session, authorization code with PKCE, refresh, introspection, revocation and what it
+refuses afterwards, a machine client).
 Nothing in the code or the seeded data is tied to one company, country or provider.
 
 ## Before 1.0
@@ -27,15 +28,11 @@ Nothing in the code or the seeded data is tied to one company, country or provid
 
 ### Correctness and hardening
 
-- **Revoked sessions at `/userinfo`.** Revoking a refresh token ends the session, and the account routes refuse its
-  access tokens at once, but `/userinfo` checks only the token's signature and lifetime, so it answers until the access
-  token expires (15 minutes by default). Check the session there too.
-- **Known failing and flaky tests.** Three DB-backed tests fail on the current code
-  (`sso_oidc_tests::link_proof::a_passkey_the_idp_could_have_influenced_or_another_persons_does_not_link`,
-  `sso_oidc_tests::reauth::a_bound_session_is_offered_only_anchored_passkeys_and_steps_up_with_one`,
-  `scim_owner_requeue::the_migration_queues_every_live_person_and_each_deleted_accounts_latest_row_once`), and a few
-  are flaky when the whole suite shares one database (`lockout_tests::mfa_attempt_counter_is_atomic` may be a real
-  counter race). Fix or explain each.
+- **Flaky tests.** The suite passes, but a few DB-backed tests are flaky only when the whole suite shares one database
+  (for example `scim_queue::a_retry_of_a_superseded_row...`); make each independent of the others' rows.
+- **An access token revoked by itself.** `POST /token/revoke` with an access token marks its record revoked;
+  `/userinfo` and introspection then refuse it, but the account routes accept it until it expires while its session
+  lives (they check the session, not the token record). Decide whether they should read the record too.
 - **Live identity providers.** SAML and SCIM are verified against Keycloak and authentik only. Run Microsoft Entra ID,
   Okta, ADFS and Shibboleth, and Microsoft's and Okta's SCIM validators.
 - **SAML gaps.** SP-initiated single logout is not built; AES-256-GCM and SHA-256 OAEP encrypted assertions are refused
@@ -43,8 +40,7 @@ Nothing in the code or the seeded data is tied to one company, country or provid
 - **The end-to-end test covers the console without MFA.** `scripts/smoke.sh` signs the Owner in with
   `ADMIN_MFA_REQUIRED=false`; add the TOTP enrolment and MFA sign-in to it, and a passkey path with a soft
   authenticator.
-- **Defaults that should be configuration.** Social sign-in providers default to enabled in code (the shipped
-  `config.toml` turns them off; the code default should be off). The one-year floor on security-log retention and the
+- **Defaults that should be configuration.** The one-year floor on security-log retention and the
   30-day rights-request deadline are constants. The built-in relying-party step-up purposes (`emergency_access`,
   `billing_cancel`, `billing_refund`) should become ordinary `[step_up] app_purposes` with a per-purpose switch for
   IdP re-authentication.
@@ -66,8 +62,8 @@ Nothing in the code or the seeded data is tied to one company, country or provid
 
 - The book's API prose pages (`docs/src/api/*`) and integration guides predate parts of the current code; the OpenAPI
   document (`/openapi.json`) is authoritative. Check each page against it, and generate the endpoint reference from it.
-- Many code comments still cite internal design identifiers (sections, decision numbers) whose design documents were
-  removed; replace them with plain reasons or links to the book.
+- A minority of code comments still mention internal design identifiers woven into prose (for example "rows
+  written before phase C", "§A.1"); reword them as plain reasons or links to the book.
 - A deployment guide for Kubernetes and a backup and restore runbook.
 
 ## After 1.0
