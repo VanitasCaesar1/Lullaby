@@ -334,6 +334,20 @@ pub struct PublicSignInExperience {
     /// Whether the directory (LDAP) sign-in is switched on in config, so the login page can offer it.
     #[serde(default)]
     pub ldap_sign_in: bool,
+    /// Whether the login page offers "Sign in with SSO": `show_sso_button`, or when that is
+    /// automatic, whether an active organization has single sign-on configured (and enterprise
+    /// SSO is on).
+    #[serde(default)]
+    pub sso_button: bool,
+    /// With `?client_id=` of a client that has `passwordless_sign_up`: an email code creates the
+    /// account, so the page does not offer a separate "Create account".
+    #[serde(default)]
+    pub passwordless_sign_up: bool,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PublicSignInExperienceQuery {
+    pub client_id: Option<String>,
 }
 
 /// The captcha settings the login page needs: which widget to render and its public key. The
@@ -366,6 +380,8 @@ impl From<SignInExperience> for PublicSignInExperience {
             adaptive: e.mfa.adaptive,
             product_name: lullaby_common::branding::DEFAULT_PRODUCT_NAME.to_string(),
             ldap_sign_in: false,
+            sso_button: e.show_sso_button.unwrap_or(false),
+            passwordless_sign_up: false,
         }
     }
 }
@@ -388,9 +404,17 @@ pub struct SetMfaRequiredResponse {
 /// GET /sign-in-experience (public)
 pub async fn get_public_sign_in_experience(
     State(state): State<AppState>,
+    axum::extract::Query(q): axum::extract::Query<PublicSignInExperienceQuery>,
 ) -> Result<Json<PublicSignInExperience>, ApiError> {
     let exp = state.storage.sign_in_experience().get().await?;
+    let automatic = exp.show_sso_button.is_none();
     let mut public = PublicSignInExperience::from(exp);
+    if automatic {
+        public.sso_button = state.config.security.enterprise_sso_enabled
+            && state.storage.organizations().any_sso_configured().await?;
+    }
+    public.passwordless_sign_up =
+        super::email_otp::passwordless_sign_up(&state, q.client_id.as_deref()).await;
     public.product_name = crate::branding_runtime::product_name(&state);
     public.ldap_sign_in = state.config.ldap.as_ref().is_some_and(|l| l.enabled);
     Ok(Json(public))
@@ -837,9 +861,11 @@ pub(crate) mod tests {
                 "ldap_sign_in",
                 "mfa_factors",
                 "passkey_sign_in",
+                "passwordless_sign_up",
                 "product_name",
                 "sign_in",
-                "social"
+                "social",
+                "sso_button"
             ]
         );
         assert_eq!(public["product_name"], json!("Lullaby"));

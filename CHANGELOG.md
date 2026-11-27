@@ -28,6 +28,9 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
 
 ### Changed
 
+- The hosted page shows "Sign in with SSO" only when an active organization has SSO configured (or the new
+  sign-in-experience setting `show_sso_button` says always; migration `006_sign_in_sso_button.sql`), and hides
+  "Create account" for a client with `passwordless_sign_up`.
 - `APPLE_BUNDLE_ID`, `GOOGLE_IOS_CLIENT_ID` and `GOOGLE_ANDROID_CLIENT_ID` take comma-separated lists (an app ships
   several bundle ids).
 

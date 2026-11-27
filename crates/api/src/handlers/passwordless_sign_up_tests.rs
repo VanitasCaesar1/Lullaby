@@ -417,3 +417,63 @@ async fn the_code_email_is_in_the_language_of_the_asking_page() {
     }
 }
 
+/// The login page offers "Sign in with SSO" only where an organization has it (or the console
+/// says always), and no separate sign-up link to a client that signs people up by email code.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_public_sign_in_experience_says_when_to_offer_sso_and_sign_up() {
+    let Some(h) = harness().await else { return };
+    let _row = crate::handlers::sign_in_experience::tests::ROW_LOCK
+        .lock()
+        .await;
+    let on = h.client(true).await;
+    let off = h.client(false).await;
+    let get = |uri: String| {
+        let app = h.app.clone();
+        async move {
+            crate::test_support::request(&app, Method::GET, &uri)
+                .await
+                .json()
+        }
+    };
+    assert_eq!(
+        get(format!("/sign-in-experience?client_id={on}")).await["passwordless_sign_up"],
+        true
+    );
+    assert_eq!(
+        get(format!("/sign-in-experience?client_id={off}")).await["passwordless_sign_up"],
+        false
+    );
+    assert_eq!(
+        get("/sign-in-experience".into()).await["passwordless_sign_up"],
+        false
+    );
+
+    // Automatic: follows whether an active organization has SSO configured.
+    let any = h
+        .state
+        .storage
+        .organizations()
+        .any_sso_configured()
+        .await
+        .unwrap();
+    let auto = get("/sign-in-experience".into()).await["sso_button"].clone();
+    assert_eq!(
+        auto,
+        json!(any && h.state.config.security.enterprise_sso_enabled)
+    );
+
+    // The console's explicit choice wins.
+    let store = h.state.storage.sign_in_experience();
+    let original = store.get().await.unwrap();
+    for (choice, want) in [(Some(true), true), (Some(false), false)] {
+        let mut exp = original.clone();
+        exp.show_sso_button = choice;
+        store.update(&exp, None).await.unwrap();
+        assert_eq!(
+            get("/sign-in-experience".into()).await["sso_button"],
+            want,
+            "{choice:?}"
+        );
+    }
+    store.update(&original, None).await.unwrap();
+}

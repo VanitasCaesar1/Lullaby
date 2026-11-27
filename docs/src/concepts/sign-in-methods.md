@@ -20,6 +20,15 @@ method that is off is refused by its routes too (`403 method_disabled`), not onl
 Sign-up has its own settings (`sign_up`): which identifiers may create an account, whether a password is asked for,
 whether the identifier must be verified first, and which apps must show the terms before continuing.
 
+## What the identifier step offers
+
+- **"Sign in with SSO"** shows only where it leads somewhere: by default (`show_sso_button` unset, "Automatic" in the
+  console) when enterprise SSO is on and at least one active organization has single sign-on configured.
+  `show_sso_button: true` always shows it, `false` never. `GET /sign-in-experience` answers the result as
+  `sso_button`. An address on an organization's SSO domain is sent to its identity provider either way.
+- **"No account yet? Create account"** is hidden for an app whose client has `passwordless_sign_up`: the email-code
+  step already creates the account. `GET /sign-in-experience?client_id=` answers `passwordless_sign_up` for it.
+
 ## Second factors
 
 `mfa.factors` lists what people may enrol: `totp` (authenticator apps), `webauthn` (passkeys) and `backup_code`.

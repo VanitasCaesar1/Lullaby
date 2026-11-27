@@ -155,6 +155,11 @@ pub struct SignInExperience {
     pub passkey_sign_in: bool,
     pub password_policy: PasswordPolicy,
     pub captcha: CaptchaSettings,
+    /// Whether the hosted page offers "Sign in with SSO": `None` (the default) shows it when an
+    /// active organization has single sign-on configured, `Some(true)` always, `Some(false)`
+    /// never.
+    #[serde(default)]
+    pub show_sso_button: Option<bool>,
 }
 
 impl Default for SignInMethod {
@@ -216,6 +221,7 @@ impl Default for SignInExperience {
             passkey_sign_in: true,
             password_policy: PasswordPolicy::default(),
             captcha: CaptchaSettings::default(),
+            show_sso_button: None,
         }
     }
 }

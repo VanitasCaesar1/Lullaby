@@ -439,6 +439,10 @@ export interface PublicSignInExperience {
   product_name?: string
   /** Whether the directory (LDAP) sign-in is switched on. */
   ldap_sign_in?: boolean
+  /** Whether to offer "Sign in with SSO" (an organization has it configured, or the console says always). */
+  sso_button?: boolean
+  /** The page's client lets an email code create the account: no separate "Create account". */
+  passwordless_sign_up?: boolean
 }
 
 // One read of the public sign-in experience serves the captcha and the magic-link checks. A
@@ -447,7 +451,9 @@ let publicExperience: Promise<PublicSignInExperience | null> | null = null
 
 export function loadPublicSignInExperience(): Promise<PublicSignInExperience | null> {
   if (publicExperience) return publicExperience
-  const read = fetch('/sign-in-experience')
+  // With the authorize request's client, so the answer says whether that client signs people up by email code.
+  const clientId = new URLSearchParams(window.location.search).get('client_id')
+  const read = fetch(`/sign-in-experience${clientId ? `?client_id=${encodeURIComponent(clientId)}` : ''}`)
     .then((res) => (res.ok ? (res.json() as Promise<PublicSignInExperience>) : null))
     .catch(() => null)
     .then((exp) => {
@@ -922,6 +928,8 @@ export interface SignInExperienceRow {
   passkey_sign_in: boolean
   password_policy: PasswordPolicyRow
   captcha: { provider: 'none' | 'turnstile' | string; site_key?: string | null; exempt_native_clients: boolean }
+  /** "Sign in with SSO" on the login page: null automatic (an organization has SSO), true always, false never. */
+  show_sso_button?: boolean | null
 }
 
 export const getSignInExperience = () =>

@@ -6,7 +6,7 @@ const method = (identifier: string) => ({ identifier, magic_link: false })
 describe('what the sign-in page offers', () => {
   it('keeps the defaults until the server answers', () => {
     expect(signInOptions(null)).toEqual(DEFAULT_SIGN_IN_OPTIONS)
-    expect(DEFAULT_SIGN_IN_OPTIONS).toMatchObject({ identifierType: 'both', showSSO: true, showLDAP: false, showRegister: true })
+    expect(DEFAULT_SIGN_IN_OPTIONS).toMatchObject({ identifierType: 'both', showSSO: false, showLDAP: false, showRegister: true })
   })
   it('asks for the identifiers the server signs in with', () => {
     expect(signInOptions({ sign_in: [method('email')] }).identifierType).toBe('email')
@@ -51,5 +51,14 @@ describe('phone numbers carry their country code', () => {
     expect(normalizePhone('+12')).toBeNull()
     expect(normalizePhone('+1234567890123456')).toBeNull()
     expect(normalizePhone('+1 415 abc')).toBeNull()
+  })
+})
+
+describe('the SSO button and sign-up link', () => {
+  it('offers SSO only when the server says so, and no sign-up link for a passwordless client', () => {
+    expect(signInOptions({ sign_in: [{ identifier: 'email' }] }).showSSO).toBe(false)
+    expect(signInOptions({ sign_in: [{ identifier: 'email' }], sso_button: true }).showSSO).toBe(true)
+    expect(signInOptions({ sign_in: [{ identifier: 'email' }] }).showRegister).toBe(true)
+    expect(signInOptions({ sign_in: [{ identifier: 'email' }], passwordless_sign_up: true }).showRegister).toBe(false)
   })
 })

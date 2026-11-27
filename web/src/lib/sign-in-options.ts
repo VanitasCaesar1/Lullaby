@@ -18,10 +18,10 @@ export interface SignInOptions {
   showRegister: boolean
 }
 
-/** Until the server answers (or when it cannot): email or phone, SSO, sign-up, no directory. */
+/** Until the server answers (or when it cannot): email or phone, sign-up, no SSO, no directory. */
 export const DEFAULT_SIGN_IN_OPTIONS: SignInOptions = {
   identifierType: 'both',
-  showSSO: true,
+  showSSO: false,
   showLDAP: false,
   showRegister: true,
 }
@@ -33,7 +33,15 @@ export function signInOptions(exp: PublicSignInExperience | null | undefined): S
   const phone = ids.has('phone')
   const email = ids.has('email') || ids.has('username')
   const identifierType: IdentifierType = phone && !email ? 'phone' : email && !phone ? 'email' : 'both'
-  return { ...DEFAULT_SIGN_IN_OPTIONS, identifierType, showLDAP: exp.ldap_sign_in === true }
+  return {
+    ...DEFAULT_SIGN_IN_OPTIONS,
+    identifierType,
+    showLDAP: exp.ldap_sign_in === true,
+    // Only where an organization has single sign-on (or the console says always): elsewhere it leads nowhere.
+    showSSO: exp.sso_button === true,
+    // A client that signs people up by email code needs no second sign-up path.
+    showRegister: exp.passwordless_sign_up !== true,
+  }
 }
 
 /** What the identifier field says for each type, so the label never promises what the field refuses. */

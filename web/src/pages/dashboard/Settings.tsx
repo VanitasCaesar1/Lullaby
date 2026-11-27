@@ -190,6 +190,17 @@ function SignInExperienceSection() {
 
       <SectionCard title="Passkeys" error={errFor('passkey')}>
         <ToggleRow label="Sign in with a passkey" hint="Shows the passkey option and autofill on the login page" checked={exp.passkey_sign_in} onChange={(v) => edit((d) => { d.passkey_sign_in = v; return d })} />
+        <SelectField
+          label="Sign in with SSO button"
+          value={exp.show_sso_button === true ? 'always' : exp.show_sso_button === false ? 'never' : 'auto'}
+          options={[
+            { id: 'auto', label: 'Automatic: when an organization has single sign-on' },
+            { id: 'always', label: 'Always' },
+            { id: 'never', label: 'Never' },
+          ]}
+          hint="Whether the login page offers to sign in through an organization's identity provider."
+          onChange={(v) => edit((d) => { d.show_sso_button = v === 'always' ? true : v === 'never' ? false : null; return d })}
+        />
       </SectionCard>
 
       <SectionCard title="Multi-factor authentication" description="Which second factors users can enrol, and when the login asks for one." error={errFor('mfa')}>

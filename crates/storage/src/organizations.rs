@@ -2375,6 +2375,18 @@ impl OrganizationStore {
 
     // ---- Invitations ----
 
+    /// Whether any active organization has single sign-on configured (the hosted page's "Sign in
+    /// with SSO" button, when it is automatic).
+    pub async fn any_sso_configured(&self) -> Result<bool> {
+        sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM organizations WHERE sso_config IS NOT NULL \
+             AND sso_config <> 'null'::jsonb AND status = 'active')",
+        )
+        .fetch_one(&self.pool)
+        .await
+        .map_err(|e| Error::Storage(format!("Failed to check for SSO: {}", e)))
+    }
+
     /// The organization a pending, unexpired invitation is for, by its token (for the brand of
     /// the invitation page). `None` for an unknown, spent or expired token.
     pub async fn pending_invitation_organization(&self, token: &str) -> Result<Option<Uuid>> {
