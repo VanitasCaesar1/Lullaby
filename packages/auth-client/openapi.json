@@ -9280,6 +9280,10 @@
           "font_stack",
           "button_style",
           "color_scheme",
+          "density",
+          "elevation",
+          "motion",
+          "scales",
           "show_powered_by"
         ],
         "properties": {
@@ -9311,6 +9315,12 @@
           "colors": {
             "$ref": "#/components/schemas/BrandColors"
           },
+          "contract_version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The custom-CSS contract of the deployment's layer (1 or 2).",
+            "minimum": 0
+          },
           "corners": {
             "type": "string"
           },
@@ -9327,9 +9337,15 @@
               "null"
             ]
           },
+          "density": {
+            "type": "string"
+          },
           "display_name": {
             "type": "string",
             "description": "The name the page shows: the app's branded name, else the product name."
+          },
+          "elevation": {
+            "type": "string"
           },
           "font": {
             "type": "string"
@@ -9369,6 +9385,9 @@
               "null"
             ]
           },
+          "motion": {
+            "type": "string"
+          },
           "organization_id": {
             "type": [
               "string",
@@ -9398,6 +9417,10 @@
           "product_name": {
             "type": "string",
             "description": "The deployment's product name."
+          },
+          "scales": {
+            "type": "object",
+            "description": "The 12-step accent and grey scales, light and dark, that the hosted frame and the emails use."
           },
           "show_powered_by": {
             "type": "boolean"

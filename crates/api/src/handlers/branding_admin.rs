@@ -28,10 +28,10 @@ use chrono::{DateTime, Utc};
 use lullaby_common::audit::{key as audit_key, AuditActor, AuditEvent, AuditTarget};
 use lullaby_common::branding::texts::{check_texts, text_keys, TextKey, Texts};
 use lullaby_common::branding::{
-    check_product_name, contrast_warnings, AppLayer, BrandLook, BrandProblem, BrandSettings,
-    ContrastWarning, Font, ResolvedBrand, LOOK_FIELDS,
+    check_product_name, contrast_gate, contrast_warnings, css, AppLayer, BrandLook, BrandProblem,
+    BrandSettings, ContrastWarning, Font, GateProblem, ResolvedBrand, LOOK_FIELDS,
 };
-use lullaby_storage::branding::{AssetMeta, NewAsset};
+use lullaby_storage::branding::{AssetMeta, NewAsset, StoredBrand};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use uuid::Uuid;
@@ -49,6 +49,161 @@ pub(super) fn invalid(problems: Vec<BrandProblem>) -> ApiError {
     ApiError::bad_request("invalid_branding", message)
         .into_coded()
         .with_field("problems", json!(problems))
+}
+
+/// The save-time contrast gate refused the brand: each pair that failed, its ratio, and for a page colour the nearest
+/// one that passes.
+pub(super) fn gate_refusal(problems: Vec<GateProblem>) -> ApiError {
+    let message = problems
+        .first()
+        .map(|p| format!("{}: {}", p.field, p.message))
+        .unwrap_or_else(|| "The colours do not reach the contrast text needs".to_string());
+    ApiError::bad_request("contrast_too_low", message)
+        .into_coded()
+        .with_field("problems", json!(problems))
+}
+
+/// Ready a layer for saving: run the contrast gate on `resolved` (the brand with this layer on top), keep the scales
+/// generated for it, and check its custom CSS against the part contract. A layer saved under contract 1 keeps
+/// working with warnings; one whose CSS passes contract 2 moves to it, and from then on a selector outside the
+/// parts, or hiding the security text, is refused.
+pub(super) fn prepare_layer(
+    settings: &mut BrandSettings,
+    resolved: &ResolvedBrand,
+    previous_contract: Option<u32>,
+) -> Result<(), ApiError> {
+    let gate = contrast_gate(resolved);
+    if !gate.is_empty() {
+        return Err(gate_refusal(gate));
+    }
+    settings.scales = Some(resolved.stored_scales());
+    let contract = previous_contract.unwrap_or(1);
+    settings.contract_version = Some(match set_css(settings) {
+        None => contract.max(1),
+        Some(css_text) => {
+            let report = css::check_parts(&css_text, contract);
+            if !report.refused.is_empty() {
+                return Err(css_refusal(report.refused));
+            }
+            if css::check_parts(&css_text, css::CONTRACT_VERSION)
+                .refused
+                .is_empty()
+            {
+                css::CONTRACT_VERSION
+            } else {
+                contract
+            }
+        }
+    });
+    Ok(())
+}
+
+fn set_css(settings: &BrandSettings) -> Option<String> {
+    settings
+        .look
+        .custom_css
+        .as_ref()
+        .filter(|c| !c.trim().is_empty())
+        .cloned()
+}
+
+fn css_refusal(issues: Vec<css::CssIssue>) -> ApiError {
+    let message = issues
+        .first()
+        .map(|i| format!("custom_css line {}: {}", i.line, i.message))
+        .unwrap_or_else(|| "The custom CSS is not valid".to_string());
+    ApiError::bad_request("invalid_branding", message)
+        .into_coded()
+        .with_field("css_issues", json!(issues))
+}
+
+/// What the part contract says about a layer's saved CSS: the rules it refuses under the layer's own contract
+/// (none, or it would not have been saved) and the warnings the console lists with their replacement parts.
+pub(super) fn css_warnings(settings: &BrandSettings) -> Vec<css::CssIssue> {
+    match set_css(settings) {
+        None => Vec::new(),
+        Some(c) => {
+            let r = css::check_parts(&c, 1);
+            r.warnings.into_iter().chain(r.refused).collect()
+        }
+    }
+}
+
+/// A brand before it is saved, as the console's preview shows it.
+#[derive(Debug, Serialize)]
+pub struct BrandPreview {
+    pub resolved: ResolvedBrand,
+    pub warnings: Vec<ContrastWarning>,
+    /// What saving would refuse for contrast (empty: it passes).
+    pub gate: Vec<GateProblem>,
+    pub css_warnings: Vec<css::CssIssue>,
+    /// What saving would refuse in the custom CSS under the layer's contract.
+    pub css_refused: Vec<css::CssIssue>,
+}
+
+fn preview_of(
+    resolved: ResolvedBrand,
+    settings: &BrandSettings,
+    contract: Option<u32>,
+) -> BrandPreview {
+    let report = set_css(settings)
+        .map(|c| css::check_parts(&c, contract.unwrap_or(1)))
+        .unwrap_or_default();
+    BrandPreview {
+        warnings: contrast_warnings(&resolved),
+        gate: contrast_gate(&resolved),
+        css_warnings: report.warnings,
+        css_refused: report.refused,
+        resolved,
+    }
+}
+
+/// POST /admin/branding/preview `{"settings": {...}}`: the deployment's brand with these settings, unsaved.
+pub async fn preview_branding(
+    State(state): State<AppState>,
+    body: Result<Json<Value>, JsonRejection>,
+) -> Result<Json<BrandPreview>, ApiError> {
+    let obj = object(body, &["settings", "texts"])?;
+    let settings = parse_settings(obj.get("settings"), true).map_err(invalid)?;
+    let before = state.storage.branding().deployment().await?;
+    let candidate = StoredBrand {
+        settings: settings.clone(),
+        ..before.clone()
+    };
+    let resolved = branding_runtime::resolve_with(&state, &candidate, None, &[]);
+    Ok(Json(preview_of(
+        resolved,
+        &settings,
+        before.settings.contract_version,
+    )))
+}
+
+/// POST /admin/clients/:client_id/branding/preview `{"settings": {...}}`: the app's brand with these settings, unsaved.
+pub async fn preview_app_branding(
+    State(state): State<AppState>,
+    Path(client_id): Path<String>,
+    body: Result<Json<Value>, JsonRejection>,
+) -> Result<Json<BrandPreview>, ApiError> {
+    let obj = object(body, &["settings"])?;
+    let settings = parse_settings(obj.get("settings"), true).map_err(invalid)?;
+    let client = state
+        .storage
+        .clients()
+        .get(&client_id)
+        .await?
+        .ok_or_else(|| ApiError::not_found("client_not_found", "No such app").into_coded())?;
+    let before = state.storage.branding().client(&client_id).await?;
+    let resolved = branding_runtime::resolve_with(
+        &state,
+        &state.brand.deployment(),
+        Some(&AppLayer {
+            metadata: branding_runtime::metadata_of(&state, &client),
+            settings: Some(settings.clone()),
+        }),
+        &[],
+    );
+    let contract = before.and_then(|b| b.settings.contract_version);
+    Ok(Json(preview_of(resolved, &settings, contract)))
 }
 
 fn bad_body() -> ApiError {
@@ -85,6 +240,8 @@ pub struct BrandingView {
     /// The result: the brand of every page without an app.
     pub resolved: ResolvedBrand,
     pub warnings: Vec<ContrastWarning>,
+    /// Custom CSS rules the part contract will refuse, with the part to use instead.
+    pub css_warnings: Vec<css::CssIssue>,
     pub text_keys: Vec<TextKey>,
     pub fonts: Vec<FontOption>,
     pub updated_at: Option<DateTime<Utc>>,
@@ -101,6 +258,7 @@ pub struct AppBrandingView {
     pub inherited: ResolvedBrand,
     pub resolved: ResolvedBrand,
     pub warnings: Vec<ContrastWarning>,
+    pub css_warnings: Vec<css::CssIssue>,
     pub updated_at: Option<DateTime<Utc>>,
 }
 
@@ -130,6 +288,7 @@ fn defaults_of(state: &AppState) -> BrandSettings {
     BrandSettings {
         product_name: Some(state.config.branding.product_name.clone()),
         look: state.config.branding.look.clone(),
+        ..Default::default()
     }
 }
 
@@ -138,6 +297,7 @@ async fn deployment_view(state: &AppState) -> Result<BrandingView, ApiError> {
     let resolved = branding_runtime::resolve_with(state, &stored, None, &[]);
     Ok(BrandingView {
         warnings: contrast_warnings(&resolved),
+        css_warnings: css_warnings(&stored.settings),
         settings: stored.settings,
         texts: stored.texts,
         defaults: defaults_of(state),
@@ -345,6 +505,13 @@ pub async fn save_branding(
 
     let store = state.storage.branding();
     let before = store.deployment().await?;
+    let mut settings = settings;
+    let candidate = StoredBrand {
+        settings: settings.clone(),
+        ..before.clone()
+    };
+    let resolved = branding_runtime::resolve_with(&state, &candidate, None, &[]);
+    prepare_layer(&mut settings, &resolved, before.settings.contract_version)?;
     store.save_deployment(&settings, &texts, admin).await?;
     branding_runtime::apply(&state).await?;
     let mut changed: Vec<&str> = settings.look.changed_fields(&before.settings.look);
@@ -424,6 +591,10 @@ async fn app_view(state: &AppState, client_id: &str) -> Result<AppBrandingView, 
         app_name: client.name,
         settings: row.as_ref().map(|r| r.settings.clone()).unwrap_or_default(),
         warnings: contrast_warnings(&resolved),
+        css_warnings: row
+            .as_ref()
+            .map(|r| css_warnings(&r.settings))
+            .unwrap_or_default(),
         inherited,
         resolved,
         updated_at: row.map(|r| r.updated_at),
@@ -451,6 +622,23 @@ pub async fn save_app_branding(
     check_assets_exist(&state, &settings.look).await?;
     let store = state.storage.branding();
     let before = store.client(&client_id).await?;
+    let mut settings = settings;
+    if let Some(client) = state.storage.clients().get(&client_id).await? {
+        let resolved = branding_runtime::resolve_with(
+            &state,
+            &state.brand.deployment(),
+            Some(&AppLayer {
+                metadata: branding_runtime::metadata_of(&state, &client),
+                settings: Some(settings.clone()),
+            }),
+            &[],
+        );
+        prepare_layer(
+            &mut settings,
+            &resolved,
+            before.as_ref().and_then(|b| b.settings.contract_version),
+        )?;
+    }
     let saved = store.save_client(&client_id, &settings, admin).await?;
     if saved.is_none() {
         return Err(ApiError::not_found("client_not_found", "No such app").into_coded());

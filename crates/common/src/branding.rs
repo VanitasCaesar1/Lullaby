@@ -38,6 +38,9 @@ pub const URL_MAX_CHARS: usize = 2048;
 /// The primary colour of the default look (tokens.css), light and dark.
 pub const DEFAULT_PRIMARY: &str = "#2b3fd0";
 pub const DEFAULT_PRIMARY_DARK: &str = "#8fa2ff";
+/// The page behind the hosted card when a brand sets none (gray step 1), light and dark.
+pub const LIGHT_PAGE: &str = "#f8f6f1";
+pub const DARK_PAGE: &str = "#070b24";
 
 /// File extensions of uploaded assets, by the type sniffed from their bytes.
 pub const ASSET_EXTENSIONS: &[&str] = &["png", "jpg", "gif", "webp", "ico", "svg", "woff2", "woff"];
@@ -64,6 +67,19 @@ pub enum Corners {
     #[default]
     Rounded,
     Pill,
+}
+
+impl Corners {
+    /// The radius factor of the corner model (docs/src/design/space-and-radius.md): every radius step is its default
+    /// times this. The hosted frame's CSS uses the same values (web/src/styles/signin-frame.css).
+    pub fn radius_factor(self) -> f64 {
+        match self {
+            Corners::Square => 0.34,
+            Corners::Subtle => 0.58,
+            Corners::Rounded => 1.0,
+            Corners::Pill => 1.17,
+        }
+    }
 }
 
 /// The typeface. Every choice but `custom` is either the bundled Manrope or a stack of fonts the
@@ -122,6 +138,38 @@ pub enum ButtonStyle {
     Outline,
 }
 
+/// How much room the hosted card's parts take (a factor on the space tokens and control heights).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Density {
+    /// 0.9.
+    Compact,
+    #[default]
+    Default,
+    /// 1.1.
+    Comfortable,
+}
+
+/// How the hosted card sits on the page: `raised` (a shadow) or `flush` (a hairline, for a card embedded on the
+/// operator's own background).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Elevation {
+    #[default]
+    Raised,
+    Flush,
+}
+
+/// Whether the hosted pages animate. An operator may switch motion off, never speed it up; reduced motion in the
+/// visitor's settings always wins.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Motion {
+    #[default]
+    On,
+    Off,
+}
+
 /// Light, dark, or the visitor's choice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -160,6 +208,18 @@ pub struct BrandLook {
     /// The soft glow behind the card.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accent_color: Option<String>,
+    /// `#rrggbb` the greys lean toward. Unset: the primary colour's hue, at a very low chroma.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gray_tint: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<String>)]
+    pub density: Option<Density>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<String>)]
+    pub elevation: Option<Elevation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<String>)]
+    pub motion: Option<Motion>,
     /// The split layout's panel, or the full-bleed page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background_image_url: Option<String>,
@@ -208,6 +268,10 @@ pub const LOOK_FIELDS: &[&str] = &[
     "background_color",
     "background_color_dark",
     "accent_color",
+    "gray_tint",
+    "density",
+    "elevation",
+    "motion",
     "background_image_url",
     "layout",
     "corners",
@@ -231,6 +295,96 @@ pub struct BrandSettings {
     pub product_name: Option<String>,
     #[serde(flatten)]
     pub look: BrandLook,
+    /// The scales generated from this layer when it was saved (its own column, never part of the settings JSON).
+    #[serde(skip)]
+    #[schema(ignore)]
+    pub scales: Option<StoredScales>,
+    /// The custom-CSS contract this layer was saved under (its own column): `None` is 1.
+    #[serde(skip)]
+    #[schema(ignore)]
+    pub contract_version: Option<u32>,
+}
+
+/// The colour inputs a brand's scales are generated from, as the merged layers give them (`#rrggbb`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScaleInputs {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub primary: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub primary_dark: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gray_tint: Option<String>,
+}
+
+impl ResolvedBrand {
+    /// The scales of this brand as a layer keeps them when it is saved.
+    pub fn stored_scales(&self) -> StoredScales {
+        StoredScales {
+            inputs: self.scale_inputs.clone(),
+            scales: self.scales.clone(),
+        }
+    }
+}
+
+/// A layer's generated scales and the inputs they came from: a page uses them while the inputs still match.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StoredScales {
+    pub inputs: ScaleInputs,
+    pub scales: color::BrandScales,
+}
+
+impl ScaleInputs {
+    /// The inputs of a merged look.
+    pub fn of(look: &BrandLook) -> ScaleInputs {
+        let hex = |v: &Option<String>| set(v).and_then(|s| color::normalize_hex(&s));
+        ScaleInputs {
+            primary: hex(&look.primary_color),
+            primary_dark: hex(&look.primary_color_dark),
+            gray_tint: hex(&look.gray_tint),
+        }
+    }
+
+    /// Generate the scales: Lullaby's own when nothing is set; else the accent from the primary colour (its dark
+    /// twin from `primary_dark`, or derived so it stands out on the dark card) and the greys from the tint.
+    pub fn generate(&self) -> color::BrandScales {
+        if self == &ScaleInputs::default() {
+            return color::default_scales();
+        }
+        let defaults = color::default_scales();
+        let parse = |v: &Option<String>| v.as_deref().and_then(Rgb::parse);
+        let tint = parse(&self.gray_tint);
+        let primary = parse(&self.primary);
+        let primary_dark = parse(&self.primary_dark).or_else(|| primary.map(color::dark_variant));
+        let light = match primary {
+            Some(p) => color::generate(color::Scheme::Light, p, tint),
+            None => {
+                let accent = Rgb::parse(DEFAULT_PRIMARY).unwrap_or(Rgb(43, 63, 208));
+                match tint {
+                    Some(_) => color::generate(color::Scheme::Light, accent, tint),
+                    None => defaults.light.clone(),
+                }
+            }
+        };
+        let dark = match primary_dark {
+            Some(p) => color::generate(color::Scheme::Dark, p, tint),
+            None => {
+                let accent = Rgb::parse(DEFAULT_PRIMARY_DARK).unwrap_or(Rgb(143, 162, 255));
+                match tint {
+                    Some(_) => color::generate(color::Scheme::Dark, accent, tint),
+                    None => defaults.dark.clone(),
+                }
+            }
+        };
+        color::BrandScales { light, dark }
+    }
+
+    /// The stored form of [`Self::generate`].
+    pub fn stored(&self) -> StoredScales {
+        StoredScales {
+            inputs: self.clone(),
+            scales: self.generate(),
+        }
+    }
 }
 
 /// `[branding]` in config.toml: the product name and the defaults of the deployment's look.
@@ -436,6 +590,7 @@ impl BrandLook {
             ("background_color", &self.background_color),
             ("background_color_dark", &self.background_color_dark),
             ("accent_color", &self.accent_color),
+            ("gray_tint", &self.gray_tint),
         ];
         for (field, value) in colors {
             if let Some(v) = value {
@@ -500,6 +655,10 @@ impl BrandLook {
             background_color: hex(&self.background_color),
             background_color_dark: hex(&self.background_color_dark),
             accent_color: hex(&self.accent_color),
+            gray_tint: hex(&self.gray_tint),
+            density: self.density,
+            elevation: self.elevation,
+            motion: self.motion,
             background_image_url: trim(&self.background_image_url),
             layout: self.layout,
             corners: self.corners,
@@ -574,6 +733,10 @@ fn layer(upper: &BrandLook, lower: &BrandLook) -> BrandLook {
         background_color: pick(&upper.background_color, &lower.background_color),
         background_color_dark: pick(&upper.background_color_dark, &lower.background_color_dark),
         accent_color: pick(&upper.accent_color, &lower.accent_color),
+        gray_tint: pick(&upper.gray_tint, &lower.gray_tint),
+        density: pick(&upper.density, &lower.density),
+        elevation: pick(&upper.elevation, &lower.elevation),
+        motion: pick(&upper.motion, &lower.motion),
         background_image_url: pick(&upper.background_image_url, &lower.background_image_url),
         layout: pick(&upper.layout, &lower.layout),
         corners: pick(&upper.corners, &lower.corners),
@@ -716,6 +879,22 @@ pub struct ResolvedBrand {
     pub button_style: ButtonStyle,
     #[schema(value_type = String)]
     pub color_scheme: ColorScheme,
+    #[schema(value_type = String)]
+    pub density: Density,
+    #[schema(value_type = String)]
+    pub elevation: Elevation,
+    #[schema(value_type = String)]
+    pub motion: Motion,
+    /// The 12-step accent and grey scales, light and dark, that the hosted frame and the emails use.
+    #[schema(value_type = Object)]
+    pub scales: color::BrandScales,
+    /// The custom-CSS contract of the deployment's layer (1 or 2).
+    #[serde(default = "contract_one")]
+    pub contract_version: u32,
+    /// The inputs `scales` were made from (kept with a layer when it is saved; not sent to pages).
+    #[serde(skip)]
+    #[schema(ignore)]
+    pub scale_inputs: ScaleInputs,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub login_message: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -736,6 +915,10 @@ pub struct ResolvedBrand {
     /// has a catalogue for, else the deployment's `default_locale` ([`crate::i18n`]).
     #[serde(default = "crate::branding::default_locale")]
     pub locale: String,
+}
+
+fn contract_one() -> u32 {
+    1
 }
 
 /// A short digest of `css`, for a stylesheet address that changes when the sheet does.
@@ -808,26 +991,33 @@ impl ResolvedBrand {
                 .unwrap_or_else(|| o.name.clone())
         });
 
-        let primary = look.primary_color.as_deref().and_then(Rgb::parse);
-        let primary_dark = look
-            .primary_color_dark
-            .as_deref()
-            .and_then(Rgb::parse)
-            .or_else(|| primary.map(color::dark_variant));
-        let primary =
-            primary.unwrap_or_else(|| Rgb::parse(DEFAULT_PRIMARY).unwrap_or(Rgb(43, 63, 208)));
-        let primary_dark = primary_dark
-            .unwrap_or_else(|| Rgb::parse(DEFAULT_PRIMARY_DARK).unwrap_or(Rgb(143, 162, 255)));
+        // The scales: a layer's stored ones while their inputs match the merged look (the usual case), else made
+        // now (a lower layer changed since that layer was saved).
+        let inputs = ScaleInputs::of(&look);
+        let stored = [
+            org.and_then(|o| o.settings.scales.as_ref()),
+            app.and_then(|a| a.settings.as_ref())
+                .and_then(|s| s.scales.as_ref()),
+            deployment.and_then(|d| d.scales.as_ref()),
+        ];
+        let scales = stored
+            .into_iter()
+            .flatten()
+            .find(|s| s.inputs == inputs)
+            .map(|s| s.scales.clone())
+            .unwrap_or_else(|| inputs.generate());
         let hex = |v: &Option<String>| set(v).and_then(|s| color::normalize_hex(&s));
+        let step9 = |s: &color::SchemeScales| s.accent.solid.get(8).cloned().unwrap_or_default();
         let colors = BrandColors {
-            primary: primary.hex(),
-            on_primary: color::on_color(primary).to_string(),
-            primary_dark: primary_dark.hex(),
-            on_primary_dark: color::on_color(primary_dark).to_string(),
+            primary: step9(&scales.light),
+            on_primary: scales.light.on_solid.clone(),
+            primary_dark: step9(&scales.dark),
+            on_primary_dark: scales.dark.on_solid.clone(),
             background: hex(&look.background_color),
             background_dark: hex(&look.background_color_dark),
             accent: hex(&look.accent_color),
         };
+        let contract_version = deployment.and_then(|d| d.contract_version).unwrap_or(1);
 
         let mut custom_css_urls = Vec::new();
         if let Some(css) = deployment.and_then(|d| set(&d.look.custom_css)) {
@@ -886,6 +1076,12 @@ impl ResolvedBrand {
             },
             button_style: look.button_style.unwrap_or_default(),
             color_scheme: look.color_scheme.unwrap_or_default(),
+            density: look.density.unwrap_or_default(),
+            elevation: look.elevation.unwrap_or_default(),
+            motion: look.motion.unwrap_or_default(),
+            scales,
+            contract_version,
+            scale_inputs: inputs,
             login_message: set(&look.login_message),
             privacy_url: set(&look.privacy_url),
             terms_url: set(&look.terms_url),
@@ -989,36 +1185,36 @@ pub struct ContrastWarning {
     pub ratio: f64,
 }
 
-/// Contrast warnings for a resolved brand: a button label under 4.5:1, a primary colour under
-/// 3:1 against the card or the page, light or dark.
+/// Contrast warnings for a resolved brand (saving goes ahead): a primary colour that had to be moved so its button
+/// label reads, a primary under 3:1 against the card, or one almost the same as the page.
 pub fn contrast_warnings(b: &ResolvedBrand) -> Vec<ContrastWarning> {
     let mut out = Vec::new();
     let rgb = |s: &str| Rgb::parse(s).unwrap_or(Rgb(0, 0, 0));
     let round = |r: f64| (r * 10.0).round() / 10.0;
-    for (field, fill, page, surface) in [
+    for (field, scheme, page, surface) in [
         (
             "primary_color",
-            &b.colors.primary,
-            b.colors.background.as_deref().unwrap_or("#f8f6f1"),
+            &b.scales.light,
+            b.colors.background.as_deref().unwrap_or(LIGHT_PAGE),
             color::LIGHT_SURFACE,
         ),
         (
             "primary_color_dark",
-            &b.colors.primary_dark,
-            b.colors.background_dark.as_deref().unwrap_or("#070b24"),
+            &b.scales.dark,
+            b.colors.background_dark.as_deref().unwrap_or(DARK_PAGE),
             color::DARK_SURFACE,
         ),
     ] {
-        let fill = rgb(fill);
-        let label = color::label_contrast(fill);
-        if label < 4.5 {
+        let fill = rgb(scheme.accent.solid.get(8).map_or("#000000", String::as_str));
+        if let Some(from) = &scheme.adjusted_from {
             out.push(ContrastWarning {
                 field,
                 message: format!(
-                    "Button labels on this colour have a contrast of {}:1; 4.5:1 is the minimum for text",
-                    round(label)
+                    "No label reads on {from}, so buttons use {} (its label reaches {}:1)",
+                    fill.hex(),
+                    round(color::contrast(fill, rgb(&scheme.on_solid)))
                 ),
-                ratio: round(label),
+                ratio: round(color::label_contrast(rgb(from))),
             });
         }
         let on_card = color::contrast(fill, rgb(surface));
@@ -1026,7 +1222,7 @@ pub fn contrast_warnings(b: &ResolvedBrand) -> Vec<ContrastWarning> {
             out.push(ContrastWarning {
                 field,
                 message: format!(
-                    "This colour has a contrast of {}:1 with the card; buttons and focus rings need 3:1 to stand out",
+                    "This colour has a contrast of {}:1 with the card; buttons need 3:1 to stand out",
                     round(on_card)
                 ),
                 ratio: round(on_card),
@@ -1038,6 +1234,68 @@ pub fn contrast_warnings(b: &ResolvedBrand) -> Vec<ContrastWarning> {
                 field,
                 message: "This colour is almost the same as the page background".to_string(),
                 ratio: round(on_page),
+            });
+        }
+    }
+    out
+}
+
+/// A refusal of the save-time contrast gate: the field to change, what was measured, and, for a page colour, the
+/// nearest one that passes (the console offers it as one click).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct GateProblem {
+    pub field: &'static str,
+    pub message: String,
+    pub ratio: f64,
+    pub required: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub suggestion: Option<String>,
+}
+
+/// The save-time gate (docs/src/design/branding.md, "The contrast gate"), light and dark: links (accent 11) at 4.5:1
+/// on the page and the card, the focus ring and control edges (accent 8) at 3:1 on the page. The label on a button
+/// is picked, and the button colour moved, so they never fail here (see [`contrast_warnings`]).
+pub fn contrast_gate(b: &ResolvedBrand) -> Vec<GateProblem> {
+    let round = |r: f64| (r * 10.0).round() / 10.0;
+    let mut out = Vec::new();
+    for (scheme, scales, page_field, primary_field, page, surface) in [
+        (
+            color::Scheme::Light,
+            &b.scales.light,
+            "background_color",
+            "primary_color",
+            b.colors.background.as_deref(),
+            color::LIGHT_SURFACE,
+        ),
+        (
+            color::Scheme::Dark,
+            &b.scales.dark,
+            "background_color_dark",
+            "primary_color_dark",
+            b.colors.background_dark.as_deref(),
+            color::DARK_SURFACE,
+        ),
+    ] {
+        let page = page.and_then(Rgb::parse);
+        let surface = Rgb::parse(surface).unwrap_or(Rgb(255, 255, 255));
+        for f in color::gate(scheme, scales, page, surface) {
+            let (what, against) = match f.pair {
+                "ring_on_page" => ("Focus rings and control edges", "the page"),
+                "link_on_surface" => ("Links", "the card"),
+                _ => ("Links", "the page"),
+            };
+            // A page colour the operator set is what moves; the card is Lullaby's.
+            let on_page = f.pair != "link_on_surface" && page.is_some();
+            out.push(GateProblem {
+                field: if on_page { page_field } else { primary_field },
+                message: format!(
+                    "{what} in this colour reach {}:1 against {against}; they need {}:1",
+                    round(f.ratio),
+                    f.required
+                ),
+                ratio: round(f.ratio),
+                required: f.required,
+                suggestion: on_page.then_some(f.suggestion),
             });
         }
     }
@@ -1104,6 +1362,7 @@ mod tests {
                 custom_css: Some("a { color: red }".into()),
                 ..BrandLook::default()
             },
+            ..Default::default()
         };
         let mut brand = ResolvedBrand::resolve(
             &BrandingConfig::default(),
@@ -1215,6 +1474,7 @@ mod tests {
                     privacy_url: Some("https://globex.example/privacy".into()),
                     ..BrandLook::default()
                 },
+                ..Default::default()
             },
         };
         let b =
@@ -1265,6 +1525,7 @@ mod tests {
                 custom_css: Some(".sf{}".into()),
                 ..BrandLook::default()
             },
+            ..Default::default()
         };
         let plain = ResolvedBrand::resolve(&config, Some(&deployment), None, BTreeMap::new());
         assert_eq!(plain.product_name, "Acme ID");
@@ -1287,6 +1548,7 @@ mod tests {
                 custom_css: Some(".sf__card{}".into()),
                 ..BrandLook::default()
             },
+            ..Default::default()
         };
         let notes = ResolvedBrand::resolve(
             &config,
@@ -1425,5 +1687,112 @@ mod tests {
             "{:?}",
             contrast_warnings(&navy)
         );
+    }
+
+    fn with_primary(primary: &str, background: Option<&str>) -> BrandSettings {
+        BrandSettings {
+            look: BrandLook {
+                primary_color: Some(primary.into()),
+                background_color: background.map(Into::into),
+                ..BrandLook::default()
+            },
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn the_scales_follow_the_primary_and_the_button_colours_are_their_step_9() {
+        let config = BrandingConfig::default();
+        let plain = ResolvedBrand::resolve(&config, None, None, BTreeMap::new());
+        assert_eq!(plain.scales, color::default_scales());
+        assert_eq!(plain.colors.primary, DEFAULT_PRIMARY);
+        let pale = with_primary("#f6e27a", None);
+        let b = ResolvedBrand::resolve(&config, Some(&pale), None, BTreeMap::new());
+        assert_eq!(b.colors.primary, b.scales.light.accent.solid[8]);
+        assert_eq!(
+            b.colors.on_primary,
+            color::DARK_INK,
+            "white on pale yellow fails"
+        );
+        assert_eq!(b.scale_inputs.primary.as_deref(), Some("#f6e27a"));
+    }
+
+    #[test]
+    fn a_layer_s_stored_scales_are_used_while_their_inputs_still_match() {
+        let config = BrandingConfig::default();
+        let mut layer = with_primary("#0f766e", None);
+        let mut stored = ScaleInputs::of(&layer.look).stored();
+        // A marker that generation would never produce: proves the stored copy was read.
+        stored.scales.light.on_solid = "#123456".into();
+        layer.scales = Some(stored.clone());
+        let b = ResolvedBrand::resolve(&config, Some(&layer), None, BTreeMap::new());
+        assert_eq!(b.colors.on_primary, "#123456");
+        // Inputs that no longer match (the tint changed underneath) are generated afresh.
+        layer.look.gray_tint = Some("#aa5500".into());
+        let b = ResolvedBrand::resolve(&config, Some(&layer), None, BTreeMap::new());
+        assert_ne!(b.colors.on_primary, "#123456");
+    }
+
+    #[test]
+    fn the_gate_refuses_a_page_colour_links_cannot_be_read_on_and_suggests_one() {
+        let config = BrandingConfig::default();
+        let fine = with_primary("#2b3fd0", Some("#f8f6f1"));
+        let b = ResolvedBrand::resolve(&config, Some(&fine), None, BTreeMap::new());
+        assert!(contrast_gate(&b).is_empty(), "{:?}", contrast_gate(&b));
+        let muddy = with_primary("#8fa2ff", Some("#9aa0b0"));
+        let b = ResolvedBrand::resolve(&config, Some(&muddy), None, BTreeMap::new());
+        let gate = contrast_gate(&b);
+        let page = gate
+            .iter()
+            .find(|g| g.field == "background_color")
+            .expect("the page colour is refused");
+        assert!(page.ratio < page.required);
+        let suggestion = page.suggestion.clone().expect("a colour that passes");
+        let fixed = with_primary("#8fa2ff", Some(&suggestion));
+        let b = ResolvedBrand::resolve(&config, Some(&fixed), None, BTreeMap::new());
+        assert!(
+            contrast_gate(&b)
+                .iter()
+                .all(|g| g.field != "background_color"),
+            "{suggestion} passes"
+        );
+    }
+
+    #[test]
+    fn the_new_inputs_layer_field_by_field_and_default_sensibly() {
+        let config = BrandingConfig::default();
+        let b = ResolvedBrand::resolve(&config, None, None, BTreeMap::new());
+        assert_eq!(
+            (b.density, b.elevation, b.motion),
+            (Density::Default, Elevation::Raised, Motion::On)
+        );
+        let deployment = BrandSettings {
+            look: BrandLook {
+                density: Some(Density::Compact),
+                motion: Some(Motion::Off),
+                ..BrandLook::default()
+            },
+            ..Default::default()
+        };
+        let app = AppLayer {
+            settings: Some(BrandSettings {
+                look: BrandLook {
+                    elevation: Some(Elevation::Flush),
+                    ..BrandLook::default()
+                },
+                ..Default::default()
+            }),
+            ..AppLayer::default()
+        };
+        let b = ResolvedBrand::resolve(&config, Some(&deployment), Some(&app), BTreeMap::new());
+        assert_eq!(
+            (b.density, b.elevation, b.motion),
+            (Density::Compact, Elevation::Flush, Motion::Off)
+        );
+        let bad = BrandLook {
+            gray_tint: Some("grey".into()),
+            ..BrandLook::default()
+        };
+        assert!(bad.problems().iter().any(|p| p.field == "gray_tint"));
     }
 }

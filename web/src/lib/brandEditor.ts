@@ -8,8 +8,9 @@
  */
 import type { StepUpPurpose } from '@/lib/api/console'
 import {
-  DEFAULT_BRAND, FONT_STACKS, darkVariant, isAssetPath, onColor, parseBrand, safeColor, safeHttpsUrl, safeImageUrl,
-  type Brand, type ButtonStyle, type ColorScheme, type Corners, type FontId, type Layout,
+  DEFAULT_BRAND, FONT_STACKS, isAssetPath, parseBrand, safeColor, safeHttpsUrl, safeImageUrl,
+  type Brand, type ButtonStyle, type ColorScheme, type Corners, type Density, type Elevation, type FontId, type Layout,
+  type Motion,
 } from '@/lib/branding'
 
 export const CHANGE_PURPOSE: StepUpPurpose = 'console_branding_change'
@@ -25,6 +26,11 @@ export interface BrandSettings {
   background_color?: string
   background_color_dark?: string
   accent_color?: string
+  /** `#rrggbb` the greys lean toward; empty: the primary's hue. */
+  gray_tint?: string
+  density?: Density
+  elevation?: Elevation
+  motion?: Motion
   background_image_url?: string
   layout?: Layout
   corners?: Corners
@@ -62,12 +68,51 @@ export interface ServerWarning {
   message: string
 }
 
+/**
+ * A custom CSS rule the part contract finds fault with (`css::CssIssue`): where it is, what it is, and the part
+ * selector to use instead when one is known.
+ */
+export interface CssIssue {
+  line: number
+  found: string
+  message: string
+  replacement?: string
+}
+
+/**
+ * The save-time contrast gate's refusal of one pair (`GateProblem`): the field to change, the measured and required
+ * ratios, and for a page colour the nearest one that passes.
+ */
+export interface GateProblem {
+  field: string
+  message: string
+  ratio: number
+  required: number
+  suggestion?: string
+}
+
+/**
+ * `POST /admin/branding/preview` and `/admin/clients/:id/branding/preview`: the brand the draft would make, resolved by
+ * the server (its scales and labels), with what saving would warn about or refuse.
+ */
+export interface BrandPreviewAnswer {
+  resolved: unknown
+  warnings: ServerWarning[]
+  /** What saving would refuse for contrast (empty: it passes). */
+  gate: GateProblem[]
+  css_warnings: CssIssue[]
+  /** What saving would refuse in the custom CSS under the layer's contract. */
+  css_refused: CssIssue[]
+}
+
 export interface DeploymentBrandingView {
   settings: BrandSettings
   texts: Texts
   defaults: BrandSettings
   resolved: unknown
   warnings: ServerWarning[]
+  /** Custom CSS rules the part contract will refuse, with the part to use instead. */
+  css_warnings?: CssIssue[]
   text_keys: TextKey[]
   fonts: FontOption[]
   updated_at: string | null
@@ -80,6 +125,7 @@ export interface AppBrandingView {
   inherited: unknown
   resolved: unknown
   warnings: ServerWarning[]
+  css_warnings?: CssIssue[]
   updated_at: string | null
 }
 
@@ -101,7 +147,7 @@ export interface Draft {
 
 export const STRING_FIELDS: TextField[] = [
   'product_name', 'logo_url', 'logo_dark_url', 'icon_url', 'primary_color', 'primary_color_dark', 'background_color',
-  'background_color_dark', 'accent_color', 'background_image_url', 'custom_font_url', 'login_message', 'privacy_url',
+  'background_color_dark', 'accent_color', 'gray_tint', 'background_image_url', 'custom_font_url', 'login_message', 'privacy_url',
   'terms_url', 'support_url', 'custom_css',
 ]
 
@@ -147,7 +193,7 @@ export function draftProblems(draft: Draft): Partial<Record<TextField | 'texts',
     if (name.length > PRODUCT_NAME_MAX) out.product_name = 'At most 64 characters'
     else if (/[:\u0000-\u001f]/.test(name)) out.product_name = 'No colon: authenticator apps show the name before one'
   }
-  for (const f of ['primary_color', 'primary_color_dark', 'background_color', 'background_color_dark', 'accent_color'] as const) {
+  for (const f of ['primary_color', 'primary_color_dark', 'background_color', 'background_color_dark', 'accent_color', 'gray_tint'] as const) {
     const v = s[f]?.trim()
     if (v && !safeColor(v)) out[f] = 'A colour as #rrggbb'
   }
@@ -177,8 +223,9 @@ function pick(value: string | undefined): string | null | undefined {
 }
 
 /**
- * `settings` over `under`, as the server layers them: a field set wins; the dark primary follows a new primary unless
- * it is set itself; labels are chosen for contrast. `app` names the page for an app (its name, not the product's).
+ * `settings` over `under`, as the server layers them: a field set wins. `app` names the page for an app (its name, not
+ * the product's). The colours are taken as given: the scales, the labels and a dark primary made from the light one
+ * are the server's work, and the preview takes them from `POST …/branding/preview` (see `withServerColours`).
  */
 export function layerBrand(under: Brand, settings: BrandSettings, opts: { app?: boolean; texts?: Record<string, string> } = {}): Brand {
   const b: Brand = { ...under, colors: { ...under.colors }, texts: { ...under.texts, ...(opts.texts ?? {}) } }
@@ -196,16 +243,8 @@ export function layerBrand(under: Brand, settings: BrandSettings, opts: { app?: 
     const v = img(s[field])
     if (v !== undefined && v !== null) b[key] = v
   }
-  const primary = safeColor(pick(s.primary_color))
-  const primaryDark = safeColor(pick(s.primary_color_dark))
-  if (primary) {
-    b.colors.primary = primary
-    b.colors.primaryDark = primaryDark ?? darkVariant(primary)
-  } else if (primaryDark) {
-    b.colors.primaryDark = primaryDark
-  }
-  b.colors.onPrimary = onColor(b.colors.primary)
-  b.colors.onPrimaryDark = onColor(b.colors.primaryDark)
+  b.colors.primary = safeColor(pick(s.primary_color)) ?? b.colors.primary
+  b.colors.primaryDark = safeColor(pick(s.primary_color_dark)) ?? b.colors.primaryDark
   b.colors.background = safeColor(pick(s.background_color)) ?? b.colors.background
   b.colors.backgroundDark = safeColor(pick(s.background_color_dark)) ?? b.colors.backgroundDark
   b.colors.accent = safeColor(pick(s.accent_color)) ?? b.colors.accent
@@ -213,6 +252,9 @@ export function layerBrand(under: Brand, settings: BrandSettings, opts: { app?: 
   if (s.corners) b.corners = s.corners
   if (s.button_style) b.buttonStyle = s.button_style
   if (s.color_scheme) b.colorScheme = s.color_scheme
+  if (s.density) b.density = s.density
+  if (s.elevation) b.elevation = s.elevation
+  if (s.motion) b.motion = s.motion
   if (s.font) {
     const fontUrl = isAssetPath(pick(s.custom_font_url)) ? (pick(s.custom_font_url) as string) : null
     b.font = s.font === 'custom' && !fontUrl ? 'default' : s.font
@@ -245,6 +287,16 @@ export function previewApp(view: AppBrandingView, draft: Draft): Brand {
   return layerBrand(inherited, draft.settings, { app: true })
 }
 
+/**
+ * The preview's brand: the draft's layout, words and pictures as they are typed (`local`), with the colours the
+ * server resolved for that draft (`server`: its scales, labels and page colours). Until the server has answered, the
+ * frame wears the last colours it was given.
+ */
+export function withServerColours(local: Brand, server: Brand | null): Brand {
+  if (!server) return local
+  return { ...local, colors: server.colors, scales: server.scales }
+}
+
 /** The text keys grouped for the editor, in the server's order. */
 export function groupedKeys(keys: TextKey[]): [string, TextKey[]][] {
   const groups = new Map<string, TextKey[]>()
@@ -274,6 +326,19 @@ export const BUTTONS: { value: ButtonStyle; label: string }[] = [
   { value: 'solid', label: 'Solid' },
   { value: 'soft', label: 'Soft' },
   { value: 'outline', label: 'Outline' },
+]
+export const DENSITIES: { value: Density; label: string }[] = [
+  { value: 'compact', label: 'Compact' },
+  { value: 'default', label: 'Default' },
+  { value: 'comfortable', label: 'Comfortable' },
+]
+export const ELEVATIONS: { value: Elevation; label: string }[] = [
+  { value: 'raised', label: 'Raised' },
+  { value: 'flush', label: 'Flush' },
+]
+export const MOTIONS: { value: Motion; label: string }[] = [
+  { value: 'on', label: 'On' },
+  { value: 'off', label: 'Off' },
 ]
 export const SCHEMES: { value: ColorScheme; label: string }[] = [
   { value: 'auto', label: 'Visitor’s choice' },

@@ -60,11 +60,11 @@ const routes = [
   ['GET', /^\/sign-in-experience$/, () => ok({})],
 ]
 
-export function answer(method, pathname, token, search = '') {
+export function answer(method, pathname, token, search = '', body = undefined) {
   for (const [m, pattern, handler] of routes) {
     if (m !== method) continue
     const match = pathname.match(pattern)
-    if (match) return handler(match, { token, search })
+    if (match) return handler(match, { token, search, body })
   }
   return null
 }

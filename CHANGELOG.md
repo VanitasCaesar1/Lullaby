@@ -25,6 +25,17 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
   `BusyButton` and `Busy`; `Card` (raised or flush), `EmptyState`, `SegmentedControl` and the hosted `CardHeader`
   replace `SoftCard`, `SoftEmpty`, `SegmentedPill`, the one-off empty lines and the hand-copied headings. Console page
   titles use the `title` step (22px).
+- Design system, phase 3: the brand contract. Each brand layer's 12-step accent and grey scales (light and dark,
+  with alpha twins) are generated in OKLCH on the server when it is saved and kept with the layer (migration
+  `007_brand_scales.sql`); the resolved brand carries them (`scales`), and the button colour is accent step 9 with
+  the label (white or dark) that reaches 4.5:1, step 9 moved when neither does. New inputs `gray_tint`, `density`,
+  `elevation` and `motion`. Saving refuses colours under the contrast gate (links 4.5:1 on the page and the card,
+  focus rings 3:1) with `contrast_too_low`, the measured ratio and the nearest page colour that passes.
+  `POST /admin/branding/preview` and `POST /admin/clients/:id/branding/preview` resolve a brand without saving it.
+  Custom CSS is served inside `@layer lullaby-tenant` and checked against the public part names
+  (`[data-lx-part]`, `[data-lx-state]`, `[data-lx-variant]`) and a deny list that keeps the security text and legal
+  links visible: today's CSS is accepted with warnings (`css_warnings`, each with its replacement part) under
+  contract version 1; a brand saved with CSS that passes moves to version 2, which refuses the rest.
 - Branding per organization: an organization's logo, icon, colours, message, help link and name go over the app's and
   the deployment's on its sign-ins (`organization` on `/authorize` and the hosted pages, invitations, its SSO). Edited
   in the console (`/admin/organizations/:id/branding`, step-up) and by the organization's admins with
@@ -46,6 +57,8 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
 
 ### Changed
 
+- The brand's colours go on the hosted sign-in frame only (`.sf`, as `--b-accent-*` / `--b-gray-*` scale variables);
+  the console and the account pages no longer take the deployment's colour or font on `:root`.
 - The web's old token names (`--primary-fill`, `--on-primary`, `--soft-*`, `--surface-*`, `--text-*`, `--line-*`,
   `--c-*`) are aliases of the `--lx-*` tokens for one release; custom CSS that reads them keeps working, and should
   move to the new names. `--success`, `--warning`, `--radius` and `--radius-element` are defined at last.

@@ -1,9 +1,23 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import {
-  brandText, contrast, contrastWarnings, darkVariant, DEFAULT_BRAND, frameVars, knownBrand, onColor, parseBrand,
+  brandText, contrast, DEFAULT_BRAND, frameVars, knownBrand, onColor, parseBrand, parseScales,
   readInjected, resetBrandCache, safeColor, safeHttpsUrl, safeImageUrl,
 } from './branding'
+
+/** A scheme as the server sends it: twelve solid and alpha steps per hue. */
+const scheme = (accent9: string, onSolid: string) => ({
+  accent: {
+    solid: Array.from({ length: 12 }, (_, i) => (i === 8 ? accent9 : `#0000${(i + 16).toString(16)}`)),
+    alpha: Array.from({ length: 12 }, (_, i) => `#000000${(i + 16).toString(16)}`),
+  },
+  gray: {
+    solid: Array.from({ length: 12 }, (_, i) => `#1111${(i + 16).toString(16)}`),
+    alpha: Array.from({ length: 12 }, (_, i) => `#111111${(i + 16).toString(16)}`),
+  },
+  on_solid: onSolid,
+})
+const SCALES = { light: scheme('#0b1f4d', '#ffffff'), dark: { ...scheme('#7d8fbd', '#1a1a22'), adjusted_from: '#5A6C9A' } }
 
 const ASSET = `/branding/assets/${'a'.repeat(64)}.png`
 
@@ -107,22 +121,39 @@ describe('the colours', () => {
     expect(onColor('#5b5bd6')).toBe('#ffffff')
     expect(contrast('#000000', '#ffffff')).toBeCloseTo(21, 0)
   })
-  it('lighten a dark primary for the dark theme, as the server does', () => {
-    const dark = darkVariant('#0b1f4d')
-    expect(dark).not.toBe('#0b1f4d')
-    expect(contrast(dark, '#10163a')).toBeGreaterThanOrEqual(3)
-    expect(darkVariant('#22c55e')).toBe('#22c55e')
+  it('take the server\'s scales only when every step is a colour', () => {
+    const scales = parseScales(SCALES)!
+    expect(scales.light.accent.solid[8]).toBe('#0b1f4d')
+    expect(scales.dark.onSolid).toBe('#1a1a22')
+    expect(scales.dark.adjustedFrom).toBe('#5a6c9a')
+    expect(scales.light.adjustedFrom).toBeNull()
+    expect(parseScales({ ...SCALES, light: { ...SCALES.light, accent: { ...SCALES.light.accent, solid: ['#fff'] } } })).toBeNull()
+    const bad = SCALES.light.gray.solid.map((v, i) => (i === 3 ? 'red; x: y' : v))
+    expect(parseScales({ ...SCALES, light: { ...SCALES.light, gray: { ...SCALES.light.gray, solid: bad } } })).toBeNull()
+    expect(parseScales(null)).toBeNull()
   })
-  it('warn about a pale primary', () => {
-    const pale = parseBrand({ colors: { primary: '#f5f5f5' } })!
-    expect(contrastWarnings(pale).some((w) => w.field === 'primary_color')).toBe(true)
-    expect(contrastWarnings(parseBrand({ colors: { primary: '#0b1f4d' } })!)).toEqual([])
+  it('read the new inputs, with their defaults for anything else', () => {
+    const b = parseBrand({ ...ACME, density: 'compact', elevation: 'flush', motion: 'off', contract_version: 2, scales: SCALES })!
+    expect([b.density, b.elevation, b.motion, b.contractVersion]).toEqual(['compact', 'flush', 'off', 2])
+    expect(b.scales?.light.accent.solid[8]).toBe('#0b1f4d')
+    const odd = parseBrand({ ...ACME, density: 'huge', elevation: 1, motion: 'fast', contract_version: 9 })!
+    expect([odd.density, odd.elevation, odd.motion, odd.contractVersion, odd.scales]).toEqual(['default', 'raised', 'on', 1, null])
   })
-  it('go on the frame as variables, never on <html>', () => {
-    const vars = frameVars(parseBrand(ACME)!) as Record<string, string>
-    expect(vars['--b-primary']).toBe('#0b1f4d')
+  it('go on the frame as the server\'s variables, never on <html>', () => {
+    const vars = frameVars(parseBrand({ ...ACME, scales: SCALES })!) as Record<string, string>
+    expect(vars['--b-accent-9']).toBe('#0b1f4d')
+    expect(vars['--b-accent-dark-9']).toBe('#7d8fbd')
+    expect(vars['--b-gray-1']).toBe('#111110')
+    expect(vars['--b-accent-a1']).toBe('#00000010')
+    expect(vars['--b-gray-dark-a12']).toBe('#1111111b')
+    expect(vars['--b-on-solid']).toBe('#ffffff')
+    expect(vars['--b-on-solid-dark']).toBe('#1a1a22')
     expect(vars['--brand-canvas']).toBe('#f8fafc')
     expect(vars['--font-sans']).toContain('Charter')
     expect(document.documentElement.style.getPropertyValue('--primary-fill')).toBe('')
+  })
+  it('set no scale variables before the server\'s brand is known, so the frame wears Lullaby\'s own', () => {
+    const vars = frameVars(DEFAULT_BRAND) as Record<string, string>
+    expect(Object.keys(vars).filter((k) => k.startsWith('--b-accent') || k.startsWith('--b-on'))).toEqual([])
   })
 })

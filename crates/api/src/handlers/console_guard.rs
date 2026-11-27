@@ -284,6 +284,12 @@ pub const CONSOLE_ROUTE_ROLES: &[(&str, &str, ConsoleRole)] = &[
     ("GET", "/admin/branding", ConsoleRole::Admin),
     ("PUT", "/admin/branding", ConsoleRole::Admin),
     ("DELETE", "/admin/branding", ConsoleRole::Admin),
+    ("POST", "/admin/branding/preview", ConsoleRole::Admin),
+    (
+        "POST",
+        "/admin/clients/:client_id/branding/preview",
+        ConsoleRole::Admin,
+    ),
     ("GET", "/admin/branding/assets", ConsoleRole::Admin),
     ("POST", "/admin/branding/assets", ConsoleRole::Admin),
     ("DELETE", "/admin/branding/assets/:id", ConsoleRole::Admin),

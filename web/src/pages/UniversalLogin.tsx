@@ -1171,9 +1171,10 @@ export function UniversalLogin() {
                   {identifierHint ? (
                     <p id="identifier-hint" className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]" aria-live="polite">
                       {t('ul.did_you_mean', "Did you mean")}{' '}
-                      <button
+                      <Button
                         type="button"
-                        className="cursor-pointer rounded-full border-0 bg-transparent p-0 text-body-sm font-semibold text-[var(--lx-accent-fg)] outline-none hover:underline"
+                        variant="link"
+                        className="h-auto p-0 align-baseline text-body-sm"
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => {
                           setIdentifier(identifierHint)
@@ -1183,7 +1184,7 @@ export function UniversalLogin() {
                         }}
                       >
                         {identifierHint}
-                      </button>
+                      </Button>
                       ?
                     </p>
                   ) : null}
@@ -1215,13 +1216,14 @@ export function UniversalLogin() {
                     <p className="m-0 pt-2 text-center text-body-sm text-[var(--lx-fg-muted)]">
                       {t('ul.no_account_yet', "No account yet?")}{' '}
                       {/* A new email entered above leads to the code-first sign-up; this only puts the person there. */}
-                      <button
+                      <Button
                         type="button"
+                        variant="link"
+                        className="h-auto p-0 align-baseline text-body-sm"
                         onClick={() => document.getElementById('identifier')?.focus()}
-                        className="rounded-full border-0 bg-transparent p-0 text-body-sm font-semibold text-[var(--lx-accent-fg)] outline-none hover:underline"
                       >
                         {t('sign_in.create_account', 'Create account')}
-                      </button>
+                      </Button>
                     </p>
                   )}
                 </OtherWays>
@@ -1337,7 +1339,7 @@ export function UniversalLogin() {
                 <ErrorMessage error={error} />
 
                 {lockoutSeconds > 0 && (
-                  <div role="alert">
+                  <div role="alert" data-lx-part="security">
                     <Notice tone="warning">
                       {lockoutIsRateLimit ? t('ul.too_many_attempts', "Too many attempts.") : t('ul.account_locked', "Account locked.")} {t('ul.try_again_in_seconds', "Try again in {s}s").replace('{s}', String(lockoutSeconds))}
                     </Notice>

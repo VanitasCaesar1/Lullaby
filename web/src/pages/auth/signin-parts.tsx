@@ -106,7 +106,7 @@ export function LegalLine({ lead, className }: { lead: string; className?: strin
   const privacy = safeUrl(branding?.privacyUrl)
   if (!terms && !privacy) return null
   return (
-    <p className={cn('m-0 text-center text-label leading-5 text-pretty text-[var(--lx-fg-muted)]', className)}>
+    <p data-lx-part="legal" className={cn('m-0 text-center text-label leading-5 text-pretty text-[var(--lx-fg-muted)]', className)}>
       {lead}{' '}
       {terms ? <LegalLink href={terms}>{tr('parts.terms', "Terms")}</LegalLink> : null}
       {terms && privacy ? ' and ' : null}
@@ -115,13 +115,25 @@ export function LegalLine({ lead, className }: { lead: string; className?: strin
   )
 }
 
-/** A hairline between the primary and the other ways in. */
+/** A hairline between the primary and the other ways in: the `divider` and `alt-methods` parts. */
 export function OtherWays({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn('mt-6 flex flex-col gap-2 border-t border-[var(--lx-border)] pt-4', className)}>
-      {children}
+    <div className={cn('mt-6 flex flex-col gap-4', className)}>
+      <hr data-lx-part="divider" className="m-0 h-px border-0 bg-[var(--lx-border)]" />
+      <div data-lx-part="alt-methods" className="flex flex-col gap-2">
+        {children}
+      </div>
     </div>
   )
+}
+
+/**
+ * A notice about the safety of this sign-in (another account is signed out, the account is locked, what an app may
+ * do): the `security` part. It is always rendered when there is one; an operator's CSS may restyle it but never hide
+ * it (the server refuses `display`, `visibility`, `opacity` and the rest on it).
+ */
+export function SecurityNotice({ children, className }: { children: ReactNode; className?: string }) {
+  return <div data-lx-part="security" className={className}>{children}</div>
 }
 
 /**
@@ -240,7 +252,7 @@ export function IconBadge({ tone = 'info', children, className }: {
 /** What an app asks for, one tick per line, on a recessed tray. */
 export function ScopeList({ scopes, describe }: { scopes: string[]; describe: Record<string, string> }) {
   return (
-    <ul className="m-0 flex list-none flex-col rounded-5 bg-[var(--lx-bg-subtle)] px-4 py-1 [&>li+li]:border-t [&>li+li]:border-[var(--lx-border)]">
+    <ul data-lx-part="security" className="m-0 flex list-none flex-col rounded-5 bg-[var(--lx-bg-subtle)] px-4 py-1 [&>li+li]:border-t [&>li+li]:border-[var(--lx-border)]">
       {scopes.map((scope) => (
         <li key={scope} className="flex items-center gap-3 py-3 text-body leading-5 text-[var(--lx-fg)]">
           <span aria-hidden className="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--lx-success-soft)] text-[var(--lx-success-fg)]">

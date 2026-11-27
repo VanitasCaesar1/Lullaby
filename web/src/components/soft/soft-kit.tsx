@@ -595,7 +595,7 @@ export function SoftField({
       })
     : children
   return (
-    <div data-lx-part="field" className={cn('flex min-w-0 flex-col gap-1.5', className)}>
+    <div data-lx-part="field" data-lx-state={error ? 'error' : undefined} className={cn('flex min-w-0 flex-col gap-1.5', className)}>
       <label htmlFor={htmlFor} data-lx-part="label" className="text-body-sm font-medium leading-5 text-[var(--lx-fg)]">
         {label}
         {required ? <span className="text-[var(--lx-danger-fg)]"> *</span> : null}

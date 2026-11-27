@@ -1,0 +1,81 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, render } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+
+import { Button } from '@/components/shadcn/button'
+import { Input } from '@/components/shadcn/input'
+import { InputGroup, InputGroupInput } from '@/components/shadcn/input-group'
+import { SoftField } from '@/components/soft/soft-kit'
+import { DEFAULT_BRAND, type Brand } from '@/lib/branding'
+import { OtherWays, SecurityNotice, StepHeader } from '@/pages/auth/signin-parts'
+import { SignInFrame } from './SignInFrame'
+
+afterEach(cleanup)
+
+/** The public part names, as the server's CSS contract lists them (crates/common/src/branding/css.rs `PARTS`). */
+const PARTS = [
+  'root', 'page', 'panel', 'card-box', 'card', 'card-header', 'logo', 'title', 'subtitle', 'card-body', 'field', 'label',
+  'input', 'hint', 'error', 'button', 'divider', 'alt-methods', 'security', 'card-footer', 'footer-link',
+  'language-picker', 'legal', 'skeleton', 'empty',
+]
+
+function frame(brand: Partial<Brand> = {}) {
+  const b: Brand = { ...DEFAULT_BRAND, termsUrl: 'https://acme.example/terms', showPoweredBy: true, layout: 'split', ...brand }
+  return render(
+    <MemoryRouter>
+      <SignInFrame brand={b} preview>
+        <StepHeader title="Sign in">to continue</StepHeader>
+        <SoftField label="Email" htmlFor="email" error="Couldn't find that account.">
+          <InputGroup><InputGroupInput id="email" /></InputGroup>
+        </SoftField>
+        <Button className="w-full">Continue</Button>
+        <Button loading>Busy</Button>
+        <Input disabled aria-label="Off" />
+        <OtherWays>
+          <Button variant="outline">Sign in with SSO</Button>
+          <Button variant="link">Create account</Button>
+        </OtherWays>
+        <SecurityNotice><p>This browser is signed in to a different account.</p></SecurityNotice>
+      </SignInFrame>
+    </MemoryRouter>,
+  ).container
+}
+
+const part = (c: HTMLElement, name: string) => c.querySelectorAll(`[data-lx-part="${name}"]`)
+
+describe('the hosted card\'s part API', () => {
+  it('names the anatomy, and only with the contract\'s names', () => {
+    const c = frame()
+    for (const name of ['root', 'page', 'panel', 'card-box', 'logo', 'card', 'card-body', 'card-header', 'title', 'subtitle',
+      'field', 'label', 'input', 'error', 'button', 'divider', 'alt-methods', 'security', 'card-footer', 'footer-link', 'legal']) {
+      expect(part(c, name).length, name).toBeGreaterThan(0)
+    }
+    const used = new Set([...c.querySelectorAll('[data-lx-part]')].map((el) => el.getAttribute('data-lx-part')))
+    for (const name of used) expect(PARTS, String(name)).toContain(name)
+  })
+
+  it('nests the parts as the anatomy draws them', () => {
+    const c = frame()
+    const root = part(c, 'root')[0]
+    expect(root.querySelector('[data-lx-part="card-box"] [data-lx-part="card"] > [data-lx-part="card-body"]')).toBeTruthy()
+    expect(part(c, 'card-footer')[0].querySelector('[data-lx-part="legal"]')?.textContent).toBe('Powered by Lullaby')
+    // The field's box is one input part, not two.
+    expect(part(c, 'field')[0].querySelectorAll('[data-lx-part="input"]').length).toBe(1)
+  })
+
+  it('shows states and button variants', () => {
+    const c = frame()
+    expect(part(c, 'field')[0].getAttribute('data-lx-state')).toBe('error')
+    const variants = [...part(c, 'button')].map((b) => `${b.textContent}:${b.getAttribute('data-lx-variant')}:${b.getAttribute('data-lx-state') ?? ''}`)
+    expect(variants).toEqual(expect.arrayContaining([
+      'Continue:primary:', 'Busy:primary:loading', 'Sign in with SSO:secondary:', 'Create account:link:',
+    ]))
+    expect(c.querySelector('input[aria-label="Off"]')?.getAttribute('data-lx-state')).toBe('disabled')
+  })
+
+  it('carries the brand\'s density, card and motion on the root', () => {
+    const root = part(frame({ density: 'compact', elevation: 'flush', motion: 'off' }), 'root')[0] as HTMLElement
+    expect([root.dataset.density, root.dataset.elevation, root.dataset.motion]).toEqual(['compact', 'flush', 'off'])
+  })
+})

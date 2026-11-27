@@ -132,25 +132,44 @@ fn mime_of(url: &str) -> Option<&'static str> {
     })
 }
 
-/// The CSS variables of a brand's colours and font, light and dark, on `selector`.
-pub fn brand_css(b: &ResolvedBrand, selector: &str) -> String {
-    let mut light = format!(
-        "--primary-fill:{};--on-primary:{};--font-sans:{};",
-        b.colors.primary, b.colors.on_primary, b.font_stack
-    );
+/// The CSS variables of a brand on the hosted sign-in frame (`selector`, `.sf`): its accent and grey scales light and
+/// dark (`--b-accent-1…12`, `--b-accent-dark-1…12`, `--b-gray-*`, their alpha twins and the labels), its page colours
+/// and its font. styles/tokens.css turns them into the frame's `--lx-*` tokens; lib/branding.ts sets the same ones
+/// from the brand data (the console's preview). The console and the account pages get none of this: they always wear
+/// Lullaby's own tokens.
+pub fn frame_vars(b: &ResolvedBrand) -> String {
+    let mut v = String::new();
+    for (suffix, s) in [("", &b.scales.light), ("dark-", &b.scales.dark)] {
+        for (hue, scale) in [("accent", &s.accent), ("gray", &s.gray)] {
+            for (i, hex) in scale.solid.iter().enumerate() {
+                v.push_str(&format!("--b-{hue}-{suffix}{}:{hex};", i + 1));
+            }
+            for (i, hex) in scale.alpha.iter().enumerate() {
+                v.push_str(&format!("--b-{hue}-{suffix}a{}:{hex};", i + 1));
+            }
+        }
+        let on = if suffix.is_empty() {
+            "--b-on-solid"
+        } else {
+            "--b-on-solid-dark"
+        };
+        v.push_str(&format!("{on}:{};", s.on_solid));
+    }
     if let Some(bg) = &b.colors.background {
-        light.push_str(&format!("--brand-canvas:{bg};"));
+        v.push_str(&format!("--brand-canvas:{bg};"));
+    }
+    if let Some(bg) = &b.colors.background_dark {
+        v.push_str(&format!("--brand-canvas-dark:{bg};"));
     }
     if let Some(a) = &b.colors.accent {
-        light.push_str(&format!("--brand-accent:{a};"));
+        v.push_str(&format!("--brand-accent:{a};"));
     }
-    let mut dark = format!(
-        "--primary-fill:{};--on-primary:{};",
-        b.colors.primary_dark, b.colors.on_primary_dark
-    );
-    if let Some(bg) = &b.colors.background_dark {
-        dark.push_str(&format!("--brand-canvas-dark:{bg};"));
-    }
+    v.push_str(&format!("--font-sans:{};", b.font_stack));
+    v
+}
+
+/// The brand's stylesheet for a hosted page: its uploaded font, and its variables on the frame.
+pub fn brand_css(b: &ResolvedBrand, selector: &str) -> String {
     let mut out = String::new();
     if b.font == Font::Custom {
         if let Some(url) = b
@@ -168,9 +187,7 @@ pub fn brand_css(b: &ResolvedBrand, selector: &str) -> String {
             ));
         }
     }
-    out.push_str(&format!(
-        "{selector}{{{light}}}{selector}[data-theme='dark']{{{dark}}}@media (prefers-color-scheme: dark){{{selector}:not([data-theme]){{{dark}}}}}"
-    ));
+    out.push_str(&format!("{selector}{{{}}}", frame_vars(b)));
     out
 }
 
@@ -253,10 +270,13 @@ pub fn render(template: &str, input: &PageInput<'_>) -> String {
             ));
         }
     }
-    head.push_str(&format!(
-        "    <style id=\"lullaby-brand\">{}</style>\n",
-        brand_css(input.deployment, "html:root")
-    ));
+    // The brand on the hosted frame only: the console and the account pages keep Lullaby's own look.
+    if kind == PageKind::Hosted {
+        head.push_str(&format!(
+            "    <style id=\"lullaby-brand\">{}</style>\n",
+            brand_css(brand, ".sf")
+        ));
+    }
     let app = (kind == PageKind::Hosted
         && (input.page.client_id.is_some() || input.page.organization_id.is_some()))
     .then_some(input.page);
@@ -567,7 +587,8 @@ mod tests {
         assert!(html.contains(
             r#"<meta property="og:image" content="https://cdn.acme.example/logo.svg" />"#
         ));
-        assert!(html.contains("--primary-fill:#0b1f4d;--on-primary:#ffffff;"));
+        assert!(html.contains("--b-accent-9:#0b1f4d;"), "{html}");
+        assert!(html.contains("--b-on-solid:#ffffff;"), "{html}");
         assert!(html.contains(
             r#"<meta name="description" content="Sign in to Acme and manage your account." />"#
         ));
@@ -590,6 +611,7 @@ mod tests {
             settings: Some(BrandSettings {
                 product_name: Some("Acme Notes".into()),
                 look: BrandLook::default(),
+                ..Default::default()
             }),
         };
         let page = ResolvedBrand::resolve(&config, None, Some(&app), BTreeMap::new());

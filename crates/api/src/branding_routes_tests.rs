@@ -50,7 +50,7 @@ async fn wipe(state: &AppState) {
     let pool = sqlx::PgPool::connect(&test_database_url().unwrap())
         .await
         .unwrap();
-    sqlx::query("UPDATE branding_settings SET settings = '{}', texts = '{}', version = nextval('branding_version_seq')")
+    sqlx::query("UPDATE branding_settings SET settings = '{}', texts = '{}', scales = NULL, contract_version = 1, version = nextval('branding_version_seq')")
         .execute(&pool)
         .await
         .unwrap();
@@ -352,7 +352,9 @@ async fn a_saved_brand_is_in_the_html_emails_sms_and_passkey_prompt() {
         )),
         "{html}"
     );
-    assert!(html.contains("--primary-fill:#0b1f4d;"));
+    // The brand's scales on the hosted frame (step 9 is the primary colour).
+    assert!(html.contains(".sf{--b-accent-1:"), "{html}");
+    assert!(html.contains("--b-accent-9:#0b1f4d;"), "{html}");
     assert!(html.contains(
         r#"<meta property="og:image" content="https://id.acme.example/branding/assets/"#
     ));
@@ -535,9 +537,14 @@ async fn an_apps_branding_applies_to_its_sign_in_pages_only() {
     assert_eq!(title_of(&html), "Sign in · Acme Notes");
     assert!(html.contains(r#""login_message":"Notes for teams""#));
     assert!(html.contains(r#""layout":"full_bleed""#));
-    // The `:root` colours stay the deployment's; the app's travel in the JSON for the sign-in frame.
-    assert!(html.contains("--primary-fill:#2b3fd0;"));
+    // The app's scales go on the sign-in frame; nothing goes on `:root`.
+    assert!(html.contains("--b-accent-9:#0f766e;"), "{html}");
+    assert!(!html.contains("html:root{"), "{html}");
     let console = f.page(&format!("/dashboard?client_id={id}")).await.text();
+    assert!(
+        !console.contains("id=\"lullaby-brand\""),
+        "the console wears Lullaby's own tokens: {console}"
+    );
     assert_eq!(
         title_of(&console),
         "Admin console · Lullaby",
@@ -821,7 +828,7 @@ async fn an_organizations_branding_goes_over_the_apps_on_its_sign_ins() {
         ))
         .await
         .text();
-    assert!(html.contains("--primary-fill:"), "{html}");
+    assert!(html.contains("--b-accent-9:#7c2d12;"), "{html}");
     let data = brand_data(&html);
     assert_eq!(data["app"]["organization_id"], org_id.to_string());
     assert_eq!(data["app"]["colors"]["primary"], "#7c2d12");
@@ -978,5 +985,92 @@ async fn the_page_language_comes_from_ui_locales_then_the_browser_and_words_neve
     // /branding answers the same way.
     let b = f.page("/branding?ui_locales=hi").await.json();
     assert_eq!(b["locale"], "hi");
+    f.done().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_contrast_gate_scales_and_css_contract_hold_on_save() {
+    let _g = LOCK.lock().await;
+    let Some(f) = fx().await else { return };
+
+    // A page colour links can't be read on is refused, with the measured ratio and a colour that passes.
+    let muddy = json!({ "settings": { "primary_color_dark": "#8fa2ff", "primary_color": "#8fa2ff", "background_color": "#9aa0b0" } });
+    let res = f
+        .admin(
+            Method::POST,
+            "/admin/branding/preview",
+            Payload::Json(muddy.clone()),
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    let gate = res.json()["gate"].clone();
+    let page = gate
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|g| g["field"] == "background_color")
+        .cloned()
+        .unwrap_or_else(|| panic!("{gate}"));
+    let suggestion = page["suggestion"].as_str().unwrap().to_string();
+    assert_eq!(
+        f.page("/branding").await.json()["colors"]["primary"],
+        "#2b3fd0",
+        "a preview saves nothing"
+    );
+    let res = f
+        .proven(Method::PUT, "/admin/branding", Payload::Json(muddy))
+        .await;
+    assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
+    assert_eq!(res.json()["error"], "contrast_too_low", "{}", res.text());
+
+    // The suggestion passes; the saved layer keeps its scales, and the CSS of today is kept under contract 1.
+    let fixed = json!({ "settings": {
+        "primary_color": "#8fa2ff",
+        "background_color": suggestion,
+        "custom_css": ".sf__card { border-radius: 4px; }"
+    } });
+    let res = f
+        .proven(Method::PUT, "/admin/branding", Payload::Json(fixed))
+        .await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    let view = res.json();
+    assert_eq!(
+        view["resolved"]["scales"]["light"]["accent"]["solid"][8],
+        "#8fa2ff"
+    );
+    assert_eq!(
+        view["css_warnings"][0]["replacement"], r#"[data-lx-part="card"]"#,
+        "{view}"
+    );
+    let stored = f.state.storage.branding().deployment().await.unwrap();
+    assert!(
+        stored.settings.scales.is_some(),
+        "the scales are kept with the layer"
+    );
+    assert_eq!(stored.settings.contract_version, Some(1));
+    let css = f.page("/branding/custom.css").await.text();
+    assert!(css.starts_with("@layer lullaby-tenant {"), "{css}");
+
+    // CSS that keeps to the parts moves the layer to contract 2, which then refuses the old selectors.
+    let parts =
+        json!({ "settings": { "custom_css": "[data-lx-part=\"card\"] { border-radius: 4px; }" } });
+    let res = f
+        .proven(Method::PUT, "/admin/branding", Payload::Json(parts))
+        .await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    let stored = f.state.storage.branding().deployment().await.unwrap();
+    assert_eq!(stored.settings.contract_version, Some(2));
+    let old = json!({ "settings": { "custom_css": ".sf__card { border-radius: 4px; }" } });
+    let res = f
+        .proven(Method::PUT, "/admin/branding", Payload::Json(old))
+        .await;
+    assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
+    assert!(
+        res.json()["css_issues"]
+            .as_array()
+            .is_some_and(|a| !a.is_empty()),
+        "{}",
+        res.text()
+    );
     f.done().await;
 }

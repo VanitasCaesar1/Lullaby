@@ -14,6 +14,30 @@ export type Corners = 'square' | 'subtle' | 'rounded' | 'pill'
 export type FontId = 'default' | 'system' | 'humanist' | 'geometric' | 'serif' | 'rounded' | 'mono' | 'custom'
 export type ButtonStyle = 'solid' | 'soft' | 'outline'
 export type ColorScheme = 'auto' | 'light' | 'dark'
+export type Density = 'compact' | 'default' | 'comfortable'
+export type Elevation = 'raised' | 'flush'
+export type Motion = 'on' | 'off'
+
+/** One hue's 12 steps (`#rrggbb`) and their alpha twins (`#rrggbbaa`), as the server generates them. */
+export interface Scale {
+  solid: string[]
+  alpha: string[]
+}
+
+/** A brand's colours for one scheme: the accent and grey scales and the label on accent step 9. */
+export interface SchemeScales {
+  accent: Scale
+  gray: Scale
+  onSolid: string
+  /** When step 9 was moved so a label reads on it: the colour the operator gave. */
+  adjustedFrom: string | null
+}
+
+/** The scales the server made from the brand's colours (`crates/common/src/branding/color.rs`), light and dark. */
+export interface BrandScales {
+  light: SchemeScales
+  dark: SchemeScales
+}
 
 export interface BrandColors {
   primary: string
@@ -49,6 +73,19 @@ export interface Brand {
   customFontUrl: string | null
   buttonStyle: ButtonStyle
   colorScheme: ColorScheme
+  /** How much room the card's parts take: a factor of 0.9, 1 or 1.1 on space and control heights. */
+  density: Density
+  /** The card raised on a shadow, or flush with a hairline (embedded on the operator's own background). */
+  elevation: Elevation
+  /** Off: the hosted pages don't animate (reduced motion in the visitor's settings always wins too). */
+  motion: Motion
+  /**
+   * The server's accent and grey scales for this brand. Null only before the server's brand is known (the default
+   * brand): the frame then wears Lullaby's own tokens, which are the same scales.
+   */
+  scales: BrandScales | null
+  /** The custom-CSS contract the deployment's stylesheet was saved under: 1 (free-form, warned) or 2 (parts only). */
+  contractVersion: number
   loginMessage: string | null
   privacyUrl: string | null
   termsUrl: string | null
@@ -103,6 +140,11 @@ export const DEFAULT_BRAND: Brand = {
   customFontUrl: null,
   buttonStyle: 'solid',
   colorScheme: 'auto',
+  density: 'default',
+  elevation: 'raised',
+  motion: 'on',
+  scales: null,
+  contractVersion: 1,
   loginMessage: null,
   privacyUrl: null,
   termsUrl: null,
@@ -163,6 +205,9 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback
 }
 
 // ── Colour ──────────────────────────────────────────────────────────
+// The colour maths (scales, labels, the contrast gate) is the server's alone: the console's preview asks it
+// (`POST /admin/branding/preview`) rather than repeating it here. Only the label fallback for a brand the server sent
+// without one is left.
 
 /** Relative luminance (WCAG 2) of a `#rrggbb` colour. */
 export function luminance(hex: string): number {
@@ -184,46 +229,39 @@ export function onColor(hex: string): '#ffffff' | '#1a1a22' {
   return contrast(hex, '#ffffff') >= contrast(hex, '#1a1a22') ? '#ffffff' : '#1a1a22'
 }
 
-function mix(a: string, b: string, amount: number): string {
-  const ch = (h: string, i: number) => parseInt(h.slice(i, i + 2), 16)
-  const out = [1, 3, 5].map((i) => Math.round(ch(a, i) + (ch(b, i) - ch(a, i)) * amount))
-  return `#${out.map((v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('')}`
+const SOLID = /^#[0-9a-f]{6}$/i
+const ALPHA = /^#[0-9a-f]{8}$/i
+
+function steps(value: unknown, pattern: RegExp): string[] | null {
+  if (!Array.isArray(value) || value.length !== 12) return null
+  return value.every((v) => typeof v === 'string' && pattern.test(v)) ? value.map((v: string) => v.toLowerCase()) : null
 }
 
-const DARK_SURFACE = '#10163a'
-
-/** The primary for the dark theme when none is set (the server's `dark_variant`): lightened until it stands out. */
-export function darkVariant(primary: string): string {
-  if (contrast(primary, DARK_SURFACE) >= 3) return primary
-  let colour = primary
-  for (let step = 1; step <= 11; step++) {
-    if (contrast(colour, DARK_SURFACE) >= 3 && contrast(colour, onColor(colour)) >= 4.5) break
-    colour = mix(primary, '#ffffff', step * 0.08)
-  }
-  return colour
+function parseScale(value: unknown): Scale | null {
+  if (!value || typeof value !== 'object') return null
+  const v = value as Record<string, unknown>
+  const solid = steps(v.solid, SOLID)
+  const alpha = steps(v.alpha, ALPHA)
+  return solid && alpha ? { solid, alpha } : null
 }
 
-export interface ContrastWarning {
-  field: 'primary_color' | 'primary_color_dark'
-  message: string
+function parseScheme(value: unknown): SchemeScales | null {
+  if (!value || typeof value !== 'object') return null
+  const v = value as Record<string, unknown>
+  const accent = parseScale(v.accent)
+  const gray = parseScale(v.gray)
+  const onSolid = safeColor(v.on_solid)
+  if (!accent || !gray || !onSolid) return null
+  return { accent, gray, onSolid, adjustedFrom: safeColor(v.adjusted_from) }
 }
 
-/** The pairs that may be hard to read (the server's `contrast_warnings`). */
-export function contrastWarnings(b: Brand): ContrastWarning[] {
-  const out: ContrastWarning[] = []
-  const round = (r: number) => Math.round(r * 10) / 10
-  const pairs: [ContrastWarning['field'], string, string, string][] = [
-    ['primary_color', b.colors.primary, b.colors.background ?? '#f8f6f1', '#ffffff'],
-    ['primary_color_dark', b.colors.primaryDark, b.colors.backgroundDark ?? '#070b24', DARK_SURFACE],
-  ]
-  for (const [field, fill, page, card] of pairs) {
-    const label = contrast(fill, onColor(fill))
-    if (label < 4.5) out.push({ field, message: `Button labels on this colour have a contrast of ${round(label)}:1; text needs 4.5:1.` })
-    const onCard = contrast(fill, card)
-    if (onCard < 3) out.push({ field, message: `This colour has a contrast of ${round(onCard)}:1 with the card; buttons and focus rings need 3:1.` })
-    if (contrast(fill, page) < 1.5) out.push({ field, message: 'This colour is almost the same as the page background.' })
-  }
-  return out
+/** The server's `scales` (snake_case), checked: twelve hex steps per hue and scheme, or null for anything else. */
+export function parseScales(value: unknown): BrandScales | null {
+  if (!value || typeof value !== 'object') return null
+  const v = value as Record<string, unknown>
+  const light = parseScheme(v.light)
+  const dark = parseScheme(v.dark)
+  return light && dark ? { light, dark } : null
 }
 
 // ── Reading the server's answer ────────────────────────────────────
@@ -234,7 +272,7 @@ export function parseBrand(body: unknown): Brand | null {
   const b = body as Record<string, unknown>
   const c = (b.colors && typeof b.colors === 'object' ? b.colors : {}) as Record<string, unknown>
   const primary = safeColor(c.primary) ?? DEFAULT_PRIMARY
-  const primaryDark = safeColor(c.primary_dark) ?? darkVariant(primary)
+  const primaryDark = safeColor(c.primary_dark) ?? DEFAULT_PRIMARY_DARK
   const productName = text(b.product_name) ?? DEFAULT_PRODUCT_NAME
   const font = oneOf<FontId>(b.font, ['default', 'system', 'humanist', 'geometric', 'serif', 'rounded', 'mono', 'custom'], 'default')
   const texts: Record<string, string> = {}
@@ -270,6 +308,11 @@ export function parseBrand(body: unknown): Brand | null {
     customFontUrl,
     buttonStyle: oneOf<ButtonStyle>(b.button_style, ['solid', 'soft', 'outline'], 'solid'),
     colorScheme: oneOf<ColorScheme>(b.color_scheme, ['auto', 'light', 'dark'], 'auto'),
+    density: oneOf<Density>(b.density, ['compact', 'default', 'comfortable'], 'default'),
+    elevation: oneOf<Elevation>(b.elevation, ['raised', 'flush'], 'raised'),
+    motion: oneOf<Motion>(b.motion, ['on', 'off'], 'on'),
+    scales: parseScales(b.scales),
+    contractVersion: b.contract_version === 2 ? 2 : 1,
     loginMessage: text(b.login_message),
     privacyUrl: safeHttpsUrl(b.privacy_url),
     termsUrl: safeHttpsUrl(b.terms_url),
@@ -436,16 +479,33 @@ export function brandText(brand: Brand, key: string, fallback: string): string {
 // ── Look ────────────────────────────────────────────────────────────
 
 /**
- * The sign-in frame's brand variables (`styles/signin-frame.css` turns them into tokens for light and dark): set on
- * the frame itself, so an app's look never leaks to the console, and a preview can show any brand.
+ * The sign-in frame's brand variables, the same ones the server writes for the first page (`frame_vars` in
+ * `crates/api/src/brand_page.rs`): the accent and grey scales light and dark (`--b-accent-1…12`, `--b-accent-dark-1…12`,
+ * `--b-gray-*`, the alpha twins `--b-accent-a1…12` and `--b-accent-dark-a1…12`, the labels `--b-on-solid` and
+ * `--b-on-solid-dark`), the page colours, the glow, the image and the font. styles/tokens.css turns them into the
+ * frame's `--lx-*` tokens. They are set on the frame itself, so an app's look never leaks to the console, and a preview
+ * can show any brand. A brand without scales (the default, before the server's is known) sets none: the frame wears
+ * Lullaby's own.
  */
+/**
+ * Whether the brand's greys are its own rather than Lullaby's: then the dark card is made from them too
+ * (`data-own-greys` on the frame), so a warm or neutral brand never sits on Lullaby's navy card.
+ */
+export function hasOwnGreys(b: Brand): boolean {
+  if (!b.scales) return false
+  return b.scales.light.accent.solid[8] !== DEFAULT_PRIMARY || b.scales.dark.accent.solid[8] !== DEFAULT_PRIMARY_DARK
+}
+
 export function frameVars(b: Brand): CSSProperties {
-  const vars: Record<string, string> = {
-    '--b-primary': b.colors.primary,
-    '--b-on-primary': b.colors.onPrimary,
-    '--b-primary-dark': b.colors.primaryDark,
-    '--b-on-primary-dark': b.colors.onPrimaryDark,
-    '--font-sans': b.fontStack,
+  const vars: Record<string, string> = { '--font-sans': b.fontStack }
+  if (b.scales) {
+    for (const [suffix, s] of [['', b.scales.light], ['dark-', b.scales.dark]] as const) {
+      for (const [hue, scale] of [['accent', s.accent], ['gray', s.gray]] as const) {
+        scale.solid.forEach((hex, i) => { vars[`--b-${hue}-${suffix}${i + 1}`] = hex })
+        scale.alpha.forEach((hex, i) => { vars[`--b-${hue}-${suffix}a${i + 1}`] = hex })
+      }
+      vars[suffix ? '--b-on-solid-dark' : '--b-on-solid'] = s.onSolid
+    }
   }
   if (b.colors.background) vars['--brand-canvas'] = b.colors.background
   if (b.colors.backgroundDark) vars['--brand-canvas-dark'] = b.colors.backgroundDark

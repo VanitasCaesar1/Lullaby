@@ -193,6 +193,50 @@ function schemeBlock(scheme) {
   return [...lines.map((l) => `  ${l}`), '', ...sem, '', '  /* Aliases of today\'s names, for one release. */', ...al].join('\n')
 }
 
+/**
+ * The hosted frame's brand (one scheme): the accent and grey scales from the brand's `--b-*` variables, which the server
+ * writes on `.sf` for the first page (`frame_vars` in crates/api/src/brand_page.rs) and lib/branding.ts `frameVars`
+ * sets on the frame, with Lullaby's own steps as the fallback; then every token derived from them declared again, so
+ * it resolves against the frame's scales rather than the page's. Status scales are never branded.
+ */
+function frameBlock(scheme) {
+  const i = scheme === 'light' ? 0 : 1
+  const dark = scheme === 'dark' ? 'dark-' : ''
+  const lines = []
+  for (const hue of ['accent', 'gray']) {
+    lines.push(scales[hue][scheme].map((hex, n) => `--lx-${hue}-${n + 1}: var(--b-${hue}-${dark}${n + 1}, ${hex});`).join(' '))
+  }
+  const onSolid = `  --lx-on-solid: var(--b-on-solid${scheme === 'dark' ? '-dark' : ''}, ${semantic['on-solid'][i]});`
+  const sem = Object.entries(semantic)
+    .map(([k, val]) => [k, Array.isArray(val) ? val[i] : val])
+    .filter(([k, val]) => k !== 'on-solid' && val.includes('var('))
+    .map(([k, val]) => decl(`lx-${k}`, val))
+  const al = Object.entries(aliases).map(([k, val]) => decl(k.slice(2), val))
+  return [...lines.map((l) => `  ${l}`), '', onSolid, ...sem, ...al].join('\n')
+}
+
+/** The dark card of a brand with its own greys: made from them, between steps 2 and 3, as Lullaby's navy card is. */
+function ownGreysDark() {
+  const lines = [
+    decl('lx-surface', 'color-mix(in oklab, var(--lx-gray-2) 45%, var(--lx-gray-3))'),
+    decl('lx-surface-raised', 'var(--lx-gray-3)'),
+    decl('lx-tray', 'var(--lx-gray-1)'),
+    decl('lx-tray-strong', 'var(--lx-gray-1)'),
+  ]
+  const own = new Set(['--lx-surface', '--lx-surface-raised', '--lx-tray', '--lx-tray-strong'].map((n) => `var(${n})`))
+  const al = Object.entries(aliases).filter(([, val]) => own.has(val)).map(([k, val]) => decl(k.slice(2), val))
+  return [...lines, ...al].join('\n')
+}
+
+/** The light values of the tokens `ownGreysDark` changes. */
+function ownGreysLight() {
+  const names = ['surface', 'surface-raised', 'tray', 'tray-strong']
+  const lines = names.map((n) => decl(`lx-${n}`, semantic[n][0]))
+  const own = new Set(names.map((n) => `var(--lx-${n})`))
+  const al = Object.entries(aliases).filter(([, val]) => own.has(val)).map(([k, val]) => decl(k.slice(2), val))
+  return [...lines, ...al].join('\n')
+}
+
 function build() {
   const out = []
   out.push(`/*
@@ -213,10 +257,56 @@ function build() {
  * Today's names (--primary-fill, --on-primary, --soft-*, --surface-*, --text-*, --c-*) are aliases for one release.
  */
 `)
+  // Lullaby's tokens sit in the first cascade layer (src/index.css declares the order), so an operator's custom CSS in
+  // `lullaby-tenant` can set any of them; the Tailwind theme below must stay outside any layer.
+  out.push('@layer lullaby-tokens {\n')
   out.push(`:root,\n.light {\n${schemeBlock('light')}\n}\n`)
   out.push(`:root[data-theme='dark'],\n.dark {\n  color-scheme: dark;\n${schemeBlock('dark')}\n}\n`)
   out.push(`@media (prefers-color-scheme: dark) {\n  :root:not([data-theme]) {\n    color-scheme: dark;\n${schemeBlock('dark').replace(/^/gm, '  ').replace(/^ +$/gm, '')}\n  }\n}\n`)
   out.push(`.light { color-scheme: light; }\n`)
+  out.push(`/*
+ * The hosted sign-in frame wears its brand: the scales the server made from the brand's colours, set as --b-* on the
+ * frame (light and dark), become the frame's accent and grey steps, and the tokens derived from them follow. The
+ * console and the account pages never see these. The forced-light block comes last so a light preview inside a dark
+ * console stays light.
+ */
+.sf[data-branded] {
+${frameBlock('light')}
+}
+
+:root[data-theme='dark'] .sf[data-branded],
+.dark .sf[data-branded],
+.sf[data-branded].dark {
+${frameBlock('dark')}
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .sf[data-branded] {
+${frameBlock('dark').replace(/^/gm, '  ').replace(/^ +$/gm, '')}
+  }
+}
+
+/* A brand with its own greys gets a dark card made from them. */
+:root[data-theme='dark'] .sf[data-branded][data-own-greys],
+.dark .sf[data-branded][data-own-greys],
+.sf[data-branded][data-own-greys].dark {
+${ownGreysDark()}
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .sf[data-branded][data-own-greys] {
+${ownGreysDark().replace(/^/gm, '  ')}
+  }
+}
+/* …and the light card again in a preview forced to light inside a dark console. */
+:root .light .sf[data-branded][data-own-greys],
+.sf[data-branded][data-own-greys].light {
+${ownGreysLight()}
+}
+:root .light .sf[data-branded],
+.sf[data-branded].light {
+${frameBlock('light')}
+}
+`)
   out.push(`/* Dimensions and motion. Declared again on the hosted frame (.sf), which sets its own density and radius factor. */
 :root,
 .sf {
@@ -245,6 +335,7 @@ ${Object.entries(dims).map(([k, val]) => decl(`lx-${k}`, val)).join('\n')}
     '  /* Elevation: shadow-raised, shadow-popover, shadow-dialog, shadow-inset, shadow-action. */',
     ...elevations.map((e) => decl(`shadow-${e}`, `var(--lx-shadow-${e})`)),
   ]
+  out.push('}\n')
   out.push(`/* The Tailwind theme, from the same table. */\n@theme inline {\n${theme.join('\n')}\n}\n`)
   out.push(`/* Tailwind's own rounded-* scale (xl 16, 2xl 24, 3xl 32), kept for the vendored parts. */
 @theme {

@@ -196,6 +196,9 @@ export function RecoverAccount() {
               <button
                 key={r}
                 type="button"
+                data-lx-part="button"
+                data-lx-variant="secondary"
+                data-lx-state={loading ? 'disabled' : undefined}
                 disabled={loading}
                 onClick={() => void choose(r)}
                 className="flex w-full cursor-pointer items-start gap-3 rounded-2xl bg-[var(--lx-bg-subtle)] p-4 text-left outline-none hover:bg-[var(--lx-hover)] disabled:opacity-50"

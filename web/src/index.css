@@ -5,10 +5,14 @@
  * - src/styles/soft-kit.css holds the soft skin for shadcn tables and toggles.
  * - This file bridges the tokens to Tailwind (colours), and holds focus, motion and the overlays' transitions.
  */
+/* The cascade layers, in order: Lullaby's tokens, Tailwind's layers, Lullaby's own rules, then an operator's custom CSS
+   (served inside `lullaby-tenant`), which therefore wins only where it sets something. `properties` is Tailwind's
+   fallback layer and must stay first. */
+@layer properties, lullaby-tokens, theme, base, components, utilities, lullaby, lullaby-tenant;
 @import "@fontsource-variable/manrope";
 @import "tailwindcss";
 @import "./styles/tokens.css";
-@import "./styles/soft-kit.css";
+@import "./styles/soft-kit.css" layer(lullaby);
 
 /* Dark is a data-theme attribute, written before first paint by index.html. */
 @custom-variant dark (&:is([data-theme="dark"] *, .dark *));
@@ -57,6 +61,8 @@
   --size-element-md: var(--lx-control-md);
   --size-element-lg: var(--lx-control-lg);
 }
+
+@layer lullaby {
 
 /* ── Global styles ─────────────────────────────────────────────────── */
 
@@ -191,4 +197,6 @@ body {
     scale: 1;
   }
   [data-slot="sheet-content"]:is([data-starting-style], [data-ending-style]) { translate: none; }
+}
+
 }

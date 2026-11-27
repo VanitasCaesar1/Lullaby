@@ -73,10 +73,14 @@ from the console.
 | `icon_url` | The square icon: the browser tab, the console's sidebar, the mark beside the name. Without one the console shows your name's initial. |
 | `primary_color`, `primary_color_dark` | Buttons, links, focus rings and selection. The dark one defaults to the light one, lightened until it stands out on the dark card. Labels on it are white or dark, whichever reads better. |
 | `background_color`, `background_color_dark`, `accent_color` | The page behind the card, light and dark, and the glow behind the card. |
+| `gray_tint` | The colour the greys lean toward. Default: the primary's hue, at a very low chroma. |
 | `layout` | `centered` (one card), `split` (a panel beside the card on wide screens: the background image, or the primary colour with the login message), `full_bleed` (the background image behind the whole page). |
 | `background_image_url` | The split panel or the full page. |
 | `corners` | `square`, `subtle`, `rounded` (default), `pill`. |
 | `button_style` | `solid` (default), `soft` (a tint with the primary's text), `outline`. |
+| `density` | `compact`, `default`, `comfortable`: how much room the card's fields and buttons take (0.9, 1 or 1.1 times). |
+| `elevation` | `raised` (default, a shadow) or `flush` (a hairline, for a card on your own background). |
+| `motion` | `on` (default) or `off`: the hosted pages' animations. Visitors who ask their device for less motion never get it either way. |
 | `font` | `default` (the bundled Manrope), `system`, `humanist`, `geometric`, `serif`, `rounded`, `mono`: stacks of fonts the visitor's device already has. `custom` uses an uploaded WOFF or WOFF2 file (`custom_font_url`). No font is ever loaded from a third party. |
 | `color_scheme` | `auto` (the visitor's choice), `light` or `dark`, on the hosted pages. |
 | `login_message` | One line above the card (280 characters, plain text). |
@@ -84,8 +88,11 @@ from the console.
 | `show_powered_by` | "Powered by Lullaby" under the card. Off unless you turn it on. |
 | `custom_css` | A stylesheet for the hosted pages (see below). |
 
-Colours are `#rgb` or `#rrggbb`. Images are an uploaded file or an `https://` address. The console warns when a
-colour is hard to read (a button label under 4.5:1, a primary under 3:1 against the card).
+Colours are `#rgb` or `#rrggbb`. Images are an uploaded file or an `https://` address. The server turns the primary
+and the grey tint into 12-step scales for light and dark, and picks the button label (white or dark) that reads. Saving
+is refused (`400 contrast_too_low`) when links would fall under 4.5:1 or focus rings under 3:1 against the page; the
+console shows the measured ratio and, for a page colour, the nearest one that passes as one click. It warns, and saves,
+when the button colour had to be moved so its label reads, or a primary is under 3:1 against the card.
 
 ![The console's Branding page with its live preview](../images/branding/console-branding.png)
 
@@ -145,10 +152,21 @@ files:
 - the page's Content-Security-Policy is the second wall: images and fonts may come only from Lullaby and from the
   origins of the brand's own image addresses.
 
-The check refuses rather than rewrites, and saving needs a step-up proof. Stable hooks to style against: `.sf` (the
-page) with `data-layout`, `data-corners` and `data-buttons`, and `[data-brand-part]` on `page`, `panel`, `logo`,
-`message`, `card`, `footer` and `powered-by`. The design tokens in `web/src/styles/tokens.css` can be redefined on
-`.sf`.
+The check refuses rather than rewrites, and saving needs a step-up proof. The stylesheet loads in its own cascade
+layer (`lullaby-tenant`), after Lullaby's.
+
+**What to select.** Every part of the hosted card carries `data-lx-part`: `root`, `page`, `panel`, `card-box`, `card`,
+`card-header`, `logo`, `title`, `subtitle`, `card-body`, `field`, `label`, `input`, `hint`, `error`, `button`,
+`divider`, `alt-methods`, `security`, `card-footer`, `footer-link`, `language-picker`, `legal`, `skeleton` and `empty`.
+States are `data-lx-state` (`loading`, `error`, `disabled`, `success`) and buttons carry `data-lx-variant` (`primary`,
+`secondary`, `ghost`, `link`). The root also carries `data-layout`, `data-corners`, `data-buttons`, `data-density`,
+`data-elevation` and `data-motion`. For example: `[data-lx-part="card"] { box-shadow: none; }`.
+
+A stylesheet saved before these names (contract 1) keeps working, with warnings: the console lists each rule that a
+later release refuses and the part selector to use instead, and the older `[data-brand-part]` hooks and `.sf__*`
+classes stay for that release. A stylesheet that uses only part selectors moves to contract 2, and from then on a
+selector outside the parts, or a rule that hides or shrinks `security` or `legal`, is refused (`400 invalid_branding`
+with `css_issues: [{"line", "found", "message", "replacement"}]`).
 
 ## What the server does with it
 
@@ -177,8 +195,12 @@ line break, and a recipient address with a control character is refused before a
   applies).
 - `GET /clients/:client_id/branding` (public): the older per-app answer, from the same resolution, with the whole brand
   in `brand`.
-- `GET /admin/branding`: the saved settings and texts, what `[branding]` gives (`defaults`), the resolved brand,
-  contrast warnings, the text keys and the fonts.
+- `GET /admin/branding`: the saved settings and texts, what `[branding]` gives (`defaults`), the resolved brand (with
+  its `scales`, `density`, `elevation`, `motion` and `contract_version`), contrast warnings, `css_warnings`, the text
+  keys and the fonts.
+- `POST /admin/branding/preview` and `POST /admin/clients/:client_id/branding/preview` `{"settings": {...}}`: the brand
+  those settings would make, unsaved: `resolved`, `warnings`, `gate` (what saving would refuse for contrast),
+  `css_warnings` and `css_refused`. The console's preview uses it, so it shows the server's colours exactly.
 - `PUT /admin/branding` `{"settings": {...}, "texts": {...}}`, `DELETE /admin/branding`: save or reset (step-up).
 - `GET`, `PUT` `{"settings": {...}}` and `DELETE /admin/clients/:client_id/branding`: an app's own brand (`inherited`
   is what it gets without one). Saving and removing need a step-up proof.

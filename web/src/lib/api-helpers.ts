@@ -5,7 +5,9 @@
 import { beginSsoFlow, type OAuthParams } from '@/lib/oauth'
 import { serverText, waitText } from '@/lib/errors'
 import { ApiError, authApi, authedFetch, errorFromResponse } from '@/lib/api'
-import type { AppBrandingView, BrandAsset, BrandSettings, DeploymentBrandingView, Texts } from '@/lib/brandEditor'
+import type {
+  AppBrandingView, BrandAsset, BrandPreviewAnswer, BrandSettings, DeploymentBrandingView, Texts,
+} from '@/lib/brandEditor'
 import { consoleErrorText, stepUpHeaders } from '@/lib/api/console'
 import type { EnvironmentInfo } from '@/lib/environment'
 import type { CustomRole, MemberCustomRole } from '@/lib/customRoles'
@@ -832,10 +834,19 @@ export function forgetOAuthState(): void {
 
 // ── Admin: shared request helper ────────────────────────────────────
 
-/** Error from an admin call. `message` is the server's text, `status` the HTTP status. */
+/**
+ * Error from an admin call. `message` is the server's text, `status` the HTTP status, `body` the parsed JSON body (a
+ * coded refusal's `error` code and its extra fields, such as the contrast gate's `problems`).
+ */
 export class AdminApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public body?: unknown) {
     super(message)
+  }
+
+  /** The code of a coded refusal (`{"error": "<code>", "message": …}`), else null. */
+  get code(): string | null {
+    const b = this.body as Record<string, unknown> | undefined
+    return b && typeof b.error === 'string' && typeof b.message === 'string' ? b.error : null
   }
 }
 
@@ -847,7 +858,7 @@ async function adminFetch(method: string, path: string, body?: unknown, headers?
   })
   if (!res.ok) {
     const e = await errorFromResponse(res)
-    throw new AdminApiError(e.status, e.message)
+    throw new AdminApiError(e.status, e.message, e.body)
   }
   return res
 }
@@ -1334,6 +1345,12 @@ export const saveAppBranding = (clientId: string, settings: BrandSettings, proof
   adminJson<AppBrandingView>('PUT', `/admin/clients/${encodeURIComponent(clientId)}/branding`, { settings }, stepUpHeaders(proof))
 export const resetAppBranding = (clientId: string, proof?: string) =>
   adminJson<AppBrandingView>('DELETE', `/admin/clients/${encodeURIComponent(clientId)}/branding`, undefined, stepUpHeaders(proof))
+/** What the deployment's brand would be with `settings`, resolved by the server and not saved. */
+export const previewBranding = (settings: BrandSettings) =>
+  adminJson<BrandPreviewAnswer>('POST', '/admin/branding/preview', { settings })
+/** What the app's brand would be with `settings` over the deployment's, resolved by the server and not saved. */
+export const previewAppBranding = (clientId: string, settings: BrandSettings) =>
+  adminJson<BrandPreviewAnswer>('POST', `/admin/clients/${encodeURIComponent(clientId)}/branding/preview`, { settings })
 export const listBrandAssets = () => adminJson<{ assets: BrandAsset[] }>('GET', '/admin/branding/assets')
 /** Upload a logo, icon, image or font: the file's bytes as the body; the server reads its type from them. */
 export async function uploadBrandAsset(file: Blob): Promise<BrandAsset> {
@@ -1344,7 +1361,7 @@ export async function uploadBrandAsset(file: Blob): Promise<BrandAsset> {
   })
   if (!res.ok) {
     const e = await errorFromResponse(res)
-    throw new AdminApiError(e.status, e.message)
+    throw new AdminApiError(e.status, e.message, e.body)
   }
   return (await res.json()) as BrandAsset
 }

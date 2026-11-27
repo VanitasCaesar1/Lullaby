@@ -7,7 +7,7 @@ import { useProductName } from '@/lib/product'
 import { StatusCard, StatusLink } from '@/components/StatusCard'
 import { Checkbox } from '@/components/shadcn/checkbox'
 import { Notice } from '@/components/soft/soft-kit'
-import { IconBadge, NoticeLink, StepHeader, SubmitButton, TextLink } from '@/pages/auth/signin-parts'
+import { IconBadge, NoticeLink, SecurityNotice, StepHeader, SubmitButton, TextLink } from '@/pages/auth/signin-parts'
 import { startWebSession } from '@/lib/api'
 import {
   acceptTerms, codeOf, consumeSsoHandoff, fetchRequiredTerms, friendlyError, type PendingTerms, type SsoHandoff,
@@ -222,9 +222,11 @@ export function SsoFinish() {
       </StepHeader>
       <div className="flex flex-col gap-5">
         {handoff.replaces_other_account && (
-          <Notice tone="warning">
-            This browser is signed in to a different account. Continuing signs that account out.
-          </Notice>
+          <SecurityNotice>
+            <Notice tone="warning">
+              This browser is signed in to a different account. Continuing signs that account out.
+            </Notice>
+          </SecurityNotice>
         )}
         <SubmitButton type="button" pending={pending} busy="Continuing..." onClick={go}>Continue</SubmitButton>
         <p className="m-0 text-center">

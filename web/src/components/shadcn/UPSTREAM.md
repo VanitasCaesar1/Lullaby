@@ -27,8 +27,12 @@ shadow or colour in them. Re-apply this list after any refresh from upstream.
   `data-starting-style` / `data-ending-style` with the motion tokens.
 - `tabs.tsx`: the active tab's label is `--lx-on-solid` (upstream: white, unreadable on a pale accent).
 - `dialog.tsx`, `sheet.tsx`: the scrim is `bg-overlay` (`--lx-overlay`), not black.
-- `button.tsx`: `loading` (spinner in place of the icon, disabled, `aria-busy`, `data-lx-state="loading"`); the
-  default variant's shadow is `shadow-action`.
+- `button.tsx`: `loading` (spinner in place of the icon, disabled, `aria-busy`); the default variant's shadow is
+  `shadow-action`.
+- The hosted card's part API (docs/designs/design-system.md, section 6): `button.tsx` carries `data-lx-part="button"`,
+  `data-lx-variant` (default → primary, outline/secondary/destructive → secondary, ghost, link) and `data-lx-state`
+  (loading or disabled); `input.tsx` carries `data-lx-part="input"` and `data-lx-state` (error when `aria-invalid`, or
+  disabled); `input-group.tsx` makes the group's box the `input` part and drops it from the control inside.
 - `badge.tsx`: transitions colours and the focus ring only, not `all`.
 - The token bridge is global (`src/index.css`), so these parts work anywhere, including in Base UI portals.
 - `--size-element-sm|md|lg` are the 40/44/48 control heights (`--lx-control-sm|md|lg`).

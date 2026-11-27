@@ -3,7 +3,7 @@ import { useLocation } from 'react-router'
 import { Languages } from 'lucide-react'
 import { LogoMark } from '@/components/Logo'
 import { LOCALE_NAMES, LOCALES, setLocale, tr, useLocale, type Locale } from '@/lib/i18n'
-import { brandText, frameVars, useBrand, useBrandOrganization, type Brand } from '@/lib/branding'
+import { brandText, frameVars, hasOwnGreys, useBrand, useBrandOrganization, type Brand } from '@/lib/branding'
 import { pageLabelOf, usePageTitle } from '@/lib/document-title'
 import { getOAuthParams } from '@/lib/oauth'
 import { safeUrl } from '@/lib/safeUrl'
@@ -21,8 +21,13 @@ import '@/styles/signin-frame.css'
  * variables and `data-*` attributes on the frame (styles/signin-frame.css), never on <html>, so nothing leaks to the
  * account pages or the console. The brand's custom stylesheets apply while the frame is shown.
  *
- * Stable hooks for custom CSS: `.sf` with `data-layout`, `data-corners`, `data-buttons`, and `[data-brand-part]` on
- * `page`, `panel`, `logo`, `message`, `card`, `footer` and `powered-by`.
+ * The part API for custom CSS (docs/designs/design-system.md, section 6): every part of the card's anatomy carries
+ * `data-lx-part` (`root`, `page`, `panel`, `card-box`, `logo`, `card`, `card-body`, `card-footer`, `footer-link`,
+ * `language-picker`, `legal` here; `card-header`, `title`, `subtitle`, `field`, `label`, `input`, `hint`, `error`,
+ * `button`, `divider`, `alt-methods` and `security` in the parts inside), with `data-lx-state` and `data-lx-variant`
+ * where they apply. The frame also carries the brand's `data-layout`, `data-corners`, `data-buttons`, `data-density`,
+ * `data-elevation` and `data-motion`. The `.sf__*` classes are Lullaby's own and not part of the contract. The older
+ * `[data-brand-part]` hooks stay for one release, so a stylesheet saved under contract 1 keeps working.
  *
  * `brand` and `preview` are for the console's live preview: the frame then shows that brand and changes nothing
  * outside itself (no title, icon, stylesheet or theme).
@@ -62,45 +67,52 @@ export function SignInFrame({
     <div
       className={cn('soft sf', preview && 'sf--preview')}
       data-branded=""
+      data-lx-part="root"
       data-brand-part="page"
       data-layout={b.layout}
       data-corners={b.corners}
       data-buttons={b.buttonStyle}
+      data-density={b.density}
+      data-own-greys={hasOwnGreys(b) ? '' : undefined}
+      data-elevation={b.elevation}
+      data-motion={b.motion}
       data-image={b.backgroundImageUrl ? '' : undefined}
       style={frameVars(b)}
     >
       {panel ? (
-        <div className="sf__panel" data-brand-part="panel" aria-hidden>
+        <div className="sf__panel" data-lx-part="panel" data-brand-part="panel" aria-hidden>
           {b.backgroundImageUrl ? null : <p className="sf__panel-name">{b.loginMessage ?? b.name}</p>}
         </div>
       ) : null}
       <div className="sf__side">
-        <main className="sf__main">
-          <div className={cn('sf__wrap', size === 'wide' && 'sf__wrap--wide')}>
-            <div className="sf__brand" data-brand-part="logo">
+        <main className="sf__main" data-lx-part="page">
+          <div className={cn('sf__wrap', size === 'wide' && 'sf__wrap--wide')} data-lx-part="card-box">
+            <div className="sf__brand" data-lx-part="logo" data-brand-part="logo">
               <BrandLogo brand={b} />
             </div>
             {b.loginMessage && !(panel && !b.backgroundImageUrl) ? (
               <p className="sf__message" data-brand-part="message">{b.loginMessage}</p>
             ) : null}
 
-            <div className={cn('sf__card', className)} data-brand-part="card">{children}</div>
+            <div className={cn('sf__card', className)} data-lx-part="card" data-brand-part="card">
+              <div data-lx-part="card-body">{children}</div>
+            </div>
           </div>
         </main>
 
         {footer && (links.length > 0 || b.showPoweredBy || live) ? (
-          <footer className="sf__foot" data-brand-part="footer">
+          <footer className="sf__foot" data-lx-part="card-footer" data-brand-part="footer">
             {live ? <LanguagePicker /> : null}
             {links.length > 0 ? (
               <nav aria-label={tr('frame.legal', 'Legal')} className="flex items-center gap-5">
                 {links.map(([label, href]) => (
-                  <a key={label} href={href} target="_blank" rel="noopener">
+                  <a key={label} href={href} target="_blank" rel="noopener" data-lx-part="footer-link">
                     {label}
                   </a>
                 ))}
               </nav>
             ) : null}
-            {b.showPoweredBy ? <span className="sf__powered" data-brand-part="powered-by">{tr('frame.powered_by', 'Powered by Lullaby')}</span> : null}
+            {b.showPoweredBy ? <span className="sf__powered" data-lx-part="legal" data-brand-part="powered-by">{tr('frame.powered_by', 'Powered by Lullaby')}</span> : null}
           </footer>
         ) : null}
       </div>
@@ -115,7 +127,7 @@ export function SignInFrame({
 function LanguagePicker() {
   const locale = useLocale()
   return (
-    <label className="sf__lang inline-flex items-center gap-1.5" data-brand-part="language">
+    <label className="sf__lang inline-flex items-center gap-1.5" data-lx-part="language-picker" data-brand-part="language">
       <Languages aria-hidden className="size-4" />
       <span className="sr-only">{tr('frame.language', 'Language')}</span>
       <select

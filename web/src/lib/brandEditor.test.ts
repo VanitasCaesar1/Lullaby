@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  draftOf, draftProblems, groupedKeys, isDirty, layerBrand, previewApp, previewDeployment, saveBody,
+  draftOf, draftProblems, groupedKeys, isDirty, layerBrand, previewApp, previewDeployment, saveBody, withServerColours,
   type AppBrandingView, type DeploymentBrandingView,
 } from './brandEditor'
-import { DEFAULT_BRAND, contrast } from './branding'
+import { DEFAULT_BRAND, parseBrand } from './branding'
 
 const ASSET = `/branding/assets/${'a'.repeat(64)}.svg`
 const FONT = `/branding/assets/${'b'.repeat(64)}.woff2`
@@ -24,15 +24,15 @@ const view = (over: Partial<DeploymentBrandingView> = {}): DeploymentBrandingVie
 })
 
 describe('the preview of a draft', () => {
-  it('layers the draft over config, deriving what is not set', () => {
+  it('layers the draft over config, leaving the colour maths to the server', () => {
     const d = draftOf({ product_name: 'Acme', primary_color: '#0B1F4D', layout: 'split', logo_url: ASSET })
     d.texts['sign_in.title'] = 'Welcome to {product}'
     const b = previewDeployment(view({ defaults: { product_name: 'Lullaby', privacy_url: 'https://acme.example/privacy' } }), d)
     expect(b.productName).toBe('Acme')
     expect(b.name).toBe('Acme')
     expect(b.colors.primary).toBe('#0b1f4d')
-    expect(b.colors.onPrimary).toBe('#ffffff')
-    expect(contrast(b.colors.primaryDark, '#10163a')).toBeGreaterThanOrEqual(3)
+    // No dark twin or label is made here: the preview takes them from the server's answer.
+    expect(b.colors.primaryDark).toBe(DEFAULT_BRAND.colors.primaryDark)
     expect(b.layout).toBe('split')
     expect(b.logoUrl).toBe(ASSET)
     expect(b.privacyUrl).toBe('https://acme.example/privacy')
@@ -55,6 +55,29 @@ describe('the preview of a draft', () => {
     expect(b.name).toBe('Acme Notes')
     expect(b.colors.primary).toBe('#0f766e')
     expect(b.layout).toBe('split')
+  })
+
+  it('takes the new inputs and the server\'s colours for the draft', () => {
+    const local = previewDeployment(view(), draftOf({ density: 'comfortable', elevation: 'flush', motion: 'off', layout: 'split' }))
+    expect([local.density, local.elevation, local.motion]).toEqual(['comfortable', 'flush', 'off'])
+    const steps = (nine: string) => Array.from({ length: 12 }, (_, i) => (i === 8 ? nine : '#aaaaaa'))
+    const alpha = Array.from({ length: 12 }, () => '#aaaaaa80')
+    const scheme = (nine: string, on: string) => ({ accent: { solid: steps(nine), alpha }, gray: { solid: steps('#777777'), alpha }, on_solid: on })
+    const server = parseBrand({
+      layout: 'centered',
+      colors: { primary: '#f6e27a', on_primary: '#1a1a22', primary_dark: '#f6e27a', on_primary_dark: '#1a1a22' },
+      scales: { light: scheme('#f6e27a', '#1a1a22'), dark: scheme('#f6e27a', '#1a1a22') },
+    })
+    const b = withServerColours(local, server)
+    expect(b.layout).toBe('split')
+    expect(b.colors.onPrimary).toBe('#1a1a22')
+    expect(b.scales?.light.accent.solid[8]).toBe('#f6e27a')
+    expect(withServerColours(local, null)).toBe(local)
+  })
+
+  it('checks the grey tint as a colour', () => {
+    expect(draftProblems(draftOf({ gray_tint: 'grey' })).gray_tint).toBe('A colour as #rrggbb')
+    expect(draftProblems(draftOf({ gray_tint: '#aa5500' })).gray_tint).toBeUndefined()
   })
 
   it('uses an uploaded font only when there is one', () => {

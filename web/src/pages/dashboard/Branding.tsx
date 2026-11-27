@@ -15,14 +15,15 @@ import {
 } from '@/components/dashboard/shared'
 import { BrandPreview, type PreviewWidth } from '@/components/dashboard/BrandPreview'
 import {
-  adminErrorText, getAppBranding, getBranding, resetAppBranding, resetBranding, saveAppBranding, saveBranding,
-  uploadBrandAsset,
+  AdminApiError, adminErrorText, getAppBranding, getBranding, previewAppBranding, previewBranding, resetAppBranding,
+  resetBranding, saveAppBranding, saveBranding, uploadBrandAsset,
 } from '@/lib/api-helpers'
 import { clientApi } from '@/lib/api'
-import { contrastWarnings, safeColor, safeImageUrl, type FontId } from '@/lib/branding'
+import { parseBrand, safeColor, safeImageUrl, type Brand, type FontId } from '@/lib/branding'
 import {
-  BUTTONS, CHANGE_PURPOSE, CORNERS, LAYOUTS, SCHEMES, draftOf, draftProblems, groupedKeys, isDirty, previewApp,
-  previewDeployment, saveBody, type AppBrandingView, type BrandSettings, type DeploymentBrandingView, type Draft,
+  BUTTONS, CHANGE_PURPOSE, CORNERS, DENSITIES, ELEVATIONS, LAYOUTS, MOTIONS, SCHEMES, draftOf, draftProblems,
+  groupedKeys, isDirty, previewApp, previewDeployment, saveBody, withServerColours, type AppBrandingView,
+  type BrandPreviewAnswer, type BrandSettings, type CssIssue, type DeploymentBrandingView, type Draft, type GateProblem,
   type TextField,
 } from '@/lib/brandEditor'
 import { toast } from '@/lib/toast'
@@ -119,6 +120,88 @@ function AssetField({ label, value, placeholder, error, hint, accept, dark, onCh
   )
 }
 
+/** The colour fields, by the names the server's gate uses. */
+const COLOR_LABELS: Record<string, string> = {
+  primary_color: 'Primary',
+  primary_color_dark: 'Primary on dark',
+  background_color: 'Page background',
+  background_color_dark: 'Page background on dark',
+}
+
+/**
+ * The contrast gate's refusal: what fails, by how much, and for a page colour the nearest one that passes, as one
+ * click. Saving stays off until every pair passes.
+ */
+function GateNotice({ problems, onFix }: { problems: GateProblem[]; onFix: (field: string, colour: string) => void }) {
+  if (problems.length === 0) return null
+  return (
+    <Notice tone="error" title="Can't publish these colours">
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {problems.map((p) => (
+          <li key={`${p.field}:${p.message}`} className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              <span className="font-medium">{COLOR_LABELS[p.field] ?? p.field}:</span> {p.message}.
+            </span>
+            {p.suggestion ? (
+              <Button type="button" variant="outline" size="sm" onClick={() => onFix(p.field, p.suggestion!)}>
+                Use <span className="font-mono tabular-nums">{p.suggestion}</span>
+              </Button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </Notice>
+  )
+}
+
+/**
+ * What the part contract says about the stylesheet: rules it refuses now, and rules that still work but a later
+ * release refuses, each with the part selector to use instead.
+ */
+function CssIssues({ refused, warnings }: { refused: CssIssue[]; warnings: CssIssue[] }) {
+  if (refused.length === 0 && warnings.length === 0) return null
+  const row = (i: CssIssue) => (
+    <li key={`${i.line}:${i.found}:${i.message}`} className="flex flex-col gap-0.5">
+      <span>
+        <span className="font-medium tabular-nums">Line {i.line}</span>{' '}
+        <code className="break-all font-mono text-label">{i.found}</code>
+      </span>
+      <span className="text-[var(--lx-fg-muted)]">
+        {i.message}
+        {i.replacement ? <> Use <code className="break-all font-mono text-label text-[var(--lx-fg)]">{i.replacement}</code>.</> : null}
+      </span>
+    </li>
+  )
+  return (
+    <div className="flex flex-col gap-3">
+      {refused.length > 0 ? (
+        <Notice tone="error" title="Can't publish this stylesheet">
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">{refused.map(row)}</ul>
+        </Notice>
+      ) : null}
+      {warnings.length > 0 ? (
+        <Notice tone="warning" title="Rules a later release refuses">
+          <p className="m-0 mb-2">They work today. Rewrite them with the part selectors before the next major release.</p>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">{warnings.map(row)}</ul>
+        </Notice>
+      ) : null}
+    </div>
+  )
+}
+
+/** Issues the same rule twice (a warning the server repeats among the refusals) shown once. */
+function distinct(issues: CssIssue[], without: CssIssue[] = []): CssIssue[] {
+  const key = (i: CssIssue) => `${i.line}\n${i.found}\n${i.message}`
+  const skip = new Set(without.map(key))
+  const seen = new Set<string>()
+  return issues.filter((i) => {
+    const k = key(i)
+    if (skip.has(k) || seen.has(k)) return false
+    seen.add(k)
+    return true
+  })
+}
+
 /** A row of choices that scrolls sideways on a narrow screen instead of overflowing the card. */
 function Choices({ children }: { children: ReactNode }) {
   return <div className="-mx-1 max-w-[calc(100%+0.5rem)] overflow-x-auto px-1 py-0.5 [scrollbar-width:none] [&>*]:w-max [&_button]:whitespace-nowrap">{children}</div>
@@ -157,6 +240,11 @@ export default function Branding() {
   const [confirmPublish, setConfirmPublish] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  // The server's answer for the current draft (its colours, the gate, the CSS contract), and a refusal at save time.
+  const [answer, setAnswer] = useState<BrandPreviewAnswer | null>(null)
+  const [serverBrand, setServerBrand] = useState<Brand | null>(null)
+  const [saveGate, setSaveGate] = useState<GateProblem[]>([])
+  const [saveCss, setSaveCss] = useState<CssIssue[]>([])
 
   const load = useCallback(() => {
     setLoadError(null)
@@ -183,18 +271,63 @@ export default function Branding() {
     setDraft((d) => (d ? { ...d, settings: { ...d.settings, [field]: value } } : d))
   const setText = (key: string, value: string) => setDraft((d) => (d ? { ...d, texts: { ...d.texts, [key]: value } } : d))
 
+  // Ask the server what the draft makes: the scales and labels are its maths, not the console's. A short pause after
+  // typing; an answer for an older draft is dropped.
+  const settingsKey = draft ? JSON.stringify(saveBody(draft).settings) : ''
+  const asked = useRef(0)
+  useEffect(() => {
+    if (!settingsKey || (appId ? !app : !deployment)) return
+    const settings = JSON.parse(settingsKey) as BrandSettings
+    const n = ++asked.current
+    const timer = setTimeout(() => {
+      const read = appId ? previewAppBranding(appId, settings) : previewBranding(settings)
+      read
+        .then((a) => {
+          if (n !== asked.current) return
+          setAnswer(a)
+          setServerBrand(parseBrand(a.resolved))
+        })
+        // A draft the server can't read yet (a half-typed colour) keeps the last answer; the field says what's wrong.
+        .catch(() => undefined)
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [settingsKey, appId, app, deployment])
+  useEffect(() => { setSaveGate([]); setSaveCss([]) }, [settingsKey])
+  useEffect(() => { setAnswer(null); setServerBrand(null) }, [appId])
+
   const preview = useMemo(() => {
     if (!draft) return null
-    if (scope.kind === 'app') return app ? previewApp(app, draft) : null
-    return deployment ? previewDeployment(deployment, draft) : null
-  }, [draft, app, deployment, scope.kind])
+    const local = scope.kind === 'app' ? (app ? previewApp(app, draft) : null) : (deployment ? previewDeployment(deployment, draft) : null)
+    return local ? withServerColours(local, serverBrand) : null
+  }, [draft, app, deployment, scope.kind, serverBrand])
 
   const problems = draft ? draftProblems(draft) : {}
-  const warnings = preview ? contrastWarnings(preview) : []
+  const view = scope.kind === 'app' ? app : deployment
+  const warnings = answer?.warnings ?? view?.warnings ?? []
+  const gate = saveGate.length ? saveGate : answer?.gate ?? []
+  const cssRefused = distinct([...saveCss, ...(answer?.css_refused ?? [])])
+  const cssWarnings = distinct(answer?.css_warnings ?? view?.css_warnings ?? [], cssRefused)
+  const gateBy = Object.fromEntries(gate.map((g) => [g.field, g.message])) as Record<string, string | undefined>
   const dirty = !!draft && (scope.kind === 'app'
     ? !!app && isDirty(draft, app.settings)
     : !!deployment && isDirty(draft, deployment.settings, deployment.texts, textLocale))
-  const hasProblems = Object.keys(problems).length > 0
+  const hasProblems = Object.keys(problems).length > 0 || gate.length > 0 || cssRefused.length > 0
+
+  // A refusal at save time (the draft changed on the server's side, or the preview hadn't answered yet): shown where
+  // the preview's would be, so the one-click fix is there too.
+  const refusal = (err: unknown): boolean => {
+    if (!(err instanceof AdminApiError)) return false
+    const body = (err.body ?? {}) as { problems?: GateProblem[]; css_issues?: CssIssue[] }
+    if (err.code === 'contrast_too_low' && Array.isArray(body.problems)) {
+      setSaveGate(body.problems)
+      return true
+    }
+    if (err.code === 'invalid_branding' && Array.isArray(body.css_issues)) {
+      setSaveCss(body.css_issues)
+      return true
+    }
+    return false
+  }
 
   const publish = async (proof?: string) => {
     if (!draft) return
@@ -210,7 +343,8 @@ export default function Branding() {
       setConfirmPublish(false)
       toast.success('Branding published. Sign-in pages show it now.')
     } catch (err) {
-      setActionError(adminErrorText(err))
+      if (refusal(err)) setConfirmPublish(false)
+      else setActionError(adminErrorText(err))
     } finally { setPublishing(false) }
   }
 
@@ -281,12 +415,14 @@ export default function Branding() {
 
           <Group title="Colours">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <ColorField label="Primary" value={str('primary_color')} placeholder={under.colors.primary} error={problems.primary_color} onChange={(v) => set('primary_color', v)} />
-              <ColorField label="Primary on dark" value={str('primary_color_dark')} placeholder={preview.colors.primaryDark} error={problems.primary_color_dark} hint="Empty: lightened from the primary" onChange={(v) => set('primary_color_dark', v)} />
-              <ColorField label="Page background" value={str('background_color')} placeholder={under.colors.background ?? '#f8f6f1'} error={problems.background_color} onChange={(v) => set('background_color', v)} />
-              <ColorField label="Page background on dark" value={str('background_color_dark')} placeholder={under.colors.backgroundDark ?? '#070b24'} error={problems.background_color_dark} onChange={(v) => set('background_color_dark', v)} />
+              <ColorField label="Primary" value={str('primary_color')} placeholder={under.colors.primary} error={problems.primary_color ?? gateBy.primary_color} onChange={(v) => set('primary_color', v)} />
+              <ColorField label="Primary on dark" value={str('primary_color_dark')} placeholder={preview.colors.primaryDark} error={problems.primary_color_dark ?? gateBy.primary_color_dark} hint="Empty: lightened from the primary" onChange={(v) => set('primary_color_dark', v)} />
+              <ColorField label="Page background" value={str('background_color')} placeholder={under.colors.background ?? '#f8f6f1'} error={problems.background_color ?? gateBy.background_color} onChange={(v) => set('background_color', v)} />
+              <ColorField label="Page background on dark" value={str('background_color_dark')} placeholder={under.colors.backgroundDark ?? '#070b24'} error={problems.background_color_dark ?? gateBy.background_color_dark} onChange={(v) => set('background_color_dark', v)} />
               <ColorField label="Glow behind the card" value={str('accent_color')} placeholder={under.colors.accent ?? preview.colors.primary} error={problems.accent_color} onChange={(v) => set('accent_color', v)} />
+              <ColorField label="Grey tint" value={str('gray_tint')} placeholder={preview.colors.primary} error={problems.gray_tint} hint="The colour the greys lean toward. Empty: the primary." onChange={(v) => set('gray_tint', v)} />
             </div>
+            <GateNotice problems={gate} onFix={(field, colour) => set(field as TextField, colour)} />
             {warnings.length > 0 ? (
               <Notice tone="warning" title="Hard to read">
                 <ul className="m-0 list-none p-0">{warnings.map((w) => <li key={w.message}>{w.message}</li>)}</ul>
@@ -306,6 +442,15 @@ export default function Branding() {
             </Field>
             <Field label="Buttons">
               <Choices><SegmentedControl label="Buttons" items={BUTTONS} value={s.button_style ?? under.buttonStyle} onChange={(v) => set('button_style', v)} /></Choices>
+            </Field>
+            <Field label="Density" hint="How much room the card's fields and buttons take.">
+              <Choices><SegmentedControl label="Density" items={DENSITIES} value={s.density ?? under.density} onChange={(v) => set('density', v)} /></Choices>
+            </Field>
+            <Field label="Card" hint="Flush drops the shadow for a hairline, for a page with its own background.">
+              <Choices><SegmentedControl label="Card" items={ELEVATIONS} value={s.elevation ?? under.elevation} onChange={(v) => set('elevation', v)} /></Choices>
+            </Field>
+            <Field label="Motion" hint="Off stops the card's animations. Visitors who ask for less motion never get it either way.">
+              <Choices><SegmentedControl label="Motion" items={MOTIONS} value={s.motion ?? under.motion} onChange={(v) => set('motion', v)} /></Choices>
             </Field>
             <SelectField label="Typeface" value={(s.font ?? under.font) as FontId} options={fonts} hint="System fonts or the bundled Manrope; nothing is loaded from another site." onChange={(v) => set('font', v)} />
             {(s.font ?? under.font) === 'custom' ? (
@@ -376,17 +521,18 @@ export default function Branding() {
 
           <Group
             title="Custom CSS"
-            footnote="Sign-in pages only. url() takes uploaded files only and @import is refused. Hooks: .sf[data-layout], [data-brand-part=card], [data-brand-part=panel]."
+            footnote="Sign-in pages only. Select parts with [data-lx-part], [data-lx-state] and [data-lx-variant]. url() takes uploaded files only, @import is refused, and the security and legal parts can't be hidden."
           >
             <Field label="Stylesheet" error={problems.custom_css}>
               <Textarea
                 value={str('custom_css')}
                 spellCheck={false}
-                placeholder=".sf__card { box-shadow: none; }"
+                placeholder={'[data-lx-part="card"] { box-shadow: none; }'}
                 className="min-h-32 font-mono text-label"
                 onChange={(e) => set('custom_css', e.target.value)}
               />
             </Field>
+            <CssIssues refused={cssRefused} warnings={cssWarnings} />
           </Group>
         </div>
 

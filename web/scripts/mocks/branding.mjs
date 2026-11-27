@@ -1,7 +1,21 @@
 // Branding for the harness. The deployment's brand is chosen by MOCK_BRAND (default | acme); `/branding?client_id=`
 // answers the app's brand over it for the apps listed in APP_BRANDS. The harness also injects the brand into the page
 // the way the server does (`brandHead`), and serves the files under /branding/assets/ (`brandAsset`).
+import { readFileSync } from 'node:fs'
+
 const ok = (body) => ({ status: 200, body })
+
+// The scales the server generates for each brand colour the harness uses (`ScaleInputs::generate`, keyed
+// `primary|primary_dark`; `default` is Lullaby's own), recorded from the Rust generator so the harness shows the
+// server's colours without running it.
+const SCALES = JSON.parse(readFileSync(new URL('./scales.json', import.meta.url), 'utf8'))
+
+/** A brand as the server sends it: its scales (by its colours), and the contract's inputs at their defaults. */
+function withScales(b) {
+  const c = b.colors ?? {}
+  const scales = SCALES[`${c.primary}|${c.primary_dark}`] ?? SCALES.default
+  return { density: 'default', elevation: 'raised', motion: 'on', contract_version: 1, ...b, scales }
+}
 
 const hex = (c) => c.repeat(64)
 export const ASSETS = {
@@ -59,13 +73,13 @@ const APP_BRANDS = {
 }
 
 export function deploymentBrand() {
-  return process.env.MOCK_BRAND === 'acme' ? ACME : DEFAULT
+  return withScales(process.env.MOCK_BRAND === 'acme' ? ACME : DEFAULT)
 }
 
 export function brandFor(clientId) {
   const d = deploymentBrand()
   const app = clientId && APP_BRANDS[clientId]
-  return app ? app(d) : d
+  return app ? withScales(app(d)) : d
 }
 
 const TEXT_KEYS = [
@@ -96,6 +110,7 @@ function adminView() {
     defaults: { product_name: 'Lullaby' },
     resolved: deploymentBrand(),
     warnings: [],
+    css_warnings: [],
     text_keys: TEXT_KEYS,
     fonts: FONTS,
     updated_at: acme ? '2026-11-27T04:10:00Z' : null,
@@ -106,13 +121,35 @@ function adminView() {
 /** An organization's brand (Northwind): its colours and logo over the deployment's. */
 export function orgBrand(clientId) {
   const base = clientId ? brandFor(clientId) : deploymentBrand()
-  return {
+  return withScales({
     ...base,
     display_name: clientId ? base.display_name : 'Northwind Health',
     organization_id: 'o-1', organization_slug: 'northwind', organization_name: 'Northwind Health',
     login_message: 'Northwind staff sign-in',
     colors: { ...base.colors, primary: '#7c2d12', on_primary: '#ffffff', primary_dark: '#fb923c', on_primary_dark: '#1a1a22', background: '#fff7ed' },
-  }
+  })
+}
+
+/**
+ * `POST …/branding/preview`: the brand with the draft's settings over `base`, its scales the recorded ones for the
+ * draft's colours (Lullaby's own for a colour the harness has none for), and what saving would refuse. A page colour
+ * of #9aa0b0 shows the contrast gate; `.sf__card` in the CSS shows the contract's warning.
+ */
+function previewOf(base, settings = {}) {
+  const colors = { ...base.colors }
+  if (settings.primary_color) colors.primary = settings.primary_color
+  if (settings.primary_color_dark) colors.primary_dark = settings.primary_color_dark
+  if (settings.background_color) colors.background = settings.background_color
+  if (settings.background_color_dark) colors.background_dark = settings.background_color_dark
+  const resolved = withScales({ ...base, ...settings, colors, scales: undefined })
+  const gate = settings.background_color === '#9aa0b0'
+    ? [{ field: 'background_color', message: 'Links in this colour reach 2.9:1 against the page; they need 4.5:1', ratio: 2.9, required: 4.5, suggestion: '#e4e6ec' }]
+    : []
+  const css = settings.custom_css ?? ''
+  const css_warnings = css.includes('.sf__card')
+    ? [{ line: 1, found: '.sf__card', message: 'Class selectors are not part of the contract: select the part instead', replacement: '[data-lx-part="card"]' }]
+    : []
+  return { resolved, warnings: [], gate, css_warnings, css_refused: [] }
 }
 
 function orgView(id) {
@@ -134,6 +171,8 @@ export const brandingRoutes = [
   ['GET', /^\/admin\/branding$/, () => ok(adminView())],
   ['PUT', /^\/admin\/branding$/, () => ok(adminView())],
   ['DELETE', /^\/admin\/branding$/, () => ok(adminView())],
+  ['POST', /^\/admin\/branding\/preview$/, (_m, { body }) => ok(previewOf(deploymentBrand(), body?.settings))],
+  ['POST', /^\/admin\/clients\/([^/]+)\/branding\/preview$/, (m, { body }) => ok(previewOf(brandFor(decodeURIComponent(m[1])), body?.settings))],
   ['GET', /^\/admin\/branding\/assets$/, () => ok({ assets: [], limits: { image_bytes: 524288, font_bytes: 1048576, files: 200 } })],
   ['GET', /^\/admin\/clients\/([^/]+)\/branding$/, (m) => {
     const id = decodeURIComponent(m[1])
@@ -142,21 +181,38 @@ export const brandingRoutes = [
       client_id: id, app_name: own ? 'Acme Web' : 'Analytics',
       settings: own ? { product_name: 'Acme Field', primary_color: '#0f766e', primary_color_dark: '#2dd4bf', layout: 'full_bleed', background_image_url: `/branding/assets/${hex('e')}.svg`, corners: 'pill', button_style: 'soft', font: 'rounded', login_message: 'Field reports, from anywhere.' } : {},
       inherited: { ...deploymentBrand(), client_id: id, app_name: own ? 'Acme Web' : 'Analytics', display_name: own ? 'Acme Web' : 'Analytics' },
-      resolved: brandFor(id), warnings: [], updated_at: own ? '2026-11-27T04:20:00Z' : null,
+      resolved: brandFor(id), warnings: [], css_warnings: [], updated_at: own ? '2026-11-27T04:20:00Z' : null,
     })
   }],
 ]
 
-/** What the server writes into <head> for a page: the brand's colours on :root and the brand data. */
+/** The brand's variables on the hosted frame, as `frame_vars` in crates/api/src/brand_page.rs writes them. */
+function frameVars(b) {
+  let v = ''
+  for (const [suffix, s] of [['', b.scales.light], ['dark-', b.scales.dark]]) {
+    for (const hue of ['accent', 'gray']) {
+      s[hue].solid.forEach((hex, i) => { v += `--b-${hue}-${suffix}${i + 1}:${hex};` })
+      s[hue].alpha.forEach((hex, i) => { v += `--b-${hue}-${suffix}a${i + 1}:${hex};` })
+    }
+    v += `${suffix ? '--b-on-solid-dark' : '--b-on-solid'}:${s.on_solid};`
+  }
+  if (b.colors.background) v += `--brand-canvas:${b.colors.background};`
+  if (b.colors.background_dark) v += `--brand-canvas-dark:${b.colors.background_dark};`
+  if (b.colors.accent) v += `--brand-accent:${b.colors.accent};`
+  return `${v}--font-sans:${b.font_stack};`
+}
+
+/**
+ * What the server writes into <head> for a page: on a hosted page the brand's variables on the frame (`.sf`), and the
+ * brand data. The console and the account pages get no brand styles: they wear Lullaby's own tokens.
+ */
 export function brandHead(pathname, clientId) {
   const d = deploymentBrand()
   const hosted = !pathname.startsWith('/dashboard') && !pathname.startsWith('/account')
   const app = hosted && clientId && APP_BRANDS[clientId] ? brandFor(clientId) : null
-  const c = d.colors
-  const css = `html:root{--primary-fill:${c.primary};--on-primary:${c.on_primary};--font-sans:${d.font_stack};}`
-    + `html:root[data-theme='dark']{--primary-fill:${c.primary_dark};--on-primary:${c.on_primary_dark};}`
+  const style = hosted ? `<style id="lullaby-brand">.sf{${frameVars(app ?? d)}}</style>` : ''
   const json = JSON.stringify({ deployment: d, app }).replace(/</g, '\\u003c')
-  return `<style id="lullaby-brand">${css}</style><script type="application/json" id="lullaby-brand-data">${json}</script>`
+  return `${style}<script type="application/json" id="lullaby-brand-data">${json}</script>`
 }
 
 export function brandAsset(pathname) {

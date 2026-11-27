@@ -16,6 +16,8 @@
  * Today's names (--primary-fill, --on-primary, --soft-*, --surface-*, --text-*, --c-*) are aliases for one release.
  */
 
+@layer lullaby-tokens {
+
 :root,
 .light {
   --lx-accent-1: #f8faff; --lx-accent-2: #f1f4fe; --lx-accent-3: #e3ebfe; --lx-accent-4: #d6e2fe; --lx-accent-5: #c8d7fe; --lx-accent-6: #b6c9fe; --lx-accent-7: #9ab4ff; --lx-accent-8: #5e81fc; --lx-accent-9: #2b3fd0; --lx-accent-10: #2230b9; --lx-accent-11: #324bc2; --lx-accent-12: #182664;
@@ -366,6 +368,420 @@
 
 .light { color-scheme: light; }
 
+/*
+ * The hosted sign-in frame wears its brand: the scales the server made from the brand's colours, set as --b-* on the
+ * frame (light and dark), become the frame's accent and grey steps, and the tokens derived from them follow. The
+ * console and the account pages never see these. The forced-light block comes last so a light preview inside a dark
+ * console stays light.
+ */
+.sf[data-branded] {
+  --lx-accent-1: var(--b-accent-1, #f8faff); --lx-accent-2: var(--b-accent-2, #f1f4fe); --lx-accent-3: var(--b-accent-3, #e3ebfe); --lx-accent-4: var(--b-accent-4, #d6e2fe); --lx-accent-5: var(--b-accent-5, #c8d7fe); --lx-accent-6: var(--b-accent-6, #b6c9fe); --lx-accent-7: var(--b-accent-7, #9ab4ff); --lx-accent-8: var(--b-accent-8, #5e81fc); --lx-accent-9: var(--b-accent-9, #2b3fd0); --lx-accent-10: var(--b-accent-10, #2230b9); --lx-accent-11: var(--b-accent-11, #324bc2); --lx-accent-12: var(--b-accent-12, #182664);
+  --lx-gray-1: var(--b-gray-1, #f8f6f1); --lx-gray-2: var(--b-gray-2, #f0ede5); --lx-gray-3: var(--b-gray-3, #edeae2); --lx-gray-4: var(--b-gray-4, #e8e4da); --lx-gray-5: var(--b-gray-5, #e3dfd4); --lx-gray-6: var(--b-gray-6, #ebe7dd); --lx-gray-7: var(--b-gray-7, #dcd7cb); --lx-gray-8: var(--b-gray-8, #8f8a7e); --lx-gray-9: var(--b-gray-9, #827e72); --lx-gray-10: var(--b-gray-10, #757165); --lx-gray-11: var(--b-gray-11, #4a5075); --lx-gray-12: var(--b-gray-12, #0c1240);
+
+  --lx-on-solid: var(--b-on-solid, #ffffff);
+  --lx-bg: var(--lx-gray-1);
+  --lx-bg-subtle: var(--lx-gray-2);
+  --lx-fill: var(--lx-gray-3);
+  --lx-fill-hover: var(--lx-gray-4);
+  --lx-fill-pressed: var(--lx-gray-5);
+  --lx-fg: var(--lx-gray-12);
+  --lx-fg-muted: var(--lx-gray-11);
+  --lx-fg-subtle: var(--lx-gray-10);
+  --lx-border: var(--lx-gray-6);
+  --lx-border-interactive: var(--lx-gray-7);
+  --lx-border-strong: var(--lx-gray-8);
+  --lx-ring: var(--lx-accent-8);
+  --lx-solid: var(--lx-accent-9);
+  --lx-solid-hover: var(--lx-accent-10);
+  --lx-accent-soft: var(--lx-accent-3);
+  --lx-accent-soft-hover: var(--lx-accent-4);
+  --lx-accent-fg: var(--lx-accent-11);
+  --lx-danger-solid: var(--lx-red-9);
+  --lx-danger-soft: var(--lx-red-3);
+  --lx-danger-fg: var(--lx-red-11);
+  --lx-success-solid: var(--lx-green-9);
+  --lx-success-soft: var(--lx-green-3);
+  --lx-success-fg: var(--lx-green-11);
+  --lx-warning-solid: var(--lx-amber-9);
+  --lx-warning-soft: var(--lx-amber-3);
+  --lx-warning-fg: var(--lx-amber-11);
+  --lx-info-solid: var(--lx-blue-9);
+  --lx-info-soft: var(--lx-blue-3);
+  --lx-info-fg: var(--lx-blue-11);
+  --lx-tray: var(--lx-gray-3);
+  --lx-tray-strong: var(--lx-gray-5);
+  --lx-shadow-action: 0 6px 16px color-mix(in srgb, var(--lx-solid) 24%, transparent), 0 1px 3px color-mix(in srgb, var(--lx-solid) 20%, transparent);
+  --primary-fill: var(--lx-solid);
+  --on-primary: var(--lx-on-solid);
+  --primary-fill-pressed: var(--lx-solid-hover);
+  --primary-text: var(--lx-accent-fg);
+  --shadow-action: var(--lx-shadow-action);
+  --c-data: var(--lx-info-fg);
+  --c-data-secondary: var(--lx-blue-9);
+  --c-data-surface: var(--lx-info-soft);
+  --c-error: var(--lx-danger-fg);
+  --c-error-surface: var(--lx-danger-soft);
+  --c-positive: var(--lx-success-fg);
+  --c-positive-surface: var(--lx-success-soft);
+  --c-warning: var(--lx-warning-fg);
+  --c-warning-surface: var(--lx-warning-soft);
+  --line-subtle: var(--lx-border);
+  --line-default: var(--lx-border-interactive);
+  --line-strong: var(--lx-border-strong);
+  --surface-canvas: var(--lx-bg);
+  --surface-rail: var(--lx-bg);
+  --surface-raised: var(--lx-surface);
+  --surface-field: var(--lx-input-bg);
+  --surface-inset: var(--lx-input-bg);
+  --surface-subtle: var(--lx-fill);
+  --surface-hover: var(--lx-hover);
+  --surface-hover-strong: var(--lx-hover-strong);
+  --surface-skeleton: var(--lx-skeleton);
+  --surface-skeleton-strong: var(--lx-skeleton-strong);
+  --soft-tray: var(--lx-bg-subtle);
+  --soft-recessed: var(--lx-tray-strong);
+  --soft-tray-fill: var(--lx-tray);
+  --soft-card: var(--lx-surface);
+  --soft-ink: var(--lx-fg);
+  --soft-ink-2: var(--lx-fg-muted);
+  --soft-muted: var(--lx-fg-muted);
+  --soft-line: var(--lx-border);
+  --shadow-raised: var(--lx-shadow-raised);
+  --shadow-recessed: var(--lx-shadow-inset);
+  --text-primary: var(--lx-fg);
+  --text-secondary: var(--lx-fg-muted);
+  --text-tertiary: var(--lx-fg-muted);
+  --success: var(--lx-success-fg);
+  --warning: var(--lx-warning-fg);
+  --radius: var(--lx-radius-3);
+  --radius-element: var(--lx-radius-3);
+  --primary: var(--lx-solid);
+  --primary-foreground: var(--lx-on-solid);
+  --info: var(--lx-info-fg);
+  --destructive: var(--lx-danger-fg);
+  --radius-control: var(--lx-radius-control);
+  --control-compact: var(--lx-control-sm);
+  --control-default: var(--lx-control-md);
+  --control-large: var(--lx-control-lg);
+  --ease-out-fluid: var(--lx-ease-out);
+}
+
+:root[data-theme='dark'] .sf[data-branded],
+.dark .sf[data-branded],
+.sf[data-branded].dark {
+  --lx-accent-1: var(--b-accent-dark-1, #0d0f17); --lx-accent-2: var(--b-accent-dark-2, #131520); --lx-accent-3: var(--b-accent-dark-3, #1d223b); --lx-accent-4: var(--b-accent-dark-4, #242b4c); --lx-accent-5: var(--b-accent-dark-5, #2d355b); --lx-accent-6: var(--b-accent-dark-6, #39416d); --lx-accent-7: var(--b-accent-dark-7, #475183); --lx-accent-8: var(--b-accent-dark-8, #6775b7); --lx-accent-9: var(--b-accent-dark-9, #8fa2ff); --lx-accent-10: var(--b-accent-dark-10, #a2b3fe); --lx-accent-11: var(--b-accent-dark-11, #b6c4fd); --lx-accent-12: var(--b-accent-dark-12, #e9eefe);
+  --lx-gray-1: var(--b-gray-dark-1, #070b24); --lx-gray-2: var(--b-gray-dark-2, #0b1030); --lx-gray-3: var(--b-gray-dark-3, #171e4a); --lx-gray-4: var(--b-gray-dark-4, #1d2556); --lx-gray-5: var(--b-gray-dark-5, #222b5e); --lx-gray-6: var(--b-gray-dark-6, #1b2250); --lx-gray-7: var(--b-gray-dark-7, #283166); --lx-gray-8: var(--b-gray-dark-8, #6571b4); --lx-gray-9: var(--b-gray-dark-9, #7682c4); --lx-gray-10: var(--b-gray-dark-10, #8590cc); --lx-gray-11: var(--b-gray-dark-11, #aab0d6); --lx-gray-12: var(--b-gray-dark-12, #f4eedf);
+
+  --lx-on-solid: var(--b-on-solid-dark, #1a1a22);
+  --lx-bg: var(--lx-gray-1);
+  --lx-bg-subtle: var(--lx-gray-2);
+  --lx-fill: var(--lx-gray-3);
+  --lx-fill-hover: var(--lx-gray-4);
+  --lx-fill-pressed: var(--lx-gray-5);
+  --lx-fg: var(--lx-gray-12);
+  --lx-fg-muted: var(--lx-gray-11);
+  --lx-fg-subtle: var(--lx-gray-10);
+  --lx-border: var(--lx-gray-6);
+  --lx-border-interactive: var(--lx-gray-7);
+  --lx-border-strong: var(--lx-gray-8);
+  --lx-ring: var(--lx-accent-8);
+  --lx-solid: var(--lx-accent-9);
+  --lx-solid-hover: var(--lx-accent-10);
+  --lx-accent-soft: var(--lx-accent-3);
+  --lx-accent-soft-hover: var(--lx-accent-4);
+  --lx-accent-fg: var(--lx-accent-11);
+  --lx-danger-solid: var(--lx-red-9);
+  --lx-danger-soft: var(--lx-red-3);
+  --lx-danger-fg: var(--lx-red-11);
+  --lx-success-solid: var(--lx-green-9);
+  --lx-success-soft: var(--lx-green-3);
+  --lx-success-fg: var(--lx-green-11);
+  --lx-warning-solid: var(--lx-amber-9);
+  --lx-warning-soft: var(--lx-amber-3);
+  --lx-warning-fg: var(--lx-amber-11);
+  --lx-info-solid: var(--lx-blue-9);
+  --lx-info-soft: var(--lx-blue-3);
+  --lx-info-fg: var(--lx-blue-11);
+  --lx-input-bg: var(--lx-gray-3);
+  --lx-shadow-action: 0 6px 16px color-mix(in srgb, var(--lx-solid) 30%, transparent), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --primary-fill: var(--lx-solid);
+  --on-primary: var(--lx-on-solid);
+  --primary-fill-pressed: var(--lx-solid-hover);
+  --primary-text: var(--lx-accent-fg);
+  --shadow-action: var(--lx-shadow-action);
+  --c-data: var(--lx-info-fg);
+  --c-data-secondary: var(--lx-blue-9);
+  --c-data-surface: var(--lx-info-soft);
+  --c-error: var(--lx-danger-fg);
+  --c-error-surface: var(--lx-danger-soft);
+  --c-positive: var(--lx-success-fg);
+  --c-positive-surface: var(--lx-success-soft);
+  --c-warning: var(--lx-warning-fg);
+  --c-warning-surface: var(--lx-warning-soft);
+  --line-subtle: var(--lx-border);
+  --line-default: var(--lx-border-interactive);
+  --line-strong: var(--lx-border-strong);
+  --surface-canvas: var(--lx-bg);
+  --surface-rail: var(--lx-bg);
+  --surface-raised: var(--lx-surface);
+  --surface-field: var(--lx-input-bg);
+  --surface-inset: var(--lx-input-bg);
+  --surface-subtle: var(--lx-fill);
+  --surface-hover: var(--lx-hover);
+  --surface-hover-strong: var(--lx-hover-strong);
+  --surface-skeleton: var(--lx-skeleton);
+  --surface-skeleton-strong: var(--lx-skeleton-strong);
+  --soft-tray: var(--lx-bg-subtle);
+  --soft-recessed: var(--lx-tray-strong);
+  --soft-tray-fill: var(--lx-tray);
+  --soft-card: var(--lx-surface);
+  --soft-ink: var(--lx-fg);
+  --soft-ink-2: var(--lx-fg-muted);
+  --soft-muted: var(--lx-fg-muted);
+  --soft-line: var(--lx-border);
+  --shadow-raised: var(--lx-shadow-raised);
+  --shadow-recessed: var(--lx-shadow-inset);
+  --text-primary: var(--lx-fg);
+  --text-secondary: var(--lx-fg-muted);
+  --text-tertiary: var(--lx-fg-muted);
+  --success: var(--lx-success-fg);
+  --warning: var(--lx-warning-fg);
+  --radius: var(--lx-radius-3);
+  --radius-element: var(--lx-radius-3);
+  --primary: var(--lx-solid);
+  --primary-foreground: var(--lx-on-solid);
+  --info: var(--lx-info-fg);
+  --destructive: var(--lx-danger-fg);
+  --radius-control: var(--lx-radius-control);
+  --control-compact: var(--lx-control-sm);
+  --control-default: var(--lx-control-md);
+  --control-large: var(--lx-control-lg);
+  --ease-out-fluid: var(--lx-ease-out);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .sf[data-branded] {
+    --lx-accent-1: var(--b-accent-dark-1, #0d0f17); --lx-accent-2: var(--b-accent-dark-2, #131520); --lx-accent-3: var(--b-accent-dark-3, #1d223b); --lx-accent-4: var(--b-accent-dark-4, #242b4c); --lx-accent-5: var(--b-accent-dark-5, #2d355b); --lx-accent-6: var(--b-accent-dark-6, #39416d); --lx-accent-7: var(--b-accent-dark-7, #475183); --lx-accent-8: var(--b-accent-dark-8, #6775b7); --lx-accent-9: var(--b-accent-dark-9, #8fa2ff); --lx-accent-10: var(--b-accent-dark-10, #a2b3fe); --lx-accent-11: var(--b-accent-dark-11, #b6c4fd); --lx-accent-12: var(--b-accent-dark-12, #e9eefe);
+    --lx-gray-1: var(--b-gray-dark-1, #070b24); --lx-gray-2: var(--b-gray-dark-2, #0b1030); --lx-gray-3: var(--b-gray-dark-3, #171e4a); --lx-gray-4: var(--b-gray-dark-4, #1d2556); --lx-gray-5: var(--b-gray-dark-5, #222b5e); --lx-gray-6: var(--b-gray-dark-6, #1b2250); --lx-gray-7: var(--b-gray-dark-7, #283166); --lx-gray-8: var(--b-gray-dark-8, #6571b4); --lx-gray-9: var(--b-gray-dark-9, #7682c4); --lx-gray-10: var(--b-gray-dark-10, #8590cc); --lx-gray-11: var(--b-gray-dark-11, #aab0d6); --lx-gray-12: var(--b-gray-dark-12, #f4eedf);
+
+    --lx-on-solid: var(--b-on-solid-dark, #1a1a22);
+    --lx-bg: var(--lx-gray-1);
+    --lx-bg-subtle: var(--lx-gray-2);
+    --lx-fill: var(--lx-gray-3);
+    --lx-fill-hover: var(--lx-gray-4);
+    --lx-fill-pressed: var(--lx-gray-5);
+    --lx-fg: var(--lx-gray-12);
+    --lx-fg-muted: var(--lx-gray-11);
+    --lx-fg-subtle: var(--lx-gray-10);
+    --lx-border: var(--lx-gray-6);
+    --lx-border-interactive: var(--lx-gray-7);
+    --lx-border-strong: var(--lx-gray-8);
+    --lx-ring: var(--lx-accent-8);
+    --lx-solid: var(--lx-accent-9);
+    --lx-solid-hover: var(--lx-accent-10);
+    --lx-accent-soft: var(--lx-accent-3);
+    --lx-accent-soft-hover: var(--lx-accent-4);
+    --lx-accent-fg: var(--lx-accent-11);
+    --lx-danger-solid: var(--lx-red-9);
+    --lx-danger-soft: var(--lx-red-3);
+    --lx-danger-fg: var(--lx-red-11);
+    --lx-success-solid: var(--lx-green-9);
+    --lx-success-soft: var(--lx-green-3);
+    --lx-success-fg: var(--lx-green-11);
+    --lx-warning-solid: var(--lx-amber-9);
+    --lx-warning-soft: var(--lx-amber-3);
+    --lx-warning-fg: var(--lx-amber-11);
+    --lx-info-solid: var(--lx-blue-9);
+    --lx-info-soft: var(--lx-blue-3);
+    --lx-info-fg: var(--lx-blue-11);
+    --lx-input-bg: var(--lx-gray-3);
+    --lx-shadow-action: 0 6px 16px color-mix(in srgb, var(--lx-solid) 30%, transparent), 0 1px 3px rgba(0, 0, 0, 0.3);
+    --primary-fill: var(--lx-solid);
+    --on-primary: var(--lx-on-solid);
+    --primary-fill-pressed: var(--lx-solid-hover);
+    --primary-text: var(--lx-accent-fg);
+    --shadow-action: var(--lx-shadow-action);
+    --c-data: var(--lx-info-fg);
+    --c-data-secondary: var(--lx-blue-9);
+    --c-data-surface: var(--lx-info-soft);
+    --c-error: var(--lx-danger-fg);
+    --c-error-surface: var(--lx-danger-soft);
+    --c-positive: var(--lx-success-fg);
+    --c-positive-surface: var(--lx-success-soft);
+    --c-warning: var(--lx-warning-fg);
+    --c-warning-surface: var(--lx-warning-soft);
+    --line-subtle: var(--lx-border);
+    --line-default: var(--lx-border-interactive);
+    --line-strong: var(--lx-border-strong);
+    --surface-canvas: var(--lx-bg);
+    --surface-rail: var(--lx-bg);
+    --surface-raised: var(--lx-surface);
+    --surface-field: var(--lx-input-bg);
+    --surface-inset: var(--lx-input-bg);
+    --surface-subtle: var(--lx-fill);
+    --surface-hover: var(--lx-hover);
+    --surface-hover-strong: var(--lx-hover-strong);
+    --surface-skeleton: var(--lx-skeleton);
+    --surface-skeleton-strong: var(--lx-skeleton-strong);
+    --soft-tray: var(--lx-bg-subtle);
+    --soft-recessed: var(--lx-tray-strong);
+    --soft-tray-fill: var(--lx-tray);
+    --soft-card: var(--lx-surface);
+    --soft-ink: var(--lx-fg);
+    --soft-ink-2: var(--lx-fg-muted);
+    --soft-muted: var(--lx-fg-muted);
+    --soft-line: var(--lx-border);
+    --shadow-raised: var(--lx-shadow-raised);
+    --shadow-recessed: var(--lx-shadow-inset);
+    --text-primary: var(--lx-fg);
+    --text-secondary: var(--lx-fg-muted);
+    --text-tertiary: var(--lx-fg-muted);
+    --success: var(--lx-success-fg);
+    --warning: var(--lx-warning-fg);
+    --radius: var(--lx-radius-3);
+    --radius-element: var(--lx-radius-3);
+    --primary: var(--lx-solid);
+    --primary-foreground: var(--lx-on-solid);
+    --info: var(--lx-info-fg);
+    --destructive: var(--lx-danger-fg);
+    --radius-control: var(--lx-radius-control);
+    --control-compact: var(--lx-control-sm);
+    --control-default: var(--lx-control-md);
+    --control-large: var(--lx-control-lg);
+    --ease-out-fluid: var(--lx-ease-out);
+  }
+}
+
+/* A brand with its own greys gets a dark card made from them. */
+:root[data-theme='dark'] .sf[data-branded][data-own-greys],
+.dark .sf[data-branded][data-own-greys],
+.sf[data-branded][data-own-greys].dark {
+  --lx-surface: color-mix(in oklab, var(--lx-gray-2) 45%, var(--lx-gray-3));
+  --lx-surface-raised: var(--lx-gray-3);
+  --lx-tray: var(--lx-gray-1);
+  --lx-tray-strong: var(--lx-gray-1);
+  --surface-raised: var(--lx-surface);
+  --soft-recessed: var(--lx-tray-strong);
+  --soft-tray-fill: var(--lx-tray);
+  --soft-card: var(--lx-surface);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .sf[data-branded][data-own-greys] {
+    --lx-surface: color-mix(in oklab, var(--lx-gray-2) 45%, var(--lx-gray-3));
+    --lx-surface-raised: var(--lx-gray-3);
+    --lx-tray: var(--lx-gray-1);
+    --lx-tray-strong: var(--lx-gray-1);
+    --surface-raised: var(--lx-surface);
+    --soft-recessed: var(--lx-tray-strong);
+    --soft-tray-fill: var(--lx-tray);
+    --soft-card: var(--lx-surface);
+  }
+}
+/* …and the light card again in a preview forced to light inside a dark console. */
+:root .light .sf[data-branded][data-own-greys],
+.sf[data-branded][data-own-greys].light {
+  --lx-surface: #ffffff;
+  --lx-surface-raised: #ffffff;
+  --lx-tray: var(--lx-gray-3);
+  --lx-tray-strong: var(--lx-gray-5);
+  --surface-raised: var(--lx-surface);
+  --soft-recessed: var(--lx-tray-strong);
+  --soft-tray-fill: var(--lx-tray);
+  --soft-card: var(--lx-surface);
+}
+:root .light .sf[data-branded],
+.sf[data-branded].light {
+  --lx-accent-1: var(--b-accent-1, #f8faff); --lx-accent-2: var(--b-accent-2, #f1f4fe); --lx-accent-3: var(--b-accent-3, #e3ebfe); --lx-accent-4: var(--b-accent-4, #d6e2fe); --lx-accent-5: var(--b-accent-5, #c8d7fe); --lx-accent-6: var(--b-accent-6, #b6c9fe); --lx-accent-7: var(--b-accent-7, #9ab4ff); --lx-accent-8: var(--b-accent-8, #5e81fc); --lx-accent-9: var(--b-accent-9, #2b3fd0); --lx-accent-10: var(--b-accent-10, #2230b9); --lx-accent-11: var(--b-accent-11, #324bc2); --lx-accent-12: var(--b-accent-12, #182664);
+  --lx-gray-1: var(--b-gray-1, #f8f6f1); --lx-gray-2: var(--b-gray-2, #f0ede5); --lx-gray-3: var(--b-gray-3, #edeae2); --lx-gray-4: var(--b-gray-4, #e8e4da); --lx-gray-5: var(--b-gray-5, #e3dfd4); --lx-gray-6: var(--b-gray-6, #ebe7dd); --lx-gray-7: var(--b-gray-7, #dcd7cb); --lx-gray-8: var(--b-gray-8, #8f8a7e); --lx-gray-9: var(--b-gray-9, #827e72); --lx-gray-10: var(--b-gray-10, #757165); --lx-gray-11: var(--b-gray-11, #4a5075); --lx-gray-12: var(--b-gray-12, #0c1240);
+
+  --lx-on-solid: var(--b-on-solid, #ffffff);
+  --lx-bg: var(--lx-gray-1);
+  --lx-bg-subtle: var(--lx-gray-2);
+  --lx-fill: var(--lx-gray-3);
+  --lx-fill-hover: var(--lx-gray-4);
+  --lx-fill-pressed: var(--lx-gray-5);
+  --lx-fg: var(--lx-gray-12);
+  --lx-fg-muted: var(--lx-gray-11);
+  --lx-fg-subtle: var(--lx-gray-10);
+  --lx-border: var(--lx-gray-6);
+  --lx-border-interactive: var(--lx-gray-7);
+  --lx-border-strong: var(--lx-gray-8);
+  --lx-ring: var(--lx-accent-8);
+  --lx-solid: var(--lx-accent-9);
+  --lx-solid-hover: var(--lx-accent-10);
+  --lx-accent-soft: var(--lx-accent-3);
+  --lx-accent-soft-hover: var(--lx-accent-4);
+  --lx-accent-fg: var(--lx-accent-11);
+  --lx-danger-solid: var(--lx-red-9);
+  --lx-danger-soft: var(--lx-red-3);
+  --lx-danger-fg: var(--lx-red-11);
+  --lx-success-solid: var(--lx-green-9);
+  --lx-success-soft: var(--lx-green-3);
+  --lx-success-fg: var(--lx-green-11);
+  --lx-warning-solid: var(--lx-amber-9);
+  --lx-warning-soft: var(--lx-amber-3);
+  --lx-warning-fg: var(--lx-amber-11);
+  --lx-info-solid: var(--lx-blue-9);
+  --lx-info-soft: var(--lx-blue-3);
+  --lx-info-fg: var(--lx-blue-11);
+  --lx-tray: var(--lx-gray-3);
+  --lx-tray-strong: var(--lx-gray-5);
+  --lx-shadow-action: 0 6px 16px color-mix(in srgb, var(--lx-solid) 24%, transparent), 0 1px 3px color-mix(in srgb, var(--lx-solid) 20%, transparent);
+  --primary-fill: var(--lx-solid);
+  --on-primary: var(--lx-on-solid);
+  --primary-fill-pressed: var(--lx-solid-hover);
+  --primary-text: var(--lx-accent-fg);
+  --shadow-action: var(--lx-shadow-action);
+  --c-data: var(--lx-info-fg);
+  --c-data-secondary: var(--lx-blue-9);
+  --c-data-surface: var(--lx-info-soft);
+  --c-error: var(--lx-danger-fg);
+  --c-error-surface: var(--lx-danger-soft);
+  --c-positive: var(--lx-success-fg);
+  --c-positive-surface: var(--lx-success-soft);
+  --c-warning: var(--lx-warning-fg);
+  --c-warning-surface: var(--lx-warning-soft);
+  --line-subtle: var(--lx-border);
+  --line-default: var(--lx-border-interactive);
+  --line-strong: var(--lx-border-strong);
+  --surface-canvas: var(--lx-bg);
+  --surface-rail: var(--lx-bg);
+  --surface-raised: var(--lx-surface);
+  --surface-field: var(--lx-input-bg);
+  --surface-inset: var(--lx-input-bg);
+  --surface-subtle: var(--lx-fill);
+  --surface-hover: var(--lx-hover);
+  --surface-hover-strong: var(--lx-hover-strong);
+  --surface-skeleton: var(--lx-skeleton);
+  --surface-skeleton-strong: var(--lx-skeleton-strong);
+  --soft-tray: var(--lx-bg-subtle);
+  --soft-recessed: var(--lx-tray-strong);
+  --soft-tray-fill: var(--lx-tray);
+  --soft-card: var(--lx-surface);
+  --soft-ink: var(--lx-fg);
+  --soft-ink-2: var(--lx-fg-muted);
+  --soft-muted: var(--lx-fg-muted);
+  --soft-line: var(--lx-border);
+  --shadow-raised: var(--lx-shadow-raised);
+  --shadow-recessed: var(--lx-shadow-inset);
+  --text-primary: var(--lx-fg);
+  --text-secondary: var(--lx-fg-muted);
+  --text-tertiary: var(--lx-fg-muted);
+  --success: var(--lx-success-fg);
+  --warning: var(--lx-warning-fg);
+  --radius: var(--lx-radius-3);
+  --radius-element: var(--lx-radius-3);
+  --primary: var(--lx-solid);
+  --primary-foreground: var(--lx-on-solid);
+  --info: var(--lx-info-fg);
+  --destructive: var(--lx-danger-fg);
+  --radius-control: var(--lx-radius-control);
+  --control-compact: var(--lx-control-sm);
+  --control-default: var(--lx-control-md);
+  --control-large: var(--lx-control-lg);
+  --ease-out-fluid: var(--lx-ease-out);
+}
+
 /* Dimensions and motion. Declared again on the hosted frame (.sf), which sets its own density and radius factor. */
 :root,
 .sf {
@@ -407,6 +823,8 @@
     --lx-duration-fast: 0ms;
     --lx-duration-slow: var(--lx-duration-base);
   }
+}
+
 }
 
 /* The Tailwind theme, from the same table. */

@@ -252,7 +252,7 @@ try {
               const match = url.pathname.match(pattern)
               if (match) { res = handler(match, { token, body, search: url.search }); break }
             }
-            res ??= answer(req.method(), url.pathname, token, url.search)
+            res ??= answer(req.method(), url.pathname, token, url.search, body)
             if (!res) {
               unmocked.add(`${req.method()} ${url.pathname}`)
               return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: `not mocked: ${req.method()} ${url.pathname}` }) })

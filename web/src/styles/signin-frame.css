@@ -1,22 +1,30 @@
 /*
- * The hosted sign-in frame (components/auth/SignInFrame.tsx): one raised card on the canvas, with the brand's logo (or
- * the product mark) above it and its links below. Light and dark follow the theme. Colours are the tokens only
- * (src/styles/tokens.css); the brand (lib/branding.ts) sets its variables on the frame itself:
- *   --b-primary / --b-on-primary            the primary and its label, light theme
- *   --b-primary-dark / --b-on-primary-dark  the same, dark theme
+ * The hosted sign-in frame (components/auth/SignInFrame.tsx): one card on the canvas, with the brand's logo (or the
+ * product mark) above it and its links below. Light and dark follow the theme. Colours are the tokens only: the brand's
+ * accent and grey scales arrive as --b-* variables on the frame (the server's `frame_vars` for the first page,
+ * lib/branding.ts `frameVars` after), and src/styles/tokens.css turns them into the frame's --lx-* tokens. Besides them:
  *   --brand-canvas / --brand-canvas-dark    the page behind the card
  *   --brand-accent                          the glow behind the card, light theme
  *   --b-image                               the split panel's or the full page's image
  *   --font-sans                             the brand's typeface
- * and `data-layout` (centered | split | full_bleed), `data-corners` (square | subtle | rounded | pill) and
- * `data-buttons` (solid | soft | outline). The derived tokens are declared again here so they follow the frame's
- * primary, not the page's.
+ * and `data-layout` (centered | split | full_bleed), `data-corners` (square | subtle | rounded | pill), `data-buttons`
+ * (solid | soft | outline), `data-density` (compact | default | comfortable), `data-elevation` (raised | flush) and
+ * `data-motion` (on | off).
+ *
+ * The public part API (`data-lx-part`, `data-lx-state`, `data-lx-variant`) is what an operator's custom CSS selects;
+ * the `.sf__*` classes are Lullaby's own and may change.
  *
  * The frame is a size container: the split layout and the phone spacing follow the frame's own width, so the console's
  * preview at 390 or 1280 pixels is what a visitor sees.
  *
  * The form parts inside the card are a little larger than the console's: a 52px field, pill buttons, soft tiles.
  */
+
+/* In the `lullaby` layer, so an operator's custom CSS can override it. The order is declared again here because this
+   sheet can load before src/index.css, and the first declaration fixes the order (src/index.css has the same line). */
+@layer properties, lullaby-tokens, theme, base, components, utilities, lullaby, lullaby-tenant;
+@layer lullaby {
+
 
 .sf {
   --sf-ink: var(--lx-fg);
@@ -42,33 +50,11 @@
   font-family: var(--font-sans);
 }
 
-/*
- * The brand's accent on the frame, light and dark, with Lullaby's own as the fallback, and the tokens derived from
- * it. Today's names are declared again here so an operator's custom CSS that reads them sees the frame's brand.
- */
-.sf[data-branded] {
-  --lx-solid: var(--b-primary, var(--lx-accent-9));
-  --lx-on-solid: var(--b-on-primary, var(--lx-on-solid));
-  --lx-solid-hover: color-mix(in oklab, var(--lx-solid) 86%, black);
-  --lx-accent-fg: color-mix(in oklab, var(--lx-solid) 82%, black);
-  --lx-accent-soft: color-mix(in srgb, var(--lx-solid) 14%, var(--lx-surface));
-  --lx-accent-soft-hover: color-mix(in srgb, var(--lx-solid) 22%, var(--lx-surface));
-  --lx-ring: var(--lx-solid);
-  --lx-shadow-action: 0 6px 16px color-mix(in srgb, var(--lx-solid) 24%, transparent), 0 1px 3px color-mix(in srgb, var(--lx-solid) 20%, transparent);
-  --primary-fill: var(--lx-solid);
-  --on-primary: var(--lx-on-solid);
-  --primary-fill-pressed: var(--lx-solid-hover);
-  --primary-text: var(--lx-accent-fg);
-  --shadow-action: var(--lx-shadow-action);
-  background-color: var(--brand-canvas, var(--lx-bg));
-}
+/* The page behind the card: the brand's own colour, else its grey step 1 (tokens.css). */
+.sf[data-branded] { background-color: var(--brand-canvas, var(--lx-bg)); }
 :root[data-theme='dark'] .sf[data-branded],
 .dark .sf[data-branded],
 .sf[data-branded].dark {
-  --lx-solid: var(--b-primary-dark, var(--lx-accent-9));
-  --lx-on-solid: var(--b-on-primary-dark, var(--lx-on-solid));
-  --lx-accent-fg: color-mix(in oklab, var(--lx-solid) 58%, white);
-  --lx-shadow-action: 0 6px 16px color-mix(in srgb, var(--lx-solid) 30%, transparent), 0 1px 3px rgba(0, 0, 0, 0.3);
   --sf-shade: black;
   --sf-tint: var(--lx-solid);
   background-color: var(--brand-canvas-dark, var(--lx-bg));
@@ -80,20 +66,15 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) .sf[data-branded] {
-    --lx-solid: var(--b-primary-dark, var(--lx-accent-9));
-    --lx-on-solid: var(--b-on-primary-dark, var(--lx-on-solid));
-    --lx-accent-fg: color-mix(in oklab, var(--lx-solid) 58%, white);
     --sf-shade: black;
+    --sf-tint: var(--lx-solid);
     background-color: var(--brand-canvas-dark, var(--lx-bg));
   }
 }
 
 /* A preview forced to light inside a dark console. */
-:root .light .sf[data-branded] {
-  --lx-solid: var(--b-primary, var(--lx-accent-9));
-  --lx-on-solid: var(--b-on-primary, var(--lx-on-solid));
-  --lx-accent-fg: color-mix(in oklab, var(--lx-solid) 82%, black);
-  --lx-shadow-action: 0 6px 16px color-mix(in srgb, var(--lx-solid) 24%, transparent), 0 1px 3px color-mix(in srgb, var(--lx-solid) 20%, transparent);
+:root .light .sf[data-branded],
+.sf[data-branded].light {
   --sf-shade: var(--lx-gray-12);
   --sf-tint: var(--brand-accent, var(--lx-solid));
   background-color: var(--brand-canvas, var(--lx-bg));
@@ -103,6 +84,21 @@
     transparent 70%
   );
 }
+
+/* ── Density, elevation and motion (operator inputs, hosted pages only) ───────────────
+   Density multiplies the space tokens and control heights (tokens.css declares them again on .sf). Flush drops the
+   card's shadow for a hairline, for a card embedded on the operator's own background. Motion off stops the frame's
+   own animations; it can never speed them up, and reduced motion in the visitor's settings wins either way. */
+.sf[data-density='compact'] { --lx-density: 0.9; }
+.sf[data-density='comfortable'] { --lx-density: 1.1; }
+.sf[data-motion='off'] {
+  --lx-duration-fast: 0ms;
+  --lx-duration-base: 0ms;
+  --lx-duration-slow: 0ms;
+}
+.sf[data-motion='off'] .sf__wrap,
+.sf[data-motion='off'] [class*='animate-slide'] { animation: none; }
+.sf[data-motion='off'] .sf__card * { transition-duration: 0ms; }
 
 /* The column that holds the card and the footer (the whole page unless the layout is split). */
 .sf__side {
@@ -119,14 +115,14 @@
   min-width: 0;
   align-items: center;
   justify-content: center;
-  padding: 3rem 1rem 2rem;
+  padding: calc(3rem * var(--lx-density)) 1rem calc(2rem * var(--lx-density));
 }
 .sf__wrap {
   display: flex;
   width: min(100%, 26.5rem);
   flex-direction: column;
   align-items: stretch;
-  gap: 1.5rem;
+  gap: var(--lx-space-5);
   animation: sf-rise 360ms var(--sf-ease) both;
 }
 .sf__wrap--wide { width: min(100%, 30rem); }
@@ -175,7 +171,7 @@
 /* The card. */
 .sf__card {
   position: relative;
-  padding: 2.25rem 2rem 2rem;
+  padding: calc(2.25rem * var(--lx-density)) var(--lx-space-6) var(--lx-space-6);
   border-radius: var(--sf-card-radius);
   corner-shape: squircle;
   background: var(--lx-surface);
@@ -185,9 +181,10 @@
     0 24px 48px -28px color-mix(in srgb, var(--sf-shade) 30%, transparent),
     inset 0 0 0 1px var(--sf-line);
 }
+.sf[data-elevation='flush'] .sf__card { box-shadow: inset 0 0 0 1px var(--lx-border-interactive); }
 @container sf (max-width: 640px) {
-  .sf__main { align-items: flex-start; padding: 2rem 1rem 1.5rem; }
-  .sf__card { padding: 1.75rem 1.25rem 1.5rem; }
+  .sf__main { align-items: flex-start; padding: calc(2rem * var(--lx-density)) 1rem calc(1.5rem * var(--lx-density)); }
+  .sf__card { padding: calc(1.75rem * var(--lx-density)) 1.25rem calc(1.5rem * var(--lx-density)); }
 }
 
 /* ── Foot ────────────────────────────────────────────────────────── */
@@ -290,12 +287,12 @@
    parts inside this card only, so the console's controls keep their own size. */
 .sf__card [data-slot='input'],
 .sf__card [data-slot='input-group'] {
-  height: 3.25rem;
+  height: calc(3.25rem * var(--lx-density));
   border: 1px solid var(--lx-border-interactive);
   border-radius: var(--lx-radius-control);
   background: var(--lx-input-bg);
   padding-inline: 1rem;
-  transition: border-color 150ms var(--sf-ease), box-shadow 150ms var(--sf-ease);
+  transition: border-color var(--lx-duration-fast) var(--sf-ease), box-shadow var(--lx-duration-fast) var(--sf-ease);
 }
 .sf__card [data-slot='input-group'] { padding-inline: 1rem 0; }
 .sf__card [data-slot='input-group-control'] { padding-inline: 0.25rem 1rem; font-size: 1rem; font-weight: 500; }
@@ -317,3 +314,5 @@
 .sf__card [data-slot='button'][data-variant='outline']:hover { background: var(--lx-tray-strong); }
 .sf__card [data-slot='button'][data-variant='outline'] svg { color: var(--sf-ink-2); }
 .sf__card ::placeholder { color: var(--sf-muted); font-weight: 400; opacity: 1; }
+
+}

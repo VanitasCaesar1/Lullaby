@@ -38,9 +38,22 @@ const buttonVariants = cva(
   }
 )
 
+/** The part API's name for each variant (`data-lx-variant`, docs/designs/design-system.md section 6). */
+const LX_VARIANT = {
+  default: "primary",
+  outline: "secondary",
+  secondary: "secondary",
+  destructive: "secondary",
+  ghost: "ghost",
+  link: "link",
+} as const
+
 /**
  * `loading`: the request this button started is running. The button is disabled and busy, a spinner takes the place
  * of its icon, and the label stays the same (so the button keeps its width).
+ *
+ * Every button carries the hosted card's part API: `data-lx-part="button"`, `data-lx-variant` (primary, secondary,
+ * ghost or link) and `data-lx-state` (loading or disabled). Only the hosted pages load an operator's CSS.
  */
 function Button({
   className,
@@ -56,7 +69,9 @@ function Button({
       data-slot="button"
       data-variant={variant}
       data-size={size}
-      data-lx-state={loading ? "loading" : undefined}
+      data-lx-part="button"
+      data-lx-variant={LX_VARIANT[variant ?? "default"]}
+      data-lx-state={loading ? "loading" : disabled ? "disabled" : undefined}
       aria-busy={loading || undefined}
       disabled={disabled || loading}
       className={cn(buttonVariants({ variant, size, className }), loading && "[&>svg:not([data-slot=spinner])]:hidden")}

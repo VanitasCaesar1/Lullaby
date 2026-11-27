@@ -48,6 +48,8 @@ const RULES: &[(&str, &str, Rule)] = &[
     ("PUT", "/admin/users/:id/role", Always(ConsolePurpose::RoleChange)),
     ("POST", "/admin/users/:id/unlock", Exempt(SUPPORT_REPAIR)),
     ("POST", "/admin/users", Exempt("Creates a new account with the role user; no existing account or access is changed")),
+    ("POST", "/admin/branding/preview", Exempt("Resolves a brand to show it; saves nothing")),
+    ("POST", "/admin/clients/:client_id/branding/preview", Exempt("Resolves an app's brand to show it; saves nothing")),
     ("GET", "/admin/users/export", Always(ConsolePurpose::UsersExport)),
     ("PATCH", "/admin/users/:id", When(ConsolePurpose::UserContactChange, "the body changes email or phone")),
     ("POST", "/admin/users/:id/invite", Exempt(SUPPORT_REPAIR)),

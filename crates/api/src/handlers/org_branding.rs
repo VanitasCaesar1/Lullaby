@@ -112,6 +112,7 @@ async fn checked_settings(
     Ok(BrandSettings {
         product_name: settings.product_name.filter(|n| !n.is_empty()),
         look: settings.look.organization_part(),
+        ..Default::default()
     })
 }
 
@@ -130,10 +131,29 @@ async fn save(
         .filter(|o| o.status != OrganizationStatus::Archived)
         .ok_or_else(not_found)?;
     let before = branding_runtime::org_settings(&org.branding);
+    let layer = OrgLayer {
+        organization_id: org.id.to_string(),
+        slug: org.slug.clone(),
+        name: org.name.clone(),
+        settings: settings.clone(),
+    };
+    let resolved = branding_runtime::resolve_layers_with(
+        state,
+        &state.brand.deployment(),
+        None,
+        Some(&layer),
+        &[],
+    );
+    let mut settings = settings;
+    super::branding_admin::prepare_layer(&mut settings, &resolved, None)?;
     let value = serde_json::to_value(&settings).map_err(ApiError::internal_from)?;
     if !store.set_branding(org_id, &value).await? {
         return Err(not_found());
     }
+    let scales = serde_json::to_value(&settings.scales).map_err(ApiError::internal_from)?;
+    store
+        .set_branding_scales(org_id, Some(&scales).filter(|v| !v.is_null()))
+        .await?;
     let mut changed: Vec<&str> = settings.look.changed_fields(&before.look);
     if settings.product_name != before.product_name {
         changed.insert(0, "product_name");
@@ -164,6 +184,7 @@ async fn reset(
     if !store.set_branding(org_id, &json!({})).await? {
         return Err(not_found());
     }
+    store.set_branding_scales(org_id, None).await?;
     record(
         state,
         headers,

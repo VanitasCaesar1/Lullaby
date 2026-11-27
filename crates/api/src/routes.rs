@@ -1129,6 +1129,16 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             handlers::branding_admin::reset_branding,
             step_up(&state, ConsolePurpose::BrandingChange),
         )
+        // What a brand would look like, before it is saved: resolved by the server (the console's preview never
+        // computes colours itself), with the contrast gate's and the CSS contract's findings.
+        .post(
+            "/admin/branding/preview",
+            handlers::branding_admin::preview_branding,
+        )
+        .post(
+            "/admin/clients/:client_id/branding/preview",
+            handlers::branding_admin::preview_app_branding,
+        )
         .get(
             "/admin/branding/assets",
             handlers::branding_admin::list_assets,

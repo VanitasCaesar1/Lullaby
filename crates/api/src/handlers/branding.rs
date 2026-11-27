@@ -155,7 +155,10 @@ fn stylesheet(css: Option<String>, uri: &Uri) -> Response {
     } else {
         "public, max-age=60"
     };
-    let mut resp = Response::new(Body::from(css));
+    // The operator's sheet sits in its own cascade layer, after Lullaby's (web/src/index.css declares the order), so
+    // it wins where it means to and the page's own rules hold everywhere else. @font-face and @keyframes work inside
+    // a layer; the sheet's own @layer blocks nest under it.
+    let mut resp = Response::new(Body::from(format!("@layer lullaby-tenant {{\n{css}\n}}\n")));
     let h = resp.headers_mut();
     h.insert(
         header::CONTENT_TYPE,

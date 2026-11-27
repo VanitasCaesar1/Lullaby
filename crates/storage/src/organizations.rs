@@ -2402,6 +2402,42 @@ impl OrganizationStore {
         Ok(row.map(|r| r.0))
     }
 
+    /// The colour scales generated from an organization's branding when it was saved.
+    pub async fn branding_scales(&self, org_id: Uuid) -> Result<Option<serde_json::Value>> {
+        let v: Option<Option<serde_json::Value>> =
+            sqlx::query_scalar("SELECT branding_scales FROM organizations WHERE id = $1")
+                .bind(org_id)
+                .fetch_optional(&self.pool)
+                .await
+                .map_err(|e| {
+                    Error::Storage(format!(
+                        "Failed to read an organization's brand scales: {}",
+                        e
+                    ))
+                })?;
+        Ok(v.flatten())
+    }
+
+    /// Keep the scales generated from an organization's branding (`NULL` clears them).
+    pub async fn set_branding_scales(
+        &self,
+        org_id: Uuid,
+        scales: Option<&serde_json::Value>,
+    ) -> Result<()> {
+        sqlx::query("UPDATE organizations SET branding_scales = $2 WHERE id = $1")
+            .bind(org_id)
+            .bind(scales)
+            .execute(&self.pool)
+            .await
+            .map_err(|e| {
+                Error::Storage(format!(
+                    "Failed to save an organization's brand scales: {}",
+                    e
+                ))
+            })?;
+        Ok(())
+    }
+
     /// Replace an organization's branding (`organizations.branding`, a JSON object the caller has
     /// checked). False when there is no such organization.
     pub async fn set_branding(&self, org_id: Uuid, branding: &serde_json::Value) -> Result<bool> {

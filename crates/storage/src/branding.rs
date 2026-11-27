@@ -82,13 +82,39 @@ struct DeploymentRow {
     version: i64,
     updated_by: Option<Uuid>,
     updated_at: DateTime<Utc>,
+    scales: Option<serde_json::Value>,
+    contract_version: i32,
+}
+
+/// The layer's settings with the scales and the CSS contract kept beside them (their own columns).
+fn with_layer_columns(
+    mut settings: BrandSettings,
+    scales: Option<serde_json::Value>,
+    contract_version: i32,
+) -> BrandSettings {
+    // Scales that no longer parse (an older shape) are regenerated on the next save; until then the
+    // brand is resolved without them.
+    settings.scales = scales.and_then(|v| serde_json::from_value(v).ok());
+    settings.contract_version = u32::try_from(contract_version).ok();
+    settings
+}
+
+/// The scales and contract version a save writes (`NULL` scales when the layer has none; contract 1 by default).
+fn layer_columns(settings: &BrandSettings) -> Result<(Option<serde_json::Value>, i32)> {
+    let scales = settings.scales.as_ref().map(encode).transpose()?;
+    let version = i32::try_from(settings.contract_version.unwrap_or(1)).unwrap_or(1);
+    Ok((scales, version))
 }
 
 impl TryFrom<DeploymentRow> for StoredBrand {
     type Error = Error;
     fn try_from(r: DeploymentRow) -> Result<Self> {
         Ok(StoredBrand {
-            settings: decode(r.settings, "branding_settings.settings")?,
+            settings: with_layer_columns(
+                decode(r.settings, "branding_settings.settings")?,
+                r.scales,
+                r.contract_version,
+            ),
             texts: decode(r.texts, "branding_settings.texts")?,
             version: r.version,
             updated_by: r.updated_by,
@@ -104,6 +130,8 @@ struct ClientRow {
     version: i64,
     updated_by: Option<Uuid>,
     updated_at: DateTime<Utc>,
+    scales: Option<serde_json::Value>,
+    contract_version: i32,
 }
 
 impl TryFrom<ClientRow> for StoredClientBrand {
@@ -111,7 +139,11 @@ impl TryFrom<ClientRow> for StoredClientBrand {
     fn try_from(r: ClientRow) -> Result<Self> {
         Ok(StoredClientBrand {
             client_id: r.client_id,
-            settings: decode(r.settings, "client_branding.settings")?,
+            settings: with_layer_columns(
+                decode(r.settings, "client_branding.settings")?,
+                r.scales,
+                r.contract_version,
+            ),
             version: r.version,
             updated_by: r.updated_by,
             updated_at: r.updated_at,
@@ -144,7 +176,7 @@ impl BrandingStore {
     /// The deployment's layer; the empty layer (version 0) when the row is absent.
     pub async fn deployment(&self) -> Result<StoredBrand> {
         let row: Option<DeploymentRow> = sqlx::query_as(
-            "SELECT settings, texts, version, updated_by, updated_at \
+            "SELECT settings, texts, version, updated_by, updated_at, scales, contract_version \
              FROM branding_settings WHERE id = $1",
         )
         .bind(DEPLOYMENT)
@@ -163,18 +195,22 @@ impl BrandingStore {
         texts: &Texts,
         updated_by: Uuid,
     ) -> Result<StoredBrand> {
+        let (scales, contract_version) = layer_columns(settings)?;
         let row: DeploymentRow = sqlx::query_as(
-            "INSERT INTO branding_settings (id, settings, texts, updated_by) \
-             VALUES ($1, $2, $3, $4) \
+            "INSERT INTO branding_settings (id, settings, texts, updated_by, scales, contract_version) \
+             VALUES ($1, $2, $3, $4, $5, $6) \
              ON CONFLICT (id) DO UPDATE SET settings = EXCLUDED.settings, \
                  texts = EXCLUDED.texts, updated_by = EXCLUDED.updated_by, updated_at = now(), \
+                 scales = EXCLUDED.scales, contract_version = EXCLUDED.contract_version, \
                  version = nextval('branding_version_seq') \
-             RETURNING settings, texts, version, updated_by, updated_at",
+             RETURNING settings, texts, version, updated_by, updated_at, scales, contract_version",
         )
         .bind(DEPLOYMENT)
         .bind(encode(settings)?)
         .bind(encode(texts)?)
         .bind(updated_by)
+        .bind(scales)
+        .bind(contract_version)
         .fetch_one(&self.pool)
         .await
         .map_err(db("save branding"))?;
@@ -195,7 +231,7 @@ impl BrandingStore {
     /// An app's own layer, if it has one.
     pub async fn client(&self, client_id: &str) -> Result<Option<StoredClientBrand>> {
         let row: Option<ClientRow> = sqlx::query_as(
-            "SELECT client_id, settings, version, updated_by, updated_at \
+            "SELECT client_id, settings, version, updated_by, updated_at, scales, contract_version \
              FROM client_branding WHERE client_id = $1",
         )
         .bind(client_id)
@@ -212,17 +248,21 @@ impl BrandingStore {
         settings: &BrandSettings,
         updated_by: Uuid,
     ) -> Result<Option<StoredClientBrand>> {
+        let (scales, contract_version) = layer_columns(settings)?;
         let row: Option<ClientRow> = sqlx::query_as(
-            "INSERT INTO client_branding (client_id, settings, updated_by) \
-             SELECT id, $2, $3 FROM oauth_clients WHERE id = $1 \
+            "INSERT INTO client_branding (client_id, settings, updated_by, scales, contract_version) \
+             SELECT id, $2, $3, $4, $5 FROM oauth_clients WHERE id = $1 \
              ON CONFLICT (client_id) DO UPDATE SET settings = EXCLUDED.settings, \
                  updated_by = EXCLUDED.updated_by, updated_at = now(), \
+                 scales = EXCLUDED.scales, contract_version = EXCLUDED.contract_version, \
                  version = nextval('branding_version_seq') \
-             RETURNING client_id, settings, version, updated_by, updated_at",
+             RETURNING client_id, settings, version, updated_by, updated_at, scales, contract_version",
         )
         .bind(client_id)
         .bind(encode(settings)?)
         .bind(updated_by)
+        .bind(scales)
+        .bind(contract_version)
         .fetch_optional(&self.pool)
         .await
         .map_err(db("save app branding"))?;

@@ -203,14 +203,20 @@ pub async fn org_layer(state: &AppState, key: &str) -> lullaby_common::Result<Op
         }
         Err(_) => None,
     };
-    Ok(org
-        .filter(|o| o.status == lullaby_common::OrganizationStatus::Active)
-        .map(|o| OrgLayer {
-            organization_id: o.id.to_string(),
-            slug: o.slug.clone(),
-            settings: org_settings(&o.branding),
-            name: o.name,
-        }))
+    let Some(o) = org.filter(|o| o.status == lullaby_common::OrganizationStatus::Active) else {
+        return Ok(None);
+    };
+    let mut settings = org_settings(&o.branding);
+    settings.scales = store
+        .branding_scales(o.id)
+        .await?
+        .and_then(|v| serde_json::from_value(v).ok());
+    Ok(Some(OrgLayer {
+        organization_id: o.id.to_string(),
+        slug: o.slug.clone(),
+        settings,
+        name: o.name,
+    }))
 }
 
 /// The organization's stored branding (`organizations.branding`) as settings: only the
@@ -220,6 +226,7 @@ pub fn org_settings(raw: &serde_json::Value) -> BrandSettings {
     BrandSettings {
         product_name: parsed.product_name,
         look: parsed.look.organization_part(),
+        ..BrandSettings::default()
     }
 }
 
