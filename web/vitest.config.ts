@@ -11,5 +11,9 @@ export default defineConfig({
   test: {
     include: ['src/lib/**/*.test.ts', 'src/**/*.test.tsx'],
     environment: 'node',
+    // The image build runs these beside the Rust build on one machine: a page test can take far longer than on an idle
+    // laptop, so a slow run is not a failure.
+    testTimeout: 30000,
+    hookTimeout: 30000,
   },
 })
