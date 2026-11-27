@@ -5,6 +5,7 @@ import { getEnvironment } from '@/lib/api-helpers'
 import { setTitlePrefix } from '@/lib/document-title'
 import { environmentBadge, peerConsoleHref, peerLabel, type EnvironmentInfo } from '@/lib/environment'
 import { TintTag } from '@/components/soft/soft-kit'
+import { safeUrl } from '@/lib/safeUrl'
 
 /** One fetch per page load; the answer cannot change while the process runs. */
 let cached: Promise<EnvironmentInfo | null> | null = null
@@ -41,7 +42,7 @@ export function EnvironmentBadge() {
 
   if (!env) return null
   const badge = environmentBadge(env)
-  const href = peerConsoleHref(env.peer)
+  const href = safeUrl(peerConsoleHref(env.peer))
   return (
     <div className="flex items-center gap-2">
       <TintTag tone={badge.tone} title={badge.description} aria-label={badge.description} className="h-7 text-[13px]">

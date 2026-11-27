@@ -400,7 +400,7 @@ async fn app_view(state: &AppState, client_id: &str) -> Result<AppBrandingView, 
         .ok_or_else(|| ApiError::not_found("client_not_found", "No such app").into_coded())?;
     let row = state.storage.branding().client(client_id).await?;
     let deployment = state.brand.deployment();
-    let metadata = branding_runtime::metadata_of(&client);
+    let metadata = branding_runtime::metadata_of(state, &client);
     let inherited = branding_runtime::resolve_with(
         state,
         &deployment,

@@ -102,7 +102,14 @@ pub struct ClientInfo {
 }
 
 impl ClientInfo {
-    fn of(client: OAuthClient) -> Self {
+    /// The client as the console sees it. A stored logo, privacy or terms address the display
+    /// rule refuses (saved before the check) is left out, as on every other page.
+    fn of(state: &AppState, client: OAuthClient) -> Self {
+        let served =
+            |field, value| crate::branding_runtime::served_url(state, &client.id, field, value);
+        let logo_url = served("logo_url", client.logo_url.clone());
+        let privacy_policy_url = served("privacy_policy_url", client.privacy_policy_url.clone());
+        let terms_url = served("terms_url", client.terms_url.clone());
         Self {
             client_type: match client.client_type {
                 ClientType::Public => "public".to_string(),
@@ -113,10 +120,10 @@ impl ClientInfo {
             redirect_uris: client.redirect_uris,
             scopes: client.scopes,
             created_at: client.created_at.to_rfc3339(),
-            logo_url: client.logo_url,
+            logo_url,
             description: client.description,
-            privacy_policy_url: client.privacy_policy_url,
-            terms_url: client.terms_url,
+            privacy_policy_url,
+            terms_url,
             first_party: client.first_party,
             native: client.native,
             rotate_refresh_tokens: client.rotate_refresh_tokens,
@@ -168,6 +175,10 @@ pub async fn create_client(
         ));
     }
 
+    let logo_url = optional_url(&state, &req.logo_url, "logo_url")?;
+    let privacy_policy_url = optional_url(&state, &req.privacy_policy_url, "privacy_policy_url")?;
+    let terms_url = optional_url(&state, &req.terms_url, "terms_url")?;
+
     let client_type = match req.client_type.as_deref() {
         Some("confidential") => ClientType::Confidential,
         _ => ClientType::Public,
@@ -179,10 +190,10 @@ pub async fn create_client(
         req.redirect_uris.clone(),
         req.scopes.clone(),
     );
-    client.logo_url = req.logo_url.clone();
+    client.logo_url = logo_url;
     client.description = req.description.clone();
-    client.privacy_policy_url = req.privacy_policy_url.clone();
-    client.terms_url = req.terms_url.clone();
+    client.privacy_policy_url = privacy_policy_url;
+    client.terms_url = terms_url;
     client.first_party = req.first_party.unwrap_or(false);
     req.sessions.apply(&mut client)?;
 
@@ -257,7 +268,10 @@ pub async fn list_clients(
         )
     })?;
 
-    let client_infos: Vec<ClientInfo> = clients.into_iter().map(ClientInfo::of).collect();
+    let client_infos: Vec<ClientInfo> = clients
+        .into_iter()
+        .map(|c| ClientInfo::of(&state, c))
+        .collect();
 
     Ok(Json(client_infos))
 }
@@ -290,7 +304,7 @@ pub async fn get_client(
             )
         })?;
 
-    Ok(Json(ClientInfo::of(client)))
+    Ok(Json(ClientInfo::of(&state, client)))
 }
 
 /// Body of `PUT /clients/:client_id`: the editable fields of `POST /clients`, without the id.
@@ -330,19 +344,23 @@ fn valid_redirect_uri(uri: &str) -> bool {
         && uri.contains(':')
 }
 
-/// An optional link field: absent or empty clears it; otherwise it must be an http(s) URL.
+/// An optional link or image field (`logo_url`, `privacy_policy_url`, `terms_url`): absent or
+/// empty clears it; otherwise it must be an address a page may show
+/// ([`crate::branding_runtime::display_url_ok`]: https, this deployment's own origin, an uploaded
+/// brand asset, or http on loopback on a development deployment).
 fn optional_url(
+    state: &AppState,
     v: &Option<String>,
     what: &str,
 ) -> Result<Option<String>, (StatusCode, Json<ErrorResponse>)> {
     match v.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
         None => Ok(None),
-        Some(u) if u.len() <= 2048 && (u.starts_with("https://") || u.starts_with("http://")) => {
-            Ok(Some(u.to_string()))
-        }
+        Some(u) if crate::branding_runtime::display_url_ok(state, u) => Ok(Some(u.to_string())),
         Some(_) => Err(client_error(
             StatusCode::BAD_REQUEST,
-            &format!("{what} must be an http(s) URL"),
+            &format!(
+                "{what} must be an https URL (or an uploaded asset) without credentials, spaces or control characters"
+            ),
         )),
     }
 }
@@ -403,9 +421,9 @@ pub async fn update_client(
             "client_type cannot be changed; create a new client instead",
         ));
     }
-    let logo_url = optional_url(&req.logo_url, "logo_url")?;
-    let privacy_policy_url = optional_url(&req.privacy_policy_url, "privacy_policy_url")?;
-    let terms_url = optional_url(&req.terms_url, "terms_url")?;
+    let logo_url = optional_url(&state, &req.logo_url, "logo_url")?;
+    let privacy_policy_url = optional_url(&state, &req.privacy_policy_url, "privacy_policy_url")?;
+    let terms_url = optional_url(&state, &req.terms_url, "terms_url")?;
 
     client.name = name.to_string();
     client.redirect_uris = req.redirect_uris;
@@ -434,7 +452,7 @@ pub async fn update_client(
         .metadata(serde_json::json!({ "client_id": client_id }));
     super::console_audit::record(&state, super::console_audit::with_request(event, &headers)).await;
 
-    Ok(Json(ClientInfo::of(client)))
+    Ok(Json(ClientInfo::of(&state, client)))
 }
 
 /// DELETE /clients/:client_id - Delete an OAuth client

@@ -3,6 +3,7 @@ import { appsApi, type ConnectedApp } from '@/lib/api'
 import { Button } from '@/components/shadcn/button'
 import { AppWindow, Trash2 } from 'lucide-react'
 import { fmt } from '@/lib/utils'
+import { safeUrl } from '@/lib/safeUrl'
 import { SoftEmpty, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, Tray } from '@/components/soft/soft-kit'
 import { Feedback, ListLoading } from './_parts/Feedback'
 import { useConfirm } from './_parts/ConfirmDialog'
@@ -43,7 +44,7 @@ export function ConnectedApps() {
               {apps.map((app) => (
                 <SoftListRow
                   key={app.client_id}
-                  leading={app.logo_uri ? <img src={app.logo_uri} alt="" className="size-6 rounded" /> : <AppWindow />}
+                  leading={<AppLogo src={app.logo_uri} />}
                   title={app.client_name}
                   subtitle={`Authorized ${fmt.date(app.authorized_at)} · ${app.scopes.join(', ')}`}
                   trailing={
@@ -62,4 +63,10 @@ export function ConnectedApps() {
       {dialog}
     </SoftPage>
   )
+}
+
+/** The app's logo when its address passes `safeUrl`, else the app mark. */
+function AppLogo({ src }: { src: string | undefined }) {
+  const logo = safeUrl(src)
+  return logo ? <img src={logo} alt="" className="size-6 rounded" /> : <AppWindow />
 }

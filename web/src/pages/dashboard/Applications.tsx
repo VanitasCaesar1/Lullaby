@@ -8,6 +8,7 @@ import { Textarea } from '@/components/shadcn/textarea'
 import { Notice, SoftEmpty, SoftPage, SoftPageHeader, TintTag } from '@/components/soft/soft-kit'
 import { ConfirmDialog, CopyButton, CopyValue, ErrorNote, Field, FormDialog, ListSkeleton, SelectField, ToggleRow, splitList, type MintProof } from '@/components/dashboard/shared'
 import { fmt } from '@/lib/utils'
+import { safeUrl } from '@/lib/safeUrl'
 import { describeError } from '@/lib/errors'
 import { JwtTemplateDialog } from '@/components/dashboard/JwtTemplateDialog'
 import { Plus, Key, Trash2, RefreshCw, Pencil, Braces, Palette } from 'lucide-react'
@@ -187,7 +188,7 @@ export default function Applications() {
                   <TableCell className="max-w-[18rem] py-3 align-top">
                     <div className="flex items-start gap-3">
                       <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--c-data-surface)] text-[var(--primary-text)] [&_svg]:size-[18px]">
-                        {client.logo_uri ? <img src={client.logo_uri} className="size-5 rounded" alt="" /> : <Key />}
+                        <AppLogo src={client.logo_uri} />
                       </span>
                       <div className="min-w-0">
                         <p className="m-0 truncate text-[15px] font-medium leading-5">{client.client_name}</p>
@@ -334,4 +335,10 @@ export default function Applications() {
       </ConfirmDialog>
     </SoftPage>
   )
+}
+
+/** The app's logo when its address passes `safeUrl`, else the key mark. */
+function AppLogo({ src }: { src: string | undefined }) {
+  const logo = safeUrl(src)
+  return logo ? <img src={logo} className="size-5 rounded" alt="" /> : <Key />
 }

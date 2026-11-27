@@ -191,6 +191,8 @@ mod audit_context_tests;
 #[cfg(test)]
 mod authz_reconcile_tests;
 #[cfg(test)]
+mod client_url_tests;
+#[cfg(test)]
 mod console_api_tests;
 #[cfg(test)]
 mod console_mfa_tests;

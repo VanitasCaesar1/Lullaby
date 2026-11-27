@@ -1,7 +1,12 @@
 //! Dynamic Client Registration (RFC 7591)
 //! Allows clients to register themselves programmatically.
 
-use axum::{extract::State, http::StatusCode, Json};
+use axum::{
+    extract::State,
+    http::StatusCode,
+    response::{IntoResponse, Response},
+    Json,
+};
 use chrono::Utc;
 use lullaby_common::{ClientType, OAuthClient};
 use lullaby_core::JwtService;
@@ -58,13 +63,60 @@ pub struct DynamicRegistrationResponse {
     pub policy_uri: Option<String>,
 }
 
+/// RFC 7591 §3.2.2: `400 {"error": "invalid_client_metadata", "error_description": ...}`.
+fn invalid_client_metadata(description: String) -> Response {
+    (
+        StatusCode::BAD_REQUEST,
+        Json(serde_json::json!({
+            "error": "invalid_client_metadata",
+            "error_description": description,
+        })),
+    )
+        .into_response()
+}
+
+/// A display address of the request (`logo_uri`, `policy_uri`, `tos_uri`, `client_uri`): absent
+/// or blank is none; otherwise (else the refusal's description) it must be an address a page may link to or load
+/// ([`crate::branding_runtime::display_url_ok`]), and an absolute one: an uploaded asset's path
+/// is the console's to choose, not a registrant's.
+fn display_uri(
+    state: &AppState,
+    field: &str,
+    value: Option<String>,
+) -> Result<Option<String>, String> {
+    let Some(value) = value
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+    else {
+        return Ok(None);
+    };
+    let absolute = lullaby_common::html::is_safe_display_url(
+        &value,
+        &state.config.email.base_url,
+        crate::branding_runtime::is_development(state),
+    );
+    if !absolute {
+        return Err(format!(
+            "{field} must be an https URL without credentials, spaces or control characters"
+        ));
+    }
+    Ok(Some(value))
+}
+
 /// POST /clients/register — RFC 7591 Dynamic Client Registration
 pub async fn dynamic_register_client(
     State(state): State<AppState>,
     axum::Extension(admin_id): axum::Extension<uuid::Uuid>,
     headers: axum::http::HeaderMap,
     Json(req): Json<DynamicRegistrationRequest>,
-) -> Result<(StatusCode, Json<DynamicRegistrationResponse>), ApiError> {
+) -> Result<(StatusCode, Json<DynamicRegistrationResponse>), Response> {
+    let logo_uri =
+        display_uri(&state, "logo_uri", req.logo_uri).map_err(invalid_client_metadata)?;
+    let policy_uri =
+        display_uri(&state, "policy_uri", req.policy_uri).map_err(invalid_client_metadata)?;
+    let tos_uri = display_uri(&state, "tos_uri", req.tos_uri).map_err(invalid_client_metadata)?;
+    let client_uri =
+        display_uri(&state, "client_uri", req.client_uri).map_err(invalid_client_metadata)?;
     let redirect_uris = req.redirect_uris.unwrap_or_default();
     let client_name = req
         .client_name
@@ -115,10 +167,10 @@ pub async fn dynamic_register_client(
         redirect_uris.clone(),
         scopes.clone(),
     );
-    client.logo_url = req.logo_uri.clone();
-    client.privacy_policy_url = req.policy_uri.clone();
-    client.terms_url = req.tos_uri.clone();
-    client.description = req.client_uri.clone();
+    client.logo_url = logo_uri.clone();
+    client.privacy_policy_url = policy_uri.clone();
+    client.terms_url = tos_uri.clone();
+    client.description = client_uri;
     client.created_at = Utc::now();
 
     if let Some(hash) = secret_hash {
@@ -126,7 +178,12 @@ pub async fn dynamic_register_client(
         client.client_type = ClientType::Confidential;
     }
 
-    state.storage.clients().upsert(&client).await?;
+    state
+        .storage
+        .clients()
+        .upsert(&client)
+        .await
+        .map_err(|e| ApiError::from(e).into_response())?;
 
     state.jwt_service.add_expected_audience(&client.id);
     tracing::info!(client_id = %client_id, "Dynamic client registered (RFC 7591)");
@@ -160,9 +217,9 @@ pub async fn dynamic_register_client(
             token_endpoint_auth_method: auth_method,
             scope: scopes.join(" "),
             client_id_issued_at: Utc::now().timestamp(),
-            logo_uri: req.logo_uri,
-            tos_uri: req.tos_uri,
-            policy_uri: req.policy_uri,
+            logo_uri,
+            tos_uri,
+            policy_uri,
         }),
     ))
 }

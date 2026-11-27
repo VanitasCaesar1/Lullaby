@@ -340,20 +340,10 @@ fn problem(field: &str, message: impl Into<String>) -> BrandProblem {
     }
 }
 
-/// Whether `raw` is an https URL with a host and no credentials, spaces or control characters.
+/// Whether `raw` is an https URL with a host and no credentials, spaces or control characters
+/// ([`crate::html::is_safe_url`] with no own origin to allow).
 pub fn is_https_url(raw: &str) -> bool {
-    if raw.len() > URL_MAX_CHARS || raw.chars().any(|c| c.is_whitespace() || c.is_control()) {
-        return false;
-    }
-    match url::Url::parse(raw) {
-        Ok(u) => {
-            u.scheme() == "https"
-                && u.host_str().is_some_and(|h| !h.is_empty())
-                && u.username().is_empty()
-                && u.password().is_none()
-        }
-        Err(_) => false,
-    }
+    crate::html::is_safe_url(raw, "")
 }
 
 /// The origin (`https://host[:port]`) of an https URL, for the page's Content-Security-Policy.
@@ -800,6 +790,37 @@ impl ResolvedBrand {
         }
     }
 
+    /// Drop every link or image address `keep` refuses (logos, icon, background, font, the
+    /// privacy, terms and support links, the stylesheets) and name the fields dropped. Values are
+    /// checked when saved; this keeps a row saved before that check, or written around the API,
+    /// from reaching a page.
+    pub fn retain_urls(&mut self, keep: impl Fn(&str) -> bool) -> Vec<&'static str> {
+        let mut dropped = Vec::new();
+        for (field, value) in [
+            ("logo_url", &mut self.logo_url),
+            ("logo_dark_url", &mut self.logo_dark_url),
+            ("icon_url", &mut self.icon_url),
+            ("background_image_url", &mut self.background_image_url),
+            ("custom_font_url", &mut self.custom_font_url),
+            ("privacy_url", &mut self.privacy_url),
+            ("terms_url", &mut self.terms_url),
+            ("support_url", &mut self.support_url),
+        ] {
+            if value.as_deref().is_some_and(|v| !keep(v)) {
+                *value = None;
+                dropped.push(field);
+            }
+        }
+        // The deployment's and the app's own sheets are served here (`/branding/...`).
+        let before = self.custom_css_urls.len();
+        self.custom_css_urls
+            .retain(|u| (u.starts_with("/branding/") && !u.contains("..")) || keep(u));
+        if self.custom_css_urls.len() != before {
+            dropped.push("custom_css_urls");
+        }
+        dropped
+    }
+
     /// The text for `key` with its placeholders filled, or `default` when it is not changed.
     pub fn text(&self, key: &str, default: &str) -> String {
         let raw = self.texts.get(key).map(String::as_str).unwrap_or(default);
@@ -960,6 +981,43 @@ mod tests {
         assert_eq!(c.look.show_powered_by, Some(false));
         let bad: BrandingConfig = toml::from_str("primary_color = \"navy\"\n").unwrap();
         assert!(bad.validate().unwrap_err().contains("primary_color"));
+    }
+
+    #[test]
+    fn retain_urls_drops_only_the_refused_addresses() {
+        let deployment = BrandSettings {
+            product_name: None,
+            look: BrandLook {
+                logo_url: Some("javascript:alert(1)".into()),
+                icon_url: Some(ASSET.into()),
+                privacy_url: Some("https://acme.example/privacy".into()),
+                terms_url: Some("data:text/html,<script>alert(1)</script>".into()),
+                support_url: Some("//evil.example/help".into()),
+                custom_css: Some("a { color: red }".into()),
+                ..BrandLook::default()
+            },
+        };
+        let mut brand = ResolvedBrand::resolve(
+            &BrandingConfig::default(),
+            Some(&deployment),
+            None,
+            BTreeMap::new(),
+        );
+        let keep = |u: &str| crate::html::is_safe_display_page_url(u, "https://id.example", false);
+        let dropped = brand.retain_urls(keep);
+        assert_eq!(dropped, vec!["logo_url", "terms_url", "support_url"]);
+        assert_eq!(brand.logo_url, None);
+        assert_eq!(brand.icon_url.as_deref(), Some(ASSET));
+        assert_eq!(
+            brand.privacy_url.as_deref(),
+            Some("https://acme.example/privacy")
+        );
+        assert_eq!(brand.terms_url, None);
+        assert_eq!(brand.support_url, None);
+        assert_eq!(brand.custom_css_urls.len(), 1, "the own stylesheet stays");
+        brand.custom_css_urls.push("javascript:alert(1)".into());
+        assert_eq!(brand.retain_urls(keep), vec!["custom_css_urls"]);
+        assert_eq!(brand.custom_css_urls.len(), 1);
     }
 
     #[test]

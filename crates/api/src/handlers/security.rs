@@ -409,7 +409,12 @@ pub async fn get_connected_apps(
                     scopes: consent.scopes.clone(),
                     authorized_at: consent.granted_at,
                     last_used: None,
-                    logo_url: client.logo_url.clone(),
+                    logo_url: crate::branding_runtime::served_url(
+                        &state,
+                        &client.id,
+                        "logo_url",
+                        client.logo_url.clone(),
+                    ),
                     description: client.description.clone(),
                     first_party: client.first_party,
                 },
@@ -437,7 +442,12 @@ pub async fn get_connected_apps(
                             scopes: token.scopes.clone(),
                             authorized_at: token.created_at,
                             last_used: None,
-                            logo_url: client.logo_url.clone(),
+                            logo_url: crate::branding_runtime::served_url(
+                                &state,
+                                &client.id,
+                                "logo_url",
+                                client.logo_url.clone(),
+                            ),
                             description: client.description.clone(),
                             first_party: client.first_party,
                         });

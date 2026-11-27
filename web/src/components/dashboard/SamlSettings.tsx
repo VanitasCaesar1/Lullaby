@@ -13,6 +13,7 @@ import {
 } from '@/lib/samlSp'
 import { Download, KeyRound, Link, RefreshCw } from 'lucide-react'
 import { ApiError } from '@/lib/api'
+import { safeUrl } from '@/lib/safeUrl'
 import { BusyButton, ConfirmDialog, CopyButton, ErrorNote, Field, SelectField, ToggleRow } from './shared'
 
 type SsoWrite = (proof?: string) => Promise<{ message: string; draft?: { version: number } }>
@@ -200,7 +201,7 @@ export default function SamlSettings({
             </p>
             <a
               className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--soft-card)] px-3.5 text-[14px] font-medium"
-              href={spValues(org, saml)[2].value}
+              href={safeUrl(spValues(org, saml)[2].value) ?? undefined}
               download={metadataFileName(org.slug)}
             >
               <Download className="size-4" aria-hidden /> Download metadata

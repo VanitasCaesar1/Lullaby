@@ -621,7 +621,12 @@ pub async fn device_status(
     Ok(Json(DeviceStatusResponse {
         client_name: client.name,
         scopes: code.scopes,
-        client_logo: client.logo_url,
+        client_logo: crate::branding_runtime::served_url(
+            &state,
+            &client.id,
+            "logo_url",
+            client.logo_url,
+        ),
         client_description: client.description,
     }))
 }

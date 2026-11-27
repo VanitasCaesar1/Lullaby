@@ -19,7 +19,7 @@ import { InputGroup, InputGroupInput } from '@/components/shadcn/input-group'
 import { Spinner } from '@/components/shadcn/spinner'
 import { Notice, SoftField } from '@/components/soft/soft-kit'
 import {
-  BackButton, FormError, LegalLine, OtherWays, OtpField, PasswordField, StepHeader, SubmitButton, TextLink,
+  BackButton, FormError, LegalLine, NoticeLink, OtherWays, OtpField, PasswordField, StepHeader, SubmitButton, TextLink,
 } from '@/pages/auth/signin-parts'
 import {
   Fingerprint, Smartphone, Lock, Mail, Building2,
@@ -1671,9 +1671,9 @@ export function UniversalLogin() {
               </StepHeader>
 
               <form onSubmit={handleAcceptTerms} className="flex flex-col gap-5">
-                <TextLink href={pendingTerms.body_url} external className="block">
+                <NoticeLink href={pendingTerms.body_url}>
                   {pendingTerms.title ?? 'Terms of service and privacy policy'}
-                </TextLink>
+                </NoticeLink>
 
                 <label className="flex cursor-pointer items-start gap-3 text-[15px] leading-5 text-[var(--soft-ink)]">
                   <Checkbox checked={termsAccepted} onCheckedChange={(v) => setTermsAccepted(v === true)} className="mt-px size-5 rounded-md" />

@@ -5,6 +5,7 @@ import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Spinner } from '@/components/shadcn/spinner'
 import { SoftField } from '@/components/soft/soft-kit'
+import { safeUrl } from '@/lib/safeUrl'
 import { FormError, IconBadge, ScopeList, StepHeader, SubmitButton } from '@/pages/auth/signin-parts'
 import { authedFetch } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
@@ -33,6 +34,7 @@ export function DevicePage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [deviceStatus, setDeviceStatus] = useState<DeviceStatus | null>(null)
+  const clientLogo = safeUrl(deviceStatus?.client_logo)
 
   const issuer = window.location.origin
 
@@ -143,8 +145,8 @@ export function DevicePage() {
       {/* Step 2: Consent */}
       {step === 'consent' && deviceStatus && (
         <>
-          {deviceStatus.client_logo ? (
-            <img src={deviceStatus.client_logo} alt="" className="mx-auto mb-4 size-16 rounded-2xl object-cover" />
+          {clientLogo ? (
+            <img src={clientLogo} alt="" className="mx-auto mb-4 size-16 rounded-2xl object-cover" />
           ) : (
             <IconBadge><Smartphone /></IconBadge>
           )}

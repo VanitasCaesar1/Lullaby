@@ -31,21 +31,9 @@ const URL_MAX_CHARS: usize = 2048;
 /// machine). Never with credentials, whitespace or control characters. `javascript:`, `data:`,
 /// `http` elsewhere and relative addresses are refused. The caller still [`escape`]s it.
 pub fn is_safe_url(raw: &str, own_origin: &str) -> bool {
-    if raw.is_empty()
-        || raw.len() > URL_MAX_CHARS
-        || raw.chars().any(|c| c.is_whitespace() || c.is_control())
-    {
-        return false;
-    }
-    let Ok(url) = url::Url::parse(raw) else {
+    let Some(url) = absolute_url(raw) else {
         return false;
     };
-    if url.host_str().is_none_or(str::is_empty)
-        || !url.username().is_empty()
-        || url.password().is_some()
-    {
-        return false;
-    }
     if url.scheme() == "https" {
         return true;
     }
@@ -53,6 +41,51 @@ pub fn is_safe_url(raw: &str, own_origin: &str) -> bool {
         .ok()
         .filter(|own| matches!(own.scheme(), "http" | "https") && own.host_str().is_some())
         .is_some_and(|own| own.origin() == url.origin())
+}
+
+/// `raw` parsed when it is short, has no whitespace or control characters, and is an absolute
+/// URL with a host and no credentials.
+fn absolute_url(raw: &str) -> Option<url::Url> {
+    if raw.is_empty()
+        || raw.len() > URL_MAX_CHARS
+        || raw.chars().any(|c| c.is_whitespace() || c.is_control())
+    {
+        return None;
+    }
+    let url = url::Url::parse(raw).ok()?;
+    if url.host_str().is_none_or(str::is_empty)
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return None;
+    }
+    Some(url)
+}
+
+/// Whether `raw` may be saved, and later served to a browser, as an app's or a brand's link or
+/// image (a client's logo, privacy policy and terms; a brand's logos, icon, background and
+/// links): what [`is_safe_url`] allows, and on a development deployment also plain `http` on
+/// loopback (`localhost`, `127.0.0.0/8`, `[::1]`), where an app under development lives.
+pub fn is_safe_display_url(raw: &str, own_origin: &str, development: bool) -> bool {
+    if is_safe_url(raw, own_origin) {
+        return true;
+    }
+    development
+        && absolute_url(raw).is_some_and(|url| {
+            url.scheme() == "http"
+                && match url.host() {
+                    Some(url::Host::Domain(d)) => d.eq_ignore_ascii_case("localhost"),
+                    Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
+                    Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
+                    None => false,
+                }
+        })
+}
+
+/// [`is_safe_display_url`], or an uploaded brand asset's path (`/branding/assets/<hash>.<ext>`),
+/// which the hosted pages load from their own origin.
+pub fn is_safe_display_page_url(raw: &str, own_origin: &str, development: bool) -> bool {
+    crate::branding::css::is_asset_path(raw) || is_safe_display_url(raw, own_origin, development)
 }
 
 /// `raw` escaped for an `href` or `src` when [`is_safe_url`] allows it.
@@ -132,6 +165,49 @@ mod tests {
         // A broken origin allows nothing beyond https.
         assert!(!is_safe_url("http://localhost/x", "not a url"));
         assert!(is_safe_url("https://a.example/x", "not a url"));
+    }
+
+    #[test]
+    fn display_urls_allow_loopback_http_on_development_only() {
+        let prod = "https://id.example.com";
+        for ok in [
+            "http://localhost:3000/logo.png",
+            "http://LOCALHOST/privacy",
+            "http://127.0.0.1:8080/terms",
+            "http://[::1]:8080/terms",
+        ] {
+            assert!(is_safe_display_url(ok, prod, true), "{ok}");
+            assert!(!is_safe_display_url(ok, prod, false), "{ok} on production");
+        }
+        for bad in [
+            "javascript:alert(1)",
+            "data:image/png;base64,AAAA",
+            "http://evil.example/x",
+            "http://localhost.evil.example/x",
+            "http://10.0.0.1/x",
+            "//evil.example/x",
+            "http://user:pass@localhost/x",
+            "http://localhost/ x",
+            "http://localhost/\nx",
+        ] {
+            assert!(!is_safe_display_url(bad, prod, true), "{bad:?}");
+        }
+        assert!(is_safe_display_url(
+            "https://cdn.example/x.png",
+            prod,
+            false
+        ));
+        let long = format!("https://a.example/{}", "x".repeat(URL_MAX_CHARS));
+        assert!(!is_safe_display_url(&long, prod, true));
+        // An uploaded asset is a page address, not an absolute one.
+        let asset = format!("/branding/assets/{}.png", "a".repeat(64));
+        assert!(is_safe_display_page_url(&asset, prod, false));
+        assert!(!is_safe_display_url(&asset, prod, false));
+        assert!(!is_safe_display_page_url(
+            "/branding/assets/x.png",
+            prod,
+            true
+        ));
     }
 
     #[test]

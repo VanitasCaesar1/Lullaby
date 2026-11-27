@@ -4,6 +4,7 @@ import { LogoMark } from '@/components/Logo'
 import { brandText, frameVars, useBrand, type Brand } from '@/lib/branding'
 import { pageLabelOf, usePageTitle } from '@/lib/document-title'
 import { getOAuthParams } from '@/lib/oauth'
+import { safeUrl } from '@/lib/safeUrl'
 import { cn } from '@/lib/utils'
 import '@/styles/signin-frame.css'
 
@@ -48,9 +49,9 @@ export function SignInFrame({
   useBrandOnDocument(live ? b : null)
 
   const links = [
-    [brandText(b, 'footer.support', 'Help'), b.supportUrl],
-    [brandText(b, 'footer.privacy', 'Privacy'), b.privacyUrl],
-    [brandText(b, 'footer.terms', 'Terms'), b.termsUrl],
+    [brandText(b, 'footer.support', 'Help'), safeUrl(b.supportUrl)],
+    [brandText(b, 'footer.privacy', 'Privacy'), safeUrl(b.privacyUrl)],
+    [brandText(b, 'footer.terms', 'Terms'), safeUrl(b.termsUrl)],
   ].filter((l): l is [string, string] => !!l[1])
   const panel = b.layout === 'split'
 
@@ -105,20 +106,23 @@ export function SignInFrame({
 
 /** The brand's logo (and its dark-theme logo), else its icon or the product mark, with the name. */
 export function BrandLogo({ brand: b }: { brand: Brand }) {
-  if (b.logoUrl) {
+  const logo = safeUrl(b.logoUrl)
+  const logoDark = safeUrl(b.logoDarkUrl)
+  const icon = safeUrl(b.iconUrl)
+  if (logo) {
     return (
       <>
-        <img src={b.logoUrl} alt={b.name} className={cn('sf__logo', b.logoDarkUrl && 'sf__logo--light')} referrerPolicy="no-referrer" />
-        {b.logoDarkUrl ? (
-          <img src={b.logoDarkUrl} alt={b.name} className="sf__logo sf__logo--dark" referrerPolicy="no-referrer" />
+        <img src={logo} alt={b.name} className={cn('sf__logo', logoDark && 'sf__logo--light')} referrerPolicy="no-referrer" />
+        {logoDark ? (
+          <img src={logoDark} alt={b.name} className="sf__logo sf__logo--dark" referrerPolicy="no-referrer" />
         ) : null}
       </>
     )
   }
   return (
     <span className="inline-flex items-center gap-2.5">
-      {b.iconUrl ? (
-        <img src={b.iconUrl} alt="" className="sf__icon" referrerPolicy="no-referrer" />
+      {icon ? (
+        <img src={icon} alt="" className="sf__icon" referrerPolicy="no-referrer" />
       ) : (
         <LogoMark className="size-8" name={b.name} />
       )}

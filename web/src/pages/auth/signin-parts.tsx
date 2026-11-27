@@ -13,6 +13,7 @@ import { Spinner } from '@/components/shadcn/spinner'
 import { Notice, SoftField } from '@/components/soft/soft-kit'
 import { useClientBranding } from '@/lib/branding'
 import { getOAuthParams } from '@/lib/oauth'
+import { safeUrl } from '@/lib/safeUrl'
 import { cn } from '@/lib/utils'
 
 /** The page's one heading and its one quiet line. */
@@ -82,10 +83,22 @@ export function TextLink({ href, children, external = false, className }: {
   )
 }
 
+/**
+ * A notice the person must read before they accept it (the terms), opened in a new tab: its address from the server
+ * passes `safeUrl`, else the title shows without a link.
+ */
+export function NoticeLink({ href, children }: { href: string; children: ReactNode }) {
+  const safe = safeUrl(href)
+  if (!safe) return <span className="block text-[15px] font-semibold text-[var(--soft-ink)]">{children}</span>
+  return <TextLink href={safe} external className="block">{children}</TextLink>
+}
+
 /** A text-sized link for the legal line: 13px, still blue. */
 export function LegalLink({ href, children }: { href: string; children: ReactNode }) {
+  const safe = safeUrl(href)
+  if (!safe) return <span>{children}</span>
   return (
-    <a href={href} target="_blank" rel="noopener" className="font-medium text-[var(--primary-text)] hover:underline">
+    <a href={safe} target="_blank" rel="noopener" className="font-medium text-[var(--primary-text)] hover:underline">
       {children}
     </a>
   )
@@ -97,8 +110,8 @@ export function LegalLink({ href, children }: { href: string; children: ReactNod
  */
 export function LegalLine({ lead, className }: { lead: string; className?: string }) {
   const branding = useClientBranding(getOAuthParams().clientId)
-  const terms = branding?.termsUrl
-  const privacy = branding?.privacyUrl
+  const terms = safeUrl(branding?.termsUrl)
+  const privacy = safeUrl(branding?.privacyUrl)
   if (!terms && !privacy) return null
   return (
     <p className={cn('m-0 text-center text-[13px] leading-5 text-pretty text-[var(--soft-muted)]', className)}>

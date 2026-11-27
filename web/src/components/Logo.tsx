@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { DEFAULT_PRODUCT_NAME, useDeploymentBrand } from '@/lib/branding'
+import { safeUrl } from '@/lib/safeUrl'
 import { cn } from '@/lib/utils'
 
 /**
@@ -53,10 +54,11 @@ export function Logo({ size = 'md', showText = true, className }: LogoProps) {
   const brand = useDeploymentBrand()
   const mark = size === 'lg' ? 'size-10 rounded-xl' : size === 'sm' ? 'size-7 rounded-[9px]' : 'size-8'
   const text = size === 'lg' ? 'text-xl' : size === 'sm' ? 'text-[15px]' : 'text-base'
+  const icon = safeUrl(brand.iconUrl)
   return (
     <span className={cn('inline-flex items-center gap-2.5', className)}>
-      {brand.iconUrl ? (
-        <img src={brand.iconUrl} alt="" className={cn('shrink-0 object-cover [corner-shape:squircle]', mark)} referrerPolicy="no-referrer" />
+      {icon ? (
+        <img src={icon} alt="" className={cn('shrink-0 object-cover [corner-shape:squircle]', mark)} referrerPolicy="no-referrer" />
       ) : (
         <LogoMark className={mark} name={brand.productName} />
       )}

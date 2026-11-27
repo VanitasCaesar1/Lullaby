@@ -24,6 +24,7 @@ import {
   type TextField,
 } from '@/lib/brandEditor'
 import { toast } from '@/lib/toast'
+import { safeUrl } from '@/lib/safeUrl'
 
 type Scope = { kind: 'deployment' } | { kind: 'app'; clientId: string }
 
@@ -75,7 +76,7 @@ function AssetField({ label, value, placeholder, error, hint, accept, dark, onCh
   const file = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
-  const image = accept.startsWith('image') ? safeImageUrl(value) : null
+  const image = accept.startsWith('image') ? safeUrl(safeImageUrl(value)) : null
   const upload = async (f: File) => {
     setBusy(true); setUploadError(null)
     try {

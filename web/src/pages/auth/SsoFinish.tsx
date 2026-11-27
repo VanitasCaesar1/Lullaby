@@ -6,7 +6,7 @@ import { useProductName } from '@/lib/product'
 import { StatusCard, StatusLink } from '@/components/StatusCard'
 import { Checkbox } from '@/components/shadcn/checkbox'
 import { Notice } from '@/components/soft/soft-kit'
-import { FormError, IconBadge, StepHeader, SubmitButton, TextLink } from '@/pages/auth/signin-parts'
+import { FormError, IconBadge, NoticeLink, StepHeader, SubmitButton, TextLink } from '@/pages/auth/signin-parts'
 import { startWebSession } from '@/lib/api'
 import {
   acceptTerms, codeOf, consumeSsoHandoff, fetchRequiredTerms, friendlyError, type PendingTerms, type SsoHandoff,
@@ -192,9 +192,9 @@ export function SsoFinish() {
           The app needs you to accept its terms of service and privacy policy.
         </StepHeader>
         <form onSubmit={accept} className="flex flex-col gap-5">
-          <TextLink href={terms.body_url} external className="block">
+          <NoticeLink href={terms.body_url}>
             {terms.title ?? 'Terms of service and privacy policy'}
-          </TextLink>
+          </NoticeLink>
           <label className="flex cursor-pointer items-start gap-3 text-[15px] leading-5 text-[var(--soft-ink)]">
             <Checkbox checked={termsAccepted} onCheckedChange={(v) => setTermsAccepted(v === true)} className="mt-px size-5 rounded-md" />
             <span>I have read and accept them</span>

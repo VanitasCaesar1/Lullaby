@@ -143,6 +143,16 @@ the same thing. A value that is not a hex colour or an https URL is ignored.
 The public `GET /clients/:client_id/branding` answers these fields as the pages resolve them, and the whole brand in
 `brand`; `GET /branding?client_id=` answers the brand alone.
 
+Every link and image address of a client (`logo_url`, `privacy_policy_url`, `terms_url`, and in dynamic registration
+`logo_uri`, `policy_uri`, `tos_uri`, `client_uri`) must be an `https` URL, an address on the deployment's own origin,
+or (console only) an uploaded brand asset; on a development deployment plain `http` on `localhost` or a loopback
+address is accepted too. Credentials in the URL, spaces, control characters and anything over 2048 characters are
+refused. The console's client API answers `400` naming the field; dynamic registration answers RFC 7591's
+`400 {"error": "invalid_client_metadata", "error_description": ...}`. The same rule applies again when an address is
+served (the branding endpoints, the console's client list, connected apps, the device page): a stored value that fails
+it, such as one written before the check, is left out and logged by field, never shown. The hosted web app checks
+every address once more before it puts it in a link or an image.
+
 ## Security Recommendations
 
 1. **Use confidential clients** when possible

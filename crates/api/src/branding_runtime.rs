@@ -75,16 +75,48 @@ impl BrandRuntime {
     }
 }
 
-/// An image or link field of an app's registration, kept only when it is an https address or
-/// an uploaded asset (the older columns were never checked).
-fn checked(v: &Option<String>) -> Option<String> {
-    v.as_ref()
-        .map(|s| s.trim().to_string())
-        .filter(|s| is_https_url(s) || css::is_asset_path(s))
+/// Whether this is a development deployment (`DEPLOYMENT_NAME` unset or `development`), where an
+/// app's links and images may also be plain `http` on loopback.
+pub fn is_development(state: &AppState) -> bool {
+    state.config.deployment.effective_name() == lullaby_common::config::DeploymentName::Development
 }
 
-/// What an app's registration says about its look.
-pub fn metadata_of(client: &OAuthClient) -> AppMetadata {
+/// Whether `raw` may be an app's or a brand's link or image on this deployment: https, the
+/// deployment's own origin, an uploaded asset, or (development only) http on loopback. The one
+/// rule for saving these addresses and for serving them
+/// ([`lullaby_common::html::is_safe_display_page_url`]).
+pub fn display_url_ok(state: &AppState, raw: &str) -> bool {
+    lullaby_common::html::is_safe_display_page_url(
+        raw,
+        &state.config.email.base_url,
+        is_development(state),
+    )
+}
+
+/// `value` when [`display_url_ok`] allows it. A refused value (saved before the check, or
+/// written around the API) is dropped and logged by field and client, never by value.
+pub fn served_url(
+    state: &AppState,
+    client_id: &str,
+    field: &'static str,
+    value: Option<String>,
+) -> Option<String> {
+    let value = value.filter(|v| !v.trim().is_empty())?;
+    if display_url_ok(state, &value) {
+        return Some(value);
+    }
+    tracing::warn!(client_id, field, "stored app address refused; not served");
+    None
+}
+
+/// What an app's registration says about its look. A link or image [`display_url_ok`] refuses is
+/// left out, so the layer below shows through (the older columns were never checked).
+pub fn metadata_of(state: &AppState, client: &OAuthClient) -> AppMetadata {
+    let checked = |v: &Option<String>| {
+        v.as_ref()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty() && display_url_ok(state, s))
+    };
     let colour = |v: &Option<String>| {
         v.as_deref()
             .and_then(lullaby_common::branding::color::normalize_hex)
@@ -126,7 +158,7 @@ pub async fn resolve(
     let app = match client_id.filter(|id| !id.is_empty() && id.len() <= 255) {
         Some(id) => match state.storage.clients().get(id).await? {
             Some(client) => Some(AppLayer {
-                metadata: metadata_of(&client),
+                metadata: metadata_of(state, &client),
                 settings: state
                     .storage
                     .branding()
@@ -148,12 +180,21 @@ pub fn resolve_with(
     app: Option<&AppLayer>,
     wanted: &[String],
 ) -> ResolvedBrand {
-    ResolvedBrand::resolve(
+    let mut brand = ResolvedBrand::resolve(
         &state.config.branding,
         Some(&deployment.settings),
         app,
         effective_texts(&deployment.texts, wanted),
-    )
+    );
+    let dropped = brand.retain_urls(|u| display_url_ok(state, u));
+    if !dropped.is_empty() {
+        tracing::warn!(
+            client_id = brand.client_id.as_deref().unwrap_or(""),
+            fields = ?dropped,
+            "stored brand addresses refused; not served"
+        );
+    }
+    brand
 }
 
 /// The deployment's product name now: the console's, else `[branding]`.
