@@ -185,14 +185,27 @@ pub trait HostLookup: Send + Sync {
 
 /// Hickory on the system's DNS configuration (the same dependency `HickoryProbe` uses). The
 /// hosts file is read, so `localhost` resolves for webhooks; whatever it says is filtered.
+///
+/// A host whose DNS configuration hickory cannot read (for example a `resolv.conf` naming a
+/// link-local IPv6 nameserver with a zone, `fe80::1%en0`) gets a resolver with no nameserver:
+/// the hosts file still answers and every other lookup fails, so an outbound call fails closed
+/// instead of the whole process refusing to start (`HickoryProbe` already degrades this way).
 pub struct SystemLookup {
     resolver: hickory_resolver::TokioResolver,
 }
 
 impl SystemLookup {
     pub fn from_system() -> Result<Self, NetGuardError> {
-        let mut builder = hickory_resolver::Resolver::builder_tokio()
-            .map_err(|e| NetGuardError::Build(format!("system DNS configuration: {e}")))?;
+        let mut builder = match hickory_resolver::Resolver::builder_tokio() {
+            Ok(builder) => builder,
+            Err(e) => {
+                tracing::error!(error = %e, "outbound HTTP: system DNS configuration unreadable; only the hosts file will answer");
+                hickory_resolver::Resolver::builder_with_config(
+                    hickory_resolver::config::ResolverConfig::from_name_servers(Vec::new()),
+                    hickory_resolver::net::runtime::TokioRuntimeProvider::default(),
+                )
+            }
+        };
         let opts = builder.options_mut();
         opts.timeout = Duration::from_secs(5);
         opts.attempts = 2;
