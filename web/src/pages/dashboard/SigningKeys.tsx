@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { KeyRound, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/shadcn/button'
 import { Textarea } from '@/components/shadcn/textarea'
-import {
-  Notice, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag,
-} from '@/components/soft/soft-kit'
-import { ConfirmDialog, ErrorNote, Field, FormDialog, ListSkeleton, type MintProof } from '@/components/dashboard/shared'
+import { EmptyState, Notice, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag } from '@/components/soft/soft-kit'
+import { ConfirmDialog, Field, FormDialog, ListSkeleton, type MintProof } from '@/components/dashboard/shared'
 import { adminErrorText, getSigningKeys, revokeSigningKey, rotateSigningKey } from '@/lib/api-helpers'
 import { isOwnerRole } from '@/lib/consoleRoles'
 import { useAuth } from '@/lib/auth'
@@ -88,7 +87,7 @@ export default function SigningKeys() {
     return (
       <SoftPage className="soft-skin">
         {header}
-        <ErrorNote message={`Could not load the signing keys: ${loadError}`} />
+        <ErrorMessage error={`Could not load the signing keys: ${loadError}`} />
       </SoftPage>
     )
   }
@@ -118,7 +117,7 @@ export default function SigningKeys() {
 
       <SoftSection title="Keys" footnote="A new key is published 30 minutes before it signs, so every verifier has it. A retired key keeps verifying until its tokens have expired, then it is wiped.">
         {rows.length === 0 ? (
-          <p className="m-0 text-body text-[var(--lx-fg-muted)]">No signing keys are stored. This process signs with the key it was started with.</p>
+          <EmptyState title="No signing keys are stored">This process signs with the key it was started with.</EmptyState>
         ) : (
           <SoftList>
             {rows.map((row, i) => {

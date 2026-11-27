@@ -10,6 +10,7 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { useNavigate } from 'react-router'
 import { SignInFrame } from '@/components/auth/SignInFrame'
 import { Button } from '@/components/shadcn/button'
@@ -19,7 +20,7 @@ import { InputGroup, InputGroupInput } from '@/components/shadcn/input-group'
 import { Spinner } from '@/components/shadcn/spinner'
 import { Notice, SoftField } from '@/components/soft/soft-kit'
 import {
-  BackButton, FormError, LegalLine, NoticeLink, OtherWays, OtpField, PasswordField, StepHeader, SubmitButton, TextLink,
+  BackButton, LegalLine, NoticeLink, OtherWays, OtpField, PasswordField, StepHeader, SubmitButton, TextLink,
 } from '@/pages/auth/signin-parts'
 import {
   Fingerprint, Smartphone, Lock, Mail, Building2,
@@ -1192,7 +1193,7 @@ export function UniversalLogin() {
                   <CaptchaWidget siteKey={captcha.siteKey} tokenRef={captchaTokenRef} widgetRef={captchaWidgetRef} />
                 )}
 
-                <FormError error={error} />
+                <ErrorMessage error={error} />
 
                 <SubmitButton pending={loading} busy={t('ul.continuing', "Continuing...")}>{t('sign_in.submit', 'Continue')}</SubmitButton>
               </form>
@@ -1265,7 +1266,7 @@ export function UniversalLogin() {
                       <CaptchaWidget siteKey={captcha.siteKey} tokenRef={captchaTokenRef} widgetRef={captchaWidgetRef} />
                     )}
 
-                    <FormError error={error} />
+                    <ErrorMessage error={error} />
 
                     <SubmitButton pending={loading} busy={t('ul.verifying', "Verifying...")}>{t('ul.verify_and_continue', "Verify & Continue")}</SubmitButton>
                   </form>
@@ -1333,7 +1334,7 @@ export function UniversalLogin() {
                   <CaptchaWidget siteKey={captcha.siteKey} tokenRef={captchaTokenRef} widgetRef={captchaWidgetRef} />
                 )}
 
-                <FormError error={error} />
+                <ErrorMessage error={error} />
 
                 {lockoutSeconds > 0 && (
                   <div role="alert">
@@ -1405,7 +1406,7 @@ export function UniversalLogin() {
                   <CaptchaWidget siteKey={captcha.siteKey} tokenRef={captchaTokenRef} widgetRef={captchaWidgetRef} />
                 )}
 
-                <FormError
+                <ErrorMessage
                   error={error.includes('\n')
                     ? <ul className="m-0 list-disc space-y-1 pl-4">{error.split('\n').map((e, i) => <li key={i}>{e}</li>)}</ul>
                     : error}
@@ -1439,7 +1440,7 @@ export function UniversalLogin() {
                     {t('ul.try_again', "Try again")}
                   </Button>
                 )}
-                {error && <FormError error={error} className="w-full" />}
+                {error && <ErrorMessage error={error} className="w-full" />}
               </div>
 
               {/* Fallback methods */}
@@ -1504,7 +1505,7 @@ export function UniversalLogin() {
                   <CaptchaWidget siteKey={captcha.siteKey} tokenRef={captchaTokenRef} widgetRef={captchaWidgetRef} />
                 )}
 
-                <FormError
+                <ErrorMessage
                   error={error.includes('\n')
                     ? <ul className="m-0 list-disc space-y-1 pl-4">{error.split('\n').map((e, i) => <li key={i}>{e}</li>)}</ul>
                     : error}
@@ -1530,7 +1531,7 @@ export function UniversalLogin() {
                   onComplete={(val) => { setMfaCode(val); handleMfaTotp(undefined, val) }}
                 />
 
-                <FormError error={error} />
+                <ErrorMessage error={error} />
 
                 <SubmitButton pending={loading} busy={t('ul.verifying', "Verifying...")} disabled={mfaCode.length < 6}>{t('ul.verify', "Verify")}</SubmitButton>
               </form>
@@ -1591,7 +1592,7 @@ export function UniversalLogin() {
                     </Button>
                   )}
 
-                  <FormError error={error} />
+                  <ErrorMessage error={error} />
                 </div>
               )}
 
@@ -1619,7 +1620,7 @@ export function UniversalLogin() {
                     onComplete={(val) => { setMfaCode(val); handleEnrollTotp(undefined, val) }}
                   />
 
-                  <FormError error={error} />
+                  <ErrorMessage error={error} />
 
                   <SubmitButton pending={loading} busy={t('ul.verifying', "Verifying...")} disabled={mfaCode.length < 6}>{t('ul.verify', "Verify")}</SubmitButton>
                 </form>
@@ -1646,7 +1647,7 @@ export function UniversalLogin() {
                     </Button>
                   </div>
 
-                  <FormError error={error} />
+                  <ErrorMessage error={error} />
                 </div>
               )}
             </div>
@@ -1672,7 +1673,7 @@ export function UniversalLogin() {
                   />
                 </SoftField>
 
-                <FormError error={error} />
+                <ErrorMessage error={error} />
 
                 <SubmitButton pending={loading} busy={t('ul.verifying', "Verifying...")}>{t('ul.verify', "Verify")}</SubmitButton>
               </form>
@@ -1719,7 +1720,7 @@ export function UniversalLogin() {
                     />
                   </InputGroup>
                 </SoftField>
-                <FormError error={error} />
+                <ErrorMessage error={error} />
                 <SubmitButton pending={loading} busy={t('ul.saving', "Saving...")}>{t('ul.continue', "Continue")}</SubmitButton>
               </form>
             </div>
@@ -1741,7 +1742,7 @@ export function UniversalLogin() {
                   <span>{t('ul.i_have_read_and_accept_them', "I have read and accept them")}</span>
                 </label>
 
-                <FormError error={error} />
+                <ErrorMessage error={error} />
 
                 <SubmitButton pending={loading} busy={t('ul.continuing', "Continuing...")}>{t('ul.continue', "Continue")}</SubmitButton>
               </form>
@@ -1794,7 +1795,7 @@ export function UniversalLogin() {
                       <Mail aria-hidden /> {t('ul.email_me_a_code', "Email me a code")}
                     </Button>
                   )}
-                  <FormError error={error} />
+                  <ErrorMessage error={error} />
                 </div>
               </div>
             )
@@ -1820,7 +1821,7 @@ export function UniversalLogin() {
                   />
                 </SoftField>
 
-                <FormError error={error} />
+                <ErrorMessage error={error} />
 
                 <SubmitButton>{t('ul.continue_with_sso', "Continue with SSO")}</SubmitButton>
               </form>
@@ -1860,7 +1861,7 @@ export function UniversalLogin() {
                   autoComplete="current-password"
                 />
 
-                <FormError error={error} />
+                <ErrorMessage error={error} />
 
                 <SubmitButton pending={loading} busy={t('ul.signing_in', "Signing in...")}>{t('ul.sign_in', "Sign in")}</SubmitButton>
               </form>

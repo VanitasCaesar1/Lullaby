@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { Checkbox } from '@/components/shadcn/checkbox'
 import { Input } from '@/components/shadcn/input'
-import { SoftCard, SoftPage, SoftPageHeader, SoftSection, SoftSkeleton, TintTag } from '@/components/soft/soft-kit'
+import { Card, EmptyState, Skeleton, SoftPage, SoftPageHeader, SoftSection, TintTag } from '@/components/soft/soft-kit'
 import { adminApi, type RetentionPolicyView, type RetentionSchedule } from '@/lib/api'
 import { fmt } from '@/lib/utils'
 import { Save, RotateCcw } from 'lucide-react'
@@ -10,7 +11,7 @@ import {
   adminErrorText, getSignInExperience, putSignInExperience,
   type BreachCheckMode, type MfaPolicy, type SignInExperienceRow, type SignInMethodRow,
 } from '@/lib/api-helpers'
-import { BusyButton, ConfirmDialog, ErrorNote, Field, NumberField, SelectField, ToggleRow } from '@/components/dashboard/shared'
+import { ConfirmDialog, Field, NumberField, SelectField, ToggleRow } from '@/components/dashboard/shared'
 
 // ── Sign-in experience ──────────────────────────────────────────────
 
@@ -53,10 +54,10 @@ function sectionForError(msg: string): SectionKey | null {
 function SectionCard({ title, description, error, children }: { title: string; description?: string; error?: string | null; children: React.ReactNode }) {
   return (
     <SoftSection title={title} footnote={description}>
-      <SoftCard className="flex flex-col gap-3">
+      <Card className="flex flex-col gap-3">
         <div className="flex flex-col [&>*+*]:border-t [&>*+*]:border-[var(--lx-border)]">{children}</div>
-        <ErrorNote message={error} />
-      </SoftCard>
+        <ErrorMessage error={error} />
+      </Card>
     </SoftSection>
   )
 }
@@ -93,8 +94,8 @@ function SignInExperienceSection() {
 
   const dirty = useMemo(() => !!exp && !!saved && JSON.stringify(exp) !== JSON.stringify(saved), [exp, saved])
 
-  if (loadError) return <ErrorNote message={`Could not load the sign-in experience: ${loadError}`} />
-  if (!exp) return <div role="status" aria-busy="true" aria-label="Loading the sign-in experience"><SoftSkeleton className="h-64" /></div>
+  if (loadError) return <ErrorMessage error={`Could not load the sign-in experience: ${loadError}`} />
+  if (!exp) return <div role="status" aria-busy="true" aria-label="Loading the sign-in experience"><Skeleton className="h-64" /></div>
 
   const edit = (fn: (draft: SignInExperienceRow) => SignInExperienceRow) => {
     setExp((cur) => (cur ? fn(structuredClone(cur)) : cur))
@@ -260,12 +261,12 @@ function SignInExperienceSection() {
       </SectionCard>
 
       <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-3 rounded-6 bg-[var(--lx-surface)] p-2.5 shadow-raised">
-        <BusyButton onClick={() => { setSaveError(null); setConfirming(true) }} busy={saving} disabled={!dirty}><Save /> Save sign-in experience</BusyButton>
+        <Button onClick={() => { setSaveError(null); setConfirming(true) }} loading={saving} disabled={!dirty}><Save /> Save sign-in experience</Button>
         <Button variant="ghost" disabled={!dirty || saving} onClick={() => { setExp(saved); setSaveError(null) }}><RotateCcw /> Discard changes</Button>
         {dirty && <TintTag tone="warning">Unsaved changes</TintTag>}
         {justSaved && !dirty && <TintTag tone="positive">Saved</TintTag>}
       </div>
-      {saveError && errSection === null && <ErrorNote message={saveError} />}
+      {saveError && errSection === null && <ErrorMessage error={saveError} />}
 
       <ConfirmDialog
         isOpen={confirming}
@@ -318,7 +319,7 @@ function RetentionRow({ policy, onSaved }: { policy: RetentionPolicyView; onSave
   }
 
   return (
-    <SoftCard className="flex flex-col gap-3">
+    <Card className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="m-0 text-body font-semibold leading-5">{label}</h3>
         <p className="m-0 text-caption text-[var(--lx-fg-muted)]">Updated {fmt.datetime(policy.updated_at)}</p>
@@ -337,10 +338,10 @@ function RetentionRow({ policy, onSaved }: { policy: RetentionPolicyView; onSave
       </div>
       {tooShort && <p className="m-0 text-label text-[var(--lx-warning-fg)]">Below the minimum of {min} days; the server will refuse it.</p>}
       <div className="flex items-center gap-2">
-        <BusyButton variant="outline" onClick={() => { setError(null); setConfirming(true) }} busy={saving} disabled={!dirty}><Save /> Save</BusyButton>
+        <Button variant="outline" onClick={() => { setError(null); setConfirming(true) }} loading={saving} disabled={!dirty}><Save /> Save</Button>
         {saved && !dirty && <TintTag tone="positive">Saved</TintTag>}
       </div>
-      <ErrorNote message={error} />
+      <ErrorMessage error={error} />
       <ConfirmDialog
         isOpen={confirming}
         title={`Change how long the ${label.toLowerCase()} is kept?`}
@@ -355,7 +356,7 @@ function RetentionRow({ policy, onSaved }: { policy: RetentionPolicyView; onSave
           ? 'Records of this kind are kept forever.'
           : `Records older than ${days} days are erased by the next retention run${shorter ? ', including ones the current setting still keeps. They cannot be brought back' : ''}.`}</p>
       </ConfirmDialog>
-    </SoftCard>
+    </Card>
   )
 }
 
@@ -373,10 +374,10 @@ function RetentionSection() {
         <h2 className="m-0 text-title font-semibold leading-7">Data retention</h2>
         <p className="m-0 mt-1 text-body-sm leading-5 text-[var(--lx-fg-muted)]">How long each kind of record is kept before the retention job erases it.</p>
       </div>
-      {error ? <ErrorNote message={`Could not load the retention schedule: ${error}`} /> : !schedule ? (
-        <div role="status" aria-busy="true" aria-label="Loading the retention schedule"><SoftSkeleton className="h-40" /></div>
+      {error ? <ErrorMessage error={`Could not load the retention schedule: ${error}`} /> : !schedule ? (
+        <div role="status" aria-busy="true" aria-label="Loading the retention schedule"><Skeleton className="h-40" /></div>
       ) : schedule.policies.length === 0 ? (
-        <p className="m-0 text-body-sm text-[var(--lx-fg-muted)]">No retention policies are set; the server uses its configured defaults.</p>
+        <EmptyState compact title="No retention policies are set">The server uses its configured defaults.</EmptyState>
       ) : (
         <div className="flex flex-col gap-3">
           {schedule.policies.map((p) => (

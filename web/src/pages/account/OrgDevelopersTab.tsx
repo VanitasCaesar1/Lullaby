@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ErrorMessage, SuccessMessage } from '@/components/feedback/ErrorMessage'
 import { Cpu, KeyRound, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/shadcn/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/shadcn/dialog'
 import { Input } from '@/components/shadcn/input'
 import { Toggle } from '@/components/shadcn/toggle'
-import { Notice, SoftCard, SoftEmpty, SoftList, SoftListRow, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
+import { Card, EmptyState, ListSkeleton, Notice, SoftList, SoftListRow, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
 import { ConfirmDialog, CopyValue, Field, FormDialog, SelectField, type MintProof } from '@/components/dashboard/shared'
 import { ApiError } from '@/lib/api'
 import { orgDevelopers, type AccountOrgScopes } from '@/lib/api-helpers'
@@ -16,7 +17,6 @@ import {
 import { useAuth } from '@/lib/auth'
 import { fmt } from '@/lib/utils'
 import { OrgWebhooksSection } from './OrgWebhooksSection'
-import { Feedback, ListLoading } from './_parts/Feedback'
 import { errText } from './orgShared'
 
 /**
@@ -27,7 +27,7 @@ import { errText } from './orgShared'
 
 function ScopePicker({ options, value, onChange }: { options: ScopeOption[]; value: string[]; onChange: (next: string[]) => void }) {
   if (options.length === 0) {
-    return <p className="m-0 text-label text-[var(--lx-fg-muted)]">No scopes are registered yet. A platform administrator registers them.</p>
+    return <EmptyState compact title="No scopes are registered yet">A platform administrator registers them.</EmptyState>
   }
   return (
     <div className="flex flex-col gap-2" role="group" aria-label="Scopes">
@@ -186,7 +186,7 @@ export function OrgDevelopersTab({ orgId, scopes }: { orgId: string; scopes: Acc
     } catch (err) { setConfirmError(errText(err)) } finally { setBusy(false) }
   }
 
-  if (loading) return <ListLoading />
+  if (loading) return <ListSkeleton rows={3} />
 
   if (refused) {
     return (
@@ -201,7 +201,8 @@ export function OrgDevelopersTab({ orgId, scopes }: { orgId: string; scopes: Acc
 
   return (
     <div className="flex flex-col gap-7">
-      <Feedback success={success} error={error} />
+      <SuccessMessage>{success}</SuccessMessage>
+      <ErrorMessage error={error} />
       {block && <Notice tone="info">{block}</Notice>}
 
       <SoftSection
@@ -214,7 +215,7 @@ export function OrgDevelopersTab({ orgId, scopes }: { orgId: string; scopes: Acc
           </Button>
         </div>
         {live.length === 0 ? (
-          <SoftEmpty title="No live API keys">Create a key for a service that needs to call an API for this organization.</SoftEmpty>
+          <EmptyState title="No live API keys">Create a key for a service that needs to call an API for this organization.</EmptyState>
         ) : (
           <Tray>
             <SoftList>
@@ -264,14 +265,14 @@ export function OrgDevelopersTab({ orgId, scopes }: { orgId: string; scopes: Acc
           </Button>
         </div>
         {liveApps.length === 0 ? (
-          <SoftEmpty title="No machine apps">Create an app for a service that signs in with its own secret.</SoftEmpty>
+          <EmptyState title="No machine apps">Create an app for a service that signs in with its own secret.</EmptyState>
         ) : (
           <div className="flex flex-col gap-4">
             {liveApps.map((app) => {
               const secrets = liveCredentials(app)
               return (
                 <Tray key={app.client_id}>
-                  <SoftCard className="flex flex-col gap-3 p-5">
+                  <Card className="flex flex-col gap-3 p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="m-0 flex items-center gap-2 text-body font-medium leading-5"><Cpu size={16} aria-hidden /> {app.name}</p>
@@ -288,7 +289,7 @@ export function OrgDevelopersTab({ orgId, scopes }: { orgId: string; scopes: Acc
                     </div>
                     <CopyValue value={app.client_id} label={`Copy client id of ${app.name}`} />
                     {app.credentials.length === 0 ? (
-                      <p className="m-0 text-label text-[var(--lx-fg-muted)]">No secret yet. The app cannot get a token until you add one.</p>
+                      <EmptyState compact title="No secret yet">The app can't get a token until you add one.</EmptyState>
                     ) : (
                       <SoftList>
                         {app.credentials.map((c) => (
@@ -305,7 +306,7 @@ export function OrgDevelopersTab({ orgId, scopes }: { orgId: string; scopes: Acc
                         ))}
                       </SoftList>
                     )}
-                  </SoftCard>
+                  </Card>
                 </Tray>
               )
             })}

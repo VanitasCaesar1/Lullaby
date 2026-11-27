@@ -1,13 +1,13 @@
 import { useState, useEffect, useCallback } from 'react'
+import { ErrorMessage, SuccessMessage } from '@/components/feedback/ErrorMessage'
 import { credentialsApi, securityApi, type Credential, type SecurityScore } from '@/lib/api'
 import { Button } from '@/components/shadcn/button'
 import { Link } from 'react-router'
 import { describeError } from '@/lib/errors'
 import { Mail, Phone, Key, Trash2, Star, Shield } from 'lucide-react'
 import { fmt } from '@/lib/utils'
-import { SoftCard, SoftEmpty, SoftList, SoftListRow, SoftMeter, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
-import { Feedback, ListLoading } from './_parts/Feedback'
-import { useConfirm } from './_parts/ConfirmDialog'
+import { Card, EmptyState, ListSkeleton, SoftList, SoftListRow, SoftMeter, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
+import { useConfirm } from '@/components/dashboard/shared'
 
 const typeIcon = (t: string) => {
   if (t === 'email') return Mail
@@ -68,9 +68,10 @@ export function Credentials() {
         subtitle={<>How you sign in. To change your email use <Link to="/account/email" className="font-medium text-[var(--lx-accent-fg)] hover:underline">Email address</Link>.</>}
       />
 
-      <Feedback success={success} error={error} />
+      <SuccessMessage>{success}</SuccessMessage>
+      <ErrorMessage error={error} />
 
-      {loading ? <ListLoading /> : (
+      {loading ? <ListSkeleton rows={3} /> : (
         <>
           {creds.length > 0 ? (
             <SoftSection title="Methods" footnote="The primary method cannot be removed. Make another verified method primary first.">
@@ -111,7 +112,7 @@ export function Credentials() {
               </Tray>
             </SoftSection>
           ) : error ? null : (
-            <SoftEmpty title="No login methods">Phone numbers, emails and passkeys you sign in with appear here.</SoftEmpty>
+            <EmptyState title="No login methods">Phone numbers, emails and passkeys you sign in with appear here.</EmptyState>
           )}
 
           {score && (
@@ -120,7 +121,7 @@ export function Credentials() {
               footnote={score.recommendations.length > 0 ? undefined : 'Nothing to improve right now.'}
             >
               <Tray>
-                <SoftCard className="flex flex-col gap-4 p-5">
+                <Card className="flex flex-col gap-4 p-5">
                   <div className="flex items-center gap-3">
                     <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)]">
                       <Shield size={18} />
@@ -139,7 +140,7 @@ export function Credentials() {
                       </ul>
                     </div>
                   )}
-                </SoftCard>
+                </Card>
               </Tray>
             </SoftSection>
           )}

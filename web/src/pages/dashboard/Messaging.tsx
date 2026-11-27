@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Send, Settings2 } from 'lucide-react'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
@@ -6,7 +7,7 @@ import {
   Notice, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag,
 } from '@/components/soft/soft-kit'
 import {
-  ConfirmDialog, ErrorNote, Field, FormDialog, ListSkeleton, SelectField, type MintProof,
+  ConfirmDialog, Field, FormDialog, ListSkeleton, SelectField, type MintProof,
 } from '@/components/dashboard/shared'
 import { adminErrorText, getMessaging, resetMessaging, saveMessaging, testMessaging } from '@/lib/api-helpers'
 import {
@@ -113,7 +114,7 @@ export default function Messaging() {
   const header = <SoftPageHeader title="Email and SMS" subtitle="The providers that deliver sign-in codes, links and security alerts." />
 
   if (loadError) {
-    return <SoftPage>{header}<ErrorNote message={`Could not load the email and SMS settings: ${loadError}`} /></SoftPage>
+    return <SoftPage>{header}<ErrorMessage error={`Could not load the email and SMS settings: ${loadError}`} /></SoftPage>
   }
   if (!data) {
     return <SoftPage>{header}<ListSkeleton rows={4} label="Loading email and SMS settings" /></SoftPage>

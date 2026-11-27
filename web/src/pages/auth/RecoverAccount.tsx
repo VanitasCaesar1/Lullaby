@@ -15,6 +15,7 @@
  */
 
 import { useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Check, KeyRound, Mail, MessageSquare } from 'lucide-react'
 import { SignInFrame } from '@/components/auth/SignInFrame'
 import { Button } from '@/components/shadcn/button'
@@ -23,7 +24,7 @@ import { SoftField } from '@/components/soft/soft-kit'
 import { CaptchaWidget, useCaptchaGate } from '@/components/CaptchaWidget'
 import { apiPost, friendlyError, isCaptchaRequired, sendRecoveryCode, startRecovery } from '@/lib/api-helpers'
 import { getOAuthParams } from '@/lib/oauth'
-import { BackButton, FormError, IconBadge, OtpField, StepHeader, SubmitButton, TextLink } from '@/pages/auth/signin-parts'
+import { BackButton, IconBadge, OtpField, StepHeader, SubmitButton, TextLink } from '@/pages/auth/signin-parts'
 
 type Rung = 'phone_code' | 'email_code' | 'backup_code'
 type Step = 'identify' | 'choose' | 'code' | 'new_password' | 'done'
@@ -175,7 +176,7 @@ export function RecoverAccount() {
             {challenged && gate.captcha && (
               <CaptchaWidget siteKey={gate.captcha.siteKey} tokenRef={gate.tokenRef} widgetRef={gate.widgetRef} />
             )}
-            <FormError error={error} />
+            <ErrorMessage error={error} />
             <SubmitButton pending={loading} busy="Continuing…">Continue</SubmitButton>
             <p className="m-0 text-center"><TextLink href="/login">Back to sign in</TextLink></p>
           </form>
@@ -212,7 +213,7 @@ export function RecoverAccount() {
               <CaptchaWidget siteKey={gate.captcha.siteKey} tokenRef={gate.tokenRef} widgetRef={gate.widgetRef} />
             </div>
           )}
-          <FormError error={error} className="mt-4" />
+          <ErrorMessage error={error} className="mt-4" />
           <p className="m-0 mt-6 text-label leading-5 text-[var(--lx-fg-muted)]">
             None of these work? A phone or email added in the last 7 days does not count. Contact support from the app you use.
           </p>
@@ -243,7 +244,7 @@ export function RecoverAccount() {
             ) : (
               <OtpField value={code} onChange={(val) => { setCode(val); setError('') }} />
             )}
-            <FormError error={error} />
+            <ErrorMessage error={error} />
             <SubmitButton pending={loading} busy="Checking…">Continue</SubmitButton>
           </form>
           {rung !== 'backup_code' && (
@@ -271,7 +272,7 @@ export function RecoverAccount() {
             <SoftField label="Confirm password" htmlFor="recover-confirm">
               <Input id="recover-confirm" name="confirm-password" type="password" placeholder="Confirm password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />
             </SoftField>
-            <FormError error={error} />
+            <ErrorMessage error={error} />
             <SubmitButton pending={loading} busy="Saving…">Save password</SubmitButton>
           </form>
         </>

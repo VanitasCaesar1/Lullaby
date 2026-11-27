@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Activity, ShieldCheck, TrendingUp, UserPlus } from 'lucide-react'
 import {
   analyticsApi, type ActiveUsersSeries, type MfaSeries, type SignInsSeries, type SignupsSeries,
@@ -6,9 +7,8 @@ import {
 import { Kpi } from '@/components/panelui/kpi'
 import { RollingNumber } from '@/components/panelui/rolling-number'
 import {
-  CardHeader, SegmentedPill, SoftCard, SoftEmpty, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, SoftSkeleton, TintTag, Tray,
+  Card, CardTitleRow, EmptyState, SegmentedControl, Skeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray,
 } from '@/components/soft/soft-kit'
-import { ErrorNote } from '@/components/dashboard/shared'
 import { ChartLegend, TimeChart, type ChartRow, type ChartSeries } from '@/components/dashboard/charts'
 import { describeError } from '@/lib/errors'
 import { fmt } from '@/lib/utils'
@@ -132,16 +132,16 @@ export default function Analytics() {
       <SoftPageHeader
         title="Analytics"
         subtitle="Accounts, sign-ins and two-step verification over time. Every number is counted from the database; days are UTC."
-        actions={<SegmentedPill label="Range" items={RANGES} value={days} onChange={setDays} />}
+        actions={<SegmentedControl label="Range" items={RANGES} value={days} onChange={setDays} />}
       />
 
       {loading && kpis.length === 0 ? (
         <div role="status" aria-busy="true" aria-label="Loading analytics" className="flex flex-col gap-6">
           <Tray className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
-            {Array.from({ length: 4 }, (_, i) => <SoftSkeleton key={i} className="h-[8.5rem]" />)}
+            {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-[8.5rem]" />)}
           </Tray>
-          <SoftSkeleton className="h-72" />
-          <SoftSkeleton className="h-72" />
+          <Skeleton className="h-72" />
+          <Skeleton className="h-72" />
         </div>
       ) : (
         <>
@@ -170,29 +170,29 @@ export default function Analytics() {
               title="Sign-ups"
               footnote="Accounts created per day. An account that was deleted is not counted."
             >
-              <SoftCard className="flex flex-col gap-4">
-                <CardHeader title="New accounts" subtitle={signups.data ? `${fmt.number(signups.data.total)} in the last ${label}` : undefined} />
-                <ErrorNote message={signups.error} />
+              <Card className="flex flex-col gap-4">
+                <CardTitleRow title="New accounts" subtitle={signups.data ? `${fmt.number(signups.data.total)} in the last ${label}` : undefined} />
+                <ErrorMessage error={signups.error} />
                 {signups.data && (signups.data.total === 0
-                  ? <SoftEmpty title="No sign-ups in this range" />
+                  ? <EmptyState title="No sign-ups in this range" />
                   : <TimeChart kind="bars" rows={signupRows} series={[{ ...BLUE, label: 'New accounts' }]} ariaLabel={`New accounts per day, last ${label}`} />)}
-              </SoftCard>
+              </Card>
             </SoftSection>
 
             <SoftSection
               title="Active users"
               footnote="An account counts when it signs in. An app that stays signed in on a refresh token is not visible here."
             >
-              <SoftCard className="flex flex-col gap-4">
-                <CardHeader
+              <Card className="flex flex-col gap-4">
+                <CardTitleRow
                   title={active.data?.granularity === 'month' ? 'Active each month' : 'Active each day'}
                   subtitle={active.data ? `${fmt.number(active.data.latest.dau)} today · ${fmt.number(active.data.latest.mau)} in 30 days` : undefined}
                 />
-                <ErrorNote message={active.error} />
+                <ErrorMessage error={active.error} />
                 {active.data && (active.data.series.every((p) => p.count === 0)
-                  ? <SoftEmpty title="No sign-ins in this range" />
+                  ? <EmptyState title="No sign-ins in this range" />
                   : <TimeChart kind="bars" rows={activeRows} series={[{ ...BLUE, label: 'Active accounts' }]} ariaLabel={`Active accounts, last ${label}`} />)}
-              </SoftCard>
+              </Card>
             </SoftSection>
           </div>
 
@@ -201,13 +201,13 @@ export default function Analytics() {
             footnote="Every attempt, successful or not, by how the person signed in. A sign-in path that records no method shows as Not recorded."
           >
             <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-              <SoftCard className="flex flex-col gap-4">
-                <CardHeader title="Per day" action={<ChartLegend series={OUTCOMES} />} />
-                <ErrorNote message={signIns.error} />
+              <Card className="flex flex-col gap-4">
+                <CardTitleRow title="Per day" action={<ChartLegend series={OUTCOMES} />} />
+                <ErrorMessage error={signIns.error} />
                 {signIns.data && (attempts === 0
-                  ? <SoftEmpty title="No sign-ins in this range" />
+                  ? <EmptyState title="No sign-ins in this range" />
                   : <TimeChart kind="bars" rows={signInRows} series={OUTCOMES} ariaLabel={`Sign-ins per day, last ${label}`} />)}
-              </SoftCard>
+              </Card>
               <div className="flex flex-col gap-2.5">
                 <h3 className="m-0 px-1 text-body font-semibold leading-5">By method</h3>
                 {signIns.data && signIns.data.methods.length > 0 ? (
@@ -227,7 +227,7 @@ export default function Analytics() {
                     })}
                   </SoftList>
                 ) : (
-                  <SoftCard><SoftEmpty title="No sign-ins in this range" /></SoftCard>
+                  <Card><EmptyState title="No sign-ins in this range" /></Card>
                 )}
               </div>
             </div>
@@ -238,20 +238,20 @@ export default function Analytics() {
             footnote="Accounts that have an authenticator app or a passkey now, by the day the first one was added. An account that turned its factor off is not counted."
           >
             <div className="grid items-start gap-4 xl:grid-cols-2">
-              <SoftCard className="flex flex-col gap-4">
-                <CardHeader
+              <Card className="flex flex-col gap-4">
+                <CardTitleRow
                   title="Adoption"
                   subtitle={mfa.data ? `${percent(mfa.data.current.adoption_rate)} of ${fmt.number(mfa.data.current.users)} accounts today` : undefined}
                 />
-                <ErrorNote message={mfa.error} />
+                <ErrorMessage error={mfa.error} />
                 {mfa.data && <TimeChart kind="area" rows={adoptionRows} series={[ADOPTION]} valueFormat={percent} ariaLabel={`Share of accounts with a second factor, last ${label}`} />}
-              </SoftCard>
-              <SoftCard className="flex flex-col gap-4">
-                <CardHeader title="New enrolments" action={<ChartLegend series={ENROLMENTS} />} />
+              </Card>
+              <Card className="flex flex-col gap-4">
+                <CardTitleRow title="New enrolments" action={<ChartLegend series={ENROLMENTS} />} />
                 {mfa.data && (mfa.data.series.every((p) => p.new_totp + p.new_passkey === 0)
-                  ? <SoftEmpty title="No new factors in this range" />
+                  ? <EmptyState title="No new factors in this range" />
                   : <TimeChart kind="bars" rows={enrolmentRows} series={ENROLMENTS} ariaLabel={`New authenticator apps and passkeys, last ${label}`} />)}
-              </SoftCard>
+              </Card>
             </div>
           </SoftSection>
         </>

@@ -1,12 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Download } from 'lucide-react'
 import { accountApi, deletionApi, type DeletionChallenge, type DeletionMethods } from '@/lib/api'
 import { describeError } from '@/lib/errors'
 import { useProductName } from '@/lib/product'
 import { Button } from '@/components/shadcn/button'
-import { CardHeader, Notice, SoftCard, SoftPage, SoftPageHeader, SoftSection, SoftSkeleton, Tray } from '@/components/soft/soft-kit'
+import { Card, CardTitleRow, Notice, Skeleton, SoftPage, SoftPageHeader, SoftSection, Tray } from '@/components/soft/soft-kit'
 import { OtpField, PasswordField } from '@/pages/auth/signin-parts'
-import { Busy, Feedback } from './_parts/Feedback'
 
 /**
  * Export, and deleting one's own account: the person proves it is them (their password, or a code sent to their
@@ -39,25 +39,25 @@ export function DeleteAccount() {
 
       <SoftSection title="Export" footnote="Includes your profile, login history, active sessions and connected apps.">
         <Tray>
-          <SoftCard className="flex flex-col gap-4 p-5">
-            <CardHeader title="Export your data" />
+          <Card className="flex flex-col gap-4 p-5">
+            <CardTitleRow title="Export your data" />
             <div>
-              <Button onClick={handleExport} disabled={exporting}>
-                <Busy on={exporting} />{!exporting && <Download />} Download (JSON)
+              <Button onClick={handleExport} disabled={exporting} loading={exporting}>
+                <Download /> Download (JSON)
               </Button>
             </div>
-          </SoftCard>
+          </Card>
         </Tray>
       </SoftSection>
 
-      <Feedback error={error} />
+      <ErrorMessage error={error} />
 
       <SoftSection title="Delete">
         <Tray>
-          <SoftCard className="flex flex-col gap-4 p-5">
-            <CardHeader title={`Delete your ${product} account`} />
+          <Card className="flex flex-col gap-4 p-5">
+            <CardTitleRow title={`Delete your ${product} account`} />
             <DeleteFlow />
-          </SoftCard>
+          </Card>
         </Tray>
       </SoftSection>
     </SoftPage>
@@ -122,10 +122,10 @@ function DeleteFlow() {
       window.setTimeout(() => window.location.replace('/universal-login'), 2500)
     }, 'Your account was not deleted. Try again.')
 
-  const errorNote = error ? <Notice tone="error">{error}</Notice> : null
+  const errorNote = <ErrorMessage error={error} />
 
   if (phase.at === 'loading') {
-    return error ? errorNote : <div aria-busy="true" className="flex flex-col gap-3"><SoftSkeleton className="h-5 w-2/3 rounded-lg" /><SoftSkeleton className="h-11 rounded-2xl" /></div>
+    return error ? errorNote : <div aria-busy="true" className="flex flex-col gap-3"><Skeleton className="h-5 w-2/3 rounded-lg" /><Skeleton className="h-11 rounded-2xl" /></div>
   }
 
   if (phase.at === 'deleted') {
@@ -140,8 +140,8 @@ function DeleteFlow() {
         </Notice>
         {errorNote}
         <div>
-          <Button variant="destructive" onClick={() => void erase(phase.proof)} disabled={pending}>
-            <Busy on={pending} /> Delete my account
+          <Button variant="destructive" onClick={() => void erase(phase.proof)} disabled={pending} loading={pending}>
+            Delete my account
           </Button>
         </div>
       </div>
@@ -156,7 +156,7 @@ function DeleteFlow() {
         <OtpField value={code} onChange={setCode} onComplete={(c) => verify(challenge, c)} autoFocus />
         {errorNote}
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={pending || code.length !== 6}><Busy on={pending} /> Continue</Button>
+          <Button type="submit" disabled={pending || code.length !== 6} loading={pending}>Continue</Button>
           <Button type="button" variant="ghost" disabled={pending} onClick={() => void sendCode(challenge.channel)}>Send a new code</Button>
         </div>
       </form>
@@ -174,7 +174,7 @@ function DeleteFlow() {
       {methods.password ? (
         <form onSubmit={withPassword} className="flex flex-col gap-3">
           <PasswordField label="Password" value={password} onChange={setPassword} autoComplete="current-password" />
-          <div><Button type="submit" variant="outline" disabled={pending}><Busy on={pending} /> Confirm with password</Button></div>
+          <div><Button type="submit" variant="outline" disabled={pending} loading={pending}>Confirm with password</Button></div>
         </form>
       ) : null}
       {anyCode ? (

@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { KeyRound, RefreshCw, Users } from 'lucide-react'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
-import { Notice, SoftCard, SoftList, SoftListRow, SoftRows, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
+import { Card, Notice, SoftList, SoftListRow, SoftRows, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
 import { directoryApi } from '@/lib/api/directory'
 import { describeError } from '@/lib/errors'
 import {
   MAX_LIVE_TOKENS, TOKEN_ONCE_NOTE, attentionLines, directoryUnavailable, errorLine, linkStateLabel, liveTokens,
   noDirectoryYet, stateCopy, tokenLine, type DirectoryGroup, type DirectorySummary, type DirectoryUser,
 } from '@/lib/scimAdmin'
-import { ConfirmDialog, CopyValue, ErrorNote, Field, FormDialog, ListSkeleton } from './shared'
+import { ConfirmDialog, CopyValue, Field, FormDialog, ListSkeleton } from './shared'
 
 const PAGE = 25
 const FORM_ID = 'make-directory-token'
@@ -97,8 +98,8 @@ export default function DirectorySyncCard({ orgId, orgName, canManage }: { orgId
       footnote="Connect Entra ID or Okta so your people and groups arrive on their own. Lullaby never changes an owner's access from the directory; everyone else, administrators included, follows it."
     >
       <Tray>
-        <SoftCard className="flex flex-col gap-3">
-          <ErrorNote message={error} />
+        <Card className="flex flex-col gap-3">
+          <ErrorMessage error={error} />
           {summary === undefined ? <ListSkeleton rows={1} label="Loading directory sync" /> : summary === null ? (
             <>
               <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">Directory sync is not set up. {canManage ? 'Set it up to get a connection address and a token for your identity provider.' : 'An owner can set it up.'}</p>
@@ -148,7 +149,7 @@ export default function DirectorySyncCard({ orgId, orgName, canManage }: { orgId
               )}
             </>
           )}
-        </SoftCard>
+        </Card>
       </Tray>
 
       {summary && (
@@ -156,7 +157,7 @@ export default function DirectorySyncCard({ orgId, orgName, canManage }: { orgId
           <Tray>
             <p className="m-0 px-1 text-body-sm font-medium"><Users aria-hidden className="mr-1.5 inline size-4" />People from the directory</p>
             {users.length === 0 ? (
-              <SoftCard><p className="m-0 text-body-sm text-[var(--lx-fg-muted)]">Nobody has arrived yet.</p></SoftCard>
+              <Card><p className="m-0 text-body-sm text-[var(--lx-fg-muted)]">Nobody has arrived yet.</p></Card>
             ) : (
               <SoftList>
                 {users.map((u) => {

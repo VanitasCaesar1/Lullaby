@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
+import { Button } from '@/components/shadcn/button'
 import { usersApi, jsonBytes, type UserMetadata } from '@/lib/api/users'
-import { BusyButton, ConfirmDialog, ErrorNote, ListSkeleton, Field } from '@/components/dashboard/shared'
+import { ConfirmDialog, ListSkeleton, Field } from '@/components/dashboard/shared'
 import { Textarea } from '@/components/shadcn/textarea'
-import { CardHeader, Notice, SoftCard } from '@/components/soft/soft-kit'
+import { Card, CardTitleRow, Notice } from '@/components/soft/soft-kit'
 import { fmt } from '@/lib/utils'
 
 type Which = 'public_metadata' | 'private_metadata'
@@ -55,7 +57,7 @@ export function MetadataTab({ userId, readOnlyNote }: { userId: string; readOnly
     }
   }
 
-  if (!data) return loadError ? <ErrorNote message={loadError} /> : <ListSkeleton rows={2} label="Loading metadata" />
+  if (!data) return loadError ? <ErrorMessage error={loadError} /> : <ListSkeleton rows={2} label="Loading metadata" />
 
   const card = (which: Which, title: string, subtitle: string, max: number) => {
     const parsed = parseObject(drafts[which])
@@ -63,8 +65,8 @@ export function MetadataTab({ userId, readOnlyNote }: { userId: string; readOnly
     const over = size !== null && size > max
     const dirty = parsed.ok ? JSON.stringify(parsed.value) !== JSON.stringify(data[which]) : true
     return (
-      <SoftCard key={which}>
-        <CardHeader title={title} subtitle={subtitle} />
+      <Card key={which}>
+        <CardTitleRow title={title} subtitle={subtitle} />
         <Field
           className="mt-3"
           label={<span className="sr-only">{title} (JSON)</span>}
@@ -80,10 +82,10 @@ export function MetadataTab({ userId, readOnlyNote }: { userId: string; readOnly
           />
         </Field>
         <div className="mt-3 flex items-center gap-3">
-          <BusyButton busy={busy === which} disabled={!dirty || !parsed.ok || over || busy !== null} onClick={() => setConfirming(which)}>Save {which === 'public_metadata' ? 'public' : 'private'}</BusyButton>
+          <Button loading={busy === which} disabled={!dirty || !parsed.ok || over || busy !== null} onClick={() => setConfirming(which)}>Save {which === 'public_metadata' ? 'public' : 'private'}</Button>
           {saved === which && <span role="status" className="text-label text-[var(--lx-success-fg)]">Saved</span>}
         </div>
-      </SoftCard>
+      </Card>
     )
   }
 

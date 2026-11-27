@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ErrorMessage, SuccessMessage } from '@/components/feedback/ErrorMessage'
 import { KeyRound, ListChecks, Pencil, Play, Plus, RefreshCw, RotateCcw, Trash2, Webhook } from 'lucide-react'
 import { Button } from '@/components/shadcn/button'
 import { Checkbox } from '@/components/shadcn/checkbox'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/shadcn/dialog'
 import { Input } from '@/components/shadcn/input'
-import { Notice, SoftEmpty, SoftList, SoftListRow, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
-import { ConfirmDialog, CopyValue, ErrorNote, Field, FormDialog, ToggleRow, type MintProof } from '@/components/dashboard/shared'
+import { EmptyState, ListSkeleton, Notice, SoftList, SoftListRow, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
+import { ConfirmDialog, CopyValue, Field, FormDialog, ToggleRow, type MintProof } from '@/components/dashboard/shared'
 import { ApiError } from '@/lib/api'
 import { orgWebhooks, type HookDelivery } from '@/lib/api-helpers'
 import { standing } from '@/lib/developerCredentials'
@@ -16,7 +17,6 @@ import {
 } from '@/lib/orgWebhooks'
 import { useAuth } from '@/lib/auth'
 import { fmt } from '@/lib/utils'
-import { Feedback, ListLoading } from './_parts/Feedback'
 import { errText } from './orgShared'
 
 /**
@@ -50,8 +50,8 @@ function Deliveries({ orgId, hook, canReplay, onReplay }: { orgId: string; hook:
         <p className="m-0 break-all font-mono text-label text-[var(--lx-fg-muted)]">{hook.url}</p>
         <Button variant="outline" onClick={load} disabled={loading} aria-label="Refresh deliveries"><RefreshCw /> Refresh</Button>
       </div>
-      <ErrorNote message={error} />
-      {!loading && rows.length === 0 ? <SoftEmpty title="No deliveries yet">Events sent to this endpoint are listed here.</SoftEmpty> : (
+      <ErrorMessage error={error} />
+      {!loading && rows.length === 0 ? <EmptyState title="No deliveries yet">Events sent to this endpoint are listed here.</EmptyState> : (
         <Tray>
           <SoftList>
             {rows.map((d) => (
@@ -179,7 +179,7 @@ export function OrgWebhooksSection({ orgId, myScopes }: { orgId: string; myScope
     } catch (err) { setConfirmError(errText(err)) } finally { setBusy(false) }
   }
 
-  if (loading) return <ListLoading />
+  if (loading) return <ListSkeleton rows={3} />
   if (refused) {
     return (
       <Notice tone="info" title="Managed by a seat in this organization">
@@ -190,7 +190,8 @@ export function OrgWebhooksSection({ orgId, myScopes }: { orgId: string; myScope
 
   return (
     <>
-      <Feedback success={success} error={error} />
+      <SuccessMessage>{success}</SuccessMessage>
+      <ErrorMessage error={error} />
       <SoftSection
         title="Webhooks"
         footnote="Lullaby sends a signed HTTPS request to your endpoint when something changes in this organization: members, invitations, roles, sign-in and directory settings, and security notices for owners. A child organization's events reach its parent's webhooks, carrying the child's id."
@@ -202,7 +203,7 @@ export function OrgWebhooksSection({ orgId, myScopes }: { orgId: string; myScope
           </Button>
         </div>
         {hooks.length === 0 ? (
-          <SoftEmpty title="No webhooks">Add an endpoint to hear about changes in this organization without polling.</SoftEmpty>
+          <EmptyState title="No webhooks">Add an endpoint to hear about changes in this organization without polling.</EmptyState>
         ) : (
           <div className="flex flex-col gap-3">
             {hooks.map((h) => (

@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { sessionApi, type Session } from '@/lib/api'
 import { Button } from '@/components/shadcn/button'
-import { SoftCard, SoftEmpty, SoftList, SoftListRow, SoftPage, SoftPageHeader, TintTag } from '@/components/soft/soft-kit'
-import { ConfirmDialog, ErrorNote, ListSkeleton } from '@/components/dashboard/shared'
+import { Card, EmptyState, SoftList, SoftListRow, SoftPage, SoftPageHeader, TintTag } from '@/components/soft/soft-kit'
+import { ConfirmDialog, ListSkeleton } from '@/components/dashboard/shared'
 import { fmt } from '@/lib/utils'
 import { Monitor, Smartphone, Trash2, LogOut } from 'lucide-react'
 
@@ -46,10 +47,10 @@ export default function Sessions() {
         actions={<Button variant="destructive" onClick={() => { setConfirmError(''); setConfirmAll(true) }}><LogOut /> Revoke All Others</Button>}
       />
 
-      <ErrorNote message={error} />
+      <ErrorMessage error={error} />
 
       {loading ? <ListSkeleton rows={3} label="Loading sessions" /> :
-        sessions.length === 0 ? <SoftCard><SoftEmpty title="No active sessions">Sessions appear here when you sign in.</SoftEmpty></SoftCard> : (
+        sessions.length === 0 ? <Card><EmptyState title="No active sessions">Sessions appear here when you sign in.</EmptyState></Card> : (
           <SoftList>
             {sessions.map((session) => {
               const Icon = DeviceIcon(session)

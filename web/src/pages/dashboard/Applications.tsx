@@ -1,12 +1,13 @@
 import { useState, useEffect, useCallback } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { clientApi, type ClientInput, type OAuthClient } from '@/lib/api'
 import { Button } from '@/components/shadcn/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/shadcn/dialog'
 import { Input } from '@/components/shadcn/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table'
 import { Textarea } from '@/components/shadcn/textarea'
-import { Notice, SoftEmpty, SoftPage, SoftPageHeader, TintTag } from '@/components/soft/soft-kit'
-import { ConfirmDialog, CopyButton, CopyValue, ErrorNote, Field, FormDialog, ListSkeleton, SelectField, ToggleRow, splitList, type MintProof } from '@/components/dashboard/shared'
+import { EmptyState, Notice, SoftPage, SoftPageHeader, TintTag } from '@/components/soft/soft-kit'
+import { ConfirmDialog, CopyButton, CopyValue, Field, FormDialog, ListSkeleton, SelectField, ToggleRow, splitList, type MintProof } from '@/components/dashboard/shared'
 import { fmt } from '@/lib/utils'
 import { safeUrl } from '@/lib/safeUrl'
 import { describeError } from '@/lib/errors'
@@ -171,13 +172,13 @@ export default function Applications() {
         actions={<Button onClick={openCreate}><Plus /> New application</Button>}
       />
 
-      <ErrorNote message={listError} />
+      <ErrorMessage error={listError} />
 
       {loading && clients.length === 0 ? <ListSkeleton rows={4} label="Loading applications" /> :
         clients.length === 0 ? (listError ? null : (
-          <SoftEmpty title="No applications yet" action={<Button onClick={openCreate}><Plus /> New application</Button>}>
+          <EmptyState title="No applications yet" action={<Button onClick={openCreate}><Plus /> New application</Button>}>
             Register an app to let it sign people in.
-          </SoftEmpty>
+          </EmptyState>
         )) : (
           <Table>
             <TableHeader>

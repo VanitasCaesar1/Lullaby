@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, type FormEvent } from 'react'
+import { ErrorMessage, SuccessMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Textarea } from '@/components/shadcn/textarea'
@@ -7,10 +8,9 @@ import { accountOrgs, type AccountOrgInvitation, type AccountOrgScopes } from '@
 import { addableRoles, orgsApi, type BulkInvitationsResponse } from '@/lib/api/orgs'
 import { fmt } from '@/lib/utils'
 import { ChoiceSelect } from '@/components/dashboard/shared'
-import { Notice, SegmentedPill, SoftCard, SoftEmpty, SoftField, SoftList, SoftListRow, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
+import { Card, EmptyState, ListSkeleton, Notice, SegmentedControl, SoftField, SoftList, SoftListRow, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
 import { EXPIRY_OPTIONS, InviteResult, RoleChips, RolePicker, errText } from './orgShared'
-import { Busy, Feedback, ListLoading } from './_parts/Feedback'
-import { useConfirm } from './_parts/ConfirmDialog'
+import { useConfirm } from '@/components/dashboard/shared'
 
 type Mode = 'email' | 'phone' | 'bulk'
 
@@ -125,17 +125,18 @@ export function OrgInvitationsTab({ orgId, scopes }: { orgId: string; scopes: Ac
   const idLabel = mode === 'email' ? 'Email address' : 'Phone number'
   const days = EXPIRY_OPTIONS.find((o) => o.id === hours)?.label ?? `${hours} hours`
 
-  if (loading) return <ListLoading />
+  if (loading) return <ListSkeleton rows={3} />
 
   return (
     <div className="flex flex-col gap-7">
-      <Feedback success={success} error={error} />
+      <SuccessMessage>{success}</SuccessMessage>
+      <ErrorMessage error={error} />
 
       <SoftSection title="Invite someone" footnote={`They join with the roles you choose. The link works for ${days} and only for the invited address. Up to 20 invitations an hour for this organization.`}>
         <Tray>
-          <SoftCard className="p-5">
+          <Card className="p-5">
             <form onSubmit={submit} className="flex flex-col gap-4">
-              <SegmentedPill
+              <SegmentedControl
                 label="Invite by"
                 value={mode}
                 onChange={(m) => { setMode(m); setIdentifier('') }}
@@ -171,12 +172,12 @@ export function OrgInvitationsTab({ orgId, scopes }: { orgId: string; scopes: Ac
                 <ChoiceSelect id="invite-expiry" label="Link valid for" className="w-40" value={hours} onChange={setHours} options={EXPIRY_OPTIONS} />
               </SoftField>
               <div className="flex justify-end">
-                <Button type="submit" disabled={sending}>
-                  {sending ? <Busy on /> : mode === 'email' ? <Mail /> : <Send />} {mode === 'bulk' ? 'Send invitations' : 'Send invitation'}
+                <Button type="submit" disabled={sending} loading={sending}>
+                  {mode === 'email' ? <Mail /> : <Send />} {mode === 'bulk' ? 'Send invitations' : 'Send invitation'}
                 </Button>
               </div>
             </form>
-          </SoftCard>
+          </Card>
         </Tray>
       </SoftSection>
 
@@ -219,7 +220,7 @@ export function OrgInvitationsTab({ orgId, scopes }: { orgId: string; scopes: Ac
 
       <SoftSection title="Pending invitations" footnote="Send again gives the invitation a new link and a new expiry, using the length chosen above. The old link stops working.">
         {invites.length === 0 ? (
-          <SoftEmpty title="No pending invitations">Invitations you send wait here until they are accepted.</SoftEmpty>
+          <EmptyState title="No pending invitations">Invitations you send wait here until they are accepted.</EmptyState>
         ) : (
           <Tray>
             <SoftList>
@@ -242,8 +243,8 @@ export function OrgInvitationsTab({ orgId, scopes }: { orgId: string; scopes: Ac
                   }
                   trailing={
                     <span className="flex shrink-0 items-center gap-1">
-                      <Button variant="outline" size="sm" disabled={resending === inv.id} onClick={() => resend(inv)}>
-                        {resending === inv.id ? <Busy on /> : <RotateCw />} Send again
+                      <Button variant="outline" size="sm" disabled={resending === inv.id} onClick={() => resend(inv)} loading={resending === inv.id}>
+                        <RotateCw /> Send again
                       </Button>
                       {inv.status === 'pending' && (
                         <Button variant="ghost" size="icon-sm" onClick={() => revoke(inv)} aria-label="Revoke invitation" className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]">

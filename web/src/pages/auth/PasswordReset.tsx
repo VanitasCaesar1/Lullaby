@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { ArrowLeft, Mail } from 'lucide-react'
 import { SignInFrame } from '@/components/auth/SignInFrame'
 import { Input } from '@/components/shadcn/input'
@@ -6,7 +7,7 @@ import { SoftField } from '@/components/soft/soft-kit'
 import { CaptchaWidget, useCaptchaGate } from '@/components/CaptchaWidget'
 import { friendlyError, requestPasswordReset } from '@/lib/api-helpers'
 import { getOAuthParams } from '@/lib/oauth'
-import { FormError, IconBadge, StepHeader, SubmitButton, TextLink } from '@/pages/auth/signin-parts'
+import { IconBadge, StepHeader, SubmitButton, TextLink } from '@/pages/auth/signin-parts'
 
 export function PasswordReset() {
   const params = new URLSearchParams(window.location.search)
@@ -42,7 +43,7 @@ export function PasswordReset() {
             {gate.captcha && (
               <CaptchaWidget siteKey={gate.captcha.siteKey} tokenRef={gate.tokenRef} widgetRef={gate.widgetRef} />
             )}
-            <FormError error={error} />
+            <ErrorMessage error={error} />
             <SubmitButton pending={loading} busy="Sending...">Send link</SubmitButton>
             <p className="m-0 text-center">
               <TextLink href="/login" className="inline-flex items-center gap-1">

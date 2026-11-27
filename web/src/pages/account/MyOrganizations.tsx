@@ -1,14 +1,14 @@
 import { useState, useEffect, useCallback } from 'react'
+import { ErrorMessage, SuccessMessage } from '@/components/feedback/ErrorMessage'
 import { Link } from 'react-router'
 import { Button } from '@/components/shadcn/button'
 import { Building2, ArrowLeftRight, LogOut } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { accountOrgs, fetchTenants, type AccountOrgBrief } from '@/lib/api-helpers'
 import { orgsApi } from '@/lib/api/orgs'
-import { SoftEmpty, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
+import { EmptyState, ListSkeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
 import { KindChip, RoleChips, StatusChip, errText } from './orgShared'
-import { Busy, Feedback, ListLoading } from './_parts/Feedback'
-import { useConfirm } from './_parts/ConfirmDialog'
+import { useConfirm } from '@/components/dashboard/shared'
 
 interface Membership {
   org: AccountOrgBrief
@@ -106,9 +106,10 @@ export function MyOrganizations() {
     <SoftPage>
       <SoftPageHeader title="Organizations" subtitle="Organizations, departments and teams you belong to" />
 
-      <Feedback success={success} error={error} />
+      <SuccessMessage>{success}</SuccessMessage>
+      <ErrorMessage error={error} />
 
-      {loading ? <ListLoading /> : rows.length > 0 ? (
+      {loading ? <ListSkeleton rows={3} /> : rows.length > 0 ? (
         <SoftSection title="Memberships" footnote="Switch changes the organization your account is acting in.">
           <Tray>
             <SoftList>
@@ -140,8 +141,8 @@ export function MyOrganizations() {
                           </Link>
                         )}
                         {row.status === 'active' && !row.inherited && (
-                          <Button variant="outline" size="sm" disabled={isCurrent || switching === row.org.id} onClick={() => switchTo(row)}>
-                            {switching === row.org.id ? <Busy on /> : <ArrowLeftRight />} Switch
+                          <Button variant="outline" size="sm" disabled={isCurrent || switching === row.org.id} onClick={() => switchTo(row)} loading={switching === row.org.id}>
+                            <ArrowLeftRight /> Switch
                           </Button>
                         )}
                         {row.status !== 'inactive' && !row.inherited && (
@@ -152,8 +153,8 @@ export function MyOrganizations() {
                             title={row.roles.includes('owner') ? 'The owner cannot leave. Transfer ownership first.' : undefined}
                             onClick={() => leave(row)}
                             className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]"
-                          >
-                            {leaving === row.org.id ? <Busy on /> : <LogOut />} Leave
+                           loading={leaving === row.org.id}>
+                            <LogOut /> Leave
                           </Button>
                         )}
                       </span>
@@ -165,7 +166,7 @@ export function MyOrganizations() {
           </Tray>
         </SoftSection>
       ) : error ? null : (
-        <SoftEmpty title="You are not a member of any organization">Organizations you join appear here.</SoftEmpty>
+        <EmptyState title="You are not a member of any organization">Organizations you join appear here.</EmptyState>
       )}
       {dialog}
     </SoftPage>

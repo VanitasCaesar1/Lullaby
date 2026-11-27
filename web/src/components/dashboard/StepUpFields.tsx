@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Spinner } from '@/components/shadcn/spinner'
-import { SegmentedPill, SoftField } from '@/components/soft/soft-kit'
+import { SegmentedControl, SoftField } from '@/components/soft/soft-kit'
 import { useAuth } from '@/lib/auth'
 import { describeError } from '@/lib/errors'
 import { stepUpApi, type StepUpPurpose } from '@/lib/api/console'
@@ -129,7 +129,7 @@ export function useStepUp(
     <div className="flex flex-col gap-3 rounded-2xl border border-[var(--lx-border)] p-3.5" data-testid="step-up">
       <p className="m-0 text-body-sm font-medium leading-5 text-[var(--lx-fg)]">Confirm it is you</p>
       {methods.length > 1 && (
-        <SegmentedPill
+        <SegmentedControl
           label="How to confirm"
           items={methods.map((m) => ({ value: m, label: LABELS[m] }))}
           value={method}

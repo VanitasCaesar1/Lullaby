@@ -1,12 +1,12 @@
 import { useState, useEffect, useCallback, type FormEvent } from 'react'
+import { ErrorMessage, SuccessMessage } from '@/components/feedback/ErrorMessage'
 import { Link } from 'react-router'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Building2, Plus } from 'lucide-react'
 import { accountOrgs, type AccountOrgKind, type AccountOrgTreeNode } from '@/lib/api-helpers'
-import { SegmentedPill, SoftCard, SoftField, SoftSection, Tray } from '@/components/soft/soft-kit'
+import { Card, ListSkeleton, SegmentedControl, SoftField, SoftSection, Tray } from '@/components/soft/soft-kit'
 import { KIND_LABEL, KINDS, KindChip, StatusChip, errText } from './orgShared'
-import { Busy, Feedback, ListLoading } from './_parts/Feedback'
 
 const slugify = (s: string) =>
   s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 63)
@@ -64,23 +64,24 @@ export function OrgChildrenTab({ orgId }: { orgId: string }) {
     }
   }
 
-  if (loading) return <ListLoading />
+  if (loading) return <ListSkeleton rows={3} />
 
   return (
     <div className="flex flex-col gap-7">
-      <Feedback success={success} error={error} />
+      <SuccessMessage>{success}</SuccessMessage>
+      <ErrorMessage error={error} />
 
       <SoftSection title="Structure">
         <Tray>
-          <SoftCard className="px-4 py-2">
+          <Card className="px-4 py-2">
             {root && <Node node={root} depth={0} rootId={orgId} />}
-          </SoftCard>
+          </Card>
         </Tray>
       </SoftSection>
 
       <SoftSection title="Create a child organization" footnote="It sits under this organization. Members here with management roles manage it too.">
         <Tray>
-          <SoftCard className="p-5">
+          <Card className="p-5">
             <form onSubmit={submit} className="flex flex-col gap-4">
               <SoftField label="Name" htmlFor="child-name">
                 <Input
@@ -105,7 +106,7 @@ export function OrgChildrenTab({ orgId }: { orgId: string }) {
               </SoftField>
               <SoftField label="Kind">
                 <div className="overflow-x-auto">
-                  <SegmentedPill
+                  <SegmentedControl
                     label="Kind"
                     value={kind}
                     onChange={setKind}
@@ -114,12 +115,12 @@ export function OrgChildrenTab({ orgId }: { orgId: string }) {
                 </div>
               </SoftField>
               <div className="flex justify-end">
-                <Button type="submit" disabled={creating}>
-                  {creating ? <Busy on /> : <Plus />} Create
+                <Button type="submit" disabled={creating} loading={creating}>
+                  <Plus /> Create
                 </Button>
               </div>
             </form>
-          </SoftCard>
+          </Card>
         </Tray>
       </SoftSection>
     </div>

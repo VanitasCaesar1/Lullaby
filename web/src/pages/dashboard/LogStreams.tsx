@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Pencil, Play, Plus, Power, Radio, Trash2 } from 'lucide-react'
 import { Button } from '@/components/shadcn/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/shadcn/dialog'
 import { Input } from '@/components/shadcn/input'
 import {
-  Notice, SoftEmpty, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag,
+  EmptyState, Notice, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag,
 } from '@/components/soft/soft-kit'
 import {
-  ConfirmDialog, CopyValue, ErrorNote, Field, FormDialog, ListSkeleton, SelectField, ToggleRow, type MintProof,
+  ConfirmDialog, CopyValue, Field, FormDialog, ListSkeleton, SelectField, ToggleRow, type MintProof,
 } from '@/components/dashboard/shared'
 import {
   adminErrorText, createLogStream, deleteLogStream, getLogStreams, testLogStream, updateLogStream,
@@ -128,7 +129,7 @@ export default function LogStreams() {
   )
 
   if (loadError) {
-    return <SoftPage className="soft-skin">{header}<ErrorNote message={`Could not load the log streams: ${loadError}`} /></SoftPage>
+    return <SoftPage className="soft-skin">{header}<ErrorMessage error={`Could not load the log streams: ${loadError}`} /></SoftPage>
   }
   if (!streams) {
     return <SoftPage className="soft-skin">{header}<ListSkeleton rows={3} label="Loading log streams" /></SoftPage>
@@ -143,9 +144,9 @@ export default function LogStreams() {
       {block && <Notice tone="info">{block}</Notice>}
 
       {rows.length === 0 ? (
-        <SoftEmpty title="No log streams" action={<Button onClick={openNew} disabled={!!block} title={block ?? undefined}><Plus /> Add stream</Button>}>
+        <EmptyState title="No log streams" action={<Button onClick={openNew} disabled={!!block} title={block ?? undefined}><Plus /> Add stream</Button>}>
           A stream starts at the newest event and sends every event after it, in order. Nothing older is sent.
-        </SoftEmpty>
+        </EmptyState>
       ) : (
         <SoftSection
           title="Streams"

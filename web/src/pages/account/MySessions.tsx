@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react'
+import { ErrorMessage, SuccessMessage } from '@/components/feedback/ErrorMessage'
 import { sessionApi, type Session } from '@/lib/api'
 import { Button } from '@/components/shadcn/button'
 import { Monitor, Smartphone, Trash2, LogOut } from 'lucide-react'
 import { fmt } from '@/lib/utils'
-import { SoftEmpty, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
-import { Feedback, ListLoading } from './_parts/Feedback'
-import { useConfirm } from './_parts/ConfirmDialog'
+import { EmptyState, ListSkeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
+import { useConfirm } from '@/components/dashboard/shared'
 
 export function MySessions() {
   const [sessions, setSessions] = useState<Session[]>([])
@@ -55,9 +55,10 @@ export function MySessions() {
         ) : undefined}
       />
 
-      <Feedback success={success} error={error} />
+      <SuccessMessage>{success}</SuccessMessage>
+      <ErrorMessage error={error} />
 
-      {loading ? <ListLoading /> : sessions.length > 0 ? (
+      {loading ? <ListSkeleton rows={3} /> : sessions.length > 0 ? (
         <SoftSection title="Signed in" footnote="Revoking a session signs that device out. You stay signed in here.">
           <Tray>
             <SoftList>
@@ -87,7 +88,7 @@ export function MySessions() {
           </Tray>
         </SoftSection>
       ) : error ? null : (
-        <SoftEmpty title="No active sessions">Devices you sign in on show up here.</SoftEmpty>
+        <EmptyState title="No active sessions">Devices you sign in on show up here.</EmptyState>
       )}
       {dialog}
     </SoftPage>

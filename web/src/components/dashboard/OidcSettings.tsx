@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
-import { CardHeader, Notice, SoftCard, TintTag } from '@/components/soft/soft-kit'
+import { Card, CardTitleRow, Notice, TintTag } from '@/components/soft/soft-kit'
 import { orgApi, type OidcClaimMapping, type Organization, type SsoConfig } from '@/lib/api'
 import { adminErrorText } from '@/lib/api-helpers'
 import { Link, RefreshCw } from 'lucide-react'
-import { BusyButton, ConfirmDialog, CopyButton, ErrorNote, Field } from './shared'
+import { ConfirmDialog, CopyButton, Field } from './shared'
 
 type SsoWrite = (proof?: string) => Promise<{ message: string; draft?: { version: number } }>
 
@@ -98,8 +99,8 @@ export default function OidcSettings({
   )
 
   return (
-    <SoftCard>
-      <CardHeader title="OpenID Connect" action={oidc ? <TintTag tone="positive">Configured</TintTag> : undefined} />
+    <Card>
+      <CardTitleRow title="OpenID Connect" action={oidc ? <TintTag tone="positive">Configured</TintTag> : undefined} />
 
       <div className="mt-4 flex flex-col gap-4">
         <div>
@@ -153,13 +154,13 @@ export default function OidcSettings({
           </p>
         </div>
 
-        <ErrorNote message={error} />
+        <ErrorMessage error={error} />
         {message && <Notice tone="positive">{message}</Notice>}
 
         <div className="flex flex-wrap items-center gap-2">
-          <BusyButton busy={busy} onClick={save}>
+          <Button loading={busy} onClick={save}>
             <Link /> Save OIDC draft
-          </BusyButton>
+          </Button>
           {oidc && (
             <Button variant="outline" disabled={busy} onClick={() => void run(() => orgApi.refreshOidcDiscovery(org.id))}>
               <RefreshCw /> Refresh discovery
@@ -179,6 +180,6 @@ export default function OidcSettings({
       >
         <p>The draft is not live until it is published. You are changing it as a platform administrator, not as a member of the organization.</p>
       </ConfirmDialog>
-    </SoftCard>
+    </Card>
   )
 }

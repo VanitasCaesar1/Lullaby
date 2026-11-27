@@ -9,7 +9,7 @@ import { Spinner } from '@/components/shadcn/spinner'
 // demand, each behind a calm Soft UI fallback. `named` adapts a named export for React.lazy.
 import { UniversalLogin } from '@/pages/UniversalLogin'
 import { SignInFrame } from '@/components/auth/SignInFrame'
-import { SoftPage, SoftPageHeader, SoftSkeleton } from '@/components/soft/soft-kit'
+import { Skeleton, SoftPage, SoftPageHeader } from '@/components/soft/soft-kit'
 import { signInPath } from '@/lib/returnTo'
 import { useProductName } from '@/lib/product'
 import { usePageTitle } from '@/lib/document-title'
@@ -224,10 +224,10 @@ function SignInFallback() {
   return (
     <SignInFrame>
       <div role="status" aria-label="Loading" className="flex flex-col gap-4">
-        <SoftSkeleton className="mx-auto h-7 w-2/3 rounded-xl" />
-        <SoftSkeleton className="h-12 rounded-2xl" />
-        <SoftSkeleton className="h-12 rounded-2xl" />
-        <SoftSkeleton className="h-11 rounded-full" />
+        <Skeleton className="mx-auto h-7 w-2/3 rounded-xl" />
+        <Skeleton className="h-12 rounded-2xl" />
+        <Skeleton className="h-12 rounded-2xl" />
+        <Skeleton className="h-11 rounded-full" />
       </div>
     </SignInFrame>
   )
@@ -239,7 +239,7 @@ function PageFallback({ title }: { title: string }) {
     <SoftPage>
       <SoftPageHeader title={title} />
       <div role="status" aria-label="Loading" className="flex flex-col gap-3">
-        {Array.from({ length: 4 }, (_, i) => <SoftSkeleton key={i} className="h-14 rounded-2xl" />)}
+        {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-14 rounded-2xl" />)}
       </div>
     </SoftPage>
   )
@@ -250,7 +250,7 @@ function ShellFallback({ title, width }: { title: string; width: 'console' | 'ac
   return (
     <div className="flex h-screen overflow-hidden bg-[var(--lx-bg)]">
       <div className="w-[72px] shrink-0 p-3 lg:w-[248px]">
-        <SoftSkeleton className="h-full rounded-5" />
+        <Skeleton className="h-full rounded-5" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <div className="h-16 shrink-0" />

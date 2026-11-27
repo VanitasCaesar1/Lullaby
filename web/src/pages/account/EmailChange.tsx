@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { useAuth } from '@/lib/auth'
 import { accountApi } from '@/lib/api'
 import { describeError } from '@/lib/errors'
@@ -7,8 +8,7 @@ import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Link } from 'react-router'
 import { Mail, CheckCircle } from 'lucide-react'
-import { Notice, SoftCard, SoftField, SoftPage, SoftPageHeader, SoftRows, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
-import { Busy, Feedback } from './_parts/Feedback'
+import { Card, Notice, SoftField, SoftPage, SoftPageHeader, SoftRows, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
 
 export function EmailChange() {
   const [state] = useAuth()
@@ -51,7 +51,7 @@ export function EmailChange() {
 
       <SoftSection title="Current email">
         <Tray>
-          <SoftCard className="px-5 py-2">
+          <Card className="px-5 py-2">
             <SoftRows
               rows={[
                 {
@@ -66,13 +66,13 @@ export function EmailChange() {
                 }]),
               ]}
             />
-          </SoftCard>
+          </Card>
         </Tray>
       </SoftSection>
 
       <SoftSection title="New email" footnote="We send a verification link to the new address. Your email does not change until you open the link.">
         <Tray>
-          <SoftCard className="p-5">
+          <Card className="p-5">
             {sent ? (
               <div className="flex flex-col items-center gap-1 py-4 text-center" role="status">
                 <span aria-hidden className="mb-2 grid size-12 place-items-center rounded-full bg-[var(--lx-success-soft)] text-[var(--lx-success-fg)]">
@@ -112,13 +112,13 @@ export function EmailChange() {
                   onChange={setProof}
                   onError={setError}
                 />
-                <Feedback error={error} />
+                <ErrorMessage error={error} />
                 <div className="flex justify-end">
-                  <Button type="submit" disabled={saving}><Busy on={saving} /> Send verification</Button>
+                  <Button type="submit" disabled={saving} loading={saving}>Send verification</Button>
                 </div>
               </form>
             )}
-          </SoftCard>
+          </Card>
         </Tray>
       </SoftSection>
     </SoftPage>

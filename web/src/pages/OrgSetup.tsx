@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { useLocation } from 'react-router'
 import { CheckCircle, Globe, Trash2 } from 'lucide-react'
 import { SignInFrame } from '@/components/auth/SignInFrame'
@@ -6,9 +7,9 @@ import { CopyButton } from '@/components/dashboard/shared'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Textarea } from '@/components/shadcn/textarea'
-import { Notice, SegmentedPill, SoftField, TintTag } from '@/components/soft/soft-kit'
+import { EmptyState, Notice, SegmentedControl, SoftField, TintTag } from '@/components/soft/soft-kit'
 import { ENCRYPTION_NOTE, fingerprintDisplay } from '@/lib/samlSp'
-import { FormError, OtpField, StepHeader, SubmitButton } from '@/pages/auth/signin-parts'
+import { OtpField, StepHeader, SubmitButton } from '@/pages/auth/signin-parts'
 import {
   setupApi, SetupError, type OidcInput, type SamlInput, type ScimDirectory, type SetupDomain, type SetupState,
 } from '@/lib/api/setup'
@@ -171,13 +172,13 @@ function CodeStep({ token, onSignedIn }: { token: string; onSignedIn: () => Prom
       {sent ? (
         <form onSubmit={(e: FormEvent) => { e.preventDefault(); void verify(code) }} className="flex flex-col gap-4">
           <OtpField value={code} onChange={setCode} onComplete={(c) => void verify(c)} />
-          <FormError error={error} />
+          <ErrorMessage error={error} />
           <SubmitButton pending={pending} busy="Checking..." disabled={code.length !== 6}>Continue</SubmitButton>
           <Button type="button" variant="ghost" onClick={() => void send()} disabled={pending}>Send a new code</Button>
         </form>
       ) : (
         <div className="flex flex-col gap-4">
-          <FormError error={error} />
+          <ErrorMessage error={error} />
           <SubmitButton type="button" pending={pending} busy="Sending..." onClick={() => void send()}>Send me a code</SubmitButton>
         </div>
       )}
@@ -237,8 +238,8 @@ function DomainStep({ st, reload }: { st: SetupState; reload: () => Promise<Setu
         </SoftField>
         <Button type="submit" disabled={busy === 'add' || !domain.trim()}>Add</Button>
       </form>
-      <FormError error={error} />
-      {rows.length === 0 ? <p className="m-0 text-body-sm text-[var(--lx-fg-muted)]">No domains yet.</p> : (
+      <ErrorMessage error={error} />
+      {rows.length === 0 ? <EmptyState compact title="No domains yet" /> : (
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {rows.map((d) => (
             <li key={d.id} className="rounded-2xl bg-[var(--lx-bg-subtle)] p-3.5">
@@ -326,7 +327,7 @@ function ConnectionStep({ st, reload }: { st: SetupState; reload: () => Promise<
 
   return (
     <Section title="Your identity provider">
-      <SegmentedPill
+      <SegmentedControl
         label="Protocol"
         value={kind}
         onChange={(v) => setKind(v as Kind)}
@@ -348,7 +349,7 @@ function ConnectionStep({ st, reload }: { st: SetupState; reload: () => Promise<
       <form onSubmit={save} className="flex flex-col gap-3">
         {kind === 'saml' ? (
           <>
-            <SegmentedPill
+            <SegmentedControl
               label="How to give us the settings"
               value={mode}
               onChange={(v) => setMode(v as SamlMode)}
@@ -371,7 +372,7 @@ function ConnectionStep({ st, reload }: { st: SetupState; reload: () => Promise<
             <SoftField label="Client secret" help="Stored encrypted. Leave it empty to keep the one already saved."><Input type="password" autoComplete="off" value={oidc.client_secret} onChange={(e) => setOidc({ ...oidc, client_secret: e.target.value })} /></SoftField>
           </>
         )}
-        <FormError error={error} />
+        <ErrorMessage error={error} />
         {saved && <Notice tone="positive">Saved as a draft. Next, test it.</Notice>}
         {draft && !saved && <Notice tone="info">A draft is saved (version {draft.version}). Saving again replaces it.</Notice>}
         <SubmitButton pending={busy} busy="Saving...">Save settings</SubmitButton>
@@ -404,7 +405,7 @@ function TestStep({ st, reload }: { st: SetupState; reload: () => Promise<SetupS
           <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">
             You will sign in at your identity provider and come back here. The test signs nobody in.
           </p>
-          <FormError error={error} />
+          <ErrorMessage error={error} />
           <SubmitButton type="button" pending={busy} busy="Opening..." onClick={() => void start()}>{last ? 'Run the test again' : 'Start the test'}</SubmitButton>
         </>
       )}
@@ -445,7 +446,7 @@ function SubmitStep({ st, reload }: { st: SetupState; reload: () => Promise<Setu
             </ul>
           )}
           {!draft.tested && <Notice tone="warning">This version has not passed a test sign-in. You can still send it, but the owners will see that it was not tested.</Notice>}
-          <FormError error={error} />
+          <ErrorMessage error={error} />
           {note && <Notice tone="info">{note}</Notice>}
           <SubmitButton type="button" pending={busy} busy="Sending..." onClick={() => void run(async () => {
             const res = await setupApi.submit(draft.version)
@@ -485,13 +486,13 @@ function FreshCode({ onFresh }: { onFresh: () => void }) {
       {requestId ? (
         <form onSubmit={(e: FormEvent) => { e.preventDefault(); void verify(code) }} className="flex flex-col gap-3">
           <OtpField value={code} onChange={setCode} onComplete={(c) => void verify(c)} />
-          <FormError error={error} />
+          <ErrorMessage error={error} />
           <SubmitButton pending={pending} busy="Checking..." disabled={code.length !== 6}>Continue</SubmitButton>
           <Button type="button" variant="ghost" onClick={() => void send()} disabled={pending}>Send a new code</Button>
         </form>
       ) : (
         <>
-          <FormError error={error} />
+          <ErrorMessage error={error} />
           <SubmitButton type="button" pending={pending} busy="Sending..." onClick={() => void send()}>Email me a code</SubmitButton>
         </>
       )}
@@ -535,7 +536,7 @@ function DirectoryStep({ st, reload }: { st: SetupState; reload: () => Promise<S
         nobody gains or loses access until an owner switches it on.
       </p>
       {directory && <Fact label="Base URL for your identity provider" value={directory.base_url} />}
-      <FormError error={error} />
+      <ErrorMessage error={error} />
       {shown && (
         <Notice tone="positive" title="Copy this token now">
           <span className="block">It is shown once. We keep only a scrambled copy, so nobody can show it to you again.</span>
@@ -591,7 +592,7 @@ function FinishStep({ st, onDone }: { st: SetupState; onDone: () => void }) {
         {st.intents.includes('scim') && st.scim?.available && <li>Directory sync: {st.scim.directory ? `${st.scim.directory.tokens.length} ${st.scim.directory.tokens.length === 1 ? 'token' : 'tokens'} made` : 'not set up'}</li>}
       </ul>
       <Notice tone="info">Finishing ends this link. The owners get a summary, and an owner can issue a new link if more is needed.</Notice>
-      <FormError error={error} />
+      <ErrorMessage error={error} />
       <SubmitButton type="button" pending={busy} busy="Finishing..." onClick={async () => {
         setBusy(true); setError('')
         try { await setupApi.complete(); onDone() } catch (err) { setError(errorText(err)); setBusy(false) }

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { ErrorMessage, SuccessMessage } from '@/components/feedback/ErrorMessage'
 import { recoveryApi, type RecoveryContact } from '@/lib/api'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
@@ -7,9 +8,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Phone, Plus, Trash2 } from 'lucide-react'
 import { fmt } from '@/lib/utils'
 import { describeError } from '@/lib/errors'
-import { Notice, SoftEmpty, SoftField, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, Tray } from '@/components/soft/soft-kit'
-import { Busy, Feedback, ListLoading } from './_parts/Feedback'
-import { useConfirm } from './_parts/ConfirmDialog'
+import { EmptyState, ListSkeleton, SoftField, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, Tray } from '@/components/soft/soft-kit'
+import { useConfirm } from '@/components/dashboard/shared'
 
 const MAX_CONTACTS = 3
 const RELATIONSHIPS = ['Family', 'Friend', 'Colleague', 'Other']
@@ -80,9 +80,10 @@ export function RecoveryContacts() {
         }
       />
 
-      <Feedback success={success} error={showAdd ? '' : error} />
+      <SuccessMessage>{success}</SuccessMessage>
+      <ErrorMessage error={showAdd ? '' : error} />
 
-      {loading ? <ListLoading /> : (
+      {loading ? <ListSkeleton rows={3} /> : (
         <SoftSection
           title="Contacts"
           footnote={`People you trust, by phone number. If you are locked out of your account, they can help you get back in. You can add up to ${MAX_CONTACTS}.`}
@@ -112,12 +113,12 @@ export function RecoveryContacts() {
               </SoftList>
             </Tray>
           ) : (
-            <SoftEmpty
+            <EmptyState
               title="No recovery contacts yet"
               action={<Button onClick={openAdd}><Plus /> Add your first recovery contact</Button>}
             >
               A trusted person who can help you back in.
-            </SoftEmpty>
+            </EmptyState>
           )}
         </SoftSection>
       )}
@@ -145,11 +146,11 @@ export function RecoveryContacts() {
                 </SelectContent>
               </Select>
             </SoftField>
-            {showAdd && error ? <Notice tone="error">{error}</Notice> : null}
+            {showAdd && error ? <ErrorMessage error={error} /> : null}
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setShowAdd(false)}>Cancel</Button>
-            <Button onClick={handleAdd} disabled={adding}><Busy on={adding} /> Add contact</Button>
+            <Button onClick={handleAdd} disabled={adding} loading={adding}>Add contact</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -4,7 +4,7 @@ import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Textarea } from '@/components/shadcn/textarea'
 import { Toggle } from '@/components/shadcn/toggle'
-import { Notice, SoftCard, SoftEmpty, SoftList, SoftListRow, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
+import { Card, EmptyState, Notice, SoftList, SoftListRow, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
 import { ConfirmDialog, Field, FormDialog, type MintProof } from '@/components/dashboard/shared'
 import { accountOrgs, type AccountOrgInvitation, type AccountOrgScopes } from '@/lib/api-helpers'
 import { orgRolesApi } from '@/lib/api/orgs'
@@ -193,12 +193,12 @@ export default function RolesEditor({ orgId, scopes, canEdit, isOwner, isPlatfor
         footnote={`A custom role is a set of permissions you choose, given to members next to their template role. It never makes anyone an owner or admin. A role with a permission that manages the organization (shown in yellow) can be written only by an owner. Up to ${MAX_CUSTOM_ROLES} roles.`}
       >
         {roles.length === 0 ? (
-          <SoftEmpty
+          <EmptyState
             title="No custom roles yet"
             action={canEdit ? <Button onClick={openCreate}><Plus /> New role</Button> : undefined}
           >
             Make a role such as "Front desk with billing view" from the permissions below.
-          </SoftEmpty>
+          </EmptyState>
         ) : (
           <Tray>
             <SoftList>

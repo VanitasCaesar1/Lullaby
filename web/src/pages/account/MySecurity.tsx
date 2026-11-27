@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, type FormEvent } from 'react'
+import { ErrorMessage, SuccessMessage } from '@/components/feedback/ErrorMessage'
 import { mfaApi, authApi, ssoLinksApi, type SsoLinkRow } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { describeError, errorCode } from '@/lib/errors'
@@ -10,8 +11,7 @@ import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/shadcn/dialog'
 import { Smartphone, Key, Fingerprint, Plus, Trash2, Copy, Check, RefreshCw, Lock, Building2 } from 'lucide-react'
-import { Notice, SoftCard, SoftEmpty, SoftField, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
-import { Busy, Feedback, ListLoading } from './_parts/Feedback'
+import { Card, EmptyState, ListSkeleton, Notice, SoftField, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
 
 // GET /2fa/passkeys answers { passkeys: [{ id, name, created_at, last_used_at }] } with Unix
 // seconds; `platform` is shown when the server sends it. Older builds returned a bare array
@@ -327,7 +327,8 @@ export function MySecurity() {
         </Notice>
       )}
 
-      <Feedback success={success} error={showTotpSetup ? '' : error} />
+      <SuccessMessage>{success}</SuccessMessage>
+      <ErrorMessage error={showTotpSetup ? '' : error} />
       {pendingPasskey && (
         <Notice
           title="Create your passkey"
@@ -337,7 +338,7 @@ export function MySecurity() {
         </Notice>
       )}
 
-      {loading ? <ListLoading rows={4} /> : (
+      {loading ? <ListSkeleton rows={4} /> : (
         <>
           <SoftSection
             title="2-step verification"
@@ -355,8 +356,8 @@ export function MySecurity() {
                       <Button variant="destructive" size="sm" className={rowButton} onClick={openDisable}>Turn off</Button>
                     </span>
                   ) : (
-                    <Button variant="outline" size="sm" className={rowButton} onClick={() => startTotpSetup()} disabled={setupLoading}>
-                      {setupLoading ? <Busy on /> : <Plus />} Set up
+                    <Button variant="outline" size="sm" className={rowButton} onClick={() => startTotpSetup()} disabled={setupLoading} loading={setupLoading}>
+                      <Plus /> Set up
                     </Button>
                   )}
                 />
@@ -398,7 +399,7 @@ export function MySecurity() {
                 </SoftList>
               </Tray>
             ) : (
-              <SoftEmpty title="No passkeys registered" className="py-6" />
+              <EmptyState title="No passkeys registered" className="py-6" />
             )}
           </SoftSection>
 
@@ -432,7 +433,7 @@ export function MySecurity() {
             footnote={user?.password_set === false ? undefined : 'At least 8 characters.'}
           >
             <Tray>
-              <SoftCard className="p-5">
+              <Card className="p-5">
                 {user?.password_set === false ? (
                   <div className="flex items-center gap-3">
                     <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)]"><Lock size={18} /></span>
@@ -450,16 +451,16 @@ export function MySecurity() {
                     <SoftField label="Confirm new password" htmlFor="pw-confirm">
                       <Input id="pw-confirm" type="password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} autoComplete="new-password" aria-label="Confirm new password" />
                     </SoftField>
-                    {pwError && <Notice tone="error">{pwError}</Notice>}
+                    <ErrorMessage error={pwError} />
                     <div aria-live="polite" className="empty:absolute">{pwSuccess && <Notice tone="positive">{pwSuccess}</Notice>}</div>
                     <div className="flex justify-end">
-                      <Button type="submit" disabled={pwSaving}>
-                        {pwSaving ? <><Busy on /> Saving...</> : 'Change password'}
+                      <Button type="submit" disabled={pwSaving} loading={pwSaving}>
+                        {pwSaving ? 'Saving…' : 'Change password'}
                       </Button>
                     </div>
                   </form>
                 )}
-              </SoftCard>
+              </Card>
             </Tray>
           </SoftSection>
         </>
@@ -506,12 +507,12 @@ export function MySecurity() {
                 onChange={(e) => { setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setError('') }}
               />
             </SoftField>
-            {error ? <Notice tone="error">{error}</Notice> : null}
+            <ErrorMessage error={error} />
           </form>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setShowTotpSetup(false)}>Cancel</Button>
-            <Button type="submit" form="totp-setup" disabled={setupLoading || totpCode.length < 6}>
-              {setupLoading ? <><Busy on /> Verifying...</> : 'Verify & Enable'}
+            <Button type="submit" form="totp-setup" disabled={setupLoading || totpCode.length < 6} loading={setupLoading}>
+              {setupLoading ? 'Verifying…' : 'Verify & Enable'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -539,7 +540,7 @@ export function MySecurity() {
           </form>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setShowTotpDisable(false)} disabled={disabling}>Cancel</Button>
-            <Button type="submit" form="totp-disable" variant="destructive" disabled={disabling}><Busy on={disabling} /> Turn off</Button>
+            <Button type="submit" form="totp-disable" variant="destructive" disabled={disabling} loading={disabling}>Turn off</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

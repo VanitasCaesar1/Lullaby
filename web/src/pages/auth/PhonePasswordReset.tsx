@@ -8,6 +8,7 @@
  */
 
 import { useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Check } from 'lucide-react'
 import { SignInFrame } from '@/components/auth/SignInFrame'
 import { Input } from '@/components/shadcn/input'
@@ -15,7 +16,7 @@ import { SoftField } from '@/components/soft/soft-kit'
 import { CaptchaWidget, useCaptchaGate } from '@/components/CaptchaWidget'
 import { apiPost, friendlyError, initiatePhoneReset } from '@/lib/api-helpers'
 import { getOAuthParams } from '@/lib/oauth'
-import { BackButton, FormError, IconBadge, OtpField, StepHeader, SubmitButton, TextLink } from '@/pages/auth/signin-parts'
+import { BackButton, IconBadge, OtpField, StepHeader, SubmitButton, TextLink } from '@/pages/auth/signin-parts'
 
 type Step = 'phone' | 'otp' | 'new_password' | 'done'
 
@@ -91,7 +92,7 @@ export function PhonePasswordReset() {
             {gate.captcha && (
               <CaptchaWidget siteKey={gate.captcha.siteKey} tokenRef={gate.tokenRef} widgetRef={gate.widgetRef} />
             )}
-            <FormError error={error} />
+            <ErrorMessage error={error} />
             <SubmitButton pending={loading} busy="Sending...">Send code</SubmitButton>
             <p className="m-0 text-center"><TextLink href="/login">Back to sign in</TextLink></p>
           </form>
@@ -105,7 +106,7 @@ export function PhonePasswordReset() {
           <StepHeader title="Enter code">Sent to {phone}</StepHeader>
           <form onSubmit={handleVerifyAndReset} className="flex flex-col gap-5">
             <OtpField value={otp} onChange={(val) => { setOtp(val); setError('') }} />
-            <FormError error={error} />
+            <ErrorMessage error={error} />
             <SubmitButton>Continue</SubmitButton>
           </form>
         </>
@@ -122,7 +123,7 @@ export function PhonePasswordReset() {
             <SoftField label="Confirm password" htmlFor="reset-confirm">
               <Input id="reset-confirm" name="confirm-password" type="password" placeholder="Confirm password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />
             </SoftField>
-            <FormError error={error} />
+            <ErrorMessage error={error} />
             <SubmitButton pending={loading} busy="Resetting...">Reset password</SubmitButton>
           </form>
         </>

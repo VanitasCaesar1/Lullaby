@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { useNavigate } from 'react-router'
 import {
   adminApi, type AdminSession, type SecurityEvent, type ImpersonateResult,
@@ -14,9 +15,9 @@ import { Input } from '@/components/shadcn/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/shadcn/tabs'
 import { Textarea } from '@/components/shadcn/textarea'
 import {
-  CardHeader, Notice, SoftCard, SoftEmpty, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftRows, SoftSection, StatusDot, TintTag, type TagTone,
+  Card, CardTitleRow, EmptyState, Notice, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftRows, SoftSection, StatusDot, type TagTone, TintTag,
 } from '@/components/soft/soft-kit'
-import { ConfirmDialog, CopyButton, CopyValue, ErrorNote, Field, ListSkeleton } from '@/components/dashboard/shared'
+import { ConfirmDialog, CopyButton, CopyValue, Field, ListSkeleton } from '@/components/dashboard/shared'
 import { fmt } from '@/lib/utils'
 import { ProfileDialog } from './user-parts/ProfileDialog'
 import { SecurityTab } from './user-parts/SecurityTab'
@@ -221,7 +222,7 @@ export default function UserDetail({ userId }: UserDetailProps) {
       />
 
       {notice && <Notice tone="positive">{notice}</Notice>}
-      <ErrorNote message={loadError} />
+      <ErrorMessage error={loadError} />
 
       {loading && !user ? (
         <ListSkeleton rows={5} label="Loading user" />
@@ -262,12 +263,12 @@ export default function UserDetail({ userId }: UserDetailProps) {
               </Notice>
             )}
             <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-              <SoftCard>
-                <CardHeader title="Account" subtitle="What this account has on file." />
+              <Card>
+                <CardTitleRow title="Account" subtitle="What this account has on file." />
                 <SoftRows className="mt-2" rows={detailRows} />
-              </SoftCard>
-              <SoftCard className="self-start">
-                <CardHeader title="Console role" subtitle="Who can open this console, and how far. Only an owner can change roles." />
+              </Card>
+              <Card className="self-start">
+                <CardTitleRow title="Console role" subtitle="Who can open this console, and how far. Only an owner can change roles." />
                 {allow('users.role') ? (
                   <>
                     <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Console role">
@@ -297,7 +298,7 @@ export default function UserDetail({ userId }: UserDetailProps) {
                   <p className="m-0 mt-4 text-body text-[var(--lx-fg)]">{consoleRoleLabel(user.role)}</p>
                 )}
                 {isSelf && <p className="m-0 mt-3 text-label text-[var(--lx-fg-muted)]">You cannot change your own role.</p>}
-              </SoftCard>
+              </Card>
             </div>
           </TabsContent>
 
@@ -317,9 +318,9 @@ export default function UserDetail({ userId }: UserDetailProps) {
             <div className="flex justify-end">
               {allow('users.sessions_revoke') && <Button variant="outline" disabled={isSelf || !sessions || sessions.length === 0} onClick={() => open({ kind: 'sign-out-everywhere' })}><LogOut /> Sign out everywhere</Button>}
             </div>
-            <ErrorNote message={tabErrors.sessions} />
+            <ErrorMessage error={tabErrors.sessions} />
             {!sessions ? <ListSkeleton rows={3} label="Loading sessions" /> :
-              sessions.length === 0 ? <SoftCard><SoftEmpty title="No active sessions">This user is signed out everywhere.</SoftEmpty></SoftCard> : (
+              sessions.length === 0 ? <Card><EmptyState title="No active sessions">This user is signed out everywhere.</EmptyState></Card> : (
                 <SoftList>
                   {sessions.map((session) => {
                     const Icon = DeviceIcon(session.device_type)
@@ -349,9 +350,9 @@ export default function UserDetail({ userId }: UserDetailProps) {
           <TabsContent value="activity" className="flex flex-col gap-7">
             <SignInHistory userId={user.id} />
             <SoftSection title="Security events" footnote="Lockouts, changes to the account and other events recorded against this person.">
-              <ErrorNote message={tabErrors.activity} />
+              <ErrorMessage error={tabErrors.activity} />
               {!activity ? <ListSkeleton rows={4} label="Loading activity" /> :
-                activity.length === 0 ? <SoftCard><SoftEmpty title="No security events for this user">Sign-ins, lockouts and changes show up here.</SoftEmpty></SoftCard> : (
+                activity.length === 0 ? <Card><EmptyState title="No security events for this user">Sign-ins, lockouts and changes show up here.</EmptyState></Card> : (
                   <SoftList>
                     {activity.map((event) => (
                       <SoftListRow

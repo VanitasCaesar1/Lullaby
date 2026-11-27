@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Link } from 'react-router'
 import { adminApi, type ImpersonationLog } from '@/lib/api'
 import { Button } from '@/components/shadcn/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table'
-import { SoftEmpty, SoftPage, SoftPageHeader, StatusDot, type TagTone } from '@/components/soft/soft-kit'
-import { ConfirmDialog, ErrorNote, ListSkeleton, linkClass } from '@/components/dashboard/shared'
+import { EmptyState, SoftPage, SoftPageHeader, StatusDot, type TagTone } from '@/components/soft/soft-kit'
+import { ConfirmDialog, ListSkeleton, linkClass } from '@/components/dashboard/shared'
 import { fmt } from '@/lib/utils'
 import { describeError } from '@/lib/errors'
 import { RefreshCw } from 'lucide-react'
@@ -55,10 +56,10 @@ export default function ImpersonationLogs() {
         subtitle="Every time an admin acted as a user, and why"
         actions={<Button variant="outline" onClick={load} disabled={loading}><RefreshCw /> Refresh</Button>}
       />
-      <ErrorNote message={error} />
+      <ErrorMessage error={error} />
 
       {loading && logs.length === 0 ? <ListSkeleton rows={6} label="Loading impersonation logs" /> :
-        logs.length === 0 ? (error ? null : <SoftEmpty title="No impersonation sessions">Sessions started from a user's Actions tab are listed here.</SoftEmpty>) : (
+        logs.length === 0 ? (error ? null : <EmptyState title="No impersonation sessions">Sessions started from a user's Actions tab are listed here.</EmptyState>) : (
           <Table>
             <TableHeader>
               <TableRow>

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import {
   usersApi, signInLinkRefusal, type Identity, type MfaState, type PasskeyInfo, type TrustedDevice, type UserDetailData,
 } from '@/lib/api/users'
 import { Button } from '@/components/shadcn/button'
-import { ConfirmDialog, ErrorNote, ListSkeleton } from '@/components/dashboard/shared'
-import { SoftCard, SoftEmpty, SoftList, SoftListRow, SoftSection, StatusDot, TintTag } from '@/components/soft/soft-kit'
+import { ConfirmDialog, ListSkeleton } from '@/components/dashboard/shared'
+import { Card, EmptyState, SoftList, SoftListRow, SoftSection, StatusDot, TintTag } from '@/components/soft/soft-kit'
 import { fmt } from '@/lib/utils'
 import { describeError } from '@/lib/errors'
 import { Fingerprint, KeyRound, Mail, Phone, ShieldCheck, Smartphone, Globe } from 'lucide-react'
@@ -145,7 +146,7 @@ export function SecurityTab({
       </SoftSection>
 
       <SoftSection title="Second factors" footnote="Removing one is for a person who lost the device. Each removal is audited with your name.">
-        <ErrorNote message={errors.mfa} />
+        <ErrorMessage error={errors.mfa} />
         {!mfa ? <ListSkeleton rows={2} label="Loading second factors" /> : (
           <SoftList>
             <SoftListRow
@@ -169,9 +170,9 @@ export function SecurityTab({
       </SoftSection>
 
       <SoftSection title="Sign-in methods" footnote="The email and phone the person can sign in with, and the outside accounts linked to them.">
-        <ErrorNote message={errors.identities} />
+        <ErrorMessage error={errors.identities} />
         {!identities ? <ListSkeleton rows={2} label="Loading sign-in methods" /> : identities.length === 0 ? (
-          <SoftCard><SoftEmpty title="No sign-in methods">This account has no email, phone or linked account on file.</SoftEmpty></SoftCard>
+          <Card><EmptyState title="No sign-in methods">This account has no email, phone or linked account on file.</EmptyState></Card>
         ) : (
           <SoftList>
             {identities.map((i, n) => (
@@ -189,9 +190,9 @@ export function SecurityTab({
       </SoftSection>
 
       <SoftSection title="Trusted devices" footnote="Devices the person chose to trust for 30 days, so they skip the second step.">
-        <ErrorNote message={errors.devices} />
+        <ErrorMessage error={errors.devices} />
         {!devices ? <ListSkeleton rows={2} label="Loading trusted devices" /> : devices.length === 0 ? (
-          <SoftCard><SoftEmpty title="No trusted devices">The second step is asked on every new sign-in.</SoftEmpty></SoftCard>
+          <Card><EmptyState title="No trusted devices">The second step is asked on every new sign-in.</EmptyState></Card>
         ) : (
           <SoftList>
             {devices.map((d) => (

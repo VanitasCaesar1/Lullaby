@@ -12,9 +12,13 @@ PanelUI primitives; use shadcn and the soft kit.
 ## Local changes
 
 - `range-meter.tsx` lights the crest tick as well.
-- `range-meter.tsx`: the label colour on a solid fill is `var(--surface-canvas)` (light on the dark light-mode fills,
-  dark on the bright dark-mode fills) instead of `--color-neutral-900`.
-- `kpi.tsx`: the card is the soft raised card (radius 24, `--shadow-raised`, no border).
+- `range-meter.tsx`: the label colour on a solid fill is `var(--lx-bg)` (light on the dark light-mode fills, dark on
+  the bright dark-mode fills) instead of `--color-neutral-900`.
+- `kpi.tsx`: the card is the soft raised card (`rounded-5`, `shadow-raised`, no border).
 - `kpi.tsx`, `stat.tsx`: `bg-muted` -> `bg-fill-subtle` (see `../shadcn/UPSTREAM.md`).
-- The raw variables these read (`--primary`, `--primary-foreground`, `--info`, `--success`, `--warning`,
-  `--destructive`) are mapped to the tokens in `src/index.css`.
+- All four import `tv` from `@/lib/tw` (tailwind-variants with a merger that knows the token utilities) instead of
+  `tailwind-variants`.
+- The variables they read are the `--lx-*` tokens. The meter glows (`shadow-[…var(--pu-color)…]`) stay raw: they are
+  in the meter's own data colour, which no token can hold (`scripts/check-design.mjs` allows them here).
+- Correction: an earlier version of this note said `--success` and `--warning` were mapped in `src/index.css`; they
+  were read but never defined until the design system's phase 1 (`src/styles/tokens.css` now defines them).

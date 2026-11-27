@@ -1,9 +1,10 @@
 import { useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { Notice } from '@/components/soft/soft-kit'
 import { orgApi, type Organization, type SsoDraft } from '@/lib/api'
 import { adminErrorText } from '@/lib/api-helpers'
-import { BusyButton, ConfirmDialog, ErrorNote } from './shared'
+import { ConfirmDialog } from './shared'
 
 /** Fields shown by name in the draft's change list; the server names a secret and never sends its value. */
 function changeLine(change: SsoDraft['diff'][number]): string {
@@ -58,7 +59,7 @@ export default function SsoDraftBar({
             >
               Discard
             </Button>
-            <BusyButton busy={busy} onClick={() => setConfirming('publish')}>Publish</BusyButton>
+            <Button loading={busy} onClick={() => setConfirming('publish')}>Publish</Button>
           </div>
         )}
       >
@@ -71,7 +72,7 @@ export default function SsoDraftBar({
           </ul>
         )}
       </Notice>
-      <ErrorNote message={error} />
+      <ErrorMessage error={error} />
       <ConfirmDialog
         isOpen={confirming === 'publish'}
         title={`Publish draft v${draft.version} for ${org.name}?`}

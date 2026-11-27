@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table'
 import {
-  Notice, SoftCard, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, SoftSkeleton, StatusDot, TintTag, Tray, type TagTone,
+  Card, Notice, Skeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, StatusDot, type TagTone, TintTag, Tray,
 } from '@/components/soft/soft-kit'
 import { RollingNumber } from '@/components/panelui/rolling-number'
 import {
   adminErrorText, getSecretsStatus, rotateSecrets,
   type SecretsRotationRow, type SecretsStatusRow,
 } from '@/lib/api-helpers'
-import { ConfirmDialog, ErrorNote } from '@/components/dashboard/shared'
+import { ConfirmDialog } from '@/components/dashboard/shared'
 import { fmt } from '@/lib/utils'
 import { RefreshCw } from 'lucide-react'
 
@@ -26,7 +27,7 @@ const STORE_LABEL: Record<string, string> = {
 /** One headline: a quiet label, the value (a number rolls, a word is a tag), and what it means. */
 function Figure({ label, value, tag, sub }: { label: string; value?: number; tag?: { tone: TagTone; text: string } | string; sub?: string }) {
   return (
-    <SoftCard className="flex min-h-[7.5rem] flex-col gap-1.5 p-4">
+    <Card className="flex min-h-[7.5rem] flex-col gap-1.5 p-4">
       <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">{label}</p>
       <div className="flex min-h-9 items-center text-heading font-semibold leading-9 tracking-tight tabular-nums">
         {typeof tag === 'object' ? <TintTag tone={tag.tone} className="h-7 text-body-sm">{tag.text}</TintTag>
@@ -34,7 +35,7 @@ function Figure({ label, value, tag, sub }: { label: string; value?: number; tag
           : <RollingNumber value={value ?? 0} format={{ maximumFractionDigits: 0 }} locales="en-IN" duration={500} />}
       </div>
       {sub && <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">{sub}</p>}
-    </SoftCard>
+    </Card>
   )
 }
 
@@ -82,7 +83,7 @@ export default function Secrets() {
     return (
       <SoftPage className="soft-skin">
         {header}
-        <ErrorNote message={`Could not load secrets status: ${loadError}`} />
+        <ErrorMessage error={`Could not load secrets status: ${loadError}`} />
       </SoftPage>
     )
   }
@@ -91,8 +92,8 @@ export default function Secrets() {
       <SoftPage className="soft-skin">
         {header}
         <div role="status" aria-busy="true" aria-label="Loading secrets status" className="flex flex-col gap-4">
-          <SoftSkeleton className="h-32" />
-          <SoftSkeleton className="h-56" />
+          <Skeleton className="h-32" />
+          <Skeleton className="h-56" />
         </div>
       </SoftPage>
     )

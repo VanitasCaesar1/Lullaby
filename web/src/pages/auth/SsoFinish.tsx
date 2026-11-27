@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { useNavigate } from 'react-router'
 import { Building2 } from 'lucide-react'
 import { SignInFrame } from '@/components/auth/SignInFrame'
@@ -6,7 +7,7 @@ import { useProductName } from '@/lib/product'
 import { StatusCard, StatusLink } from '@/components/StatusCard'
 import { Checkbox } from '@/components/shadcn/checkbox'
 import { Notice } from '@/components/soft/soft-kit'
-import { FormError, IconBadge, NoticeLink, StepHeader, SubmitButton, TextLink } from '@/pages/auth/signin-parts'
+import { IconBadge, NoticeLink, StepHeader, SubmitButton, TextLink } from '@/pages/auth/signin-parts'
 import { startWebSession } from '@/lib/api'
 import {
   acceptTerms, codeOf, consumeSsoHandoff, fetchRequiredTerms, friendlyError, type PendingTerms, type SsoHandoff,
@@ -199,7 +200,7 @@ export function SsoFinish() {
             <Checkbox checked={termsAccepted} onCheckedChange={(v) => setTermsAccepted(v === true)} className="mt-px size-5 rounded-md" />
             <span>I have read and accept them</span>
           </label>
-          <FormError error={error} />
+          <ErrorMessage error={error} />
           <SubmitButton pending={pending} busy="Continuing...">Continue</SubmitButton>
         </form>
       </SignInFrame>

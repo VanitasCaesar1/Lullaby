@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Link, useSearchParams } from 'react-router'
 import { adminApi, type SecurityEvent } from '@/lib/api'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table'
-import { SegmentedPill, SoftEmpty, SoftPage, SoftPageHeader, TextAction, TintTag, type TagTone } from '@/components/soft/soft-kit'
-import { ErrorNote, Field, ListSkeleton, Pager, linkClass } from '@/components/dashboard/shared'
+import { EmptyState, SegmentedControl, SoftPage, SoftPageHeader, type TagTone, TextAction, TintTag } from '@/components/soft/soft-kit'
+import { Field, ListSkeleton, Pager, linkClass } from '@/components/dashboard/shared'
 import { fmt } from '@/lib/utils'
 import { ShieldAlert, AlertTriangle, Info, RefreshCw, type LucideIcon } from 'lucide-react'
 
@@ -80,7 +81,7 @@ export default function SecurityEvents() {
       />
 
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <SegmentedPill label="Severity" items={FILTERS} value={filter as (typeof FILTERS)[number]['value']} onChange={setFilter} />
+        <SegmentedControl label="Severity" items={FILTERS} value={filter as (typeof FILTERS)[number]['value']} onChange={setFilter} />
         <form onSubmit={applyUser} className="flex flex-wrap items-end gap-2">
           <Field label="User ID" className="w-72 max-w-full">
             <Input aria-label="Filter by user ID" placeholder="User ID" value={userDraft} onChange={(e) => setUserDraft(e.target.value)} className="font-mono text-label" />
@@ -90,10 +91,10 @@ export default function SecurityEvents() {
         </form>
       </div>
 
-      <ErrorNote message={error} />
+      <ErrorMessage error={error} />
 
       {loading && events.length === 0 ? <ListSkeleton rows={8} label="Loading security events" /> : events.length === 0 ? (
-        <SoftEmpty title="No security events">Nothing matches these filters.</SoftEmpty>
+        <EmptyState title="No security events">Nothing matches these filters.</EmptyState>
       ) : (
         <div className="flex flex-col gap-3">
           <Table className={loading ? 'opacity-60' : undefined}>

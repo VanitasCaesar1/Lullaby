@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { useNavigate } from 'react-router'
 import { Fingerprint, Mail, Smartphone } from 'lucide-react'
 import { SignInFrame } from '@/components/auth/SignInFrame'
@@ -6,7 +7,7 @@ import { useProductName } from '@/lib/product'
 import { StatusCard, StatusLink } from '@/components/StatusCard'
 import { Button } from '@/components/shadcn/button'
 import { TextAction } from '@/components/soft/soft-kit'
-import { BackButton, FormError, OtherWays, OtpField, StepHeader, SubmitButton } from '@/pages/auth/signin-parts'
+import { BackButton, OtherWays, OtpField, StepHeader, SubmitButton } from '@/pages/auth/signin-parts'
 import { ApiError } from '@/lib/api'
 import { codeOf, friendlyError, linkEmailCode, linkPasskeyOptions, linkVerify } from '@/lib/api-helpers'
 import { readSsoFlow } from '@/lib/oauth'
@@ -164,7 +165,7 @@ export function SsoConfirm() {
           <Button type="button" variant="outline" className="w-full" disabled={pending} onClick={() => choose('email')}>
             <Mail aria-hidden /> Email me a code
           </Button>
-          <FormError error={error} />
+          <ErrorMessage error={error} />
         </div>
         <OtherWays>
           <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">

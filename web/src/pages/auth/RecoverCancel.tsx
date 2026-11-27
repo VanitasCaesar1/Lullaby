@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { StatusCard, StatusLink } from '@/components/StatusCard'
 import { SignInFrame } from '@/components/auth/SignInFrame'
 import { apiPost, friendlyError } from '@/lib/api-helpers'
-import { FormError, StepHeader } from '@/pages/auth/signin-parts'
+import { StepHeader } from '@/pages/auth/signin-parts'
 
 /**
  * "This was not me": the link in the notices of an account recovery (`/recover/cancel?token=`).
@@ -50,7 +51,7 @@ export function RecoverCancel({ token }: { token: string }) {
         Someone asked to recover your account, or recovered it. Cancel it and nothing about your sign-in methods
         changes.
       </StepHeader>
-      <FormError error={error} />
+      <ErrorMessage error={error} />
       <Button type="button" className="w-full" disabled={pending} onClick={() => void cancel()}>
         {pending ? 'Cancelling…' : 'Cancel the recovery'}
       </Button>

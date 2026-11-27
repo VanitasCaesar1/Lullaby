@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Link } from 'react-router'
 import { useAuth } from '@/lib/auth'
 import { can } from '@/lib/consoleRoles'
@@ -7,10 +8,9 @@ import { adminApi, type EnhancedStats, type SecurityEvent, type DetailedHealth }
 import { Kpi } from '@/components/panelui/kpi'
 import { RollingNumber } from '@/components/panelui/rolling-number'
 import {
-  Notice, SoftCard, SoftEmpty, SoftList, SoftListRow, SoftMeter, SoftPage, SoftPageHeader, SoftRows, SoftSection, SoftSkeleton,
-  StatusDot, TintTag, Tray, type TagTone,
+  Card, EmptyState, Skeleton, SoftList, SoftListRow, SoftMeter, SoftPage, SoftPageHeader, SoftRows, SoftSection, StatusDot, type TagTone, TintTag, Tray,
 } from '@/components/soft/soft-kit'
-import { ErrorNote, linkClass } from '@/components/dashboard/shared'
+import { linkClass } from '@/components/dashboard/shared'
 import { cn, fmt } from '@/lib/utils'
 import {
   Users, Activity, AppWindow, Building2, TrendingUp, ShieldCheck, Smartphone, UserPlus, Server, Monitor, Globe, type LucideIcon,
@@ -63,16 +63,16 @@ export default function Overview() {
     <SoftPage>
       <SoftPageHeader title="Overview" subtitle="Accounts, sign-ins and the state of the service." />
 
-      {errors.length > 0 && <ErrorNote message={`Some panels could not load. ${errors.join(' · ')}`} />}
+      {errors.length > 0 && <ErrorMessage error={`Some panels could not load. ${errors.join(' · ')}`} />}
 
       {loading ? (
         <div role="status" aria-busy="true" aria-label="Loading overview" className="flex flex-col gap-6">
           <Tray className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
-            {Array.from({ length: 8 }, (_, i) => <SoftSkeleton key={i} className="h-[8.5rem]" />)}
+            {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-[8.5rem]" />)}
           </Tray>
           <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            <SoftSkeleton className="h-80" />
-            <SoftSkeleton className="h-80" />
+            <Skeleton className="h-80" />
+            <Skeleton className="h-80" />
           </div>
         </div>
       ) : (
@@ -101,7 +101,7 @@ export default function Overview() {
             <div className="flex min-w-0 flex-col gap-6">
               {stats && (
                 <SoftSection title="Today" footnote="Counts since midnight. Failed sign-ins include wrong passwords and codes.">
-                  <SoftCard className="flex flex-col gap-5">
+                  <Card className="flex flex-col gap-5">
                     <SoftRows
                       rows={[
                         { label: 'Logins', value: fmt.number(stats.logins_today) },
@@ -117,7 +117,7 @@ export default function Overview() {
                         ))}
                       </div>
                     )}
-                  </SoftCard>
+                  </Card>
                 </SoftSection>
               )}
 
@@ -138,7 +138,7 @@ export default function Overview() {
 
             {canEvents && <SoftSection title="Security events" action={<Link to="/dashboard/security-events" className={sectionLink}>View all</Link>}>
               {events.length === 0 ? (
-                <SoftCard><SoftEmpty title="No recent events" /></SoftCard>
+                <Card><EmptyState title="No recent events" /></Card>
               ) : (
                 <SoftList>
                   {events.map((evt) => (

@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Link } from 'react-router'
 import { adminApi, type SecurityEvent } from '@/lib/api'
 import { adminErrorText, getSignInExperience, type SignInExperienceRow } from '@/lib/api-helpers'
-import { CardHeader, SoftCard, SoftEmpty, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, SoftSkeleton, TintTag } from '@/components/soft/soft-kit'
-import { ErrorNote, linkClass } from '@/components/dashboard/shared'
+import { Card, CardTitleRow, EmptyState, Skeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag } from '@/components/soft/soft-kit'
+import { linkClass } from '@/components/dashboard/shared'
 import { cn, fmt } from '@/lib/utils'
 import { Lock, Eye } from 'lucide-react'
 
@@ -61,7 +62,7 @@ export default function Security() {
     <SoftPage>
       <SoftPageHeader title="Security" subtitle="The sign-in rules in force and the warnings worth a look" />
 
-      <ErrorNote message={expError && `Could not load the sign-in rules: ${expError}`} />
+      <ErrorMessage error={expError && `Could not load the sign-in rules: ${expError}`} />
 
       <SoftSection
         title="Sign-in rules"
@@ -75,17 +76,17 @@ export default function Security() {
             </>
           ) : !expError && (
             <>
-              <SoftSkeleton className="h-52" />
-              <SoftSkeleton className="h-52" />
+              <Skeleton className="h-52" />
+              <Skeleton className="h-52" />
             </>
           )}
         </div>
       </SoftSection>
 
       <SoftSection title="Recent warnings" action={<Link to="/dashboard/security-events" className={sectionLink}>All security events</Link>}>
-        <ErrorNote message={eventsError} />
-        {loading ? <SoftSkeleton className="h-40" /> : events.length === 0 ? (
-          !eventsError && <SoftCard><SoftEmpty title="Nothing to review">No failed sign-ins, lockouts or suspensions recorded recently.</SoftEmpty></SoftCard>
+        <ErrorMessage error={eventsError} />
+        {loading ? <Skeleton className="h-40" /> : events.length === 0 ? (
+          !eventsError && <Card><EmptyState title="Nothing to review">No failed sign-ins, lockouts or suspensions recorded recently.</EmptyState></Card>
         ) : (
           <SoftList>
             {events.map((e) => (
@@ -111,10 +112,10 @@ export default function Security() {
 
 function PolicyCard({ title, items, icon }: { title: string; items: string[]; icon: React.ReactNode }) {
   return (
-    <SoftCard>
+    <Card>
       <div className="flex items-center gap-2.5">
         <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)] [&_svg]:size-[18px]">{icon}</span>
-        <CardHeader title={title} />
+        <CardTitleRow title={title} />
       </div>
       <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
         {items.map((item) => (
@@ -124,6 +125,6 @@ function PolicyCard({ title, items, icon }: { title: string; items: string[]; ic
           </li>
         ))}
       </ul>
-    </SoftCard>
+    </Card>
   )
 }

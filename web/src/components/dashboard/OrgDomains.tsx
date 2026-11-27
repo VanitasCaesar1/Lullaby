@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
-import { Notice, SoftEmpty, SoftList, TintTag } from '@/components/soft/soft-kit'
+import { EmptyState, Notice, SoftList, TintTag } from '@/components/soft/soft-kit'
 import { ApiError, orgApi, type Domain, type DomainMethod, type Organization } from '@/lib/api'
 import { fmt } from '@/lib/utils'
 import { CheckCircle, Globe, Plus } from 'lucide-react'
-import { BusyButton, CopyButton, ErrorNote, Field, ListSkeleton, SelectField } from './shared'
+import { CopyButton, Field, ListSkeleton, SelectField } from './shared'
 
 const METHODS: { id: DomainMethod; label: string }[] = [
   { id: 'dns_text', label: 'DNS TXT record' },
@@ -106,17 +107,17 @@ export default function OrgDomains({ org }: { org: Organization }) {
           <Input placeholder="example.com" value={newDomain} onChange={(e) => setNewDomain(e.target.value)} />
         </Field>
         <SelectField label="Method" value={method} options={METHODS} onChange={setMethod} className="w-48 shrink-0" />
-        <BusyButton onClick={add} busy={busy === 'add'}><Plus /> Add</BusyButton>
+        <Button onClick={add} loading={busy === 'add'}><Plus /> Add</Button>
       </div>
       <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">
         Verify a domain you own so people with an address on it can join through SSO. Shared mail
         providers such as gmail.com are not accepted.
       </p>
 
-      <ErrorNote message={error} />
+      <ErrorMessage error={error} />
 
       {domains === null ? <ListSkeleton rows={2} label="Loading domains" /> :
-        domains.length === 0 ? <SoftEmpty title="No domains">Add one above to start verifying it.</SoftEmpty> : (
+        domains.length === 0 ? <EmptyState title="No domains">Add one above to start verifying it.</EmptyState> : (
           <SoftList>
             {domains.map((d) => (
               <div key={d.id} className="py-2.5">

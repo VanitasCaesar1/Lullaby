@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { ErrorMessage, SuccessMessage } from '@/components/feedback/ErrorMessage'
 import { Link, useNavigate, useParams } from 'react-router'
 import { buttonVariants } from '@/components/shadcn/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/shadcn/tabs'
@@ -15,8 +16,7 @@ import { OrgDevelopersTab } from './OrgDevelopersTab'
 import RolesEditor from '@/components/dashboard/RolesEditor'
 import { standing } from '@/lib/developerCredentials'
 import { KindChip, StatusChip, errText } from './orgShared'
-import { Notice, SegmentedPill, SoftCard, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
-import { Feedback, ListLoading } from './_parts/Feedback'
+import { Card, ListSkeleton, Notice, SegmentedControl, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
 import { cn } from '@/lib/utils'
 import { ConfirmDialog } from '@/components/dashboard/shared'
 import DirectorySyncCard from '@/components/dashboard/DirectorySyncCard'
@@ -66,7 +66,8 @@ function SecurityTab({ orgId, isAdmin }: { orgId: string; isAdmin: boolean }) {
 
   return (
     <div className="flex flex-col gap-7">
-      <Feedback success={success} error={error} />
+      <SuccessMessage>{success}</SuccessMessage>
+      <ErrorMessage error={error} />
       <SoftSection
         title="Second factor"
         footnote={
@@ -78,7 +79,7 @@ function SecurityTab({ orgId, isAdmin }: { orgId: string; isAdmin: boolean }) {
         }
       >
         <Tray>
-          <SoftCard className="flex flex-col gap-4 p-5">
+          <Card className="flex flex-col gap-4 p-5">
             <div className="flex items-start gap-3">
               <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)]">
                 <Icon size={18} />
@@ -97,7 +98,7 @@ function SecurityTab({ orgId, isAdmin }: { orgId: string; isAdmin: boolean }) {
             </div>
             {isAdmin && (
               <div className={cn('flex', saving && 'pointer-events-none opacity-60')}>
-                <SegmentedPill
+                <SegmentedControl
                   label="Second factor requirement"
                   value={required === true ? 'require' : required === false ? 'off' : ''}
                   onChange={(v) => { if ((v === 'require') !== required) { setError(''); setSuccess(''); setPending(v === 'require') } }}
@@ -105,7 +106,7 @@ function SecurityTab({ orgId, isAdmin }: { orgId: string; isAdmin: boolean }) {
                 />
               </div>
             )}
-          </SoftCard>
+          </Card>
         </Tray>
       </SoftSection>
       <ConfirmDialog
@@ -160,7 +161,7 @@ export function OrganizationSettings({ orgId }: { orgId: string }) {
     return (
       <SoftPage>
         <SoftPageHeader title="Organization" onBack={back} />
-        <ListLoading />
+        <ListSkeleton rows={3} />
       </SoftPage>
     )
   }

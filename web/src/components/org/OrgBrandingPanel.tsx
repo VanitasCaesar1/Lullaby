@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Notice, SoftSection } from '@/components/soft/soft-kit'
-import { ConfirmDialog, ErrorNote, Field, FormDialog, ListSkeleton, type MintProof } from '@/components/dashboard/shared'
+import { ConfirmDialog, Field, FormDialog, ListSkeleton, type MintProof } from '@/components/dashboard/shared'
 import { BrandPreview } from '@/components/dashboard/BrandPreview'
 import { parseBrand } from '@/lib/branding'
 import type { StepUpPurpose } from '@/lib/api/console'
@@ -64,7 +65,7 @@ export function OrgBrandingPanel({
     } finally { setBusy(false) }
   }
 
-  if (loadError) return <ErrorNote message={`Could not load the branding: ${loadError}`} />
+  if (loadError) return <ErrorMessage error={`Could not load the branding: ${loadError}`} />
   if (!view) return <ListSkeleton rows={4} label="Loading branding" />
   const resolved = parseBrand(view.resolved)
   const fields = (
@@ -95,7 +96,7 @@ export function OrgBrandingPanel({
           onSubmit={(e) => { e.preventDefault(); setError(null); if (stepUp) setConfirmSave(true); else void doSave() }}
         >
           {fields}
-          {error && !confirmSave && !confirmReset && <Notice tone="error">{error}</Notice>}
+          {error && !confirmSave && !confirmReset && <ErrorMessage error={error} />}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" className="h-11" disabled={busy}>Save branding</Button>
             <Button type="button" variant="outline" className="h-11" disabled={busy} onClick={() => { setError(null); if (stepUp) setConfirmReset(true); else void doReset() }}>

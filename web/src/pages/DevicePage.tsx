@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Smartphone, CheckCircle, XCircle } from 'lucide-react'
 import { SignInFrame } from '@/components/auth/SignInFrame'
 import { Button } from '@/components/shadcn/button'
@@ -6,7 +7,7 @@ import { Input } from '@/components/shadcn/input'
 import { Spinner } from '@/components/shadcn/spinner'
 import { SoftField } from '@/components/soft/soft-kit'
 import { safeUrl } from '@/lib/safeUrl'
-import { FormError, IconBadge, ScopeList, StepHeader, SubmitButton } from '@/pages/auth/signin-parts'
+import { IconBadge, ScopeList, StepHeader, SubmitButton } from '@/pages/auth/signin-parts'
 import { authedFetch } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { brandText, useBrand } from '@/lib/branding'
@@ -140,7 +141,7 @@ export function DevicePage() {
               />
             </SoftField>
 
-            <FormError error={error} />
+            <ErrorMessage error={error} />
 
             <SubmitButton pending={loading} busy={tr('common.continuing', "Continuing...")} disabled={!isComplete} id="verify-btn">{tr('common.continue', "Continue")}</SubmitButton>
           </form>
@@ -170,7 +171,7 @@ export function DevicePage() {
             </Button>
           </div>
 
-          <FormError error={error} className="mt-4" />
+          <ErrorMessage error={error} className="mt-4" />
         </>
       )}
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { Checkbox } from '@/components/shadcn/checkbox'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/shadcn/dialog'
@@ -6,14 +7,14 @@ import { Input } from '@/components/shadcn/input'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/shadcn/sheet'
 import { Switch } from '@/components/shadcn/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table'
-import { Notice, SoftEmpty, SoftPage, SoftPageHeader, TintTag, type TagTone } from '@/components/soft/soft-kit'
+import { EmptyState, Notice, SoftPage, SoftPageHeader, type TagTone, TintTag } from '@/components/soft/soft-kit'
 import { Plus, Trash2, Play, Pencil, KeyRound, RotateCcw, RefreshCw, ListChecks, PauseCircle, PlayCircle } from 'lucide-react'
 import {
   HOOK_EVENTS, adminErrorText, createHook, deleteHook, hookUpdateNeedsProof, listHookDeliveries, listHookEvents, listHooks, replayHookDelivery,
   rotateHookSecret, suspendOrgHook, testHook, updateHook,
   type HookDelivery, type HookEventInfo, type HookInput, type HookSubscription,
 } from '@/lib/api-helpers'
-import { BusyButton, ConfirmDialog, CopyValue, ErrorNote, Field, FormDialog, ListSkeleton, ToggleRow, type MintProof } from '@/components/dashboard/shared'
+import { ConfirmDialog, CopyValue, Field, FormDialog, ListSkeleton, ToggleRow, type MintProof } from '@/components/dashboard/shared'
 import { fmt } from '@/lib/utils'
 import { hookOwner, hooksIn, type OwnerFilter } from '@/lib/hookScope'
 
@@ -70,10 +71,10 @@ function Deliveries({ hook }: { hook: HookSubscription }) {
         <p className="m-0 break-all font-mono text-label text-[var(--lx-fg-muted)]">{hook.url}</p>
         <Button variant="outline" onClick={load} disabled={loading} aria-label="Refresh deliveries"><RefreshCw /> Refresh</Button>
       </div>
-      <ErrorNote message={error} />
+      <ErrorMessage error={error} />
       {note && <Notice tone="info">{note}</Notice>}
       {loading ? <ListSkeleton rows={4} label="Loading deliveries" /> :
-        rows.length === 0 ? <SoftEmpty title="No deliveries yet">Events sent to this endpoint are listed here.</SoftEmpty> : (
+        rows.length === 0 ? <EmptyState title="No deliveries yet">Events sent to this endpoint are listed here.</EmptyState> : (
           <Table className="min-w-[40rem]">
             <TableHeader>
               <TableRow>
@@ -100,7 +101,7 @@ function Deliveries({ hook }: { hook: HookSubscription }) {
                   <TableCell className="text-body-sm">{d.status === 'pending' && d.next_attempt_at ? fmt.datetime(d.next_attempt_at) : '-'}</TableCell>
                   <TableCell className="text-body-sm">{fmt.relative(d.created_at)}</TableCell>
                   <TableCell className="text-right">
-                    {!readOnly && <BusyButton variant="ghost" onClick={() => replay(d)} busy={replaying === d.id} aria-label={`Replay ${d.event_type}`}><RotateCcw /> Replay</BusyButton>}
+                    {!readOnly && <Button variant="ghost" onClick={() => replay(d)} loading={replaying === d.id} aria-label={`Replay ${d.event_type}`}><RotateCcw /> Replay</Button>}
                   </TableCell>
                 </TableRow>
               ))}
@@ -108,7 +109,7 @@ function Deliveries({ hook }: { hook: HookSubscription }) {
           </Table>
         )}
       {cursor && !loading && (
-        <div className="flex justify-center"><BusyButton variant="outline" onClick={more} busy={moreLoading}>Load more</BusyButton></div>
+        <div className="flex justify-center"><Button variant="outline" onClick={more} loading={moreLoading}>Load more</Button></div>
       )}
     </div>
   )
@@ -274,7 +275,7 @@ export default function Webhooks() {
         actions={<Button onClick={() => openForm()}><Plus /> Add webhook</Button>}
       />
 
-      <ErrorNote message={loadError ?? rowError} />
+      <ErrorMessage error={loadError ?? rowError} />
 
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Show webhooks of">
         {([['all', 'All'], ['platform', 'Platform'], ['organization', 'Organizations']] as const).map(([id, label]) => (
@@ -284,9 +285,9 @@ export default function Webhooks() {
 
       {loading ? <ListSkeleton rows={3} label="Loading webhooks" /> :
         shown.length === 0 && !loadError ? (
-          <SoftEmpty title="No webhooks configured" action={<Button onClick={() => openForm()}><Plus /> Add webhook</Button>}>
+          <EmptyState title="No webhooks configured" action={<Button onClick={() => openForm()}><Plus /> Add webhook</Button>}>
             Add an endpoint to be told when users sign up, fail to sign in or are suspended.
-          </SoftEmpty>
+          </EmptyState>
         ) : (
           <Table>
             <TableHeader>
@@ -313,7 +314,7 @@ export default function Webhooks() {
                         : hook.events.map((ev) => <TintTag key={ev} tone="blue">{ev}</TintTag>)}
                     </div>
                     <div className="-ml-3 mt-2 flex flex-wrap items-center gap-0.5">
-                      {hookOwner(hook) === 'platform' && <BusyButton variant="ghost" size="sm" onClick={() => test(hook)} busy={testing === hook.id}><Play /> Test</BusyButton>}
+                      {hookOwner(hook) === 'platform' && <Button variant="ghost" size="sm" onClick={() => test(hook)} loading={testing === hook.id}><Play /> Test</Button>}
                       <Button variant="ghost" size="sm" onClick={() => setViewing(hook)}><ListChecks /> Deliveries</Button>
                       {hookOwner(hook) === 'platform' && <Button variant="ghost" size="sm" onClick={() => openForm(hook)}><Pencil /> Edit</Button>}
                       {hookOwner(hook) === 'platform' && <Button variant="ghost" size="sm" onClick={() => { setConfirmError(null); setToRotate(hook) }}><KeyRound /> Rotate secret</Button>}

@@ -107,7 +107,7 @@ describe('Permissions sync, status', () => {
     api.getReconcileRun.mockRejectedValue(notFound())
     render(<PermissionsSync pollMs={5} />)
     expect(await screen.findByText('No report yet')).toBeTruthy()
-    expect(screen.getByText('No reconcile has run yet.')).toBeTruthy()
+    expect(screen.getByText('No reconcile has run yet')).toBeTruthy()
   })
 })
 

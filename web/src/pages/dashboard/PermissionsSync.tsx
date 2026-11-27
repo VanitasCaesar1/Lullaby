@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { ChevronDown, ChevronUp, RotateCcw, ScanSearch } from 'lucide-react'
 import { Button } from '@/components/shadcn/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table'
 import {
-  CardHeader, Notice, SoftCard, SoftEmpty, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftRows, SoftSection,
-  SoftSkeleton, TextAction, TintTag, Tray,
+  Card, CardTitleRow, EmptyState, Notice, Skeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftRows, SoftSection, TextAction, TintTag, Tray,
 } from '@/components/soft/soft-kit'
-import { ConfirmDialog, ErrorNote } from '@/components/dashboard/shared'
+import { ConfirmDialog } from '@/components/dashboard/shared'
 import {
   adminErrorText, AdminApiError, getAuthzOutbox, getReconcileRun, retryAuthzOutboxRow, startAuthzReconcile,
 } from '@/lib/api-helpers'
@@ -135,7 +135,7 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
       <SoftPage className="soft-skin">
         {header}
         <div role="status" aria-busy="true" aria-label="Loading permissions sync" className="flex flex-col gap-4">
-          <SoftSkeleton className="h-32" />
+          <Skeleton className="h-32" />
         </div>
       </SoftPage>
     )
@@ -152,7 +152,7 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
     return (
       <SoftPage className="soft-skin">
         {header}
-        <ErrorNote message={`Could not load permissions sync: ${loadError}`} />
+        <ErrorMessage error={`Could not load permissions sync: ${loadError}`} />
       </SoftPage>
     )
   }
@@ -161,8 +161,8 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
       <SoftPage className="soft-skin">
         {header}
         <div role="status" aria-busy="true" aria-label="Loading permissions sync" className="flex flex-col gap-4">
-          <SoftSkeleton className="h-40" />
-          <SoftSkeleton className="h-56" />
+          <Skeleton className="h-40" />
+          <Skeleton className="h-56" />
         </div>
       </SoftPage>
     )
@@ -192,8 +192,8 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
       <SoftSection title="Status" footnote="Writer on with apply off still sends explicit changes to OpenFGA; a reconcile then only records what it would write and delete.">
         <Tray>
           <div className="grid gap-2.5 lg:grid-cols-2">
-            <SoftCard>
-              <CardHeader title="Writer" subtitle="Whether this server writes to OpenFGA at all." />
+            <Card>
+              <CardTitleRow title="Writer" subtitle="Whether this server writes to OpenFGA at all." />
               <SoftRows
                 className="mt-2"
                 rows={[
@@ -208,9 +208,9 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
                   { label: 'Failed', value: status.failed > 0 ? <TintTag tone="error">{fmt.number(status.failed)}</TintTag> : fmt.number(status.failed) },
                 ]}
               />
-            </SoftCard>
-            <SoftCard>
-              <CardHeader title="Last reconcile" subtitle="The newest run, scheduled or started here." />
+            </Card>
+            <Card>
+              <CardTitleRow title="Last reconcile" subtitle="The newest run, scheduled or started here." />
               {last ? (
                 <SoftRows
                   className="mt-2"
@@ -224,10 +224,10 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
                   ]}
                 />
               ) : (
-                <p className="m-0 mt-3 text-body text-[var(--lx-fg-muted)]">No reconcile has run yet.</p>
+                <EmptyState compact className="mt-3" title="No reconcile has run yet" />
               )}
               {last?.error && <Notice tone="error" className="mt-3" title="The run failed">{last.error}</Notice>}
-            </SoftCard>
+            </Card>
           </div>
         </Tray>
       </SoftSection>
@@ -239,7 +239,7 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
           : 'A retry puts the row back in the queue once the cause is fixed.'}
       >
         {status.failed_rows.length === 0 ? (
-          <SoftEmpty title="Nothing has failed">Every queued change was written, or is waiting its turn.</SoftEmpty>
+          <EmptyState title="Nothing has failed">Every queued change was written, or is waiting its turn.</EmptyState>
         ) : (
           <SoftList>
             {status.failed_rows.map((row) => (
@@ -273,12 +273,12 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
         footnote="Counted over every drifted key. A delete is a tuple OpenFGA has and the tables do not; applying would remove it."
       >
         {!report ? (
-          <SoftEmpty title="No report yet">Run the report-only check to see what OpenFGA and the tables disagree on.</SoftEmpty>
+          <EmptyState title="No report yet">Run the report-only check to see what OpenFGA and the tables disagree on.</EmptyState>
         ) : (
           <>
             <ReportSummary report={report} />
             {groups.length === 0 ? (
-              <p className="m-0 px-1 text-body text-[var(--lx-fg-muted)]">No relation differs.</p>
+              <EmptyState compact title="No relation differs" />
             ) : (
               <SoftList aria-label="Drift by relation">
                 {groups.map((g) => (
@@ -340,7 +340,7 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
       </SoftSection>
 
       <SoftSection title="Before turning the writer on" footnote="Read-only. The writer and apply switches are in the server's [openfga] configuration, changed outside this page.">
-        <SoftCard>
+        <Card>
           <ol className="m-0 flex list-none flex-col gap-3.5 p-0">
             {WRITER_CHECKLIST.map((step, i) => (
               <li key={step.title} className="flex items-start gap-3">
@@ -352,7 +352,7 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
               </li>
             ))}
           </ol>
-        </SoftCard>
+        </Card>
       </SoftSection>
 
       <ConfirmDialog
@@ -412,9 +412,9 @@ function ReportSummary({ report }: { report: ReconcileReport }) {
 
 function Count({ label, value, risk }: { label: string; value: number; risk?: boolean }) {
   return (
-    <SoftCard className="flex flex-col gap-1 p-4">
+    <Card className="flex flex-col gap-1 p-4">
       <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">{label}</p>
       <p className={`m-0 text-heading font-semibold leading-9 tracking-tight tabular-nums ${risk ? 'text-[var(--lx-danger-fg)]' : ''}`}>{fmt.number(value)}</p>
-    </SoftCard>
+    </Card>
   )
 }

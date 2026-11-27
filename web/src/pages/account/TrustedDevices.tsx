@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react'
+import { ErrorMessage, SuccessMessage } from '@/components/feedback/ErrorMessage'
 import { accountApi, type TrustedDevice } from '@/lib/api'
 import { Button } from '@/components/shadcn/button'
 import { Monitor, Smartphone, Trash2, ShieldOff } from 'lucide-react'
 import { fmt } from '@/lib/utils'
-import { SoftEmpty, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, Tray } from '@/components/soft/soft-kit'
-import { Feedback, ListLoading } from './_parts/Feedback'
-import { useConfirm } from './_parts/ConfirmDialog'
+import { EmptyState, ListSkeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, Tray } from '@/components/soft/soft-kit'
+import { useConfirm } from '@/components/dashboard/shared'
 
 export function TrustedDevices() {
   const [devices, setDevices] = useState<TrustedDevice[]>([])
@@ -49,9 +49,10 @@ export function TrustedDevices() {
         ) : undefined}
       />
 
-      <Feedback success={success} error={error} />
+      <SuccessMessage>{success}</SuccessMessage>
+      <ErrorMessage error={error} />
 
-      {loading ? <ListLoading /> : devices.length > 0 ? (
+      {loading ? <ListSkeleton rows={3} /> : devices.length > 0 ? (
         <SoftSection title="Devices" footnote="A trusted device skips the second step when you sign in. Remove one you no longer use.">
           <Tray>
             <SoftList>
@@ -72,7 +73,7 @@ export function TrustedDevices() {
           </Tray>
         </SoftSection>
       ) : error ? null : (
-        <SoftEmpty title="No trusted devices">A device you choose to trust at sign-in appears here.</SoftEmpty>
+        <EmptyState title="No trusted devices">A device you choose to trust at sign-in appears here.</EmptyState>
       )}
       {dialog}
     </SoftPage>

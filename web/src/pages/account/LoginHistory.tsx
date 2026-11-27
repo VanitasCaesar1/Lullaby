@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { securityApi, type LoginHistoryEntry } from '@/lib/api'
 import { CheckCircle, XCircle } from 'lucide-react'
 import { fmt } from '@/lib/utils'
-import { SoftEmpty, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, Tray } from '@/components/soft/soft-kit'
-import { Feedback, ListLoading } from './_parts/Feedback'
+import { EmptyState, ListSkeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, Tray } from '@/components/soft/soft-kit'
 
 export function LoginHistory() {
   const [entries, setEntries] = useState<LoginHistoryEntry[]>([])
@@ -29,9 +29,9 @@ export function LoginHistory() {
     <SoftPage>
       <SoftPageHeader title="Login history" subtitle="Recent sign-in attempts" />
 
-      <Feedback error={error} />
+      <ErrorMessage error={error} />
 
-      {loading ? <ListLoading /> : entries.length > 0 ? (
+      {loading ? <ListSkeleton rows={3} /> : entries.length > 0 ? (
         <SoftSection title="Sign-ins" footnote="If you do not recognise an attempt, change your password on the Security page.">
           <Tray>
             <SoftList aria-label="Login history">
@@ -54,7 +54,7 @@ export function LoginHistory() {
           </Tray>
         </SoftSection>
       ) : error ? null : (
-        <SoftEmpty title="No login history">Sign-in attempts on your account appear here.</SoftEmpty>
+        <EmptyState title="No login history">Sign-in attempts on your account appear here.</EmptyState>
       )}
     </SoftPage>
   )

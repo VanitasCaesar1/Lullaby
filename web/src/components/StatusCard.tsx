@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { CardHeader } from '@/components/soft/soft-kit'
 import { Spinner } from '@/components/shadcn/spinner'
 import { CheckCircle, XCircle } from 'lucide-react'
 import { SignInFrame } from '@/components/auth/SignInFrame'
@@ -30,8 +31,7 @@ export function StatusCard({
                 ? <CheckCircle size={28} className="text-[var(--lx-success-fg)]" aria-hidden />
                 : <XCircle size={28} className="text-[var(--lx-danger-fg)]" aria-hidden />}
             </div>
-            <h1 className="m-0 mb-2 text-heading font-semibold leading-8 tracking-tight">{title}</h1>
-            {message && <p className="m-0 mb-6 text-body leading-6 text-[var(--lx-fg-muted)]">{message}</p>}
+            <CardHeader title={title} subtitle={message} className="mb-6" />
             {action}
           </div>
         )}

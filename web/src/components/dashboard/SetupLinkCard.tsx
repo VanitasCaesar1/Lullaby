@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Link2 } from 'lucide-react'
 import { Button } from '@/components/shadcn/button'
 import { Checkbox } from '@/components/shadcn/checkbox'
 import { Input } from '@/components/shadcn/input'
-import { Notice, SoftSection, SoftCard, Tray } from '@/components/soft/soft-kit'
+import { Card, Notice, SoftSection, Tray } from '@/components/soft/soft-kit'
 import { setupLinkApi } from '@/lib/api/setupLinks'
 import { describeError } from '@/lib/errors'
 import { expiryChoices, intentChoices, linkStatusCopy, setupLinkUrlHint, type SetupLinkStatus } from '@/lib/setupLinkAdmin'
-import { ConfirmDialog, ErrorNote, Field, FormDialog, ListSkeleton, SelectField } from './shared'
+import { ConfirmDialog, Field, FormDialog, ListSkeleton, SelectField } from './shared'
 
 const FORM_ID = 'issue-setup-link'
 
@@ -82,8 +83,8 @@ export default function SetupLinkCard({ orgId, orgName, canManage }: { orgId: st
       footnote="Invite the person who runs your identity provider to set up single sign-on without an account here. Everything they submit waits for an owner's approval with a passkey or authenticator app."
     >
       <Tray>
-        <SoftCard className="flex flex-col gap-3">
-          <ErrorNote message={error} />
+        <Card className="flex flex-col gap-3">
+          <ErrorMessage error={error} />
           {link === undefined ? <ListSkeleton rows={1} label="Loading the setup link" /> : copy ? (
             <>
               <Notice tone={copy.tone} title={copy.title}>
@@ -103,7 +104,7 @@ export default function SetupLinkCard({ orgId, orgName, canManage }: { orgId: st
               {active && <Button variant="outline" onClick={() => { setError(null); setRevoking(true) }}>Revoke</Button>}
             </div>
           )}
-        </SoftCard>
+        </Card>
       </Tray>
 
       <FormDialog

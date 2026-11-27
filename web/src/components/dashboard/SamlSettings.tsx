@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Textarea } from '@/components/shadcn/textarea'
-import { CardHeader, Notice, SegmentedPill, SoftCard, TintTag } from '@/components/soft/soft-kit'
+import { Card, CardTitleRow, Notice, SegmentedControl, TintTag } from '@/components/soft/soft-kit'
 import { clientApi, orgApi, type OAuthClient, type Organization, type SsoConfig } from '@/lib/api'
 import { adminErrorText } from '@/lib/api-helpers'
 import { fmt } from '@/lib/utils'
@@ -14,7 +15,7 @@ import {
 import { Download, KeyRound, Link, RefreshCw } from 'lucide-react'
 import { ApiError } from '@/lib/api'
 import { safeUrl } from '@/lib/safeUrl'
-import { BusyButton, ConfirmDialog, CopyButton, ErrorNote, Field, SelectField, ToggleRow } from './shared'
+import { ConfirmDialog, CopyButton, Field, SelectField, ToggleRow } from './shared'
 
 type SsoWrite = (proof?: string) => Promise<{ message: string; draft?: { version: number } }>
 
@@ -170,8 +171,8 @@ export default function SamlSettings({
   }
 
   return (
-    <SoftCard>
-      <CardHeader title="SAML 2.0" action={saml?.certificate_expires_at ? <CertificateExpiry at={saml.certificate_expires_at} /> : undefined} />
+    <Card>
+      <CardTitleRow title="SAML 2.0" action={saml?.certificate_expires_at ? <CertificateExpiry at={saml.certificate_expires_at} /> : undefined} />
 
       <div className="mt-4 flex flex-col gap-4">
         <div>
@@ -230,14 +231,14 @@ export default function SamlSettings({
           <Notice
             tone="info"
             title={PREPARE_TITLE}
-            action={<BusyButton busy={busy} onClick={() => void prepare()}><KeyRound /> Prepare</BusyButton>}
+            action={<Button loading={busy} onClick={() => void prepare()}><KeyRound /> Prepare</Button>}
           >
             {PREPARE_TEXT}
           </Notice>
         )}
         {panel === 'unavailable' && <Notice tone="warning" title="No signing key on this server">{UNAVAILABLE_TEXT}</Notice>}
 
-        <SegmentedPill
+        <SegmentedControl
           label="IdP metadata source"
           value={source}
           onChange={setSource}
@@ -312,14 +313,14 @@ export default function SamlSettings({
         </div>
         <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">{ENCRYPTION_NOTE}</p>
 
-        <ErrorNote message={error} />
+        <ErrorMessage error={error} />
         {notes.map((n) => <Notice key={n} tone="info">{n}</Notice>)}
         {message && <Notice tone="positive">{message}</Notice>}
 
         <div className="flex flex-wrap items-center gap-2">
-          <BusyButton busy={busy} onClick={save}>
+          <Button loading={busy} onClick={save}>
             <Link /> Save SAML draft
-          </BusyButton>
+          </Button>
           {saml?.idp_metadata_url && (
             <Button variant="outline" disabled={busy} onClick={() => void run(() => orgApi.refreshSamlMetadata(org.id, draftVersion))}>
               <RefreshCw /> Refresh metadata
@@ -356,6 +357,6 @@ export default function SamlSettings({
       >
         <p>{keyAction ? spKeyDialog(keyAction).body : ''}</p>
       </ConfirmDialog>
-    </SoftCard>
+    </Card>
   )
 }

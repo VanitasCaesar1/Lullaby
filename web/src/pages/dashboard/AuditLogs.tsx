@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { useAuth } from '@/lib/auth'
 import { can } from '@/lib/consoleRoles'
 import { useConsoleCapabilities } from '@/lib/useConsoleCapabilities'
@@ -6,13 +7,13 @@ import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from '@/components/shadcn/sheet'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table'
-import { Notice, SoftCard, SoftEmpty, SoftPage, SoftPageHeader, TextAction, TintTag } from '@/components/soft/soft-kit'
+import { Card, EmptyState, Notice, SoftPage, SoftPageHeader, TextAction, TintTag } from '@/components/soft/soft-kit'
 import { Download, ShieldCheck, Search } from 'lucide-react'
 import {
   adminErrorText, downloadAuditExport, listAuditEvents, verifyAuditChain,
   type AuditEventFilters, type AuditEventRow, type ChainReportRow,
 } from '@/lib/api-helpers'
-import { BusyButton, CopyButton, ErrorNote, Field, ListSkeleton } from '@/components/dashboard/shared'
+import { CopyButton, Field, ListSkeleton } from '@/components/dashboard/shared'
 import { fmt } from '@/lib/utils'
 
 interface FilterDraft {
@@ -218,14 +219,14 @@ export default function AuditLogs() {
         subtitle="What happened, who did it, and a chain that shows nothing was altered"
         actions={(
           <>
-            <BusyButton variant="outline" onClick={verify} busy={verifying}><ShieldCheck /> Verify chain</BusyButton>
-            {canExport && <BusyButton variant="outline" onClick={() => exportFile('csv')} busy={exporting === 'csv'}><Download /> Export CSV</BusyButton>}
-            {canExport && <BusyButton variant="outline" onClick={() => exportFile('json')} busy={exporting === 'json'}><Download /> Export JSON</BusyButton>}
+            <Button variant="outline" onClick={verify} loading={verifying}><ShieldCheck /> Verify chain</Button>
+            {canExport && <Button variant="outline" onClick={() => exportFile('csv')} loading={exporting === 'csv'}><Download /> Export CSV</Button>}
+            {canExport && <Button variant="outline" onClick={() => exportFile('json')} loading={exporting === 'json'}><Download /> Export JSON</Button>}
           </>
         )}
       />
 
-      <SoftCard>
+      <Card>
         <form onSubmit={apply} className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
             <Field label="Event key prefix"><Input placeholder="Interaction.SignIn" value={draft.key_prefix} onChange={(e) => set('key_prefix', e.target.value)} /></Field>
@@ -250,9 +251,9 @@ export default function AuditLogs() {
             <TextAction onClick={clear} disabled={!filtersActive} className="disabled:pointer-events-none disabled:opacity-50">Clear</TextAction>
           </div>
         </form>
-      </SoftCard>
+      </Card>
 
-      <ErrorNote message={error} />
+      <ErrorMessage error={error} />
       {exportNote && <Notice tone="warning">{exportNote}</Notice>}
 
       {report && (
@@ -269,7 +270,7 @@ export default function AuditLogs() {
       )}
 
       {loading ? <ListSkeleton rows={8} label="Loading audit events" /> :
-        events.length === 0 ? <SoftEmpty title={error ? 'Could not load events' : 'No audit events match'}>{error ? 'See the message above.' : 'Widen the date range or clear a filter.'}</SoftEmpty> : (
+        events.length === 0 ? <EmptyState title={error ? 'Could not load events' : 'No audit events match'}>{error ? 'See the message above.' : 'Widen the date range or clear a filter.'}</EmptyState> : (
           <div className="flex flex-col gap-3">
             <Table>
               <TableHeader>
@@ -296,7 +297,7 @@ export default function AuditLogs() {
               </TableBody>
             </Table>
             {cursor && (
-              <div className="flex justify-center"><BusyButton variant="outline" onClick={more} busy={moreLoading}>Load more</BusyButton></div>
+              <div className="flex justify-center"><Button variant="outline" onClick={more} loading={moreLoading}>Load more</Button></div>
             )}
           </div>
         )}

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { orgApi, type SsoConfig, type SsoDraft } from '@/lib/api'
 import { orgAdminApi, orgPolicyApi, type OrgAdminDetail, type OrgListing, type OrgListRow, type OrgSort } from '@/lib/api/orgs'
 import { Button } from '@/components/shadcn/button'
@@ -6,7 +7,7 @@ import { Input } from '@/components/shadcn/input'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/shadcn/sheet'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/shadcn/tabs'
-import { Notice, SoftCard, SoftEmpty, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
+import { Card, EmptyState, Notice, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
 import { fmt } from '@/lib/utils'
 import { accountOrgs, adminErrorText, getAdminOrgBranding, resetAdminOrgBranding, saveAdminOrgBranding, setOrgMfaRequired, type AccountOrgScopes } from '@/lib/api-helpers'
 import { OrgBrandingPanel } from '@/components/org/OrgBrandingPanel'
@@ -14,7 +15,7 @@ import { useAuth } from '@/lib/auth'
 import { can } from '@/lib/consoleRoles'
 import { useConsoleCapabilities } from '@/lib/useConsoleCapabilities'
 import { dryRunText, policyChange, policyChangeText, policyErrorText, type OrgSettings, type PolicyField } from '@/lib/orgPolicy'
-import { ChoiceSelect, ConfirmDialog, ErrorNote, Field, FormDialog, ListSkeleton, Pager, SearchField, ToggleRow } from '@/components/dashboard/shared'
+import { ChoiceSelect, ConfirmDialog, Field, FormDialog, ListSkeleton, Pager, SearchField, ToggleRow } from '@/components/dashboard/shared'
 import OidcSettings from '@/components/dashboard/OidcSettings'
 import SamlSettings from '@/components/dashboard/SamlSettings'
 import SsoDraftBar from '@/components/dashboard/SsoDraftBar'
@@ -243,13 +244,13 @@ export default function Organizations() {
         {hasFilters && <Button variant="ghost" onClick={clearFilters}>Clear filters</Button>}
       </div>
 
-      <ErrorNote message={listError} />
+      <ErrorMessage error={listError} />
 
       {loading && orgs.length === 0 ? <ListSkeleton rows={8} label="Loading organizations" /> :
         orgs.length === 0 ? (listError ? null : (
-          <SoftEmpty title={hasFilters ? 'No organizations match' : 'No organizations yet'}>
+          <EmptyState title={hasFilters ? 'No organizations match' : 'No organizations yet'}>
             {hasFilters ? 'Try a different name, slug, kind or status.' : 'Create one to group members and single sign-on.'}
-          </SoftEmpty>
+          </EmptyState>
         )) : (
           <div className="flex flex-col gap-3">
             <Table className={loading ? 'opacity-60' : undefined}>
@@ -304,7 +305,7 @@ export default function Organizations() {
           </SheetHeader>
           {selectedOrg && (
             <div className="flex flex-col gap-4 px-4 pb-6">
-              <ErrorNote message={detailError} />
+              <ErrorMessage error={detailError} />
               {isArchived && orgDetail && (
                 <Notice
                   tone="warning"
@@ -342,7 +343,7 @@ export default function Organizations() {
                         ? <Notice tone="info">Members cannot change while the organization is archived. Restore it to add, remove or change them.</Notice>
                         : scopes
                         ? <OrgMembersTab orgId={selectedOrg.id} orgName={selectedOrg.name} scopes={scopes} myUserId={auth.user?.id} isOwner />
-                        : <Notice tone="error">The roles of this organization could not be loaded.</Notice>}
+                        : <ErrorMessage error="Couldn't load this organization's roles. Reload the page to try again." />}
                     </TabsContent>
 
                     <TabsContent value="invitations">
@@ -350,7 +351,7 @@ export default function Organizations() {
                         ? <Notice tone="info">Invitations cannot be sent or accepted while the organization is archived. Restore it first.</Notice>
                         : scopes
                         ? <OrgInvitationsTab orgId={selectedOrg.id} scopes={scopes} />
-                        : <Notice tone="error">The roles of this organization could not be loaded.</Notice>}
+                        : <ErrorMessage error="Couldn't load this organization's roles. Reload the page to try again." />}
                     </TabsContent>
 
                     <TabsContent value="roles">
@@ -367,13 +368,13 @@ export default function Organizations() {
                             onChanged={async () => { setScopes(await accountOrgs.scopes(selectedOrg.id)) }}
                           />
                         )
-                        : <Notice tone="error">The roles of this organization could not be loaded.</Notice>}
+                        : <ErrorMessage error="Couldn't load this organization's roles. Reload the page to try again." />}
                     </TabsContent>
 
                     <TabsContent value="settings" className="flex flex-col gap-7">
                       <SoftSection title="Second factor">
                         <Tray>
-                          <SoftCard className="px-4 py-1.5">
+                          <Card className="px-4 py-1.5">
                             <ToggleRow
                               label="Require MFA"
                               hint={orgDetail ? 'Members must use a second factor to switch into this organization.' : 'Loading the current setting…'}
@@ -382,12 +383,12 @@ export default function Organizations() {
                               onChange={(v) => { setMfaError(null); setMfaPending(v) }}
                             />
                             {mfaError && <p className="m-0 pb-2 text-label text-[var(--lx-danger-fg)]" role="alert">{mfaError}</p>}
-                          </SoftCard>
+                          </Card>
                         </Tray>
                       </SoftSection>
                       <SoftSection title="Sign-in" footnote="Only an owner of the organization or a platform admin can change these.">
                         <Tray>
-                          <SoftCard className="px-4 py-1.5">
+                          <Card className="px-4 py-1.5">
                             <ToggleRow
                               label="Require single sign-on"
                               hint={orgSettings ? 'Takes effect once SSO is set up and a domain is verified. Every owner needs a passkey, or a password with an authenticator app, as a way back in.' : 'Loading the current setting…'}
@@ -409,7 +410,7 @@ export default function Organizations() {
                               disabled={!orgSettings || isArchived}
                               onChange={(v) => { setPolicyError(null); setPolicyPending({ field: 'auto_provision_users', value: v }) }}
                             />
-                          </SoftCard>
+                          </Card>
                         </Tray>
                       </SoftSection>
                       <OrgProfileTab

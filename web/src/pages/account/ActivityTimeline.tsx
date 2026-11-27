@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { accountApi, type AccountActivity } from '@/lib/api'
 import { Activity, LogIn, LogOut, Shield, Key, Settings, AlertTriangle, Mail } from 'lucide-react'
 import { fmt } from '@/lib/utils'
 import type { LucideIcon } from 'lucide-react'
-import { SoftEmpty, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
-import { Busy, Feedback, ListLoading } from './_parts/Feedback'
+import { EmptyState, ListSkeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
 
 const actionIcons: Record<string, LucideIcon> = {
   login: LogIn,
@@ -65,9 +65,9 @@ export function ActivityTimeline() {
     <SoftPage>
       <SoftPageHeader title="Account activity" subtitle="Recent security events on your account" />
 
-      <Feedback error={error} />
+      <ErrorMessage error={error} />
 
-      {loading ? <ListLoading /> : events.length > 0 ? (
+      {loading ? <ListSkeleton rows={3} /> : events.length > 0 ? (
         <SoftSection
           title="Events"
           footnote="Newest first. If something here was not you, change your password and sign out your other sessions."
@@ -96,12 +96,12 @@ export function ActivityTimeline() {
           </Tray>
           {nextCursor && (
             <div className="flex justify-center pt-1">
-              <Button variant="outline" onClick={loadMore} disabled={loadingMore}><Busy on={loadingMore} /> Show older activity</Button>
+              <Button variant="outline" onClick={loadMore} disabled={loadingMore} loading={loadingMore}>Show older activity</Button>
             </div>
           )}
         </SoftSection>
       ) : error ? null : (
-        <SoftEmpty title="No recent activity">Security events on your account appear here.</SoftEmpty>
+        <EmptyState title="No recent activity">Security events on your account appear here.</EmptyState>
       )}
     </SoftPage>
   )

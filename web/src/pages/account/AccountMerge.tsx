@@ -1,12 +1,12 @@
 import { useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { mergeApi, type MergeRequest, type MergeResult } from '@/lib/api'
 import { describeError } from '@/lib/errors'
 import { ConfirmDialog } from '@/components/dashboard/shared'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { GitMerge, ArrowRight, CheckCircle2 } from 'lucide-react'
-import { CardHeader, Notice, SoftCard, SoftField, SoftPage, SoftPageHeader, SoftSection, Tray } from '@/components/soft/soft-kit'
-import { Busy, Feedback } from './_parts/Feedback'
+import { Card, CardTitleRow, Notice, SoftField, SoftPage, SoftPageHeader, SoftSection, Tray } from '@/components/soft/soft-kit'
 
 type Step = 'identify' | 'confirm' | 'done'
 
@@ -73,8 +73,8 @@ export function AccountMerge() {
       {step === 'identify' && (
         <SoftSection title="Step 1">
           <Tray>
-            <SoftCard className="flex flex-col gap-5 p-5">
-              <CardHeader title="Identify the other account" subtitle="Enter the email or phone number of the account you want to merge into this one" />
+            <Card className="flex flex-col gap-5 p-5">
+              <CardTitleRow title="Identify the other account" subtitle="Enter the email or phone number of the account you want to merge into this one" />
               <form onSubmit={handleInitiate} className="flex flex-col gap-4">
                 <SoftField label="Account to merge" htmlFor="merge-target">
                   <Input
@@ -87,14 +87,14 @@ export function AccountMerge() {
                     aria-label="Account to merge"
                   />
                 </SoftField>
-                <Feedback error={error} />
+                <ErrorMessage error={error} />
                 <div className="flex justify-end">
                   <Button type="submit">
                     <ArrowRight /> Continue
                   </Button>
                 </div>
               </form>
-            </SoftCard>
+            </Card>
           </Tray>
         </SoftSection>
       )}
@@ -102,8 +102,8 @@ export function AccountMerge() {
       {step === 'confirm' && mergeReq && (
         <SoftSection title="Step 2">
           <Tray>
-            <SoftCard className="flex flex-col gap-5 p-5">
-              <CardHeader
+            <Card className="flex flex-col gap-5 p-5">
+              <CardTitleRow
                 title="Verify & confirm"
                 subtitle={mergeReq.code_channel === 'sms'
                   ? "We sent a code to the other account's verified phone. Enter it to complete the merge."
@@ -127,24 +127,24 @@ export function AccountMerge() {
                     onChange={(e) => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setError('') }}
                   />
                 </SoftField>
-                <Feedback error={error} />
+                <ErrorMessage error={error} />
                 <div className="flex items-center justify-between gap-3">
                   <Button type="button" variant="ghost" onClick={() => { setStep('identify'); setCode(''); setError('') }}>
                     ← Back
                   </Button>
-                  <Button type="submit" variant="destructive" disabled={loading || code.length < 6}>
-                    {loading ? <><Busy on /> Merging...</> : <><GitMerge /> Merge accounts</>}
+                  <Button type="submit" variant="destructive" disabled={loading || code.length < 6} loading={loading}>
+                    {loading ? 'Merging…' : <><GitMerge /> Merge accounts</>}
                   </Button>
                 </div>
               </form>
-            </SoftCard>
+            </Card>
           </Tray>
         </SoftSection>
       )}
 
       {step === 'done' && (
         <Tray>
-          <SoftCard className="flex flex-col items-center gap-2 px-6 py-8 text-center">
+          <Card className="flex flex-col items-center gap-2 px-6 py-8 text-center">
             <span aria-hidden className="mb-2 grid size-14 place-items-center rounded-full bg-[var(--lx-success-soft)] text-[var(--lx-success-fg)]">
               <CheckCircle2 size={28} />
             </span>
@@ -156,7 +156,7 @@ export function AccountMerge() {
             <Button className="mt-4" onClick={() => window.location.href = '/account/credentials'}>
               View login methods
             </Button>
-          </SoftCard>
+          </Card>
         </Tray>
       )}
       <ConfirmDialog

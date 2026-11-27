@@ -1,15 +1,17 @@
-import { useId, type ComponentProps, type ReactNode } from 'react'
+import { cloneElement, isValidElement, useId, type ComponentProps, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { usePageFrameClaim } from '@/components/shell/frame-claim'
 
 /**
- * The soft kit: flat canvas, recessed Tray (radius 28), raised SoftCard (radius 24, 18 padding),
- * short-noun section titles, the primary colour only for the selection, the one action and the news.
- * Colours are the tokens in src/styles/tokens.css; dark mode has no outlines.
+ * The soft kit, one component per job (docs/src/design/components.md): a recessed Tray (radius step 6), a Card
+ * (raised or flush, radius step 5), short-noun section titles, the accent only for the selection, the one action and
+ * the news. Colours, sizes and corners are the tokens in src/styles/tokens.css (Layer 2 only); dark mode has no
+ * outlines.
  */
 /**
- * The soft surface: ink colour and the .soft scope. The tokens (--soft-*, shadcn bg-primary, border-border)
- * are global (src/index.css, src/styles/soft-kit.css), so shadcn parts work inside it with no other wrapper.
+ * The soft surface: ink colour and the .soft scope. The tokens are global (src/styles/tokens.css), so shadcn parts
+ * work inside it with no other wrapper.
  */
 export function SoftScope({ className, ...props }: ComponentProps<'div'>) {
   return <div {...props} className={cn('soft', className)} />
@@ -43,7 +45,7 @@ export function SoftSection({
   )
 }
 
-/** The recessed grey group that holds raised cards or rows. */
+/** The recessed group that holds raised cards or rows (radius step 6). */
 export function Tray({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
@@ -53,18 +55,29 @@ export function Tray({ className, ...props }: ComponentProps<'div'>) {
   )
 }
 
-/** A raised card. No border: the tone and the shadow separate it. */
-export function SoftCard({ className, ...props }: ComponentProps<'div'>) {
+/**
+ * A card (radius step 5). `raised` (the default) separates it by tone and shadow, with no border; `flush` sits on its
+ * background with a hairline, for a card inside a card or on a coloured page.
+ */
+export function Card({ elevation = 'raised', className, ...props }: ComponentProps<'div'> & { elevation?: 'raised' | 'flush' }) {
   return (
     <div
       {...props}
-      className={cn('min-w-0 rounded-5 bg-[var(--lx-surface)] p-[18px] shadow-raised', className)}
+      data-elevation={elevation}
+      className={cn(
+        'min-w-0 rounded-5 bg-[var(--lx-surface)] p-[18px]',
+        elevation === 'raised' ? 'shadow-raised' : 'ring-1 ring-inset ring-[var(--lx-border)]',
+        className,
+      )}
     />
   )
 }
 
+/** @deprecated Use `Card`; kept for one release. */
+export const SoftCard = Card
+
 /** Card title row: what it is, one quiet line, and an optional action on the right. */
-export function CardHeader({
+export function CardTitleRow({
   title,
   subtitle,
   action,
@@ -86,6 +99,33 @@ export function CardHeader({
   )
 }
 
+/**
+ * The heading of a hosted card (sign-in, consent, a status page): an optional logo or icon, the heading, and one
+ * quiet line. Its parts carry the public part names (`lx-card-header`, `lx-logo`, `lx-title`, `lx-subtitle`).
+ */
+export function CardHeader({
+  title,
+  subtitle,
+  logo,
+  role,
+  className,
+}: {
+  title: ReactNode
+  subtitle?: ReactNode
+  logo?: ReactNode
+  /** `alert` for a heading that reports a failure as the page appears. */
+  role?: 'alert'
+  className?: string
+}) {
+  return (
+    <div data-lx-part="card-header" className={cn('mb-8 flex flex-col items-center text-center', className)}>
+      {logo ? <div data-lx-part="logo" className="mb-4">{logo}</div> : null}
+      <h1 data-lx-part="title" role={role} className="m-0 text-balance text-heading font-semibold text-[var(--lx-fg)]">{title}</h1>
+      {subtitle ? <div data-lx-part="subtitle" className="m-0 mt-2 text-balance text-body leading-6 text-[var(--lx-fg-muted)]">{subtitle}</div> : null}
+    </div>
+  )
+}
+
 /** A section or card link: blue text, no fill. */
 export function TextAction({ className, type = 'button', ...props }: ComponentProps<'button'>) {
   return (
@@ -101,8 +141,11 @@ export function TextAction({ className, type = 'button', ...props }: ComponentPr
   )
 }
 
-/** Segments on a recessed track; the chosen one is a solid blue pill with white text. */
-export function SegmentedPill<T extends string>({
+/**
+ * Choose one of a few: segments on a recessed track; the chosen one is a solid pill in the accent with its label.
+ * Tabs stay for real tab panels.
+ */
+export function SegmentedControl<T extends string>({
   label,
   items,
   value,
@@ -137,7 +180,7 @@ export function SegmentedPill<T extends string>({
             className={cn(
               'h-9 cursor-pointer rounded-full px-4 text-body-sm font-semibold outline-none transition-colors duration-150',
               on
-                ? 'bg-[var(--lx-solid)] text-primary-foreground'
+                ? 'bg-[var(--lx-solid)] text-[var(--lx-on-solid)]'
                 : 'text-[var(--lx-fg-muted)] hover:bg-[var(--lx-hover)] hover:text-[var(--lx-fg)]',
             )}
           >
@@ -279,9 +322,28 @@ export function Keycap({ className, ...props }: ComponentProps<'kbd'>) {
   )
 }
 
-/** Row-height grey bars in a tray: the loading state. */
-export function SoftSkeleton({ className }: { className?: string }) {
-  return <div aria-hidden className={cn('animate-pulse rounded-5 bg-[var(--lx-skeleton)]', className)} />
+/** A grey bar where content will be: the loading state. Use a preset (ListSkeleton, CardSkeleton) where one fits. */
+export function Skeleton({ className }: { className?: string }) {
+  return <div aria-hidden data-lx-part="skeleton" className={cn('animate-pulse rounded-5 bg-[var(--lx-skeleton)]', className)} />
+}
+
+/** Row-height bars: the loading state of a list or a table. */
+export function ListSkeleton({ rows = 5, label = 'Loading' }: { rows?: number; label?: string }) {
+  return (
+    <div role="status" aria-busy="true" aria-label={label} className="flex flex-col gap-2">
+      {Array.from({ length: rows }, (_, i) => <Skeleton key={i} className="h-14" />)}
+    </div>
+  )
+}
+
+/** A card's loading state: a title bar and a few lines. */
+export function CardSkeleton({ lines = 3, label = 'Loading', className }: { lines?: number; label?: string; className?: string }) {
+  return (
+    <div role="status" aria-busy="true" aria-label={label} className={cn('flex flex-col gap-3 rounded-5 bg-[var(--lx-surface)] p-[18px] shadow-raised', className)}>
+      <Skeleton className="h-5 w-1/3 rounded-full" />
+      {Array.from({ length: lines }, (_, i) => <Skeleton key={i} className={cn('h-4 rounded-full', i === lines - 1 ? 'w-2/3' : 'w-full')} />)}
+    </div>
+  )
 }
 
 /* ---------- Page, list, form and state parts (shadcn underneath) ---------- */
@@ -327,7 +389,7 @@ export function SoftPageHeader({
         ) : null}
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-2.5">
-            <h1 className="m-0 truncate text-heading font-semibold leading-8 tracking-tight">{title}</h1>
+            <h1 className="m-0 truncate text-title font-semibold">{title}</h1>
             {stamp}
           </div>
           {subtitle ? <p className="m-0 mt-0.5 text-body-sm leading-5 text-[var(--lx-fg-muted)]">{subtitle}</p> : null}
@@ -376,7 +438,7 @@ export function SoftListRow({
           aria-hidden
           className={cn(
             'grid size-9 shrink-0 place-items-center rounded-full [&_svg]:size-[18px]',
-            selected ? 'bg-[var(--lx-solid)] text-primary-foreground' : destructive ? 'bg-[var(--lx-danger-soft)] text-[var(--lx-danger-fg)]' : 'bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)]',
+            selected ? 'bg-[var(--lx-solid)] text-[var(--lx-on-solid)]' : destructive ? 'bg-[var(--lx-danger-soft)] text-[var(--lx-danger-fg)]' : 'bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)]',
           )}
         >
           {leading}
@@ -479,15 +541,28 @@ export function StatusDot({ tone = 'neutral', label, className }: { tone?: TagTo
 }
 
 /** Nothing here yet: one line of what this place holds, and the action that fills it. Never repeats the control above it. */
-export function SoftEmpty({ title, children, action, className }: { title: ReactNode; children?: ReactNode; action?: ReactNode; className?: string }) {
+export function EmptyState({ title, children, action, compact = false, className }: {
+  title: ReactNode
+  children?: ReactNode
+  action?: ReactNode
+  /** Inside a list, a card or a field: less room, and the title at body size. */
+  compact?: boolean
+  className?: string
+}) {
   return (
-    <div className={cn('flex flex-col items-center gap-1.5 rounded-5 px-6 py-10 text-center', className)}>
-      <p className="m-0 text-title-sm font-semibold">{title}</p>
+    <div
+      data-lx-part="empty"
+      className={cn('flex flex-col items-center gap-1.5 rounded-5 text-center', compact ? 'px-4 py-4' : 'px-6 py-10', className)}
+    >
+      <p className={cn('m-0 font-semibold', compact ? 'text-body' : 'text-title-sm')}>{title}</p>
       {children ? <p className="m-0 max-w-md text-body-sm leading-5 text-[var(--lx-fg-muted)]">{children}</p> : null}
       {action ? <div className="mt-3 flex flex-wrap justify-center gap-2">{action}</div> : null}
     </div>
   )
 }
+
+/** @deprecated Use `EmptyState`; kept for one release. */
+export const SoftEmpty = EmptyState
 
 /**
  * A labelled form field: label, the control, then help or the error. Wraps any shadcn control
@@ -510,17 +585,26 @@ export function SoftField({
   children: ReactNode
   className?: string
 }) {
+  // The help or the error is linked to the control (aria-describedby), and an error marks it invalid.
+  const noteId = useId()
+  const note = error ? `${noteId}-error` : help ? `${noteId}-help` : undefined
+  const control = isValidElement<{ 'aria-describedby'?: string; 'aria-invalid'?: boolean }>(children) && note
+    ? cloneElement(children, {
+        'aria-describedby': [children.props['aria-describedby'], note].filter(Boolean).join(' '),
+        ...(error ? { 'aria-invalid': true } : {}),
+      })
+    : children
   return (
-    <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
-      <label htmlFor={htmlFor} className="text-body-sm font-medium leading-5 text-[var(--lx-fg)]">
+    <div data-lx-part="field" className={cn('flex min-w-0 flex-col gap-1.5', className)}>
+      <label htmlFor={htmlFor} data-lx-part="label" className="text-body-sm font-medium leading-5 text-[var(--lx-fg)]">
         {label}
         {required ? <span className="text-[var(--lx-danger-fg)]"> *</span> : null}
       </label>
-      {children}
+      {control}
       {error ? (
-        <p role="alert" className="m-0 text-label leading-5 text-[var(--lx-danger-fg)]">{error}</p>
+        <ErrorMessage inline id={note} error={error} />
       ) : help ? (
-        <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">{help}</p>
+        <p id={note} data-lx-part="hint" className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">{help}</p>
       ) : null}
     </div>
   )

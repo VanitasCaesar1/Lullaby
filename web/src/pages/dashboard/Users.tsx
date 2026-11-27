@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { useNavigate } from 'react-router'
 import { adminApi, MAX_BULK_STATUS_USERS, type AdminUser, type BulkStatusResponse, type PaginatedUsers } from '@/lib/api'
 import { usersApi } from '@/lib/api/users'
@@ -6,9 +7,9 @@ import { Button } from '@/components/shadcn/button'
 import { Checkbox } from '@/components/shadcn/checkbox'
 import { Input } from '@/components/shadcn/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table'
-import { Notice, SoftEmpty, SoftPage, SoftPageHeader, StatusDot, TextAction, TintTag } from '@/components/soft/soft-kit'
+import { EmptyState, Notice, SoftPage, SoftPageHeader, StatusDot, TextAction, TintTag } from '@/components/soft/soft-kit'
 import { describeError } from '@/lib/errors'
-import { ChoiceSelect, ConfirmDialog, ErrorNote, Field, ListSkeleton, Pager, SearchField } from '@/components/dashboard/shared'
+import { ChoiceSelect, ConfirmDialog, Field, ListSkeleton, Pager, SearchField } from '@/components/dashboard/shared'
 import { fmt } from '@/lib/utils'
 import { useAuth } from '@/lib/auth'
 import { can, consoleRoleLabel, ROLE_CHOICES } from '@/lib/consoleRoles'
@@ -268,14 +269,14 @@ export default function Users() {
           </span>
         </Notice>
       )}
-      <ErrorNote message={loadError} />
+      <ErrorMessage error={loadError} />
 
       {loading && !data ? (
         <ListSkeleton rows={8} label="Loading users" />
       ) : users.length === 0 ? (
-        <SoftEmpty title={query || hasFilters ? 'No users match' : 'No users yet'}>
+        <EmptyState title={query || hasFilters ? 'No users match' : 'No users yet'}>
           {query || hasFilters ? 'Try a different search, or clear the filters.' : 'Accounts appear here when people sign up.'}
-        </SoftEmpty>
+        </EmptyState>
       ) : (
         <div className="flex flex-col gap-3">
           <Table className={loading ? 'opacity-60' : undefined}>

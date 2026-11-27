@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Pencil, Plus, ShieldAlert, Tag, Trash2, UserCog, Users } from 'lucide-react'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Toggle } from '@/components/shadcn/toggle'
 import { Notice, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag } from '@/components/soft/soft-kit'
-import { ConfirmDialog, ErrorNote, Field, FormDialog, ListSkeleton, type MintProof } from '@/components/dashboard/shared'
+import { ConfirmDialog, Field, FormDialog, ListSkeleton, type MintProof } from '@/components/dashboard/shared'
 import {
   adminErrorText, createGlobalRole, createOrgScope, createTemplateRole, deleteGlobalRole, deleteOrgScope,
   deleteTemplateRole, listGlobalRoles, listOrgScopes, listTemplateRoles, updateGlobalRole, updateOrgScope,
@@ -176,7 +177,7 @@ export default function RolesAndScopes() {
   const header = <SoftPageHeader title="Roles and scopes" subtitle="What people can be given, across your apps and within organizations" />
 
   if (loadError) {
-    return <SoftPage className="soft-skin">{header}<ErrorNote message={`Could not load roles and scopes: ${loadError}`} /></SoftPage>
+    return <SoftPage className="soft-skin">{header}<ErrorMessage error={`Could not load roles and scopes: ${loadError}`} /></SoftPage>
   }
   if (!globals || !templates || !scopes) {
     return <SoftPage className="soft-skin">{header}<ListSkeleton rows={4} label="Loading roles and scopes" /></SoftPage>

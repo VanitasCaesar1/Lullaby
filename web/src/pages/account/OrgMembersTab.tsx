@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, type FormEvent } from 'react'
+import { ErrorMessage, SuccessMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Trash2, Pencil, LogOut, UserPlus, Crown } from 'lucide-react'
@@ -7,10 +8,9 @@ import { addableRoles, orgsApi } from '@/lib/api/orgs'
 import { useAuth } from '@/lib/auth'
 import { fmt } from '@/lib/utils'
 import { adminScopesIn } from '@/lib/customRoles'
-import { SegmentedPill, SoftCard, SoftEmpty, SoftField, SoftList, SoftListRow, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
+import { Card, EmptyState, ListSkeleton, SegmentedControl, SoftField, SoftList, SoftListRow, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
 import { InviteResult, RoleChips, RolePicker, StatusChip, errText, shortId } from './orgShared'
-import { Busy, Feedback, ListLoading } from './_parts/Feedback'
-import { useConfirm } from './_parts/ConfirmDialog'
+import { useConfirm } from '@/components/dashboard/shared'
 import { ConfirmDialog } from '@/components/dashboard/shared'
 
 export function OrgMembersTab({ orgId, orgName, scopes, myUserId, onLeft, isOwner = false }: {
@@ -170,7 +170,8 @@ export function OrgMembersTab({ orgId, orgName, scopes, myUserId, onLeft, isOwne
 
   return (
     <div className="flex flex-col gap-7">
-      <Feedback success={success} error={error} />
+      <SuccessMessage>{success}</SuccessMessage>
+      <ErrorMessage error={error} />
       {invited && <InviteResult invitation={invited} />}
 
       <SoftSection
@@ -180,9 +181,9 @@ export function OrgMembersTab({ orgId, orgName, scopes, myUserId, onLeft, isOwne
           : 'They get an invitation and join when they accept it, whether or not they already have an account. Ownership moves only with Make owner.'}
       >
         <Tray>
-          <SoftCard className="p-5">
+          <Card className="p-5">
             <form onSubmit={add} className="flex flex-col gap-4">
-              <SegmentedPill
+              <SegmentedControl
                 label="Add by"
                 value={kind}
                 onChange={(k) => { setKind(k); setIdentifier('') }}
@@ -202,17 +203,17 @@ export function OrgMembersTab({ orgId, orgName, scopes, myUserId, onLeft, isOwne
                 <RolePicker roles={addableRoles(scopes.roles)} value={addRoles} onChange={setAddRoles} disabled={adding} />
               </SoftField>
               <div className="flex justify-end">
-                <Button type="submit" disabled={adding}>
-                  {adding ? <Busy on /> : <UserPlus />} {auth.isAdmin ? 'Add member' : 'Send invitation'}
+                <Button type="submit" disabled={adding} loading={adding}>
+                  <UserPlus /> {auth.isAdmin ? 'Add member' : 'Send invitation'}
                 </Button>
               </div>
             </form>
-          </SoftCard>
+          </Card>
         </Tray>
       </SoftSection>
 
-      {loading ? <ListLoading /> : members.length === 0 ? (
-        <SoftEmpty title="No members yet">People who join this organization appear here.</SoftEmpty>
+      {loading ? <ListSkeleton rows={3} /> : members.length === 0 ? (
+        <EmptyState title="No members yet">People who join this organization appear here.</EmptyState>
       ) : (
         <SoftSection title="Members" footnote="The owner cannot be removed or leave until ownership moves to another member. Roles decide what a member can manage here.">
           <Tray>
@@ -281,7 +282,7 @@ export function OrgMembersTab({ orgId, orgName, scopes, myUserId, onLeft, isOwne
                           onCustomChange={setDraftCustom}
                         />
                         <div className="flex items-center gap-2">
-                          <Button onClick={() => save(m)} disabled={saving}><Busy on={saving} /> Save roles</Button>
+                          <Button onClick={() => save(m)} disabled={saving} loading={saving}>Save roles</Button>
                           <Button variant="ghost" onClick={() => setEditing(null)}>Cancel</Button>
                           {canTransfer && m.role !== 'owner' && m.status === 'active' && (
                             <Button variant="outline" onClick={() => makeOwner(m)} className="ms-auto"><Crown /> Make owner</Button>

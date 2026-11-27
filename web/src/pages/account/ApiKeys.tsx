@@ -1,13 +1,13 @@
 import { useState, useEffect, useCallback } from 'react'
+import { ErrorMessage, SuccessMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/shadcn/dialog'
 import { apiKeysApi, type ApiKey } from '@/lib/api'
 import { Key, Plus, Trash2, Copy } from 'lucide-react'
 import { fmt } from '@/lib/utils'
-import { Notice, SoftEmpty, SoftField, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, Tray } from '@/components/soft/soft-kit'
-import { Busy, Feedback, ListLoading } from './_parts/Feedback'
-import { useConfirm } from './_parts/ConfirmDialog'
+import { EmptyState, ListSkeleton, Notice, SoftField, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, Tray } from '@/components/soft/soft-kit'
+import { useConfirm } from '@/components/dashboard/shared'
 
 /**
  * Nothing on the server accepts a personal API key as a credential yet (no middleware reads
@@ -78,9 +78,10 @@ export function ApiKeys() {
         </Notice>
       )}
 
-      <Feedback success={success} error={error} />
+      <SuccessMessage>{success}</SuccessMessage>
+      <ErrorMessage error={error} />
 
-      {loading ? <ListLoading /> : keys.length > 0 ? (
+      {loading ? <ListSkeleton rows={3} /> : keys.length > 0 ? (
         <SoftSection title="Keys" footnote="Revoking a key cannot be undone.">
           <Tray>
             <SoftList>
@@ -101,7 +102,7 @@ export function ApiKeys() {
           </Tray>
         </SoftSection>
       ) : (
-        <SoftEmpty title="No API keys created">Keys you create for scripts and tools are listed here.</SoftEmpty>
+        <EmptyState title="No API keys created">Keys you create for scripts and tools are listed here.</EmptyState>
       )}
 
       <Dialog open={showCreate} onOpenChange={(open) => { if (!open) closeCreate() }}>
@@ -137,7 +138,7 @@ export function ApiKeys() {
             ) : (
               <>
                 <Button variant="ghost" onClick={() => setShowCreate(false)}>Cancel</Button>
-                <Button onClick={createKey} disabled={creating}><Busy on={creating} /> Create</Button>
+                <Button onClick={createKey} disabled={creating} loading={creating}>Create</Button>
               </>
             )}
           </DialogFooter>

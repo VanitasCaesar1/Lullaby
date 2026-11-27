@@ -4,27 +4,23 @@
  * from the shadcn controls and the soft kit; the kit has no heading, OTP or password part of its own.
  */
 import type { ReactNode } from 'react'
+import { CardHeader } from '@/components/soft/soft-kit'
 import { useId, useState } from 'react'
 import { ArrowLeft, Check, Eye, EyeOff } from 'lucide-react'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/shadcn/input-group'
 import { Spinner } from '@/components/shadcn/spinner'
-import { Notice, SoftField } from '@/components/soft/soft-kit'
+import { SoftField } from '@/components/soft/soft-kit'
 import { useClientBranding } from '@/lib/branding'
 import { getOAuthParams } from '@/lib/oauth'
 import { safeUrl } from '@/lib/safeUrl'
 import { cn } from '@/lib/utils'
 import { tr } from '@/lib/i18n'
 
-/** The page's one heading and its one quiet line. */
+/** The step's heading and its one quiet line: the hosted card's `CardHeader`. */
 export function StepHeader({ title, children, className }: { title: ReactNode; children?: ReactNode; className?: string }) {
-  return (
-    <div className={cn('mb-8 text-center', className)}>
-      <h1 className="m-0 text-balance text-heading font-semibold leading-8 tracking-tight text-[var(--lx-fg)]">{title}</h1>
-      {children ? <div className="m-0 mt-2 text-balance text-body leading-6 text-[var(--lx-fg-muted)]">{children}</div> : null}
-    </div>
-  )
+  return <CardHeader title={title} subtitle={children} className={className} />
 }
 
 /** The ghost "Back" above a step's heading. */
@@ -60,11 +56,6 @@ export function SubmitButton({
   )
 }
 
-/** An error the person can read now. Renders nothing for an empty message. */
-export function FormError({ error, className }: { error: ReactNode; className?: string }) {
-  if (!error) return null
-  return <Notice tone="error" className={className}>{error}</Notice>
-}
 
 /** Blue text link, the quiet second action under a primary. */
 export function TextLink({ href, children, external = false, className }: {
@@ -226,18 +217,6 @@ export function PasswordField({
   )
 }
 
-/** An error region that is always mounted, so a screen reader hears the message when it appears. */
-export function LiveError({ error, className }: { error: ReactNode; className?: string }) {
-  return (
-    <div role="alert" className={className}>
-      {error ? (
-        <p className="m-0 rounded-5 bg-[var(--lx-danger-soft)] px-4 py-3 text-body-sm font-medium leading-5 text-[var(--lx-danger-fg)]">
-          {error}
-        </p>
-      ) : null}
-    </div>
-  )
-}
 
 /** The round icon (or app logo) that opens a status, consent or device page. */
 export function IconBadge({ tone = 'info', children, className }: {

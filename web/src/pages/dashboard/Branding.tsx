@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { CATALOGUES, LOCALE_NAMES, LOCALES, type Locale } from '@/lib/i18n'
 import { useNavigate, useSearchParams } from 'react-router'
 import { ImageUp, RotateCcw, Trash2, Upload } from 'lucide-react'
@@ -7,10 +8,10 @@ import { Input } from '@/components/shadcn/input'
 import { Switch } from '@/components/shadcn/switch'
 import { Textarea } from '@/components/shadcn/textarea'
 import {
-  Notice, SegmentedPill, SoftCard, SoftPage, SoftPageHeader, SoftSection,
+  Card, Notice, SegmentedControl, SoftPage, SoftPageHeader, SoftSection,
 } from '@/components/soft/soft-kit'
 import {
-  BusyButton, ChoiceSelect, ConfirmDialog, ErrorNote, Field, ListSkeleton, SelectField,
+  ChoiceSelect, ConfirmDialog, Field, ListSkeleton, SelectField,
 } from '@/components/dashboard/shared'
 import { BrandPreview, type PreviewWidth } from '@/components/dashboard/BrandPreview'
 import {
@@ -105,9 +106,9 @@ function AssetField({ label, value, placeholder, error, hint, accept, dark, onCh
           aria-invalid={error ? true : undefined}
         />
         <input ref={file} type="file" accept={accept} hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f) }} />
-        <BusyButton type="button" variant="outline" size="sm" busy={busy} aria-label={`Upload ${label.toLowerCase()}`} onClick={() => file.current?.click()}>
+        <Button type="button" variant="outline" size="sm" loading={busy} aria-label={`Upload ${label.toLowerCase()}`} onClick={() => file.current?.click()}>
           <Upload aria-hidden /> <span className="max-sm:sr-only">Upload</span>
-        </BusyButton>
+        </Button>
         {value ? (
           <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove ${label.toLowerCase()}`} onClick={() => onChange('')}>
             <Trash2 aria-hidden />
@@ -126,7 +127,7 @@ function Choices({ children }: { children: ReactNode }) {
 function Group({ title, children, footnote }: { title: string; children: ReactNode; footnote?: ReactNode }) {
   return (
     <SoftSection title={title} footnote={footnote}>
-      <SoftCard className="flex flex-col gap-4">{children}</SoftCard>
+      <Card className="flex flex-col gap-4">{children}</Card>
     </SoftSection>
   )
 }
@@ -249,7 +250,7 @@ export default function Branding() {
     />
   )
 
-  if (loadError) return <SoftPage>{header}<ErrorNote message={`Could not load the branding: ${loadError}`} /></SoftPage>
+  if (loadError) return <SoftPage>{header}<ErrorMessage error={`Could not load the branding: ${loadError}`} /></SoftPage>
   if (!draft || !preview || !deployment) return <SoftPage>{header}<ListSkeleton rows={5} label="Loading branding" /></SoftPage>
 
   const s = draft.settings
@@ -295,23 +296,23 @@ export default function Branding() {
 
           <Group title="Layout and type">
             <Field label="Layout">
-              <Choices><SegmentedPill label="Layout" items={LAYOUTS} value={s.layout ?? under.layout} onChange={(v) => set('layout', v)} /></Choices>
+              <Choices><SegmentedControl label="Layout" items={LAYOUTS} value={s.layout ?? under.layout} onChange={(v) => set('layout', v)} /></Choices>
             </Field>
             {(s.layout ?? under.layout) !== 'centered' ? (
               <AssetField label="Background image" accept="image/*" value={str('background_image_url')} placeholder={under.backgroundImageUrl ?? undefined} error={problems.background_image_url} hint={(s.layout ?? under.layout) === 'split' ? 'The panel beside the card. Without one, the primary colour.' : 'Behind the whole page.'} onChange={(v) => set('background_image_url', v)} />
             ) : null}
             <Field label="Corners">
-              <Choices><SegmentedPill label="Corners" items={CORNERS} value={s.corners ?? under.corners} onChange={(v) => set('corners', v)} /></Choices>
+              <Choices><SegmentedControl label="Corners" items={CORNERS} value={s.corners ?? under.corners} onChange={(v) => set('corners', v)} /></Choices>
             </Field>
             <Field label="Buttons">
-              <Choices><SegmentedPill label="Buttons" items={BUTTONS} value={s.button_style ?? under.buttonStyle} onChange={(v) => set('button_style', v)} /></Choices>
+              <Choices><SegmentedControl label="Buttons" items={BUTTONS} value={s.button_style ?? under.buttonStyle} onChange={(v) => set('button_style', v)} /></Choices>
             </Field>
             <SelectField label="Typeface" value={(s.font ?? under.font) as FontId} options={fonts} hint="System fonts or the bundled Manrope; nothing is loaded from another site." onChange={(v) => set('font', v)} />
             {(s.font ?? under.font) === 'custom' ? (
               <AssetField label="Font file" accept=".woff2,.woff,font/woff2,font/woff" value={str('custom_font_url')} error={problems.custom_font_url} hint="WOFF2 or WOFF, at most 1 MB, served by this server." onChange={(v) => set('custom_font_url', v)} />
             ) : null}
             <Field label="Light or dark">
-              <Choices><SegmentedPill label="Light or dark" items={SCHEMES} value={s.color_scheme ?? under.colorScheme} onChange={(v) => set('color_scheme', v)} /></Choices>
+              <Choices><SegmentedControl label="Light or dark" items={SCHEMES} value={s.color_scheme ?? under.colorScheme} onChange={(v) => set('color_scheme', v)} /></Choices>
             </Field>
           </Group>
 
@@ -319,7 +320,7 @@ export default function Branding() {
             {scope.kind === 'deployment' ? (
               <Field label="Language" hint={dirty ? 'Save or discard this language\'s changes before you switch.' : 'The hosted pages show the words of the language each person reads them in; an empty field shows Lullaby\'s own text in that language.'}>
                 <Choices>
-                  <SegmentedPill
+                  <SegmentedControl
                     label="Language"
                     items={LOCALES.map((l) => ({ value: l, label: LOCALE_NAMES[l] }))}
                     value={textLocale}
@@ -352,7 +353,7 @@ export default function Branding() {
                     </div>
                   </details>
                 ))}
-                <ErrorNote message={problems.texts} />
+                <ErrorMessage error={problems.texts} />
               </>
             ) : null}
           </Group>
@@ -394,8 +395,8 @@ export default function Branding() {
             <div className="flex min-h-9 flex-wrap items-center justify-between gap-2 px-1">
               <h2 className="m-0 text-title-sm font-semibold leading-6">Preview</h2>
               <div className="flex flex-wrap items-center gap-2">
-                <SegmentedPill label="Theme" items={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} value={dark ? 'dark' : 'light'} onChange={(v) => setDark(v === 'dark')} />
-                <SegmentedPill label="Width" items={[{ value: 'desktop', label: 'Desktop' }, { value: 'phone', label: 'Phone' }]} value={width} onChange={setWidth} />
+                <SegmentedControl label="Theme" items={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} value={dark ? 'dark' : 'light'} onChange={(v) => setDark(v === 'dark')} />
+                <SegmentedControl label="Width" items={[{ value: 'desktop', label: 'Desktop' }, { value: 'phone', label: 'Phone' }]} value={width} onChange={setWidth} />
               </div>
             </div>
             <div className={width === 'phone' ? 'mx-auto w-full max-w-[300px]' : undefined}>

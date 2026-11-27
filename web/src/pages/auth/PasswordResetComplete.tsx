@@ -1,10 +1,11 @@
 import { useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { CheckCircle } from 'lucide-react'
 import { SignInFrame } from '@/components/auth/SignInFrame'
 import { Input } from '@/components/shadcn/input'
 import { SoftField } from '@/components/soft/soft-kit'
 import { apiPost, friendlyError } from '@/lib/api-helpers'
-import { FormError, IconBadge, PasswordField, StepHeader, SubmitButton, TextLink } from '@/pages/auth/signin-parts'
+import { IconBadge, PasswordField, StepHeader, SubmitButton, TextLink } from '@/pages/auth/signin-parts'
 
 interface PasswordResetCompleteProps {
   token: string
@@ -55,7 +56,7 @@ export function PasswordResetComplete({ token }: PasswordResetCompleteProps) {
                 autoComplete="new-password"
               />
             </SoftField>
-            <FormError error={error} />
+            <ErrorMessage error={error} />
             <SubmitButton pending={loading} busy="Resetting...">Reset password</SubmitButton>
           </form>
         </>

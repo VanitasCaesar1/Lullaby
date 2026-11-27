@@ -1,13 +1,14 @@
 import { useState, useEffect, useCallback } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { groupApi, type Group, type GroupMember } from '@/lib/api'
 import { Button } from '@/components/shadcn/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/shadcn/dialog'
 import { Input } from '@/components/shadcn/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table'
-import { SoftEmpty, SoftPage, SoftPageHeader } from '@/components/soft/soft-kit'
+import { EmptyState, SoftPage, SoftPageHeader } from '@/components/soft/soft-kit'
 import { fmt } from '@/lib/utils'
 import { Link } from 'react-router'
-import { ConfirmDialog, ErrorNote, Field, FormDialog, ListSkeleton, linkClass } from '@/components/dashboard/shared'
+import { ConfirmDialog, Field, FormDialog, ListSkeleton, linkClass } from '@/components/dashboard/shared'
 import { Plus, Trash2, UserPlus, X } from 'lucide-react'
 
 export default function Groups() {
@@ -93,14 +94,14 @@ export default function Groups() {
         actions={<Button onClick={() => { setCreateError(''); setShowCreate(true) }}><Plus /> New Group</Button>}
       />
 
-      <ErrorNote message={error} />
+      <ErrorMessage error={error} />
 
       {loading ? (
         <ListSkeleton rows={5} label="Loading groups" />
       ) : groups.length === 0 ? (
-        <SoftEmpty title="No groups yet" action={<Button onClick={() => { setCreateError(''); setShowCreate(true) }}><Plus /> New Group</Button>}>
+        <EmptyState title="No groups yet" action={<Button onClick={() => { setCreateError(''); setShowCreate(true) }}><Plus /> New Group</Button>}>
           A group collects people so they can be managed together.
-        </SoftEmpty>
+        </EmptyState>
       ) : (
         <Table>
           <TableHeader>
@@ -154,11 +155,11 @@ export default function Groups() {
                 </Field>
                 <Button onClick={addMember} disabled={!addUserId.trim()}><UserPlus /> Add</Button>
               </div>
-              <ErrorNote message={memberError} />
+              <ErrorMessage error={memberError} />
               {loadingMembers ? (
                 <ListSkeleton rows={2} label="Loading members" />
               ) : members.length === 0 ? (
-                <p className="m-0 py-4 text-center text-body-sm text-[var(--lx-fg-muted)]">No members</p>
+                <EmptyState compact title="No members" />
               ) : (
                 <div className="flex max-h-64 flex-col overflow-y-auto [&>*+*]:border-t [&>*+*]:border-[var(--lx-border)]">
                   {members.map((m) => (

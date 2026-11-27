@@ -1,10 +1,10 @@
 import { useState, useEffect, type FormEvent } from 'react'
+import { ErrorMessage, SuccessMessage } from '@/components/feedback/ErrorMessage'
 import { authApi, type User } from '@/lib/api'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Camera } from 'lucide-react'
-import { SoftCard, SoftField, SoftPage, SoftPageHeader, SoftRows, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
-import { Busy, Feedback, ListLoading } from './_parts/Feedback'
+import { Card, ListSkeleton, SoftField, SoftPage, SoftPageHeader, SoftRows, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
 import { OpenAppLink } from './_parts/OpenAppLink'
 
 export function MyProfile() {
@@ -39,13 +39,14 @@ export function MyProfile() {
       <SoftPageHeader title="Profile" subtitle="Manage your personal information" />
 
       <OpenAppLink app={user?.sso_app} />
-      <Feedback success={success} error={error} />
+      <SuccessMessage>{success}</SuccessMessage>
+      <ErrorMessage error={error} />
 
-      {loading ? <ListLoading rows={2} /> : (
+      {loading ? <ListSkeleton rows={2} /> : (
         <>
           <SoftSection title="You" footnote="Your name is what other people see in the apps you sign in to.">
             <Tray>
-              <SoftCard className="flex flex-col gap-6 p-5">
+              <Card className="flex flex-col gap-6 p-5">
                 <div className="flex items-center gap-4">
                   <div className="relative shrink-0">
                     <div className="grid size-16 place-items-center rounded-full bg-[var(--lx-fill)] text-title font-semibold text-[var(--lx-fg)]">
@@ -79,18 +80,18 @@ export function MyProfile() {
                     />
                   </SoftField>
                   <div className="flex justify-end">
-                    <Button type="submit" disabled={saving}>
-                      <Busy on={saving} /> Save changes
+                    <Button type="submit" disabled={saving} loading={saving}>
+                      Save changes
                     </Button>
                   </div>
                 </form>
-              </SoftCard>
+              </Card>
             </Tray>
           </SoftSection>
 
           <SoftSection title="Account">
             <Tray>
-              <SoftCard className="px-5 py-2">
+              <Card className="px-5 py-2">
                 <SoftRows
                   rows={[
                     { label: 'Email', value: <span className="font-medium">{user?.email}</span> },
@@ -104,7 +105,7 @@ export function MyProfile() {
                     { label: 'Account type', value: <span className="capitalize">{user?.role} account</span> },
                   ]}
                 />
-              </SoftCard>
+              </Card>
             </Tray>
           </SoftSection>
         </>

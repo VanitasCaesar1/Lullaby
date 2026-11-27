@@ -1,11 +1,11 @@
 import { useState, useEffect, type FormEvent } from 'react'
+import { ErrorMessage, SuccessMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Plus, X } from 'lucide-react'
 import { accountOrgs, type AccountOrgJit, type AccountOrgScopes } from '@/lib/api-helpers'
-import { SoftCard, SoftField, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
+import { Card, ListSkeleton, SoftField, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
 import { RolePicker, errText } from './orgShared'
-import { Busy, Feedback, ListLoading } from './_parts/Feedback'
 
 /** Scopes an auto-join role may not carry (the server refuses them as well). */
 const ADMIN_SCOPES = ['org:members:write', 'org:settings:write', 'org:billing:write', 'org:credentials:write']
@@ -54,18 +54,19 @@ export function OrgAutoJoinTab({ orgId, scopes }: { orgId: string; scopes: Accou
     }
   }
 
-  if (loading) return <ListLoading />
+  if (loading) return <ListSkeleton rows={3} />
 
   return (
     <div className="flex flex-col gap-7">
-      <Feedback success={success} error={error} />
+      <SuccessMessage>{success}</SuccessMessage>
+      <ErrorMessage error={error} />
 
       <SoftSection
         title="Email domains"
         footnote="People who sign up or sign in with a verified address on one of these domains join automatically. A domain only counts once it is verified."
       >
         <Tray>
-          <SoftCard className="flex flex-col gap-4 p-5">
+          <Card className="flex flex-col gap-4 p-5">
             {domains.length > 0 && (
               <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
                 {domains.map((d) => (
@@ -90,18 +91,18 @@ export function OrgAutoJoinTab({ orgId, scopes }: { orgId: string; scopes: Accou
               </SoftField>
               <Button type="submit" variant="outline"><Plus /> Add</Button>
             </form>
-          </SoftCard>
+          </Card>
         </Tray>
       </SoftSection>
 
       <SoftSection title="Default roles" footnote="Auto-join cannot grant roles that manage members or settings.">
         <Tray>
-          <SoftCard className="flex flex-col gap-4 p-5">
+          <Card className="flex flex-col gap-4 p-5">
             <RolePicker roles={assignable} value={roles} onChange={setRoles} disabled={saving} />
             <div className="flex justify-end">
-              <Button onClick={save} disabled={saving}><Busy on={saving} /> Save auto-join</Button>
+              <Button onClick={save} disabled={saving} loading={saving}>Save auto-join</Button>
             </div>
-          </SoftCard>
+          </Card>
         </Tray>
       </SoftSection>
     </div>

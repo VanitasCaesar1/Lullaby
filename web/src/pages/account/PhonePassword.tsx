@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Link } from 'react-router'
 import { accountApi, authApi } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { describeError } from '@/lib/errors'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
-import { Notice, SoftCard, SoftField, SoftPage, SoftPageHeader, SoftSection, Tray } from '@/components/soft/soft-kit'
+import { Card, Notice, SoftField, SoftPage, SoftPageHeader, SoftSection, Tray } from '@/components/soft/soft-kit'
 import { ReauthFields, emptyReauth, reauthReady, type ReauthValue } from '@/components/ReauthFields'
-import { Busy, Feedback } from './_parts/Feedback'
 
 /**
  * The first password of an account that signs in with codes. The server wants proof first (a
@@ -69,7 +69,7 @@ export function PhonePassword() {
 
       <SoftSection title="Password" footnote="We confirm it is you with a one-time code before the password is added.">
         <Tray>
-          <SoftCard className="p-5">
+          <Card className="p-5">
             {!canProve ? (
               <Notice tone="warning">
                 Verify a phone number or an email before you set a password. We need one of them to confirm it is you.
@@ -92,13 +92,13 @@ export function PhonePassword() {
                 <SoftField label="Confirm password" htmlFor="confirm-password">
                   <Input id="confirm-password" type="password" autoComplete="new-password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} required />
                 </SoftField>
-                <Feedback error={error} />
+                <ErrorMessage error={error} />
                 <div className="flex justify-end">
-                  <Button type="submit" disabled={saving || success}><Busy on={saving} /> Set password</Button>
+                  <Button type="submit" disabled={saving || success} loading={saving}>Set password</Button>
                 </div>
               </form>
             )}
-          </SoftCard>
+          </Card>
         </Tray>
       </SoftSection>
     </SoftPage>

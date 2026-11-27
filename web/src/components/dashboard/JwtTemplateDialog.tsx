@@ -5,6 +5,7 @@
  * proof; the preview needs none, reads one person's public metadata and is audited by the server.
  */
 import { useCallback, useEffect, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { jwtTemplateApi, type OAuthClient } from '@/lib/api'
 import { describeError } from '@/lib/errors'
 import { ApiError } from '@/lib/api'
@@ -15,7 +16,7 @@ import {
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Notice, TintTag } from '@/components/soft/soft-kit'
-import { BusyButton, ChoiceSelect, ConfirmDialog, ErrorNote, Field, FormDialog, ListSkeleton, type MintProof } from '@/components/dashboard/shared'
+import { ChoiceSelect, ConfirmDialog, Field, FormDialog, ListSkeleton, type MintProof } from '@/components/dashboard/shared'
 import { Plus, Trash2 } from 'lucide-react'
 
 const TYPES: { id: ValueType; label: string }[] = [
@@ -201,9 +202,9 @@ export function JwtTemplateDialog({ client, onClose }: { client: OAuthClient | n
                 <Field label="Organization ID (optional)"><Input value={orgId} className="font-mono text-label" onChange={(e) => setOrgId(e.target.value)} /></Field>
               </div>
               <div>
-                <BusyButton type="button" variant="outline" busy={previewing} onClick={runPreview}>Preview claims</BusyButton>
+                <Button type="button" variant="outline" loading={previewing} onClick={runPreview}>Preview claims</Button>
               </div>
-              <ErrorNote message={previewError} />
+              <ErrorMessage error={previewError} />
               {preview && (
                 <div className="flex flex-col gap-2">
                   <div className="flex flex-wrap gap-1">

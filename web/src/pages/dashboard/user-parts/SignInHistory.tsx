@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { usersApi, type LoginAttemptRow } from '@/lib/api/users'
 import { Button } from '@/components/shadcn/button'
-import { ErrorNote, ListSkeleton } from '@/components/dashboard/shared'
-import { SoftCard, SoftEmpty, SoftList, SoftListRow, SoftSection, TintTag } from '@/components/soft/soft-kit'
+import { ListSkeleton } from '@/components/dashboard/shared'
+import { Card, EmptyState, SoftList, SoftListRow, SoftSection, TintTag } from '@/components/soft/soft-kit'
 import { fmt } from '@/lib/utils'
 import { Check, X } from 'lucide-react'
 
@@ -38,9 +39,9 @@ export function SignInHistory({ userId }: { userId: string }) {
 
   return (
     <SoftSection title="Sign-in history" footnote="Every attempt to sign in as this person, with how and from where. Failed attempts show why.">
-      <ErrorNote message={error} />
+      <ErrorMessage error={error} />
       {!rows ? <ListSkeleton rows={4} label="Loading sign-in history" /> : rows.length === 0 ? (
-        <SoftCard><SoftEmpty title="No sign-in attempts">Attempts show up here the first time the person signs in.</SoftEmpty></SoftCard>
+        <Card><EmptyState title="No sign-in attempts">Attempts show up here the first time the person signs in.</EmptyState></Card>
       ) : (
         <>
           <SoftList>

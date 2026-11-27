@@ -18,6 +18,13 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
   shadows, hex colours, palette classes, undefined variables and the old token names in Lullaby's own code.
   `node scripts/shots.mjs --visual --check` compares 24 screens in light and dark, at 1280 and 390 wide, with their
   baselines and runs axe on each.
+- Design system, phase 2: one component per job. `ErrorMessage` (block or inline, linked to its field by
+  `aria-describedby`, an alert only when it follows an action) replaces `ErrorNote`, `Feedback`, `FormError`,
+  `LiveError` and bare error notices; `useConfirm` and every confirmation use `ConfirmDialog`; `Skeleton` with the
+  `ListSkeleton` and `CardSkeleton` presets replaces `ListLoading` and the raw skeletons; `Button loading` replaces
+  `BusyButton` and `Busy`; `Card` (raised or flush), `EmptyState`, `SegmentedControl` and the hosted `CardHeader`
+  replace `SoftCard`, `SoftEmpty`, `SegmentedPill`, the one-off empty lines and the hand-copied headings. Console page
+  titles use the `title` step (22px).
 - Branding per organization: an organization's logo, icon, colours, message, help link and name go over the app's and
   the deployment's on its sign-ins (`organization` on `/authorize` and the hosted pages, invitations, its SSO). Edited
   in the console (`/admin/organizations/:id/branding`, step-up) and by the organization's admins with

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Plus, RotateCcw, Tag } from 'lucide-react'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
-import { Notice, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag } from '@/components/soft/soft-kit'
-import { ConfirmDialog, ErrorNote, Field, FormDialog, ListSkeleton, type MintProof } from '@/components/dashboard/shared'
+import { EmptyState, Notice, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag } from '@/components/soft/soft-kit'
+import { ConfirmDialog, Field, FormDialog, ListSkeleton, type MintProof } from '@/components/dashboard/shared'
 import {
   adminErrorText, createDeveloperScope, listDeveloperScopes, updateDeveloperScope,
 } from '@/lib/api-helpers'
@@ -77,7 +78,7 @@ export default function DeveloperScopes() {
   )
 
   if (loadError) {
-    return <SoftPage className="soft-skin">{header}<ErrorNote message={`Could not load the scopes: ${loadError}`} /></SoftPage>
+    return <SoftPage className="soft-skin">{header}<ErrorMessage error={`Could not load the scopes: ${loadError}`} /></SoftPage>
   }
   if (!scopes) {
     return <SoftPage className="soft-skin">{header}<ListSkeleton rows={3} label="Loading scopes" /></SoftPage>
@@ -92,7 +93,7 @@ export default function DeveloperScopes() {
 
       <SoftSection title="Registered" footnote="Lullaby's own scopes ship with it. Register a scope here when a service that verifies keys, such as the backend, starts to check it.">
         {live.length === 0 ? (
-          <p className="m-0 text-body text-[var(--lx-fg-muted)]">No scopes are registered, so no key or app can be created.</p>
+          <EmptyState title="No scopes are registered">No key or app can be created without one.</EmptyState>
         ) : (
           <SoftList>
             {live.map((s) => (

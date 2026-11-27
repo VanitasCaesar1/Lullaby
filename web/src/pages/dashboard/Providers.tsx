@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table'
-import { SoftEmpty, SoftPage, SoftPageHeader, SoftSection, StatusDot, TintTag } from '@/components/soft/soft-kit'
+import { EmptyState, SoftPage, SoftPageHeader, SoftSection, StatusDot, TintTag } from '@/components/soft/soft-kit'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
 import {
   adminErrorText, deleteUpstreamProvider, listUpstreamProviders, putUpstreamProvider,
   type UpstreamProviderView,
 } from '@/lib/api-helpers'
-import { ConfirmDialog, CopyButton, ErrorNote, Field, FormDialog, ListSkeleton, ToggleRow, splitList, type MintProof } from '@/components/dashboard/shared'
+import { ConfirmDialog, CopyButton, Field, FormDialog, ListSkeleton, ToggleRow, splitList, type MintProof } from '@/components/dashboard/shared'
 import { fmt } from '@/lib/utils'
 
 interface Draft {
@@ -129,13 +130,13 @@ export default function Providers() {
         actions={<Button onClick={() => open()}><Plus /> Add provider</Button>}
       />
 
-      <ErrorNote message={loadError} />
+      <ErrorMessage error={loadError} />
 
       {loading ? <ListSkeleton rows={3} label="Loading providers" /> :
         providers.length === 0 && !loadError ? (
-          <SoftEmpty title="No upstream providers configured" action={<Button onClick={() => open()}><Plus /> Add provider</Button>}>
+          <EmptyState title="No upstream providers configured" action={<Button onClick={() => open()}><Plus /> Add provider</Button>}>
             Add a provider so people can sign in with a work account.
-          </SoftEmpty>
+          </EmptyState>
         ) : (
           <SoftSection footnote="Register each redirect URI with its provider before it is enabled.">
             <Table>

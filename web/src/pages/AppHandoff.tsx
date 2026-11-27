@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { CardHeader } from '@/components/soft/soft-kit'
 import { CheckCircle } from 'lucide-react'
 import { SignInFrame } from '@/components/auth/SignInFrame'
 import { Button } from '@/components/shadcn/button'
@@ -54,10 +55,7 @@ export function AppHandoff() {
             <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-[var(--lx-success-soft)]">
               <CheckCircle size={28} className="text-[var(--lx-success-fg)]" aria-hidden />
             </div>
-            <h1 className="m-0 mb-2 text-heading font-semibold leading-8 tracking-tight">You're signed in</h1>
-            <p className="m-0 mb-6 text-body leading-6 text-[var(--lx-fg-muted)]">
-              {opened ? 'You can close this tab.' : `Opening ${appName}…`}
-            </p>
+            <CardHeader title={<>You're signed in</>} subtitle={<>{opened ? 'You can close this tab.' : `Opening ${appName}…`}</>} className="mb-6" />
             {openButton}
             <p className="m-0 mt-4 text-label leading-5 text-[var(--lx-fg-muted)]">
               Your browser may ask to open {appName}. Choose Open.
@@ -65,25 +63,16 @@ export function AppHandoff() {
           </>
         ) : view === 'refused' ? (
           <>
-            <h1 className="m-0 mb-2 text-heading font-semibold leading-8 tracking-tight">Returning to {appName}</h1>
-            <p className="m-0 mb-6 text-body leading-6 text-[var(--lx-fg-muted)]">
-              The sign-in didn't go ahead. You can try again from {appName}.
-            </p>
+            <CardHeader title={<>Returning to {appName}</>} subtitle={<>The sign-in didn't go ahead. You can try again from {appName}.</>} className="mb-6" />
             {openButton}
           </>
         ) : view === 'expired' ? (
           <>
-            <h1 className="m-0 mb-2 text-heading font-semibold leading-8 tracking-tight">This sign-in has expired</h1>
-            <p className="m-0 text-body leading-6 text-[var(--lx-fg-muted)]">
-              In {appName}, press Sign in again.
-            </p>
+            <CardHeader title={<>This sign-in has expired</>} subtitle={<>In {appName}, press Sign in again.</>} className="mb-0" />
           </>
         ) : (
           <>
-            <h1 className="m-0 mb-2 text-heading font-semibold leading-8 tracking-tight">This sign-in is finished</h1>
-            <p className="m-0 text-body leading-6 text-[var(--lx-fg-muted)]">
-              {name ? `Go back to ${name} to continue.` : 'Go back to the app you were signing in to.'}
-            </p>
+            <CardHeader title={<>This sign-in is finished</>} subtitle={<>{name ? `Go back to ${name} to continue.` : 'Go back to the app you were signing in to.'}</>} className="mb-0" />
           </>
         )}
       </div>

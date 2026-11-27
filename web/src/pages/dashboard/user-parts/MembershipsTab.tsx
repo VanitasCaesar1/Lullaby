@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { usersApi, type Membership } from '@/lib/api/users'
-import { ErrorNote, ListSkeleton } from '@/components/dashboard/shared'
-import { SoftCard, SoftEmpty, SoftList, SoftListRow, TintTag, type TagTone } from '@/components/soft/soft-kit'
+import { ListSkeleton } from '@/components/dashboard/shared'
+import { Card, EmptyState, SoftList, SoftListRow, type TagTone, TintTag } from '@/components/soft/soft-kit'
 import { fmt } from '@/lib/utils'
 import { Building2 } from 'lucide-react'
 
@@ -18,9 +19,9 @@ export function MembershipsTab({ userId, onOpenOrg }: { userId: string; onOpenOr
   if (!rows) return <ListSkeleton rows={3} label="Loading organizations" />
   return (
     <div className="flex flex-col gap-3">
-      <ErrorNote message={error} />
+      <ErrorMessage error={error} />
       {rows.length === 0 ? (
-        <SoftCard><SoftEmpty title="No organizations">This person is not a member of any organization.</SoftEmpty></SoftCard>
+        <Card><EmptyState title="No organizations">This person is not a member of any organization.</EmptyState></Card>
       ) : (
         <SoftList>
           {rows.map((m) => (

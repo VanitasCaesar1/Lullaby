@@ -1,11 +1,11 @@
 import { useState, useEffect, useCallback } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { Download } from 'lucide-react'
 import { accountOrgs, type AccountOrgAuditEvent } from '@/lib/api-helpers'
 import { fmt } from '@/lib/utils'
-import { SoftEmpty, SoftList, SoftSection, Tray } from '@/components/soft/soft-kit'
+import { EmptyState, ListSkeleton, SoftList, SoftSection, Tray } from '@/components/soft/soft-kit'
 import { errText, shortId } from './orgShared'
-import { Busy, Feedback, ListLoading } from './_parts/Feedback'
 
 export function OrgAuditTab({ orgId }: { orgId: string }) {
   const [events, setEvents] = useState<AccountOrgAuditEvent[]>([])
@@ -36,7 +36,7 @@ export function OrgAuditTab({ orgId }: { orgId: string }) {
     finally { setExporting('') }
   }
 
-  if (loading) return <ListLoading />
+  if (loading) return <ListSkeleton rows={3} />
 
   return (
     <div className="flex flex-col gap-4">
@@ -44,16 +44,16 @@ export function OrgAuditTab({ orgId }: { orgId: string }) {
         title="Audit log"
         action={
           <>
-            <Button variant="outline" size="sm" disabled={exporting === 'csv'} onClick={() => download('csv')}><Busy on={exporting === 'csv'} /><Download /> CSV</Button>
-            <Button variant="outline" size="sm" disabled={exporting === 'json'} onClick={() => download('json')}><Busy on={exporting === 'json'} /><Download /> JSON</Button>
+            <Button variant="outline" size="sm" disabled={exporting === 'csv'} onClick={() => download('csv')} loading={exporting === 'csv'}><Download /> CSV</Button>
+            <Button variant="outline" size="sm" disabled={exporting === 'json'} onClick={() => download('json')} loading={exporting === 'json'}><Download /> JSON</Button>
           </>
         }
         footnote="Changes made in this organization, newest first."
       >
-        <Feedback error={error} />
+        <ErrorMessage error={error} />
 
         {events.length === 0 ? (
-          <SoftEmpty title="No audit events yet">Changes to members, roles and settings are recorded here.</SoftEmpty>
+          <EmptyState title="No audit events yet">Changes to members, roles and settings are recorded here.</EmptyState>
         ) : (
           <Tray>
             <SoftList>
@@ -80,7 +80,7 @@ export function OrgAuditTab({ orgId }: { orgId: string }) {
 
         {cursor && (
           <div className="flex justify-center">
-            <Button variant="outline" disabled={more} onClick={loadMore}><Busy on={more} /> Load more</Button>
+            <Button variant="outline" disabled={more} onClick={loadMore} loading={more}>Load more</Button>
           </div>
         )}
       </SoftSection>

@@ -1,12 +1,13 @@
 import { useState, useEffect, useCallback } from 'react'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { adminApi, type AdminSession } from '@/lib/api'
 import { Button } from '@/components/shadcn/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table'
-import { Notice, SoftEmpty, SoftPage, SoftPageHeader } from '@/components/soft/soft-kit'
+import { EmptyState, Notice, SoftPage, SoftPageHeader } from '@/components/soft/soft-kit'
 import { describeError } from '@/lib/errors'
 import { fmt } from '@/lib/utils'
 import { Link } from 'react-router'
-import { ConfirmDialog, ErrorNote, ListSkeleton, Pager, linkClass } from '@/components/dashboard/shared'
+import { ConfirmDialog, ListSkeleton, Pager, linkClass } from '@/components/dashboard/shared'
 import { Monitor, Smartphone, Trash2, RefreshCw } from 'lucide-react'
 
 const PAGE_SIZE = 25
@@ -58,10 +59,10 @@ export default function GlobalSessions() {
       />
 
       {notice && <Notice tone="info">{notice}</Notice>}
-      <ErrorNote message={error} />
+      <ErrorMessage error={error} />
 
       {loading && !data ? <ListSkeleton rows={8} label="Loading sessions" /> : !data ? null : data.sessions.length === 0 ? (
-        <SoftEmpty title="No active sessions">Sessions appear here while people are signed in.</SoftEmpty>
+        <EmptyState title="No active sessions">Sessions appear here while people are signed in.</EmptyState>
       ) : (
         <div className="flex flex-col gap-3">
           <Table className={loading ? 'opacity-60' : undefined}>

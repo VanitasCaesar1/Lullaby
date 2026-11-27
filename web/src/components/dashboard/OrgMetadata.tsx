@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
+import { ErrorMessage, SuccessMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { ConfirmDialog } from '@/components/dashboard/shared'
 import { Textarea } from '@/components/shadcn/textarea'
 import { orgAdminApi, type OrgAdminDetail } from '@/lib/api/orgs'
-import { Notice, SoftCard, SoftField, SoftSection, Tray } from '@/components/soft/soft-kit'
-import { Busy, Feedback, ListLoading } from '@/pages/account/_parts/Feedback'
+import { Card, ListSkeleton, SoftField, SoftSection, Tray } from '@/components/soft/soft-kit'
 import { errText } from '@/pages/account/orgShared'
 
 const pretty = (v: unknown) => JSON.stringify(v ?? {}, null, 2)
@@ -63,32 +63,33 @@ export default function OrgMetadata({ orgId }: { orgId: string }) {
     }
   }
 
-  if (loadError) return <Notice tone="error">{loadError}</Notice>
-  if (!detail) return <ListLoading rows={2} />
+  if (loadError) return <ErrorMessage error={loadError} />
+  if (!detail) return <ListSkeleton rows={2} />
 
   return (
     <div className="flex flex-col gap-7">
-      <Feedback success={success} error={error} />
+      <SuccessMessage>{success}</SuccessMessage>
+      <ErrorMessage error={error} />
       <SoftSection title="Public metadata" footnote="Members and apps read this with the organization. Keep it to labels such as a plan or a region.">
         <Tray>
-          <SoftCard className="p-5">
+          <Card className="p-5">
             <SoftField label="Public metadata (JSON)" htmlFor="org-public-metadata" error={publicCheck.ok ? undefined : publicCheck.reason}>
               <Textarea id="org-public-metadata" rows={6} spellCheck={false} className="font-mono text-label" value={pub} onChange={(e) => setPub(e.target.value)} />
             </SoftField>
-          </SoftCard>
+          </Card>
         </Tray>
       </SoftSection>
       <SoftSection title="Private metadata" footnote="Only the server and platform admins can see this. It is never in an organization response or a token.">
         <Tray>
-          <SoftCard className="p-5">
+          <Card className="p-5">
             <SoftField label="Private metadata (JSON)" htmlFor="org-private-metadata" error={privateCheck.ok ? undefined : privateCheck.reason}>
               <Textarea id="org-private-metadata" rows={6} spellCheck={false} className="font-mono text-label" value={priv} onChange={(e) => setPriv(e.target.value)} />
             </SoftField>
-          </SoftCard>
+          </Card>
         </Tray>
       </SoftSection>
       <div className="flex justify-end">
-        <Button onClick={() => setConfirming(true)} disabled={saving || !dirty || !publicCheck.ok || !privateCheck.ok}><Busy on={saving} /> Save metadata</Button>
+        <Button onClick={() => setConfirming(true)} disabled={saving || !dirty || !publicCheck.ok || !privateCheck.ok} loading={saving}>Save metadata</Button>
       </div>
       <ConfirmDialog
         isOpen={confirming}

@@ -5,7 +5,7 @@
  */
 
 import {
-  Children, cloneElement, isValidElement, useEffect, useId, useState,
+  Children, cloneElement, isValidElement, useCallback, useEffect, useId, useRef, useState,
   type ComponentProps, type ReactElement, type ReactNode,
 } from 'react'
 import { Check, Copy, Search } from 'lucide-react'
@@ -14,41 +14,19 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/components/shadcn/input'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/shadcn/input-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/shadcn/select'
-import { Spinner } from '@/components/shadcn/spinner'
 import { Switch } from '@/components/shadcn/switch'
-import { Notice, SoftField, SoftSkeleton } from '@/components/soft/soft-kit'
+import { SoftField } from '@/components/soft/soft-kit'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { cn } from '@/lib/utils'
 import { describeError } from '@/lib/errors'
 import type { StepUpPurpose } from '@/lib/api/console'
 import { useStepUp, type StepUpFactors } from './StepUpFields'
 
+export { ListSkeleton } from '@/components/soft/soft-kit'
+
 /** A blue text link inside a table cell or a sentence. */
 export const linkClass = 'font-medium text-[var(--lx-accent-fg)] outline-none hover:underline focus-visible:underline'
 
-/** An error, as an `error` Notice (role alert). Renders nothing for an empty message. */
-export function ErrorNote({ message, className }: { message: string | null | undefined; className?: string }) {
-  if (!message) return null
-  return <Notice tone="error" className={className}>{message}</Notice>
-}
-
-/** A shadcn Button that shows a spinner and disables itself while `busy`. The label text stays the same. */
-export function BusyButton({ busy, disabled, children, ...props }: ComponentProps<typeof Button> & { busy?: boolean }) {
-  return (
-    <Button {...props} disabled={disabled || busy}>
-      {busy ? <Spinner role="presentation" aria-label={undefined} aria-hidden /> : null}
-      {children}
-    </Button>
-  )
-}
-
-/** Row-height grey bars: the loading state of a list or a table. */
-export function ListSkeleton({ rows = 5, label = 'Loading' }: { rows?: number; label?: string }) {
-  return (
-    <div role="status" aria-busy="true" aria-label={label} className="flex flex-col gap-2">
-      {Array.from({ length: rows }, (_, i) => <SoftSkeleton key={i} className="h-14 rounded-2xl" />)}
-    </div>
-  )
-}
 
 /** "Showing 1-25 of 57 users" with Previous and Next. Sits under a table, on the canvas. Without a `total`, pass `hasNext`. */
 export function Pager({
@@ -310,10 +288,10 @@ export function ConfirmDialog({
         </DialogHeader>
         <div className="flex flex-col gap-3 text-body-sm leading-5 text-[var(--lx-fg-muted)] [&_p]:m-0">{children}</div>
         {stepUp ? proof.fields : null}
-        <ErrorNote message={proofError ?? error} />
+        <ErrorMessage error={proofError ?? error} />
         <DialogFooter>
           <Button variant="outline" onClick={onCancel} disabled={pending || minting}>Cancel</Button>
-          <BusyButton variant={danger ? 'destructive' : 'default'} onClick={confirm} busy={pending || minting} disabled={confirmDisabled || (!!stepUp && !proof.ready)}>{confirmLabel}</BusyButton>
+          <Button variant={danger ? 'destructive' : 'default'} onClick={confirm} loading={pending || minting} disabled={confirmDisabled || (!!stepUp && !proof.ready)}>{confirmLabel}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -365,11 +343,11 @@ export function FormDialog({
         <div className="-mx-1 max-h-[60vh] overflow-y-auto overflow-x-hidden px-1 py-1">
           <form id={formId} onSubmit={(e) => { e.preventDefault(); onSubmit(mintProof) }} className="flex flex-col gap-4">{children}</form>
           {stepUp ? <div className="mt-4">{proof.fields}</div> : null}
-          <ErrorNote message={error} className="mt-4" />
+          <ErrorMessage error={error} className="mt-4" />
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
-          <BusyButton type="submit" form={formId} busy={busy} disabled={!!stepUp && !proof.ready}>{submitLabel}</BusyButton>
+          <Button type="submit" form={formId} loading={busy} disabled={!!stepUp && !proof.ready}>{submitLabel}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -379,4 +357,55 @@ export function FormDialog({
 /** Splits free text on commas, spaces and newlines into trimmed, non-empty items. */
 export function splitList(text: string): string[] {
   return text.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean)
+}
+
+export interface ConfirmOptions {
+  title: string
+  /** What happens, and what it costs ("Signs the device out. It has to sign in again."). */
+  description?: ReactNode
+  /** The action's own words ("Revoke", "Remove"), never a bare "OK". */
+  confirmLabel: string
+  /** Destructive confirmations carry the danger tone. */
+  destructive?: boolean
+}
+
+/**
+ * `const { confirm, dialog } = useConfirm()`: render `{dialog}` once in the page and `await confirm({...})` where a
+ * confirmation is needed. The dialog is `ConfirmDialog`; the promise is true on the confirm button and false on
+ * Cancel, Escape or an outside click. A confirmation the server guards with a step-up proof uses `ConfirmDialog`
+ * with `stepUp` directly.
+ */
+export function useConfirm() {
+  const [options, setOptions] = useState<ConfirmOptions | null>(null)
+  const last = useRef<ConfirmOptions | null>(null)
+  const resolver = useRef<((ok: boolean) => void) | null>(null)
+  if (options) last.current = options
+  const shown = options ?? last.current
+
+  const confirm = useCallback((next: ConfirmOptions) => {
+    resolver.current?.(false)
+    return new Promise<boolean>((resolve) => {
+      resolver.current = resolve
+      setOptions(next)
+    })
+  }, [])
+  const settle = useCallback((ok: boolean) => {
+    resolver.current?.(ok)
+    resolver.current = null
+    setOptions(null)
+  }, [])
+
+  const dialog = (
+    <ConfirmDialog
+      isOpen={options !== null}
+      title={shown?.title ?? ''}
+      confirmLabel={shown?.confirmLabel ?? ''}
+      danger={!!shown?.destructive}
+      onConfirm={() => settle(true)}
+      onCancel={() => settle(false)}
+    >
+      {shown?.description ? <p>{shown.description}</p> : null}
+    </ConfirmDialog>
+  )
+  return { confirm, dialog }
 }

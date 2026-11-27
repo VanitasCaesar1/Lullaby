@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react'
+import { CardHeader } from '@/components/soft/soft-kit'
+import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { useNavigate } from 'react-router'
 import { AlertTriangle, Link2 } from 'lucide-react'
 import { SignInFrame } from '@/components/auth/SignInFrame'
 import { Button } from '@/components/shadcn/button'
 import { Spinner } from '@/components/shadcn/spinner'
-import { IconBadge, LiveError, ScopeList, StepHeader, TextLink } from '@/pages/auth/signin-parts'
+import { IconBadge, ScopeList, StepHeader, TextLink } from '@/pages/auth/signin-parts'
 import { authedFetch } from '@/lib/api'
 import { dropConsentToken, heldConsentToken, leaveForApp } from '@/lib/oauth'
 import { useAuth } from '@/lib/auth'
@@ -136,7 +138,7 @@ export function ConsentPage() {
       ) : error && !consent ? (
         <div className="text-center">
           <IconBadge tone="warning"><AlertTriangle /></IconBadge>
-          <h1 role="alert" className="m-0 mb-4 text-title font-semibold leading-7 tracking-tight text-[var(--lx-fg)]">{error}</h1>
+          <CardHeader role="alert" title={error} className="mb-4 mt-4" />
           <TextLink href="/">{tr('consent.back_to_account', "Back to your account")}</TextLink>
         </div>
       ) : consent && (
@@ -160,7 +162,7 @@ export function ConsentPage() {
             </Button>
           </div>
 
-          <LiveError error={error} className="mt-4 empty:mt-0" />
+          <ErrorMessage live error={error} className="mt-4 empty:mt-0" />
 
           <p className="m-0 mt-4 text-center text-label leading-5 text-[var(--lx-fg-muted)]">
             {tr('consent.revoke_anytime', "You can revoke access anytime from your")}{' '}
