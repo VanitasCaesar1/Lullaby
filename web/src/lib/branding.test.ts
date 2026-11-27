@@ -110,7 +110,7 @@ describe('the colours', () => {
   it('lighten a dark primary for the dark theme, as the server does', () => {
     const dark = darkVariant('#0b1f4d')
     expect(dark).not.toBe('#0b1f4d')
-    expect(contrast(dark, '#1c1c22')).toBeGreaterThanOrEqual(3)
+    expect(contrast(dark, '#10163a')).toBeGreaterThanOrEqual(3)
     expect(darkVariant('#22c55e')).toBe('#22c55e')
   })
   it('warn about a pale primary', () => {

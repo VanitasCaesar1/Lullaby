@@ -6,7 +6,7 @@ pub const DARK_INK: &str = "#1a1a22";
 /// The label colour on a dark fill.
 pub const WHITE: &str = "#ffffff";
 /// The raised surface of the dark theme (the card), which a dark-mode primary must stand out on.
-pub const DARK_SURFACE: &str = "#1c1c22";
+pub const DARK_SURFACE: &str = "#10163a";
 /// The raised surface of the light theme.
 pub const LIGHT_SURFACE: &str = "#ffffff";
 

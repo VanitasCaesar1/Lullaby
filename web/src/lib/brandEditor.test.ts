@@ -32,7 +32,7 @@ describe('the preview of a draft', () => {
     expect(b.name).toBe('Acme')
     expect(b.colors.primary).toBe('#0b1f4d')
     expect(b.colors.onPrimary).toBe('#ffffff')
-    expect(contrast(b.colors.primaryDark, '#1c1c22')).toBeGreaterThanOrEqual(3)
+    expect(contrast(b.colors.primaryDark, '#10163a')).toBeGreaterThanOrEqual(3)
     expect(b.layout).toBe('split')
     expect(b.logoUrl).toBe(ASSET)
     expect(b.privacyUrl).toBe('https://acme.example/privacy')

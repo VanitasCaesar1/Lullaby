@@ -1014,7 +1014,7 @@ fn render_consent_screen(
         &brand.colors.on_primary,
         lullaby_common::branding::color::WHITE,
     );
-    let page_bg = hex(brand.colors.background.as_deref().unwrap_or(""), "#f7f7f9");
+    let page_bg = hex(brand.colors.background.as_deref().unwrap_or(""), "#f8f6f1");
     // Links take the primary colour when it reads on the white card, else dark ink.
     let link = match lullaby_common::branding::color::Rgb::parse(&primary) {
         Some(rgb)

@@ -12,7 +12,7 @@ export const ASSETS = {
   [`/branding/assets/${hex('e')}.svg`]: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9e6dd"/><stop offset="1" stop-color="#e9f7f2"/></linearGradient></defs><rect width="1600" height="1000" fill="url(#s)"/><path d="M0 700 C300 620 500 760 800 690 C1100 620 1300 720 1600 660 V1000 H0Z" fill="#7cc8b6"/><path d="M0 800 C350 740 600 860 900 800 C1200 740 1400 820 1600 780 V1000 H0Z" fill="#3f9f8b"/></svg>`,
 }
 
-const COLORS_DEFAULT = { primary: '#5b5bd6', on_primary: '#ffffff', primary_dark: '#6e6ade', on_primary_dark: '#ffffff' }
+const COLORS_DEFAULT = { primary: '#2b3fd0', on_primary: '#ffffff', primary_dark: '#8fa2ff', on_primary_dark: '#1a1a22' }
 
 const DEFAULT = {
   product_name: 'Lullaby', display_name: 'Lullaby', colors: COLORS_DEFAULT, layout: 'centered', corners: 'rounded',

@@ -207,8 +207,8 @@ pub fn render(template: &str, input: &PageInput<'_>) -> String {
     let title = escape_attr(&page_title(input.path, brand));
     let name = escape_attr(&brand.display_name);
     let product = escape_attr(&brand.product_name);
-    let light_bg = brand.colors.background.as_deref().unwrap_or("#f7f7f9");
-    let dark_bg = brand.colors.background_dark.as_deref().unwrap_or("#111115");
+    let light_bg = brand.colors.background.as_deref().unwrap_or("#f8f6f1");
+    let dark_bg = brand.colors.background_dark.as_deref().unwrap_or("#070b24");
     let mut head = format!(
         "<title>{title}</title>\n    \
          <meta name=\"description\" content=\"Sign in to {name} and manage your account.\" />\n    \
@@ -519,8 +519,8 @@ mod tests {
     <meta charset="UTF-8" />
     <title>Lullaby</title>
     <meta name="description" content="Sign in and manage your account." />
-    <meta name="theme-color" content="#f7f7f9" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#111115" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f8f6f1" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#070b24" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script>
       (function () { document.documentElement.setAttribute('data-theme', 'light') })()

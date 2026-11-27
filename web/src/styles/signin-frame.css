@@ -44,7 +44,7 @@
 
 /* The brand's primary on the frame, light and dark, and the tokens derived from it. */
 .sf[data-branded] {
-  --primary-fill: var(--b-primary, #5b5bd6);
+  --primary-fill: var(--b-primary, #2b3fd0);
   --on-primary: var(--b-on-primary, #ffffff);
   --primary-fill-pressed: color-mix(in oklab, var(--primary-fill) 86%, #000000);
   --primary-text: color-mix(in oklab, var(--primary-fill) 82%, #000000);
@@ -54,8 +54,8 @@
 :root[data-theme='dark'] .sf[data-branded],
 .dark .sf[data-branded],
 .sf[data-branded].dark {
-  --primary-fill: var(--b-primary-dark, #6e6ade);
-  --on-primary: var(--b-on-primary-dark, #ffffff);
+  --primary-fill: var(--b-primary-dark, #8fa2ff);
+  --on-primary: var(--b-on-primary-dark, #1a1a22);
   --primary-text: color-mix(in oklab, var(--primary-fill) 58%, #ffffff);
   --shadow-action: 0 6px 16px color-mix(in srgb, var(--primary-fill) 30%, transparent), 0 1px 3px rgba(0, 0, 0, 0.3);
   --sf-shade: #000000;
@@ -69,8 +69,8 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) .sf[data-branded] {
-    --primary-fill: var(--b-primary-dark, #6e6ade);
-    --on-primary: var(--b-on-primary-dark, #ffffff);
+    --primary-fill: var(--b-primary-dark, #8fa2ff);
+    --on-primary: var(--b-on-primary-dark, #1a1a22);
     --primary-text: color-mix(in oklab, var(--primary-fill) 58%, #ffffff);
     --sf-shade: #000000;
     background-color: var(--brand-canvas-dark, var(--surface-canvas));
@@ -79,7 +79,7 @@
 
 /* A preview forced to light inside a dark console. */
 :root .light .sf[data-branded] {
-  --primary-fill: var(--b-primary, #5b5bd6);
+  --primary-fill: var(--b-primary, #2b3fd0);
   --on-primary: var(--b-on-primary, #ffffff);
   --primary-text: color-mix(in oklab, var(--primary-fill) 82%, #000000);
   --shadow-action: 0 6px 16px color-mix(in srgb, var(--primary-fill) 24%, transparent), 0 1px 3px color-mix(in srgb, var(--primary-fill) 20%, transparent);

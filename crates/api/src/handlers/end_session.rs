@@ -181,10 +181,10 @@ fn signed_out_page(state: &AppState) -> Response {
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
          <title>Signed out · {name}</title>\
          <style>body{{font-family:system-ui,sans-serif;display:flex;min-height:100vh;margin:0;\
-         align-items:center;justify-content:center;background:#f7f7f9;color:#1a1a22}}\
+         align-items:center;justify-content:center;background:#f8f6f1;color:#0c1240}}\
          main{{max-width:28rem;padding:2rem;text-align:center}}\
-         h1{{font-size:1.5rem;margin:0 0 .5rem}}p{{margin:0;color:#55556a}}\
-         @media (prefers-color-scheme:dark){{body{{background:#111115;color:#ededf2}}p{{color:#a8a8b8}}}}</style>\
+         h1{{font-size:1.5rem;margin:0 0 .5rem}}p{{margin:0;color:#5a6082}}\
+         @media (prefers-color-scheme:dark){{body{{background:#070b24;color:#f4eedf}}p{{color:#959bc4}}}}</style>\
          </head><body><main><h1>Signed out</h1>\
          <p>You are signed out of {name}. You can close this window.</p></main></body></html>"
     );

@@ -38,7 +38,7 @@ function ColorField({ label, value, placeholder, error, hint, onChange }: {
   hint?: string
   onChange: (v: string) => void
 }) {
-  const swatch = safeColor(value) ?? safeColor(placeholder) ?? '#5b5bd6'
+  const swatch = safeColor(value) ?? safeColor(placeholder) ?? '#2b3fd0'
   return (
     <Field label={label} error={error} hint={hint}>
       <div className="flex items-center gap-2">
@@ -282,8 +282,8 @@ export default function Branding() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <ColorField label="Primary" value={str('primary_color')} placeholder={under.colors.primary} error={problems.primary_color} onChange={(v) => set('primary_color', v)} />
               <ColorField label="Primary on dark" value={str('primary_color_dark')} placeholder={preview.colors.primaryDark} error={problems.primary_color_dark} hint="Empty: lightened from the primary" onChange={(v) => set('primary_color_dark', v)} />
-              <ColorField label="Page background" value={str('background_color')} placeholder={under.colors.background ?? '#f7f7f9'} error={problems.background_color} onChange={(v) => set('background_color', v)} />
-              <ColorField label="Page background on dark" value={str('background_color_dark')} placeholder={under.colors.backgroundDark ?? '#111115'} error={problems.background_color_dark} onChange={(v) => set('background_color_dark', v)} />
+              <ColorField label="Page background" value={str('background_color')} placeholder={under.colors.background ?? '#f8f6f1'} error={problems.background_color} onChange={(v) => set('background_color', v)} />
+              <ColorField label="Page background on dark" value={str('background_color_dark')} placeholder={under.colors.backgroundDark ?? '#070b24'} error={problems.background_color_dark} onChange={(v) => set('background_color_dark', v)} />
               <ColorField label="Glow behind the card" value={str('accent_color')} placeholder={under.colors.accent ?? preview.colors.primary} error={problems.accent_color} onChange={(v) => set('accent_color', v)} />
             </div>
             {warnings.length > 0 ? (

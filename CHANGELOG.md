@@ -31,6 +31,11 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
 
 ### Changed
 
+- Lullaby's own look follows its new app icon, a sleeping keyhole on a night sky: the mark in the console and above the
+  sign-in card, the favicon, and the default palette (light: cream canvas, navy ink, primary `#2b3fd0`; dark: night
+  canvas, cream ink, primary `#8fa2ff` with a dark label). Deployments and apps that set their own colours are
+  unchanged; ones that relied on the default violet now get the blue.
+
 - Saving a SAML connection with a transient NameID and no `attribute_mapping.id` is refused (`400`): the link would
   never match again.
 - The hosted page shows "Sign in with SSO" only when an active organization has SSO configured (or the new

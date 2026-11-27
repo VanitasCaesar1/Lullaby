@@ -4,11 +4,12 @@ import { safeUrl } from '@/lib/safeUrl'
 import { cn } from '@/lib/utils'
 
 /**
- * Lullaby's mark: a crescent moon on a rounded tile in the primary colour, so it follows the brand. A brand with its
- * own icon shows that instead (`Logo`).
+ * Lullaby's mark, the app icon: a cream keyhole asleep on a night sky (Borrro's docs/brand/icons, 27 Nov 2026). Its
+ * colours are fixed, not the brand's: it is Lullaby's own identity. A brand with its own icon shows that instead
+ * (`Logo`), and a deployment with its own name shows its initial.
  */
 export function LogoMark({ className, name }: { className?: string; name?: string }) {
-  const mask = useId()
+  const id = useId()
   // A deployment with its own name and no icon gets its initial, not Lullaby's crescent.
   const initial = name && name !== DEFAULT_PRODUCT_NAME ? Array.from(name.trim())[0]?.toUpperCase() : null
   if (initial) {
@@ -26,19 +27,32 @@ export function LogoMark({ className, name }: { className?: string; name?: strin
   }
   return (
     <span
-      className={cn(
-        'inline-flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-[var(--primary-fill)] text-[var(--on-primary)]',
-        className,
-      )}
+      className={cn('inline-flex size-8 shrink-0 overflow-hidden rounded-[10px] [corner-shape:squircle]', className)}
       aria-hidden
     >
-      <svg viewBox="0 0 24 24" className="size-[62%]" focusable="false">
-        <mask id={mask}>
-          <rect width="24" height="24" fill="#fff" />
-          <circle cx="16.2" cy="8.4" r="7" fill="#000" />
-        </mask>
-        <circle cx="12" cy="12" r="9" fill="currentColor" mask={`url(#${mask})`} />
-        <circle cx="17.6" cy="7.2" r="1.3" fill="currentColor" />
+      <svg viewBox="0 0 1024 1024" className="size-full" focusable="false">
+        <defs>
+          <linearGradient id={`${id}-sky`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#070b24" />
+            <stop offset=".55" stopColor="#0f1647" />
+            <stop offset="1" stopColor="#2238c8" />
+          </linearGradient>
+          <radialGradient id={`${id}-body`} cx=".38" cy=".22" r=".95">
+            <stop offset="0" stopColor="#fffdf7" />
+            <stop offset=".5" stopColor="#fbeccb" />
+            <stop offset="1" stopColor="#e2b874" />
+          </radialGradient>
+        </defs>
+        <rect width="1024" height="1024" fill={`url(#${id}-sky)`} />
+        <path
+          d="M362,577 A210,210 0 1 1 662,577 C630,610 612,632 618,672 L690,796 Q708,852 642,852 H382 Q316,852 334,796 L406,672 C412,632 394,610 362,577Z"
+          transform="translate(-61 -46) scale(1.12)"
+          fill={`url(#${id}-body)`}
+        />
+        <g stroke="#121a4a" strokeWidth="46" strokeLinecap="round" fill="none">
+          <path d="M370,490 q50,55 100,0" />
+          <path d="M554,490 q50,55 100,0" />
+        </g>
       </svg>
     </span>
   )

@@ -61,8 +61,8 @@ export interface Brand {
 }
 
 export const DEFAULT_PRODUCT_NAME = 'Lullaby'
-export const DEFAULT_PRIMARY = '#5b5bd6'
-export const DEFAULT_PRIMARY_DARK = '#6e6ade'
+export const DEFAULT_PRIMARY = '#2b3fd0'
+export const DEFAULT_PRIMARY_DARK = '#8fa2ff'
 
 export const FONT_STACKS: Record<FontId, string> = {
   default: "'Manrope Variable', ui-sans-serif, system-ui, sans-serif",
@@ -91,7 +91,7 @@ export const DEFAULT_BRAND: Brand = {
     primary: DEFAULT_PRIMARY,
     onPrimary: '#ffffff',
     primaryDark: DEFAULT_PRIMARY_DARK,
-    onPrimaryDark: '#ffffff',
+    onPrimaryDark: '#1a1a22',
     background: null,
     backgroundDark: null,
     accent: null,
@@ -190,7 +190,7 @@ function mix(a: string, b: string, amount: number): string {
   return `#${out.map((v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('')}`
 }
 
-const DARK_SURFACE = '#1c1c22'
+const DARK_SURFACE = '#10163a'
 
 /** The primary for the dark theme when none is set (the server's `dark_variant`): lightened until it stands out. */
 export function darkVariant(primary: string): string {
@@ -213,8 +213,8 @@ export function contrastWarnings(b: Brand): ContrastWarning[] {
   const out: ContrastWarning[] = []
   const round = (r: number) => Math.round(r * 10) / 10
   const pairs: [ContrastWarning['field'], string, string, string][] = [
-    ['primary_color', b.colors.primary, b.colors.background ?? '#f7f7f9', '#ffffff'],
-    ['primary_color_dark', b.colors.primaryDark, b.colors.backgroundDark ?? '#111115', DARK_SURFACE],
+    ['primary_color', b.colors.primary, b.colors.background ?? '#f8f6f1', '#ffffff'],
+    ['primary_color_dark', b.colors.primaryDark, b.colors.backgroundDark ?? '#070b24', DARK_SURFACE],
   ]
   for (const [field, fill, page, card] of pairs) {
     const label = contrast(fill, onColor(fill))

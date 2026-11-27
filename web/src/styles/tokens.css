@@ -1,5 +1,8 @@
 /*
- * Lullaby's design tokens: the neutral default look of the hosted pages and the console.
+ * Lullaby's design tokens: the default look of the hosted pages and the console.
+ *
+ * The palette is the app icon's (27 Nov 2026): night navy, cream and the horizon blue. Light is cream paper with navy
+ * ink and a horizon-blue primary; dark is the night sky with cream ink and a pale blue primary that takes a dark label.
  *
  * Light is :root; dark follows <html data-theme="dark"> (written before first paint by index.html, see
  * src/lib/color-mode.ts), or the OS when no attribute is set. `.dark` forces the dark values on one subtree.
@@ -27,7 +30,7 @@
   --radius-overlay: 1.75rem;
   --radius-surface: 1.25rem;
 
-  --primary-fill: #5b5bd6;
+  --primary-fill: #2b3fd0;
   --on-primary: #ffffff;
   --primary-fill-pressed: color-mix(in oklab, var(--primary-fill) 86%, #000000);
   --primary-text: color-mix(in oklab, var(--primary-fill) 82%, #000000);
@@ -43,35 +46,36 @@
   --c-warning: #8a5300;
   --c-warning-surface: #fdf1d8;
 
-  --line-subtle: #e8e8ed;
-  --line-default: #d9d9e0;
-  --line-strong: #b9bbc6;
+  --line-subtle: #ebe7dd;
+  --line-default: #dcd7cb;
+  --line-strong: #8f8a7e;
 
-  --surface-canvas: #f7f7f9;
-  --surface-rail: #f7f7f9;
+  --surface-canvas: #f8f6f1;
+  --surface-rail: #f8f6f1;
   --surface-raised: #ffffff;
   --surface-field: #ffffff;
   --surface-inset: #ffffff;
-  --surface-subtle: #efeff3;
-  --surface-hover: rgba(24, 24, 40, 0.05);
-  --surface-hover-strong: rgba(24, 24, 40, 0.09);
-  --surface-skeleton: rgba(24, 24, 40, 0.07);
-  --surface-skeleton-strong: rgba(24, 24, 40, 0.12);
-  --soft-tray: #ededf1;
-  --soft-recessed: #e3e3e9;
+  --surface-subtle: #f0ede5;
+  --surface-hover: rgba(12, 18, 64, 0.05);
+  --surface-hover-strong: rgba(12, 18, 64, 0.09);
+  --surface-skeleton: rgba(12, 18, 64, 0.07);
+  --surface-skeleton-strong: rgba(12, 18, 64, 0.12);
+  --soft-tray: #edeae2;
+  --soft-recessed: #e3dfd4;
 
-  --shadow-raised: 0 10px 28px rgba(24, 24, 40, 0.06), 0 1px 3px rgba(24, 24, 40, 0.06);
-  --shadow-recessed: inset 0 1px 2px rgba(24, 24, 40, 0.07), inset 0 -1px 0 rgba(255, 255, 255, 0.7);
+  --shadow-raised: 0 10px 28px rgba(12, 18, 64, 0.06), 0 1px 3px rgba(12, 18, 64, 0.06);
+  --shadow-recessed: inset 0 1px 2px rgba(12, 18, 64, 0.07), inset 0 -1px 0 rgba(255, 255, 255, 0.7);
 
-  --text-primary: #1a1a22;
-  --text-secondary: #45454f;
-  --text-tertiary: #62626e;
+  --text-primary: #0c1240;
+  --text-secondary: #3b4166;
+  --text-tertiary: #5a6082;
 }
 
 :root[data-theme='dark'],
 .dark {
   color-scheme: dark;
-  --primary-fill: #6e6ade;
+  --primary-fill: #8fa2ff;
+  --on-primary: #1a1a22;
   --primary-fill-pressed: color-mix(in oklab, var(--primary-fill) 86%, #000000);
   --primary-text: color-mix(in oklab, var(--primary-fill) 58%, #ffffff);
   --shadow-action: 0 6px 16px color-mix(in srgb, var(--primary-fill) 30%, transparent), 0 1px 3px rgba(0, 0, 0, 0.3);
@@ -86,35 +90,36 @@
   --c-warning: #f5c04a;
   --c-warning-surface: #3a2a0b;
 
-  --line-subtle: #2a2a32;
-  --line-default: #3a3a44;
-  --line-strong: #52525d;
+  --line-subtle: #1b2250;
+  --line-default: #283166;
+  --line-strong: #6571b4;
 
-  --surface-canvas: #111115;
-  --surface-rail: #111115;
-  --surface-raised: #1c1c22;
-  --surface-field: #26262e;
-  --surface-inset: #26262e;
-  --surface-subtle: #26262e;
+  --surface-canvas: #070b24;
+  --surface-rail: #070b24;
+  --surface-raised: #10163a;
+  --surface-field: #171e4a;
+  --surface-inset: #171e4a;
+  --surface-subtle: #171e4a;
   --surface-hover: rgba(255, 255, 255, 0.07);
   --surface-hover-strong: rgba(255, 255, 255, 0.12);
   --surface-skeleton: rgba(255, 255, 255, 0.07);
   --surface-skeleton-strong: rgba(255, 255, 255, 0.12);
-  --soft-tray: #18181d;
-  --soft-recessed: #0c0c0f;
+  --soft-tray: #0b1030;
+  --soft-recessed: #04061a;
 
   --shadow-raised: 0 10px 28px rgba(0, 0, 0, 0.34), 0 1px 3px rgba(0, 0, 0, 0.3);
   --shadow-recessed: inset 0 1px 3px rgba(0, 0, 0, 0.45), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
 
-  --text-primary: #ededf0;
-  --text-secondary: #c5c5cd;
-  --text-tertiary: #9a9aa6;
+  --text-primary: #f4eedf;
+  --text-secondary: #c4c8e4;
+  --text-tertiary: #959bc4;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
-    --primary-fill: #6e6ade;
+    --primary-fill: #8fa2ff;
+    --on-primary: #1a1a22;
     --primary-fill-pressed: color-mix(in oklab, var(--primary-fill) 86%, #000000);
     --primary-text: color-mix(in oklab, var(--primary-fill) 58%, #ffffff);
     --shadow-action: 0 6px 16px color-mix(in srgb, var(--primary-fill) 30%, transparent), 0 1px 3px rgba(0, 0, 0, 0.3);
@@ -129,29 +134,29 @@
     --c-warning: #f5c04a;
     --c-warning-surface: #3a2a0b;
 
-    --line-subtle: #2a2a32;
-    --line-default: #3a3a44;
-    --line-strong: #52525d;
+    --line-subtle: #1b2250;
+    --line-default: #283166;
+    --line-strong: #6571b4;
 
-    --surface-canvas: #111115;
-    --surface-rail: #111115;
-    --surface-raised: #1c1c22;
-    --surface-field: #26262e;
-    --surface-inset: #26262e;
-    --surface-subtle: #26262e;
+    --surface-canvas: #070b24;
+    --surface-rail: #070b24;
+    --surface-raised: #10163a;
+    --surface-field: #171e4a;
+    --surface-inset: #171e4a;
+    --surface-subtle: #171e4a;
     --surface-hover: rgba(255, 255, 255, 0.07);
     --surface-hover-strong: rgba(255, 255, 255, 0.12);
     --surface-skeleton: rgba(255, 255, 255, 0.07);
     --surface-skeleton-strong: rgba(255, 255, 255, 0.12);
-    --soft-tray: #18181d;
-    --soft-recessed: #0c0c0f;
+    --soft-tray: #0b1030;
+    --soft-recessed: #04061a;
 
     --shadow-raised: 0 10px 28px rgba(0, 0, 0, 0.34), 0 1px 3px rgba(0, 0, 0, 0.3);
     --shadow-recessed: inset 0 1px 3px rgba(0, 0, 0, 0.45), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
 
-    --text-primary: #ededf0;
-    --text-secondary: #c5c5cd;
-    --text-tertiary: #9a9aa6;
+    --text-primary: #f4eedf;
+    --text-secondary: #c4c8e4;
+    --text-tertiary: #959bc4;
   }
 }
 

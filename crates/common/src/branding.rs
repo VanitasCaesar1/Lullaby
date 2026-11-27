@@ -36,8 +36,8 @@ pub const LOGIN_MESSAGE_MAX_CHARS: usize = 280;
 pub const URL_MAX_CHARS: usize = 2048;
 
 /// The primary colour of the default look (tokens.css), light and dark.
-pub const DEFAULT_PRIMARY: &str = "#5b5bd6";
-pub const DEFAULT_PRIMARY_DARK: &str = "#6e6ade";
+pub const DEFAULT_PRIMARY: &str = "#2b3fd0";
+pub const DEFAULT_PRIMARY_DARK: &str = "#8fa2ff";
 
 /// File extensions of uploaded assets, by the type sniffed from their bytes.
 pub const ASSET_EXTENSIONS: &[&str] = &["png", "jpg", "gif", "webp", "ico", "svg", "woff2", "woff"];
@@ -815,9 +815,9 @@ impl ResolvedBrand {
             .and_then(Rgb::parse)
             .or_else(|| primary.map(color::dark_variant));
         let primary =
-            primary.unwrap_or_else(|| Rgb::parse(DEFAULT_PRIMARY).unwrap_or(Rgb(91, 91, 214)));
+            primary.unwrap_or_else(|| Rgb::parse(DEFAULT_PRIMARY).unwrap_or(Rgb(43, 63, 208)));
         let primary_dark = primary_dark
-            .unwrap_or_else(|| Rgb::parse(DEFAULT_PRIMARY_DARK).unwrap_or(Rgb(110, 106, 222)));
+            .unwrap_or_else(|| Rgb::parse(DEFAULT_PRIMARY_DARK).unwrap_or(Rgb(143, 162, 255)));
         let hex = |v: &Option<String>| set(v).and_then(|s| color::normalize_hex(&s));
         let colors = BrandColors {
             primary: primary.hex(),
@@ -999,13 +999,13 @@ pub fn contrast_warnings(b: &ResolvedBrand) -> Vec<ContrastWarning> {
         (
             "primary_color",
             &b.colors.primary,
-            b.colors.background.as_deref().unwrap_or("#f7f7f9"),
+            b.colors.background.as_deref().unwrap_or("#f8f6f1"),
             color::LIGHT_SURFACE,
         ),
         (
             "primary_color_dark",
             &b.colors.primary_dark,
-            b.colors.background_dark.as_deref().unwrap_or("#111115"),
+            b.colors.background_dark.as_deref().unwrap_or("#070b24"),
             color::DARK_SURFACE,
         ),
     ] {

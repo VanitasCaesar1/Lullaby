@@ -536,7 +536,7 @@ async fn an_apps_branding_applies_to_its_sign_in_pages_only() {
     assert!(html.contains(r#""login_message":"Notes for teams""#));
     assert!(html.contains(r#""layout":"full_bleed""#));
     // The `:root` colours stay the deployment's; the app's travel in the JSON for the sign-in frame.
-    assert!(html.contains("--primary-fill:#5b5bd6;"));
+    assert!(html.contains("--primary-fill:#2b3fd0;"));
     let console = f.page(&format!("/dashboard?client_id={id}")).await.text();
     assert_eq!(
         title_of(&console),
@@ -562,7 +562,7 @@ async fn an_apps_branding_applies_to_its_sign_in_pages_only() {
         )
         .await;
     assert_eq!(res.status, StatusCode::OK);
-    assert_eq!(res.json()["resolved"]["colors"]["primary"], "#5b5bd6");
+    assert_eq!(res.json()["resolved"]["colors"]["primary"], "#2b3fd0");
     f.state.storage.clients().delete(&id).await.unwrap();
     f.done().await;
 }

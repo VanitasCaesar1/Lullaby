@@ -230,8 +230,13 @@ palette tool does.
   does, step 9 is darkened (light scheme) or lightened (dark scheme) until one does, and the change is shown.
 - Step 11 on step 2 must reach 4.5:1; step 8 on step 1 must reach 3:1 (focus ring and control edges). Otherwise save is
   refused, with the measured ratio and a one-click nearest colour that passes.
-- **Today's default fails the gate.** Lullaby's own default dark primary `#6e6ade` gives white labels 4.39:1, so the
-  default changes to a passing value.
+- **Lullaby's own default (27 Nov 2026), from the app icon.** The founder chose the sleeping-keyhole icon (night navy,
+  cream, horizon blue), and the default palette follows it. Light: cream paper canvas `#f8f6f1`, navy ink `#0c1240`,
+  horizon-blue solid `#2b3fd0` with a white label (7.7:1). Dark: night canvas `#070b24`, card `#10163a`, cream ink
+  `#f4eedf`, a pale blue solid `#8fa2ff` with the dark label (7.2:1; white would be 2.4:1). Strong borders reach 3:1 in
+  both. The old violet default (`#5b5bd6`, dark `#6e6ade`, whose white labels gave 4.39:1) is gone. The greys are tinted
+  from the accent as above: warm toward cream in light, toward navy in dark. Lullaby's mark (`Logo.tsx`) keeps its icon
+  colours whatever the brand.
 
 **Semantic tokens (Layer 2).** These are the only colour names components may use:
 - **Backgrounds and surfaces:** `--lx-bg` (1), `--lx-bg-subtle` (2), `--lx-surface` (the card: white or dark panel),
@@ -537,7 +542,7 @@ Paths are in the Lullaby repository. Every phase ends with these checks green:
 
 #### 1. `web/src/styles/tokens.css` (Modify)
 *   Becomes Layers 1–3:
-    *   Lullaby's default accent scale (generated from the soft violet, with a passing dark step 9), the grey scale and
+    *   Lullaby's default accent scale (generated from the icon's horizon blue `#2b3fd0`, dark step 9 `#8fa2ff`), the grey scale and
         the four fixed status scales, all as `--lx-*` in light and dark.
     *   The semantic tokens (section 1); the space, type, radius, elevation and motion tokens (sections 2–4).
 *   Dark values are written once, through a generated block used by both the `data-theme` and the media selector,
@@ -558,7 +563,7 @@ Paths are in the Lullaby repository. Every phase ends with these checks green:
 #### 4. `web/src/styles/soft-kit.css`, `web/src/styles/signin-frame.css` (Modify)
 *   Every raw px value, radius and hex fallback replaced with tokens.
 *   `signin-frame.css` reads the frame's brand variables (`--lx-*` set by `frameVars`) with Lullaby's defaults as
-    fallbacks, never `#5b5bd6`.
+    fallbacks, never a raw hex.
 
 #### 5. `web/scripts/check-design.mjs` (Create); `web/package.json` (Modify: `check:design` script); `Dockerfile` (Modify: run it in the web checks)
 *   Fails on raw font sizes, radii and shadows; hex outside `tokens.css` and the allowlist (`Logo.tsx`, the QR code);
