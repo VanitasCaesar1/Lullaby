@@ -298,10 +298,17 @@ async fn the_daily_pass_puts_a_failed_person_back_once() {
         scim.mark_failed(row.id, "gave up").await.unwrap();
     }
     assert_eq!(scim.failed_count(dir.id).await.unwrap(), 2);
-    assert_eq!(scim.requeue_failed().await.unwrap(), 2);
+    // The pass is deployment-wide: failed rows other tests left in the shared database are
+    // requeued too, so count this directory's own.
+    assert!(scim.requeue_failed().await.unwrap() >= 2);
     assert_eq!(scim.failed_count(dir.id).await.unwrap(), 0);
     assert_eq!(scim.pending_count(dir.id).await.unwrap(), 2);
-    assert_eq!(scim.requeue_failed().await.unwrap(), 0, "once");
+    scim.requeue_failed().await.unwrap();
+    assert_eq!(
+        scim.pending_count(dir.id).await.unwrap(),
+        2,
+        "once: a second pass adds nothing for this directory"
+    );
     let _ = ids;
     // enqueue_all_in coalesces with what is pending.
     let mut tx = env.storage.begin().await.unwrap();
