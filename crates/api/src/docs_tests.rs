@@ -85,12 +85,23 @@ fn the_summary_lists_every_page() {
 /// copied from, and no design documents left behind.
 #[test]
 fn the_docs_carry_no_history_of_another_product() {
-    assert!(
-        !docs_dir().join("designs").exists(),
-        "docs/designs is gone: current behaviour lives in docs/src"
-    );
-    for page in book_pages() {
-        let text = read(&format!("src/{page}")).to_lowercase();
+    // The book, and the approved design docs in docs/designs (current behaviour lives in docs/src; a design doc says
+    // what is being built and why).
+    let designs = std::fs::read_dir(docs_dir().join("designs"))
+        .map(|dir| {
+            dir.filter_map(Result::ok)
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .filter(|name| name.ends_with(".md"))
+                .map(|name| format!("designs/{name}"))
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    let pages = book_pages()
+        .into_iter()
+        .map(|page| format!("src/{page}"))
+        .chain(designs);
+    for page in pages {
+        let text = read(&page).to_lowercase();
         // The names are split so that a search of the repository for them finds nothing.
         for word in [
             concat!("tre", "ato"),

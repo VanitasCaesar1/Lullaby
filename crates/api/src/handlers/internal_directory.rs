@@ -823,6 +823,15 @@ mod tests {
             .connect(&url)
             .await
             .unwrap();
+        // These rows are never deleted by the tests that make them; drop the ones an earlier run left behind
+        // (older than ten minutes), or the shared database reaches the catalog's cap of global roles.
+        sqlx::query(
+            "DELETE FROM roles WHERE org_type IS NULL AND description = 'Test global role' \
+             AND name ~ '^[a-z]_[a-p]{32}$' AND created_at < now() - interval '10 minutes'",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
         sqlx::query(
             "INSERT INTO roles (name, display_name, description, org_type, is_default, is_system) \
              VALUES ($1, $1, 'Test global role', NULL, FALSE, FALSE)",
