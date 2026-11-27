@@ -25,21 +25,25 @@ import { CaptchaWidget, useCaptchaGate } from '@/components/CaptchaWidget'
 import { apiPost, friendlyError, isCaptchaRequired, sendRecoveryCode, startRecovery } from '@/lib/api-helpers'
 import { getOAuthParams } from '@/lib/oauth'
 import { BackButton, IconBadge, OtpField, StepHeader, SubmitButton, TextLink } from '@/pages/auth/signin-parts'
+import { getLocale, tr } from '@/lib/i18n'
 
 type Rung = 'phone_code' | 'email_code' | 'backup_code'
 type Step = 'identify' | 'choose' | 'code' | 'new_password' | 'done'
 
-const WAYS: { rung: Rung; label: string; hint: string; icon: typeof Mail }[] = [
-  { rung: 'phone_code', label: 'Text a code to my phone', hint: 'The phone number on your account', icon: MessageSquare },
-  { rung: 'email_code', label: 'Email a code to me', hint: 'The email address on your account', icon: Mail },
-  { rung: 'backup_code', label: 'Use a backup code', hint: 'One of the codes you saved when you set up your authenticator app', icon: KeyRound },
-]
+/** The ways back in, in the page's language. */
+function ways(): { rung: Rung; label: string; hint: string; icon: typeof Mail }[] {
+  return [
+    { rung: 'phone_code', label: tr('recover.way_phone', "Text a code to my phone"), hint: tr('recover.way_phone_hint', "The phone number on your account"), icon: MessageSquare },
+    { rung: 'email_code', label: tr('recover.way_email', "Email a code to me"), hint: tr('recover.way_email_hint', "The email address on your account"), icon: Mail },
+    { rung: 'backup_code', label: tr('ul.use_a_backup_code', "Use a backup code"), hint: tr('recover.way_backup_hint', "One of the codes you saved when you set up your authenticator app"), icon: KeyRound },
+  ]
+}
 
 function recoveryError(err: unknown): string {
   const msg = err instanceof Error ? err.message : ''
   if (msg === 'invalid_code')
-    return "That didn't work. Check the code, or try another way. After 5 tries, wait an hour."
-  if (msg === 'invalid_token') return 'This recovery has expired. Start again.'
+    return tr('recover.invalid_code', "That didn't work. Check the code, or try another way. After 5 tries, wait an hour.")
+  if (msg === 'invalid_token') return tr('recover.expired', "This recovery has expired. Start again.")
   return friendlyError(err)
 }
 
@@ -68,7 +72,7 @@ export function RecoverAccount() {
 
   const start = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!identifier.trim()) { setError('Enter the phone number or email on your account'); return }
+    if (!identifier.trim()) { setError(tr('recover.identifier_empty', "Enter the phone number or email on your account")); return }
     setLoading(true)
     setError('')
     try {
@@ -110,7 +114,7 @@ export function RecoverAccount() {
 
   const verify = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!code.trim()) { setError('Enter the code'); return }
+    if (!code.trim()) { setError(tr('reset.enter_code', "Enter the code")); return }
     setLoading(true)
     setError('')
     try {
@@ -135,7 +139,7 @@ export function RecoverAccount() {
 
   const complete = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (newPassword !== confirmPassword) { setError('The passwords do not match'); return }
+    if (newPassword !== confirmPassword) { setError(tr('ul.passwords_don_t_match', "Passwords don't match")); return }
     setLoading(true)
     setError('')
     try {
@@ -154,19 +158,20 @@ export function RecoverAccount() {
     }
   }
 
-  const way = WAYS.find((w) => w.rung === rung)!
+  const all = ways()
+  const way = all.find((w) => w.rung === rung)!
 
   return (
     <SignInFrame>
       {step === 'identify' && (
         <>
-          <StepHeader title="Get back into your account">Enter the phone number or email you sign in with</StepHeader>
+          <StepHeader title={tr('recover.title', "Get back into your account")}>{tr('recover.subtitle', "Enter the phone number or email you sign in with")}</StepHeader>
           <form onSubmit={start} className="flex flex-col gap-5">
-            <SoftField label="Phone number or email" htmlFor="recover-identifier">
+            <SoftField label={tr('recover.identifier_label', "Phone number or email")} htmlFor="recover-identifier">
               <Input
                 id="recover-identifier"
                 name="identifier"
-                placeholder="Email or phone with country code"
+                placeholder={tr('recover.identifier_placeholder', "Email, or phone with country code")}
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
                 autoComplete="username"
@@ -177,22 +182,22 @@ export function RecoverAccount() {
               <CaptchaWidget siteKey={gate.captcha.siteKey} tokenRef={gate.tokenRef} widgetRef={gate.widgetRef} />
             )}
             <ErrorMessage error={error} />
-            <SubmitButton pending={loading} busy="Continuing…">Continue</SubmitButton>
-            <p className="m-0 text-center"><TextLink href="/login">Back to sign in</TextLink></p>
+            <SubmitButton pending={loading} busy={tr('ul.continuing', "Continuing…")}>{tr('ul.continue', "Continue")}</SubmitButton>
+            <p className="m-0 text-center"><TextLink href="/login">{tr('common.back_to_sign_in', "Back to sign in")}</TextLink></p>
           </form>
         </>
       )}
 
       {step === 'choose' && (
         <>
-          <BackButton onClick={() => { setStep('identify'); setError('') }} label="Back">Back</BackButton>
-          <StepHeader title={proven.length === 0 ? 'How can we check it’s you?' : 'One more way'}>
+          <BackButton onClick={() => { setStep('identify'); setError('') }} />
+          <StepHeader title={proven.length === 0 ? tr('recover.choose_title', "How can we check it's you?") : tr('recover.one_more', "One more way")}>
             {proven.length === 0
-              ? 'Pick a way that still works for you.'
-              : 'Your account has an authenticator app or a passkey, so we need a second, different way.'}
+              ? tr('recover.choose_body', "Pick a way that still works for you.")
+              : tr('recover.one_more_body', "Your account has an authenticator app or a passkey, so we need a second, different way.")}
           </StepHeader>
           <div className="flex flex-col gap-3">
-            {WAYS.filter((w) => !proven.includes(w.rung)).map(({ rung: r, label, hint, icon: Icon }) => (
+            {all.filter((w) => !proven.includes(w.rung)).map(({ rung: r, label, hint, icon: Icon }) => (
               <button
                 key={r}
                 type="button"
@@ -218,26 +223,25 @@ export function RecoverAccount() {
           )}
           <ErrorMessage error={error} className="mt-4" />
           <p className="m-0 mt-6 text-label leading-5 text-[var(--lx-fg-muted)]">
-            None of these work? A phone or email added in the last 7 days does not count. Contact support from the app you use.
+            {tr('recover.none_work', "None of these work? A phone or email added in the last 7 days doesn't count. Contact support from the app you use.")}
           </p>
         </>
       )}
 
       {step === 'code' && (
         <>
-          <BackButton onClick={() => { setStep('choose'); setError('') }} label="Other ways">Other ways</BackButton>
-          <StepHeader title={rung === 'backup_code' ? 'Enter a backup code' : 'Enter the code'}>
+          <BackButton onClick={() => { setStep('choose'); setError('') }} label={tr('recover.other_ways', "Other ways")}>{tr('recover.other_ways', "Other ways")}</BackButton>
+          <StepHeader title={rung === 'backup_code' ? tr('ul.enter_one_of_your_backup_codes', "Enter one of your backup codes") : tr('reset.enter_code', "Enter the code")}>
             {rung === 'backup_code'
-              ? 'Each backup code works once.'
-              : `If it's set up on your account, a 6-digit code is on its way. ${way.hint}.`}
+              ? tr('recover.backup_once', "Each backup code works once.")
+              : tr('recover.code_on_way', "If it's set up on your account, a 6-digit code is on its way. {hint}.", { hint: way.hint })}
           </StepHeader>
           <form onSubmit={verify} className="flex flex-col gap-5">
             {rung === 'backup_code' ? (
-              <SoftField label="Backup code" htmlFor="recover-backup">
+              <SoftField label={tr('ul.backup_code', "Backup code")} htmlFor="recover-backup">
                 <Input
                   id="recover-backup"
                   name="backup-code"
-                  placeholder="Backup code"
                   value={code}
                   onChange={(e) => { setCode(e.target.value); setError('') }}
                   autoComplete="off"
@@ -248,7 +252,7 @@ export function RecoverAccount() {
               <OtpField value={code} onChange={(val) => { setCode(val); setError('') }} />
             )}
             <ErrorMessage error={error} />
-            <SubmitButton pending={loading} busy="Checking…">Continue</SubmitButton>
+            <SubmitButton pending={loading} busy={tr('common.checking', "Checking…")}>{tr('ul.continue', "Continue")}</SubmitButton>
           </form>
           {rung !== 'backup_code' && (
             <div className="mt-4 text-center">
@@ -258,7 +262,7 @@ export function RecoverAccount() {
                 </div>
               )}
               <Button type="button" variant="ghost" size="sm" disabled={loading} onClick={() => void choose(rung)}>
-                Send a new code
+                {tr('common.send_new_code', "Send a new code")}
               </Button>
             </div>
           )}
@@ -267,16 +271,16 @@ export function RecoverAccount() {
 
       {step === 'new_password' && (
         <>
-          <StepHeader title="Set a new password">This signs you out everywhere else.</StepHeader>
+          <StepHeader title={tr('ul.choose_a_new_password', "Choose a new password")}>{tr('recover.signs_out_elsewhere', "This signs you out everywhere else.")}</StepHeader>
           <form onSubmit={complete} className="flex flex-col gap-4">
-            <SoftField label="New password" htmlFor="recover-new">
-              <Input id="recover-new" name="new-password" type="password" placeholder="New password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" autoFocus />
+            <SoftField label={tr('ul.new_password', "New password")} htmlFor="recover-new">
+              <Input id="recover-new" name="new-password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" autoFocus />
             </SoftField>
-            <SoftField label="Confirm password" htmlFor="recover-confirm">
-              <Input id="recover-confirm" name="confirm-password" type="password" placeholder="Confirm password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />
+            <SoftField label={tr('ul.confirm_password', "Confirm password")} htmlFor="recover-confirm">
+              <Input id="recover-confirm" name="confirm-password" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />
             </SoftField>
             <ErrorMessage error={error} />
-            <SubmitButton pending={loading} busy="Saving…">Save password</SubmitButton>
+            <SubmitButton pending={loading} busy={tr('ul.saving', "Saving…")}>{tr('recover.save_password', "Save password")}</SubmitButton>
           </form>
         </>
       )}
@@ -284,13 +288,13 @@ export function RecoverAccount() {
       {step === 'done' && (
         <div className="text-center" role="status">
           <IconBadge tone="positive"><Check /></IconBadge>
-          <StepHeader title="You're back in" className="mb-6">
-            Sign in with your new password.
-            {authenticatorRemoved && ' Your authenticator app was turned off: set it up again in your security settings.'}
-            {passkeysRemoved && ' Your passkeys were removed: add a new one in your security settings.'}
-            {removalAt && ` Your passkeys and authenticator app stay until ${new Date(removalAt).toLocaleString()}, then they are removed. We emailed you a link to cancel that if this was not you; signing in with your passkey or authenticator app cancels it too.`}
+          <StepHeader title={tr('recover.done', "You're back in")} className="mb-6">
+            {tr('reset.done_body', "Sign in with your new password.")}
+            {authenticatorRemoved && ` ${tr('recover.app_off', "Your authenticator app was turned off. Set it up again in your security settings.")}`}
+            {passkeysRemoved && ` ${tr('recover.passkeys_removed', "Your passkeys were removed. Add a new one in your security settings.")}`}
+            {removalAt && ` ${tr('recover.removal_held', "Your passkeys and authenticator app stay until {date}, then they're removed. We emailed you a link to cancel that if this wasn't you. Signing in with your passkey or authenticator app cancels it too.", { date: new Date(removalAt).toLocaleString(getLocale()) })}`}
           </StepHeader>
-          <TextLink href="/login">Sign in</TextLink>
+          <TextLink href="/login">{tr('ul.sign_in', "Sign in")}</TextLink>
         </div>
       )}
     </SignInFrame>

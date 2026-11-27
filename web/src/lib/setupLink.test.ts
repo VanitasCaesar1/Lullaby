@@ -107,8 +107,8 @@ describe('otherTokensNote', () => {
   })
 
   it('says the others were made elsewhere, not by the owners (the page cannot know who made them)', () => {
-    expect(otherTokensNote(1)).toBe('1 more token was made elsewhere; you cannot see or revoke it here.')
-    expect(otherTokensNote(2)).toBe('2 more tokens were made elsewhere; you cannot see or revoke them here.')
+    expect(otherTokensNote(1)).toBe("1 more token was made elsewhere. You can't see or revoke it here.")
+    expect(otherTokensNote(2)).toBe("2 more tokens were made elsewhere. You can't see or revoke them here.")
     expect(otherTokensNote(2)).not.toMatch(/owner/i)
   })
 })
@@ -144,6 +144,6 @@ describe('testResultSummary', () => {
 
   it('says a failed test and its reason without inventing one', () => {
     expect(testResultSummary({ status: 'failed', reason: 'draft_changed', attributes: [] })).toMatch(/saved settings changed/i)
-    expect(testResultSummary({ status: 'failed', reason: 'something_new', attributes: [] })).toMatch(/did not work/i)
+    expect(testResultSummary({ status: 'failed', reason: 'something_new', attributes: [] })).toMatch(/didn't work/i)
   })
 })

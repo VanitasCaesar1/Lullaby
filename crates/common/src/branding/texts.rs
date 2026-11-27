@@ -112,7 +112,7 @@ const PAGE_KEYS: &[(&str, &str, &str, &str, &[&str])] = &[
         "mfa.title",
         "Two-step verification",
         "Heading",
-        "2-Step Verification",
+        "2-step verification",
         PRODUCT_APP,
     ),
     (
@@ -319,7 +319,7 @@ pub fn check_texts(texts: &Texts) -> Vec<(String, String)> {
 /// overrides, then those of the first wanted language that has any (its base language first, so
 /// `pt-BR` also takes `pt`). Blank texts are left out (a blank override means "the default").
 /// The overrides a page in `locale` uses. English (or a language Lullaby has no catalogue for,
-/// asked for in `wanted`) layers as [`effective_texts`]; Hindi or Spanish uses only that
+/// asked for in `wanted`) layers as [`effective_texts`]; Hindi uses only that
 /// language's overrides, so an English override never shows on a translated page.
 pub fn texts_for_locale(
     texts: &Texts,

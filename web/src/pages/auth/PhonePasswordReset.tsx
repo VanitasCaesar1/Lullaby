@@ -17,6 +17,7 @@ import { CaptchaWidget, useCaptchaGate } from '@/components/CaptchaWidget'
 import { apiPost, friendlyError, initiatePhoneReset } from '@/lib/api-helpers'
 import { getOAuthParams } from '@/lib/oauth'
 import { BackButton, IconBadge, OtpField, StepHeader, SubmitButton, TextLink } from '@/pages/auth/signin-parts'
+import { tr } from '@/lib/i18n'
 
 type Step = 'phone' | 'otp' | 'new_password' | 'done'
 
@@ -34,7 +35,7 @@ export function PhonePasswordReset() {
 
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!phone.trim()) { setError('Enter your phone number'); return }
+    if (!phone.trim()) { setError(tr('id.phone_empty', "Enter your phone number")); return }
 
     setLoading(true)
     setError('')
@@ -53,14 +54,14 @@ export function PhonePasswordReset() {
   const handleVerifyAndReset = async (e: React.FormEvent) => {
     e.preventDefault()
     if (step === 'otp') {
-      if (otp.length < 4) { setError('Enter the verification code'); return }
+      if (otp.length < 4) { setError(tr('ul.enter_the_verification_code', "Enter the verification code")); return }
       setError('')
       setStep('new_password')
       return
     }
 
-    if (newPassword.length < 8) { setError('Password must be at least 8 characters'); return }
-    if (newPassword !== confirmPassword) { setError('Passwords do not match'); return }
+    if (newPassword.length < 8) { setError(tr('ul.password_must_be_at_least_8', "Password must be at least 8 characters")); return }
+    if (newPassword !== confirmPassword) { setError(tr('ul.passwords_don_t_match', "Passwords don't match")); return }
 
     setLoading(true)
     setError('')
@@ -84,17 +85,17 @@ export function PhonePasswordReset() {
       {/* Step: Phone */}
       {step === 'phone' && (
         <>
-          <StepHeader title="Reset password">We'll send a verification code to your phone</StepHeader>
+          <StepHeader title={tr('reset.title', "Reset your password")}>{tr('reset.phone_subtitle', "We'll text a code to your phone.")}</StepHeader>
           <form onSubmit={handleSendOtp} className="flex flex-col gap-5">
-            <SoftField label="Phone number" htmlFor="reset-phone">
+            <SoftField label={tr('id.phone_label', "Phone number")} htmlFor="reset-phone">
               <Input id="reset-phone" name="phone" type="tel" placeholder="+1 415 555 0123" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" autoFocus />
             </SoftField>
             {gate.captcha && (
               <CaptchaWidget siteKey={gate.captcha.siteKey} tokenRef={gate.tokenRef} widgetRef={gate.widgetRef} />
             )}
             <ErrorMessage error={error} />
-            <SubmitButton pending={loading} busy="Sending...">Send code</SubmitButton>
-            <p className="m-0 text-center"><TextLink href="/login">Back to sign in</TextLink></p>
+            <SubmitButton pending={loading} busy={tr('common.sending', "Sending…")}>{tr('reset.send_code', "Send code")}</SubmitButton>
+            <p className="m-0 text-center"><TextLink href="/login">{tr('common.back_to_sign_in', "Back to sign in")}</TextLink></p>
           </form>
         </>
       )}
@@ -102,12 +103,12 @@ export function PhonePasswordReset() {
       {/* Step: OTP */}
       {step === 'otp' && (
         <>
-          <BackButton onClick={() => { setStep('phone'); setError('') }} label="Back">Back</BackButton>
-          <StepHeader title="Enter code">Sent to {phone}</StepHeader>
+          <BackButton onClick={() => { setStep('phone'); setError('') }} />
+          <StepHeader title={tr('reset.enter_code', "Enter the code")}>{tr('reset.sent_to_phone', "We sent it to {phone}.", { phone })}</StepHeader>
           <form onSubmit={handleVerifyAndReset} className="flex flex-col gap-5">
             <OtpField value={otp} onChange={(val) => { setOtp(val); setError('') }} />
             <ErrorMessage error={error} />
-            <SubmitButton>Continue</SubmitButton>
+            <SubmitButton>{tr('common.continue', "Continue")}</SubmitButton>
           </form>
         </>
       )}
@@ -115,16 +116,16 @@ export function PhonePasswordReset() {
       {/* Step: New Password */}
       {step === 'new_password' && (
         <>
-          <StepHeader title="Set new password">Choose a strong password for your account</StepHeader>
+          <StepHeader title={tr('ul.choose_a_new_password', "Choose a new password")} />
           <form onSubmit={handleVerifyAndReset} className="flex flex-col gap-4">
-            <SoftField label="New password" htmlFor="reset-new">
-              <Input id="reset-new" name="new-password" type="password" placeholder="New password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" autoFocus />
+            <SoftField label={tr('ul.new_password', "New password")} htmlFor="reset-new">
+              <Input id="reset-new" name="new-password" type="password" placeholder={tr('reset.at_least_8', "At least 8 characters")} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" autoFocus />
             </SoftField>
-            <SoftField label="Confirm password" htmlFor="reset-confirm">
-              <Input id="reset-confirm" name="confirm-password" type="password" placeholder="Confirm password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />
+            <SoftField label={tr('ul.confirm_password', "Confirm password")} htmlFor="reset-confirm">
+              <Input id="reset-confirm" name="confirm-password" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />
             </SoftField>
             <ErrorMessage error={error} />
-            <SubmitButton pending={loading} busy="Resetting...">Reset password</SubmitButton>
+            <SubmitButton pending={loading} busy={tr('ul.saving', "Saving…")}>{tr('reset.submit', "Reset password")}</SubmitButton>
           </form>
         </>
       )}
@@ -133,8 +134,8 @@ export function PhonePasswordReset() {
       {step === 'done' && (
         <div className="text-center" role="status">
           <IconBadge tone="positive"><Check /></IconBadge>
-          <StepHeader title="Password reset" className="mb-6">Your password has been updated. You can now sign in.</StepHeader>
-          <TextLink href="/login">Sign in</TextLink>
+          <StepHeader title={tr('reset.done', "Password changed")} className="mb-6">{tr('reset.done_body', "Sign in with your new password.")}</StepHeader>
+          <TextLink href="/login">{tr('ul.sign_in', "Sign in")}</TextLink>
         </div>
       )}
     </SignInFrame>

@@ -517,23 +517,359 @@ pub struct EmailBrand<'a> {
     pub look: Option<&'a EmailLook>,
 }
 
-/// How mails look: the brand's primary colour (buttons, codes), its logo and the operator's
-/// words (`email.<kind>.subject`, `email.<kind>.intro`, `email.footer`; see
-/// `branding::texts`).
+/// How mails look: the email-safe subset of the resolved brand (design-system section 7). Solid
+/// `#rrggbb` values only: the accent's step 9 and its label for the button, step 11 for links, the
+/// same three for dark mode; the brand's font stack (system fallbacks are appended); the corner
+/// radius for buttons, the card and the code box, capped at [`MAX_RADIUS_PX`]; the logo; and the
+/// operator's words (`email.<kind>.subject`, `email.<kind>.intro`, `email.footer`; see
+/// `branding::texts`). The brand's backgrounds are not used: a mail keeps the neutral page.
+///
+/// A colour that is not `#rgb`/`#rrggbb` (an empty one included) falls back to one worked out from
+/// `primary_color`, or to Lullaby's own; build it with [`EmailLook::from_scales`].
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct EmailLook {
-    /// `#rrggbb`.
+    /// The button fill: accent step 9, light.
     pub primary_color: String,
     /// The label colour on `primary_color`.
     pub on_primary: String,
+    /// Links: accent step 11, light.
+    pub link_color: String,
+    /// The button fill in dark mode: accent step 9, dark.
+    pub primary_color_dark: String,
+    /// The label colour on `primary_color_dark`.
+    pub on_primary_dark: String,
+    /// Links in dark mode: accent step 11, dark.
+    pub link_color_dark: String,
+    /// The brand's CSS font stack; the mail appends system fallbacks. Empty: Manrope.
+    pub font_stack: String,
+    /// The corner radius of buttons, the card and the code box, in px. More than
+    /// [`MAX_RADIUS_PX`] is drawn at [`MAX_RADIUS_PX`].
+    pub radius_px: u8,
     /// An absolute https address of the logo shown at the top (mail clients need an absolute
     /// address).
     pub logo_url: Option<String>,
     pub texts: std::collections::BTreeMap<String, String>,
 }
 
-/// The button colour of the default look.
-const DEFAULT_BUTTON: &str = "#0071E3";
+/// The largest corner radius a mail draws: mail clients clip larger ones.
+pub const MAX_RADIUS_PX: u8 = 12;
+
+impl EmailLook {
+    /// The look of a resolved brand: its scales' accent steps 9 (with its label) and 11, light
+    /// and dark; its font stack; corners of radius step 3 (12px at the default) times the brand's radius factor
+    /// ([`crate::branding::Corners::radius_factor`]), capped at
+    /// [`MAX_RADIUS_PX`]; its logo (an absolute address) and its words.
+    pub fn from_scales(
+        scales: &crate::branding::color::BrandScales,
+        font_stack: &str,
+        radius_factor: f64,
+        logo_url: Option<String>,
+        texts: std::collections::BTreeMap<String, String>,
+    ) -> EmailLook {
+        let step = |s: &crate::branding::color::SchemeScales, n: usize| {
+            s.accent.solid.get(n - 1).cloned().unwrap_or_default()
+        };
+        EmailLook {
+            primary_color: step(&scales.light, 9),
+            on_primary: scales.light.on_solid.clone(),
+            link_color: step(&scales.light, 11),
+            primary_color_dark: step(&scales.dark, 9),
+            on_primary_dark: scales.dark.on_solid.clone(),
+            link_color_dark: step(&scales.dark, 11),
+            font_stack: font_stack.to_string(),
+            radius_px: radius_px(radius_factor),
+            logo_url,
+            texts,
+        }
+    }
+}
+
+/// `round(12 × factor)` px (radius step 3 at the default factor), at most [`MAX_RADIUS_PX`]: email clients clip larger
+/// corners. A factor that is not a number is the default.
+fn radius_px(factor: f64) -> u8 {
+    if !factor.is_finite() {
+        return DEFAULT_RADIUS_PX;
+    }
+    // Clamped to 0–12 first, so the conversion cannot truncate.
+    (12.0 * factor).round().clamp(0.0, f64::from(MAX_RADIUS_PX)) as u8
+}
+
+/// Lullaby's own look, used when a mail has none: accent steps 9 and 11 of
+/// [`crate::branding::color::default_scales`], light and dark (a test keeps them equal).
+const DEFAULT_BUTTON: &str = "#2b3fd0";
+const DEFAULT_ON_BUTTON: &str = "#ffffff";
+const DEFAULT_LINK: &str = "#324bc2";
+const DEFAULT_BUTTON_DARK: &str = "#8fa2ff";
+const DEFAULT_ON_BUTTON_DARK: &str = "#1a1a22";
+const DEFAULT_LINK_DARK: &str = "#b6c4fd";
+const DEFAULT_FONT: &str = "Manrope";
+const DEFAULT_RADIUS_PX: u8 = 12;
+
+/// The fixed neutrals of every mail (the hosted frame's grey steps 12, 11, 6 and 1, and the
+/// card), light and dark. With the look's six colours they are the only colours a mail carries.
+mod neutral {
+    pub const INK: &str = "#0c1240";
+    /// Secondary text and the footer: 4.5:1 or better on the page and the card.
+    pub const MUTED: &str = "#4a5075";
+    pub const HAIRLINE: &str = "#ebe7dd";
+    pub const PAGE: &str = "#f8f6f1";
+    pub const CARD: &str = "#ffffff";
+    pub const INK_DARK: &str = "#f4eedf";
+    pub const MUTED_DARK: &str = "#aab0d6";
+    pub const HAIRLINE_DARK: &str = "#1b2250";
+    pub const PAGE_DARK: &str = "#070b24";
+    pub const CARD_DARK: &str = "#10163a";
+    #[cfg(test)]
+    pub const ALL: [&str; 10] = [
+        INK,
+        MUTED,
+        HAIRLINE,
+        PAGE,
+        CARD,
+        INK_DARK,
+        MUTED_DARK,
+        HAIRLINE_DARK,
+        PAGE_DARK,
+        CARD_DARK,
+    ];
+}
+
+/// The monospace stack of a code.
+const CODE_FONT: &str = "ui-monospace, Menlo, Consolas, 'Courier New', monospace";
+
+/// Every colour, the font and the radius of one mail, resolved from its look: all `#rrggbb`, the
+/// font a sanitised family list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Palette {
+    button: String,
+    on_button: String,
+    link: String,
+    button_dark: String,
+    on_button_dark: String,
+    link_dark: String,
+    font: String,
+    radius: u8,
+}
+
+/// `raw` as a CSS font-family list that is safe in a `style` attribute, with system fallbacks
+/// before its generic family: names of letters, digits, spaces, `-` and `_` only (quoted when
+/// they hold a space); anything else is dropped. Nothing usable: Manrope.
+fn font_family(raw: &str) -> String {
+    const GENERIC: [&str; 5] = ["sans-serif", "serif", "monospace", "cursive", "fantasy"];
+    let mut names: Vec<String> = raw
+        .split(',')
+        .map(|n| n.trim().trim_matches(|c| c == '\'' || c == '"').trim())
+        .filter(|n| {
+            !n.is_empty()
+                && n.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '-' | '_'))
+        })
+        .map(str::to_string)
+        .collect();
+    let generic = names
+        .iter()
+        .find_map(|n| GENERIC.iter().find(|g| n.eq_ignore_ascii_case(g)).copied())
+        .unwrap_or("sans-serif");
+    names.retain(|n| !GENERIC.iter().any(|g| n.eq_ignore_ascii_case(g)));
+    if names.is_empty() {
+        names.push(DEFAULT_FONT.to_string());
+    }
+    let fallbacks: &[&str] = match generic {
+        "serif" => &["Georgia", "Times New Roman"],
+        "monospace" => &["Menlo", "Consolas", "Courier New"],
+        _ => &[
+            "-apple-system",
+            "BlinkMacSystemFont",
+            "Segoe UI",
+            "Roboto",
+            "Helvetica",
+            "Arial",
+        ],
+    };
+    for f in fallbacks {
+        if !names.iter().any(|n| n.eq_ignore_ascii_case(f)) {
+            names.push((*f).to_string());
+        }
+    }
+    names.push(generic.to_string());
+    names
+        .iter()
+        .map(|n| {
+            if n.contains(' ') || n.starts_with(|c: char| c.is_ascii_digit()) {
+                format!("'{n}'")
+            } else {
+                n.clone()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+impl Palette {
+    /// Lullaby's own look.
+    fn lullaby() -> Self {
+        Palette {
+            button: DEFAULT_BUTTON.to_string(),
+            on_button: DEFAULT_ON_BUTTON.to_string(),
+            link: DEFAULT_LINK.to_string(),
+            button_dark: DEFAULT_BUTTON_DARK.to_string(),
+            on_button_dark: DEFAULT_ON_BUTTON_DARK.to_string(),
+            link_dark: DEFAULT_LINK_DARK.to_string(),
+            font: font_family(DEFAULT_FONT),
+            radius: DEFAULT_RADIUS_PX,
+        }
+    }
+
+    /// `look`'s values, each checked: a fill falls back to the primary colour (or its dark
+    /// variant) or Lullaby's; a label to the one that reads on its fill; a link that would not
+    /// reach 4.5:1 on the page it sits on to the ink.
+    fn of(look: &EmailLook) -> Self {
+        use crate::branding::color::{contrast, dark_variant, on_color, Rgb};
+        let rgb = |hex: &str| Rgb::parse(hex).unwrap_or(Rgb(0, 0, 0));
+        let primary = Rgb::parse(&look.primary_color);
+        let label = |raw: &str, fill: Rgb| match Rgb::parse(raw) {
+            Some(l) if contrast(l, fill) >= 4.5 => l.hex(),
+            _ => on_color(fill).to_string(),
+        };
+        let readable = |c: Rgb, on: &[&str], ink: &str| {
+            if on.iter().all(|bg| contrast(c, rgb(bg)) >= 4.5) {
+                c.hex()
+            } else {
+                ink.to_string()
+            }
+        };
+        let button = primary.unwrap_or_else(|| rgb(DEFAULT_BUTTON));
+        let button_dark = Rgb::parse(&look.primary_color_dark)
+            .or_else(|| primary.map(dark_variant))
+            .unwrap_or_else(|| rgb(DEFAULT_BUTTON_DARK));
+        let link = Rgb::parse(&look.link_color)
+            .or(primary)
+            .unwrap_or_else(|| rgb(DEFAULT_LINK));
+        let link_dark = Rgb::parse(&look.link_color_dark)
+            .or(Rgb::parse(&look.primary_color_dark))
+            .or_else(|| primary.map(dark_variant))
+            .unwrap_or_else(|| rgb(DEFAULT_LINK_DARK));
+        let font = if look.font_stack.trim().is_empty() {
+            DEFAULT_FONT
+        } else {
+            &look.font_stack
+        };
+        Palette {
+            button: button.hex(),
+            on_button: label(&look.on_primary, button),
+            link: readable(link, &[neutral::CARD, neutral::PAGE], neutral::INK),
+            button_dark: button_dark.hex(),
+            on_button_dark: label(&look.on_primary_dark, button_dark),
+            link_dark: readable(
+                link_dark,
+                &[neutral::CARD_DARK, neutral::PAGE_DARK],
+                neutral::INK_DARK,
+            ),
+            font: font_family(font),
+            radius: look.radius_px.min(MAX_RADIUS_PX),
+        }
+    }
+
+    /// `body` (the card's content, every value already escaped) with each part's inline style:
+    /// the light values, for clients that ignore `<style>`. A value can never carry one of these
+    /// markers: escaping turns its `<` and `"` into entities.
+    fn style(&self, body: &str) -> String {
+        let r = self.radius;
+        let (button, on, link, font) = (&self.button, &self.on_button, &self.link, &self.font);
+        let (ink, muted, hair, page) = (
+            neutral::INK,
+            neutral::MUTED,
+            neutral::HAIRLINE,
+            neutral::PAGE,
+        );
+        [
+            ("<p>", r#"<p style="margin: 0 0 16px;">"#.to_string()),
+            ("<ul>", r#"<ul style="margin: 0 0 16px; padding-left: 20px;">"#.to_string()),
+            (
+                r#"class="lx-btn-row""#,
+                r#"class="lx-btn-row" role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin: 24px auto;""#.to_string(),
+            ),
+            (
+                r#"class="lx-btn-cell""#,
+                format!(
+                    r#"class="lx-btn-cell" align="center" bgcolor="{button}" style="background-color: {button}; border-radius: {r}px;""#
+                ),
+            ),
+            (
+                r#"class="lx-btn""#,
+                format!(
+                    r#"class="lx-btn" style="display: inline-block; padding: 12px 24px; font-family: {font}; font-size: 16px; font-weight: 600; line-height: 1.25; color: {on}; background-color: {button}; border-radius: {r}px; text-decoration: none;""#
+                ),
+            ),
+            (
+                r#"class="lx-code-row""#,
+                r#"class="lx-code-row" style="margin: 24px 0; text-align: center;""#.to_string(),
+            ),
+            (
+                r#"class="lx-code""#,
+                format!(
+                    r#"class="lx-code" style="display: inline-block; padding: 12px 20px; font-family: {CODE_FONT}; font-size: 28px; font-weight: 700; letter-spacing: 6px; color: {ink}; background-color: {page}; border: 1px solid {hair}; border-radius: {r}px;""#
+                ),
+            ),
+            (
+                r#"class="lx-link-row""#,
+                r#"class="lx-link-row" style="margin: 0 0 16px; word-break: break-all;""#
+                    .to_string(),
+            ),
+            (
+                r#"class="lx-link""#,
+                format!(r#"class="lx-link" style="color: {link}; text-decoration: underline;""#),
+            ),
+            (
+                r#"class="lx-box""#,
+                format!(
+                    r#"class="lx-box" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 16px; border-collapse: separate; background-color: {page}; border: 1px solid {hair}; border-radius: {r}px;""#
+                ),
+            ),
+            (
+                r#"class="lx-muted""#,
+                format!(r#"class="lx-muted" style="padding: 8px 16px; color: {muted};""#),
+            ),
+            (
+                r#"class="lx-value""#,
+                r#"class="lx-value" style="padding: 8px 16px; font-weight: 600;""#.to_string(),
+            ),
+        ]
+        .iter()
+        .fold(body.to_string(), |out, (marker, styled)| {
+            out.replace(marker, styled)
+        })
+    }
+
+    /// The `<style>` block: dark mode for clients that honour `prefers-color-scheme`, and the
+    /// same for Outlook.com's dark mode (`[data-ogsc]` for text, `[data-ogsb]` for backgrounds).
+    fn dark_css(&self) -> String {
+        use neutral::{CARD_DARK, HAIRLINE_DARK, INK_DARK, MUTED_DARK, PAGE_DARK};
+        let (button, on, link) = (&self.button_dark, &self.on_button_dark, &self.link_dark);
+        // `text` and `bg` prefix each selector: nothing, or Outlook.com's attribute and a space.
+        let rules = |text: &str, bg: &str| {
+            format!(
+                "{bg}.lx-page {{ background-color: {PAGE_DARK} !important; }}
+{bg}.lx-card {{ background-color: {CARD_DARK} !important; border-color: {HAIRLINE_DARK} !important; }}
+{bg}.lx-code, {bg}.lx-box {{ background-color: {PAGE_DARK} !important; border-color: {HAIRLINE_DARK} !important; }}
+{bg}.lx-btn-cell, {bg}.lx-btn {{ background-color: {button} !important; }}
+{text}.lx-text, {text}.lx-code {{ color: {INK_DARK} !important; }}
+{text}.lx-muted {{ color: {MUTED_DARK} !important; }}
+{text}.lx-link {{ color: {link} !important; }}
+{text}.lx-btn {{ color: {on} !important; }}"
+            )
+        };
+        format!(
+            ":root {{ color-scheme: light dark; supported-color-schemes: light dark; }}
+@media (prefers-color-scheme: dark) {{
+{}
+}}
+{}",
+            rules("", ""),
+            rules("[data-ogsc] ", "[data-ogsb] ")
+        )
+    }
+}
 
 impl EmailBrand<'_> {
     fn text(&self, key: &str) -> Option<String> {
@@ -543,20 +879,9 @@ impl EmailBrand<'_> {
             .map(|t| t.replace("{product}", self.product_name))
     }
 
-    /// The button fill and its label colour, both `#rrggbb` (they go into a `style` attribute):
-    /// a label colour that is not one is worked out from the fill.
-    fn button(&self) -> (String, String) {
-        use crate::branding::color::{normalize_hex, on_color, Rgb};
-        match self
-            .look
-            .and_then(|l| Some((l, Rgb::parse(&l.primary_color)?)))
-        {
-            Some((l, fill)) => (
-                fill.hex(),
-                normalize_hex(&l.on_primary).unwrap_or_else(|| on_color(fill).to_string()),
-            ),
-            None => (DEFAULT_BUTTON.to_string(), "white".to_string()),
-        }
+    /// Every colour, the font and the radius of this brand's mails.
+    fn palette(&self) -> Palette {
+        self.look.map(Palette::of).unwrap_or_else(Palette::lullaby)
     }
 
     /// The logo's address, when it may be an image source (https, or the hosted pages' own
@@ -565,23 +890,26 @@ impl EmailBrand<'_> {
         let raw = self.look.and_then(|l| l.logo_url.as_deref())?;
         crate::html::safe_url(raw, self.base_url)
     }
+}
 
-    /// The colour of a code or the name in the header on the white card: the primary colour
-    /// when it reads on white (4.5:1), else dark ink.
-    fn accent_text(&self) -> String {
-        let (fill, _) = self.button();
-        match crate::branding::color::Rgb::parse(&fill) {
-            Some(rgb)
-                if crate::branding::color::contrast(
-                    rgb,
-                    crate::branding::color::Rgb(255, 255, 255),
-                ) >= 4.5 =>
-            {
-                fill
-            }
-            Some(_) => crate::branding::color::DARK_INK.to_string(),
-            None => DEFAULT_BUTTON.to_string(),
-        }
+/// The parts of a card's content that the layout styles ([`Palette::style`]). Every argument is
+/// already HTML: a link checked by [`crate::html::safe_url`], text escaped.
+pub(crate) mod markup {
+    /// A call to action: a bulletproof button (a table cell and its link, both filled).
+    pub(crate) fn button(href: &str, label: &str) -> String {
+        format!(
+            r#"<table class="lx-btn-row"><tr><td class="lx-btn-cell"><a class="lx-btn" href="{href}">{label}</a></td></tr></table>"#
+        )
+    }
+
+    /// A one-time code in its box.
+    pub(crate) fn code(code: &str) -> String {
+        format!(r#"<p class="lx-code-row"><span class="lx-code">{code}</span></p>"#)
+    }
+
+    /// A link written out, for clients where the button does not work.
+    pub(crate) fn link(href: &str) -> String {
+        format!(r#"<p class="lx-link-row"><a class="lx-link" href="{href}">{href}</a></p>"#)
     }
 }
 
@@ -591,7 +919,7 @@ pub fn default_subject(kind: &str) -> Option<&'static str> {
     Some(match kind {
         "email_verification" => "Verify your email address",
         "password_reset" => "Reset your password",
-        "new_sign_in" => "New login to your account",
+        "new_sign_in" => "New sign-in to your account",
         "password_changed" => "Your password was changed",
         "two_factor_enabled" => "Two-factor authentication enabled",
         "two_factor_disabled" => "Two-factor authentication disabled",
@@ -601,7 +929,7 @@ pub fn default_subject(kind: &str) -> Option<&'static str> {
         "account_recovery" => "Account recovery request",
         "organization_invitation" => "You have been invited to join an organization",
         "user_invitation" => "You have been invited to {product}",
-        "email_code" => "Your {product} login code",
+        "email_code" => "Your {product} sign-in code",
         "account_link_code" => "Your code to link your {product} account",
         "setup_link_code" => "Your code to open the setup link",
         "setup_link_invite" => "Set up single sign-on for an organization",
@@ -638,7 +966,7 @@ impl EmailTemplate {
         let subject = match self {
             Self::Verification { .. } => "Verify your email address",
             Self::PasswordReset { .. } => "Reset your password",
-            Self::LoginNotification { .. } => "New login to your account",
+            Self::LoginNotification { .. } => "New sign-in to your account",
             Self::PasswordChanged { .. } => "Your password was changed",
             Self::TwoFactorEnabled { .. } => "Two-factor authentication enabled",
             Self::TwoFactorDisabled { .. } => "Two-factor authentication disabled",
@@ -648,7 +976,7 @@ impl EmailTemplate {
             Self::AccountRecovery { .. } => "Account recovery request",
             Self::OrganizationInvitation { .. } => "You have been invited to join an organization",
             Self::UserInvitation { .. } => "You have been invited to {product}",
-            Self::EmailOtp { .. } => "Your {product} login code",
+            Self::EmailOtp { .. } => "Your {product} sign-in code",
             Self::AccountLinkCode { .. } => "Your code to link your {product} account",
             Self::SetupLinkCode { .. } => "Your code to open the setup link",
             Self::SetupLinkInvite { .. } => "Set up single sign-on for an organization",
@@ -724,14 +1052,6 @@ impl EmailTemplate {
             self.escaped_for_html(brand.base_url)
                 .render_html_body(brand)
         });
-        let (button, on_button) = brand.button();
-        let accent = brand.accent_text();
-        let body = body
-            .replace(
-                "background-color: #0071E3; color: white;",
-                &format!("background-color: {button}; color: {on_button};"),
-            )
-            .replace("#0071E3", &accent);
         let intro = if translated {
             None
         } else {
@@ -745,13 +1065,23 @@ impl EmailTemplate {
             ),
             None => body,
         };
+        let pal = brand.palette();
+        let body = pal.style(&body);
         let product = escape_html(brand.product_name);
+        let (font, r) = (&pal.font, pal.radius);
+        let (ink, muted, hair, page, card) = (
+            neutral::INK,
+            neutral::MUTED,
+            neutral::HAIRLINE,
+            neutral::PAGE,
+            neutral::CARD,
+        );
         let header = match brand.logo() {
             Some(logo) => format!(
-                r#"<img src="{logo}" alt="{product}" style="max-height: 40px; max-width: 200px;">"#
+                r#"<img src="{logo}" alt="{product}" height="40" style="display: block; height: auto; max-height: 40px; max-width: 200px; border: 0;">"#
             ),
             None => format!(
-                r#"<h1 style="color: {accent}; font-size: 24px; margin: 0;">{product}</h1>"#
+                r#"<span class="lx-text" style="font-family: {font}; font-size: 20px; font-weight: 700; line-height: 1.3; color: {ink};">{product}</span>"#
             ),
         };
         let footer = escape_html(
@@ -762,20 +1092,35 @@ impl EmailTemplate {
             })
             .unwrap_or_else(|| format!("This email was sent by {}", brand.product_name)),
         );
+        // A translated mail's language is one of `crate::i18n::SUPPORTED`; every other is English.
+        let lang = if translated { locale } else { "en" };
+        let title = escape_html(&self.subject_in(brand, locale));
+        let css = pal.dark_css();
         format!(
             r#"<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-    <div style="text-align: center; margin-bottom: 30px;">
-        {header}
-    </div>
-    <div style="background: #fff; border: 1px solid #e5e5e5; border-radius: 8px; padding: 30px;">
-        {body}
-    </div>
-    <div style="text-align: center; margin-top: 30px; color: #999; font-size: 12px;">
-        <p>{footer}</p>
-            </div>
+<html lang="{lang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{title}</title>
+<style>
+{css}
+</style>
+</head>
+<body class="lx-page" style="margin: 0; padding: 0; background-color: {page};">
+<table role="presentation" class="lx-page" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{page}" style="background-color: {page};">
+<tr><td align="center" style="padding: 32px 16px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width: 100%; max-width: 600px;">
+<tr><td align="center" style="padding: 0 0 24px;">{header}</td></tr>
+<tr><td class="lx-card lx-text" bgcolor="{card}" style="background-color: {card}; border: 1px solid {hair}; border-radius: {r}px; padding: 32px; font-family: {font}; font-size: 16px; line-height: 1.6; color: {ink};">
+{body}
+</td></tr>
+<tr><td class="lx-muted lx-footer" align="center" style="padding: 24px 16px 0; font-family: {font}; font-size: 13px; line-height: 1.5; color: {muted};">{footer}</td></tr>
+</table>
+</td></tr>
+</table>
 </body>
 </html>"#
         )
@@ -1007,15 +1352,15 @@ impl EmailTemplate {
                     .as_ref()
                     .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
+                let button = markup::button(verification_url, "Verify email");
+                let link_line = markup::link(verification_url);
                 format!(
                     r#"
                     <p>{greeting}</p>
-                    <p>Please verify your email address by clicking the button below:</p>
-                    <p style="text-align: center; margin: 30px 0;">
-                        <a href="{verification_url}" style="background-color: #0071E3; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Verify Email</a>
-                    </p>
+                    <p>Confirm your email address with the button below.</p>
+                    {button}
                     <p>Or copy and paste this link into your browser:</p>
-                    <p style="word-break: break-all; color: #666;">{verification_url}</p>
+                    {link_line}
                     <p>This link will expire in {expires_in_hours} hours.</p>
                     <p>If you didn't create an account, you can safely ignore this email.</p>
                 "#
@@ -1030,15 +1375,15 @@ impl EmailTemplate {
                     .as_ref()
                     .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
+                let button = markup::button(reset_url, "Reset password");
+                let link_line = markup::link(reset_url);
                 format!(
                     r#"
                     <p>{greeting}</p>
-                    <p>We received a request to reset your password. Click the button below to choose a new password:</p>
-                    <p style="text-align: center; margin: 30px 0;">
-                        <a href="{reset_url}" style="background-color: #0071E3; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Reset Password</a>
-                    </p>
-                    <p>Or copy and paste this link:</p>
-                    <p style="word-break: break-all; color: #666;">{reset_url}</p>
+                    <p>We received a request to reset your password. Use the button below to choose a new one.</p>
+                    {button}
+                    <p>Or copy and paste this link into your browser:</p>
+                    {link_line}
                     <p>This link will expire in {expires_in_hours} hours.</p>
                     <p>If you didn't request this, you can safely ignore this email.</p>
                 "#
@@ -1055,22 +1400,28 @@ impl EmailTemplate {
                     .as_ref()
                     .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
-                let loc = location.as_ref().map(|l| format!("<tr><td style=\"padding: 8px 16px; color: #666;\">Location:</td><td style=\"padding: 8px 16px; font-weight: 500;\">{l}</td></tr>")).unwrap_or_default();
+                let loc = location
+                    .as_ref()
+                    .map(|l| {
+                        format!(
+                            r#"<tr><td class="lx-muted">Location</td><td class="lx-value">{l}</td></tr>"#
+                        )
+                    })
+                    .unwrap_or_default();
+                let button = markup::button(&security_url, "Secure my account");
                 format!(
                     r#"
                     <p>{greeting}</p>
                     <p>We detected a new sign-in to your {product} account:</p>
-                    <table style="margin: 20px 0; border-collapse: collapse; width: 100%; background: #f9fafb; border-radius: 8px;">
-                        <tr><td style="padding: 8px 16px; color: #666;">Time:</td><td style="padding: 8px 16px; font-weight: 500;">{timestamp}</td></tr>
-                        <tr><td style="padding: 8px 16px; color: #666;">Device:</td><td style="padding: 8px 16px; font-weight: 500;">{user_agent}</td></tr>
-                        <tr><td style="padding: 8px 16px; color: #666;">IP Address:</td><td style="padding: 8px 16px; font-weight: 500;">{ip_address}</td></tr>
+                    <table class="lx-box">
+                        <tr><td class="lx-muted">Time</td><td class="lx-value">{timestamp}</td></tr>
+                        <tr><td class="lx-muted">Device</td><td class="lx-value">{user_agent}</td></tr>
+                        <tr><td class="lx-muted">IP address</td><td class="lx-value">{ip_address}</td></tr>
                         {loc}
                     </table>
                     <p>If this was you, no action is needed.</p>
-                    <p><strong>If you don't recognize this sign-in</strong>, secure your account immediately:</p>
-                    <p style="text-align: center; margin: 24px 0;">
-                        <a href="{security_url}" style="background-color: #DC2626; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; font-weight: 600;">Secure My Account</a>
-                    </p>
+                    <p><strong>If you don't recognize this sign-in</strong>, secure your account now.</p>
+                    {button}
                 "#
                 )
             }
@@ -1086,7 +1437,7 @@ impl EmailTemplate {
                     r#"
                     <p>{greeting}</p>
                     <p>Your password was successfully changed on {timestamp}.</p>
-                    <p>If you didn't change your password, please contact support immediately.</p>
+                    <p>If you didn't change your password, contact support now.</p>
                 "#
                 )
             }
@@ -1099,7 +1450,7 @@ impl EmailTemplate {
                     r#"
                     <p>{greeting}</p>
                     <p>Two-factor authentication has been enabled on your account using {method}.</p>
-                    <p>If you didn't enable this, please contact support immediately.</p>
+                    <p>If you didn't enable this, contact support now.</p>
                 "#
                 )
             }
@@ -1125,14 +1476,16 @@ impl EmailTemplate {
                     .as_ref()
                     .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
+                let button = markup::button(cancel_url, "Cancel deletion");
+                let link_line = markup::link(cancel_url);
                 format!(
                     r#"
                     <p>{greeting}</p>
                     <p>Your account deletion has been scheduled for {deletion_date}.</p>
                     <p>After this date, all your data will be permanently deleted.</p>
-                    <p style="text-align: center; margin: 30px 0;">
-                        <a href="{cancel_url}" style="background-color: #0071E3; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Cancel Deletion</a>
-                    </p>
+                    {button}
+                    <p>Or copy and paste this link into your browser:</p>
+                    {link_line}
                 "#
                 )
             }
@@ -1153,13 +1506,15 @@ impl EmailTemplate {
                 old_email,
                 verify_url,
             } => {
+                let button = markup::button(verify_url, "Confirm email change");
+                let link_line = markup::link(verify_url);
                 format!(
                     r#"
                     <p>Hi,</p>
                     <p>A request was made to change the email on the {product} account using <strong>{old_email}</strong> to this address.</p>
-                    <p style="text-align: center; margin: 30px 0;">
-                        <a href="{verify_url}" style="background-color: #0071E3; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Confirm Email Change</a>
-                    </p>
+                    {button}
+                    <p>Or copy and paste this link into your browser:</p>
+                    {link_line}
                     <p>This link expires in 1 hour. If you didn't request this, ignore this email.</p>
                 "#
                 )
@@ -1168,13 +1523,15 @@ impl EmailTemplate {
                 account_email,
                 recovery_url,
             } => {
+                let button = markup::button(recovery_url, "Recover account");
+                let link_line = markup::link(recovery_url);
                 format!(
                     r#"
                     <p>Hi,</p>
                     <p>A recovery request was made for the {product} account <strong>{account_email}</strong>.</p>
-                    <p style="text-align: center; margin: 30px 0;">
-                        <a href="{recovery_url}" style="background-color: #0071E3; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Recover Account</a>
-                    </p>
+                    {button}
+                    <p>Or copy and paste this link into your browser:</p>
+                    {link_line}
                     <p>This link expires in 30 minutes. If you didn't request this, ignore this email.</p>
                 "#
                 )
@@ -1185,15 +1542,15 @@ impl EmailTemplate {
                 accept_url,
                 expires_in_hours,
             } => {
+                let button = markup::button(accept_url, "Accept invitation");
+                let link_line = markup::link(accept_url);
                 format!(
                     r#"
                     <p>Hi,</p>
                     <p><strong>{inviter_name}</strong> invited you to join <strong>{org_name}</strong> on {product}.</p>
-                    <p style="text-align: center; margin: 30px 0;">
-                        <a href="{accept_url}" style="background-color: #0071E3; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Accept Invitation</a>
-                    </p>
+                    {button}
                     <p>Or copy and paste this link into your browser:</p>
-                    <p style="word-break: break-all; color: #666;">{accept_url}</p>
+                    {link_line}
                     <p>This invitation expires in {expires_in_hours} hours. Sign in with this email address to accept it.</p>
                     <p>If you weren't expecting this, you can safely ignore this email.</p>
                 "#
@@ -1209,15 +1566,15 @@ impl EmailTemplate {
                     .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
                 let link = set_password_url;
+                let button = markup::button(link, "Set my password");
+                let link_line = markup::link(link);
                 format!(
                     r#"
                     <p>{greeting}</p>
                     <p>An administrator created a {product} account for this email address. Choose a password to start using it.</p>
-                    <p style="text-align: center; margin: 30px 0;">
-                        <a href="{link}" style="background-color: #0071E3; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Set my password</a>
-                    </p>
+                    {button}
                     <p>Or copy and paste this link into your browser:</p>
-                    <p style="word-break: break-all; color: #666;">{link}</p>
+                    {link_line}
                     <p>This link expires in {expires_in_days} days and works once.</p>
                     <p>If you were not expecting this, you can safely ignore this email. Don't forward it: anyone with the link can set the password.</p>
                 "#
@@ -1232,13 +1589,12 @@ impl EmailTemplate {
                     .as_ref()
                     .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
+                let code_box = markup::code(otp_code);
                 format!(
                     r#"
                     <p>{greeting}</p>
-                    <p>Your login verification code is:</p>
-                    <p style="text-align: center; margin: 30px 0;">
-                        <span style="font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #0071E3; font-family: monospace;">{otp_code}</span>
-                    </p>
+                    <p>Your sign-in code is:</p>
+                    {code_box}
                     <p>This code expires in {expires_in_minutes} minutes.</p>
                     <p>If you didn't request this code, you can safely ignore this email.</p>
                 "#
@@ -1253,13 +1609,12 @@ impl EmailTemplate {
                     .as_ref()
                     .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
+                let code_box = markup::code(otp_code);
                 format!(
                     r#"
                     <p>{greeting}</p>
                     <p>Your code to link your {product} account to your organization's sign-in is:</p>
-                    <p style="text-align: center; margin: 30px 0;">
-                        <span style="font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #0071E3; font-family: monospace;">{otp_code}</span>
-                    </p>
+                    {code_box}
                     <p>This code expires in {expires_in_minutes} minutes.</p>
                     <p>If you did not try to sign in through your organization, do not share this code and ignore this email.</p>
                 "#
@@ -1272,11 +1627,15 @@ impl EmailTemplate {
                 allows,
             } => {
                 let items: String = allows.iter().map(|a| format!("<li>{a}</li>")).collect();
+                let button = markup::button(link_url, "Open the setup page");
+                let link_line = markup::link(link_url);
                 format!(
                     r#"
                     <p>Hi,</p>
                     <p>An owner of <strong>{org_name}</strong> asked you to set up the organization's single sign-on with {product}.</p>
-                    <p style="text-align: center; margin: 30px 0;"><a href="{link_url}">Open the setup page</a></p>
+                    {button}
+                    <p>Or copy and paste this link into your browser:</p>
+                    {link_line}
                     <p>With this link you can:</p>
                     <ul>{items}</ul>
                     <p>Nothing you enter goes live until an owner of {org_name} approves it. We will send a code to this address when you open the link. The link works until {expires_on}.</p>
@@ -1288,13 +1647,12 @@ impl EmailTemplate {
                 otp_code,
                 expires_in_minutes,
             } => {
+                let code_box = markup::code(otp_code);
                 format!(
                     r#"
                     <p>Hi,</p>
                     <p>Your code to open the single sign-on setup link is:</p>
-                    <p style="text-align: center; margin: 30px 0;">
-                        <span style="font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #0071E3; font-family: monospace;">{otp_code}</span>
-                    </p>
+                    {code_box}
                     <p>This code expires in {expires_in_minutes} minutes.</p>
                     <p>If you did not just open a setup link, do not share this code and ignore this email.</p>
                 "#
@@ -1372,15 +1730,15 @@ impl EmailTemplate {
                     .as_ref()
                     .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
+                let button = markup::button(link, "Sign in");
+                let link_line = markup::link(link);
                 format!(
                     r#"
                     <p>{greeting}</p>
                     <p>Use the button below to sign in to {product}. No password needed.</p>
-                    <p style="text-align: center; margin: 30px 0;">
-                        <a href="{link}" style="background-color: #0071E3; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Sign in</a>
-                    </p>
+                    {button}
                     <p>Or copy and paste this link into your browser:</p>
-                    <p style="word-break: break-all; color: #666;">{link}</p>
+                    {link_line}
                     <p>This link expires in {expires_in_minutes} minutes and works once.</p>
                     <p>If you didn't request it, you can safely ignore this email. Don't forward it: anyone with the link can sign in.</p>
                 "#
@@ -1390,15 +1748,15 @@ impl EmailTemplate {
                 link,
                 expires_in_minutes,
             } => {
+                let button = markup::button(link, "Create my account");
+                let link_line = markup::link(link);
                 format!(
                     r#"
                     <p>Hi,</p>
                     <p>Someone asked to sign in to {product} with this email address, and there is no account for it yet. Use the button below to create one.</p>
-                    <p style="text-align: center; margin: 30px 0;">
-                        <a href="{link}" style="background-color: #0071E3; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Create my account</a>
-                    </p>
+                    {button}
                     <p>Or copy and paste this link into your browser:</p>
-                    <p style="word-break: break-all; color: #666;">{link}</p>
+                    {link_line}
                     <p>This link expires in {expires_in_minutes} minutes and works once.</p>
                     <p>If it wasn't you, you can safely ignore this email. Don't forward it: anyone with the link can use it.</p>
                 "#
@@ -1414,13 +1772,12 @@ impl EmailTemplate {
                     .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
                 let warning = "<p><strong>If you didn't ask to delete your account, don't share this code.</strong> Someone may be signed in to your account; change your password.</p>";
+                let code_box = markup::code(code);
                 format!(
                     r#"
                     <p>{greeting}</p>
                     <p>Use this code to confirm that you want to delete your account:</p>
-                    <p style="text-align: center; margin: 30px 0;">
-                        <span style="font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #0071E3; font-family: monospace;">{code}</span>
-                    </p>
+                    {code_box}
                     <p>This code expires in {expires_in_minutes} minutes and works once.</p>
                     {warning}
                 "#
@@ -1591,7 +1948,7 @@ impl EmailTemplate {
                     .as_ref()
                     .map(|n| format!("Hi {},", n))
                     .unwrap_or_else(|| "Hi,".to_string());
-                format!("{g}\n\nYour login code: {otp_code}\n\nExpires in {expires_in_minutes} minutes.")
+                format!("{g}\n\nYour sign-in code: {otp_code}\n\nExpires in {expires_in_minutes} minutes.")
             }
             Self::AccountLinkCode {
                 user_name,
@@ -1785,9 +2142,10 @@ mod tests {
         }
     }
 
-    /// The brand's colour, logo and words reach every mail: the button and the code take the
-    /// primary colour (a pale one falls back to dark ink for the code), the logo replaces the
-    /// name, the subject, the opening line and the footer follow the overrides, escaped.
+    /// The brand's colours, logo and words reach every mail: the button takes the primary
+    /// colour and its label, links the link colour (a pale one falls back to the ink), the logo
+    /// replaces the name, and the subject, the opening line and the footer follow the overrides,
+    /// escaped.
     #[test]
     fn the_brands_look_and_words_reach_the_mail() {
         let mut texts = std::collections::BTreeMap::new();
@@ -1808,6 +2166,7 @@ mod tests {
             on_primary: "#ffffff".into(),
             logo_url: Some("https://id.acme.example/branding/assets/abc.png".into()),
             texts,
+            ..super::EmailLook::default()
         };
         let brand = EmailBrand {
             product_name: "Acme",
@@ -1821,18 +2180,17 @@ mod tests {
         };
         assert_eq!(code.subject(&brand), "Acme code inside");
         let html = code.render_html(&brand);
-        assert!(
-            html.contains("color: #0b1f4d; font-family: monospace"),
-            "{html}"
-        );
-        assert!(!html.contains("#0071E3"));
+        assert!(html.contains(r#"class="lx-code" style="#), "{html}");
+        assert!(html.contains(">123456</span>"), "{html}");
         assert!(html
             .contains(r#"<img src="https://id.acme.example/branding/assets/abc.png" alt="Acme""#));
         assert!(
-            html.contains("<p>Hi,</p>\n                    <p>Thanks for using &lt;Acme&gt;.</p>"),
+            html.contains(
+                "<p style=\"margin: 0 0 16px;\">Hi,</p>\n                    <p style=\"margin: 0 0 16px;\">Thanks for using &lt;Acme&gt;.</p>"
+            ),
             "{html}"
         );
-        assert!(html.contains("<p>Acme Inc, 1 Main St</p>"));
+        assert!(html.contains(">Acme Inc, 1 Main St</td>"), "{html}");
         assert!(code
             .render_text(&brand)
             .starts_with("Hi,\n\nThanks for using <Acme>.\n\n"));
@@ -1843,7 +2201,14 @@ mod tests {
             expires_in_hours: 1,
         };
         let html = reset.render_html(&brand);
-        assert!(html.contains("background-color: #0b1f4d; color: #ffffff;"));
+        assert!(
+            html.contains("color: #ffffff; background-color: #0b1f4d;"),
+            "{html}"
+        );
+        assert!(
+            html.contains(r#"class="lx-link" style="color: #0b1f4d;"#),
+            "no link colour given: the primary colour, which reads on white"
+        );
         assert_eq!(
             reset.subject(&brand),
             "Reset your password",
@@ -1859,12 +2224,13 @@ mod tests {
             look: Some(&pale),
             ..brand
         };
-        let html = code.render_html(&brand);
+        let html = reset.render_html(&brand);
+        assert!(html.contains("color: #1a1a22; background-color: #fde68a;"));
         assert!(
-            html.contains("color: #1a1a22; font-family: monospace"),
-            "a pale colour is not used for text"
+            html.contains(r#"class="lx-link" style="color: #0c1240;"#),
+            "a pale colour is not used for text: {html}"
         );
-        assert!(html.contains(r#"<h1 style="color: #1a1a22;"#));
+        assert!(html.contains(r#"<span class="lx-text" style="#));
     }
 
     #[test]
@@ -2224,14 +2590,21 @@ mod tests {
         let hostile_look = super::EmailLook {
             primary_color: "#fff\" onmouseover=\"alert(1)".into(),
             on_primary: "red;background:url(javascript:alert(1))".into(),
+            link_color: "#fff\" onmouseover=\"alert(1)".into(),
+            primary_color_dark: "red;background:url(javascript:alert(1))".into(),
+            on_primary_dark: "\"><script>alert(1)</script>".into(),
+            link_color_dark: "}</style><script>alert(1)</script>".into(),
+            font_stack: "x;background:url(javascript:alert(1))\"><script>alert(1)</script>".into(),
+            radius_px: 255,
             logo_url: Some(EVIL_URL.into()),
             texts,
         };
         let valid_colour_bad_label = super::EmailLook {
             primary_color: "#0B1F4D".into(),
             on_primary: "\"><script>alert(1)</script>".into(),
+            font_stack: "Avenir\" onload=\"x, 'Segoe UI'".into(),
             logo_url: Some("\"><img src=x onerror=1>".into()),
-            texts: std::collections::BTreeMap::new(),
+            ..super::EmailLook::default()
         };
         let looks = [None, Some(&hostile_look), Some(&valid_colour_bad_label)];
         let mut kinds = std::collections::BTreeSet::new();
@@ -2252,6 +2625,8 @@ mod tests {
                     "onmouseover=\"",
                     "url(",
                     "Bcc: x@evil.example\">",
+                    "onload=",
+                    "</style><script",
                 ] {
                     assert!(!html.contains(raw), "{} carries {raw:?}:\n{html}", t.kind());
                 }
@@ -2310,7 +2685,7 @@ mod tests {
             primary_color: " #0B1F4D ".into(),
             on_primary: "not a colour".into(),
             logo_url: Some("http://localhost:3005/branding/assets/a.png".into()),
-            texts: std::collections::BTreeMap::new(),
+            ..super::EmailLook::default()
         };
         let brand = EmailBrand {
             look: Some(&look),
@@ -2318,10 +2693,554 @@ mod tests {
         };
         let html = local.render_html(&brand);
         assert!(
-            html.contains("background-color: #0b1f4d; color: #ffffff;"),
+            html.contains("color: #ffffff; background-color: #0b1f4d;"),
             "the fill normalised, the label worked out from it: {html}"
         );
         assert!(html.contains(r#"<img src="http://localhost:3005/branding/assets/a.png""#));
+    }
+
+    /// One mail of every kind with ordinary values: every link on the hosted pages' origin, every
+    /// code six digits.
+    fn every_kind_benign() -> Vec<EmailTemplate> {
+        use super::CertificateKind;
+        let name = || Some("Asha".to_string());
+        let url = |path: &str| format!("https://id.example.test/{path}");
+        vec![
+            EmailTemplate::Verification {
+                user_name: name(),
+                verification_url: url("verify-email?token=v1"),
+                expires_in_hours: 24,
+            },
+            EmailTemplate::PasswordReset {
+                user_name: name(),
+                reset_url: url("password/reset/r1"),
+                expires_in_hours: 1,
+            },
+            EmailTemplate::LoginNotification {
+                user_name: name(),
+                ip_address: "203.0.113.5".into(),
+                user_agent: "Firefox on macOS".into(),
+                timestamp: "27 Nov 2026, 09:00 UTC".into(),
+                location: Some("Pune".into()),
+            },
+            EmailTemplate::PasswordChanged {
+                user_name: name(),
+                timestamp: "27 Nov 2026".into(),
+            },
+            EmailTemplate::TwoFactorEnabled {
+                user_name: name(),
+                method: "an authenticator app".into(),
+            },
+            EmailTemplate::TwoFactorDisabled { user_name: name() },
+            EmailTemplate::AccountDeletionScheduled {
+                user_name: name(),
+                deletion_date: "4 Dec 2026".into(),
+                cancel_url: url("account/deletion/cancel/c1"),
+            },
+            EmailTemplate::Welcome { user_name: name() },
+            EmailTemplate::EmailChange {
+                old_email: "old@example.com".into(),
+                verify_url: url("email-change/e1"),
+            },
+            EmailTemplate::AccountRecovery {
+                account_email: "asha@example.com".into(),
+                recovery_url: url("recover/a1"),
+            },
+            EmailTemplate::OrganizationInvitation {
+                org_name: "Apollo".into(),
+                inviter_name: "Ravi".into(),
+                accept_url: url("invite/i1"),
+                expires_in_hours: 168,
+            },
+            EmailTemplate::UserInvitation {
+                user_name: name(),
+                set_password_url: url("password/reset/u1"),
+                expires_in_days: 7,
+            },
+            EmailTemplate::EmailOtp {
+                user_name: name(),
+                otp_code: "482913".into(),
+                expires_in_minutes: 10,
+            },
+            EmailTemplate::AccountLinkCode {
+                user_name: name(),
+                otp_code: "482914".into(),
+                expires_in_minutes: 10,
+            },
+            EmailTemplate::SetupLinkCode {
+                otp_code: "482915".into(),
+                expires_in_minutes: 10,
+            },
+            EmailTemplate::SetupLinkInvite {
+                org_name: "Apollo".into(),
+                link_url: url("org-setup/s1"),
+                expires_on: "8 Dec 2026".into(),
+                allows: vec!["Add and verify the organization's domains".into()],
+            },
+            EmailTemplate::SecurityNotice {
+                user_name: name(),
+                headline: "A passkey was added".into(),
+                detail: "It can sign in to your account.".into(),
+            },
+            EmailTemplate::SsoChangeRequested {
+                user_name: name(),
+                org_name: "Apollo".into(),
+                changes: vec!["client_secret: changed".into()],
+            },
+            EmailTemplate::SsoCertificateExpiring {
+                user_name: name(),
+                org_name: "Apollo".into(),
+                expires_on: "30 Nov 2026".into(),
+                days_left: Some(3),
+                kind: CertificateKind::Idp,
+            },
+            EmailTemplate::MagicLink {
+                user_name: name(),
+                link: url("magic/m1"),
+                expires_in_minutes: 15,
+            },
+            EmailTemplate::MagicLinkSignUp {
+                link: url("magic/m2"),
+                expires_in_minutes: 15,
+            },
+            EmailTemplate::AccountDeletionCode {
+                user_name: name(),
+                code: "482916".into(),
+                expires_in_minutes: 10,
+            },
+            EmailTemplate::ErasureNotice {
+                user_name: name(),
+                scheduled_for: "29 Nov 2026, 12:00 UTC".into(),
+                cancel_hint: "Sign in to keep it.".into(),
+            },
+            EmailTemplate::TestMessage,
+        ]
+    }
+
+    /// A branded look as `branding_runtime::email_look` builds it: a teal accent's scales, a
+    /// humanist font and the pill factor (which the cap turns into 12px).
+    fn teal_look() -> super::EmailLook {
+        use crate::branding::color::{generate, BrandScales, Rgb, Scheme};
+        let teal = Rgb(0x0f, 0x76, 0x6e);
+        let scales = BrandScales {
+            light: generate(Scheme::Light, teal, None),
+            dark: generate(Scheme::Dark, teal, None),
+        };
+        super::EmailLook::from_scales(
+            &scales,
+            "Seravek, 'Gill Sans Nova', Ubuntu, Calibri, sans-serif",
+            4.0,
+            None,
+            std::collections::BTreeMap::new(),
+        )
+    }
+
+    /// Every `#rgb`/`#rrggbb` in `html`, lower case (an entity such as `&#39;` is not one).
+    fn colours_in(html: &str) -> Vec<String> {
+        let bytes = html.as_bytes();
+        let mut out = Vec::new();
+        for (i, _) in html.match_indices('#') {
+            if i > 0 && bytes[i - 1] == b'&' {
+                continue;
+            }
+            let run = html[i + 1..]
+                .bytes()
+                .take_while(u8::is_ascii_hexdigit)
+                .count();
+            if run == 3 || run == 6 {
+                out.push(html[i..=i + run].to_ascii_lowercase());
+            }
+        }
+        out
+    }
+
+    /// The look's six colours, lower case (all of them `#rrggbb`).
+    fn look_colours(l: &super::EmailLook) -> Vec<String> {
+        [
+            &l.primary_color,
+            &l.on_primary,
+            &l.link_color,
+            &l.primary_color_dark,
+            &l.on_primary_dark,
+            &l.link_color_dark,
+        ]
+        .iter()
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
+    }
+
+    /// Every rendered mail: each kind, in English, and the translated ones in Hindi.
+    fn every_rendering(brand: &EmailBrand<'_>) -> Vec<(String, String, String)> {
+        let mut out = Vec::new();
+        for t in every_kind_benign() {
+            for locale in ["en", "hi"] {
+                if locale != "en" && !crate::email_i18n::is_localized(&t) {
+                    continue;
+                }
+                out.push((
+                    format!("{} ({locale})", t.kind()),
+                    t.render_html_in(brand, locale),
+                    t.render_text_in(brand, locale),
+                ));
+            }
+        }
+        out
+    }
+
+    /// The default look is Lullaby's own: `from_scales` of the default scales gives the same
+    /// colours, and a mail with no look carries them.
+    #[test]
+    fn the_default_look_is_lullabys_own_scales() {
+        let own = super::EmailLook::from_scales(
+            &crate::branding::color::default_scales(),
+            "Manrope",
+            1.5,
+            None,
+            std::collections::BTreeMap::new(),
+        );
+        assert_eq!(super::Palette::of(&own), super::Palette::lullaby());
+        assert_eq!(
+            look_colours(&own),
+            ["#2b3fd0", "#ffffff", "#324bc2", "#8fa2ff", "#1a1a22", "#b6c4fd"]
+        );
+        let html = EmailTemplate::Welcome { user_name: None }.render_html(&B);
+        assert!(
+            html.contains("font-family: Manrope, -apple-system,"),
+            "{html}"
+        );
+        assert!(html.contains("border-radius: 12px;"), "{html}");
+    }
+
+    /// `from_scales` takes accent steps 9 (with its label) and 11, light and dark, and turns the
+    /// radius factor into px, capped at 12.
+    #[test]
+    fn from_scales_takes_steps_9_and_11_and_caps_the_radius() {
+        use crate::branding::color::{generate, BrandScales, Rgb, Scheme};
+        let teal = Rgb(0x0f, 0x76, 0x6e);
+        let scales = BrandScales {
+            light: generate(Scheme::Light, teal, None),
+            dark: generate(Scheme::Dark, teal, None),
+        };
+        let look = super::EmailLook::from_scales(
+            &scales,
+            "Avenir",
+            1.0,
+            Some("https://id.example.test/logo.png".into()),
+            std::collections::BTreeMap::new(),
+        );
+        assert_eq!(look.primary_color, scales.light.accent.solid[8]);
+        assert_eq!(look.on_primary, scales.light.on_solid);
+        assert_eq!(look.link_color, scales.light.accent.solid[10]);
+        assert_eq!(look.primary_color_dark, scales.dark.accent.solid[8]);
+        assert_eq!(look.on_primary_dark, scales.dark.on_solid);
+        assert_eq!(look.link_color_dark, scales.dark.accent.solid[10]);
+        assert_eq!(look.font_stack, "Avenir");
+        assert_eq!(look.radius_px, 12, "radius step 3 at the default factor");
+        assert_eq!(
+            look.logo_url.as_deref(),
+            Some("https://id.example.test/logo.png")
+        );
+        for (factor, px) in [
+            (0.0, 0),
+            (0.34, 4),
+            (0.58, 7),
+            (1.0, 12),
+            (1.17, 12),
+            (4.0, 12),
+            (1e9, 12),
+            (-2.0, 0),
+            (f64::NAN, 12),
+            (f64::INFINITY, 12),
+        ] {
+            assert_eq!(super::radius_px(factor), px, "{factor}");
+        }
+    }
+
+    /// No mail carries a colour that is not the look's or one of the fixed neutrals: every kind,
+    /// in every language, with Lullaby's look and with a branded one. `#0071E3`, `#666`, `#999`
+    /// and named colours are gone.
+    #[test]
+    fn every_colour_in_every_mail_is_the_looks_or_a_neutral() {
+        let teal = teal_look();
+        assert_eq!(teal.primary_color, teal.primary_color.to_ascii_lowercase());
+        let lullaby = super::EmailLook::from_scales(
+            &crate::branding::color::default_scales(),
+            "",
+            1.5,
+            None,
+            std::collections::BTreeMap::new(),
+        );
+        for (look, allowed) in [
+            (None, look_colours(&lullaby)),
+            (Some(&teal), look_colours(&teal)),
+        ] {
+            let brand = EmailBrand {
+                product_name: "Acme",
+                base_url: "https://id.example.test",
+                look,
+            };
+            for (what, html, _) in every_rendering(&brand) {
+                for c in colours_in(&html) {
+                    assert!(
+                        allowed.contains(&c) || super::neutral::ALL.contains(&c.as_str()),
+                        "{what}: {c} is neither the look's nor a neutral"
+                    );
+                }
+                for named in [": white", ": black", ": red", ": blue", "#0071e3"] {
+                    assert!(
+                        !html.to_ascii_lowercase().contains(named),
+                        "{what}: {named}"
+                    );
+                }
+            }
+        }
+        // The branded mail uses the brand: its button, label and link, light and dark.
+        let brand = EmailBrand {
+            product_name: "Acme",
+            base_url: "https://id.example.test",
+            look: Some(&teal),
+        };
+        let html = EmailTemplate::MagicLink {
+            user_name: None,
+            link: "https://id.example.test/magic/m1".into(),
+            expires_in_minutes: 15,
+        }
+        .render_html(&brand);
+        for c in look_colours(&teal) {
+            assert!(html.contains(&c), "{c} missing:\n{html}");
+        }
+    }
+
+    /// Every mail has an HTML part and a text part, and the text carries every link and code
+    /// the HTML does.
+    #[test]
+    fn every_mail_has_a_text_part_with_the_htmls_code_and_links() {
+        let look = teal_look();
+        for look in [None, Some(&look)] {
+            let brand = EmailBrand {
+                product_name: "Acme",
+                base_url: "https://id.example.test",
+                look,
+            };
+            for (what, html, text) in every_rendering(&brand) {
+                assert!(
+                    html.starts_with("<!DOCTYPE html>") && html.contains("</html>"),
+                    "{what}"
+                );
+                assert!(!text.trim().is_empty(), "{what}: no text part");
+                let mut carried = Vec::new();
+                for part in html.split("href=\"").skip(1) {
+                    let href = part.split('"').next().unwrap_or_default();
+                    if href != "#" {
+                        carried.push(href.replace("&amp;", "&"));
+                    }
+                }
+                for part in html.split(r#"class="lx-code""#).skip(1) {
+                    let code = part
+                        .split_once('>')
+                        .and_then(|(_, rest)| rest.split('<').next())
+                        .unwrap_or_default();
+                    carried.push(code.to_string());
+                }
+                for value in carried {
+                    assert!(!value.is_empty(), "{what}");
+                    assert!(
+                        text.contains(&value),
+                        "{what}: the text lacks {value}:\n{text}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// Every button label is a verb in sentence case: a capital first letter, no other capital
+    /// word, no "Please", no "...".
+    #[test]
+    fn every_button_label_is_in_sentence_case() {
+        let mut labels = std::collections::BTreeSet::new();
+        for (what, html, _) in every_rendering(&B) {
+            for part in html.split(r#"class="lx-btn" "#).skip(1) {
+                let label = part
+                    .split_once('>')
+                    .and_then(|(_, rest)| rest.split("</a>").next())
+                    .unwrap_or_default()
+                    .to_string();
+                let mut words = label.split_whitespace();
+                let first = words.next().unwrap_or_default();
+                assert!(
+                    !first.starts_with(|c: char| c.is_lowercase()),
+                    "{what}: {label:?}"
+                );
+                for w in words {
+                    assert!(
+                        !w.starts_with(char::is_uppercase) || w == "Lullaby",
+                        "{what}: {label:?} is not sentence case"
+                    );
+                }
+                assert!(
+                    !label.to_lowercase().contains("please") && !label.contains("..."),
+                    "{what}: {label:?}"
+                );
+                labels.insert(label);
+            }
+        }
+        for expected in [
+            "Verify email",
+            "Reset password",
+            "Secure my account",
+            "Cancel deletion",
+            "Confirm email change",
+            "Recover account",
+            "Accept invitation",
+            "Set my password",
+            "Open the setup page",
+            "Sign in",
+            "Create my account",
+            "साइन इन करें",
+        ] {
+            assert!(
+                labels.contains(expected),
+                "{expected} missing from {labels:?}"
+            );
+        }
+    }
+
+    /// No corner is rounder than 12px, whatever radius the look asks for.
+    #[test]
+    fn no_corner_is_rounder_than_12px() {
+        let round = super::EmailLook {
+            radius_px: 200,
+            ..teal_look()
+        };
+        for look in [None, Some(&round)] {
+            let brand = EmailBrand {
+                product_name: "Acme",
+                base_url: "https://id.example.test",
+                look,
+            };
+            for (what, html, _) in every_rendering(&brand) {
+                for part in html.split("border-radius: ").skip(1) {
+                    let px: u32 = part
+                        .split("px")
+                        .next()
+                        .and_then(|n| n.parse().ok())
+                        .unwrap_or_else(|| panic!("{what}: border-radius: {part:.20}"));
+                    assert!(px <= 12, "{what}: {px}px");
+                }
+            }
+        }
+    }
+
+    /// One layout: a 600px table, the dark-mode block (and Outlook's hooks) naming the dark
+    /// twins, the light values inline, the neutral page, no `<div>`.
+    #[test]
+    fn one_table_layout_with_a_dark_mode_block() {
+        let teal = teal_look();
+        let brand = EmailBrand {
+            product_name: "Acme",
+            base_url: "https://id.example.test",
+            look: Some(&teal),
+        };
+        let pal = super::Palette::of(&teal);
+        for (what, html, _) in every_rendering(&brand) {
+            assert!(
+                html.contains(r#"role="presentation" width="600""#),
+                "{what}"
+            );
+            assert!(html.contains("max-width: 600px;"), "{what}");
+            assert!(!html.contains("<div"), "{what}");
+            assert!(html.contains(r#"<meta name="color-scheme" content="light dark">"#));
+            let (css, inline) = html.split_once("</style>").expect("a style block");
+            assert!(
+                css.contains("@media (prefers-color-scheme: dark)"),
+                "{what}"
+            );
+            assert!(css.contains("[data-ogsc] .lx-text") && css.contains("[data-ogsb] .lx-page"));
+            for dark in [
+                pal.button_dark.as_str(),
+                pal.on_button_dark.as_str(),
+                pal.link_dark.as_str(),
+                super::neutral::INK_DARK,
+                super::neutral::MUTED_DARK,
+                super::neutral::PAGE_DARK,
+                super::neutral::CARD_DARK,
+                super::neutral::HAIRLINE_DARK,
+            ] {
+                assert!(css.contains(dark), "{what}: {dark} not in the dark block");
+            }
+            // The inline styles are the light values, for clients without media queries (a
+            // brand's dark step 9 may be its light one: then it is both).
+            let light = [&pal.button, &pal.on_button, &pal.link];
+            for dark in [&pal.button_dark, &pal.link_dark] {
+                if !light.contains(&dark) {
+                    assert!(!inline.contains(dark.as_str()), "{what}: {dark} inline");
+                }
+            }
+            for dark in [
+                super::neutral::INK_DARK,
+                super::neutral::MUTED_DARK,
+                super::neutral::PAGE_DARK,
+                super::neutral::CARD_DARK,
+                super::neutral::HAIRLINE_DARK,
+            ] {
+                assert!(!inline.contains(dark), "{what}: {dark} inline");
+            }
+            assert!(
+                inline.contains("background-color: #f8f6f1;"),
+                "{what}: the page"
+            );
+            assert!(
+                inline.contains("background-color: #ffffff;"),
+                "{what}: the card"
+            );
+        }
+    }
+
+    /// The footer, and every muted text, reach 4.5:1 on the card and on the page, light and dark.
+    #[test]
+    fn the_footer_reaches_4_5_to_1() {
+        use super::neutral::*;
+        use crate::branding::color::{contrast, Rgb};
+        let rgb = |h: &str| Rgb::parse(h).unwrap();
+        for (text, backgrounds) in [
+            (MUTED, [CARD, PAGE]),
+            (INK, [CARD, PAGE]),
+            (MUTED_DARK, [CARD_DARK, PAGE_DARK]),
+            (INK_DARK, [CARD_DARK, PAGE_DARK]),
+        ] {
+            for bg in backgrounds {
+                let ratio = contrast(rgb(text), rgb(bg));
+                assert!(ratio >= 4.5, "{text} on {bg}: {ratio:.2}");
+            }
+        }
+        let html = EmailTemplate::TestMessage.render_html(&B);
+        let footer = html
+            .split(r#"class="lx-muted lx-footer""#)
+            .nth(1)
+            .expect("a footer");
+        assert!(footer.contains(&format!("color: {MUTED};")), "{footer}");
+        assert!(footer.contains("This email was sent by Lullaby"));
+    }
+
+    /// A font stack keeps its names, quoted where they need it, drops anything that could leave
+    /// the attribute, and gains system fallbacks before its generic family.
+    #[test]
+    fn font_stacks_keep_names_and_gain_system_fallbacks() {
+        use super::font_family;
+        assert_eq!(
+            font_family("Manrope"),
+            "Manrope, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        );
+        assert_eq!(
+            font_family("Charter, 'Bitstream Charter', Georgia, serif"),
+            "Charter, 'Bitstream Charter', Georgia, 'Times New Roman', serif"
+        );
+        assert_eq!(
+            font_family("x;background:url(a), \"Inter\""),
+            "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        );
+        assert!(font_family("\"><script>").starts_with("Manrope, "));
+        assert!(font_family("").starts_with("Manrope, "));
     }
 
     #[test]
@@ -2333,5 +3252,59 @@ mod tests {
         assert!(a
             .bytes()
             .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_'));
+    }
+
+    /// A branded deployment's mail wears the brand's corners, font and dark colours (the look `email_look` builds
+    /// from the resolved brand).
+    #[test]
+    fn a_branded_mail_gets_the_brands_corners_font_and_dark_colours() {
+        use crate::branding::{
+            BrandLook, BrandSettings, BrandingConfig, Corners, Font, ResolvedBrand,
+        };
+        let settings = BrandSettings {
+            look: BrandLook {
+                primary_color: Some("#0f766e".into()),
+                corners: Some(Corners::Subtle),
+                font: Some(Font::Serif),
+                ..BrandLook::default()
+            },
+            ..Default::default()
+        };
+        let b = ResolvedBrand::resolve(
+            &BrandingConfig::default(),
+            Some(&settings),
+            None,
+            std::collections::BTreeMap::new(),
+        );
+        let look = super::EmailLook::from_scales(
+            &b.scales,
+            &b.font_stack,
+            b.corners.radius_factor(),
+            None,
+            std::collections::BTreeMap::new(),
+        );
+        let brand = EmailBrand {
+            product_name: "Acme",
+            base_url: "https://id.acme.example",
+            look: Some(&look),
+        };
+        let html = EmailTemplate::EmailOtp {
+            user_name: None,
+            otp_code: "123456".into(),
+            expires_in_minutes: 10,
+        }
+        .render_html(&brand);
+        assert!(
+            html.contains("border-radius: 7px"),
+            "subtle corners: {html}"
+        );
+        assert!(html.contains("Charter"), "the brand's serif stack: {html}");
+        assert!(html.contains("prefers-color-scheme: dark"), "{html}");
+        let dark_fill = &b.scales.dark.accent.solid[8];
+        assert!(
+            html.contains(dark_fill.as_str()),
+            "dark step 9 {dark_fill}: {html}"
+        );
+        assert!(html.contains("#0f766e"), "light step 9: {html}");
     }
 }

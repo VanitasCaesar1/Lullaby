@@ -354,7 +354,7 @@ impl EmailService {
     }
 
     /// [`Self::send`] in `locale` (`lullaby_common::email_i18n`: the sign-in emails have Hindi
-    /// and Spanish text; any other email, or language, is English).
+    /// text; any other email, or language, is English).
     pub async fn send_in(
         &self,
         to_email: &str,

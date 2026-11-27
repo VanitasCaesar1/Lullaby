@@ -5,6 +5,7 @@ import { StatusCard, StatusLink } from '@/components/StatusCard'
 import { SignInFrame } from '@/components/auth/SignInFrame'
 import { apiPost, friendlyError } from '@/lib/api-helpers'
 import { StepHeader } from '@/pages/auth/signin-parts'
+import { tr } from '@/lib/i18n'
 
 /**
  * "This was not me": the link in the notices of an account recovery (`/recover/cancel?token=`).
@@ -16,20 +17,27 @@ import { StepHeader } from '@/pages/auth/signin-parts'
 export function RecoverCancel({ token }: { token: string }) {
   const [state, setState] = useState<'ask' | 'done' | 'error'>(token ? 'ask' : 'error')
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState(token ? '' : 'This link is incomplete. Open the link from the email again.')
+  const [error, setError] = useState(token ? '' : tr('verify_email.incomplete', "This link is incomplete. Open the link from the email again."))
 
   if (state === 'done') {
     return (
       <StatusCard
         status="success"
-        title="Recovery cancelled"
-        message="Nobody can recover your account with that request now, and your passkeys and authenticator app stay. Change your password if you think someone knows it."
-        action={<StatusLink href="/login">Sign in</StatusLink>}
+        title={tr('recover_cancel.done', "Recovery cancelled")}
+        message={tr('recover_cancel.done_body', "Nobody can recover your account with that request now, and your passkeys and authenticator app stay. Change your password if you think someone knows it.")}
+        action={<StatusLink href="/login">{tr('ul.sign_in', "Sign in")}</StatusLink>}
       />
     )
   }
   if (state === 'error' && !token) {
-    return <StatusCard status="error" title="Link incomplete" message={error} action={<StatusLink href="/login">Sign in</StatusLink>} />
+    return (
+      <StatusCard
+        status="error"
+        title={tr('recover_cancel.incomplete', "Link incomplete")}
+        message={error}
+        action={<StatusLink href="/login">{tr('ul.sign_in', "Sign in")}</StatusLink>}
+      />
+    )
   }
 
   const cancel = async () => {
@@ -47,13 +55,12 @@ export function RecoverCancel({ token }: { token: string }) {
 
   return (
     <SignInFrame>
-      <StepHeader title="Was this not you?">
-        Someone asked to recover your account, or recovered it. Cancel it and nothing about your sign-in methods
-        changes.
+      <StepHeader title={tr('recover_cancel.title', "Wasn't you?")}>
+        {tr('recover_cancel.body', "Someone asked to recover your account, or recovered it. Cancel it and your sign-in methods stay as they are.")}
       </StepHeader>
       <ErrorMessage error={error} />
       <Button type="button" className="w-full" disabled={pending} onClick={() => void cancel()}>
-        {pending ? 'Cancelling…' : 'Cancel the recovery'}
+        {pending ? tr('recover_cancel.cancelling', "Cancelling…") : tr('recover_cancel.submit', "Cancel the recovery")}
       </Button>
     </SignInFrame>
   )

@@ -50,6 +50,7 @@ pub fn page_label(path: &str) -> Option<&'static str> {
     Some(match path {
         "/login" | "/universal-login" | "/register" => "Sign in",
         "/signed-in" => "Signed in",
+        "/signed-out" => "Signed out",
         "/device" => "Sign in to a device",
         "/authorize/consent" => "Allow access",
         "/reset-password" => "Reset your password",

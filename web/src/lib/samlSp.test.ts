@@ -60,8 +60,8 @@ describe('test result reasons', () => {
     expect(testReasonText('assertion_encryption_unsupported', 'oaep-digest-not-sha1')).toContain('SHA-1')
     expect(testReasonText('assertion_encryption_unsupported', 'rsa-oaep-xmlenc11')).toContain('XML Encryption 1.1')
     expect(testReasonText('assertion_encryption_unsupported', 'malformed-cipher-value')).toContain('malformed')
-    expect(testReasonText('assertion_encryption_unsupported', 'something-new')).toContain('does not support')
-    expect(testReasonText('assertion_encryption_unsupported', null)).toContain('does not support')
+    expect(testReasonText('assertion_encryption_unsupported', 'something-new')).toContain("doesn't support")
+    expect(testReasonText('assertion_encryption_unsupported', null)).toContain("doesn't support")
   })
 
   it('has a text for a decryption failure and none for other reasons', () => {
@@ -109,7 +109,7 @@ describe('single logout state', () => {
 
   it('says what the missing URL costs and what it does not', () => {
     expect(SLO_IDP_URL_MISSING_TEXT).toContain('ends sessions on a signed logout request')
-    expect(SLO_IDP_URL_MISSING_TEXT).toContain('cannot answer')
+    expect(SLO_IDP_URL_MISSING_TEXT).toContain("can't answer")
   })
 })
 

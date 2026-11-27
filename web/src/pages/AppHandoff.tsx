@@ -5,6 +5,7 @@ import { SignInFrame } from '@/components/auth/SignInFrame'
 import { Button } from '@/components/shadcn/button'
 import { HANDOFF_OPEN_MS, handoffView, heldHandoff } from '@/lib/app-handoff'
 import { useClientBranding } from '@/lib/branding'
+import { tr } from '@/lib/i18n'
 import { getOAuthParams } from '@/lib/oauth'
 
 /**
@@ -40,10 +41,10 @@ export function AppHandoff() {
     window.location.href = held.url
   }
 
-  const appName = name || 'the app'
+  const app = { app: name || tr('handoff.the_app', "the app") }
   const openButton = (
     <Button type="button" className="w-full" onClick={open}>
-      Open {appName}
+      {tr('handoff.open_app', "Open {app}", app)}
     </Button>
   )
 
@@ -55,24 +56,42 @@ export function AppHandoff() {
             <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-[var(--lx-success-soft)]">
               <CheckCircle size={28} className="text-[var(--lx-success-fg)]" aria-hidden />
             </div>
-            <CardHeader title={<>You're signed in</>} subtitle={<>{opened ? 'You can close this tab.' : `Opening ${appName}…`}</>} className="mb-6" />
+            <CardHeader
+              title={tr('handoff.signed_in', "You're signed in")}
+              subtitle={opened ? tr('handoff.close_tab', "You can close this tab.") : tr('handoff.opening_app', "Opening {app}…", app)}
+              className="mb-6"
+            />
             {openButton}
             <p className="m-0 mt-4 text-label leading-5 text-[var(--lx-fg-muted)]">
-              Your browser may ask to open {appName}. Choose Open.
+              {tr('handoff.browser_may_ask', "Your browser may ask to open {app}. Choose Open.", app)}
             </p>
           </>
         ) : view === 'refused' ? (
           <>
-            <CardHeader title={<>Returning to {appName}</>} subtitle={<>The sign-in didn't go ahead. You can try again from {appName}.</>} className="mb-6" />
+            <CardHeader
+              title={tr('handoff.returning', "Returning to {app}", app)}
+              subtitle={tr('handoff.refused', "The sign-in didn't go ahead. You can try again from {app}.", app)}
+              className="mb-6"
+            />
             {openButton}
           </>
         ) : view === 'expired' ? (
           <>
-            <CardHeader title={<>This sign-in has expired</>} subtitle={<>In {appName}, press Sign in again.</>} className="mb-0" />
+            <CardHeader
+              title={tr('handoff.expired', "This sign-in has expired")}
+              subtitle={tr('handoff.expired_body', "Sign in again from {app}.", app)}
+              className="mb-0"
+            />
           </>
         ) : (
           <>
-            <CardHeader title={<>This sign-in is finished</>} subtitle={<>{name ? `Go back to ${name} to continue.` : 'Go back to the app you were signing in to.'}</>} className="mb-0" />
+            <CardHeader
+              title={tr('handoff.finished', "This sign-in is finished")}
+              subtitle={name
+                ? tr('handoff.go_back_to_app', "Go back to {app} to continue.", app)
+                : tr('handoff.go_back', "Go back to the app you were signing in to.")}
+              className="mb-0"
+            />
           </>
         )}
       </div>

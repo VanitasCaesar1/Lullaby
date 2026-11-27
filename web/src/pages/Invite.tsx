@@ -9,6 +9,7 @@ import { IconBadge, StepHeader, SubmitButton, TextLink } from '@/pages/auth/sign
 import { ApiError } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { accountOrgs, forgetPendingInvite, rememberPendingInvite } from '@/lib/api-helpers'
+import { tr } from '@/lib/i18n'
 
 type Outcome =
   | { kind: 'joined'; orgId: string; name: string; roles: string[] }
@@ -20,22 +21,24 @@ function describeError(err: unknown, email?: string): Outcome {
   if (status === 404) {
     return {
       kind: 'error',
-      title: 'Invitation not valid',
-      message: 'This invitation has expired, been revoked or already been used. Ask the organization to send a new one.',
+      title: tr('invite.not_valid', "This invitation doesn't work"),
+      message: tr('invite.not_valid_body', "It has expired, was withdrawn or was already used. Ask the organization to send a new one."),
     }
   }
   if (status === 403 && /different account/i.test(message)) {
     return {
       kind: 'error',
-      title: 'Wrong account',
-      message: `This invitation was sent to a different email or phone number${email ? `, and you are signed in as ${email}` : ''}. Sign in with the invited one to accept it.`,
+      title: tr('invite.wrong_account', "Wrong account"),
+      message: email
+        ? tr('invite.wrong_account_as', "This invitation was sent to a different email or phone number, and you're signed in as {email}. Sign in with the invited one to accept it.", { email })
+        : tr('invite.wrong_account_body', "This invitation was sent to a different email or phone number. Sign in with the invited one to accept it."),
       otherAccount: true,
     }
   }
   if (status === 403) {
-    return { kind: 'error', title: 'Could not join', message: message || 'You cannot join this organization.' }
+    return { kind: 'error', title: tr('invite.join_failed', "Couldn't join the organization"), message: message || tr('invite.cannot_join', "You can't join this organization.") }
   }
-  return { kind: 'error', title: 'Could not accept the invitation', message: message || 'Something went wrong. Try the link again.' }
+  return { kind: 'error', title: tr('invite.accept_failed', "Couldn't accept the invitation"), message: message || tr('invite.try_link_again', "Open the link from your email again.") }
 }
 
 /** Landing page of an organization invitation email (`/invite/:token`). */
@@ -60,7 +63,7 @@ export function Invite() {
       .then(async (res) => {
         forgetPendingInvite()
         const orgs = await accountOrgs.list().catch(() => [])
-        const name = orgs.find((o) => o.id === res.organization_id)?.name ?? 'the organization'
+        const name = orgs.find((o) => o.id === res.organization_id)?.name ?? tr('common.the_organization', "the organization")
         setOutcome({ kind: 'joined', orgId: res.organization_id, name, roles: res.roles.map((r) => r.name) })
       })
       .catch((err) => {
@@ -82,7 +85,7 @@ export function Invite() {
       await accountOrgs.switchOrg(orgId)
       navigate('/account/organizations')
     } catch (err) {
-      setSwitchError(err instanceof Error ? err.message : 'Could not switch organization')
+      setSwitchError(err instanceof Error ? err.message : tr('invite.switch_failed', "Couldn't switch organization. Try again."))
       setSwitching(false)
     }
   }
@@ -97,27 +100,27 @@ export function Invite() {
       <div className="text-center">
         {!outcome && (
           <div className="py-8" role="status" aria-live="polite">
-            <div className="mb-4 flex justify-center"><Spinner className="size-8" /></div>
-            <p className="m-0 text-body text-[var(--lx-fg-muted)]">Accepting your invitation...</p>
+            <div className="mb-4 flex justify-center"><Spinner aria-hidden className="size-8" /></div>
+            <p className="m-0 text-body text-[var(--lx-fg-muted)]">{tr('invite.accepting', "Accepting your invitation…")}</p>
           </div>
         )}
 
         {outcome?.kind === 'joined' && (
           <>
             <IconBadge tone="positive"><CheckCircle /></IconBadge>
-            <StepHeader title={`You joined ${outcome.name}`} className="mb-4" />
+            <StepHeader title={tr('invite.joined', "You joined {org}", { org: outcome.name })} className="mb-4" />
             {outcome.roles.length > 0 && (
               <div className="mb-4 flex flex-wrap justify-center gap-1.5">
                 {outcome.roles.map((r) => <TintTag key={r}>{r}</TintTag>)}
               </div>
             )}
-            <p className="m-0 mb-6 text-body leading-6 text-[var(--lx-fg-muted)]">Switch to it now to work in this organization, or do it later from your account.</p>
+            <p className="m-0 mb-6 text-body leading-6 text-[var(--lx-fg-muted)]">{tr('invite.switch_now', "Switch to it now to work in this organization, or do it later from your account.")}</p>
             {switchError && <p role="alert" className="m-0 mb-4 text-body-sm text-[var(--lx-danger-fg)]">{switchError}</p>}
             <div className="flex flex-col items-center gap-4">
-              <SubmitButton type="button" pending={switching} busy={`Switch to ${outcome.name}`} onClick={() => switchAndContinue(outcome.orgId)}>
-                Switch to {outcome.name}
+              <SubmitButton type="button" pending={switching} busy={tr('invite.switching', "Switching…")} onClick={() => switchAndContinue(outcome.orgId)}>
+                {tr('invite.switch_to', "Switch to {org}", { org: outcome.name })}
               </SubmitButton>
-              <TextLink href="/account/organizations">Continue without switching</TextLink>
+              <TextLink href="/account/organizations">{tr('invite.continue_without', "Continue without switching")}</TextLink>
             </div>
           </>
         )}
@@ -127,8 +130,8 @@ export function Invite() {
             <IconBadge tone="error"><XCircle /></IconBadge>
             <StepHeader title={outcome.title} className="mb-6">{outcome.message}</StepHeader>
             {outcome.otherAccount
-              ? <Button type="button" variant="secondary" className="w-full" onClick={signInAgain}>Sign in with another account</Button>
-              : <TextLink href="/account/organizations">Go to my organizations</TextLink>}
+              ? <Button type="button" variant="secondary" className="w-full" onClick={signInAgain}>{tr('invite.other_account', "Sign in with another account")}</Button>
+              : <TextLink href="/account/organizations">{tr('invite.my_orgs', "Go to my organizations")}</TextLink>}
           </div>
         )}
       </div>

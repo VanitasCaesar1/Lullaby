@@ -278,7 +278,7 @@ export function SoftMeter({
             'h-full rounded-full transition-[width] duration-500 ease-out',
             tone === 'warning' ? 'bg-[var(--lx-warning-fg)]' : tone === 'muted' ? 'bg-[var(--lx-border-strong)]' : 'bg-[var(--lx-solid)]',
           )}
-          style={{ width: `${ratio * 100}%` }}
+          /* design-allow: style (the meter's value) */ style={{ width: `${ratio * 100}%` }}
         />
       </div>
       {hint ? <span className="text-caption leading-4 text-[var(--lx-fg-muted)]">{hint}</span> : null}

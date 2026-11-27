@@ -74,7 +74,7 @@ export function OrgBrandingPanel({
         <Field key={f.key} label={f.label} hint={f.hint || undefined} className={f.key === 'login_message' ? 'sm:col-span-2' : undefined}>
           <Input
             value={form[f.key] ?? ''}
-            placeholder={f.kind === 'color' ? '#1d4ed8' : f.kind === 'url' ? 'https://' : undefined}
+            placeholder={f.kind === 'color' ? '#1d4ed8' : f.kind === 'url' ? 'https://' : undefined} // design-allow: hex (an example placeholder)
             inputMode={f.kind === 'url' ? 'url' : undefined}
             spellCheck={f.kind === 'text'}
             onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}

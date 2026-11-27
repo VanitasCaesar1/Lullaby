@@ -798,7 +798,7 @@ mod tests {
         );
     }
 
-    /// Only the sign-in mail is the "login code" mail; the SSO link code has its own.
+    /// Only the sign-in mail is the "sign-in code" mail; the SSO link code has its own.
     #[test]
     fn the_sso_link_code_has_its_own_mail() {
         let brand = lullaby_common::EmailBrand {
@@ -813,9 +813,12 @@ mod tests {
             EmailOtpPurpose::Reauth,
             EmailOtpPurpose::Recovery,
         ] {
-            assert_eq!(subject(p), "Your Lullaby login code", "{p:?}");
+            assert_eq!(subject(p), "Your Lullaby sign-in code", "{p:?}");
         }
-        assert_ne!(subject(EmailOtpPurpose::SsoLink), "Your Lullaby login code");
+        assert_ne!(
+            subject(EmailOtpPurpose::SsoLink),
+            "Your Lullaby sign-in code"
+        );
     }
 
     /// A code verifies only for its purpose. A code of another purpose answers as if it did not

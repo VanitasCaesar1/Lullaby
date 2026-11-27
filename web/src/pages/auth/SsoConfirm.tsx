@@ -12,7 +12,8 @@ import { ApiError } from '@/lib/api'
 import { codeOf, friendlyError, linkEmailCode, linkPasskeyOptions, linkVerify } from '@/lib/api-helpers'
 import { readSsoFlow } from '@/lib/oauth'
 import { ssoRestartPath } from '@/lib/returnTo'
-import { parseSsoHash, ssoErrorText } from '@/lib/ssoErrors'
+import { parseSsoHash, ssoErrorText, ssoNotFinished } from '@/lib/ssoErrors'
+import { tr } from '@/lib/i18n'
 import { parsePublicKeyOptions, serializeAssertionForServer } from '@/lib/webauthn'
 
 /**
@@ -62,9 +63,9 @@ export function SsoConfirm() {
     return (
       <StatusCard
         status="error"
-        title="Single sign-on did not finish"
+        title={ssoNotFinished()}
         message={ssoErrorText(ended)}
-        action={<StatusLink href={ssoRestartPath(readSsoFlow())}>Sign in</StatusLink>}
+        action={<StatusLink href={ssoRestartPath(readSsoFlow())}>{tr('ul.sign_in', "Sign in")}</StatusLink>}
       />
     )
   }
@@ -100,7 +101,7 @@ export function SsoConfirm() {
     setError('')
     try {
       if (!window.PublicKeyCredential || !navigator.credentials) {
-        setError('This browser cannot use a passkey. Choose another way.')
+        setError(tr('sso.no_passkey', "This browser can't use a passkey. Choose another way."))
         setPending(false)
         return
       }
@@ -113,7 +114,7 @@ export function SsoConfirm() {
       await prove('passkey', serializeAssertionForServer(credential))
     } catch (err) {
       if ((err as { name?: string })?.name === 'NotAllowedError') {
-        setError('The passkey was not used. Try again, or choose another way.')
+        setError(tr('sso.passkey_not_used', "Couldn't use the passkey. Try again, or choose another way."))
         setPending(false)
         return
       }
@@ -144,33 +145,31 @@ export function SsoConfirm() {
 
   const submitCode = (e: React.FormEvent) => {
     e.preventDefault()
-    if (code.length !== 6) { setError('Enter the 6-digit code'); return }
+    if (code.length !== 6) { setError(tr('ul.enter_the_6_digit_code', "Enter the 6-digit code")); return }
     void prove(view === 'email' ? 'email_code' : 'totp', code)
   }
 
   if (view === 'menu') {
     return (
       <SignInFrame>
-        <StepHeader title="Confirm it's you">
-          Your organization&apos;s sign-in matched an account that uses your address. Prove the account is yours,
-          and the two are linked.
+        <StepHeader title={tr('sso.confirm_title', "Confirm it's you")}>
+          {tr('sso.confirm_body', "Your organization's sign-in matched an account that uses your address. Prove the account is yours, and the two are linked.")}
         </StepHeader>
         <div className="flex flex-col gap-3">
-          <SubmitButton type="button" pending={pending} busy="Waiting for your passkey..." onClick={usePasskey}>
-            <Fingerprint aria-hidden /> Use a passkey
+          <SubmitButton type="button" pending={pending} busy={tr('ul.waiting_for_your_passkey', "Waiting for your passkey…")} onClick={usePasskey}>
+            <Fingerprint aria-hidden /> {tr('ul.use_a_passkey', "Use a passkey")}
           </SubmitButton>
           <Button type="button" variant="outline" className="w-full" disabled={pending} onClick={() => choose('totp')}>
-            <Smartphone aria-hidden /> Use my authenticator app
+            <Smartphone aria-hidden /> {tr('sso.use_authenticator', "Use my authenticator app")}
           </Button>
           <Button type="button" variant="outline" className="w-full" disabled={pending} onClick={() => choose('email')}>
-            <Mail aria-hidden /> Email me a code
+            <Mail aria-hidden /> {tr('ul.email_me_a_code', "Email me a code")}
           </Button>
           <ErrorMessage error={error} />
         </div>
         <OtherWays>
           <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">
-            Cannot use any of these? Sign in the way you did before, add a passkey or an authenticator app
-            under Security, then sign in with your organization again. Your IT team can help if you are stuck.
+            {tr('sso.cannot_use_any', "Can't use any of these? Sign in the way you did before, add a passkey or an authenticator app under Security, then sign in with your organization again. Your IT team can help if you're stuck.")}
           </p>
         </OtherWays>
       </SignInFrame>
@@ -181,18 +180,18 @@ export function SsoConfirm() {
   return (
     <SignInFrame>
       <BackButton onClick={() => { setView('menu'); setCode(''); setError('') }} />
-      <StepHeader title={email ? 'Enter the emailed code' : 'Enter your authenticator code'}>
+      <StepHeader title={email ? tr('sso.enter_emailed_code', "Enter the emailed code") : tr('sso.enter_authenticator_code', "Enter your authenticator code")}>
         {email
-          ? 'If this account can use an emailed code, it is on its way to your work address.'
-          : `Open your authenticator app and type the 6-digit code for ${productName}.`}
+          ? tr('sso.emailed_code_body', "If this account can use an emailed code, it's on its way to your work address.")
+          : tr('sso.authenticator_body', "Open your authenticator app and type the 6-digit code for {product}.", { product: productName })}
       </StepHeader>
       <form onSubmit={submitCode} className="flex flex-col gap-5">
         <OtpField value={code} onChange={setCode} error={error || undefined} />
-        <SubmitButton pending={pending} busy="Confirming...">Confirm</SubmitButton>
+        <SubmitButton pending={pending} busy={tr('sso.confirming', "Confirming…")}>{tr('sso.confirm', "Confirm")}</SubmitButton>
         {email && (
           <p className="m-0 text-center text-label text-[var(--lx-fg-muted)]">
-            {sentNote ? 'Sent. ' : ''}
-            <TextAction disabled={pending} onClick={() => void sendEmailCode()}>Send a new code</TextAction>
+            {sentNote ? `${tr('sso.sent', "Sent.")} ` : ''}
+            <TextAction disabled={pending} onClick={() => void sendEmailCode()}>{tr('common.send_new_code', "Send a new code")}</TextAction>
           </p>
         )}
       </form>

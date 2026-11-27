@@ -3,7 +3,7 @@ import { ApiError } from './api'
 import {
   identifyAccount, initiatePhoneReset, isCaptchaRequired, requestPasswordReset, sendRecoveryCode, startRecovery,
 } from './api-helpers'
-import { CAPTCHA_PENDING, runWithCaptcha } from './captcha-gate'
+import { captchaPending, runWithCaptcha } from './captcha-gate'
 
 /** Stubs `fetch` and returns what each call sent. */
 function stubFetch(reply: unknown = {}) {
@@ -85,7 +85,7 @@ describe('runWithCaptcha', () => {
   })
   it('does not call while the widget has no token', async () => {
     const call = vi.fn()
-    await expect(runWithCaptcha({ enabled: true, tokenRef: { current: '' }, reset: vi.fn() }, call)).rejects.toThrow(CAPTCHA_PENDING)
+    await expect(runWithCaptcha({ enabled: true, tokenRef: { current: '' }, reset: vi.fn() }, call)).rejects.toThrow(captchaPending())
     expect(call).not.toHaveBeenCalled()
   })
 })

@@ -36,6 +36,11 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
   (`[data-lx-part]`, `[data-lx-state]`, `[data-lx-variant]`) and a deny list that keeps the security text and legal
   links visible: today's CSS is accepted with warnings (`css_warnings`, each with its replacement part) under
   contract version 1; a brand saved with CSS that passes moves to version 2, which refuses the rest.
+- Design system, phase 4: emails and the server-rendered pages. Every email uses the brand's email-safe subset: its
+  accent step 9 and label for buttons and step 11 for links, light and dark (a `prefers-color-scheme: dark` block),
+  its font stack, and corners at radius step 3 times its radius factor, capped at 12px; one 600px layout, sentence-case
+  buttons, a plain-text part for every message and a footer at 4.5:1. `#0071E3`, `#666` and `#999` are gone.
+- `GET /signed-out`, the hosted "Signed out" page (on the sign-in frame, translated).
 - Branding per organization: an organization's logo, icon, colours, message, help link and name go over the app's and
   the deployment's on its sign-ins (`organization` on `/authorize` and the hosted pages, invitations, its SSO). Edited
   in the console (`/admin/organizations/:id/branding`, step-up) and by the organization's admins with
@@ -48,7 +53,7 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
 - OpenID Connect RP-Initiated Logout: `GET /oauth/end-session`, per-client `post_logout_redirect_uris`,
   `end_session_endpoint` in discovery; ID tokens carry `sid`.
 - Migration `005_client_sign_up_and_logout.sql`.
-- Languages: the hosted sign-in pages and the sign-in emails (code, link) in English, Hindi and Spanish; `ui_locales`
+- Languages: the hosted sign-in pages and the sign-in emails (code, link) in English and Hindi; `ui_locales`
   (forwarded by `/authorize`), a language picker, `Accept-Language`, then `[branding] default_locale` /
   `DEFAULT_LOCALE`. The console edits words per language; a page uses only its own language's words.
 - Okta and Microsoft Entra ID setup guides for SAML and OIDC (`docs/src/advanced/sso-okta-entra.md`). SAML reads an
@@ -57,6 +62,14 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
 
 ### Changed
 
+- `GET /oauth/authorize` sends a signed-in person who has to consent to the hosted page `/authorize/consent` (with the
+  same request) instead of rendering its own HTML, and `GET /oauth/end-session` with no registered redirect sends
+  them to `/signed-out`; the inline pages, their Inter font and the gradient background are gone.
+- The hosted pages and the sign-in emails are in English and Hindi; Spanish is no longer offered (the founder's
+  decision, 27 Nov 2026). A browser or `ui_locales` asking for Spanish gets English; words an operator saved for
+  Spanish stay in the database untouched and are never shown (no migration deletes them).
+- The sign-in code email says "sign-in", not "login" ("Your {product} sign-in code"); the new sign-in notice is
+  "New sign-in to your account".
 - The brand's colours go on the hosted sign-in frame only (`.sf`, as `--b-accent-*` / `--b-gray-*` scale variables);
   the console and the account pages no longer take the deployment's colour or font on `:root`.
 - The web's old token names (`--primary-fill`, `--on-primary`, `--soft-*`, `--surface-*`, `--text-*`, `--line-*`,

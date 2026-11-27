@@ -6,7 +6,12 @@
  * No DOM here: the widget's reset is passed in, so the rules are unit-tested (`captcha-gate.test.ts`).
  */
 
-export const CAPTCHA_PENDING = 'Finishing the security check. Try again in a moment.'
+import { tr } from '@/lib/i18n'
+
+/** What a request says while the widget has no token yet, in the page's language. */
+export function captchaPending(): string {
+  return tr('captcha.pending', "Finishing the security check. Try again in a moment.")
+}
 
 export interface CaptchaRefs {
   /** Whether the public sign-in experience says turnstile. */
@@ -17,11 +22,11 @@ export interface CaptchaRefs {
   reset: () => void
 }
 
-/** Run `call` with the current token (none when captcha is off). Throws `CAPTCHA_PENDING` while the widget has none. */
+/** Run `call` with the current token (none when captcha is off). Throws `captchaPending()` while the widget has none. */
 export async function runWithCaptcha<T>(refs: CaptchaRefs, call: (token?: string) => Promise<T>): Promise<T> {
   if (!refs.enabled) return call(undefined)
   const token = refs.tokenRef.current
-  if (!token) throw new Error(CAPTCHA_PENDING)
+  if (!token) throw new Error(captchaPending())
   refs.tokenRef.current = ''
   try {
     return await call(token)

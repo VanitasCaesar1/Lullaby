@@ -87,8 +87,8 @@ const TEXT_KEYS = [
   ['sign_in.subtitle_app', 'Sign in', 'Line under the heading (signing in to an app)', 'to continue to {app}'],
   ['sign_in.submit', 'Sign in', 'Button', 'Continue'], ['sign_in.create_account', 'Sign in', 'Link to create an account', 'Create account'],
   ['sign_up.title', 'Sign up', 'Heading', 'Create your account'], ['sign_up.submit', 'Sign up', 'Button', 'Create account'],
-  ['code.title_email', 'Code', 'Heading (email code)', 'Verify your email'], ['mfa.title', 'Two-step verification', 'Heading', '2-Step Verification'],
-  ['email.email_code.subject', 'Emails', 'Email code: subject', 'Your {product} login code'], ['email.email_code.intro', 'Emails', 'Email code: opening line', ''],
+  ['code.title_email', 'Code', 'Heading (email code)', 'Verify your email'], ['mfa.title', 'Two-step verification', 'Heading', '2-step verification'],
+  ['email.email_code.subject', 'Emails', 'Email code: subject', 'Your {product} sign-in code'], ['email.email_code.intro', 'Emails', 'Email code: opening line', ''],
   ['email.footer', 'Emails', 'Footer line of every email', 'This email was sent by {product}'],
 ].map(([key, group, label, d]) => ({ key, group, label, default: d, placeholders: key.startsWith('email') || key.startsWith('device') ? ['{product}'] : ['{product}', '{app}'] }))
 

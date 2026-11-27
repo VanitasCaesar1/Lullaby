@@ -16,7 +16,8 @@ import {
   completeOAuthFlow, endSsoFlow, followOAuthResult, readSsoFlow, type SsoFlow,
 } from '@/lib/oauth'
 import { postSignInPath, safeReturnTo, signInPath, ssoRestartPath } from '@/lib/returnTo'
-import { parseSsoHash, ssoErrorText } from '@/lib/ssoErrors'
+import { parseSsoHash, ssoErrorText, ssoNotFinished } from '@/lib/ssoErrors'
+import { tr, trNodes } from '@/lib/i18n'
 
 /**
  * `/sign-in/sso`: where an organization sign-in comes back to. The fragment says what
@@ -38,13 +39,15 @@ type View =
   | { kind: 'continue'; handoff: SsoHandoff; flow: SsoFlow | null }
   | { kind: 'terms'; terms: PendingTerms; token: string; flow: SsoFlow & { oauth: NonNullable<SsoFlow['oauth']> } }
 
-const ANOTHER_TAB: Pick<Extract<View, { kind: 'error' }>, 'title' | 'message'> = {
-  title: 'Sign-in finished in another tab',
-  message: 'This sign-in belongs to another tab or window. Go back to it, or sign in again here.',
+function anotherTab(): Pick<Extract<View, { kind: 'error' }>, 'title' | 'message'> {
+  return {
+    title: tr('sso.another_tab', "Sign-in finished in another tab"),
+    message: tr('sso.another_tab_body', "This sign-in belongs to another tab or window. Go back to it, or sign in again here."),
+  }
 }
 
 function failed(code: string, flow: SsoFlow | null): View {
-  return { kind: 'error', title: 'Single sign-on did not finish', message: ssoErrorText(code), flow }
+  return { kind: 'error', title: ssoNotFinished(), message: ssoErrorText(code), flow }
 }
 
 /** Open the signed-in account pages: the page the sign-in was for, else the usual place. A full load. */
@@ -97,7 +100,7 @@ export function SsoFinish() {
       endSsoFlow()
       const code = codeOf(err)
       if (code === 'handoff_other_tab') {
-        setView({ kind: 'error', ...ANOTHER_TAB, flow })
+        setView({ kind: 'error', ...anotherTab(), flow })
         return
       }
       setView(failed(/^[a-z_]{1,64}$/.test(code) ? code : 'sso_failed', flow))
@@ -107,7 +110,7 @@ export function SsoFinish() {
     if (!handoff.refresh_token) {
       if (!flow?.oauth || handoff.initiated !== 'sp' || handoff.flow_id !== flow.flowId) {
         endSsoFlow()
-        setView({ kind: 'error', ...ANOTHER_TAB, flow })
+        setView({ kind: 'error', ...anotherTab(), flow })
         return
       }
       await finishApp(handoff.access_token, { ...flow, oauth: flow.oauth })
@@ -117,7 +120,7 @@ export function SsoFinish() {
     // A sign-in this tab did not start, for a request this tab knows nothing about.
     if (handoff.flow_id && flow && handoff.flow_id !== flow.flowId) {
       endSsoFlow()
-      setView({ kind: 'error', ...ANOTHER_TAB, flow })
+      setView({ kind: 'error', ...anotherTab(), flow })
       return
     }
     if (handoff.initiated === 'idp') {
@@ -133,7 +136,7 @@ export function SsoFinish() {
       openAccount(flow)
     } catch (err) {
       endSsoFlow()
-      setView({ kind: 'error', title: 'Single sign-on did not finish', message: friendlyError(err), flow })
+      setView({ kind: 'error', title: ssoNotFinished(), message: friendlyError(err), flow })
     }
   }
 
@@ -155,11 +158,11 @@ export function SsoFinish() {
       followOAuthResult(redirectUrl, accessToken, navigate)
     } catch (err) {
       endSsoFlow()
-      setView({ kind: 'error', title: 'Single sign-on did not finish', message: friendlyError(err), flow })
+      setView({ kind: 'error', title: ssoNotFinished(), message: friendlyError(err), flow })
     }
   }
 
-  if (view.kind === 'working') return <StatusCard status="loading" title="Finishing single sign-on..." />
+  if (view.kind === 'working') return <StatusCard status="loading" title={tr('sso.finishing', "Finishing single sign-on…")} />
 
   if (view.kind === 'error') {
     return (
@@ -167,7 +170,7 @@ export function SsoFinish() {
         status="error"
         title={view.title}
         message={view.message}
-        action={<StatusLink href={ssoRestartPath(view.flow)}>Sign in</StatusLink>}
+        action={<StatusLink href={ssoRestartPath(view.flow)}>{tr('ul.sign_in', "Sign in")}</StatusLink>}
       />
     )
   }
@@ -176,7 +179,7 @@ export function SsoFinish() {
     const { terms, token, flow } = view
     const accept = async (e: React.FormEvent) => {
       e.preventDefault()
-      if (!termsAccepted) { setError('Tick the box to continue'); return }
+      if (!termsAccepted) { setError(tr('ul.tick_the_box_to_continue', "Tick the box to continue")); return }
       setPending(true)
       setError('')
       try {
@@ -189,19 +192,19 @@ export function SsoFinish() {
     }
     return (
       <SignInFrame>
-        <StepHeader title="Before you continue">
-          The app needs you to accept its terms of service and privacy policy.
+        <StepHeader title={tr('ul.before_you_continue', "Before you continue")}>
+          {tr('sso.app_needs_terms', "The app needs you to accept its terms of service and privacy policy.")}
         </StepHeader>
         <form onSubmit={accept} className="flex flex-col gap-5">
           <NoticeLink href={terms.body_url}>
-            {terms.title ?? 'Terms of service and privacy policy'}
+            {terms.title ?? tr('ul.terms_and_privacy', "Terms of service and privacy policy")}
           </NoticeLink>
           <label className="flex cursor-pointer items-start gap-3 text-body leading-5 text-[var(--lx-fg)]">
             <Checkbox checked={termsAccepted} onCheckedChange={(v) => setTermsAccepted(v === true)} className="mt-px size-5 rounded-md" />
-            <span>I have read and accept them</span>
+            <span>{tr('ul.i_have_read_and_accept_them', "I have read and accept them")}</span>
           </label>
           <ErrorMessage error={error} />
-          <SubmitButton pending={pending} busy="Continuing...">Continue</SubmitButton>
+          <SubmitButton pending={pending} busy={tr('ul.continuing', "Continuing…")}>{tr('ul.continue', "Continue")}</SubmitButton>
         </form>
       </SignInFrame>
     )
@@ -216,21 +219,23 @@ export function SsoFinish() {
   return (
     <SignInFrame>
       <IconBadge><Building2 aria-hidden /></IconBadge>
-      <StepHeader title={`Continue to ${productName}?`}>
-        Continue as <strong className="font-semibold text-[var(--lx-fg)]">{handoff.account.email_masked}</strong>
-        {' '}from {handoff.account.org_name}.
+      <StepHeader title={tr('sso.continue_to', "Continue to {product}?", { product: productName })}>
+        {trNodes('sso.continue_as', "Continue as {email} from {org}.", {
+          email: <strong className="font-semibold text-[var(--lx-fg)]">{handoff.account.email_masked}</strong>,
+          org: handoff.account.org_name,
+        })}
       </StepHeader>
       <div className="flex flex-col gap-5">
         {handoff.replaces_other_account && (
           <SecurityNotice>
             <Notice tone="warning">
-              This browser is signed in to a different account. Continuing signs that account out.
+              {tr('sso.replaces_account', "This browser is signed in to a different account. Continuing signs that account out.")}
             </Notice>
           </SecurityNotice>
         )}
-        <SubmitButton type="button" pending={pending} busy="Continuing..." onClick={go}>Continue</SubmitButton>
+        <SubmitButton type="button" pending={pending} busy={tr('ul.continuing', "Continuing…")} onClick={go}>{tr('ul.continue', "Continue")}</SubmitButton>
         <p className="m-0 text-center">
-          <TextLink href={signInPath()}>Not you? Sign in another way</TextLink>
+          <TextLink href={signInPath()}>{tr('sso.not_you', "Not you? Sign in another way")}</TextLink>
         </p>
       </div>
     </SignInFrame>

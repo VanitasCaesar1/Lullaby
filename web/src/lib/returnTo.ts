@@ -4,6 +4,7 @@
  */
 
 import { pendingInvitePath } from '@/lib/api-helpers'
+import { tr } from '@/lib/i18n'
 import { oauthToSearch, type OAuthParams } from '@/lib/oauth'
 
 const SIGN_IN_PAGES = /^\/(login|universal-login|register)(\/|$)/
@@ -66,13 +67,13 @@ export function currentPath(): string {
 export function signedOutNotice(search: string = window.location.search): string {
   switch (new URLSearchParams(search).get('reason')) {
     case 'expired':
-      return 'Your session ended. Sign in again to continue.'
+      return tr('session.expired', "Your session ended. Sign in again to continue.")
     case 'suspended':
-      return 'This account is suspended. Contact support if you think this is a mistake.'
+      return tr('err.account_suspended', "This account is suspended. Contact support if you think this is a mistake.")
     case 'second_factor':
-      return 'The console needs a sign-in with your second factor. Sign in, then confirm with your authenticator app or passkey.'
+      return tr('session.second_factor', "The console needs a sign-in with your second factor. Sign in, then confirm with your authenticator app or passkey.")
     case 'console_session':
-      return 'Sign in again to open the console.'
+      return tr('session.console', "Sign in again to open the console.")
     default:
       return ''
   }

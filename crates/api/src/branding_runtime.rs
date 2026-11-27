@@ -309,15 +309,16 @@ fn absolute(url: &str, base_url: &str) -> Option<String> {
 
 /// How mails look for the deployment's brand.
 pub fn email_look(state: &AppState, brand: &ResolvedBrand, texts: &Texts) -> EmailLook {
-    EmailLook {
-        primary_color: brand.colors.primary.clone(),
-        on_primary: brand.colors.on_primary.clone(),
-        logo_url: brand
+    EmailLook::from_scales(
+        &brand.scales,
+        &brand.font_stack,
+        brand.corners.radius_factor(),
+        brand
             .logo_url
             .as_deref()
             .and_then(|u| absolute(u, &state.config.email.base_url)),
-        texts: effective_texts(texts, &[]),
-    }
+        effective_texts(texts, &[]),
+    )
 }
 
 /// Read the deployment's branding and hand it to the services. An error is a read that failed:

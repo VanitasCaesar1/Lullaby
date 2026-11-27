@@ -8,6 +8,7 @@ import { CaptchaWidget, useCaptchaGate } from '@/components/CaptchaWidget'
 import { friendlyError, requestPasswordReset } from '@/lib/api-helpers'
 import { getOAuthParams } from '@/lib/oauth'
 import { IconBadge, StepHeader, SubmitButton, TextLink } from '@/pages/auth/signin-parts'
+import { tr, trNodes } from '@/lib/i18n'
 
 export function PasswordReset() {
   const params = new URLSearchParams(window.location.search)
@@ -19,7 +20,7 @@ export function PasswordReset() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!email.trim()) { setError('Enter your email'); return }
+    if (!email.trim()) { setError(tr('id.email_empty', "Enter your email address")); return }
     setLoading(true)
     setError('')
     try {
@@ -34,20 +35,20 @@ export function PasswordReset() {
     <SignInFrame>
       {step === 'request' && (
         <>
-          <StepHeader title="Reset password">Enter your email and we'll send you a reset link</StepHeader>
+          <StepHeader title={tr('reset.title', "Reset your password")}>{tr('reset.subtitle', "We'll email you a link to choose a new one.")}</StepHeader>
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-            <SoftField label="Email address" htmlFor="reset-email">
-              <Input id="reset-email" name="email" type="email" placeholder="Email address" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" autoFocus />
+            <SoftField label={tr('id.email_label', "Email address")} htmlFor="reset-email">
+              <Input id="reset-email" name="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" autoFocus />
             </SoftField>
             {gate.captcha && (
               <CaptchaWidget siteKey={gate.captcha.siteKey} tokenRef={gate.tokenRef} widgetRef={gate.widgetRef} />
             )}
             <ErrorMessage error={error} />
-            <SubmitButton pending={loading} busy="Sending...">Send link</SubmitButton>
+            <SubmitButton pending={loading} busy={tr('common.sending', "Sending…")}>{tr('reset.send_link', "Send link")}</SubmitButton>
             <p className="m-0 text-center">
               <TextLink href="/login" className="inline-flex items-center gap-1">
-                <ArrowLeft className="size-4" aria-hidden /> Back to sign in
+                <ArrowLeft className="size-4" aria-hidden /> {tr('common.back_to_sign_in', "Back to sign in")}
               </TextLink>
             </p>
           </form>
@@ -57,10 +58,12 @@ export function PasswordReset() {
       {step === 'sent' && (
         <div className="text-center" role="status">
           <IconBadge tone="positive"><Mail /></IconBadge>
-          <StepHeader title="Check your email" className="mb-6">
-            We sent a password reset link to <span className="font-medium text-[var(--lx-fg)]">{email}</span>
+          <StepHeader title={tr('reset.check_email', "Check your email")} className="mb-6">
+            {trNodes('reset.sent_to', "If {email} has an account, a link to choose a new password is on its way.", {
+              email: <span className="font-medium text-[var(--lx-fg)]">{email}</span>,
+            })}
           </StepHeader>
-          <TextLink href="/login">Back to sign in</TextLink>
+          <TextLink href="/login">{tr('common.back_to_sign_in', "Back to sign in")}</TextLink>
         </div>
       )}
     </SignInFrame>

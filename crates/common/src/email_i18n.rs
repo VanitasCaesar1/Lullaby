@@ -1,4 +1,4 @@
-//! The emails a sign-in sends, in Hindi and Spanish (`crate::i18n::SUPPORTED`).
+//! The emails a sign-in sends, in Hindi (`crate::i18n::SUPPORTED`); English is in `crate::email`.
 //!
 //! The email code (`EmailOtp`), the sign-in link (`MagicLink`) and the sign-up link
 //! (`MagicLinkSignUp`) are written in the language of the page that asked for them (its
@@ -58,34 +58,10 @@ const HI: EmailWords = EmailWords {
     signup_text: "किसी ने इस ईमेल पते से {product} में साइन इन करने को कहा, लेकिन इसका अभी कोई खाता नहीं है। खाता बनाएँ: {link}\n\nयह लिंक {minutes} मिनट में समाप्त हो जाएगा और सिर्फ़ एक बार काम करेगा। अगर यह आप नहीं थे, तो इस ईमेल को अनदेखा कर दें।",
 };
 
-const ES: EmailWords = EmailWords {
-    greeting: "Hola:",
-    greeting_named: "Hola, {name}:",
-    footer: "Este correo lo ha enviado {product}",
-    code_subject: "Tu código para entrar en {product}",
-    code_intro: "Tu código de verificación para iniciar sesión es:",
-    code_expires: "El código caduca en {minutes} minutos.",
-    code_ignore: "Si no lo has pedido tú, puedes ignorar este correo.",
-    code_text: "Tu código para iniciar sesión: {code}\n\nCaduca en {minutes} minutos.",
-    link_subject: "Tu enlace para entrar en {product}",
-    link_intro: "Pulsa el botón para iniciar sesión en {product}. No necesitas contraseña.",
-    link_button: "Iniciar sesión",
-    link_or_paste: "O copia y pega este enlace en el navegador:",
-    link_expires: "El enlace caduca en {minutes} minutos y solo funciona una vez.",
-    link_ignore: "Si no lo has pedido tú, puedes ignorar este correo. No lo reenvíes: cualquiera con el enlace podría iniciar sesión.",
-    link_text: "Inicia sesión en {product}: {link}\n\nCaduca en {minutes} minutos y solo funciona una vez. Si no lo has pedido tú, ignora este correo. No lo reenvíes.",
-    signup_subject: "Termina de crear tu cuenta de {product}",
-    signup_intro: "Alguien ha pedido iniciar sesión en {product} con esta dirección de correo, pero todavía no tiene cuenta. Pulsa el botón para crearla.",
-    signup_button: "Crear mi cuenta",
-    signup_ignore: "Si no has sido tú, puedes ignorar este correo. No lo reenvíes: cualquiera con el enlace podría usarlo.",
-    signup_text: "Alguien ha pedido iniciar sesión en {product} con esta dirección de correo, pero todavía no tiene cuenta. Créala aquí: {link}\n\nCaduca en {minutes} minutos y solo funciona una vez. Si no has sido tú, ignora este correo.",
-};
-
 /// The words for `locale`, when it is a translated language.
 pub fn words(locale: &str) -> Option<&'static EmailWords> {
     match locale {
         "hi" => Some(&HI),
-        "es" => Some(&ES),
         _ => None,
     }
 }
@@ -129,14 +105,15 @@ pub fn footer(locale: &str, product: &str) -> Option<String> {
 }
 
 /// The HTML body in `locale` (the part inside the card), every value escaped and every link
-/// checked, or `None` to use the English one. `#0071E3` marks the brand colour as in the English
-/// bodies.
+/// checked, or `None` to use the English one. Its button, code and written-out link are
+/// [`crate::email::markup`]'s, which the layout styles with the brand's look.
 pub fn html_body(
     template: &EmailTemplate,
     locale: &str,
     product: &str,
     own_origin: &str,
 ) -> Option<String> {
+    use crate::email::markup;
     let w = words(locale)?;
     let product = escape_html(product);
     let p = |s: &str| {
@@ -147,19 +124,8 @@ pub fn html_body(
     };
     let href =
         |link: &str| crate::html::safe_url(link, own_origin).unwrap_or_else(|| "#".to_string());
-    let button = |link: &str, label: &str| {
-        format!(
-            r#"<p style="text-align: center; margin: 30px 0;"><a href="{}" style="background-color: #0071E3; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">{}</a></p>"#,
-            href(link),
-            escape_html(label)
-        )
-    };
-    let raw_link = |link: &str| {
-        format!(
-            r#"<p style="word-break: break-all; color: #666;">{}</p>"#,
-            href(link)
-        )
-    };
+    let button = |link: &str, label: &str| markup::button(&href(link), &escape_html(label));
+    let raw_link = |link: &str| markup::link(&href(link));
     let minutes = |s: &str, m: u32| s.replace("{minutes}", &m.to_string());
     Some(match template {
         EmailTemplate::EmailOtp {
@@ -169,10 +135,7 @@ pub fn html_body(
         } => [
             p(&greeting(w, user_name.as_deref())),
             p(w.code_intro),
-            format!(
-                r#"<p style="text-align: center; margin: 30px 0;"><span style="font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #0071E3; font-family: monospace;">{}</span></p>"#,
-                escape_html(otp_code)
-            ),
+            markup::code(&escape_html(otp_code)),
             p(&minutes(w.code_expires, *expires_in_minutes)),
             p(w.code_ignore),
         ]
@@ -278,7 +241,8 @@ mod tests {
             link: "javascript:alert(1)".into(),
             expires_in_minutes: 15,
         };
-        for (locale, word) in [("hi", "कोड"), ("es", "código")] {
+        {
+            let (locale, word) = ("hi", "कोड");
             let b = brand();
             let html = code.render_html_in(&b, locale);
             assert!(
@@ -287,7 +251,7 @@ mod tests {
             );
             assert!(html.contains("&lt;b&gt;Asha&lt;/b&gt;") && !html.contains("<b>Asha"));
             assert!(html.contains("Acme &lt;ID&gt;") && !html.contains("Acme <ID>"));
-            assert!(!html.contains("Your login verification code"));
+            assert!(!html.contains("Your sign-in code is"));
             assert!(code.subject_in(&b, locale).contains("Acme <ID>"));
             assert!(code.render_text_in(&b, locale).contains("123456"));
             let html = link.render_html_in(&b, locale);
@@ -300,10 +264,10 @@ mod tests {
         let b = brand();
         assert!(code
             .render_html_in(&b, "en")
-            .contains("Your login verification code"));
+            .contains("Your sign-in code is"));
         assert!(code
             .render_html_in(&b, "fr")
-            .contains("Your login verification code"));
+            .contains("Your sign-in code is"));
         let welcome = EmailTemplate::Welcome { user_name: None };
         assert_eq!(welcome.subject_in(&b, "hi"), welcome.subject(&b));
     }

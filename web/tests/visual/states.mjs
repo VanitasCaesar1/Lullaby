@@ -23,6 +23,7 @@ export const states = [
   { name: 'signin-mfa', url: '/universal-login', role: 'anon', steps: async (p) => { await identify(p, 'asha@example.com'); await type(p, 'Password', 'mfa'); await press(p, 'Sign in'); await settle(p) } },
   { name: 'signin-name', url: '/universal-login', role: 'anon', steps: (p) => identify(p, 'new@example.com') },
   { name: 'signin-sso-confirm', url: '/sign-in/sso-confirm#p=q3Zx8n2Lr0VbYw7TcHk5mDa9sFgJpE4uNiO6ReAtXyU', role: 'anon' },
+  { name: 'signed-out', url: '/signed-out', role: 'anon' },
   { name: 'consent', url: `/authorize/consent?client_id=acme-web&scope=openid%20profile%20email%20offline_access&redirect_uri=${REDIRECT}`, role: 'member' },
   { name: 'reset-error', url: '/password/reset/tok', role: 'anon', steps: async (p) => { await type(p, 'New password', 'short'); await press(p, 'Reset password'); await settle(p) } },
   // Three awkward brands on the frame: pale yellow, near-black and neon green (scripts/mocks/branding.mjs).

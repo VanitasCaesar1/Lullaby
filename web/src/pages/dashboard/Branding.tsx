@@ -19,7 +19,7 @@ import {
   resetBranding, saveAppBranding, saveBranding, uploadBrandAsset,
 } from '@/lib/api-helpers'
 import { clientApi } from '@/lib/api'
-import { parseBrand, safeColor, safeImageUrl, type Brand, type FontId } from '@/lib/branding'
+import { DEFAULT_PAGE, DEFAULT_PAGE_DARK, DEFAULT_PRIMARY, parseBrand, safeColor, safeImageUrl, type Brand, type FontId } from '@/lib/branding'
 import {
   BUTTONS, CHANGE_PURPOSE, CORNERS, DENSITIES, ELEVATIONS, LAYOUTS, MOTIONS, SCHEMES, draftOf, draftProblems,
   groupedKeys, isDirty, previewApp, previewDeployment, saveBody, withServerColours, type AppBrandingView,
@@ -40,7 +40,7 @@ function ColorField({ label, value, placeholder, error, hint, onChange }: {
   hint?: string
   onChange: (v: string) => void
 }) {
-  const swatch = safeColor(value) ?? safeColor(placeholder) ?? '#2b3fd0'
+  const swatch = safeColor(value) ?? safeColor(placeholder) ?? DEFAULT_PRIMARY
   return (
     <Field label={label} error={error} hint={hint}>
       <div className="flex items-center gap-2">
@@ -417,8 +417,8 @@ export default function Branding() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <ColorField label="Primary" value={str('primary_color')} placeholder={under.colors.primary} error={problems.primary_color ?? gateBy.primary_color} onChange={(v) => set('primary_color', v)} />
               <ColorField label="Primary on dark" value={str('primary_color_dark')} placeholder={preview.colors.primaryDark} error={problems.primary_color_dark ?? gateBy.primary_color_dark} hint="Empty: lightened from the primary" onChange={(v) => set('primary_color_dark', v)} />
-              <ColorField label="Page background" value={str('background_color')} placeholder={under.colors.background ?? '#f8f6f1'} error={problems.background_color ?? gateBy.background_color} onChange={(v) => set('background_color', v)} />
-              <ColorField label="Page background on dark" value={str('background_color_dark')} placeholder={under.colors.backgroundDark ?? '#070b24'} error={problems.background_color_dark ?? gateBy.background_color_dark} onChange={(v) => set('background_color_dark', v)} />
+              <ColorField label="Page background" value={str('background_color')} placeholder={under.colors.background ?? DEFAULT_PAGE} error={problems.background_color ?? gateBy.background_color} onChange={(v) => set('background_color', v)} />
+              <ColorField label="Page background on dark" value={str('background_color_dark')} placeholder={under.colors.backgroundDark ?? DEFAULT_PAGE_DARK} error={problems.background_color_dark ?? gateBy.background_color_dark} onChange={(v) => set('background_color_dark', v)} />
               <ColorField label="Glow behind the card" value={str('accent_color')} placeholder={under.colors.accent ?? preview.colors.primary} error={problems.accent_color} onChange={(v) => set('accent_color', v)} />
               <ColorField label="Grey tint" value={str('gray_tint')} placeholder={preview.colors.primary} error={problems.gray_tint} hint="The colour the greys lean toward. Empty: the primary." onChange={(v) => set('gray_tint', v)} />
             </div>

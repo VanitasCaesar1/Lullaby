@@ -5,18 +5,18 @@
 //! order: the OpenID Connect `ui_locales` parameter (space-separated tags, best first), the
 //! browser's `Accept-Language` (by quality), then the deployment's default (`[i18n]
 //! default_locale`, `DEFAULT_LOCALE`), then English. A tag matches a supported language by its
-//! primary subtag (`es-MX` is `es`, `hi-IN` is `hi`).
+//! primary subtag (`hi-IN` is `hi`); any other language is English.
 
-/// Languages with a full catalogue: English, Hindi, Spanish.
-pub const SUPPORTED: &[&str] = &["en", "hi", "es"];
+/// Languages with a full catalogue: English and Hindi.
+pub const SUPPORTED: &[&str] = &["en", "hi"];
 
 /// The language every catalogue is checked against, and the last resort.
 pub const FALLBACK: &str = "en";
 
 /// Each supported language's own name, for a language picker.
-pub const NATIVE_NAMES: &[(&str, &str)] = &[("en", "English"), ("hi", "हिन्दी"), ("es", "Español")];
+pub const NATIVE_NAMES: &[(&str, &str)] = &[("en", "English"), ("hi", "हिन्दी")];
 
-/// The supported language `tag` names, if any (`es-419` is `es`; `*` and junk are none).
+/// The supported language `tag` names, if any (`hi-IN` is `hi`; `*`, junk and other languages are none).
 pub fn supported(tag: &str) -> Option<&'static str> {
     let primary = tag
         .trim()
@@ -98,11 +98,13 @@ mod tests {
 
     #[test]
     fn ui_locales_wins_then_accept_language_then_the_default() {
-        assert_eq!(negotiate(Some("hi"), Some("es"), "en"), "hi");
-        assert_eq!(negotiate(Some("fr-CA es-MX"), Some("hi"), "en"), "es");
+        assert_eq!(negotiate(Some("hi"), Some("en"), "en"), "hi");
+        assert_eq!(negotiate(Some("fr-CA hi-IN"), Some("en"), "en"), "hi");
+        // Spanish is not offered: it falls through like any other language.
+        assert_eq!(negotiate(Some("es-MX"), Some("es"), "en"), "en");
         assert_eq!(negotiate(Some("fr de"), Some("hi-IN,en;q=0.5"), "en"), "hi");
         assert_eq!(negotiate(None, Some("fr, es;q=0.8, hi;q=0.9"), "en"), "hi");
-        assert_eq!(negotiate(None, Some("fr, de"), "es"), "es");
+        assert_eq!(negotiate(None, Some("fr, de"), "es"), "en");
         assert_eq!(negotiate(None, None, "hi"), "hi");
         assert_eq!(negotiate(None, None, "xx"), "en");
         assert_eq!(negotiate(Some(""), Some(""), ""), "en");
@@ -121,14 +123,14 @@ mod tests {
     #[test]
     fn pick_takes_the_first_supported_tag_then_the_default() {
         let w = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        assert_eq!(pick(&w(&["fr", "es-MX", "hi"]), "en"), "es");
+        assert_eq!(pick(&w(&["fr", "es-MX", "hi"]), "en"), "hi");
         assert_eq!(pick(&w(&["fr"]), "hi"), "hi");
         assert_eq!(pick(&[], "xx"), "en");
     }
 
     #[test]
     fn a_tag_matches_by_its_primary_subtag() {
-        assert_eq!(supported("es-419"), Some("es"));
+        assert_eq!(supported("es-419"), None);
         assert_eq!(supported("HI_in"), Some("hi"));
         assert_eq!(supported("eng"), None);
         assert_eq!(supported("*"), None);

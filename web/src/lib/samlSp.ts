@@ -3,6 +3,13 @@
  * The server sends public data only: the certificate's fingerprint and expiry, never a key. Everything here is pure
  * text and state, so it is tested without a DOM (`samlSp.test.ts`).
  */
+import { tr } from './i18n'
+import { DEFAULT_PRODUCT_NAME, readInjected } from './branding'
+
+/** The deployment's name: the service the identity provider is set up to trust (never the IdP itself). */
+export function productName(): string {
+  return readInjected().deployment?.productName ?? DEFAULT_PRODUCT_NAME
+}
 
 /**
  * How the caller changes the SP key, as the server decided it (`sp_key.change_as`): `owner` holds an owner seat (the
@@ -55,7 +62,7 @@ export const UNAVAILABLE_TEXT =
   'This server cannot hold a signing key (it has no master key), so signed requests and encrypted assertions are not available. '
   + 'The connection works as before.'
 export const ENCRYPTION_NOTE =
-  'Encrypted assertions: Lullaby decrypts AES-128 (CBC or GCM) with RSA-OAEP (SHA-1) only. '
+  `Encrypted assertions: ${productName()} decrypts AES-128 (CBC or GCM) with RSA-OAEP (SHA-1) only. `
   + 'In your identity provider sign the SAML response, and if you encrypt, choose AES-128.'
 
 /** The reason shown beside the "Sign requests" switch. */
@@ -70,30 +77,30 @@ export function signRequestsNote(args: { on: boolean; idpAsked?: boolean; keyPan
   return 'Off. Turn it on if your identity provider requires signed requests.'
 }
 
-const RSA_OAEP_HINT = 'Choose RSA-OAEP key transport in your identity provider.'
-
 /** Plain words for a refused encryption. `algorithm` is the fixed name the server sends (`aes256-cbc`), never input. */
 export function encryptionRefusalText(algorithm: string | null | undefined): string {
+  // The setup portal shows these on a hosted page, so they come from the catalogues (lib/i18n.ts).
+  const hint = tr('saml.rsa_oaep_hint', "Choose RSA-OAEP key transport in your identity provider.")
   switch (algorithm) {
     case 'aes256-cbc':
     case 'aes256-gcm':
-      return 'Your IdP encrypts with AES-256; Lullaby decrypts AES-128 only. Change the IdP\'s encryption algorithm or turn encryption off.'
+      return tr('saml.aes256', "Your IdP encrypts with AES-256; {product} decrypts AES-128 only. Change the IdP's encryption algorithm or turn encryption off.", { product: productName() })
     case 'aes192-cbc':
     case 'aes192-gcm':
-      return 'Your IdP encrypts with AES-192; Lullaby decrypts AES-128 only. Change the IdP\'s encryption algorithm or turn encryption off.'
+      return tr('saml.aes192', "Your IdP encrypts with AES-192; {product} decrypts AES-128 only. Change the IdP's encryption algorithm or turn encryption off.", { product: productName() })
     case 'tripledes-cbc':
-      return 'Your IdP encrypts with Triple DES; Lullaby decrypts AES-128 only. Change the IdP\'s encryption algorithm or turn encryption off.'
+      return tr('saml.tripledes', "Your IdP encrypts with Triple DES; {product} decrypts AES-128 only. Change the IdP's encryption algorithm or turn encryption off.", { product: productName() })
     case 'rsa-1_5':
-      return `Your IdP wraps the key with RSA 1.5, which Lullaby refuses. ${RSA_OAEP_HINT}`
+      return `${tr('saml.rsa15', "Your IdP wraps the key with RSA 1.5, which {product} refuses.", { product: productName() })} ${hint}`
     case 'rsa-oaep-xmlenc11':
-      return `Your IdP uses the XML Encryption 1.1 form of RSA-OAEP, which Lullaby does not support. ${RSA_OAEP_HINT}`
+      return `${tr('saml.xmlenc11', "Your IdP uses the XML Encryption 1.1 form of RSA-OAEP, which {product} doesn't support.", { product: productName() })} ${hint}`
     case 'oaep-digest-not-sha1':
     case 'oaep-mgf-not-mgf1sha1':
-      return 'Your IdP uses RSA-OAEP with a SHA-256 digest; Lullaby supports RSA-OAEP with SHA-1 only. Change it in your identity provider or turn encryption off.'
+      return tr('saml.oaep_sha256', "Your IdP uses RSA-OAEP with a SHA-256 digest; {product} supports RSA-OAEP with SHA-1 only. Change it in your identity provider or turn encryption off.", { product: productName() })
     case 'malformed-cipher-value':
-      return 'The encrypted assertion is incomplete or malformed. Check the encryption settings of your identity provider.'
+      return tr('saml.malformed', "The encrypted assertion is incomplete or malformed. Check the encryption settings of your identity provider.")
     default:
-      return 'Your IdP encrypts in a way Lullaby does not support. Use AES-128 with RSA-OAEP, or turn encryption off.'
+      return tr('saml.unsupported', "Your IdP encrypts in a way {product} doesn't support. Use AES-128 with RSA-OAEP, or turn encryption off.", { product: productName() })
   }
 }
 
@@ -103,7 +110,7 @@ export function testReasonText(reason: string | null | undefined, algorithm?: st
     case 'assertion_encryption_unsupported':
       return encryptionRefusalText(algorithm)
     case 'assertion_decrypt_failed':
-      return 'Lullaby could not decrypt the assertion. Check that your identity provider encrypts to the certificate in this connection\'s metadata, and import the metadata again if it changed.'
+      return tr('saml.decrypt_failed', "{product} could not decrypt the assertion. Check that your identity provider encrypts to the certificate in this connection's metadata, and import the metadata again if it changed.", { product: productName() })
     default:
       return null
   }
@@ -128,7 +135,7 @@ export function sloState(panel: SpKeyPanel, idpSloUrl: string | null | undefined
 
 export const SLO_NEEDS_KEY_TEXT = 'Single logout needs the service-provider key. Prepare the connection first.'
 export const SLO_IDP_URL_MISSING_TEXT =
-  'Lullaby ends sessions on a signed logout request but cannot answer your identity provider, because its logout URL is not set. Add it to the IdP metadata or to the manual settings.'
+  `${productName()} ends sessions on a signed logout request but can't answer your identity provider, because its logout URL isn't set. Add it to the IdP metadata or to the manual settings.`
 export const SLO_READY_TEXT =
   'Give your identity provider the single logout URL. When it signs a logout request, every session of that person for this organization ends. Access tokens already issued last until they expire.'
 
@@ -146,7 +153,7 @@ export function spKeyDialog(action: SpKeyAction): { title: string; confirm: stri
         title: 'Publish a new SP key?',
         confirm: 'Publish new key',
         danger: false,
-        body: 'Lullaby makes a second SP key and lists its certificate in the metadata beside the current one. Nothing changes for sign-ins yet. Give your identity provider the new certificate, then promote the new key.',
+        body: `${productName()} makes a second SP key and lists its certificate in the metadata beside the current one. Nothing changes for sign-ins yet. Give your identity provider the new certificate, then promote the new key.`,
       }
     case 'promote':
       return {

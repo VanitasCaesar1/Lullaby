@@ -25,7 +25,7 @@ Done for 1.0 (27 Nov 2026):
 - **Per-organization branding.** An organization's logo, icon, colours, message, help link and name go over the app's
   and the deployment's on its sign-ins (`organization` on `/authorize`, invitations, its SSO), edited in the console
   and by its own admins in the account center (`docs/src/advanced/branding.md`, "Organizations").
-- **Languages.** The hosted sign-in pages and the sign-in emails in English, Hindi and Spanish, negotiated from
+- **Languages.** The hosted sign-in pages and the sign-in emails in English and Hindi, negotiated from
   `ui_locales`, the picker, `Accept-Language` and `default_locale`; the console edits words per language
   (`docs/src/advanced/languages.md`). Left: the account pages, the console, the other emails, the server-rendered
   consent page, and server error messages are English; a per-user saved language.

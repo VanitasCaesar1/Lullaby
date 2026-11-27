@@ -88,7 +88,7 @@ Lullaby already has a token file, a shared component kit and a branding layer. W
 7.  **Written rules for content and voice:**
     - a glossary (sign in, never login);
     - message shapes ("Couldn't …", one wording per message);
-    - every hosted page translated in English, Hindi and Spanish.
+    - every hosted page translated in English and Hindi (the founder dropped Spanish on 27 Nov 2026).
 8.  **Enforced, not advisory.**
     - Lint rules and a token check fail the build on raw sizes, hex colours, undefined variables and white-on-brand
       text.
@@ -385,7 +385,7 @@ lx-root
   - buttons are verbs in sentence case, with no "OK" and no "Please";
   - one wording per message, kept in the catalogues.
 - **Ellipses** are "…" only. "Don't", not "do not".
-- **Hosted pages:** every page draws its text from the i18n catalogues (English, Hindi, Spanish), including Invite,
+- **Hosted pages:** every page draws its text from the i18n catalogues (English and Hindi), including Invite,
   MagicLink, OrgSetup, AppHandoff and `pages/auth/*`. The catalogue completeness test covers them.
 
 ### 9. Enforcement
@@ -661,10 +661,10 @@ Paths are in the Lullaby repository. Every phase ends with these checks green:
 
 #### 21. `crates/api/src/handlers/authorize.rs`, `crates/api/src/handlers/end_session.rs` (Modify); `web/src/pages/SignedOut.tsx` (Create)
 *   The server-rendered consent fallback and the signed-out page redirect into the React frame
-    (`/consent`, `/signed-out`). Their inline CSS (Inter, the aurora gradient, the hex values) is removed.
+    (`/authorize/consent`, `/signed-out`). Their inline CSS (Inter, the aurora gradient, the hex values) is removed.
 *   Any page that must stay server-rendered links a generated `static/frame.css` from `gen-tokens.mjs`.
 
-#### 22. `web/src/i18n/en.ts`, `hi.ts`, `es.ts`, and the untranslated hosted pages (Modify)
+#### 22. `web/src/i18n/en.ts`, `hi.ts`, and the untranslated hosted pages (Modify)
 *   Every hosted string goes into the catalogues, and the copy follows the glossary.
 *   The catalogue completeness test covers every hosted page, and `check:design` fails on an inline hosted string.
 

@@ -469,9 +469,13 @@ async fn two_role_changes_within_an_hour_each_alert_the_holder() {
         .events;
     assert_eq!(raised.len(), 3);
     // Fixed text and metadata: no role name, no address.
-    let sent = mail.to(&target.email)[0].to_string();
+    // The words people read (subject, text and the HTML body; the head's `supported-color-schemes` is no role).
+    let sent = mail.to(&target.email)[0].clone();
+    let html = sent["html"].as_str().unwrap_or_default();
+    let body = html.split("<body").nth(1).unwrap_or_default();
+    let read = format!("{} {} {body}", sent["subject"], sent["text"]);
     for word in ["support", "read_only", "Support", "Read-only"] {
-        assert!(!sent.contains(word), "{sent}");
+        assert!(!read.contains(word), "{read}");
     }
     let stored = serde_json::to_string(&raised[0]).unwrap();
     assert!(!stored.contains(&target.email), "{stored}");

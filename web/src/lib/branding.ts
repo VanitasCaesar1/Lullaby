@@ -98,8 +98,11 @@ export interface Brand {
 }
 
 export const DEFAULT_PRODUCT_NAME = 'Lullaby'
-export const DEFAULT_PRIMARY = '#2b3fd0'
-export const DEFAULT_PRIMARY_DARK = '#8fa2ff'
+/** The page behind the card when a brand sets none (gray step 1), as the server's LIGHT_PAGE and DARK_PAGE. */
+export const DEFAULT_PAGE = '#f8f6f1' // design-allow: hex (mirrors the server's LIGHT_PAGE)
+export const DEFAULT_PAGE_DARK = '#070b24' // design-allow: hex (mirrors the server's DARK_PAGE)
+export const DEFAULT_PRIMARY = '#2b3fd0' // design-allow: hex (mirrors the server's DEFAULT_PRIMARY)
+export const DEFAULT_PRIMARY_DARK = '#8fa2ff' // design-allow: hex (mirrors the server's DEFAULT_PRIMARY_DARK)
 
 export const FONT_STACKS: Record<FontId, string> = {
   default: "'Manrope Variable', ui-sans-serif, system-ui, sans-serif",
@@ -126,9 +129,9 @@ export const DEFAULT_BRAND: Brand = {
   backgroundImageUrl: null,
   colors: {
     primary: DEFAULT_PRIMARY,
-    onPrimary: '#ffffff',
+    onPrimary: '#ffffff', // design-allow: hex (the default brand's label, as the server sends it)
     primaryDark: DEFAULT_PRIMARY_DARK,
-    onPrimaryDark: '#1a1a22',
+    onPrimaryDark: '#1a1a22', // design-allow: hex (the default brand's dark label, as the server sends it)
     background: null,
     backgroundDark: null,
     accent: null,
@@ -225,8 +228,8 @@ export function contrast(a: string, b: string): number {
 }
 
 /** The label colour on a fill: white unless dark text has more contrast (a light brand colour). */
-export function onColor(hex: string): '#ffffff' | '#1a1a22' {
-  return contrast(hex, '#ffffff') >= contrast(hex, '#1a1a22') ? '#ffffff' : '#1a1a22'
+export function onColor(hex: string): '#ffffff' | '#1a1a22' { // design-allow: hex (the two labels the server picks from)
+  return contrast(hex, '#ffffff') >= contrast(hex, '#1a1a22') ? '#ffffff' : '#1a1a22' // design-allow: hex (as above)
 }
 
 const SOLID = /^#[0-9a-f]{6}$/i

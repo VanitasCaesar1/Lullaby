@@ -59,7 +59,7 @@ fn param(v: &Option<String>) -> Option<&str> {
     params(EndSessionQuery),
     responses(
         (status = 303, description = "Signed out; to the registered post_logout_redirect_uri, with state"),
-        (status = 200, description = "Signed out; the \"Signed out\" page (no registered redirect asked for)", content_type = "text/html")
+        (status = 303, description = "Signed out; to the hosted \"Signed out\" page (/signed-out) when no registered redirect was asked for")
     )
 )]
 pub async fn end_session(
@@ -172,32 +172,7 @@ async fn end(state: &AppState, headers: &HeaderMap, session_id: Uuid, user_id: U
     }
 }
 
-/// The plain page shown when no registered redirect was asked for.
-fn signed_out_page(state: &AppState) -> Response {
-    let brand = crate::branding_runtime::resolve_with(state, &state.brand.deployment(), None, &[]);
-    let name = lullaby_common::html::escape(&brand.product_name);
-    let html = format!(
-        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\
-         <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
-         <title>Signed out · {name}</title>\
-         <style>body{{font-family:system-ui,sans-serif;display:flex;min-height:100vh;margin:0;\
-         align-items:center;justify-content:center;background:#f8f6f1;color:#0c1240}}\
-         main{{max-width:28rem;padding:2rem;text-align:center}}\
-         h1{{font-size:1.5rem;margin:0 0 .5rem}}p{{margin:0;color:#5a6082}}\
-         @media (prefers-color-scheme:dark){{body{{background:#070b24;color:#f4eedf}}p{{color:#959bc4}}}}</style>\
-         </head><body><main><h1>Signed out</h1>\
-         <p>You are signed out of {name}. You can close this window.</p></main></body></html>"
-    );
-    let mut r = (StatusCode::OK, html).into_response();
-    r.headers_mut().insert(
-        header::CONTENT_TYPE,
-        HeaderValue::from_static("text/html; charset=utf-8"),
-    );
-    r.headers_mut().insert(
-        header::CONTENT_SECURITY_POLICY,
-        HeaderValue::from_static(
-            "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
-        ),
-    );
-    r
+/// No registered redirect was asked for: the hosted "Signed out" page (React, on the sign-in frame, translated).
+fn signed_out_page(_state: &AppState) -> Response {
+    axum::response::Redirect::to("/signed-out").into_response()
 }

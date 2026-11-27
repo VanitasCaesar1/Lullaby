@@ -39,6 +39,7 @@ export function pageLabelOf(path: string): string | null {
   const under = (p: string) => path === p || path.startsWith(`${p}/`)
   if (['/login', '/universal-login', '/register'].includes(path)) return 'Sign in'
   if (path === '/signed-in') return 'Signed in'
+  if (path === '/signed-out') return 'Signed out'
   if (path === '/device') return 'Sign in to a device'
   if (path === '/authorize/consent') return 'Allow access'
   if (path === '/reset-password' || under('/password/reset')) return 'Reset your password'

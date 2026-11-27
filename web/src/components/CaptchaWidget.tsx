@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { fetchCaptchaConfig, loadTurnstile, type CaptchaConfig } from '@/lib/api-helpers'
-import { CAPTCHA_PENDING, runWithCaptcha } from '@/lib/captcha-gate'
+import { captchaPending, runWithCaptcha } from '@/lib/captcha-gate'
+import { tr } from '@/lib/i18n'
 
-export { CAPTCHA_PENDING }
+export { captchaPending }
 
 /**
  * The captcha for a page that is not the login page: the public config, the refs the widget writes
@@ -67,10 +68,10 @@ export function CaptchaWidget({ siteKey, tokenRef, widgetRef }: {
 
   return (
     <div>
-      <div ref={boxRef} className="min-h-[65px]" aria-label="Security check" />
+      <div ref={boxRef} className="min-h-[65px]" aria-label={tr('captcha.label', "Security check")} />
       {unavailable && (
         <p className="m-0 mt-2 text-body-sm text-[var(--lx-fg-muted)]" role="status">
-          The security check could not load. Reload the page to try again.
+          {tr('captcha.unavailable', "Couldn't load the security check. Reload the page to try again.")}
         </p>
       )}
     </div>

@@ -5,6 +5,7 @@ import { SignInFrame } from '@/components/auth/SignInFrame'
 import { Spinner } from '@/components/shadcn/spinner'
 import { IconBadge, StepHeader, TextLink } from '@/pages/auth/signin-parts'
 import { startWebSession } from '@/lib/api'
+import { tr } from '@/lib/i18n'
 import { postSignInPath } from '@/lib/returnTo'
 import { completeOAuthFlow, followOAuthResult, isOAuthFlow } from '@/lib/oauth'
 import { forgetOAuthState, friendlyError, redirectIfSsoRequired, recallOAuthState, verifyMagicLink, type MagicLinkVerifyResponse } from '@/lib/api-helpers'
@@ -34,8 +35,8 @@ export function MagicLink({ token }: MagicLinkProps) {
       // This page has no step for the authenticator code; the sign-in page does.
       if ('requires_mfa' in answer && answer.requires_mfa) {
         throw new Error(answer.enrollment_required
-          ? 'Your account must have 2-step verification. Go back and sign in with a code or your password; you will be asked to set it up.'
-          : 'This account uses an authenticator app. Go back and sign in with a code or your password; you will be asked for the app code next.')
+          ? tr('magic.needs_2sv_setup', "Your account needs 2-step verification. Go back and sign in with a code or your password, and you'll be asked to set it up.")
+          : tr('magic.needs_2sv', "This account uses an authenticator app. Go back and sign in with a code or your password, and you'll be asked for the app's code next."))
       }
       const res = answer as MagicLinkVerifyResponse
       if (oauth && isOAuthFlow(oauth)) {
@@ -60,16 +61,16 @@ export function MagicLink({ token }: MagicLinkProps) {
       <div className="text-center">
         {!error && (
           <div className="py-8" role="status" aria-live="polite">
-            <div className="mb-4 flex justify-center"><Spinner className="size-8" /></div>
-            <p className="m-0 text-body text-[var(--lx-fg-muted)]">Signing you in...</p>
+            <div className="mb-4 flex justify-center"><Spinner aria-hidden className="size-8" /></div>
+            <p className="m-0 text-body text-[var(--lx-fg-muted)]">{tr('magic.signing_in', "Signing you in…")}</p>
           </div>
         )}
 
         {error && (
           <div role="alert">
             <IconBadge tone="error"><XCircle /></IconBadge>
-            <StepHeader title="Could not sign you in" className="mb-6">{error}</StepHeader>
-            <TextLink href="/universal-login">Back to sign in</TextLink>
+            <StepHeader title={tr('magic.failed', "Couldn't sign you in")} className="mb-6">{error}</StepHeader>
+            <TextLink href="/universal-login">{tr('common.back_to_sign_in', "Back to sign in")}</TextLink>
           </div>
         )}
       </div>

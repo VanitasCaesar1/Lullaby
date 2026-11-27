@@ -41,7 +41,7 @@ export function orgBrandingRequest(form: Record<string, string>):
   for (const f of ORG_FIELDS) {
     const v = (form[f.key] ?? '').trim()
     if (!v) continue
-    if (f.kind === 'color' && !HEX.test(v)) return { ok: false, error: `${f.label}: a colour like #1d4ed8.` }
+    if (f.kind === 'color' && !HEX.test(v)) return { ok: false, error: `${f.label}: a colour like #1d4ed8.` } // design-allow: hex (an example in the message)
     if (f.kind === 'url' && !/^https:\/\/[^\s]+$/i.test(v)) return { ok: false, error: `${f.label}: an https address.` }
     if (f.key === 'login_message' && v.length > 280) return { ok: false, error: `${f.label}: at most 280 characters.` }
     if (f.key === 'product_name' && (v.length > 64 || v.includes(':'))) return { ok: false, error: `${f.label}: at most 64 characters, no colon.` }

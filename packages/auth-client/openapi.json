@@ -2299,18 +2299,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "The consent screen (HTML)",
-            "content": {
-              "text/html": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
           "303": {
-            "description": "Redirect to the client with a code, to the hosted sign-in page, or back to the client with an error"
+            "description": "Redirect to the client with a code, to the hosted sign-in page, to the hosted consent page (/authorize/consent), or back to the client with an error"
           },
           "400": {
             "description": "Bad request",
@@ -3948,14 +3938,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Signed out; the \"Signed out\" page (no registered redirect asked for)",
-            "content": {
-              "text/html": {}
-            }
-          },
           "303": {
-            "description": "Signed out; to the registered post_logout_redirect_uri, with state"
+            "description": "Signed out; to the hosted \"Signed out\" page (/signed-out) when no registered redirect was asked for"
           }
         }
       }

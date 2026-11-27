@@ -1,6 +1,6 @@
 //! `GET /oauth/end-session` (OpenID Connect RP-Initiated Logout) through the real router: the
 //! hosted browser session and the hint's session end, the browser goes only to a registered
-//! post-logout URI (with `state`), and anything else gets the "Signed out" page.
+//! post-logout URI (with `state`), and anything else goes to the hosted "Signed out" page.
 //!
 //! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`.
 
@@ -119,10 +119,10 @@ async fn end_session_signs_out_and_redirects_only_to_a_registered_uri() {
         ),
         "/oauth/end-session?id_token_hint=not-a-token".to_string(),
     ] {
+        // Never the asked-for address: the hosted "Signed out" page.
         let res = get(&app, &uri, None).await;
-        assert_eq!(res.status, StatusCode::OK, "{uri}");
-        assert!(res.headers.get(header::LOCATION).is_none(), "{uri}");
-        assert!(res.text().contains("Signed out"), "{uri}");
+        assert_eq!(res.status, StatusCode::SEE_OTHER, "{uri}");
+        assert_eq!(res.headers.get(header::LOCATION).unwrap(), "/signed-out", "{uri}");
     }
 
     // client_id alone (no hint) may redirect to its registered URI.

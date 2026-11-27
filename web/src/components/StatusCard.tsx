@@ -21,7 +21,7 @@ export function StatusCard({
       <div className="text-center">
         {status === 'loading' ? (
           <div className="py-8" role="status" aria-live="polite">
-            <div className="flex justify-center mb-4"><Spinner className="size-8" /></div>
+            <div className="flex justify-center mb-4"><Spinner aria-hidden className="size-8" /></div>
             <p className="m-0 text-body text-[var(--lx-fg-muted)]">{title}</p>
           </div>
         ) : (

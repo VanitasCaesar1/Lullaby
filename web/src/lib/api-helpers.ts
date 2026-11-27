@@ -3,7 +3,7 @@
  */
 
 import { beginSsoFlow, type OAuthParams } from '@/lib/oauth'
-import { serverText, waitText } from '@/lib/errors'
+import { serverText } from '@/lib/errors'
 import { ApiError, authApi, authedFetch, errorFromResponse } from '@/lib/api'
 import type {
   AppBrandingView, BrandAsset, BrandPreviewAnswer, BrandSettings, DeploymentBrandingView, Texts,
@@ -19,7 +19,7 @@ import type { OutboxStatus, ReconcileReport } from '@/lib/permissionsSync'
 import type { RevokeBody, SigningKeyRow, SigningKeysResponse } from '@/lib/signingKeys'
 import type { CreateBody, CreatedManagementKey, ManagementKeyList } from '@/lib/managementKeys'
 import type { OrgBrandingView, OrgBrandSettings } from '@/lib/orgBranding'
-import { getLocale } from '@/lib/i18n'
+import { getLocale, tr } from '@/lib/i18n'
 import type { CreateBody as LogStreamCreate, ListAnswer as LogStreamList, UpdateBody as LogStreamUpdate, WriteAnswer as LogStreamWrite } from '@/lib/logStreams'
 import type {
   Channel as MessagingChannel, ChannelView as MessagingChannelView, MessagingView, SaveBody as MessagingSaveBody,
@@ -677,46 +677,54 @@ export async function linkVerify(pending: string, method: 'passkey' | 'totp' | '
 
 /** Parse a user-friendly error message from a caught error */
 export function friendlyError(err: unknown): string {
+  // The hosted pages' words, in the page's language (lib/i18n.ts); the console reads them in English.
   if (err instanceof Error) {
     const msg = err.message
     const code = codeOf(err)
     const wait = retryAfterSeconds(err)
-    if (wait) return `Too many attempts. Try again ${waitText(wait)}.`
-    if (err instanceof ApiError && err.status === 429) return 'Too many attempts. Wait a few minutes and try again.'
-    if (code === 'account_suspended') return 'This account is suspended. Contact support if you think this is a mistake.'
-    if (code === 'account_inactive' || code === 'account_unavailable') return 'This account cannot sign in. Contact support.'
-    if (code === 'invalid_session') return 'Your sign-in could not be completed. Sign in again.'
-    if (code === 'origin_refused') return 'The request was refused. Reload the page and try again.'
-    if (code === 'sso_required') return 'Your organization requires single sign-on. Taking you there...'
+    if (wait) return tooManyWait(wait)
+    if (err instanceof ApiError && err.status === 429) return tr('err.too_many_wait_minutes', "Too many attempts. Wait a few minutes and try again.")
+    if (code === 'account_suspended') return tr('err.account_suspended', "This account is suspended. Contact support if you think this is a mistake.")
+    if (code === 'account_inactive' || code === 'account_unavailable') return tr('err.account_inactive', "This account can't sign in. Contact support.")
+    if (code === 'invalid_session') return tr('err.invalid_session', "Couldn't finish signing in. Sign in again.")
+    if (code === 'origin_refused') return tr('err.origin_refused', "Couldn't send that from this page. Reload the page and try again.")
+    if (code === 'sso_required') return tr('err.sso_required', "Your organization requires single sign-on. Taking you there…")
     // Right password, but nobody confirmed this address: a code sent to it confirms it.
-    if (code === 'email_not_verified') return "This email isn't confirmed yet. Sign in with a code sent to it instead."
-    if (code === 'password_login_disabled') return 'Your organization does not allow password sign-in. Use a code or your organization\'s single sign-on.'
+    if (code === 'email_not_verified') return tr('err.email_not_verified', "This email isn't confirmed yet. Sign in with a code sent to it instead.")
+    if (code === 'password_login_disabled') return tr('err.password_disabled', "Your organization doesn't allow password sign-in. Use a code or your organization's single sign-on.")
     if (code === 'sign_in_experience_unavailable' || code === 'org_policy_unavailable' || (err instanceof ApiError && err.status === 503)) {
-      return 'Sign-in is temporarily unavailable. Try again shortly.'
+      return tr('err.unavailable', "Sign-in is temporarily unavailable. Try again shortly.")
     }
     // Map backend errors to user-friendly messages
     if (msg.includes('temporarily locked')) return msg // Already user-friendly with seconds
-    if (msg.includes('Password has expired')) return 'Your password has expired. Please reset it.'
-    if (msg.includes('Password reset required')) return 'You need to reset your password before signing in.'
-    if (msg.includes('does not have a password')) return 'This account uses OTP login only.'
-    if (msg.includes('OTP login only')) return 'This account uses OTP login only.'
-    if (msg.includes('No account is linked')) return 'No account found with this email.'
-    if (msg.includes('No pending OTP')) return 'Code expired. Please request a new one.'
-    if (code === 'captcha_required') return 'Complete the security check to continue.'
-    if (code === 'captcha_failed') return 'The security check failed. Please try again.'
-    if (code === 'invalid_or_expired_link') return 'This sign-in link has expired or was already used. Request a new one.'
-    if (code === 'method_disabled') return 'This way of signing in is turned off. Try another way.'
-    if (msg.includes('not configured')) return 'This login method is temporarily unavailable.'
-    if (msg.includes('Invalid credentials')) return 'Wrong password. Try again.'
-    if (msg.includes('Invalid OTP') || msg.includes('Invalid verification')) return 'Invalid code. Please try again.'
-    if (msg.includes('Invalid or expired MFA')) return 'Session expired. Please sign in again.'
-    if (msg.includes('Too many MFA attempts')) return 'Too many attempts. Please sign in again.'
-    if (msg.includes('Too many OTP')) return 'Too many codes sent. Wait a few minutes.'
-    if (msg.includes('Too many new accounts')) return 'Too many accounts created. Try again later.'
-    if (err instanceof TypeError) return 'Could not reach the server. Check your connection and try again.'
+    if (msg.includes('Password has expired')) return tr('err.password_expired', "Your password has expired. Reset it to sign in.")
+    if (msg.includes('Password reset required')) return tr('err.password_reset_required', "Reset your password before you sign in.")
+    if (msg.includes('does not have a password') || msg.includes('OTP login only')) return tr('ul.this_account_uses_otp_login_only', "This account signs in with a code only.")
+    if (msg.includes('No account is linked')) return tr('err.no_account', "No account uses this email address.")
+    if (msg.includes('No pending OTP')) return tr('err.code_expired', "This code has expired. Ask for a new one.")
+    if (code === 'captcha_required') return tr('err.captcha_required', "Complete the security check to continue.")
+    if (code === 'captcha_failed') return tr('err.captcha_failed', "Couldn't pass the security check. Try again.")
+    if (code === 'invalid_or_expired_link') return tr('err.link_expired', "This sign-in link has expired or was already used. Ask for a new one.")
+    if (code === 'method_disabled') return tr('err.method_disabled', "This way of signing in is turned off. Try another way.")
+    if (msg.includes('not configured')) return tr('err.method_unavailable', "This way of signing in is temporarily unavailable.")
+    if (msg.includes('Invalid credentials')) return tr('err.wrong_password', "Wrong password. Try again.")
+    if (msg.includes('Invalid OTP') || msg.includes('Invalid verification')) return tr('err.wrong_code', "That code isn't right. Try again.")
+    if (msg.includes('Invalid or expired MFA')) return tr('ul.session_expired_please_sign_in_again', "Your session ended. Sign in again.")
+    if (msg.includes('Too many MFA attempts')) return tr('err.too_many_sign_in_again', "Too many attempts. Sign in again.")
+    if (msg.includes('Too many OTP')) return tr('err.too_many_codes', "Too many codes sent. Wait a few minutes and try again.")
+    if (msg.includes('Too many new accounts')) return tr('err.too_many_accounts', "Too many accounts created. Try again later.")
+    if (err instanceof TypeError) return tr('common.network_error', "Couldn't reach the server. Check your connection and try again.")
     return msg
   }
-  return 'Something went wrong. Try again.'
+  return tr('err.unknown', "Something went wrong. Try again.")
+}
+
+/** "Too many attempts. Try again in …" in the page's language, rounded as `waitText` rounds. */
+function tooManyWait(seconds: number): string {
+  if (seconds < 90) return tr('err.wait_seconds', "Too many attempts. Try again in {n} seconds.", { n: Math.max(1, Math.round(seconds)) })
+  const mins = Math.round(seconds / 60)
+  if (mins < 90) return tr('err.wait_minutes', "Too many attempts. Try again in {n} minutes.", { n: mins })
+  return tr('err.wait_hours', "Too many attempts. Try again in {n} hours.", { n: Math.round(mins / 60) })
 }
 
 /** Check if error indicates user needs to reset password */

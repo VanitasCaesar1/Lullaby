@@ -21,7 +21,7 @@ describe('ssoErrorText', () => {
 
   it('reads an unknown, missing or inherited code as a general failure', () => {
     for (const code of ['nope', '', null, undefined, 'toString', '__proto__']) {
-      expect(ssoErrorText(code)).toBe('Single sign-on did not work. Try again.')
+      expect(ssoErrorText(code)).toBe("Couldn't sign you in with single sign-on. Try again.")
     }
   })
 })

@@ -36,13 +36,13 @@ export function BackButton({
   )
 }
 
-/** The step's primary action: full width, one line, "...ing" label while it works. */
+/** The step's primary action: full width, one line, "…ing" label while it works. */
 export function SubmitButton({
   pending = false, busy, disabled = false, type = 'submit', onClick, id, children,
 }: {
   id?: string
   pending?: boolean
-  /** The label while pending, for example "Continuing...". */
+  /** The label while pending, for example "Continuing…". */
   busy?: string
   disabled?: boolean
   type?: 'submit' | 'button'
@@ -51,7 +51,7 @@ export function SubmitButton({
 }) {
   return (
     <Button id={id} type={type} className="w-full" disabled={pending || disabled} aria-busy={pending || undefined} onClick={onClick}>
-      {pending ? <><Spinner aria-hidden /> {busy ?? tr('parts.working', "Working...")}</> : children}
+      {pending ? <><Spinner aria-hidden /> {busy ?? tr('parts.working', "Working…")}</> : children}
     </Button>
   )
 }
@@ -97,7 +97,7 @@ export function LegalLink({ href, children }: { href: string; children: ReactNod
 }
 
 /**
- * The "By continuing, you agree to..." caption under a step: the signing-in app's own terms and privacy policy, from
+ * The "By continuing, you agree to…" caption under a step: the signing-in app's own terms and privacy policy, from
  * its branding. An app with neither shows nothing.
  */
 export function LegalLine({ lead, className }: { lead: string; className?: string }) {
@@ -109,8 +109,8 @@ export function LegalLine({ lead, className }: { lead: string; className?: strin
     <p data-lx-part="legal" className={cn('m-0 text-center text-label leading-5 text-pretty text-[var(--lx-fg-muted)]', className)}>
       {lead}{' '}
       {terms ? <LegalLink href={terms}>{tr('parts.terms', "Terms")}</LegalLink> : null}
-      {terms && privacy ? ' and ' : null}
-      {privacy ? <LegalLink href={privacy}>{tr('parts.privacy_policy', "Privacy Policy")}</LegalLink> : null}
+      {terms && privacy ? <> {tr('parts.and', "and")} </> : null}
+      {privacy ? <LegalLink href={privacy}>{tr('parts.privacy_policy', "Privacy policy")}</LegalLink> : null}
     </p>
   )
 }
@@ -141,7 +141,7 @@ export function SecurityNotice({ children, className }: { children: ReactNode; c
  * `onComplete` runs once the value reaches `length` digits, as the per-digit boxes' onComplete did.
  */
 export function OtpField({
-  value, onChange, onComplete, label = '6-digit verification code', length = 6, autoFocus = true, id, error,
+  value, onChange, onComplete, label, length = 6, autoFocus = true, id, error,
 }: {
   value: string
   onChange: (next: string) => void
@@ -155,7 +155,7 @@ export function OtpField({
   const auto = useId()
   const fieldId = id ?? auto
   return (
-    <SoftField label={label} htmlFor={fieldId} error={error}>
+    <SoftField label={label ?? tr('parts.code_label', "6-digit verification code")} htmlFor={fieldId} error={error}>
       <Input
         id={fieldId}
         name="code"

@@ -14,7 +14,7 @@ const slugify = (s: string) =>
 function Node({ node, depth, rootId }: { node: AccountOrgTreeNode; depth: number; rootId: string }) {
   return (
     <>
-      <div className="flex min-h-12 flex-wrap items-center gap-2 border-t border-[var(--lx-border)] py-2 first:border-t-0" style={{ paddingLeft: depth * 20 }}>
+      <div className="flex min-h-12 flex-wrap items-center gap-2 border-t border-[var(--lx-border)] py-2 first:border-t-0" /* design-allow: style (a tree row indents by its depth) */ style={{ paddingLeft: depth * 20 }}>
         <Building2 size={16} className="shrink-0 text-[var(--lx-fg-muted)]" aria-hidden />
         <span className="text-body font-medium">{node.name}</span>
         <KindChip kind={node.kind} />

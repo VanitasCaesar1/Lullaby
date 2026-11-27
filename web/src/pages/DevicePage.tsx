@@ -75,14 +75,14 @@ export function DevicePage() {
       const res = await fetch(`${issuer}/device/status?user_code=${encodeURIComponent(formattedCode)}`)
       const data = await res.json()
       if (!res.ok) {
-        setError(data.error_description || data.error || tr('device.invalid_code', "Invalid code"))
+        setError(data.error_description || data.error || tr('device.invalid_code', "Couldn't find that code. Check the code on your device and try again."))
         setLoading(false)
         return
       }
       setDeviceStatus(data)
       setStep('consent')
     } catch {
-      setError(tr('common.network_error', "Network error. Please try again."))
+      setError(tr('common.network_error', "Couldn't reach the server. Check your connection and try again."))
     }
     setLoading(false)
   }
@@ -106,10 +106,10 @@ export function DevicePage() {
         setStep(action === 'allow' ? 'success' : 'denied')
       } else {
         const data = await res.json().catch(() => ({}))
-        setError(data.error_description || data.error || tr('device.could_not_complete', "Could not complete the request. Try again."))
+        setError(data.error_description || data.error || tr('device.could_not_complete', "Couldn't connect your device. Try again."))
       }
     } catch {
-      setError(tr('common.network_error', "Network error. Please try again."))
+      setError(tr('common.network_error', "Couldn't reach the server. Check your connection and try again."))
     }
     setLoading(false)
   }
@@ -143,7 +143,7 @@ export function DevicePage() {
 
             <ErrorMessage error={error} />
 
-            <SubmitButton pending={loading} busy={tr('common.continuing', "Continuing...")} disabled={!isComplete} id="verify-btn">{tr('common.continue', "Continue")}</SubmitButton>
+            <SubmitButton pending={loading} busy={tr('common.continuing', "Continuing…")} disabled={!isComplete} id="verify-btn">{tr('common.continue', "Continue")}</SubmitButton>
           </form>
         </>
       )}
@@ -156,7 +156,7 @@ export function DevicePage() {
           ) : (
             <IconBadge><Smartphone /></IconBadge>
           )}
-          <StepHeader title={tr('device.sign_in_to_app', "Sign in to {app}").replace('{app}', deviceStatus.client_name)} className="mb-6">
+          <StepHeader title={tr('device.sign_in_to_app', "Sign in to {app}", { app: deviceStatus.client_name })} className="mb-6">
             {deviceStatus.client_description || tr('device.app_wants_access', "This app wants to access your account")}
           </StepHeader>
 
@@ -180,7 +180,7 @@ export function DevicePage() {
         <div role="status">
           <IconBadge tone="positive"><CheckCircle /></IconBadge>
           <StepHeader title={tr('device.connected', "Device connected")} className="mb-0">
-            {tr('device.connected_body', "You have successfully signed in on your device. You can close this page.")}
+            {tr('device.connected_body', "You're signed in on your device. You can close this page.")}
           </StepHeader>
         </div>
       )}
@@ -189,8 +189,8 @@ export function DevicePage() {
       {step === 'denied' && (
         <div role="status">
           <IconBadge tone="error"><XCircle /></IconBadge>
-          <StepHeader title={tr('device.denied', "Request denied")} className="mb-0">
-            {tr('device.denied_body', "The device sign-in request was denied. You can close this page.")}
+          <StepHeader title={tr('device.denied', "Device not signed in")} className="mb-0">
+            {tr('device.denied_body', "You denied the sign-in. You can close this page.")}
           </StepHeader>
         </div>
       )}

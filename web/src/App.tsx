@@ -13,6 +13,7 @@ import { Skeleton, SoftPage, SoftPageHeader } from '@/components/soft/soft-kit'
 import { signInPath } from '@/lib/returnTo'
 import { useProductName } from '@/lib/product'
 import { usePageTitle } from '@/lib/document-title'
+import { tr } from '@/lib/i18n'
 
 function named<T extends Record<string, React.ComponentType<any>>, K extends keyof T>(
   load: () => Promise<T>,
@@ -42,6 +43,7 @@ const SsoConfirm = named(() => import('@/pages/auth/SsoConfirm'), 'SsoConfirm')
 const AppHandoff = named(() => import('@/pages/AppHandoff'), 'AppHandoff')
 const Invite = named(() => import('@/pages/Invite'), 'Invite')
 const OrgSetup = named(() => import('@/pages/OrgSetup'), 'OrgSetup')
+const SignedOut = named(() => import('@/pages/SignedOut'), 'SignedOut')
 
 // Dashboard pages
 const Overview = React.lazy(() => import('@/pages/dashboard/Overview'))
@@ -223,7 +225,7 @@ function LoginRedirect() {
 function SignInFallback() {
   return (
     <SignInFrame>
-      <div role="status" aria-label="Loading" className="flex flex-col gap-4">
+      <div role="status" aria-label={tr('common.loading', "Loading")} className="flex flex-col gap-4">
         <Skeleton className="mx-auto h-7 w-2/3 rounded-xl" />
         <Skeleton className="h-12 rounded-2xl" />
         <Skeleton className="h-12 rounded-2xl" />
@@ -238,7 +240,7 @@ function PageFallback({ title }: { title: string }) {
   return (
     <SoftPage>
       <SoftPageHeader title={title} />
-      <div role="status" aria-label="Loading" className="flex flex-col gap-3">
+      <div role="status" aria-label="Loading" /* design-allow: copy (the console and account pages stay English) */ className="flex flex-col gap-3">
         {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-14 rounded-2xl" />)}
       </div>
     </SoftPage>
@@ -346,6 +348,8 @@ export default function App() {
             <Route path="/register" element={<Navigate to="/universal-login" replace />} />
             <Route path="/universal-login" element={<UniversalLogin />} />
             <Route path="/signed-in" element={<AppHandoff />} />
+            {/* Where GET /oauth/end-session ends when the app asked for no registered address to return to. */}
+            <Route path="/signed-out" element={<SignedOut />} />
             <Route path="/device" element={<DevicePage />} />
             <Route path="/authorize/consent" element={<ConsentPage />} />
             <Route path="/password/reset" element={<PasswordReset />} />

@@ -8,7 +8,8 @@ import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Textarea } from '@/components/shadcn/textarea'
 import { EmptyState, Notice, SegmentedControl, SoftField, TintTag } from '@/components/soft/soft-kit'
-import { ENCRYPTION_NOTE, fingerprintDisplay } from '@/lib/samlSp'
+import { fingerprintDisplay, productName } from '@/lib/samlSp'
+import { tr } from '@/lib/i18n'
 import { OtpField, StepHeader, SubmitButton } from '@/pages/auth/signin-parts'
 import {
   setupApi, SetupError, type OidcInput, type SamlInput, type ScimDirectory, type SetupDomain, type SetupState,
@@ -27,8 +28,17 @@ import {
  * authenticator app; the page says so where it matters.
  */
 
-const STEP_LABEL: Record<SetupStep, string> = {
-  code: 'Code', domain: 'Domain', connection: 'Connection', test: 'Test', submit: 'Submit', directory: 'Directory', finish: 'Finish',
+/** Each step's name in the step list, in the page's language. */
+function stepLabel(step: SetupStep): string {
+  return {
+    code: tr('setup.step_code', "Code"),
+    domain: tr('setup.step_domain', "Domain"),
+    connection: tr('setup.step_connection', "Connection"),
+    test: tr('setup.step_test', "Test"),
+    submit: tr('setup.step_submit', "Send"),
+    directory: tr('setup.step_directory', "Directory"),
+    finish: tr('setup.step_finish', "Finish"),
+  }[step]
 }
 
 function errorText(err: unknown): string {
@@ -80,13 +90,13 @@ export function OrgSetup() {
   }, [])
 
   if (phase === 'loading') {
-    return <SignInFrame size="wide"><StepHeader title="Opening the setup page">One moment.</StepHeader></SignInFrame>
+    return <SignInFrame size="wide"><StepHeader title={tr('setup.opening', "Opening the setup page…")} /></SignInFrame>
   }
   if (phase === 'gone') {
     return (
       <SignInFrame size="wide">
-        <StepHeader title="This setup link is not available">
-          Open the link from your email again. If it still does not work, ask the organization that sent it for a new link.
+        <StepHeader title={tr('setup.gone', "This setup link doesn't work")}>
+          {tr('setup.gone_body', "Open the link from your email again. If it still doesn't work, ask the organization that sent it for a new link.")}
         </StepHeader>
       </SignInFrame>
     )
@@ -94,8 +104,8 @@ export function OrgSetup() {
   if (phase === 'done') {
     return (
       <SignInFrame size="wide">
-        <StepHeader title="Setup finished">
-          The owners of {st?.org.name ?? 'the organization'} have been told. Nothing is live until one of them approves it. This link no longer works, and you can close this page.
+        <StepHeader title={tr('setup.done', "Setup finished")}>
+          {tr('setup.done_body', "The owners of {org} have been told. Nothing is live until one of them approves it. This link no longer works, and you can close this page.", { org: st?.org.name ?? tr('common.the_organization', "the organization") })}
         </StepHeader>
       </SignInFrame>
     )
@@ -109,14 +119,14 @@ export function OrgSetup() {
   const index = steps.indexOf(step)
   return (
     <SignInFrame size="wide">
-      <StepHeader title={`Set up single sign-on for ${st.org.name}`}>
-        Nothing you save here goes live until an owner approves it.
+      <StepHeader title={tr('setup.title_org', "Set up single sign-on for {org}", { org: st.org.name })}>
+        {tr('setup.nothing_live', "Nothing you save here goes live until an owner approves it.")}
       </StepHeader>
-      <ol aria-label="Steps" className="m-0 mb-6 flex list-none flex-wrap justify-center gap-2 p-0">
+      <ol aria-label={tr('setup.steps', "Steps")} className="m-0 mb-6 flex list-none flex-wrap justify-center gap-2 p-0">
         {steps.map((s, i) => (
           <li key={s}>
             <TintTag tone={s === step ? 'blue' : i < index ? 'positive' : 'neutral'}>
-              <span aria-current={s === step ? 'step' : undefined}>{i + 1}. {STEP_LABEL[s]}</span>
+              <span aria-current={s === step ? 'step' : undefined}>{i + 1}. {stepLabel(s)}</span>
             </TintTag>
           </li>
         ))}
@@ -130,8 +140,8 @@ export function OrgSetup() {
       {step === 'finish' && <FinishStep st={st} onDone={() => setPhase('done')} />}
 
       <div className="mt-6 flex justify-between gap-3">
-        <Button variant="ghost" disabled={index <= 0} onClick={() => setStep(steps[index - 1])}>Back</Button>
-        {index < steps.length - 1 && <Button onClick={() => setStep(steps[index + 1])}>Continue</Button>}
+        <Button variant="ghost" disabled={index <= 0} onClick={() => setStep(steps[index - 1])}>{tr('parts.back', "Back")}</Button>
+        {index < steps.length - 1 && <Button onClick={() => setStep(steps[index + 1])}>{tr('common.continue', "Continue")}</Button>}
       </div>
     </SignInFrame>
   )
@@ -166,20 +176,22 @@ function CodeStep({ token, onSignedIn }: { token: string; onSignedIn: () => Prom
 
   return (
     <SignInFrame>
-      <StepHeader title="Set up single sign-on">
-        {sent ? `We sent a code to ${sent.masked}. It expires soon.` : 'We will email a one-time code to the address this link was sent to.'}
+      <StepHeader title={tr('setup.title', "Set up single sign-on")}>
+        {sent
+          ? tr('setup.code_sent', "We sent a code to {contact}. It expires soon.", { contact: sent.masked })
+          : tr('setup.code_intro', "We'll email a one-time code to the address this link was sent to.")}
       </StepHeader>
       {sent ? (
         <form onSubmit={(e: FormEvent) => { e.preventDefault(); void verify(code) }} className="flex flex-col gap-4">
           <OtpField value={code} onChange={setCode} onComplete={(c) => void verify(c)} />
           <ErrorMessage error={error} />
-          <SubmitButton pending={pending} busy="Checking..." disabled={code.length !== 6}>Continue</SubmitButton>
-          <Button type="button" variant="ghost" onClick={() => void send()} disabled={pending}>Send a new code</Button>
+          <SubmitButton pending={pending} busy={tr('common.checking', "Checking…")} disabled={code.length !== 6}>{tr('common.continue', "Continue")}</SubmitButton>
+          <Button type="button" variant="ghost" onClick={() => void send()} disabled={pending}>{tr('common.send_new_code', "Send a new code")}</Button>
         </form>
       ) : (
         <div className="flex flex-col gap-4">
           <ErrorMessage error={error} />
-          <SubmitButton type="button" pending={pending} busy="Sending..." onClick={() => void send()}>Send me a code</SubmitButton>
+          <SubmitButton type="button" pending={pending} busy={tr('common.sending', "Sending…")} onClick={() => void send()}>{tr('ul.email_me_a_code', "Email me a code")}</SubmitButton>
         </div>
       )}
     </SignInFrame>
@@ -188,11 +200,14 @@ function CodeStep({ token, onSignedIn }: { token: string; onSignedIn: () => Prom
 
 // ── Domain ───────────────────────────────────────────────────────────────────
 
-const METHODS: { id: SetupDomain['verification_method']; label: string }[] = [
-  { id: 'dns_text', label: 'DNS TXT record' },
-  { id: 'dns_cname', label: 'DNS CNAME record' },
-  { id: 'http_file', label: 'File on your website' },
-]
+/** The ways to prove a domain, in the page's language. */
+function methods(): { id: SetupDomain['verification_method']; label: string }[] {
+  return [
+    { id: 'dns_text', label: tr('setup.method_txt', "DNS TXT record") },
+    { id: 'dns_cname', label: tr('setup.method_cname', "DNS CNAME record") },
+    { id: 'http_file', label: tr('setup.method_file', "File on your website") },
+  ]
+}
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -217,29 +232,29 @@ function DomainStep({ st, reload }: { st: SetupState; reload: () => Promise<Setu
   }
 
   return (
-    <Section title="Your domains">
+    <Section title={tr('setup.domains', "Your domains")}>
       <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">
-        Prove the organization controls the domains its people sign in with. A verified domain still waits for an owner to approve it.
+        {tr('setup.domains_body', "Prove the organization controls the domains its people sign in with. A verified domain still waits for an owner to approve it.")}
       </p>
       <form
         className="flex flex-wrap items-end gap-2"
         onSubmit={(e) => { e.preventDefault(); const d = domain.trim(); if (d) void run('add', async () => { await setupApi.addDomain(d, method); setDomain('') }) }}
       >
-        <SoftField label="Domain" className="min-w-0 flex-1"><Input placeholder="example.com" value={domain} onChange={(e) => setDomain(e.target.value)} /></SoftField>
-        <SoftField label="Proof by">
+        <SoftField label={tr('setup.domain', "Domain")} className="min-w-0 flex-1"><Input placeholder="example.com" value={domain} onChange={(e) => setDomain(e.target.value)} /></SoftField>
+        <SoftField label={tr('setup.proof_by', "Proof by")}>
           <select
             className="h-10 rounded-2xl bg-[var(--lx-bg-subtle)] px-3 text-body-sm"
             value={method}
             onChange={(e) => setMethod(e.target.value as SetupDomain['verification_method'])}
-            aria-label="Proof by"
+            aria-label={tr('setup.proof_by', "Proof by")}
           >
-            {METHODS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+            {methods().map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
           </select>
         </SoftField>
-        <Button type="submit" disabled={busy === 'add' || !domain.trim()}>Add</Button>
+        <Button type="submit" disabled={busy === 'add' || !domain.trim()}>{tr('setup.add', "Add")}</Button>
       </form>
       <ErrorMessage error={error} />
-      {rows.length === 0 ? <EmptyState compact title="No domains yet" /> : (
+      {rows.length === 0 ? <EmptyState compact title={tr('setup.no_domains', "No domains yet")} /> : (
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {rows.map((d) => (
             <li key={d.id} className="rounded-2xl bg-[var(--lx-bg-subtle)] p-3.5">
@@ -247,18 +262,18 @@ function DomainStep({ st, reload }: { st: SetupState; reload: () => Promise<Setu
                 <span className="flex min-w-0 items-center gap-2"><Globe aria-hidden className="size-4 shrink-0 text-[var(--lx-fg-muted)]" /><span className="truncate text-body font-medium">{d.domain}</span></span>
                 <span className="flex items-center gap-2">
                   {d.verified
-                    ? <TintTag tone={d.approved ? 'positive' : 'warning'}><CheckCircle aria-hidden className="size-3" /> {d.approved ? 'Verified and approved' : 'Verified, waiting for an owner'}</TintTag>
+                    ? <TintTag tone={d.approved ? 'positive' : 'warning'}><CheckCircle aria-hidden className="size-3" /> {d.approved ? tr('setup.verified_approved', "Verified and approved") : tr('setup.verified_waiting', "Verified, waiting for an owner")}</TintTag>
                     : <Button variant="outline" disabled={busy === d.id} onClick={() => void run(d.id, async () => {
                       const res = await setupApi.verifyDomain(d.id)
-                      setNotes((n) => ({ ...n, [d.id]: res.verified ? '' : 'We did not find it yet. DNS changes can take a few minutes to spread; try again shortly.' }))
-                    })}>{busy === d.id ? 'Checking...' : 'Verify'}</Button>}
-                  {d.removable && <Button variant="ghost" size="icon-sm" aria-label={`Remove ${d.domain}`} disabled={busy === d.id} onClick={() => void run(d.id, () => setupApi.removeDomain(d.id))}><Trash2 aria-hidden /></Button>}
+                      setNotes((n) => ({ ...n, [d.id]: res.verified ? '' : tr('setup.not_found_yet', "We didn't find it yet. DNS changes can take a few minutes to spread, so try again shortly.") }))
+                    })}>{busy === d.id ? tr('common.checking', "Checking…") : tr('ul.verify', "Verify")}</Button>}
+                  {d.removable && <Button variant="ghost" size="icon-sm" aria-label={tr('setup.remove_domain', "Remove {domain}", { domain: d.domain })} disabled={busy === d.id} onClick={() => void run(d.id, () => setupApi.removeDomain(d.id))}><Trash2 aria-hidden /></Button>}
                 </span>
               </div>
               {!d.verified && d.verification_token && (
                 <div className="mt-2 flex flex-col gap-1.5">
                   {d.instructions && <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">{d.instructions}</p>}
-                  <div className="flex items-center gap-2"><code className="min-w-0 flex-1 truncate font-mono text-label">{d.verification_token}</code><CopyButton text={d.verification_token} label="Copy the verification value" /></div>
+                  <div className="flex items-center gap-2"><code className="min-w-0 flex-1 truncate font-mono text-label">{d.verification_token}</code><CopyButton text={d.verification_token} label={tr('setup.copy_value', "Copy the verification value")} /></div>
                   {notes[d.id] && <Notice tone="warning">{notes[d.id]}</Notice>}
                 </div>
               )}
@@ -282,7 +297,7 @@ function Fact({ label, value }: { label: string; value: string }) {
         <p className="m-0 text-caption leading-4 text-[var(--lx-fg-muted)]">{label}</p>
         <p className="m-0 truncate font-mono text-label leading-5" title={value}>{value}</p>
       </div>
-      <CopyButton text={value} label={`Copy ${label}`} />
+      <CopyButton text={value} label={tr('setup.copy_named', "Copy {name}", { name: label })} />
     </div>
   )
 }
@@ -326,56 +341,61 @@ function ConnectionStep({ st, reload }: { st: SetupState; reload: () => Promise<
   }
 
   return (
-    <Section title="Your identity provider">
+    <Section title={tr('setup.idp', "Your identity provider")}>
       <SegmentedControl
-        label="Protocol"
+        label={tr('setup.protocol', "Protocol")}
         value={kind}
         onChange={(v) => setKind(v as Kind)}
         items={[{ value: 'saml', label: 'SAML' }, { value: 'oidc', label: 'OpenID Connect' }]}
       />
-      <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">Enter these in your identity provider first:</p>
+      <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">{tr('setup.enter_first', "Enter these in your identity provider first:")}</p>
       {kind === 'saml' ? (
         <div className="flex flex-col gap-2">
-          <Fact label="Entity ID" value={sso.sp.saml_entity_id} />
-          <Fact label="ACS URL" value={sso.sp.saml_acs_url} />
-          <Fact label="Metadata URL" value={sso.sp.saml_metadata_url} />
+          <Fact label={tr('setup.entity_id', "Entity ID")} value={sso.sp.saml_entity_id} />
+          <Fact label={tr('setup.acs_url', "ACS URL")} value={sso.sp.saml_acs_url} />
+          <Fact label={tr('setup.metadata_url', "Metadata URL")} value={sso.sp.saml_metadata_url} />
           {sso.sp.saml_sp_key?.status === 'ready' && sso.sp.saml_sp_key.certificate_sha256 && (
-            <Fact label="Certificate fingerprint" value={fingerprintDisplay(sso.sp.saml_sp_key.certificate_sha256)} />
+            <Fact label={tr('setup.fingerprint', "Certificate fingerprint")} value={fingerprintDisplay(sso.sp.saml_sp_key.certificate_sha256)} />
           )}
-          <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">{ENCRYPTION_NOTE}</p>
+          {/* The same words as samlSp's ENCRYPTION_NOTE, which the console shows in English. */}
+          <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">{tr('setup.encryption_note', "Encrypted assertions: {product} decrypts AES-128 (CBC or GCM) with RSA-OAEP (SHA-1) only. In your identity provider sign the SAML response, and if you encrypt, choose AES-128.", { product: productName() })}</p>
         </div>
-      ) : <Fact label="Redirect URL" value={sso.sp.oidc_callback_url} />}
+      ) : <Fact label={tr('setup.redirect_url', "Redirect URL")} value={sso.sp.oidc_callback_url} />}
 
       <form onSubmit={save} className="flex flex-col gap-3">
         {kind === 'saml' ? (
           <>
             <SegmentedControl
-              label="How to give us the settings"
+              label={tr('setup.how_to_give', "How to give us the settings")}
               value={mode}
               onChange={(v) => setMode(v as SamlMode)}
-              items={[{ value: 'url', label: 'Metadata URL' }, { value: 'xml', label: 'Metadata file' }, { value: 'manual', label: 'By hand' }]}
+              items={[
+                { value: 'url', label: tr('setup.metadata_url', "Metadata URL") },
+                { value: 'xml', label: tr('setup.metadata_file', "Metadata file") },
+                { value: 'manual', label: tr('setup.by_hand', "By hand") },
+              ]}
             />
-            {mode === 'url' && <SoftField label="Metadata URL"><Input type="url" placeholder="https://" value={saml.metadata_url} onChange={(e) => setSaml({ ...saml, metadata_url: e.target.value })} /></SoftField>}
-            {mode === 'xml' && <SoftField label="Metadata XML"><Textarea value={saml.metadata_xml} onChange={(e) => setSaml({ ...saml, metadata_xml: e.target.value })} /></SoftField>}
+            {mode === 'url' && <SoftField label={tr('setup.metadata_url', "Metadata URL")}><Input type="url" placeholder="https://" value={saml.metadata_url} onChange={(e) => setSaml({ ...saml, metadata_url: e.target.value })} /></SoftField>}
+            {mode === 'xml' && <SoftField label={tr('setup.metadata_xml', "Metadata XML")}><Textarea value={saml.metadata_xml} onChange={(e) => setSaml({ ...saml, metadata_xml: e.target.value })} /></SoftField>}
             {mode === 'manual' && (
               <>
-                <SoftField label="Identity provider entity ID"><Input value={saml.idp_entity_id} onChange={(e) => setSaml({ ...saml, idp_entity_id: e.target.value })} /></SoftField>
-                <SoftField label="Sign-on URL"><Input type="url" value={saml.idp_sso_url} onChange={(e) => setSaml({ ...saml, idp_sso_url: e.target.value })} /></SoftField>
-                <SoftField label="Signing certificate (PEM)"><Textarea value={saml.idp_certificate} onChange={(e) => setSaml({ ...saml, idp_certificate: e.target.value })} /></SoftField>
+                <SoftField label={tr('setup.idp_entity_id', "Identity provider entity ID")}><Input value={saml.idp_entity_id} onChange={(e) => setSaml({ ...saml, idp_entity_id: e.target.value })} /></SoftField>
+                <SoftField label={tr('setup.sign_on_url', "Sign-on URL")}><Input type="url" value={saml.idp_sso_url} onChange={(e) => setSaml({ ...saml, idp_sso_url: e.target.value })} /></SoftField>
+                <SoftField label={tr('setup.signing_cert', "Signing certificate (PEM)")}><Textarea value={saml.idp_certificate} onChange={(e) => setSaml({ ...saml, idp_certificate: e.target.value })} /></SoftField>
               </>
             )}
           </>
         ) : (
           <>
-            <SoftField label="Issuer URL"><Input type="url" placeholder="https://" value={oidc.issuer} onChange={(e) => setOidc({ ...oidc, issuer: e.target.value })} /></SoftField>
-            <SoftField label="Client ID"><Input value={oidc.client_id} onChange={(e) => setOidc({ ...oidc, client_id: e.target.value })} /></SoftField>
-            <SoftField label="Client secret" help="Stored encrypted. Leave it empty to keep the one already saved."><Input type="password" autoComplete="off" value={oidc.client_secret} onChange={(e) => setOidc({ ...oidc, client_secret: e.target.value })} /></SoftField>
+            <SoftField label={tr('setup.issuer_url', "Issuer URL")}><Input type="url" placeholder="https://" value={oidc.issuer} onChange={(e) => setOidc({ ...oidc, issuer: e.target.value })} /></SoftField>
+            <SoftField label={tr('setup.client_id', "Client ID")}><Input value={oidc.client_id} onChange={(e) => setOidc({ ...oidc, client_id: e.target.value })} /></SoftField>
+            <SoftField label={tr('setup.client_secret', "Client secret")} help={tr('setup.client_secret_help', "Stored encrypted. Leave it empty to keep the one already saved.")}><Input type="password" autoComplete="off" value={oidc.client_secret} onChange={(e) => setOidc({ ...oidc, client_secret: e.target.value })} /></SoftField>
           </>
         )}
         <ErrorMessage error={error} />
-        {saved && <Notice tone="positive">Saved as a draft. Next, test it.</Notice>}
-        {draft && !saved && <Notice tone="info">A draft is saved (version {draft.version}). Saving again replaces it.</Notice>}
-        <SubmitButton pending={busy} busy="Saving...">Save settings</SubmitButton>
+        {saved && <Notice tone="positive">{tr('setup.saved_draft', "Saved as a draft. Next, test it.")}</Notice>}
+        {draft && !saved && <Notice tone="info">{tr('setup.draft_saved', "A draft is saved (version {version}). Saving again replaces it.", { version: draft.version })}</Notice>}
+        <SubmitButton pending={busy} busy={tr('ul.saving', "Saving…")}>{tr('setup.save_settings', "Save settings")}</SubmitButton>
       </form>
     </Section>
   )
@@ -399,14 +419,16 @@ function TestStep({ st, reload }: { st: SetupState; reload: () => Promise<SetupS
   }
 
   return (
-    <Section title="Test the sign-in">
-      {!draft ? <Notice tone="warning">Save your identity provider's settings first.</Notice> : (
+    <Section title={tr('setup.test_title', "Test the sign-in")}>
+      {!draft ? <Notice tone="warning">{tr('setup.save_first', "Save your identity provider's settings first.")}</Notice> : (
         <>
           <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">
-            You will sign in at your identity provider and come back here. The test signs nobody in.
+            {tr('setup.test_body', "You'll sign in at your identity provider and come back here. The test signs nobody in.")}
           </p>
           <ErrorMessage error={error} />
-          <SubmitButton type="button" pending={busy} busy="Opening..." onClick={() => void start()}>{last ? 'Run the test again' : 'Start the test'}</SubmitButton>
+          <SubmitButton type="button" pending={busy} busy={tr('ul.opening', "Opening…")} onClick={() => void start()}>
+            {last ? tr('setup.test_again', "Run the test again") : tr('setup.test_start', "Start the test")}
+          </SubmitButton>
         </>
       )}
       {last && (
@@ -429,30 +451,38 @@ function SubmitStep({ st, reload }: { st: SetupState; reload: () => Promise<Setu
     try { await action(); await reload() } catch (err) { setError(errorText(err)) } finally { setBusy(false) }
   }
 
-  if (!draft) return <Section title="Send it for approval"><Notice tone="warning">There is nothing to send yet. Save your settings first.</Notice></Section>
+  if (!draft) {
+    return (
+      <Section title={tr('setup.send_title', "Send it for approval")}>
+        <Notice tone="warning">{tr('setup.nothing_to_send', "There's nothing to send yet. Save your settings first.")}</Notice>
+      </Section>
+    )
+  }
   const submitted = draft.status === 'submitted'
   return (
-    <Section title="Send it for approval">
+    <Section title={tr('setup.send_title', "Send it for approval")}>
       {submitted ? (
-        <Notice tone="positive" title="Waiting for an owner to approve">The owners of {st.org.name} were emailed what changes. You can finish here.</Notice>
+        <Notice tone="positive" title={tr('setup.waiting_owner', "Waiting for an owner to approve")}>
+          {tr('setup.owners_emailed', "The owners of {org} were emailed what changes. You can finish here.", { org: st.org.name })}
+        </Notice>
       ) : (
         <>
           <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">
-            An owner reviews what changes and approves it with a passkey or authenticator app. Until then the organization's sign-in does not change.
+            {tr('setup.send_body', "An owner reviews what changes and approves it with a passkey or authenticator app. Until then the organization's sign-in doesn't change.")}
           </p>
           {draft.diff.length > 0 && (
             <ul className="m-0 list-disc pl-5 text-label leading-5">
-              {draft.diff.slice(0, 8).map((c) => <li key={c.field}>{c.secret ? `${c.field} (changed)` : c.field}</li>)}
+              {draft.diff.slice(0, 8).map((c) => <li key={c.field}>{c.secret ? tr('setup.field_changed', "{field} (changed)", { field: c.field }) : c.field}</li>)}
             </ul>
           )}
-          {!draft.tested && <Notice tone="warning">This version has not passed a test sign-in. You can still send it, but the owners will see that it was not tested.</Notice>}
+          {!draft.tested && <Notice tone="warning">{tr('setup.untested', "This version hasn't passed a test sign-in. You can still send it, but the owners will see that it wasn't tested.")}</Notice>}
           <ErrorMessage error={error} />
           {note && <Notice tone="info">{note}</Notice>}
-          <SubmitButton type="button" pending={busy} busy="Sending..." onClick={() => void run(async () => {
+          <SubmitButton type="button" pending={busy} busy={tr('common.sending', "Sending…")} onClick={() => void run(async () => {
             const res = await setupApi.submit(draft.version)
-            setNote(res.owners_mailed ? '' : 'The owners were emailed a moment ago, so no second email was sent.')
-          })}>Send for approval</SubmitButton>
-          <Button type="button" variant="ghost" disabled={busy} onClick={() => void run(() => setupApi.discard(draft.version))}>Discard this draft</Button>
+            setNote(res.owners_mailed ? '' : tr('setup.already_mailed', "The owners were emailed a moment ago, so no second email was sent."))
+          })}>{tr('setup.send', "Send for approval")}</SubmitButton>
+          <Button type="button" variant="ghost" disabled={busy} onClick={() => void run(() => setupApi.discard(draft.version))}>{tr('setup.discard', "Discard this draft")}</Button>
         </>
       )}
     </Section>
@@ -481,19 +511,19 @@ function FreshCode({ onFresh }: { onFresh: () => void }) {
   return (
     <div className="flex flex-col gap-3 rounded-2xl bg-[var(--lx-bg-subtle)] p-3.5">
       <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">
-        Making a token needs a new code from your email, so we know it is still you.
+        {tr('setup.fresh_code', "Making a token needs a new code from your email, so we know it's still you.")}
       </p>
       {requestId ? (
         <form onSubmit={(e: FormEvent) => { e.preventDefault(); void verify(code) }} className="flex flex-col gap-3">
           <OtpField value={code} onChange={setCode} onComplete={(c) => void verify(c)} />
           <ErrorMessage error={error} />
-          <SubmitButton pending={pending} busy="Checking..." disabled={code.length !== 6}>Continue</SubmitButton>
-          <Button type="button" variant="ghost" onClick={() => void send()} disabled={pending}>Send a new code</Button>
+          <SubmitButton pending={pending} busy={tr('common.checking', "Checking…")} disabled={code.length !== 6}>{tr('common.continue', "Continue")}</SubmitButton>
+          <Button type="button" variant="ghost" onClick={() => void send()} disabled={pending}>{tr('common.send_new_code', "Send a new code")}</Button>
         </form>
       ) : (
         <>
           <ErrorMessage error={error} />
-          <SubmitButton type="button" pending={pending} busy="Sending..." onClick={() => void send()}>Email me a code</SubmitButton>
+          <SubmitButton type="button" pending={pending} busy={tr('common.sending', "Sending…")} onClick={() => void send()}>{tr('ul.email_me_a_code', "Email me a code")}</SubmitButton>
         </>
       )}
     </div>
@@ -510,7 +540,7 @@ function DirectoryStep({ st, reload }: { st: SetupState; reload: () => Promise<S
   const [shown, setShown] = useState<{ token: string; label: string | null } | null>(null)
   if (!scim) return null
   const note = scimStepNote(scim)
-  if (note || !scim.available) return <Section title="Directory sync"><Notice tone="warning">{note}</Notice></Section>
+  if (note || !scim.available) return <Section title={tr('setup.directory', "Directory sync")}><Notice tone="warning">{note}</Notice></Section>
   const directory: ScimDirectory | null = scim.directory
   const slots = directory ? tokenSlots(directory) : 2
 
@@ -530,42 +560,41 @@ function DirectoryStep({ st, reload }: { st: SetupState; reload: () => Promise<S
   })
 
   return (
-    <Section title="Directory sync">
+    <Section title={tr('setup.directory', "Directory sync")}>
       <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">
-        Your identity provider can send your people to the organization. This step makes the token it needs. It only watches at first:
-        nobody gains or loses access until an owner switches it on.
+        {tr('setup.directory_body', "Your identity provider can send your people to the organization. This step makes the token it needs. It only watches at first: nobody gains or loses access until an owner switches it on.")}
       </p>
-      {directory && <Fact label="Base URL for your identity provider" value={directory.base_url} />}
+      {directory && <Fact label={tr('setup.base_url', "Base URL for your identity provider")} value={directory.base_url} />}
       <ErrorMessage error={error} />
       {shown && (
-        <Notice tone="positive" title="Copy this token now">
-          <span className="block">It is shown once. We keep only a scrambled copy, so nobody can show it to you again.</span>
-          <span className="mt-2 flex items-center gap-2"><code className="min-w-0 flex-1 break-all font-mono text-label">{shown.token}</code><CopyButton text={shown.token} label="Copy the token" /></span>
+        <Notice tone="positive" title={tr('setup.copy_now', "Copy this token now")}>
+          <span className="block">{tr('setup.shown_once', "It's shown once. We keep only a scrambled copy, so nobody can show it to you again.")}</span>
+          <span className="mt-2 flex items-center gap-2"><code className="min-w-0 flex-1 break-all font-mono text-label">{shown.token}</code><CopyButton text={shown.token} label={tr('setup.copy_token', "Copy the token")} /></span>
         </Notice>
       )}
       {!fresh ? <FreshCode onFresh={() => setFresh(true)} /> : (
         slots > 0 ? (
           <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void makeToken() }}>
-            <SoftField label="Label (optional)" className="min-w-0 flex-1"><Input placeholder="Entra" maxLength={80} value={label} onChange={(e) => setLabel(e.target.value)} /></SoftField>
-            <Button type="submit" disabled={busy === 'make'}>{busy === 'make' ? 'Making...' : directory ? 'Make a token' : 'Create the directory and a token'}</Button>
+            <SoftField label={tr('setup.token_label', "Label (optional)")} className="min-w-0 flex-1"><Input placeholder="Entra" maxLength={80} value={label} onChange={(e) => setLabel(e.target.value)} /></SoftField>
+            <Button type="submit" disabled={busy === 'make'}>{busy === 'make' ? tr('setup.making', "Making…") : directory ? tr('setup.make_token', "Make a token") : tr('setup.create_directory', "Create the directory and a token")}</Button>
           </form>
-        ) : <Notice tone="info">A directory holds two tokens at most. Revoke one of yours to make another.</Notice>
+        ) : <Notice tone="info">{tr('setup.two_tokens', "A directory holds two tokens at most. Revoke one of yours to make another.")}</Notice>
       )}
       {directory && (
         <>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {directory.tokens.filter((t) => !t.revoked_at).map((t) => (
               <li key={t.id} className="flex min-h-9 items-center justify-between gap-3 rounded-2xl bg-[var(--lx-bg-subtle)] px-3.5 py-2">
-                <span className="min-w-0 truncate text-body-sm">{t.label ?? 'Token'} <span className="text-[var(--lx-fg-muted)]">{t.last_used_at ? 'used' : 'not used yet'}</span></span>
-                <Button variant="ghost" size="icon-sm" aria-label={`Revoke ${t.label ?? 'the token'}`} disabled={!fresh || busy === t.id} onClick={() => void run(t.id, () => setupApi.revokeScimToken(t.id))}><Trash2 aria-hidden /></Button>
+                <span className="min-w-0 truncate text-body-sm">{t.label ?? tr('setup.token', "Token")} <span className="text-[var(--lx-fg-muted)]">{t.last_used_at ? tr('setup.used', "used") : tr('setup.not_used', "not used yet")}</span></span>
+                <Button variant="ghost" size="icon-sm" aria-label={tr('setup.revoke', "Revoke {name}", { name: t.label ?? tr('setup.the_token', "the token") })} disabled={!fresh || busy === t.id} onClick={() => void run(t.id, () => setupApi.revokeScimToken(t.id))}><Trash2 aria-hidden /></Button>
               </li>
             ))}
           </ul>
           {otherTokensNote(directory.other_live_tokens) && <p className="m-0 text-label text-[var(--lx-fg-muted)]">{otherTokensNote(directory.other_live_tokens)}</p>}
-          <p className="m-0 text-body-sm leading-5">{directory.counts.users} {directory.counts.users === 1 ? 'person' : 'people'} and {directory.counts.groups} {directory.counts.groups === 1 ? 'group' : 'groups'} received so far.</p>
+          <p className="m-0 text-body-sm leading-5">{receivedSoFar(directory.counts.users, directory.counts.groups)}</p>
           {directory.last_errors.length > 0 && (
             <div className="flex flex-col gap-1.5">
-              <p className="m-0 text-label font-medium">Latest errors from your identity provider</p>
+              <p className="m-0 text-label font-medium">{tr('setup.latest_errors', "Latest errors from your identity provider")}</p>
               <ul className="m-0 flex list-none flex-col gap-1 p-0 text-label leading-5 text-[var(--lx-fg-muted)]">
                 {directory.last_errors.map((e, i) => <li key={`${e.at}-${i}`}>{e.method} {e.route}: {e.status}{e.scim_type ? ` ${e.scim_type}` : ''}{e.detail ? `, ${e.detail}` : ''}</li>)}
               </ul>
@@ -579,24 +608,46 @@ function DirectoryStep({ st, reload }: { st: SetupState; reload: () => Promise<S
 
 // ── Finish ───────────────────────────────────────────────────────────────────
 
+/** "2 people and 1 group received so far." */
+function receivedSoFar(users: number, groups: number): string {
+  const people = users === 1 ? tr('setup.one_person', "1 person") : tr('setup.people', "{n} people", { n: users })
+  const teams = groups === 1 ? tr('setup.one_group', "1 group") : tr('setup.groups', "{n} groups", { n: groups })
+  return tr('setup.received', "{people} and {groups} received so far.", { people, groups: teams })
+}
+
+/** "1 token made", "2 tokens made". */
+function tokensMade(n: number): string {
+  return n === 1 ? tr('setup.one_token_made', "1 token made") : tr('setup.tokens_made', "{n} tokens made", { n })
+}
+
 function FinishStep({ st, onDone }: { st: SetupState; onDone: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const verified = (st.domains ?? []).filter((d) => d.verified).length
   const draft = st.sso?.draft
   return (
-    <Section title="Finish">
+    <Section title={tr('setup.step_finish', "Finish")}>
       <ul className="m-0 list-disc pl-5 text-body-sm leading-6">
-        {st.intents.includes('domain') && <li>{verified} {verified === 1 ? 'domain' : 'domains'} verified</li>}
-        {st.intents.includes('sso') && <li>Single sign-on: {draft ? (draft.status === 'submitted' ? 'sent for approval' : 'saved, not sent') : 'not set up'}</li>}
-        {st.intents.includes('scim') && st.scim?.available && <li>Directory sync: {st.scim.directory ? `${st.scim.directory.tokens.length} ${st.scim.directory.tokens.length === 1 ? 'token' : 'tokens'} made` : 'not set up'}</li>}
+        {st.intents.includes('domain') && (
+          <li>{verified === 1 ? tr('setup.one_domain_verified', "1 domain verified") : tr('setup.domains_verified', "{n} domains verified", { n: verified })}</li>
+        )}
+        {st.intents.includes('sso') && (
+          <li>{tr('setup.sso_state', "Single sign-on: {state}", {
+            state: draft
+              ? (draft.status === 'submitted' ? tr('setup.state_sent', "sent for approval") : tr('setup.state_saved', "saved, not sent"))
+              : tr('setup.state_none', "not set up"),
+          })}</li>
+        )}
+        {st.intents.includes('scim') && st.scim?.available && (
+          <li>{tr('setup.scim_state', "Directory sync: {state}", { state: st.scim.directory ? tokensMade(st.scim.directory.tokens.length) : tr('setup.state_none', "not set up") })}</li>
+        )}
       </ul>
-      <Notice tone="info">Finishing ends this link. The owners get a summary, and an owner can issue a new link if more is needed.</Notice>
+      <Notice tone="info">{tr('setup.finish_body', "Finishing ends this link. The owners get a summary, and an owner can send a new link if more is needed.")}</Notice>
       <ErrorMessage error={error} />
-      <SubmitButton type="button" pending={busy} busy="Finishing..." onClick={async () => {
+      <SubmitButton type="button" pending={busy} busy={tr('setup.finishing', "Finishing…")} onClick={async () => {
         setBusy(true); setError('')
         try { await setupApi.complete(); onDone() } catch (err) { setError(errorText(err)); setBusy(false) }
-      }}>Finish and end this link</SubmitButton>
+      }}>{tr('setup.finish', "Finish and end this link")}</SubmitButton>
     </Section>
   )
 }

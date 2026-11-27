@@ -1,5 +1,5 @@
 /**
- * The language of the hosted pages (sign-in, sign-up, codes, consent, device): English, Hindi, Spanish. The account
+ * The language of the hosted pages (sign-in, sign-up, codes, consent, device): English and Hindi. The account
  * pages and the console stay English for now. Docs: docs/src/advanced/languages.md.
  *
  * Which language: the `ui_locales` parameter (OpenID Connect; `/authorize` forwards it), then the one the person picked
@@ -7,26 +7,27 @@
  * deployment's `default_locale`), then English. Requests the hosted pages make send it as `Accept-Language`, so the
  * codes and links mailed to the person are in it too.
  *
- * Words: every string goes through `brandText(brand, key, english)` (lib/branding.ts): the operator's text for the key
- * in this language, else this language's catalogue (`src/i18n/<lang>.ts`), else the English given inline. `en.ts`
- * holds those same English strings; a test checks every key used is in every catalogue.
+ * Words: every string goes through `tr(key, english)`, `trNodes(key, english, nodes)` (a sentence with markup inside)
+ * or `brandText(brand, key, english)` (lib/branding.ts: the operator's text for the key in this language first), then
+ * this language's catalogue (`src/i18n/<lang>.ts`), else the English given inline. `en.ts` holds those same English
+ * strings; a test checks every key used is in every catalogue, and `check:design` fails on a hosted page's words that
+ * skip them.
  */
-import { useSyncExternalStore } from 'react'
+import { createElement, Fragment, useSyncExternalStore, type ReactNode } from 'react'
 import { en } from '@/i18n/en'
 import { hi } from '@/i18n/hi'
-import { es } from '@/i18n/es'
 
-export const LOCALES = ['en', 'hi', 'es'] as const
+export const LOCALES = ['en', 'hi'] as const
 export type Locale = (typeof LOCALES)[number]
 
 /** Each language's own name, for the picker. */
-export const LOCALE_NAMES: Record<Locale, string> = { en: 'English', hi: 'हिन्दी', es: 'Español' }
+export const LOCALE_NAMES: Record<Locale, string> = { en: 'English', hi: 'हिन्दी' }
 
-export const CATALOGUES: Record<Locale, Record<string, string>> = { en, hi, es }
+export const CATALOGUES: Record<Locale, Record<string, string>> = { en, hi }
 
 const STORAGE_KEY = 'lullaby.locale'
 
-/** The supported language a tag names (`es-MX` is `es`), or null. */
+/** The supported language a tag names (`hi-IN` is `hi`), or null; any other language is English's to answer. */
 export function supportedLocale(tag: string | null | undefined): Locale | null {
   const primary = (tag ?? '').trim().split(/[-_]/)[0]?.toLowerCase() ?? ''
   return (LOCALES as readonly string[]).includes(primary) ? (primary as Locale) : null
@@ -122,6 +123,18 @@ export function tr(key: string, english: string, vars?: Record<string, string | 
   let s = translate(key) ?? english
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v))
   return s
+}
+
+/**
+ * `tr` for a sentence with markup inside it ("We sent a link to <b>{email}</b>"): `{name}` placeholders are filled with
+ * the nodes in `vars`, so each language puts them where its word order needs them.
+ */
+export function trNodes(key: string, english: string, vars: Record<string, ReactNode>): ReactNode[] {
+  const s = translate(key) ?? english
+  return s.split(/(\{[a-z]+\})/).filter(Boolean).map((part, i) => {
+    const name = /^\{([a-z]+)\}$/.exec(part)?.[1]
+    return createElement(Fragment, { key: i }, name && name in vars ? vars[name] : part)
+  })
 }
 
 /** Forget the language (tests). */

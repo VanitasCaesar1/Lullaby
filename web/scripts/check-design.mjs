@@ -11,6 +11,8 @@
 //   var       a var(--x) that no token file defines      → a defined token
 //   style     an inline style= outside the allowlist     → a token or a class
 //   tokens    tokens.css is not what gen-tokens.mjs makes → run node scripts/gen-tokens.mjs
+//   copy      words on a hosted page that skip the catalogues → tr('key', 'English') or brandText(brand, 'key', 'English')
+//             with the key in src/i18n/en.ts and hi.ts (section 8)
 //
 // check-design.baseline.json lists the violations that existed when a rule was added, by file and rule; the check
 // fails only when a file has more than its baseline. Clear a file's entry when you fix it (`--write-baseline` rewrites
@@ -20,6 +22,7 @@ import { readFile, readdir, writeFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
 import { aliases, definedNames, radii, type as typeScale } from './gen-tokens.mjs'
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -47,6 +50,89 @@ const ALLOW = {
 // Variables other code defines: Base UI's positioning, Tailwind's internals, sonner's, the frame's brand inputs.
 const EXTERNAL_VARS = [/^--anchor-/, /^--available-/, /^--transform-origin$/, /^--positioner-/, /^--popup-/, /^--active-tab-/,
   /^--collapsible-/, /^--accordion-/, /^--scroll-area-/, /^--tw-/, /^--spacing$/, /^--b-/, /^--brand-/, /^--pu-/, /^--gap$/]
+
+// ── copy: the hosted pages draw every visible word from the catalogues (section 8) ──────────────────────────────
+// The hosted pages, and what is drawn inside the sign-in frame. The console and the account center stay English.
+const HOSTED = [
+  'App.tsx', // the hosted pages' loading card
+  'components/StatusCard.tsx',
+  'components/auth/SignInFrame.tsx',
+  'components/CaptchaWidget.tsx',
+  'pages/UniversalLogin.tsx',
+  'pages/ConsentPage.tsx',
+  'pages/DevicePage.tsx',
+  'pages/SignedOut.tsx',
+  'pages/AppHandoff.tsx',
+  'pages/MagicLink.tsx',
+  'pages/Invite.tsx',
+  'pages/OrgSetup.tsx',
+  'pages/auth/',
+  'pages/account/EmailChangeConfirm.tsx', // a link page drawn in the frame (StatusCard)
+]
+// Props and fields whose text a person sees or hears.
+const VISIBLE = new Set(['title', 'subtitle', 'label', 'placeholder', 'aria-label', 'alt', 'error', 'children', 'busy', 'message', 'help', 'hint'])
+// Calls whose arguments are already the catalogue's.
+const CATALOGUE_CALLS = new Set(['tr', 't', 'brandText'])
+// Words that stay as they are in every language: names and protocols.
+const NAMES = /^(Lullaby|SAML|OpenID Connect|OIDC|SCIM|SSO|OTP|DNS|PEM|Entra|Okta|Google|Microsoft|Apple|GitHub|Passkey)$/
+// Samples, not words: an address, a domain, a code mask.
+const SAMPLE = /^(https?:\/\/\S*|[\w.-]+\.[a-z]{2,}|[\w.+-]+@[\w.-]+|X{4}-X{4})$/
+// Class lists (a tone map's `error: 'bg-[…] text-[…]'`): every token has a dash, a bracket or a colon.
+const CLASSES = /^(?:\S*[-[\]:]\S*)(?: \S*[-[\]:]\S*)*$/
+
+const isHosted = (rel) => HOSTED.some((h) => rel === h || (h.endsWith('/') && rel.startsWith(h)))
+const isWords = (s) => {
+  const v = s.replace(/\s+/g, ' ').trim()
+  return /\p{L}/u.test(v) && !NAMES.test(v) && !SAMPLE.test(v) && !CLASSES.test(v)
+}
+
+/** Words in `text` (a hosted .tsx file) that do not come from the catalogues: [{ index, text }]. */
+function untranslated(text, fileName) {
+  const sf = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const out = []
+  const flag = (node, words) => out.push({ index: node.getStart(sf) + (node.kind === ts.SyntaxKind.JsxText ? node.getText(sf).search(/\S/) : 0), text: words })
+  // A string in value position: the expression itself, a branch of `?:`, an operand of `||`/`??`/`&&`, a template's
+  // text. Call arguments (tr(…), and any other call), comparisons and function bodies are not values shown.
+  const values = (e) => {
+    if (!e) return
+    if (ts.isParenthesizedExpression(e) || ts.isAsExpression(e) || ts.isNonNullExpression(e)) return values(e.expression)
+    if (ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e)) { if (isWords(e.text)) flag(e, e.text); return }
+    if (ts.isTemplateExpression(e)) {
+      const parts = [e.head.text, ...e.templateSpans.map((s) => s.literal.text)].join(' ')
+      if (isWords(parts)) flag(e, parts)
+      return
+    }
+    if (ts.isConditionalExpression(e)) { values(e.whenTrue); values(e.whenFalse); return }
+    if (ts.isBinaryExpression(e) && [ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.AmpersandAmpersandToken].includes(e.operatorToken.kind)) {
+      if (e.operatorToken.kind !== ts.SyntaxKind.AmpersandAmpersandToken) values(e.left)
+      values(e.right)
+      return
+    }
+    if (ts.isBinaryExpression(e) && e.operatorToken.kind === ts.SyntaxKind.PlusToken) { values(e.left); values(e.right) }
+  }
+  const nameOf = (n) => (n && (ts.isIdentifier(n) || ts.isStringLiteral(n) || ts.isJsxNamespacedName?.(n)) ? n.getText(sf).replace(/^['"]|['"]$/g, '') : '')
+  const visit = (node) => {
+    if (ts.isCallExpression(node)) {
+      const callee = ts.isIdentifier(node.expression) ? node.expression.text : ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : ''
+      if (CATALOGUE_CALLS.has(callee)) return
+      // setError('…'), setNote('…'), setMessage('…'): a message shown next.
+      if (/^set\w*(Error|Note|Message|Notice)$/.test(callee)) node.arguments.forEach(values)
+    }
+    if (ts.isJsxText(node)) {
+      if (isWords(node.text)) flag(node, node.text.trim())
+    } else if (ts.isJsxAttribute(node) && VISIBLE.has(nameOf(node.name)) && node.initializer) {
+      if (ts.isStringLiteral(node.initializer)) { if (isWords(node.initializer.text)) flag(node.initializer, node.initializer.text) }
+      else if (ts.isJsxExpression(node.initializer)) values(node.initializer.expression)
+    } else if (ts.isJsxExpression(node) && node.parent && (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))) {
+      values(node.expression)
+    } else if (ts.isPropertyAssignment(node) && VISIBLE.has(nameOf(node.name))) {
+      values(node.initializer)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sf)
+  return out
+}
 
 const typeBySize = Object.fromEntries(Object.entries(typeScale).map(([k, [size]]) => [String(size), `text-${k}`]))
 const oldNames = new Set(Object.keys(aliases).map((k) => k.slice(2)))
@@ -107,6 +193,11 @@ async function main() {
         add('palette', m.index, `${m[0]}: use text-[var(--lx-on-solid)], bg-overlay or bg-[var(--lx-surface)]`)
       }
       for (const m of text.matchAll(/\bstyle=\{/g)) add('style', m.index, 'inline style: use a token or a class (or add the file to the allowlist with a reason)')
+      if (f.endsWith('.tsx') && isHosted(rel)) {
+        for (const w of untranslated(text, f)) {
+          add('copy', w.index, `"${w.text.length > 60 ? `${w.text.slice(0, 57)}…` : w.text}": a hosted page's words come from the catalogues, tr('key', 'English') with the key in src/i18n/en.ts, hi.ts and es.ts`)
+        }
+      }
     }
     if (!isTokens) {
       for (const m of text.matchAll(/(?<![\w&-])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b/g)) {

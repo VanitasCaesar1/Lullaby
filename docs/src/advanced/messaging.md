@@ -266,7 +266,7 @@ Each mail is one signed `POST` (same headers as the SMS webhook) with:
   "to": "person@example.com",
   "from_email": "no-reply@example.com",
   "from_name": "Acme ID",
-  "subject": "Your Acme ID login code",
+  "subject": "Your Acme ID sign-in code",
   "html": "<!DOCTYPE html>...",
   "text": "Hi,\n\n..."
 }

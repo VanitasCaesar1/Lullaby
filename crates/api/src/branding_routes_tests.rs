@@ -963,14 +963,20 @@ async fn the_page_language_comes_from_ui_locales_then_the_browser_and_words_neve
     );
     assert_eq!(d["deployment"]["locale"], "hi");
     assert_eq!(d["deployment"]["texts"]["sign_in.title"], "Acme में स्वागत है");
-    // ui_locales wins; a Spanish page has no Spanish words, and the English ones do not leak.
+    // ui_locales wins over the browser.
     let d = brand_data(
-        &page("/universal-login?ui_locales=es", Some("hi"))
+        &page("/universal-login?ui_locales=en", Some("hi"))
             .await
             .text(),
     );
-    assert_eq!(d["deployment"]["locale"], "es");
-    assert!(d["deployment"].get("texts").is_none(), "{d}");
+    assert_eq!(d["deployment"]["locale"], "en");
+    // Spanish is not offered: words an operator stored for it are never shown, and the page is English.
+    let d = brand_data(
+        &page("/universal-login?ui_locales=es", Some("es-MX"))
+            .await
+            .text(),
+    );
+    assert_eq!(d["deployment"]["locale"], "en");
     // A language Lullaby lacks in ui_locales falls through to the browser's.
     let d = brand_data(
         &page("/universal-login?ui_locales=fr", Some("hi"))

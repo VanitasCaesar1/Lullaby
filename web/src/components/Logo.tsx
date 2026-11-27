@@ -69,6 +69,18 @@ export function Logo({ size = 'md', showText = true, className }: LogoProps) {
   const mark = size === 'lg' ? 'size-10 rounded-xl' : size === 'sm' ? 'size-7 rounded-mark' : 'size-8'
   const text = size === 'lg' ? 'text-xl' : size === 'sm' ? 'text-body' : 'text-base'
   const icon = safeUrl(brand.iconUrl)
+  // The operator's own wordmark, when the deployment has one: the console stays in Lullaby's colours, and this is
+  // where it carries the operator's identity (docs/src/design/surfaces.md).
+  const logo = safeUrl(brand.logoUrl)
+  const logoDark = safeUrl(brand.logoDarkUrl) ?? logo
+  if (showText && logo) {
+    return (
+      <span className={cn('inline-flex min-w-0 items-center', className)} data-lx-part="logo">
+        <img src={logo} alt={brand.productName} className="block max-h-8 max-w-40 object-contain dark:hidden" referrerPolicy="no-referrer" />
+        <img src={logoDark ?? logo} alt={brand.productName} className="hidden max-h-8 max-w-40 object-contain dark:block" referrerPolicy="no-referrer" />
+      </span>
+    )
+  }
   return (
     <span className={cn('inline-flex items-center gap-2.5', className)}>
       {icon ? (

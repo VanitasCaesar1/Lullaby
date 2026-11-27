@@ -1,32 +1,16 @@
 use axum::{
     extract::{Query, State},
     http::StatusCode,
-    response::{Html, Redirect},
+    response::Redirect,
     Extension,
 };
 use chrono::{Duration, Utc};
-use lullaby_common::{AuthorizationCode, OAuthClient, SessionAssurance, UserConsent};
+use lullaby_common::{AuthorizationCode, SessionAssurance, UserConsent};
 use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::error::ApiError;
 use crate::AppState;
-
-/// Shared light-theme CSS for server-rendered OAuth pages (login, consent).
-/// Matches the Lullaby web app's aurora-bg + glass-card design.
-const LIGHT_THEME_CSS: &str = r#"
-        :root { --surface: #f8f9fb; --surface-raised: #ffffff; --border: #e8ecf1; --text-primary: #1a1d26; --text-secondary: #5a6170; --text-muted: #8b93a1; }
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--surface); color: var(--text-primary); display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; -webkit-font-smoothing: antialiased; }
-        .aurora-bg { position: fixed; inset: 0; background: linear-gradient(135deg, #e8f5e9 0%, #f1f8e9 25%, #e0f2f1 50%, #e8eaf6 75%, #f3e5f5 100%); z-index: 0; }
-        .aurora-bg::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 30% 20%, rgba(74, 222, 128, 0.12) 0%, transparent 50%), radial-gradient(ellipse at 70% 80%, rgba(59, 130, 246, 0.08) 0%, transparent 50%); }
-        .container { position: relative; z-index: 1; background: #ffffff; padding: 40px; border-radius: 20px; width: 100%; max-width: 440px; box-shadow: 0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.02); border: 1px solid var(--border); }
-        .header { text-align: center; margin-bottom: 28px; }
-        h1 { font-size: 21px; font-weight: 600; color: var(--text-primary); margin-bottom: 4px; }
-        .lullaby-logo { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 20px; }
-        .lullaby-logo svg { width: 28px; height: 28px; }
-        .lullaby-logo span { font-size: 18px; font-weight: 600; color: var(--text-primary); }
-"#;
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
@@ -51,6 +35,34 @@ pub struct AuthorizeRequest {
     pub ui_locales: Option<String>,
 }
 
+/// The hosted consent page for `params` (scopes as resolved, PAR included).
+fn consent_url(params: &AuthorizeRequest, scopes: &[String]) -> String {
+    let scope = scopes.join(" ");
+    let mut pairs: Vec<(&str, &str)> = vec![
+        ("client_id", &params.client_id),
+        ("redirect_uri", &params.redirect_uri),
+        ("response_type", &params.response_type),
+        ("scope", &scope),
+    ];
+    for (key, value) in [
+        ("state", &params.state),
+        ("code_challenge", &params.code_challenge),
+        ("code_challenge_method", &params.code_challenge_method),
+        ("nonce", &params.nonce),
+        ("organization", &params.organization),
+        ("ui_locales", &params.ui_locales),
+    ] {
+        if let Some(v) = value {
+            pairs.push((key, v));
+        }
+    }
+    let query: Vec<String> = pairs
+        .into_iter()
+        .map(|(k, v)| format!("{k}={}", urlencoding::encode(v)))
+        .collect();
+    format!("/authorize/consent?{}", query.join("&"))
+}
+
 /// OIDC `prompt` is a space-separated list. `login` means the person must sign in again, even
 /// when the browser already has a session (a shared desk computer, a desktop app).
 fn must_show_login(prompt: Option<&str>) -> bool {
@@ -65,8 +77,7 @@ fn must_show_login(prompt: Option<&str>) -> bool {
     operation_id = "authorize",
     params(AuthorizeRequest),
     responses(
-        (status = 200, description = "The consent screen (HTML)", content_type = "text/html", body = String),
-        (status = 303, description = "Redirect to the client with a code, to the hosted sign-in page, or back to the client with an error"),
+        (status = 303, description = "Redirect to the client with a code, to the hosted sign-in page, to the hosted consent page (/authorize/consent), or back to the client with an error"),
         (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
         (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
         (status = 429, response = crate::openapi::EmptyRefusal)
@@ -204,31 +215,11 @@ pub async fn authorize(
                 }
             }
 
-            // Show consent screen
-            let user = state.storage.users().get(uid).await?.ok_or_else(|| {
-                tracing::error!(user_id = %uid, "Authenticated user has no row");
-                ApiError::internal()
-            })?;
-
-            // The consent page carries the app's branding over the deployment's.
-            let brand = crate::branding_runtime::resolve(&state, Some(&client.id), &[])
-                .await
-                .unwrap_or_else(|e| {
-                    tracing::warn!(error = %e, "Branding: the app's brand could not be read; the deployment's is used");
-                    crate::branding_runtime::resolve_with(&state, &state.brand.deployment(), None, &[])
-                });
-            let Html(html) = render_consent_screen(
-                &client,
-                &scopes,
-                &params,
-                &user.email,
-                user.name.as_deref().unwrap_or(""),
-                &brand,
-                &state.config.email.base_url,
-            );
-            let csp =
-                crate::brand_page::page_csp(&html, crate::brand_page::PageKind::Hosted, &brand);
-            Ok(AuthorizeResponse::Page(Html(html), csp))
+            // The consent screen is the hosted page /authorize/consent (React, on the sign-in frame, translated),
+            // with this same request; it posts the answer to POST /authorize/consent with the session.
+            Ok(AuthorizeResponse::Redirect(Redirect::to(&consent_url(
+                &params, &scopes,
+            ))))
         }
         None => {
             // Redirect to SolidJS Universal Login page — it handles all login methods
@@ -854,22 +845,12 @@ pub async fn authorize_consent(
 
 pub enum AuthorizeResponse {
     Redirect(Redirect),
-    /// A page and its Content-Security-Policy (the brand's image origins allowed).
-    Page(Html<String>, String),
 }
 
 impl axum::response::IntoResponse for AuthorizeResponse {
     fn into_response(self) -> axum::response::Response {
         match self {
             AuthorizeResponse::Redirect(r) => r.into_response(),
-            AuthorizeResponse::Page(h, csp) => {
-                let mut resp = h.into_response();
-                if let Ok(v) = axum::http::HeaderValue::from_str(&csp) {
-                    resp.headers_mut()
-                        .insert(axum::http::header::CONTENT_SECURITY_POLICY, v);
-                }
-                resp
-            }
         }
     }
 }
@@ -952,26 +933,6 @@ fn generate_code() -> String {
     hex::encode(bytes)
 }
 
-fn scope_description(scope: &str) -> &str {
-    match scope {
-        "openid" => "Verify your identity",
-        "profile" => "View your name and profile picture",
-        "email" => "View your email address",
-        "offline_access" => "Maintain access when you're not using the app",
-        _ => scope,
-    }
-}
-
-fn scope_icon(scope: &str) -> &str {
-    match scope {
-        "openid" => "🔑",
-        "profile" => "👤",
-        "email" => "📧",
-        "offline_access" => "🔄",
-        _ => "📋",
-    }
-}
-
 mod urlencoding {
     pub fn encode(s: &str) -> String {
         let mut result = String::new();
@@ -987,280 +948,6 @@ mod urlencoding {
             }
         }
         result
-    }
-}
-
-// ==================== HTML Rendering ====================
-
-fn render_consent_screen(
-    client: &OAuthClient,
-    scopes: &[String],
-    params: &AuthorizeRequest,
-    user_email: &str,
-    user_name: &str,
-    brand: &lullaby_common::branding::ResolvedBrand,
-    own_origin: &str,
-) -> Html<String> {
-    let product = html_escape(&brand.product_name);
-    // Colours go into the page's CSS: `#rrggbb` only (a resolved brand's always are).
-    let hex = |v: &str, fallback: &str| {
-        lullaby_common::branding::color::normalize_hex(v).unwrap_or_else(|| fallback.to_string())
-    };
-    let primary = hex(
-        &brand.colors.primary,
-        lullaby_common::branding::DEFAULT_PRIMARY,
-    );
-    let on_primary = hex(
-        &brand.colors.on_primary,
-        lullaby_common::branding::color::WHITE,
-    );
-    let page_bg = hex(brand.colors.background.as_deref().unwrap_or(""), "#f8f6f1");
-    // Links take the primary colour when it reads on the white card, else dark ink.
-    let link = match lullaby_common::branding::color::Rgb::parse(&primary) {
-        Some(rgb)
-            if lullaby_common::branding::color::contrast(
-                rgb,
-                lullaby_common::branding::color::Rgb(255, 255, 255),
-            ) >= 4.5 =>
-        {
-            primary.clone()
-        }
-        _ => lullaby_common::branding::color::DARK_INK.to_string(),
-    };
-    let allow = html_escape(&brand.text("consent.allow", "Allow"));
-    let deny = html_escape(&brand.text("consent.deny", "Deny"));
-    let display_name = if user_name.is_empty() {
-        user_email
-    } else {
-        user_name
-    };
-
-    // The app's registration addresses are shown only when they are https (or on this
-    // deployment): never a `javascript:` or `data:` link.
-    let page_url = |u: &Option<String>| {
-        u.as_deref()
-            .and_then(|u| lullaby_common::html::safe_page_url(u.trim(), own_origin))
-    };
-    let logo_html = if let Some(url) = page_url(&client.logo_url) {
-        format!(
-            r#"<img src="{url}" alt="{}" class="app-logo">"#,
-            html_escape(&client.name)
-        )
-    } else {
-        let initial = client
-            .name
-            .chars()
-            .next()
-            .unwrap_or('?')
-            .to_uppercase()
-            .to_string();
-        format!(
-            r#"<div class="app-logo-placeholder">{}</div>"#,
-            html_escape(&initial)
-        )
-    };
-
-    let description_html = if let Some(ref desc) = client.description {
-        format!(r#"<p class="app-desc">{}</p>"#, html_escape(desc))
-    } else {
-        String::new()
-    };
-
-    let mut scope_items = String::new();
-    for scope in scopes {
-        scope_items.push_str(&format!(
-            r#"<li><span class="scope-icon">{}</span><span>{}</span></li>"#,
-            scope_icon(scope),
-            html_escape(scope_description(scope)),
-        ));
-    }
-
-    let mut policy_links = String::new();
-    if let Some(url) = page_url(&client.privacy_policy_url) {
-        policy_links.push_str(&format!(
-            r#"<a href="{url}" target="_blank" rel="noopener">Privacy Policy</a>"#
-        ));
-    }
-    if let Some(url) = page_url(&client.terms_url) {
-        if !policy_links.is_empty() {
-            policy_links.push_str(" · ");
-        }
-        policy_links.push_str(&format!(
-            r#"<a href="{url}" target="_blank" rel="noopener">Terms of Service</a>"#
-        ));
-    }
-
-    let policy_section = if policy_links.is_empty() {
-        String::new()
-    } else {
-        format!(r#"<div class="policy-links">{}</div>"#, policy_links)
-    };
-
-    Html(format!(
-        r#"<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Allow access · {display}</title>
-    <style>{LIGHT_THEME_CSS}
-        .aurora-bg {{ background: {page_bg}; background-image: radial-gradient(120% 60% at 50% 0%, color-mix(in srgb, {primary} 9%, transparent), transparent 70%); }}
-        .app-logo {{ width: 56px; height: 56px; border-radius: 14px; margin-bottom: 16px; object-fit: cover; }}
-        .app-logo-placeholder {{ width: 56px; height: 56px; border-radius: 14px; background: {primary}; display: inline-flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; color: {on_primary}; margin-bottom: 16px; }}
-        .app-desc {{ color: var(--text-secondary); font-size: 14px; margin-top: 8px; }}
-        .user-info {{ color: var(--text-secondary); font-size: 14px; margin-top: 8px; }}
-        .user-info strong {{ color: var(--text-primary); }}
-        .scopes {{ margin: 24px 0; }}
-        .scopes h2 {{ font-size: 13px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; font-weight: 600; }}
-        .scopes ul {{ list-style: none; }}
-        .scopes li {{ display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; font-size: 14px; color: var(--text-primary); }}
-        .scope-icon {{ font-size: 18px; flex-shrink: 0; }}
-        .actions {{ display: flex; gap: 12px; margin-top: 28px; }}
-        .btn {{ flex: 1; padding: 13px; border: none; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.15s; }}
-        .btn-deny {{ background: var(--surface); color: var(--text-primary); border: 1px solid var(--border); }}
-        .btn-deny:hover {{ background: #f0f2f5; }}
-        .btn-allow {{ background: {primary}; color: {on_primary}; }}
-        .btn-allow:hover {{ filter: brightness(0.92); }}
-        .policy-links {{ text-align: center; margin-top: 20px; font-size: 13px; }}
-        .policy-links a {{ color: {link}; text-decoration: none; }}
-        .policy-links a:hover {{ text-decoration: underline; }}
-        .footer {{ text-align: center; margin-top: 20px; font-size: 12px; color: var(--text-muted); }}
-    </style>
-</head>
-<body>
-    <div class="aurora-bg"></div>
-    <div class="container">
-        <div class="header">
-            {logo_html}
-            <h1>{app_name} wants access</h1>
-            {description_html}
-            <p class="user-info">Signed in as <strong>{display_name}</strong></p>
-        </div>
-
-        <div class="scopes">
-            <h2>This will allow {app_name} to:</h2>
-            <ul>{scope_items}</ul>
-        </div>
-
-        <form method="POST" action="{consent_action}">
-            <input type="hidden" name="client_id" value="{client_id}">
-            <input type="hidden" name="redirect_uri" value="{redirect_uri}">
-            <input type="hidden" name="scope" value="{scope}">
-            <input type="hidden" name="state" value="{state}">
-            <input type="hidden" name="code_challenge" value="{code_challenge}">
-            <input type="hidden" name="code_challenge_method" value="{code_challenge_method}">
-            <input type="hidden" name="nonce" value="{nonce}">
-            <div class="actions">
-                <button type="submit" name="action" value="deny" class="btn btn-deny">{deny}</button>
-                <button type="submit" name="action" value="allow" class="btn btn-allow">{allow}</button>
-            </div>
-        </form>
-
-        {policy_section}
-        <p class="footer">Powered by {product} · You can revoke access anytime in your account settings</p>
-    </div>
-</body>
-</html>"#,
-        LIGHT_THEME_CSS = LIGHT_THEME_CSS,
-        display = html_escape(&brand.display_name),
-        consent_action = "/authorize/consent",
-        app_name = html_escape(&client.name),
-        logo_html = logo_html,
-        description_html = description_html,
-        display_name = html_escape(display_name),
-        scope_items = scope_items,
-        client_id = html_escape(&params.client_id),
-        redirect_uri = html_escape(&params.redirect_uri),
-        scope = html_escape(&params.scope),
-        state = html_escape(params.state.as_deref().unwrap_or("")),
-        code_challenge = html_escape(params.code_challenge.as_deref().unwrap_or("")),
-        code_challenge_method = html_escape(params.code_challenge_method.as_deref().unwrap_or("")),
-        nonce = html_escape(params.nonce.as_deref().unwrap_or("")),
-        policy_section = policy_section,
-    ))
-}
-
-use lullaby_common::html::escape as html_escape;
-
-#[cfg(test)]
-mod consent_page_html_tests {
-    use super::{render_consent_screen, AuthorizeRequest};
-    use lullaby_common::branding::{BrandingConfig, ResolvedBrand};
-    use lullaby_common::OAuthClient;
-
-    const EVIL: &str = "<script>alert(1)</script>\"><img src=x onerror=1>'";
-
-    /// Every value on the consent page is escaped, whoever chose it (the app's registration, the
-    /// person, the request), and the app's links and logo are shown only when they are https.
-    #[test]
-    fn no_hostile_value_survives_on_the_consent_page() {
-        let mut client = OAuthClient::new(
-            "app".to_string(),
-            format!("<{EVIL}"),
-            vec!["https://app.example/cb".to_string()],
-            vec!["openid".to_string()],
-        );
-        client.logo_url = Some("javascript:alert(1)".to_string());
-        client.privacy_policy_url = Some("data:text/html,<script>alert(1)</script>".to_string());
-        client.terms_url = Some("\"><img src=x onerror=1>".to_string());
-        client.description = Some(EVIL.to_string());
-        let params = AuthorizeRequest {
-            response_type: "code".to_string(),
-            client_id: EVIL.to_string(),
-            redirect_uri: EVIL.to_string(),
-            scope: EVIL.to_string(),
-            state: Some(EVIL.to_string()),
-            code_challenge: Some(EVIL.to_string()),
-            code_challenge_method: Some(EVIL.to_string()),
-            nonce: Some(EVIL.to_string()),
-            prompt: None,
-            request_uri: None,
-            organization: None,
-            ui_locales: None,
-        };
-        let config = BrandingConfig {
-            product_name: EVIL.to_string(),
-            ..BrandingConfig::default()
-        };
-        let brand = ResolvedBrand::resolve(&config, None, None, Default::default());
-        let html = render_consent_screen(
-            &client,
-            &[EVIL.to_string(), "openid".to_string()],
-            &params,
-            EVIL,
-            EVIL,
-            &brand,
-            "https://id.example",
-        )
-        .0;
-        for raw in [
-            "<script",
-            "<img src=x",
-            "onerror=1>",
-            "javascript:",
-            "data:text",
-        ] {
-            assert!(!html.contains(raw), "{raw:?} in:\n{html}");
-        }
-        assert!(html.contains("&lt;script&gt;"));
-        // The initial of a name that starts with `<` is escaped too.
-        assert!(html.contains(r#"<div class="app-logo-placeholder">&lt;</div>"#));
-
-        // An https logo and links stay.
-        client.logo_url = Some("https://app.example/logo.png".to_string());
-        client.privacy_policy_url = Some("https://app.example/privacy".to_string());
-        let html = render_consent_screen(
-            &client,
-            &[],
-            &params,
-            "a@b.example",
-            "",
-            &brand,
-            "https://id.example",
-        )
-        .0;
-        assert!(html.contains(r#"<img src="https://app.example/logo.png""#));
-        assert!(html.contains(r#"href="https://app.example/privacy""#));
     }
 }
 

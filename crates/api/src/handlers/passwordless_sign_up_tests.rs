@@ -389,15 +389,15 @@ async fn a_native_clients_refresh_token_from_an_email_code_refreshes_and_revokes
     assert_ne!(res.status, StatusCode::OK, "{}", res.text());
 }
 
-/// A code asked for from a Spanish or Hindi page is mailed in that language.
+/// A code asked for from a Hindi page is mailed in Hindi; any other language gets English.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_code_email_is_in_the_language_of_the_asking_page() {
     let Some(h) = harness().await else { return };
     let on = h.client(true).await;
     for (accept, word) in [
-        ("es-MX,es;q=0.9", "código"),
+        ("es-MX,es;q=0.9", "Your sign-in code is"),
         ("hi", "कोड"),
-        ("fr", "login verification code"),
+        ("fr", "Your sign-in code is"),
     ] {
         let email = address();
         let res = request_json_with(

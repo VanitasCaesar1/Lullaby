@@ -29,7 +29,8 @@ import {
 
 import { ApiError, startWebSession } from '@/lib/api'
 import { postSignInPath, readReturnTo, signedOutNotice } from '@/lib/returnTo'
-import { CaptchaWidget, CAPTCHA_PENDING } from '@/components/CaptchaWidget'
+import { tr, trNodes } from '@/lib/i18n'
+import { CaptchaWidget, captchaPending } from '@/components/CaptchaWidget'
 import { DEFAULT_SIGN_IN_OPTIONS, identifierCopy, normalizePhone, signInOptions } from '@/lib/sign-in-options'
 import { brandText, setBrandOrganization, useBrand, useClientBranding } from '@/lib/branding'
 import { cleanIdentifier, suggestIdentifier } from '@/lib/identifier-hint'
@@ -408,7 +409,7 @@ export function UniversalLogin() {
         } else if (hasPassword) {
           goForward('password')
         } else {
-          setError(t('ul.no_login_methods_available_for_this', "No login methods available for this account."))
+          setError(t('ul.no_login_methods_available_for_this', "This account has no way to sign in here. Contact your administrator."))
         }
       }
     } catch (err) {
@@ -440,7 +441,7 @@ export function UniversalLogin() {
     }
     if (!token) {
       if (!CAPTCHA_STEPS.includes(step)) goBack('identify')
-      throw new Error(CAPTCHA_PENDING)
+      throw new Error(captchaPending())
     }
     captchaTokenRef.current = ''
     captchaUsedAtRef.current = Date.now()
@@ -631,7 +632,7 @@ export function UniversalLogin() {
         }
         return
       } else if (isNoPasswordError(err)) {
-        setError(t('ul.this_account_uses_otp_login_only', "This account uses OTP login only."))
+        setError(t('ul.this_account_uses_otp_login_only', "This account signs in with a code only."))
       } else {
         fail(err)
       }
@@ -694,7 +695,7 @@ export function UniversalLogin() {
       // The change stands; only the sign-in after it failed.
       setPassword('')
       goBack('password')
-      setError(`Your password is changed. ${friendlyError(err)}`)
+      setError(`${tr('ul.password_changed', "Your password is changed.")} ${friendlyError(err)}`)
     } finally {
       setLoading(false)
     }
@@ -892,7 +893,7 @@ export function UniversalLogin() {
   function enrollmentExpired() {
     clearEnrollment()
     goBack('identify')
-    setError(t('ul.session_expired_please_sign_in_again', "Session expired. Please sign in again."))
+    setError(t('ul.session_expired_please_sign_in_again', "Your session ended. Sign in again."))
   }
 
   const isUnauthorized = (err: unknown) => (err as { status?: number })?.status === 401
@@ -917,7 +918,7 @@ export function UniversalLogin() {
     const factors = allowed.filter(f => f === 'totp' || (f === 'webauthn' && canPasskey))
     if (factors.length === 0) {
       setMfaToken('')
-      setError(t('ul.this_browser_cannot_set_up_2', "This browser cannot set up 2-step verification. Try another browser."))
+      setError(t('ul.this_browser_cannot_set_up_2', "This browser can't set up 2-step verification. Try another browser."))
       return
     }
 
@@ -988,7 +989,7 @@ export function UniversalLogin() {
         setBackupCodes(codes)
         setEnrollView('backup')
       } else {
-        setError(t('ul.sign_in_did_not_finish_enter', "Sign-in did not finish. Enter the code again."))
+        setError(t('ul.sign_in_did_not_finish_enter', "Couldn't finish signing in. Enter the code again."))
         setMfaCode('')
       }
     } catch (err) {
@@ -1059,7 +1060,7 @@ export function UniversalLogin() {
     }
     await triggerPasskeyMfa(mfaToken, (err) => {
       if (isMfaExpired(err) || isUnauthorized(err)) enrollmentExpired()
-      else setError(t('ul.passkey_saved_but_sign_in_did', "Passkey saved, but sign-in did not finish. Try again."))
+      else setError(t('ul.passkey_saved_but_sign_in_did', "Passkey saved, but couldn't finish signing in. Try again."))
     })
   }
 
@@ -1196,7 +1197,7 @@ export function UniversalLogin() {
 
                 <ErrorMessage error={error} />
 
-                <SubmitButton pending={loading} busy={t('ul.continuing', "Continuing...")}>{t('sign_in.submit', 'Continue')}</SubmitButton>
+                <SubmitButton pending={loading} busy={t('ul.continuing', "Continuing…")}>{t('sign_in.submit', 'Continue')}</SubmitButton>
               </form>
 
               {/* SSO / LDAP / Register */}
@@ -1270,13 +1271,13 @@ export function UniversalLogin() {
 
                     <ErrorMessage error={error} />
 
-                    <SubmitButton pending={loading} busy={t('ul.verifying', "Verifying...")}>{t('ul.verify_and_continue', "Verify & Continue")}</SubmitButton>
+                    <SubmitButton pending={loading} busy={t('ul.verifying', "Verifying…")}>{t('ul.verify_and_continue', "Verify and continue")}</SubmitButton>
                   </form>
 
                   {/* Resend */}
                   <div className="mt-4 text-center">
                     {resendTimer > 0 ? (
-                      <p className="m-0 text-body-sm text-[var(--lx-fg-muted)]">Resend code in {resendTimer}s</p>
+                      <p className="m-0 text-body-sm text-[var(--lx-fg-muted)]">{tr('ul.resend_in', "Resend code in {s}s", { s: resendTimer })}</p>
                     ) : (
                       <Button type="button" variant="ghost" size="sm" onClick={handleResendOtp}>
                         {t('ul.didn_t_receive_the_code_resend', "Didn't receive the code? Resend")}
@@ -1341,12 +1342,12 @@ export function UniversalLogin() {
                 {lockoutSeconds > 0 && (
                   <div role="alert" data-lx-part="security">
                     <Notice tone="warning">
-                      {lockoutIsRateLimit ? t('ul.too_many_attempts', "Too many attempts.") : t('ul.account_locked', "Account locked.")} {t('ul.try_again_in_seconds', "Try again in {s}s").replace('{s}', String(lockoutSeconds))}
+                      {lockoutIsRateLimit ? t('ul.too_many_attempts', "Too many attempts.") : t('ul.account_locked', "Account locked.")} {tr('ul.try_again_in_seconds', "Try again in {s}s", { s: lockoutSeconds })}
                     </Notice>
                   </div>
                 )}
 
-                <SubmitButton pending={loading} busy={t('ul.signing_in', "Signing in...")} disabled={lockoutSeconds > 0}>{t('ul.sign_in', "Sign in")}</SubmitButton>
+                <SubmitButton pending={loading} busy={t('ul.signing_in', "Signing in…")} disabled={lockoutSeconds > 0}>{t('ul.sign_in', "Sign in")}</SubmitButton>
                 <p className="m-0 text-center">
                   <TextLink href={forgotPasswordHref()}>{t('ul.forgot_password', "Forgot password?")}</TextLink>
                 </p>
@@ -1356,7 +1357,7 @@ export function UniversalLogin() {
               <OtherWays>
                 <Button type="button" variant="ghost" className="w-full" onClick={switchToOtp}>
                   {isEmail ? <Mail aria-hidden /> : <Smartphone aria-hidden />}
-                  {t('ul.use_otp_instead', "Use OTP instead")}
+                  {t('ul.use_otp_instead', "Use a code instead")}
                 </Button>
                 {identifyResult?.passkey_available && (
                   <Button type="button" variant="ghost" className="w-full" onClick={switchToPasskey}>
@@ -1414,7 +1415,7 @@ export function UniversalLogin() {
                     : error}
                 />
 
-                <SubmitButton pending={loading} busy={t('ul.saving', "Saving...")}>{t('ul.set_password_and_continue', "Set password and continue")}</SubmitButton>
+                <SubmitButton pending={loading} busy={t('ul.saving', "Saving…")}>{t('ul.set_password_and_continue', "Set password and continue")}</SubmitButton>
               </form>
             </div>
           )}
@@ -1435,7 +1436,7 @@ export function UniversalLogin() {
                   <Fingerprint size={32} className="text-[var(--lx-accent-fg)]" aria-hidden />
                 </div>
                 <p className="m-0 text-center text-body text-[var(--lx-fg-muted)]" aria-live="polite">
-                  {loading ? t('ul.waiting_for_your_passkey', "Waiting for your passkey...") : t('ul.passkey_verification_cancelled', "Passkey verification cancelled")}
+                  {loading ? t('ul.waiting_for_your_passkey', "Waiting for your passkey…") : t('ul.passkey_verification_cancelled', "Couldn't confirm with your passkey")}
                 </p>
                 {!loading && (
                   <Button type="button" variant="ghost" size="sm" onClick={triggerPasskeyLogin}>
@@ -1449,7 +1450,7 @@ export function UniversalLogin() {
               <OtherWays>
                 <Button type="button" variant="ghost" className="w-full" onClick={switchToOtp}>
                   {isEmail ? <Mail aria-hidden /> : <Smartphone aria-hidden />}
-                  {t('ul.use_otp_instead', "Use OTP instead")}
+                  {t('ul.use_otp_instead', "Use a code instead")}
                 </Button>
                 {identifyResult?.password_set && (
                   <Button type="button" variant="ghost" className="w-full" onClick={switchToPassword}>
@@ -1465,7 +1466,10 @@ export function UniversalLogin() {
             <div className={animClass}>
               <BackButton onClick={() => { goBack('identify'); setRegPassword(''); setRegConfirm('') }} />
               <StepHeader title={t('sign_up.title', 'Create your account')}>
-                Create your {productName} account with <span className="font-medium text-[var(--lx-fg)]">{identifier}</span>
+                {trNodes('ul.create_account_with', "Create your {product} account with {id}", {
+                  product: productName,
+                  id: <span className="font-medium text-[var(--lx-fg)]">{identifier}</span>,
+                })}
               </StepHeader>
 
               <form onSubmit={handleRegister} className="flex flex-col gap-4">
@@ -1513,7 +1517,7 @@ export function UniversalLogin() {
                     : error}
                 />
 
-                <SubmitButton pending={loading} busy={t('ul.creating', "Creating...")}><UserPlus aria-hidden /> {t('sign_up.submit', 'Create account')}</SubmitButton>
+                <SubmitButton pending={loading} busy={t('ul.creating', "Creating…")}><UserPlus aria-hidden /> {t('sign_up.submit', 'Create account')}</SubmitButton>
               </form>
 
               <LegalLine lead={t('ul.by_creating_an_account_you_agree', "By creating an account, you agree to the")} className="mt-4" />
@@ -1524,7 +1528,7 @@ export function UniversalLogin() {
           {step === 'mfa-totp' && (
             <div className={animClass}>
               <BackButton onClick={() => goBack('password')} />
-              <StepHeader title={t('mfa.title', '2-Step Verification')}>{t('mfa.subtitle', 'Enter the 6-digit code from your authenticator app')}</StepHeader>
+              <StepHeader title={t('mfa.title', '2-step verification')}>{t('mfa.subtitle', 'Enter the 6-digit code from your authenticator app')}</StepHeader>
 
               <form onSubmit={handleMfaTotp} className="flex flex-col gap-5">
                 <OtpField
@@ -1535,7 +1539,7 @@ export function UniversalLogin() {
 
                 <ErrorMessage error={error} />
 
-                <SubmitButton pending={loading} busy={t('ul.verifying', "Verifying...")} disabled={mfaCode.length < 6}>{t('ul.verify', "Verify")}</SubmitButton>
+                <SubmitButton pending={loading} busy={t('ul.verifying', "Verifying…")} disabled={mfaCode.length < 6}>{t('ul.verify', "Verify")}</SubmitButton>
               </form>
 
               <p className="m-0 mt-4 text-center text-label leading-5 text-[var(--lx-fg-muted)]">
@@ -1571,7 +1575,7 @@ export function UniversalLogin() {
                   }}
                 />
               )}
-              <StepHeader title={enrollView === 'backup' ? t('ul.save_your_backup_codes', "Save your backup codes") : t('ul.set_up_2_step_verification', "Set up 2-Step Verification")}>
+              <StepHeader title={enrollView === 'backup' ? t('ul.save_your_backup_codes', "Save your backup codes") : t('ul.set_up_2_step_verification', "Set up 2-step verification")}>
                 {enrollView === 'backup'
                   ? t('ul.keep_them_somewhere_safe', "Keep them somewhere safe")
                   : enrollView === 'totp'
@@ -1624,7 +1628,7 @@ export function UniversalLogin() {
 
                   <ErrorMessage error={error} />
 
-                  <SubmitButton pending={loading} busy={t('ul.verifying', "Verifying...")} disabled={mfaCode.length < 6}>{t('ul.verify', "Verify")}</SubmitButton>
+                  <SubmitButton pending={loading} busy={t('ul.verifying', "Verifying…")} disabled={mfaCode.length < 6}>{t('ul.verify', "Verify")}</SubmitButton>
                 </form>
               )}
 
@@ -1641,7 +1645,7 @@ export function UniversalLogin() {
                   <p className="m-0 text-center text-body-sm text-[var(--lx-fg-muted)]">{t('ul.each_code_works_once_you_won', "Each code works once. You won't see them again.")}</p>
 
                   <div className="flex flex-col gap-3">
-                    <SubmitButton type="button" pending={loading} busy={ssoEnrol ? 'Opening...' : 'Signing in...'} onClick={handleEnrollContinue}>
+                    <SubmitButton type="button" pending={loading} busy={ssoEnrol ? t('ul.opening', "Opening…") : t('ul.signing_in', "Signing in…")} onClick={handleEnrollContinue}>
                       {ssoEnrol ? t('ul.continue_to_your_organization', "Continue to your organization") : t('ul.continue', "Continue")}
                     </SubmitButton>
                     <Button type="button" variant="outline" className="w-full" onClick={copyBackupCodes}>
@@ -1677,7 +1681,7 @@ export function UniversalLogin() {
 
                 <ErrorMessage error={error} />
 
-                <SubmitButton pending={loading} busy={t('ul.verifying', "Verifying...")}>{t('ul.verify', "Verify")}</SubmitButton>
+                <SubmitButton pending={loading} busy={t('ul.verifying', "Verifying…")}>{t('ul.verify', "Verify")}</SubmitButton>
               </form>
 
               <p className="m-0 mt-4 text-center text-label leading-5 text-[var(--lx-fg-muted)]">
@@ -1723,7 +1727,7 @@ export function UniversalLogin() {
                   </InputGroup>
                 </SoftField>
                 <ErrorMessage error={error} />
-                <SubmitButton pending={loading} busy={t('ul.saving', "Saving...")}>{t('ul.continue', "Continue")}</SubmitButton>
+                <SubmitButton pending={loading} busy={t('ul.saving', "Saving…")}>{t('ul.continue', "Continue")}</SubmitButton>
               </form>
             </div>
           )}
@@ -1746,7 +1750,7 @@ export function UniversalLogin() {
 
                 <ErrorMessage error={error} />
 
-                <SubmitButton pending={loading} busy={t('ul.continuing', "Continuing...")}>{t('ul.continue', "Continue")}</SubmitButton>
+                <SubmitButton pending={loading} busy={t('ul.continuing', "Continuing…")}>{t('ul.continue', "Continue")}</SubmitButton>
               </form>
             </div>
           )}
@@ -1759,10 +1763,10 @@ export function UniversalLogin() {
               <div className={animClass}>
                 <BackButton onClick={() => goBack('identify')} />
                 <StepHeader title={t('ul.sign_in_with_your_organization', "Sign in with your organization")}>
-                  {identifier.trim()} belongs to {org.org_name}.
+                  {tr('ul.belongs_to', "{id} belongs to {org}.", { id: identifier.trim(), org: org.org_name })}
                 </StepHeader>
                 <div className="flex flex-col gap-3">
-                  <SubmitButton type="button" pending={loading} busy={t('ul.opening', "Opening...")} onClick={() => beginSso(org.org_slug, identifier.trim())}>
+                  <SubmitButton type="button" pending={loading} busy={t('ul.opening', "Opening…")} onClick={() => beginSso(org.org_slug, identifier.trim())}>
                     <Building2 aria-hidden /> {t('ul.continue_to_your_organization', "Continue to your organization")}
                   </SubmitButton>
                   {others.includes('passkey') && (
@@ -1815,7 +1819,7 @@ export function UniversalLogin() {
                     id="sso-slug"
                     name="sso-slug"
                     type="text"
-                    placeholder={t('ul.organization_slug_e_g_acme_corp', "Organization slug (e.g. acme-corp)")}
+                    placeholder={t('ul.organization_slug_e_g_acme_corp', "Organization slug, like acme-corp")}
                     value={ssoSlug}
                     onChange={(e) => setSsoSlug(e.target.value)}
                     autoComplete="organization"
@@ -1829,7 +1833,7 @@ export function UniversalLogin() {
               </form>
 
               <p className="m-0 mt-4 text-center text-label text-[var(--lx-fg-muted)]">
-                {t('ul.don_t_know_your_org_slug', "Don't know your org slug? Contact your IT administrator.")}
+                {t('ul.don_t_know_your_org_slug', "Don't know your organization's slug? Ask your IT administrator.")}
               </p>
             </div>
           )}
@@ -1838,7 +1842,7 @@ export function UniversalLogin() {
           {step === 'ldap' && (
             <div className={animClass}>
               <BackButton onClick={() => { goBack('identify'); setLdapPassword('') }} />
-              <StepHeader title={t('ul.corporate_directory', "Corporate Directory")}>{t('ul.sign_in_with_your_corporate_credentials', "Sign in with your corporate credentials")}</StepHeader>
+              <StepHeader title={t('ul.corporate_directory', "Corporate directory")}>{t('ul.sign_in_with_your_corporate_credentials', "Sign in with your corporate credentials")}</StepHeader>
 
               <form onSubmit={handleLdap} className="flex flex-col gap-4">
                 <SoftField label={t('ul.username', "Username")} htmlFor="ldap-username">
@@ -1865,7 +1869,7 @@ export function UniversalLogin() {
 
                 <ErrorMessage error={error} />
 
-                <SubmitButton pending={loading} busy={t('ul.signing_in', "Signing in...")}>{t('ul.sign_in', "Sign in")}</SubmitButton>
+                <SubmitButton pending={loading} busy={t('ul.signing_in', "Signing in…")}>{t('ul.sign_in', "Sign in")}</SubmitButton>
               </form>
             </div>
           )}
