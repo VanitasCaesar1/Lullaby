@@ -153,6 +153,9 @@ require_user_verification = true
 # Social sign-in with Google and Apple ID tokens. Off unless configured: with `enabled` unset a
 # provider is offered only when it has a client id (GOOGLE_CLIENT_ID, APPLE_CLIENT_ID, or the keys
 # below). `enabled = true` with no client id is refused at startup on a public bind.
+# Env: GOOGLE_CLIENT_ID (web), GOOGLE_IOS_CLIENT_ID and GOOGLE_ANDROID_CLIENT_ID (native), APPLE_CLIENT_ID
+# (Services ID), APPLE_BUNDLE_ID (native). The three native variables each take a comma-separated list
+# (for example APPLE_BUNDLE_ID=com.example.app,com.example.app.dev).
 [social.google]
 enabled = false
 # web_client_id = "1234-abc.apps.googleusercontent.com"

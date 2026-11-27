@@ -15,6 +15,11 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
   in the console (`/admin/organizations/:id/branding`, step-up) and by the organization's admins with
   `org:settings:write` (`/organizations/:id/branding`). `GET /branding` takes `organization`.
 
+### Changed
+
+- `APPLE_BUNDLE_ID`, `GOOGLE_IOS_CLIENT_ID` and `GOOGLE_ANDROID_CLIENT_ID` take comma-separated lists (an app ships
+  several bundle ids).
+
 ## 0.1.0 (27 November 2026)
 
 The first version under the name Lullaby, extracted from a company's in-house identity service and made

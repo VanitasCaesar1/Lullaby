@@ -383,7 +383,8 @@ impl SocialConfig {
 
     /// Apply the environment: `GOOGLE_CLIENT_ID` (web), `GOOGLE_IOS_CLIENT_ID` and
     /// `GOOGLE_ANDROID_CLIENT_ID` (native), `APPLE_CLIENT_ID` (Services ID, web) and
-    /// `APPLE_BUNDLE_ID` (native), and `SOCIAL_GOOGLE_ENABLED` / `SOCIAL_APPLE_ENABLED`
+    /// `APPLE_BUNDLE_ID` (native; these three each take a comma-separated list), and
+    /// `SOCIAL_GOOGLE_ENABLED` / `SOCIAL_APPLE_ENABLED`
     /// (`0`, `false` or `no` switches a provider off, `1`, `true` or `yes` on). A variable that
     /// is set replaces the `config.toml` value; blank values are ignored.
     pub fn apply_env(&mut self, env: &dyn Fn(&str) -> Option<String>) {
@@ -395,18 +396,30 @@ impl SocialConfig {
         if let Some(v) = get("GOOGLE_CLIENT_ID") {
             self.google.web_client_id = Some(v);
         }
-        let native: Vec<String> = ["GOOGLE_IOS_CLIENT_ID", "GOOGLE_ANDROID_CLIENT_ID"]
-            .iter()
-            .filter_map(|k| get(k))
-            .collect();
+        // Each native variable may list several ids, comma separated (an app ships several
+        // bundle ids: release, development, ...). Repeats count once.
+        let list = |keys: &[&str]| -> Vec<String> {
+            let mut out: Vec<String> = Vec::new();
+            for k in keys {
+                for id in get(k).unwrap_or_default().split(',') {
+                    let id = id.trim();
+                    if !id.is_empty() && !out.iter().any(|o| o == id) {
+                        out.push(id.to_string());
+                    }
+                }
+            }
+            out
+        };
+        let native = list(&["GOOGLE_IOS_CLIENT_ID", "GOOGLE_ANDROID_CLIENT_ID"]);
         if !native.is_empty() {
             self.google.native_client_ids = native;
         }
         if let Some(v) = get("APPLE_CLIENT_ID") {
             self.apple.web_client_id = Some(v);
         }
-        if let Some(v) = get("APPLE_BUNDLE_ID") {
-            self.apple.native_client_ids = vec![v];
+        let bundles = list(&["APPLE_BUNDLE_ID"]);
+        if !bundles.is_empty() {
+            self.apple.native_client_ids = bundles;
         }
         for (key, provider) in [
             ("SOCIAL_GOOGLE_ENABLED", &mut self.google),
@@ -1567,6 +1580,35 @@ lockout_duration_secs = 900
         c.social
             .apply_env(&env_of(&[("APPLE_BUNDLE_ID", "app.example")]));
         assert!(c.social.apple.is_enabled() && !c.social.google.is_enabled());
+    }
+
+    #[test]
+    fn native_client_ids_take_comma_separated_lists() {
+        let mut c: Config = toml::from_str(BASE).expect("base config parses");
+        c.social.apply_env(&env_of(&[
+            (
+                "APPLE_BUNDLE_ID",
+                " com.borrro.app, com.borrro.app.dev ,,com.borrro.app",
+            ),
+            (
+                "GOOGLE_IOS_CLIENT_ID",
+                "ios-1.apps.example,ios-2.apps.example",
+            ),
+            ("GOOGLE_ANDROID_CLIENT_ID", "android-1.apps.example"),
+        ]));
+        assert_eq!(
+            c.social.apple.native_client_ids,
+            ["com.borrro.app", "com.borrro.app.dev"]
+        );
+        assert_eq!(
+            c.social.google.native_client_ids,
+            [
+                "ios-1.apps.example",
+                "ios-2.apps.example",
+                "android-1.apps.example"
+            ]
+        );
+        assert!(c.social.apple.is_enabled() && c.social.google.is_enabled());
     }
 
     #[test]

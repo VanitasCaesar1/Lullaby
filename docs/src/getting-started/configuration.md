@@ -34,7 +34,7 @@ retention schedule, global roles and the organization role template.
 | `[sms]`, `[email]` | message providers: see [SMS and email delivery](../advanced/messaging.md) |
 | `[cors]` | browser origins (`CORS_ALLOWED_ORIGINS`, comma-separated) |
 | `[webauthn]` | passkey relying party: `rp_id`, origins, Android key hashes (`WEBAUTHN_*`) |
-| `[social.google]`, `[social.apple]` | ID-token sign-in; client ids (`GOOGLE_CLIENT_ID`, `APPLE_CLIENT_ID`) and `enabled` (`SOCIAL_*_ENABLED`). Off unless configured: with `enabled` unset a provider is offered only when it has a client id |
+| `[social.google]`, `[social.apple]` | ID-token sign-in; client ids (`GOOGLE_CLIENT_ID`, `APPLE_CLIENT_ID`; native: `GOOGLE_IOS_CLIENT_ID`, `GOOGLE_ANDROID_CLIENT_ID`, `APPLE_BUNDLE_ID`, each a comma-separated list) and `enabled` (`SOCIAL_*_ENABLED`). Off unless configured: with `enabled` unset a provider is offered only when it has a client id |
 | `[domain_verification]` | `cname_zone` for the CNAME method of organization domain checks |
 | `[retention]` | fallbacks for the retention schedule (see [Privacy and compliance](../advanced/privacy.md)) |
 | `[incidents]` | the two reporting clocks of the incident register (`authority_report_hours`, `regulator_report_hours`) |
