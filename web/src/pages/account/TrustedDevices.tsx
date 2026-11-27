@@ -17,7 +17,7 @@ export function TrustedDevices() {
   useEffect(() => {
     accountApi.devices()
       .then(setDevices)
-      .catch((err) => setError(err?.message || 'Could not load your trusted devices.'))
+      .catch((err) => setError(err?.message || "Couldn't load your trusted devices."))
       .finally(() => setLoading(false))
   }, [])
 
@@ -43,7 +43,6 @@ export function TrustedDevices() {
     <SoftPage>
       <SoftPageHeader
         title="Trusted devices"
-        subtitle="Devices that skip 2-step verification"
         actions={!loading && devices.length > 0 ? (
           <Button variant="destructive" onClick={revokeAll}><ShieldOff /> Remove all</Button>
         ) : undefined}

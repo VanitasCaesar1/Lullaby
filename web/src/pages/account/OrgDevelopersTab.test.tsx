@@ -70,7 +70,7 @@ describe('the one-time secret dialog', () => {
     const shown = await screen.findByTestId('one-time-secret')
     expect(shown.textContent).toBe(SECRET)
     expect(occurrences(SECRET)).toBe(1)
-    expect(document.body.textContent).toMatch(/only time it is shown/)
+    expect(document.body.textContent).toMatch(/only time it's shown/)
     // The list behind it has the key by its display, never by its secret.
     expect(document.body.textContent).toContain('lsk_dev_QQQQQQ…0123')
 

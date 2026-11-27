@@ -5,7 +5,8 @@
  *
  * Layer 1  scales      --lx-accent-1…12, --lx-gray-1…12, --lx-red/green/amber/blue-1…12 (fixed)
  * Layer 2  semantics   --lx-bg, --lx-surface, --lx-fg, --lx-border, --lx-ring, --lx-solid, --lx-danger-fg …
- * Layer 3  components  --lx-tray, --lx-input-bg, --lx-shadow-action, --lx-radius-control, --lx-control-md …
+ * Layer 3  components  --lx-tray, --lx-input-bg, --lx-shadow-action, --lx-radius-control, --lx-control-md,
+ *                      --lx-input-height, --lx-card-padding …
  * Components read Layer 2 (and the few Layer 3 tokens) only.
  *
  * Light is :root; dark follows <html data-theme="dark"> (written before first paint by index.html, see
@@ -809,6 +810,8 @@
   --lx-control-sm: calc(2.5rem * var(--lx-density));
   --lx-control-md: calc(2.75rem * var(--lx-density));
   --lx-control-lg: calc(3rem * var(--lx-density));
+  --lx-input-height: calc(3.25rem * var(--lx-density));
+  --lx-card-padding: calc(18px * var(--lx-density));
   --lx-duration-fast: 120ms;
   --lx-duration-base: 200ms;
   --lx-duration-slow: 320ms;
@@ -869,7 +872,7 @@
   --shadow-action: var(--lx-shadow-action);
 }
 
-/* Tailwind's own rounded-* scale (xl 16, 2xl 24, 3xl 32), kept for the vendored parts. */
+/* Tailwind's own rounded-* scale (xl 16, 2xl 24, 3xl 32), kept for the pages that still use it; the shared parts use the steps. */
 @theme {
   --radius-xs: 0.125rem;
   --radius-sm: 0.25rem;

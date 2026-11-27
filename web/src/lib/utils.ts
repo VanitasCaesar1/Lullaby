@@ -1,13 +1,14 @@
 import { clsx, type ClassValue } from 'clsx'
 import { twMerge } from './tw'
+import { getLocale } from './i18n'
 
 export const cn = (...inputs: ClassValue[]) => twMerge(clsx(inputs))
 
 export const fmt = {
-  date: (d: string) => new Date(d).toLocaleDateString('en-IN', {
+  date: (d: string) => new Date(d).toLocaleDateString(getLocale(), {
     day: 'numeric', month: 'short', year: 'numeric',
   }),
-  datetime: (d: string) => new Date(d).toLocaleString('en-IN', {
+  datetime: (d: string) => new Date(d).toLocaleString(getLocale(), {
     day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
   }),
   relative: (d: string) => {
@@ -19,7 +20,7 @@ export const fmt = {
     if (hrs < 24) return `${hrs}h ago`
     return `${Math.floor(hrs / 24)}d ago`
   },
-  number: (n: number) => n.toLocaleString('en-IN'),
+  number: (n: number) => n.toLocaleString(getLocale()),
   percent: (n: number) => `${Math.round(n)}%`,
 }
 

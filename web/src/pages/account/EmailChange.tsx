@@ -32,7 +32,7 @@ export function EmailChange() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setError('Enter a valid email'); return }
     if (email === state.user?.email) { setError('This is already your email'); return }
     if (!reauthReady(hasPassword, proof)) {
-      setError(hasPassword ? 'Enter your current password to confirm it is you' : 'Send yourself a code and enter it to confirm it is you')
+      setError(hasPassword ? "Enter your current password to confirm it's you" : "Send yourself a code and enter it to confirm it's you")
       return
     }
     setSaving(true)
@@ -41,13 +41,13 @@ export function EmailChange() {
         ? { password: proof.password }
         : { request_id: proof.requestId, otp: proof.otp.trim() })
       setSent(true)
-    } catch (err) { setError(describeError(err, 'Could not send the verification link.')) }
+    } catch (err) { setError(describeError(err, "Couldn't send the verification link.")) }
     finally { setSaving(false) }
   }
 
   return (
     <SoftPage>
-      <SoftPageHeader title="Email address" subtitle="Change your account email" />
+      <SoftPageHeader title="Email address" />
 
       <SoftSection title="Current email">
         <Tray>
@@ -70,7 +70,7 @@ export function EmailChange() {
         </Tray>
       </SoftSection>
 
-      <SoftSection title="New email" footnote="We send a verification link to the new address. Your email does not change until you open the link.">
+      <SoftSection title="New email" footnote="We send a verification link to the new address. Your email doesn't change until you open the link.">
         <Tray>
           <Card className="p-5">
             {sent ? (
@@ -88,7 +88,7 @@ export function EmailChange() {
               </div>
             ) : !canProve ? (
               <Notice tone="warning">
-                To change your email we need to confirm it is you. <Link to="/account/phone-password" className="font-semibold underline">Set a password</Link> or verify an email address or phone number first.
+                To change your email we need to confirm it's you. <Link to="/account/phone-password" className="font-semibold underline">Set a password</Link> or verify an email address or phone number first.
               </Notice>
             ) : (
               <form onSubmit={handleSubmit} className="flex flex-col gap-4">

@@ -60,7 +60,7 @@ export function JwtTemplateDialog({ client, onClose }: { client: OAuthClient | n
     setLoading(true); setError('')
     jwtTemplateApi.get(clientId)
       .then((res) => { setLoaded(res); setRows(rowsFromResponse(res)) })
-      .catch((e) => setError(failure(e, 'Could not load the template.')))
+      .catch((e) => setError(failure(e, "Couldn't load the template.")))
       .finally(() => setLoading(false))
   }, [clientId])
 
@@ -87,7 +87,7 @@ export function JwtTemplateDialog({ client, onClose }: { client: OAuthClient | n
       setLoaded(res); setRows(rowsFromResponse(res)); setPreview(null)
       onClose()
     } catch (err) {
-      setError(failure(err, 'Could not save the template.'))
+      setError(failure(err, "Couldn't save the template."))
     } finally { setSaving(false) }
   }
 
@@ -99,7 +99,7 @@ export function JwtTemplateDialog({ client, onClose }: { client: OAuthClient | n
       setConfirmDelete(false)
       onClose()
     } catch (err) {
-      setDeleteError(failure(err, 'Could not delete the template.'))
+      setDeleteError(failure(err, "Couldn't delete the template."))
     } finally { setDeleting(false) }
   }
 
@@ -110,12 +110,12 @@ export function JwtTemplateDialog({ client, onClose }: { client: OAuthClient | n
     setShown(found)
     if (found.length > 0) { setPreviewError('Fix the highlighted claims first.'); return }
     if (!UUID.test(personId.trim())) { setPreviewError("Paste the person's user ID."); return }
-    if (orgId.trim() && !UUID.test(orgId.trim())) { setPreviewError('The organization ID is not an ID.'); return }
+    if (orgId.trim() && !UUID.test(orgId.trim())) { setPreviewError("The organization ID isn't an ID."); return }
     setPreviewing(true)
     try {
       setPreview(await jwtTemplateApi.preview(clientId, previewBody(rows, personId, orgId)))
     } catch (err) {
-      setPreviewError(failure(err, 'Could not preview the template.'))
+      setPreviewError(failure(err, "Couldn't preview the template."))
     } finally { setPreviewing(false) }
   }
 
@@ -137,7 +137,7 @@ export function JwtTemplateDialog({ client, onClose }: { client: OAuthClient | n
       >
         <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">
           These claims go in this application's access tokens, under <code className="font-mono text-label">lullaby.custom</code>, and in no
-          other app's. Private metadata, email, phone and name cannot be read here.
+          other app's. Private metadata, email, phone and name can't be read here.
         </p>
         {loading || !loaded ? (error ? null : <ListSkeleton rows={3} label="Loading claims" />) : (
           <>

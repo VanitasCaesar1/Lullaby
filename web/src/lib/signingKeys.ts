@@ -9,6 +9,7 @@
  */
 import type { TagTone } from '@/components/soft/soft-kit'
 import type { StepUpPurpose } from '@/lib/api/console'
+import { getLocale } from '@/lib/i18n'
 
 export const ROTATE_PURPOSE: StepUpPurpose = 'console_signing_key_rotate'
 export const REVOKE_PURPOSE: StepUpPurpose = 'console_signing_key_revoke'
@@ -65,7 +66,7 @@ export function keyStatusTag(status: KeyStatus): { label: string; tone: TagTone 
 const REVOCABLE: KeyStatus[] = ['pending', 'active', 'retired']
 
 function date(iso: string): string {
-  return new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  return new Date(iso).toLocaleString(getLocale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
 /** "Goes live in 23 min" for a pending key (it signs once the promotion task finds it due, within a minute after). */
@@ -108,7 +109,7 @@ export function keyRows(res: SigningKeysResponse, now: Date = new Date()): KeyRo
         detail = `Revoked${k.revoked_at ? ` ${date(k.revoked_at)}` : ''}${k.revoked_reason ? `: ${k.revoked_reason}` : ''}`
         break
       default:
-        detail = 'A state this console does not know; never trusted'
+        detail = "A state this console doesn't know; never trusted"
     }
     return { kid: k.kid, tag: keyStatusTag(k.status), detail, ageDays: k.age_days, revocable: REVOCABLE.includes(k.status) }
   })
@@ -130,7 +131,7 @@ export function ageWarning(res: SigningKeysResponse): { kid: string; ageDays: nu
 /** Why Rotate is not offered, or null when it is. */
 export function rotateBlock(res: SigningKeysResponse, isOwner: boolean): string | null {
   if (!isOwner) return 'Only an Owner can rotate the signing key.'
-  if (!res.rotation_available) return 'SECRETS_MASTER_KEYS is not set, so signing keys are not stored and cannot be rotated.'
+  if (!res.rotation_available) return "SECRETS_MASTER_KEYS isn't set, so signing keys aren't stored and can't be rotated."
   if (res.keys.some((k) => k.status === 'pending')) return 'A new key is already waiting to become active.'
   return null
 }
@@ -139,8 +140,8 @@ export function rotateBlock(res: SigningKeysResponse, isOwner: boolean): string 
 export function revokeBlock(res: SigningKeysResponse, key: SigningKeyRow, isOwner: boolean): string | null {
   if (!REVOCABLE.includes(key.status)) return 'This key is already expired or revoked.'
   if (!isOwner) return 'Only an Owner can revoke a signing key.'
-  if (!res.rotation_available) return 'SECRETS_MASTER_KEYS is not set, so signing keys cannot be changed.'
-  if (!res.revoke_enabled) return 'Revoking is not enabled on this deployment yet.'
+  if (!res.rotation_available) return "SECRETS_MASTER_KEYS isn't set, so signing keys can't be changed."
+  if (!res.revoke_enabled) return "Revoking isn't enabled on this deployment yet."
   return null
 }
 
@@ -159,7 +160,7 @@ export function revokeConsequence(res: SigningKeysResponse, key: SigningKeyRow):
 /** The body of a revoke, or why it is refused (checked before a proof is spent). The active key always asks for a replacement. */
 export function revokeRequest(key: SigningKeyRow, reason: string): { ok: true; body: RevokeBody } | { ok: false; error: string } {
   const trimmed = reason.trim()
-  if (!trimmed) return { ok: false, error: 'Give a reason. It is kept in the audit log.' }
+  if (!trimmed) return { ok: false, error: "Give a reason. It's kept in the audit log." }
   if (trimmed.length > MAX_REASON_CHARS) return { ok: false, error: `Keep the reason to ${MAX_REASON_CHARS} characters.` }
   return { ok: true, body: { reason: trimmed, replace: key.status === 'active' } }
 }

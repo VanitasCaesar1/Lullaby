@@ -91,7 +91,7 @@ export function SignInFrame({
               <BrandLogo brand={b} />
             </div>
             {b.loginMessage && !(panel && !b.backgroundImageUrl) ? (
-              <p className="sf__message" data-brand-part="message">{b.loginMessage}</p>
+              <p className="sf__message" data-lx-part="message" data-brand-part="message">{b.loginMessage}</p>
             ) : null}
 
             <div className={cn('sf__card', className)} data-lx-part="card" data-brand-part="card">

@@ -50,12 +50,15 @@ export function ErrorMessage({
   return <div role="alert" className={className}>{body}</div>
 }
 
-/** A success line for the same place: a polite live region that is always mounted, so it is announced when it fills. */
+/**
+ * A success line for the same place: a polite live region that is always mounted, so it is announced when it fills.
+ * The filled line carries `data-lx-state="success"`.
+ */
 export function SuccessMessage({ children, className }: { children?: ReactNode; className?: string }) {
   return (
     <div aria-live="polite" className={cn('empty:absolute', className)}>
       {children ? (
-        <div className="rounded-5 bg-[var(--lx-success-soft)] px-4 py-3 text-body-sm font-medium leading-5 text-[var(--lx-success-fg)]">
+        <div data-lx-state="success" className="rounded-5 bg-[var(--lx-success-soft)] px-4 py-3 text-body-sm font-medium leading-5 text-[var(--lx-success-fg)]">
           {children}
         </div>
       ) : null}

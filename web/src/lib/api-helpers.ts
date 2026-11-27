@@ -895,7 +895,7 @@ export function adminErrorText(err: unknown): string {
   if (refusal) return refusal
   switch (msg) {
     case 'captcha_not_configured':
-      return 'Cannot turn on Turnstile: TURNSTILE_SECRET is not set on the server.'
+      return "Can't turn on Turnstile: TURNSTILE_SECRET isn't set on the server."
     case 'invalid_sign_in_experience':
       return 'The server did not accept this configuration.'
     default:

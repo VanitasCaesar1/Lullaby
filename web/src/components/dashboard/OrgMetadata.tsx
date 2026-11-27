@@ -12,7 +12,7 @@ const pretty = (v: unknown) => JSON.stringify(v ?? {}, null, 2)
 /** Parses an editor's text as a JSON object, or returns the reason it is not one. */
 function parseObject(text: string): { ok: true; value: Record<string, unknown> } | { ok: false; reason: string } {
   let value: unknown
-  try { value = JSON.parse(text || '{}') } catch { return { ok: false, reason: 'This is not valid JSON.' } }
+  try { value = JSON.parse(text || '{}') } catch { return { ok: false, reason: "This isn't valid JSON." } }
   if (!value || typeof value !== 'object' || Array.isArray(value)) return { ok: false, reason: 'Use a JSON object, like {"plan": "pro"}.' }
   if (new Blob([JSON.stringify(value)]).size > 16 * 1024) return { ok: false, reason: 'Keep it under 16 KiB.' }
   return { ok: true, value: value as Record<string, unknown> }
@@ -79,7 +79,7 @@ export default function OrgMetadata({ orgId }: { orgId: string }) {
           </Card>
         </Tray>
       </SoftSection>
-      <SoftSection title="Private metadata" footnote="Only the server and platform admins can see this. It is never in an organization response or a token.">
+      <SoftSection title="Private metadata" footnote="Only the server and platform admins can see this. It's never in an organization response or a token.">
         <Tray>
           <Card className="p-5">
             <SoftField label="Private metadata (JSON)" htmlFor="org-private-metadata" error={privateCheck.ok ? undefined : privateCheck.reason}>
@@ -101,7 +101,7 @@ export default function OrgMetadata({ orgId }: { orgId: string }) {
         onConfirm={(proof) => { void save(proof) }}
         onCancel={() => setConfirming(false)}
       >
-        <p>Apps read an organization's public metadata. Confirm it is you to save it.</p>
+        <p>Apps read an organization's public metadata. Confirm it's you to save it.</p>
       </ConfirmDialog>
     </div>
   )

@@ -150,7 +150,7 @@ export function MyOrganizations() {
                             variant="ghost"
                             size="sm"
                             disabled={leaving === row.org.id || row.roles.includes('owner')}
-                            title={row.roles.includes('owner') ? 'The owner cannot leave. Transfer ownership first.' : undefined}
+                            title={row.roles.includes('owner') ? "The owner can't leave. Transfer ownership first." : undefined}
                             onClick={() => leave(row)}
                             className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]"
                            loading={leaving === row.org.id}>
@@ -166,7 +166,7 @@ export function MyOrganizations() {
           </Tray>
         </SoftSection>
       ) : error ? null : (
-        <EmptyState title="You are not a member of any organization">Organizations you join appear here.</EmptyState>
+        <EmptyState title="You aren't a member of any organization">Organizations you join appear here.</EmptyState>
       )}
       {dialog}
     </SoftPage>

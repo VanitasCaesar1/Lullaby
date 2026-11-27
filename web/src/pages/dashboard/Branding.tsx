@@ -384,7 +384,7 @@ export default function Branding() {
     />
   )
 
-  if (loadError) return <SoftPage>{header}<ErrorMessage error={`Could not load the branding: ${loadError}`} /></SoftPage>
+  if (loadError) return <SoftPage>{header}<ErrorMessage error={`Couldn't load the branding: ${loadError}`} /></SoftPage>
   if (!draft || !preview || !deployment) return <SoftPage>{header}<ListSkeleton rows={5} label="Loading branding" /></SoftPage>
 
   const s = draft.settings
@@ -419,7 +419,6 @@ export default function Branding() {
               <ColorField label="Primary on dark" value={str('primary_color_dark')} placeholder={preview.colors.primaryDark} error={problems.primary_color_dark ?? gateBy.primary_color_dark} hint="Empty: lightened from the primary" onChange={(v) => set('primary_color_dark', v)} />
               <ColorField label="Page background" value={str('background_color')} placeholder={under.colors.background ?? DEFAULT_PAGE} error={problems.background_color ?? gateBy.background_color} onChange={(v) => set('background_color', v)} />
               <ColorField label="Page background on dark" value={str('background_color_dark')} placeholder={under.colors.backgroundDark ?? DEFAULT_PAGE_DARK} error={problems.background_color_dark ?? gateBy.background_color_dark} onChange={(v) => set('background_color_dark', v)} />
-              <ColorField label="Glow behind the card" value={str('accent_color')} placeholder={under.colors.accent ?? preview.colors.primary} error={problems.accent_color} onChange={(v) => set('accent_color', v)} />
               <ColorField label="Grey tint" value={str('gray_tint')} placeholder={preview.colors.primary} error={problems.gray_tint} hint="The colour the greys lean toward. Empty: the primary." onChange={(v) => set('gray_tint', v)} />
             </div>
             <GateNotice problems={gate} onFix={(field, colour) => set(field as TextField, colour)} />

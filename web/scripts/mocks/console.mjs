@@ -291,6 +291,9 @@ export const consoleRoutes = [
     const rows = organizations.filter((o) => (status === 'all' ? true : (o.status === 'archived') === (status === 'archived')))
     return ok({ organizations: rows.slice(0, 25), total: rows.length })
   }],
+  // GET /admin/environment (handlers/environment.rs): a development deployment with no PEER_CONSOLE_URL, so the top bar
+  // shows the DEV badge and no link across.
+  ['GET', /^\/admin\/environment$/, () => ok({ name: 'development', issuer: 'https://id.example.com', version: '0.14.2', peer: null })],
   ['POST', /^\/admin\/organizations\/([^/]+)\/restore$/, (m) => ok({ id: m[1], status: 'active' })],
   ['GET', /^\/admin\/audit\/events$/, () => ok({ events: auditEvents, next_cursor: 'cursor-2' })],
   ['GET', /^\/admin\/impersonation-logs$/, () => ok({ logs: impersonation })],
@@ -430,6 +433,8 @@ export const consoleRoutes = [
     })
   }],
   ['GET', /^\/organizations\/([^/]+)\/members$/, () => ok(orgMembers)],
+  // GET /organizations/:org_id/sso/draft (handlers/sso_draft.rs get_draft): no draft open, the server's answer then.
+  ['GET', /^\/organizations\/([^/]+)\/sso\/draft$/, () => ok({ draft: null })],
   ['GET', /^\/organizations\/([^/]+)\/sso$/, () => ok({ type: 'oidc', enabled: true, issuer: 'https://login.example.com', client_id: 'lullaby-sso', secret_set: true, scopes: ['openid', 'profile', 'email'], claim_mapping: { email: 'email', name: 'name', picture: 'picture', groups: 'groups' }, callback_url: 'https://id.example.com/sso/oidc/northwind/callback', discovery: 'document' })],
   ['GET', /^\/organizations\/([^/]+)\/domains$/, () => ok([
     { id: 'd1', domain: 'northwind.example', verified: true, verified_at: ago(60 * 24 * 30), verification_method: 'dns_text', verification_token: 'tok-1', instructions: '', created_at: ago(60 * 24 * 40) },

@@ -191,7 +191,7 @@ export function OrgDevelopersTab({ orgId, scopes }: { orgId: string; scopes: Acc
   if (refused) {
     return (
       <Notice tone="info" title="Managed by a seat in this organization">
-        API keys and machine apps are managed by an Owner or Admin who holds a seat in this organization itself. A seat in a parent organization does not carry over.
+        API keys and machine apps are managed by an Owner or Admin who holds a seat in this organization itself. A seat in a parent organization doesn't carry over.
       </Notice>
     )
   }
@@ -207,7 +207,7 @@ export function OrgDevelopersTab({ orgId, scopes }: { orgId: string; scopes: Acc
 
       <SoftSection
         title="API keys"
-        footnote="A service sends the key as a bearer token and asks Lullaby whether it is valid, so revoking works at once. Keys belong to the organization, not to a person."
+        footnote="A service sends the key as a bearer token and asks Lullaby whether it's valid, so revoking works at once. Keys belong to the organization, not to a person."
       >
         <div className="mb-3 flex justify-end">
           <Button disabled={!canCreate} title={block ?? undefined} onClick={() => { setFormError(null); setKeyForm({ name: '', scopes: [], days: String(KEY_EXPIRY.default) }) }}>
@@ -414,7 +414,7 @@ export function OrgDevelopersTab({ orgId, scopes }: { orgId: string; scopes: Acc
         onConfirm={doRevokeKey}
         onCancel={() => setRevokeKey(null)}
       >
-        <p>{revokeKey ? `"${revokeKey.name}" stops working at once for every service that uses it. This cannot be undone.` : ''}</p>
+        <p>{revokeKey ? `"${revokeKey.name}" stops working at once for every service that uses it. This can't be undone.` : ''}</p>
       </ConfirmDialog>
 
       <ConfirmDialog
@@ -444,11 +444,11 @@ export function OrgDevelopersTab({ orgId, scopes }: { orgId: string; scopes: Acc
       <Dialog open={!!secret} onOpenChange={(open) => { if (!open) setSecret(null) }}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="pr-8 text-title-sm leading-6 font-semibold">{secret?.title ?? 'Secret'}</DialogTitle>
+            <DialogTitle className="pr-8">{secret?.title ?? 'Secret'}</DialogTitle>
           </DialogHeader>
           {secret && (
             <div className="flex flex-col gap-3 text-body-sm leading-5 text-[var(--lx-fg-muted)]">
-              <Notice tone="warning">Copy it now. This is the only time it is shown, and it cannot be shown again. Lullaby keeps only a fingerprint of it.</Notice>
+              <Notice tone="warning">Copy it now. This is the only time it's shown, and it can't be shown again. Lullaby keeps only a fingerprint of it.</Notice>
               <CopyValue value={secret.value} label="Copy secret" data-testid="one-time-secret" />
               <p className="m-0">{secret.howTo}</p>
             </div>

@@ -87,7 +87,7 @@ export default function SigningKeys() {
     return (
       <SoftPage className="soft-skin">
         {header}
-        <ErrorMessage error={`Could not load the signing keys: ${loadError}`} />
+        <ErrorMessage error={`Couldn't load the signing keys: ${loadError}`} />
       </SoftPage>
     )
   }
@@ -111,11 +111,11 @@ export default function SigningKeys() {
       {blockedRotate && <Notice tone="info">{blockedRotate}</Notice>}
       {!data.revoke_enabled && data.rotation_available && (
         <Notice tone="info" title="Revoking is off here">
-          Revoking a key is not enabled on this deployment yet. A verifier that never drops a key it has seen would keep trusting it, so the server refuses.
+          Revoking a key isn't enabled on this deployment yet. A verifier that never drops a key it has seen would keep trusting it, so the server refuses.
         </Notice>
       )}
 
-      <SoftSection title="Keys" footnote="A new key is published 30 minutes before it signs, so every verifier has it. A retired key keeps verifying until its tokens have expired, then it is wiped.">
+      <SoftSection title="Keys" footnote="A new key is published 30 minutes before it signs, so every verifier has it. A retired key keeps verifying until its tokens have expired, then it's wiped.">
         {rows.length === 0 ? (
           <EmptyState title="No signing keys are stored">This process signs with the key it was started with.</EmptyState>
         ) : (

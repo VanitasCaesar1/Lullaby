@@ -83,7 +83,7 @@ describe('the SP key on the SAML tab', () => {
 
   it('says this server cannot hold a key, and disables the signing switch', () => {
     show(config({ sp_key: { status: 'unavailable' } }))
-    expect(document.body.textContent).toContain('cannot hold a signing key')
+    expect(document.body.textContent).toContain("can't hold a signing key")
     expect(screen.queryByRole('button', { name: /Prepare/ })).toBeNull()
     const sign = screen.getByRole('switch', { name: 'Sign requests' })
     expect(sign.hasAttribute('data-disabled') || sign.getAttribute('aria-disabled') === 'true').toBe(true)

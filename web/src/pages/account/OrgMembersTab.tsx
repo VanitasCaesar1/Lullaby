@@ -215,7 +215,7 @@ export function OrgMembersTab({ orgId, orgName, scopes, myUserId, onLeft, isOwne
       {loading ? <ListSkeleton rows={3} /> : members.length === 0 ? (
         <EmptyState title="No members yet">People who join this organization appear here.</EmptyState>
       ) : (
-        <SoftSection title="Members" footnote="The owner cannot be removed or leave until ownership moves to another member. Roles decide what a member can manage here.">
+        <SoftSection title="Members" footnote="The owner can't be removed or leave until ownership moves to another member. Roles decide what a member can manage here.">
           <Tray>
             <SoftList>
               {members.map((m) => {
@@ -310,7 +310,7 @@ export function OrgMembersTab({ orgId, orgName, scopes, myUserId, onLeft, isOwne
         onConfirm={(proof) => { if (proofFor) void save(proofFor, proof) }}
         onCancel={() => setProofFor(null)}
       >
-        <p>One of the roles you changed can manage the organization. Confirm it is you to save.</p>
+        <p>One of the roles you changed can manage the organization. Confirm it's you to save.</p>
       </ConfirmDialog>
       <ConfirmDialog
         isOpen={!!newOwner}

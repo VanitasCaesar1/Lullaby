@@ -177,7 +177,7 @@ export default function RolesAndScopes() {
   const header = <SoftPageHeader title="Roles and scopes" subtitle="What people can be given, across your apps and within organizations" />
 
   if (loadError) {
-    return <SoftPage className="soft-skin">{header}<ErrorMessage error={`Could not load roles and scopes: ${loadError}`} /></SoftPage>
+    return <SoftPage className="soft-skin">{header}<ErrorMessage error={`Couldn't load roles and scopes: ${loadError}`} /></SoftPage>
   }
   if (!globals || !templates || !scopes) {
     return <SoftPage className="soft-skin">{header}<ListSkeleton rows={4} label="Loading roles and scopes" /></SoftPage>
@@ -195,7 +195,7 @@ export default function RolesAndScopes() {
       <SoftSection
         title="Global roles"
         action={addAction('Add role', () => open(setGlobalForm, { mode: 'create', name: '', display_name: '', description: '' }))}
-        footnote="Your apps read these from the global_roles claim of a token; the console does not use them. Machine clients with the global_roles:write scope grant and revoke them. A role someone holds cannot be deleted."
+        footnote="Your apps read these from the global_roles claim of a token; the console doesn't use them. Machine clients with the global_roles:write scope grant and revoke them. A role someone holds can't be deleted."
       >
         <SoftList>
           {globals.map((r) => (
@@ -215,7 +215,7 @@ export default function RolesAndScopes() {
       <SoftSection
         title="Organization roles"
         action={addAction('Add role', () => open(setTemplateForm, { mode: 'create', name: '', display_name: '', description: '', scopes: [] }))}
-        footnote="Every organization uses these roles, whatever its kind. An organization's own custom roles can carry only scopes one of these roles holds. Owner always keeps the built-in scopes. A role someone holds, or that an auto-join rule, directory group or pending invitation names, cannot be deleted."
+        footnote="Every organization uses these roles, whatever its kind. An organization's own custom roles can carry only scopes one of these roles holds. Owner always keeps the built-in scopes. A role someone holds, or that an auto-join rule, directory group or pending invitation names, can't be deleted."
       >
         <SoftList>
           {templates.map((r) => (
@@ -240,7 +240,7 @@ export default function RolesAndScopes() {
       <SoftSection
         title="Organization scopes"
         action={addAction('Add scope', () => open(setScopeForm, { mode: 'create', name: '', description: '' }))}
-        footnote="The permissions organization roles hold. Your apps check them in tenants[].scopes and active_org.permissions of a token. Names starting with org: are Lullaby's own. A scope a custom role carries cannot be deleted."
+        footnote="The permissions organization roles hold. Your apps check them in tenants[].scopes and active_org.permissions of a token. Names starting with org: are Lullaby's own. A scope a custom role carries can't be deleted."
       >
         <SoftList>
           {scopes.map((s) => (
@@ -275,7 +275,7 @@ export default function RolesAndScopes() {
         {globalForm && (
           <>
             {globalForm.mode === 'create' && (
-              <Field label="Name" hint="What tokens carry, such as reviewer. It cannot change later.">
+              <Field label="Name" hint="What tokens carry, such as reviewer. It can't change later.">
                 <Input value={globalForm.name} onChange={(e) => setGlobalForm({ ...globalForm, name: e.target.value })} className="font-mono" required />
               </Field>
             )}
@@ -304,7 +304,7 @@ export default function RolesAndScopes() {
         {templateForm && (
           <>
             {templateForm.mode === 'create' && (
-              <Field label="Name" hint="What tokens carry in tenants[].roles, such as editor. It cannot change later.">
+              <Field label="Name" hint="What tokens carry in tenants[].roles, such as editor. It can't change later.">
                 <Input value={templateForm.name} onChange={(e) => setTemplateForm({ ...templateForm, name: e.target.value })} className="font-mono" required />
               </Field>
             )}
@@ -337,7 +337,7 @@ export default function RolesAndScopes() {
         {scopeForm && (
           <>
             {scopeForm.mode === 'create' && (
-              <Field label="Name" hint="Lowercase words joined by colons, such as projects:write. It cannot change later.">
+              <Field label="Name" hint="Lowercase words joined by colons, such as projects:write. It can't change later.">
                 <Input value={scopeForm.name} onChange={(e) => setScopeForm({ ...scopeForm, name: e.target.value })} className="font-mono" required />
               </Field>
             )}

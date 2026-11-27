@@ -178,7 +178,7 @@ export function validateScopes(selected: string[], options: ScopeOption[]): stri
   if (selected.length === 0) return 'Pick at least one scope.'
   if (selected.length > MAX_SCOPES) return `Pick at most ${MAX_SCOPES} scopes.`
   const offered = new Set(options.map((o) => o.name))
-  if (selected.some((s) => !offered.has(s))) return 'A scope you picked is not available any more. Pick again.'
+  if (selected.some((s) => !offered.has(s))) return "A scope you picked isn't available any more. Pick again."
   return null
 }
 
@@ -239,7 +239,7 @@ export function secretFromKey(created: CreatedApiKey): { secret: OneTimeSecret; 
       kind: 'api_key',
       title: `API key "${api_key.name}"`,
       value: key,
-      howTo: 'Send it as a bearer token. The service that receives it asks Lullaby whether it is valid.',
+      howTo: "Send it as a bearer token. The service that receives it asks Lullaby whether it's valid.",
     },
     row: { ...api_key },
   }

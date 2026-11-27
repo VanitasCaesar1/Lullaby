@@ -60,7 +60,7 @@ function Deliveries({ hook }: { hook: HookSubscription }) {
     setNote(null)
     try {
       await replayHookDelivery(hook.id, d.id)
-      setNote('Replay queued. It is sent within a few seconds; refresh to see it.')
+      setNote("Replay queued. It's sent within a few seconds; refresh to see it.")
     } catch (err) { setError(adminErrorText(err)) }
     setReplaying(null)
   }
@@ -367,7 +367,7 @@ export default function Webhooks() {
       >
         {form && (
           <>
-            <Field label="Endpoint URL" hint="https only. The URL is not written to the audit log.">
+            <Field label="Endpoint URL" hint="https only. The URL isn't written to the audit log.">
               <Input type="url" placeholder="https://example.com/webhook" value={form.url} onChange={(e) => patch({ url: e.target.value })} required />
             </Field>
             <Field label="Description (optional)">
@@ -405,10 +405,10 @@ export default function Webhooks() {
       <Dialog open={!!secret} onOpenChange={() => { /* closed only with the button */ }}>
         <DialogContent className="sm:max-w-lg" showCloseButton={false}>
           <DialogHeader>
-            <DialogTitle className="text-title-sm leading-6 font-semibold">{secret?.created ? 'Webhook created' : 'New signing secret'}</DialogTitle>
+            <DialogTitle>{secret?.created ? 'Webhook created' : 'New signing secret'}</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-3">
-            <Notice tone="warning">Copy the secret now. It is shown only once and cannot be read again.</Notice>
+            <Notice tone="warning">Copy the secret now. It's shown only once and can't be read again.</Notice>
             <p className="m-0 break-all text-label text-[var(--lx-fg-muted)]">{secret?.url}</p>
             <CopyValue value={secret?.secret ?? ''} label="Copy secret" data-testid="hook-secret" />
             {!secret?.created && <p className="m-0 text-label text-[var(--lx-fg-muted)]">Deliveries already queued are signed with the new secret when they are next attempted. Update your receiver now.</p>}
@@ -420,7 +420,7 @@ export default function Webhooks() {
       </Dialog>
 
       <ConfirmDialog isOpen={!!toRotate} title="Rotate signing secret" confirmLabel="Rotate" stepUp="console_secret_rotate" pending={busy} error={confirmError} danger={false} onConfirm={rotate} onCancel={() => setToRotate(null)}>
-        <p>Generate a new secret for <span className="break-all font-mono text-label text-[var(--lx-fg)]">{toRotate?.url}</span>? The old secret stops working at once, so your receiver will reject events until it is updated.</p>
+        <p>Generate a new secret for <span className="break-all font-mono text-label text-[var(--lx-fg)]">{toRotate?.url}</span>? The old secret stops working at once, so your receiver will reject events until it's updated.</p>
       </ConfirmDialog>
 
       <ConfirmDialog isOpen={!!toLift} title="Lift suspension" confirmLabel="Lift suspension" stepUp="console_webhook_change" pending={busy} error={confirmError} danger={false} onConfirm={lift} onCancel={() => setToLift(null)}>

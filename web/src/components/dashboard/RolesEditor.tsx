@@ -71,7 +71,7 @@ function ScopePicker({ vocabulary, held, anyScope, value, onChange }: {
                   pressed={value.includes(s)}
                   disabled={!allowed}
                   onPressedChange={() => toggle(s)}
-                  title={allowed ? undefined : 'You do not hold this permission, so you cannot put it in a role'}
+                  title={allowed ? undefined : 'You don\'t hold this permission, so you can\'t put it in a role'}
                   className="h-9 rounded-full bg-[var(--lx-bg-subtle)] px-4 font-mono text-label font-semibold text-[var(--lx-fg-muted)] hover:bg-[var(--lx-hover)] aria-pressed:bg-[var(--lx-solid)] aria-pressed:text-primary-foreground aria-pressed:hover:bg-[var(--lx-solid)]"
                 >
                   {isAdministrative(s) && <ShieldAlert aria-label="Manages the organization" />}
@@ -156,7 +156,7 @@ export default function RolesEditor({ orgId, scopes, canEdit, isOwner, isPlatfor
       setForm(null)
       await onChanged()
     } catch (err) {
-      setFormError(describeError(err, 'The role could not be saved'))
+      setFormError(describeError(err, 'Couldn\'t save the role.'))
     } finally {
       setBusy(false)
     }
@@ -171,7 +171,7 @@ export default function RolesEditor({ orgId, scopes, canEdit, isOwner, isPlatfor
       toast.success('Role deleted')
       await onChanged()
     } catch (err) {
-      setRemoveError(describeError(err, 'The role could not be deleted'))
+      setRemoveError(describeError(err, 'Couldn\'t delete the role.'))
     } finally {
       setBusy(false)
     }
@@ -239,7 +239,7 @@ export default function RolesEditor({ orgId, scopes, canEdit, isOwner, isPlatfor
         )}
       </SoftSection>
 
-      <SoftSection title="Template roles" footnote="These come with every organization of this kind and cannot be changed here.">
+      <SoftSection title="Template roles" footnote="These come with every organization of this kind and can't be changed here.">
         <Tray>
           <SoftList>
             {scopes.roles.map((r) => (
@@ -314,7 +314,7 @@ export default function RolesEditor({ orgId, scopes, canEdit, isOwner, isPlatfor
             {needsProof && (
               <Notice tone={isOwner ? 'warning' : 'error'}>
                 {isOwner
-                  ? 'This role manages the organization, so saving it asks you to confirm it is you.'
+                  ? 'This role manages the organization, so saving it asks you to confirm it\'s you.'
                   : OWNER_ONLY}
               </Notice>
             )}
@@ -334,8 +334,8 @@ export default function RolesEditor({ orgId, scopes, canEdit, isOwner, isPlatfor
       >
         <p>
           {removing && removing.member_count > 0
-            ? `${removing.member_count} ${removing.member_count === 1 ? 'member holds' : 'members hold'} this role. Take it from them first; a held role cannot be deleted.`
-            : 'Nobody holds this role. This cannot be undone.'}
+            ? `${removing.member_count} ${removing.member_count === 1 ? 'member holds' : 'members hold'} this role. Take it from them first; a held role can't be deleted.`
+            : 'Nobody holds this role. This can\'t be undone.'}
         </p>
         {removeAdmin && !isOwner && <p>{OWNER_ONLY}</p>}
       </ConfirmDialog>

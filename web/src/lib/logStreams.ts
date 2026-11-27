@@ -10,6 +10,7 @@
  */
 import type { TagTone } from '@/components/soft/soft-kit'
 import type { StepUpPurpose } from '@/lib/api/console'
+import { getLocale } from '@/lib/i18n'
 
 export const CHANGE_PURPOSE: StepUpPurpose = 'console_log_stream_change'
 
@@ -91,7 +92,7 @@ export function streamTag(status: StreamStatus): { label: string; tone: TagTone 
 }
 
 function when(iso: string): string {
-  return new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  return new Date(iso).toLocaleString(getLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
 
 /** "next try in 4 min", "next try in under a minute", "next try now". */
@@ -104,7 +105,7 @@ function nextTry(nextAttemptAt: string, now: Date): string {
 
 /** The quiet line under a stream: why it is failing, when it last sent, or that it is off. */
 export function streamDetail(row: LogStreamRow, now: Date = new Date()): string {
-  if (row.status === 'disabled') return 'Off. Nothing is sent until it is turned on'
+  if (row.status === 'disabled') return "Off. Nothing is sent until it's turned on"
   if (row.status === 'failing') {
     return `Failing: ${row.last_error ?? 'no answer'} · ${row.consecutive_failures} tries in a row · ${nextTry(row.next_attempt_at, now)}`
   }
@@ -138,7 +139,7 @@ export function streamRows(rows: LogStreamRow[], now: Date = new Date()): Stream
       tag: streamTag(row.status),
       detail: streamDetail(row, now),
       destination: row.endpoint,
-      note: row.endpoint_has_query ? 'The saved URL has a query string; it is not shown.' : null,
+      note: row.endpoint_has_query ? "The saved URL has a query string; it isn't shown." : null,
       extra: extra.join(' · '),
     }
   })
@@ -200,7 +201,7 @@ export function secretField(kind: StreamKind, editing: boolean): SecretField {
     return {
       shown: false,
       label: 'Signing key',
-      hint: 'Lullaby makes the signing key and it is shown once, after you save. Your receiver checks each batch with it.',
+      hint: "Lullaby makes the signing key and it's shown once, after you save. Your receiver checks each batch with it.",
       placeholder: '',
       required: false,
     }
@@ -210,8 +211,8 @@ export function secretField(kind: StreamKind, editing: boolean): SecretField {
     shown: true,
     label,
     hint: editing
-      ? 'It is stored sealed and never shown again. Leave it blank to keep the current one, unless you change where the stream sends.'
-      : 'It is stored sealed and never shown again.',
+      ? "It's stored sealed and never shown again. Leave it blank to keep the current one, unless you change where the stream sends."
+      : "It's stored sealed and never shown again.",
     placeholder: editing ? 'Leave blank to keep the current key' : '',
     required: !editing,
   }
@@ -222,7 +223,7 @@ export function parsePrefixes(text: string): { ok: true; prefixes: string[] } | 
   const prefixes = text.split(/[\s,]+/).filter(Boolean)
   if (prefixes.length > MAX_PREFIXES) return { ok: false, error: `Use at most ${MAX_PREFIXES} key prefixes.` }
   const bad = prefixes.find((p) => !PREFIX.test(p))
-  if (bad) return { ok: false, error: `"${bad}" is not a key prefix. Use dotted names such as User. or Organization.Sso` }
+  if (bad) return { ok: false, error: `"${bad}" isn't a key prefix. Use dotted names such as User. or Organization.Sso` }
   return { ok: true, prefixes }
 }
 
@@ -250,7 +251,7 @@ export function validateForm(form: StreamForm, editing: boolean, originalEndpoin
     if (error) return error
   }
   if (form.kind !== 'https' && !editing && !form.secret.trim()) {
-    return `Enter the ${form.kind === 'datadog' ? 'API key' : 'HEC token'}. It is needed to send.`
+    return `Enter the ${form.kind === 'datadog' ? 'API key' : 'HEC token'}. It's needed to send.`
   }
   const endpoint = form.kind === 'datadog' ? form.endpoint : form.endpoint.trim()
   if (editing && originalEndpoint !== undefined && endpoint !== originalEndpoint.trim()) {

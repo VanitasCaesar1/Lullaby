@@ -55,6 +55,23 @@
 - [Rate limiting](./advanced/rate-limiting.md)
 - [Privacy and compliance](./advanced/privacy.md)
 
+# Design system
+
+- [Overview](./design/index.md)
+- [Principles](./design/principles.md)
+- [Surfaces](./design/surfaces.md)
+- [Colour](./design/colour.md)
+- [Type](./design/type.md)
+- [Space and radius](./design/space-and-radius.md)
+- [Elevation and motion](./design/elevation-and-motion.md)
+- [Components](./design/components.md)
+- [Patterns](./design/patterns.md)
+- [Content and voice](./design/content.md)
+- [Branding contract](./design/branding.md)
+- [Emails](./design/emails.md)
+- [Accessibility](./design/accessibility.md)
+- [Governance](./design/governance.md)
+
 # API reference
 
 - [OpenAPI document](./api/openapi.md)

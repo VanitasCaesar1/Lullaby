@@ -43,7 +43,7 @@ export function ActivityTimeline() {
   useEffect(() => {
     accountApi.activity({ limit: 50 })
       .then((page) => { setEvents(page.events); setNextCursor(page.nextCursor) })
-      .catch((err) => setError(err?.message || 'Could not load your activity.'))
+      .catch((err) => setError(err?.message || "Couldn't load your activity."))
       .finally(() => setLoading(false))
   }, [])
 
@@ -55,7 +55,7 @@ export function ActivityTimeline() {
       setEvents((cur) => [...cur, ...page.events])
       setNextCursor(page.nextCursor)
     } catch (err: any) {
-      setError(err?.message || 'Could not load more activity.')
+      setError(err?.message || "Couldn't load more activity.")
     } finally {
       setLoadingMore(false)
     }
@@ -63,7 +63,7 @@ export function ActivityTimeline() {
 
   return (
     <SoftPage>
-      <SoftPageHeader title="Account activity" subtitle="Recent security events on your account" />
+      <SoftPageHeader title="Account activity" />
 
       <ErrorMessage error={error} />
 

@@ -1691,7 +1691,7 @@ impl EmailTemplate {
                     <p>{greeting}</p>
                     <p><strong>A change to the single sign-on of {org_name} is waiting for an owner's approval.</strong></p>
                     <ul>{items}</ul>
-                    <p>Nothing changes until an owner approves it. Sign in to {product} and open the organization's single sign-on page to review it with your passkey or authenticator app. If you did not expect this, do not approve it and check who administers the organization.</p>
+                    <p>Nothing changes until an owner approves it. Sign in to {product} and open the organization's single sign-on page to review it with your passkey or authenticator app. If you didn't expect this, don't approve it, and check who administers the organization.</p>
                 "#
                 )
             }
@@ -1999,7 +1999,7 @@ impl EmailTemplate {
                     .map(|n| format!("Hi {},", n))
                     .unwrap_or_else(|| "Hi,".to_string());
                 let lines: String = changes.iter().map(|c| format!("- {c}\n")).collect();
-                format!("{g}\n\nA change to the single sign-on of {org_name} is waiting for an owner's approval:\n\n{lines}\nNothing changes until an owner approves it. Sign in to {product} and open the organization's single sign-on page to review it with your passkey or authenticator app. If you did not expect this, do not approve it and check who administers the organization.")
+                format!("{g}\n\nA change to the single sign-on of {org_name} is waiting for an owner's approval:\n\n{lines}\nNothing changes until an owner approves it. Sign in to {product} and open the organization's single sign-on page to review it with your passkey or authenticator app. If you didn't expect this, don't approve it, and check who administers the organization.")
             }
             Self::SsoCertificateExpiring {
                 user_name,

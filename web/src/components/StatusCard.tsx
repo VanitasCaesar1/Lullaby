@@ -31,7 +31,7 @@ export function StatusCard({
                 ? <CheckCircle size={28} className="text-[var(--lx-success-fg)]" aria-hidden />
                 : <XCircle size={28} className="text-[var(--lx-danger-fg)]" aria-hidden />}
             </div>
-            <CardHeader title={title} subtitle={message} className="mb-6" />
+            <CardHeader title={title} subtitle={message} state={status} className="mb-6" />
             {action}
           </div>
         )}

@@ -15,6 +15,7 @@ import {
 } from '@/lib/api-helpers'
 import { CopyButton, Field, ListSkeleton } from '@/components/dashboard/shared'
 import { fmt } from '@/lib/utils'
+import { getLocale } from '@/lib/i18n'
 
 interface FilterDraft {
   key_prefix: string
@@ -93,7 +94,7 @@ function EventDetails({ e }: { e: AuditEventRow }) {
     <div className="flex flex-col gap-5">
       <Section title="Event">
         <Row label="Key" value={e.key} mono />
-        <Row label="Time" value={new Date(e.timestamp).toLocaleString('en-IN')} />
+        <Row label="Time" value={new Date(e.timestamp).toLocaleString(getLocale())} />
         <Row label="Result" value={e.result} />
         <Row label="Error" value={e.error} />
         <Row label="Event ID" value={e.id} mono />
@@ -203,7 +204,7 @@ export default function AuditLogs() {
     try {
       const r = await verifyAuditChain(applied.since, applied.until)
       const window = applied.since || applied.until
-        ? `${applied.since ? new Date(applied.since).toLocaleString('en-IN') : 'start of log'} to ${applied.until ? new Date(applied.until).toLocaleString('en-IN') : 'newest event'}`
+        ? `${applied.since ? new Date(applied.since).toLocaleString(getLocale()) : 'start of log'} to ${applied.until ? new Date(applied.until).toLocaleString(getLocale()) : 'newest event'}`
         : 'whole log'
       setReport({ report: r, window })
     } catch (err) { setError(adminErrorText(err)) }
@@ -234,7 +235,7 @@ export default function AuditLogs() {
               <select
                 value={draft.type}
                 onChange={(e) => set('type', e.target.value)}
-                className="h-10 w-full rounded-md border border-input bg-transparent px-3 text-body-sm"
+                className="h-10 w-full rounded-md border border-field bg-transparent px-3 text-body-sm"
               >
                 <option value="">Every event</option>
                 <option value="configuration">Configuration changes</option>
@@ -260,17 +261,17 @@ export default function AuditLogs() {
         <Notice tone={report.report.ok ? 'positive' : 'error'} title={report.report.ok ? 'Chain verified' : 'Chain broken'}>
           <span className="block">Window: {report.window}. {fmt.number(report.report.checked)} chained rows checked, {fmt.number(report.report.unchained)} without a hash (not verified).</span>
           {report.report.first_break && (
-            <span className="mt-1 block">First break: <code className="text-label">{report.report.first_break.reason}</code> at {new Date(report.report.first_break.timestamp).toLocaleString('en-IN')}, event <code className="text-label">{report.report.first_break.id}</code>.</span>
+            <span className="mt-1 block">First break: <code className="text-label">{report.report.first_break.reason}</code> at {new Date(report.report.first_break.timestamp).toLocaleString(getLocale())}, event <code className="text-label">{report.report.first_break.id}</code>.</span>
           )}
           {report.report.head_matches !== null && (
-            <span className="block">Newest row {report.report.head_matches ? 'matches' : 'does not match'} the stored chain head.</span>
+            <span className="block">Newest row {report.report.head_matches ? 'matches' : "doesn't match"} the stored chain head.</span>
           )}
           {report.report.truncated && <span className="block">Stopped at the row limit; narrow the date range to check the rest.</span>}
         </Notice>
       )}
 
       {loading ? <ListSkeleton rows={8} label="Loading audit events" /> :
-        events.length === 0 ? <EmptyState title={error ? 'Could not load events' : 'No audit events match'}>{error ? 'See the message above.' : 'Widen the date range or clear a filter.'}</EmptyState> : (
+        events.length === 0 ? <EmptyState title={error ? "Couldn't load events" : 'No audit events match'}>{error ? 'See the message above.' : 'Widen the date range or clear a filter.'}</EmptyState> : (
           <div className="flex flex-col gap-3">
             <Table>
               <TableHeader>
@@ -285,7 +286,7 @@ export default function AuditLogs() {
               <TableBody>
                 {events.map((ev) => (
                   <TableRow key={ev.id} className="cursor-pointer" onClick={() => setSelected(ev)}>
-                    <TableCell className="text-body-sm" title={new Date(ev.timestamp).toLocaleString('en-IN')}>{fmt.datetime(ev.timestamp)}</TableCell>
+                    <TableCell className="text-body-sm" title={new Date(ev.timestamp).toLocaleString(getLocale())}>{fmt.datetime(ev.timestamp)}</TableCell>
                     <TableCell>
                       <button type="button" className="cursor-pointer rounded-md text-left text-body font-medium outline-none hover:text-[var(--lx-accent-fg)]" onClick={(e) => { e.stopPropagation(); setSelected(ev) }}>{ev.key}</button>
                     </TableCell>

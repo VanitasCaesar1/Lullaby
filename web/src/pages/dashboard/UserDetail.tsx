@@ -42,8 +42,8 @@ const MIN_REASON = 10
 /** What the role-change dialog says each role gives. The person is told by email of every change. */
 const ROLE_CONSEQUENCE: Record<Role, string> = {
   user: 'The account loses access to this console.',
-  read_only: 'The account can open this console and see totals and settings, but no person-level data. It cannot change anything.',
-  support: 'The account can find people, read their records and security history, unlock them and end their sessions. It cannot export, suspend, delete or change contact details.',
+  read_only: "The account can open this console and see totals and settings, but no person-level data. It can't change anything.",
+  support: "The account can find people, read their records and security history, unlock them and end their sessions. It can't export, suspend, delete or change contact details.",
   admin: 'The account can manage users, organizations, applications and settings in this console. Only an owner can change roles.',
   super_admin: 'The account gets every power in this console, including changing roles and impersonating people.',
 }
@@ -85,16 +85,16 @@ export default function UserDetail({ userId }: UserDetailProps) {
     setTabErrors({})
     usersApi.detail(userId)
       .then((u) => { setUser(u); setLoadError('') })
-      .catch((err) => setLoadError(err?.status === 404 ? 'This user does not exist (or was deleted).' : err?.message || 'Could not load this user.'))
+      .catch((err) => setLoadError(err?.status === 404 ? "This user doesn't exist (or was deleted)." : err?.message || "Couldn't load this user."))
       .finally(() => setLoading(false))
     // Both lists are asked for this user; the extra filter keeps them right on a server that
     // ignores `user_id`.
     adminApi.sessions({ user_id: userId, limit: 100 })
       .then((r) => setSessions(r.sessions.filter((s) => s.user_id === userId)))
-      .catch((err) => { setSessions([]); setTabErrors((e) => ({ ...e, sessions: err?.message || 'Could not load sessions.' })) })
+      .catch((err) => { setSessions([]); setTabErrors((e) => ({ ...e, sessions: err?.message || "Couldn't load sessions." })) })
     adminApi.securityEvents({ user_id: userId, limit: 100 })
       .then((r) => setActivity(r.events.filter((e) => e.user_id === userId)))
-      .catch((err) => { setActivity([]); setTabErrors((e) => ({ ...e, activity: err?.message || 'Could not load activity.' })) })
+      .catch((err) => { setActivity([]); setTabErrors((e) => ({ ...e, activity: err?.message || "Couldn't load activity." })) })
   }, [userId])
 
   useEffect(() => { fetchUser() }, [fetchUser])
@@ -107,7 +107,7 @@ export default function UserDetail({ userId }: UserDetailProps) {
     try {
       switch (pending.kind) {
         case 'suspend':
-          if (!reason.trim()) { setActionError('Give a reason. It is shown on this page and kept in the audit log.'); setActing(false); return }
+          if (!reason.trim()) { setActionError("Give a reason. It's shown on this page and kept in the audit log."); setActing(false); return }
           await adminApi.updateStatus(user.id, 'suspended', reason.trim(), proof); setNotice('User suspended.'); break
         case 'reactivate': await adminApi.updateStatus(user.id, 'active', reason); setNotice('User reactivated.'); break
         case 'unlock': await adminApi.unlockUser(user.id); setNotice('Sign-in lock cleared.'); break
@@ -152,13 +152,13 @@ export default function UserDetail({ userId }: UserDetailProps) {
   const startImpersonation = async (proof?: string) => {
     if (!user) return
     const minutes = Number(impMinutes)
-    if (impReason.trim().length < MIN_REASON) { setImpError(`Give a reason of at least ${MIN_REASON} characters. It is kept in the audit log.`); return }
+    if (impReason.trim().length < MIN_REASON) { setImpError(`Give a reason of at least ${MIN_REASON} characters. It's kept in the audit log.`); return }
     if (!Number.isInteger(minutes) || minutes < 1 || minutes > 60) { setImpError('Duration must be 1 to 60 minutes.'); return }
     setImpBusy(true); setImpError('')
     try {
       setImpResult(await adminApi.impersonate(user.id, impReason.trim(), minutes, proof))
     } catch (err: any) {
-      setImpError(describeError(err, 'Could not start impersonation.'))
+      setImpError(describeError(err, "Couldn't start impersonation."))
     } finally {
       setImpBusy(false)
     }
@@ -171,7 +171,7 @@ export default function UserDetail({ userId }: UserDetailProps) {
       await adminApi.endImpersonation(impResult.session_id, proof)
       setImpEnded(true)
     } catch (err: any) {
-      setImpError(err?.message || 'Could not end the session.')
+      setImpError(err?.message || "Couldn't end the session.")
     } finally {
       setImpBusy(false)
     }
@@ -183,11 +183,11 @@ export default function UserDetail({ userId }: UserDetailProps) {
 
   const dialog = pending && (() => {
     switch (pending.kind) {
-      case 'suspend': return { title: `Suspend ${who}?`, confirm: 'Suspend', body: 'The account is signed out everywhere and cannot sign in until you reactivate it. The reason is shown on this page.', withReason: true, requiredReason: true }
+      case 'suspend': return { title: `Suspend ${who}?`, confirm: 'Suspend', body: "The account is signed out everywhere and can't sign in until you reactivate it. The reason is shown on this page.", withReason: true, requiredReason: true }
       case 'sign-out-everywhere': return { title: `Sign ${who} out everywhere?`, confirm: 'Sign out', body: 'Every session and stored token of this account ends. The person can sign in again.' }
       case 'reactivate': return { title: `Reactivate ${who}?`, confirm: 'Reactivate', body: 'The account can sign in again.', withReason: true, safe: true }
-      case 'unlock': return { title: 'Clear the sign-in lock?', confirm: 'Clear lock', body: 'Removes the lock from failed sign-in attempts and resets the count. The account status does not change.', safe: true }
-      case 'delete': return { title: `Delete ${who}?`, confirm: 'Delete user', body: 'This permanently deletes the account and cannot be undone. Only an owner can do this.' }
+      case 'unlock': return { title: 'Clear the sign-in lock?', confirm: 'Clear lock', body: "Removes the lock from failed sign-in attempts and resets the count. The account status doesn't change.", safe: true }
+      case 'delete': return { title: `Delete ${who}?`, confirm: 'Delete user', body: "This permanently deletes the account and can't be undone. Only an owner can do this." }
       case 'role': return { title: `Make ${who} ${consoleRoleLabel(pending.role)}?`, confirm: 'Change role', body: ROLE_CONSEQUENCE[pending.role] }
       case 'revoke-session': return { title: 'Revoke this session?', confirm: 'Revoke', body: 'That device is signed out.' }
     }
@@ -297,7 +297,7 @@ export default function UserDetail({ userId }: UserDetailProps) {
                 ) : (
                   <p className="m-0 mt-4 text-body text-[var(--lx-fg)]">{consoleRoleLabel(user.role)}</p>
                 )}
-                {isSelf && <p className="m-0 mt-3 text-label text-[var(--lx-fg-muted)]">You cannot change your own role.</p>}
+                {isSelf && <p className="m-0 mt-3 text-label text-[var(--lx-fg-muted)]">You can't change your own role.</p>}
               </Card>
             </div>
           </TabsContent>
@@ -465,9 +465,9 @@ export default function UserDetail({ userId }: UserDetailProps) {
           <p>The token no longer works.</p>
         ) : (
           <>
-            <p>Send this token as <code className="font-mono text-label">Authorization: Bearer …</code> to act as {impResult.target_user.email || impResult.target_user.phone || who}. It expires {fmt.datetime(impResult.expires_at)}. It is shown only now.</p>
+            <p>Send this token as <code className="font-mono text-label">Authorization: Bearer …</code> to act as {impResult.target_user.email || impResult.target_user.phone || who}. It expires {fmt.datetime(impResult.expires_at)}. It's shown only now.</p>
             <CopyValue value={impResult.access_token} label="Copy token" className="max-h-36 overflow-y-auto" />
-            <p className="text-label text-[var(--lx-fg-muted)]">Session <span className="font-mono">{impResult.session_id}</span>. End it here, or from Impersonation logs, when you are done.</p>
+            <p className="text-label text-[var(--lx-fg-muted)]">Session <span className="font-mono">{impResult.session_id}</span>. End it here, or from Impersonation logs, when you're done.</p>
           </>
         )}
       </ConfirmDialog>

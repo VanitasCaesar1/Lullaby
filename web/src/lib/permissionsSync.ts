@@ -152,7 +152,7 @@ export const WRITER_CHECKLIST: ReadonlyArray<{ title: string; detail: string }> 
   },
   {
     title: 'Review every delete',
-    detail: 'A delete is a tuple under a relation the mirror owns (organization owner, admin, member, parent; role assignee) that the tables do not hold. Applying would remove it.',
+    detail: "A delete is a tuple under a relation the mirror owns (organization owner, admin, member, parent; role assignee) that the tables don't hold. Applying would remove it.",
   },
   {
     title: 'Fix the tables or the store',
@@ -168,6 +168,6 @@ export const WRITER_CHECKLIST: ReadonlyArray<{ title: string; detail: string }> 
   },
   {
     title: 'Turn apply on last',
-    detail: 'Set reconcile_apply = true only once a run shows nothing you do not want deleted.',
+    detail: "Set reconcile_apply = true only once a run shows nothing you don't want deleted.",
   },
 ]

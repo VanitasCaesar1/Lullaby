@@ -4,7 +4,7 @@
  * accent and grey scales arrive as --b-* variables on the frame (the server's `frame_vars` for the first page,
  * lib/branding.ts `frameVars` after), and src/styles/tokens.css turns them into the frame's --lx-* tokens. Besides them:
  *   --brand-canvas / --brand-canvas-dark    the page behind the card
- *   --brand-accent                          the glow behind the card, light theme
+ *   --brand-accent                          no longer drawn: the soft look has no gradients, so the glow it made is gone
  *   --b-image                               the split panel's or the full page's image
  *   --font-sans                             the brand's typeface
  * and `data-layout` (centered | split | full_bleed), `data-corners` (square | subtle | rounded | pill), `data-buttons`
@@ -33,7 +33,6 @@
   --sf-line: var(--lx-border);
   --sf-ease: var(--lx-ease-out);
   --sf-shade: var(--lx-gray-12);
-  --sf-tint: var(--brand-accent, var(--lx-solid));
   --sf-card-radius: var(--lx-radius-5);
   container: sf / inline-size;
   position: relative;
@@ -41,11 +40,6 @@
   min-height: 100dvh;
   overflow: clip;
   background-color: var(--lx-bg);
-  background-image: radial-gradient(
-    120% 60% at 50% 0%,
-    color-mix(in srgb, var(--sf-tint) 9%, transparent),
-    transparent 70%
-  );
   color: var(--sf-ink);
   font-family: var(--font-sans);
 }
@@ -56,18 +50,11 @@
 .dark .sf[data-branded],
 .sf[data-branded].dark {
   --sf-shade: black;
-  --sf-tint: var(--lx-solid);
   background-color: var(--brand-canvas-dark, var(--lx-bg));
-  background-image: radial-gradient(
-    120% 60% at 50% 0%,
-    color-mix(in srgb, var(--sf-tint) 12%, transparent),
-    transparent 70%
-  );
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) .sf[data-branded] {
     --sf-shade: black;
-    --sf-tint: var(--lx-solid);
     background-color: var(--brand-canvas-dark, var(--lx-bg));
   }
 }
@@ -76,13 +63,7 @@
 :root .light .sf[data-branded],
 .sf[data-branded].light {
   --sf-shade: var(--lx-gray-12);
-  --sf-tint: var(--brand-accent, var(--lx-solid));
   background-color: var(--brand-canvas, var(--lx-bg));
-  background-image: radial-gradient(
-    120% 60% at 50% 0%,
-    color-mix(in srgb, var(--sf-tint) 9%, transparent),
-    transparent 70%
-  );
 }
 
 /* ── Density, elevation and motion (operator inputs, hosted pages only) ───────────────
@@ -203,7 +184,7 @@
 .sf__powered { color: var(--sf-muted); font-size: 0.75rem; letter-spacing: 0.01em; }
 
 /* ── Layouts ─────────────────────────────────────────────────────── */
-/* Split: a panel beside the card on a wide frame (the image, else the brand colour with the brand's line); on a
+/* Split: a panel beside the card on a wide frame (the image, else the solid brand colour with the brand's line); on a
    narrow one the panel steps aside and the card stands alone. */
 .sf__panel { display: none; }
 @container sf (min-width: 900px) {
@@ -215,7 +196,7 @@
     align-items: flex-end;
     padding: 3rem;
     background-color: var(--lx-solid);
-    background-image: var(--b-image, linear-gradient(160deg, color-mix(in oklab, var(--lx-solid) 82%, white), var(--lx-solid) 60%));
+    background-image: var(--b-image, none);
     background-position: center;
     background-size: cover;
     color: var(--lx-on-solid);
@@ -230,11 +211,21 @@
   letter-spacing: -0.01em;
   text-wrap: balance;
 }
-/* Full bleed: the image behind the whole page, under a soft scrim so the card and the footer read. */
+/* Full bleed: the image behind the whole page, under a flat scrim of the page colour so the card and the footer
+   read. The scrim is a layer of its own, behind the page's content (the frame isolates it). */
 :root .sf[data-branded][data-layout='full_bleed'][data-image] {
-  background-image: linear-gradient(color-mix(in srgb, var(--lx-bg) 28%, transparent), color-mix(in srgb, var(--lx-bg) 28%, transparent)), var(--b-image);
+  isolation: isolate;
+  background-image: var(--b-image);
   background-position: center;
   background-size: cover;
+}
+:root .sf[data-branded][data-layout='full_bleed'][data-image]::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-color: color-mix(in srgb, var(--lx-bg) 28%, transparent);
+  pointer-events: none;
 }
 .sf[data-layout='full_bleed'][data-image] .sf__message,
 .sf[data-layout='full_bleed'][data-image] .sf__foot {
@@ -287,7 +278,7 @@
    parts inside this card only, so the console's controls keep their own size. */
 .sf__card [data-slot='input'],
 .sf__card [data-slot='input-group'] {
-  height: calc(3.25rem * var(--lx-density));
+  height: var(--lx-input-height);
   border: 1px solid var(--lx-border-interactive);
   border-radius: var(--lx-radius-control);
   background: var(--lx-input-bg);

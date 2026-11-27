@@ -28,7 +28,7 @@ export default function Directory() {
     Promise.allSettled([adminApi.ldapConfig(), adminApi.ldapStatus()]).then(([cfg, st]) => {
       if (cfg.status === 'fulfilled') setConfig(cfg.value)
       else if (cfg.reason?.status === 404) setConfigMissing(true)
-      else setLoadError(cfg.reason?.message || 'Could not load the LDAP configuration.')
+      else setLoadError(cfg.reason?.message || "Couldn't load the LDAP configuration.")
       if (st.status === 'fulfilled') setStatus(st.value)
       setLoading(false)
     })
@@ -41,7 +41,7 @@ export default function Directory() {
       setTestResult(res)
       setStatus(res.status)
     } catch (err: any) {
-      setTestError(err?.message || 'The test could not run.')
+      setTestError(err?.message || "The test couldn't run.")
     } finally {
       setTesting(false)
       setTestPassword('')
@@ -73,7 +73,7 @@ export default function Directory() {
           <Skeleton className="h-64" />
         </div>
       ) : configMissing ? (
-        <Notice tone="info" title="LDAP is not configured on this server.">
+        <Notice tone="info" title="LDAP isn't configured on this server.">
           Add an <code className="font-mono text-label">[ldap]</code> section to the server's config.toml (or its environment) and restart it.
         </Notice>
       ) : config && (
@@ -111,7 +111,7 @@ export default function Directory() {
               </Card>
             </SoftSection>
 
-            <SoftSection title="Test" footnote="Checks the connection. Give a directory login and password to also try signing that user in (the password is not stored).">
+            <SoftSection title="Test" footnote="Checks the connection. Give a directory login and password to also try signing that user in (the password isn't stored).">
               <Card className="flex flex-col gap-4">
                 <Field label="Test login (optional)">
                   <Input placeholder="Test login (optional)" value={testLogin} onChange={(e) => setTestLogin(e.target.value)} autoComplete="off" />

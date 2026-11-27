@@ -54,7 +54,7 @@ const flows = [
   }],
   ['account', '/account/profile', MEMBER_TOKEN, async (p) => {
     await beat(p, 1400)
-    for (const link of ['Security', 'Sessions', 'Connected Apps', 'Trusted Devices', 'Recovery', 'Login History', 'Organizations']) {
+    for (const link of ['Security', 'Sessions', 'Connected apps', 'Trusted devices', 'Recovery', 'Sign-in history', 'Organizations']) {
       await nav(p, link); await beat(p, 1500)
       await p.mouse.wheel(0, 400); await beat(p, 600); await p.mouse.wheel(0, -400)
     }
@@ -72,7 +72,7 @@ const flows = [
     await nav(p, 'Organizations'); await beat(p, 1400)
     await p.getByText('Northwind Traders', { exact: true }).first().click().catch(() => undefined); await beat(p, 1800)
     await p.keyboard.press('Escape'); await beat(p, 800)
-    for (const link of ['Applications', 'Global Sessions', 'Security Events', 'Audit Logs', 'Settings']) {
+    for (const link of ['Applications', 'Global sessions', 'Security events', 'Audit logs', 'Settings']) {
       await nav(p, link); await beat(p, 1500)
     }
   }],

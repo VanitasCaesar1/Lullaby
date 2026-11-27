@@ -30,7 +30,7 @@ describe('Email and SMS', () => {
   it('says when a saved provider cannot be used', async () => {
     api.getMessaging.mockResolvedValue(messagingView({ email: emailView({ source: 'environment', provider: 'smtp', load_error: 'the saved secrets do not open with the configured master keys' }) }))
     render(<Messaging />)
-    expect(await screen.findByText(/The provider saved here is not in use/)).toBeTruthy()
+    expect(await screen.findByText(/The provider saved here isn't in use/)).toBeTruthy()
   })
 
   it('saves a new key with a proof and clears it from the form', async () => {

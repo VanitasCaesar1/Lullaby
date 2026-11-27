@@ -30,7 +30,7 @@ function when(iso: string): string {
 function sourceLine(view: ChannelView): string {
   if (view.source === 'database' && view.saved) return `Saved here ${when(view.saved.updated_at)}`
   if (view.source === 'environment') return 'From config.toml and the environment'
-  return view.channel === 'email' ? 'No provider: email is not sent' : 'No provider: SMS codes are off'
+  return view.channel === 'email' ? "No provider: email isn't sent" : 'No provider: SMS codes are off'
 }
 
 /**
@@ -114,7 +114,7 @@ export default function Messaging() {
   const header = <SoftPageHeader title="Email and SMS" subtitle="The providers that deliver sign-in codes, links and security alerts." />
 
   if (loadError) {
-    return <SoftPage>{header}<ErrorMessage error={`Could not load the email and SMS settings: ${loadError}`} /></SoftPage>
+    return <SoftPage>{header}<ErrorMessage error={`Couldn't load the email and SMS settings: ${loadError}`} /></SoftPage>
   }
   if (!data) {
     return <SoftPage>{header}<ListSkeleton rows={4} label="Loading email and SMS settings" /></SoftPage>
@@ -152,7 +152,7 @@ export default function Messaging() {
       >
         {view.load_error && (
           <Notice tone="error">
-            The provider saved here is not in use: {view.load_error}. {channelName(channel)} runs from the environment until it is saved again.
+            The provider saved here isn't in use: {view.load_error}. {channelName(channel)} runs from the environment until it's saved again.
           </Notice>
         )}
         <SoftList>
@@ -190,7 +190,7 @@ export default function Messaging() {
       {header}
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
       {!data.secrets_encrypted && (
-        <Notice tone="warning">SECRETS_MASTER_KEYS is not set, so keys saved here are stored unencrypted.</Notice>
+        <Notice tone="warning">SECRETS_MASTER_KEYS isn't set, so keys saved here are stored unencrypted.</Notice>
       )}
 
       {channelSection('email')}
@@ -328,7 +328,7 @@ export default function Messaging() {
           <>
             <p className="m-0 text-body leading-6 text-[var(--lx-fg-muted)]">
               {testView.provider === 'message_central'
-                ? 'Message Central sends one of its own verification codes; it is never checked.'
+                ? "Message Central sends one of its own verification codes; it's never checked."
                 : `One message with no code or link, through ${providerLabel(testView.provider)}.`}
             </p>
             <Field label="Send to">

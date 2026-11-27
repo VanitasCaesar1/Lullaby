@@ -34,7 +34,7 @@ const MFA_POLICIES: { id: MfaPolicy; label: string }[] = [
 const BREACH_MODES: { id: BreachCheckMode; label: string }[] = [
   { id: 'enforce', label: 'Enforce: reject breached passwords' },
   { id: 'warn', label: 'Warn: accept, but warn the user' },
-  { id: 'off', label: 'Off: do not check' },
+  { id: 'off', label: 'Off: don\'t check' },
 ]
 const IDENTIFIER_LABEL: Record<string, string> = { phone: 'Phone number', email: 'Email address', username: 'Username' }
 
@@ -94,7 +94,7 @@ function SignInExperienceSection() {
 
   const dirty = useMemo(() => !!exp && !!saved && JSON.stringify(exp) !== JSON.stringify(saved), [exp, saved])
 
-  if (loadError) return <ErrorMessage error={`Could not load the sign-in experience: ${loadError}`} />
+  if (loadError) return <ErrorMessage error={`Couldn't load the sign-in experience: ${loadError}`} />
   if (!exp) return <div role="status" aria-busy="true" aria-label="Loading the sign-in experience"><Skeleton className="h-64" /></div>
 
   const edit = (fn: (draft: SignInExperienceRow) => SignInExperienceRow) => {
@@ -147,7 +147,7 @@ function SignInExperienceSection() {
     <div className="flex flex-col gap-7">
       <div>
         <h2 className="m-0 text-title font-semibold leading-7">Sign-in experience</h2>
-        <p className="m-0 mt-1 text-body-sm leading-5 text-[var(--lx-fg-muted)]">What the hosted login offers. Saving sends the whole configuration and applies within about 30 seconds.</p>
+        <p className="m-0 mt-1 text-body-sm leading-5 text-[var(--lx-fg-muted)]">Saving sends the whole configuration and applies within about 30 seconds.</p>
       </div>
 
       <SectionCard title="Sign-in methods" description="Which ways of signing in each identifier offers." error={errFor('methods')}>
@@ -183,14 +183,14 @@ function SignInExperienceSection() {
         <ToggleRow label="Verify the identifier first" hint="The account is usable only after the code or link is confirmed" checked={exp.sign_up.verify} onChange={(v) => edit((d) => { d.sign_up.verify = v; return d })} />
       </SectionCard>
 
-      <SectionCard title="Social sign-in" description="Providers shown on the login page. Microsoft needs a provider with the id microsoft under Providers. Google and Apple are retired." error={errFor('social')}>
+      <SectionCard title="Social sign-in" description="Providers shown on the sign-in page. Microsoft needs a provider with the id microsoft under Providers. Google and Apple are retired." error={errFor('social')}>
         {SOCIAL.map((p) => (
           <ToggleRow key={p.id} label={p.label} checked={exp.social.includes(p.id)} onChange={(on) => edit((d) => { d.social = toggleIn(d.social, p.id, on); return d })} />
         ))}
       </SectionCard>
 
       <SectionCard title="Passkeys" error={errFor('passkey')}>
-        <ToggleRow label="Sign in with a passkey" hint="Shows the passkey option and autofill on the login page" checked={exp.passkey_sign_in} onChange={(v) => edit((d) => { d.passkey_sign_in = v; return d })} />
+        <ToggleRow label="Sign in with a passkey" hint="Shows the passkey option and autofill on the sign-in page" checked={exp.passkey_sign_in} onChange={(v) => edit((d) => { d.passkey_sign_in = v; return d })} />
         <SelectField
           label="Sign in with SSO button"
           value={exp.show_sso_button === true ? 'always' : exp.show_sso_button === false ? 'never' : 'auto'}
@@ -199,12 +199,12 @@ function SignInExperienceSection() {
             { id: 'always', label: 'Always' },
             { id: 'never', label: 'Never' },
           ]}
-          hint="Whether the login page offers to sign in through an organization's identity provider."
+          hint="Whether the sign-in page offers to sign in through an organization's identity provider."
           onChange={(v) => edit((d) => { d.show_sso_button = v === 'always' ? true : v === 'never' ? false : null; return d })}
         />
       </SectionCard>
 
-      <SectionCard title="Multi-factor authentication" description="Which second factors users can enrol, and when the login asks for one." error={errFor('mfa')}>
+      <SectionCard title="Multi-factor authentication" description="Which second factors users can enrol, and when sign-in asks for one." error={errFor('mfa')}>
         <div className="flex flex-wrap gap-x-6 gap-y-0 py-1">
           {MFA_FACTORS.map((f) => (
             <CheckRow key={f.id} label={f.label} checked={exp.mfa.factors.includes(f.id)} onChange={(on) => edit((d) => { d.mfa.factors = toggleIn(d.mfa.factors, f.id, on); return d })} />
@@ -217,7 +217,7 @@ function SignInExperienceSection() {
 
       <SectionCard title="Adaptive MFA" description="Ask for the second factor when a sign-in looks unusual, even on a trusted device. Applies to users who have a factor; for everyone else it only sends the sign-in alert. Off when the policy is Never prompt. Country checks need a GeoIP database on the server; without one they never trigger." error={errFor('adaptive')}>
         <ToggleRow label="New country" hint="Signing in from a country with no sign-in by this user in the last 90 days" checked={adaptive.new_country} onChange={(v) => edit((d) => { d.mfa.adaptive.new_country = v; return d })} />
-        <ToggleRow label="Untrusted device" hint="The app sent a device fingerprint that is not a trusted device" checked={adaptive.untrusted_device} onChange={(v) => edit((d) => { d.mfa.adaptive.untrusted_device = v; return d })} />
+        <ToggleRow label="Untrusted device" hint="The app sent a device fingerprint that isn't a trusted device" checked={adaptive.untrusted_device} onChange={(v) => edit((d) => { d.mfa.adaptive.untrusted_device = v; return d })} />
         <ToggleRow label="Long inactivity" hint="The last successful sign-in is older than the number of days below" checked={inactivityOn} onChange={(on) => edit((d) => { if (on) d.mfa.adaptive.inactivity_days = 30; else delete d.mfa.adaptive.inactivity_days; return d })} />
         {inactivityOn && (
           <div className="py-3">
@@ -256,7 +256,7 @@ function SignInExperienceSection() {
           )}
         </div>
         {exp.captcha.provider === 'turnstile' && (
-          <ToggleRow label="Skip for first-party native apps" hint="Registered public native clients do not see the check. A product choice, not a security boundary." checked={exp.captcha.exempt_native_clients} onChange={(v) => edit((d) => { d.captcha.exempt_native_clients = v; return d })} />
+          <ToggleRow label="Skip for first-party native apps" hint="Registered public native clients don't see the check. A product choice, not a security boundary." checked={exp.captcha.exempt_native_clients} onChange={(v) => edit((d) => { d.captcha.exempt_native_clients = v; return d })} />
         )}
       </SectionCard>
 
@@ -354,7 +354,7 @@ function RetentionRow({ policy, onSaved }: { policy: RetentionPolicyView; onSave
       >
         <p>{days === 0
           ? 'Records of this kind are kept forever.'
-          : `Records older than ${days} days are erased by the next retention run${shorter ? ', including ones the current setting still keeps. They cannot be brought back' : ''}.`}</p>
+          : `Records older than ${days} days are erased by the next retention run${shorter ? ', including ones the current setting still keeps. They can\'t be brought back' : ''}.`}</p>
       </ConfirmDialog>
     </Card>
   )
@@ -374,7 +374,7 @@ function RetentionSection() {
         <h2 className="m-0 text-title font-semibold leading-7">Data retention</h2>
         <p className="m-0 mt-1 text-body-sm leading-5 text-[var(--lx-fg-muted)]">How long each kind of record is kept before the retention job erases it.</p>
       </div>
-      {error ? <ErrorMessage error={`Could not load the retention schedule: ${error}`} /> : !schedule ? (
+      {error ? <ErrorMessage error={`Couldn't load the retention schedule: ${error}`} /> : !schedule ? (
         <div role="status" aria-busy="true" aria-label="Loading the retention schedule"><Skeleton className="h-40" /></div>
       ) : schedule.policies.length === 0 ? (
         <EmptyState compact title="No retention policies are set">The server uses its configured defaults.</EmptyState>

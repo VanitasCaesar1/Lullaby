@@ -17,13 +17,13 @@ export default function Sessions() {
 
   const fetchSessions = useCallback(() => {
     setLoading(true)
-    sessionApi.list().then((list) => { setSessions(list); setError('') }).catch((e) => setError(e?.message || 'Could not load sessions.')).finally(() => setLoading(false))
+    sessionApi.list().then((list) => { setSessions(list); setError('') }).catch((e) => setError(e?.message || "Couldn't load sessions.")).finally(() => setLoading(false))
   }, [])
 
   useEffect(() => { fetchSessions() }, [fetchSessions])
 
   const revoke = async (id: string) => {
-    try { await sessionApi.revoke(id); fetchSessions() } catch (e: any) { setError(e?.message || 'Could not revoke the session.') }
+    try { await sessionApi.revoke(id); fetchSessions() } catch (e: any) { setError(e?.message || "Couldn't revoke the session.") }
   }
 
   const revokeAll = async () => {
@@ -33,7 +33,7 @@ export default function Sessions() {
       setConfirmAll(false)
       fetchSessions()
     } catch (e: any) {
-      setConfirmError(e?.message || 'Could not revoke the sessions.')
+      setConfirmError(e?.message || "Couldn't revoke the sessions.")
     } finally { setRevokingAll(false) }
   }
 

@@ -65,7 +65,7 @@ export function OrgBrandingPanel({
     } finally { setBusy(false) }
   }
 
-  if (loadError) return <ErrorMessage error={`Could not load the branding: ${loadError}`} />
+  if (loadError) return <ErrorMessage error={`Couldn't load the branding: ${loadError}`} />
   if (!view) return <ListSkeleton rows={4} label="Loading branding" />
   const resolved = parseBrand(view.resolved)
   const fields = (

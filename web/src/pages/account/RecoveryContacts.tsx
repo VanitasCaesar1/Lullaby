@@ -31,7 +31,7 @@ export function RecoveryContacts() {
     try {
       const data = await recoveryApi.listContacts()
       setContacts(data.filter((c) => c.is_active))
-    } catch (err) { setError(describeError(err, 'Could not load your recovery contacts.')) }
+    } catch (err) { setError(describeError(err, "Couldn't load your recovery contacts.")) }
     finally { setLoading(false) }
   }, [])
 
@@ -47,7 +47,7 @@ export function RecoveryContacts() {
       setSuccess('Recovery contact added.')
       setShowAdd(false); setPhone(''); setName(''); setRelationship(RELATIONSHIPS[0])
       fetchData()
-    } catch (err) { setError(describeError(err, 'Could not add the contact.')) }
+    } catch (err) { setError(describeError(err, "Couldn't add the contact.")) }
     finally { setAdding(false) }
   }
 
@@ -63,7 +63,7 @@ export function RecoveryContacts() {
       await recoveryApi.removeContact(id)
       setSuccess('Recovery contact removed')
       fetchData()
-    } catch (err) { setError(describeError(err, 'Could not remove the contact.')) }
+    } catch (err) { setError(describeError(err, "Couldn't remove the contact.")) }
   }
 
   const openAdd = () => { setShowAdd(true); setError(''); setSuccess('') }
@@ -86,7 +86,7 @@ export function RecoveryContacts() {
       {loading ? <ListSkeleton rows={3} /> : (
         <SoftSection
           title="Contacts"
-          footnote={`People you trust, by phone number. If you are locked out of your account, they can help you get back in. You can add up to ${MAX_CONTACTS}.`}
+          footnote={`People you trust, by phone number. If you're locked out of your account, they can help you get back in. You can add up to ${MAX_CONTACTS}.`}
         >
           {contacts.length > 0 ? (
             <Tray>
@@ -126,7 +126,7 @@ export function RecoveryContacts() {
       <Dialog open={showAdd} onOpenChange={setShowAdd}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="text-title-sm font-semibold leading-6">Add recovery contact</DialogTitle>
+            <DialogTitle>Add recovery contact</DialogTitle>
             <DialogDescription>This person is only used to help you get back into your account.</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4">

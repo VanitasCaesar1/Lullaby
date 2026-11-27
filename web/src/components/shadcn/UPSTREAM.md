@@ -16,10 +16,19 @@ shadow or colour in them. Re-apply this list after any refresh from upstream.
 - Icons are `lucide-react` (Check, ChevronDown, ChevronUp, ChevronRight, X, LoaderCircle).
 - Fill classes read the tokens: `bg-muted` -> `bg-fill-subtle` (`--lx-fill`), `bg-accent` -> `bg-fill-hover`
   (`--lx-hover`), `text-accent-foreground` -> `text-foreground`, `text-primary` -> `text-primary-text`
-  (`--lx-accent-fg`). The colour utilities are mapped in `src/index.css`.
+  (`--lx-accent-fg`), and upstream's `input` colour is `field` (`border-input` -> `border-field`, `bg-input/30` ->
+  `bg-field/30`, `--lx-border-interactive`): a colour named `input` makes Tailwind read `text-input` as a text colour
+  instead of the 16px type step. The colour utilities are mapped in `src/index.css`.
 - Sizes, corners and shadows are the scales: `text-caption` … `text-display`, `rounded-1` … `rounded-6`,
-  `shadow-raised` (cards, select and menu triggers), `shadow-popover` (popover, menu, select, combobox),
-  `shadow-dialog` (dialog, sheet). `cn` merges them correctly (`src/lib/tw.ts`).
+  `rounded-control`, `shadow-raised` (cards, select and menu triggers), `shadow-popover` (popover, menu, select,
+  combobox), `shadow-dialog` (dialog, sheet). `cn` merges them correctly (`src/lib/tw.ts`).
+- Fields are 16px at every width, so phones never zoom: `input.tsx`, `textarea.tsx`, the `select.tsx` trigger and the
+  combobox chips use `text-input` (upstream: `text-base md:text-sm`); `input-group.tsx`'s control is an `Input`.
+- Corners: upstream's Tailwind radii become the tokens. Fields (`input`, `textarea`, the `select` trigger at both
+  sizes, `input-group`, the combobox chips) are `rounded-control`; select, menu, combobox and popover popups, `toggle`
+  and `toggle-group` step 5 (24px); menu, select and combobox items and `skeleton` step 4 (16px); the dialog and its
+  footer step 6 (28px; upstream 32px); `card` corners step 4; `tooltip`, `alert` and `field`'s choice card step 2;
+  the tooltip arrow and combobox chips step 1. No `rounded-sm` … `rounded-3xl` remain in these files.
 - Focus: the parts' own `focus-visible:ring-*` and `border-ring` classes are removed; one rule in `src/index.css`
   draws a 2px `--lx-ring` outline at a 2px offset on `:focus-visible` for every control.
 - Motion: upstream's `data-open:animate-in` / `fade-*` / `zoom-*` / `slide-*` classes needed `tw-animate-css`,
@@ -28,7 +37,9 @@ shadow or colour in them. Re-apply this list after any refresh from upstream.
 - `tabs.tsx`: the active tab's label is `--lx-on-solid` (upstream: white, unreadable on a pale accent).
 - `dialog.tsx`, `sheet.tsx`: the scrim is `bg-overlay` (`--lx-overlay`), not black.
 - `button.tsx`: `loading` (spinner in place of the icon, disabled, `aria-busy`); the default variant's shadow is
-  `shadow-action`.
+  `shadow-action`; labels are weight 500 (`font-medium`; upstream `font-medium`, the soft look had `font-semibold`).
+- `dialog.tsx`: `DialogTitle` is `text-title font-semibold text-balance` (upstream `text-base leading-none
+  font-medium`); pages don't restyle it.
 - The hosted card's part API (docs/designs/design-system.md, section 6): `button.tsx` carries `data-lx-part="button"`,
   `data-lx-variant` (default → primary, outline/secondary/destructive → secondary, ghost, link) and `data-lx-state`
   (loading or disabled); `input.tsx` carries `data-lx-part="input"` and `data-lx-state` (error when `aria-invalid`, or
@@ -37,7 +48,8 @@ shadow or colour in them. Re-apply this list after any refresh from upstream.
 - The token bridge is global (`src/index.css`), so these parts work anywhere, including in Base UI portals.
 - `--size-element-sm|md|lg` are the 40/44/48 control heights (`--lx-control-sm|md|lg`).
 
-Soft look: fields are 44px tray pills with radius 16, no border; select, menu and combobox popups are raised
-cards; the dialog is radius 32 with an opaque scrim; the sheet sits on the canvas; buttons are pills.
+Soft look: fields are 44px trays at `rounded-control` (14px), no border, 16px text; select, menu and combobox popups
+are raised cards at step 5; the dialog is step 6 with an opaque scrim; the sheet sits on the canvas; buttons are pills
+with 500 labels.
 
 Calendar and InputOTP are not vendored (they need `react-day-picker` and `input-otp`).

@@ -50,7 +50,7 @@ export function ProfileDialog({
       // account was erased.
       setError(err?.status === 409 && err?.message !== 'This account was erased'
         ? 'That email or phone number already belongs to another account.'
-        : describeError(err, 'Could not save the profile.'))
+        : describeError(err, "Couldn't save the profile."))
     } finally {
       setBusy(false)
     }

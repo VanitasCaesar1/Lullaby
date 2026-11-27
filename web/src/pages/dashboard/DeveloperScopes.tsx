@@ -52,7 +52,7 @@ export default function DeveloperScopes() {
     setBusy(true); setFormError(null)
     try {
       await updateDeveloperScope(retiring.name, { retired: true }, proof)
-      setNotice(`Scope ${retiring.name} is retired. New credentials cannot hold it and existing ones stop getting it.`)
+      setNotice(`Scope ${retiring.name} is retired. New credentials can't hold it and existing ones stop getting it.`)
       setRetiring(null)
       load()
     } catch (err) { setFormError(adminErrorText(err)) } finally { setBusy(false) }
@@ -78,7 +78,7 @@ export default function DeveloperScopes() {
   )
 
   if (loadError) {
-    return <SoftPage className="soft-skin">{header}<ErrorMessage error={`Could not load the scopes: ${loadError}`} /></SoftPage>
+    return <SoftPage className="soft-skin">{header}<ErrorMessage error={`Couldn't load the scopes: ${loadError}`} /></SoftPage>
   }
   if (!scopes) {
     return <SoftPage className="soft-skin">{header}<ListSkeleton rows={3} label="Loading scopes" /></SoftPage>
@@ -110,7 +110,7 @@ export default function DeveloperScopes() {
       </SoftSection>
 
       {retired.length > 0 && (
-        <SoftSection title="Retired" footnote="Credentials that already hold a retired scope keep the name, but it is left out of what they are granted.">
+        <SoftSection title="Retired" footnote="Credentials that already hold a retired scope keep the name, but it's left out of what they are granted.">
           <SoftList>
             {retired.map((s) => (
               <SoftListRow

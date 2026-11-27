@@ -45,7 +45,7 @@ export default function DirectorySyncCard({ orgId, orgName, canManage }: { orgId
     } catch (err) {
       if (directoryUnavailable(err)) { setHidden(true); setSummary(null); return }
       if (noDirectoryYet(err)) { setSummary(null); return }
-      setSummary(null); setError(describeError(err, 'Could not load directory sync.'))
+      setSummary(null); setError(describeError(err, "Couldn't load directory sync."))
     }
   }, [orgId])
 
@@ -55,7 +55,7 @@ export default function DirectorySyncCard({ orgId, orgName, canManage }: { orgId
     try {
       const res = await directoryApi.users(orgId, users.length, PAGE)
       setUsers((cur) => [...cur, ...res.users]); setUserTotal(res.total)
-    } catch (err) { setError(describeError(err, 'Could not load more people.')) }
+    } catch (err) { setError(describeError(err, "Couldn't load more people.")) }
   }
 
   const create = async (proof?: string) => {
@@ -64,7 +64,7 @@ export default function DirectorySyncCard({ orgId, orgName, canManage }: { orgId
       await directoryApi.create(orgId, proof)
       setCreating(false)
       await load()
-    } catch (err) { setError(describeError(err, 'Could not set up directory sync.')) } finally { setBusy(false) }
+    } catch (err) { setError(describeError(err, "Couldn't set up directory sync.")) } finally { setBusy(false) }
   }
 
   const makeToken = async (mintProof: () => Promise<string | undefined>) => {
@@ -74,7 +74,7 @@ export default function DirectorySyncCard({ orgId, orgName, canManage }: { orgId
       const res = await directoryApi.createToken(orgId, label.trim(), proof)
       setFresh(res.token); setTokenDialog(false); setLabel('')
       await load()
-    } catch (err) { setFormError(describeError(err, 'Could not make the token.')) } finally { setBusy(false) }
+    } catch (err) { setFormError(describeError(err, "Couldn't make the token.")) } finally { setBusy(false) }
   }
 
   const revoke = async (proof?: string) => {
@@ -84,7 +84,7 @@ export default function DirectorySyncCard({ orgId, orgName, canManage }: { orgId
       await directoryApi.revokeToken(orgId, revoking, proof)
       setRevoking(null)
       await load()
-    } catch (err) { setError(describeError(err, 'Could not revoke the token.')) } finally { setBusy(false) }
+    } catch (err) { setError(describeError(err, "Couldn't revoke the token.")) } finally { setBusy(false) }
   }
 
   if (hidden) return null
@@ -102,7 +102,7 @@ export default function DirectorySyncCard({ orgId, orgName, canManage }: { orgId
           <ErrorMessage error={error} />
           {summary === undefined ? <ListSkeleton rows={1} label="Loading directory sync" /> : summary === null ? (
             <>
-              <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">Directory sync is not set up. {canManage ? 'Set it up to get a connection address and a token for your identity provider.' : 'An owner can set it up.'}</p>
+              <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">Directory sync isn't set up. {canManage ? 'Set it up to get a connection address and a token for your identity provider.' : 'An owner can set it up.'}</p>
               {canManage && <div><Button onClick={() => { setError(null); setCreating(true) }}><RefreshCw aria-hidden /> Set up directory sync</Button></div>}
             </>
           ) : (
@@ -223,7 +223,7 @@ export default function DirectorySyncCard({ orgId, orgName, canManage }: { orgId
         <Field label="A name for it" hint="For example the provider that will use it. Optional.">
           <Input maxLength={80} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Entra ID" />
         </Field>
-        <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">Passkeys and authenticator apps added to your organization's people after single sign-on was set up will not count as proof for it.</p>
+        <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">Passkeys and authenticator apps added to your organization's people after single sign-on was set up won't count as proof for it.</p>
       </FormDialog>
 
       <ConfirmDialog

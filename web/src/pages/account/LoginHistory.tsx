@@ -13,7 +13,7 @@ export function LoginHistory() {
   useEffect(() => {
     securityApi.loginHistory()
       .then(setEntries)
-      .catch((err) => setError(err?.message || 'Could not load your sign-in history.'))
+      .catch((err) => setError(err?.message || 'Couldn\'t load your sign-in history.'))
       .finally(() => setLoading(false))
   }, [])
 
@@ -27,14 +27,14 @@ export function LoginHistory() {
 
   return (
     <SoftPage>
-      <SoftPageHeader title="Login history" subtitle="Recent sign-in attempts" />
+      <SoftPageHeader title="Sign-in history" />
 
       <ErrorMessage error={error} />
 
       {loading ? <ListSkeleton rows={3} /> : entries.length > 0 ? (
-        <SoftSection title="Sign-ins" footnote="If you do not recognise an attempt, change your password on the Security page.">
+        <SoftSection title="Sign-ins" footnote="If you don't recognize an attempt, change your password on the Security page.">
           <Tray>
-            <SoftList aria-label="Login history">
+            <SoftList aria-label="Sign-in history">
               {entries.map((entry) => (
                 <SoftListRow
                   key={entry.id}
@@ -54,7 +54,7 @@ export function LoginHistory() {
           </Tray>
         </SoftSection>
       ) : error ? null : (
-        <EmptyState title="No login history">Sign-in attempts on your account appear here.</EmptyState>
+        <EmptyState title="No sign-in history">Sign-in attempts on your account appear here.</EmptyState>
       )}
     </SoftPage>
   )

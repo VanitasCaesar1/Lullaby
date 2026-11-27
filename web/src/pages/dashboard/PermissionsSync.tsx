@@ -152,7 +152,7 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
     return (
       <SoftPage className="soft-skin">
         {header}
-        <ErrorMessage error={`Could not load permissions sync: ${loadError}`} />
+        <ErrorMessage error={`Couldn't load permissions sync: ${loadError}`} />
       </SoftPage>
     )
   }
@@ -173,7 +173,7 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
       <SoftPage className="soft-skin">
         {header}
         <Notice tone="info" title="OpenFGA mirror not configured">
-          This server does not mirror to OpenFGA. Add an [openfga] section to its configuration to turn it on.
+          This server doesn't mirror to OpenFGA. Add an [openfga] section to its configuration to turn it on.
         </Notice>
       </SoftPage>
     )
@@ -270,7 +270,7 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
 
       <SoftSection
         title="Latest report"
-        footnote="Counted over every drifted key. A delete is a tuple OpenFGA has and the tables do not; applying would remove it."
+        footnote="Counted over every drifted key. A delete is a tuple OpenFGA has and the tables don't; applying would remove it."
       >
         {!report ? (
           <EmptyState title="No report yet">Run the report-only check to see what OpenFGA and the tables disagree on.</EmptyState>

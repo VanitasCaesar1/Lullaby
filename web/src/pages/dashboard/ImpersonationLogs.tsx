@@ -31,7 +31,7 @@ export default function ImpersonationLogs() {
     setLoading(true)
     adminApi.impersonationLogs()
       .then((l) => { setLogs(l); setError('') })
-      .catch((e) => setError(e?.message || 'Could not load impersonation logs.'))
+      .catch((e) => setError(e?.message || "Couldn't load impersonation logs."))
       .finally(() => setLoading(false))
   }, [])
 
@@ -45,7 +45,7 @@ export default function ImpersonationLogs() {
       setToEnd(null)
       load()
     } catch (e: any) {
-      setEndError(describeError(e, 'Could not end the session.'))
+      setEndError(describeError(e, "Couldn't end the session."))
     } finally { setEnding(false) }
   }
 

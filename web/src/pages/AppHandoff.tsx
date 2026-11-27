@@ -58,6 +58,7 @@ export function AppHandoff() {
             </div>
             <CardHeader
               title={tr('handoff.signed_in', "You're signed in")}
+              state="success"
               subtitle={opened ? tr('handoff.close_tab', "You can close this tab.") : tr('handoff.opening_app', "Opening {app}…", app)}
               className="mb-6"
             />

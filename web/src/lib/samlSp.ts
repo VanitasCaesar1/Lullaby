@@ -59,7 +59,7 @@ export const PREPARE_TEXT =
   'This connection has no service-provider key yet. Preparing it makes a key and a certificate for this organization. '
   + 'Give the new metadata to your identity provider afterwards: it then can verify signed requests and encrypt assertions.'
 export const UNAVAILABLE_TEXT =
-  'This server cannot hold a signing key (it has no master key), so signed requests and encrypted assertions are not available. '
+  "This server can't hold a signing key (it has no master key), so signed requests and encrypted assertions aren't available. "
   + 'The connection works as before.'
 export const ENCRYPTION_NOTE =
   `Encrypted assertions: ${productName()} decrypts AES-128 (CBC or GCM) with RSA-OAEP (SHA-1) only. `
@@ -69,7 +69,7 @@ export const ENCRYPTION_NOTE =
 export function signRequestsNote(args: { on: boolean; idpAsked?: boolean; keyPanel: SpKeyPanel }): string {
   if (args.keyPanel !== 'ready') {
     return args.keyPanel === 'unavailable'
-      ? 'Needs a service-provider key, which this server cannot hold.'
+      ? "Needs a service-provider key, which this server can't hold."
       : 'Needs a service-provider key. Prepare the connection first.'
   }
   if (args.on && args.idpAsked) return 'On because your identity provider asked for signed requests.'
@@ -110,7 +110,7 @@ export function testReasonText(reason: string | null | undefined, algorithm?: st
     case 'assertion_encryption_unsupported':
       return encryptionRefusalText(algorithm)
     case 'assertion_decrypt_failed':
-      return tr('saml.decrypt_failed', "{product} could not decrypt the assertion. Check that your identity provider encrypts to the certificate in this connection's metadata, and import the metadata again if it changed.", { product: productName() })
+      return tr('saml.decrypt_failed', "{product} couldn't decrypt the assertion. Check that your identity provider encrypts to the certificate in this connection's metadata, and import the metadata again if it changed.", { product: productName() })
     default:
       return null
   }
@@ -167,14 +167,14 @@ export function spKeyDialog(action: SpKeyAction): { title: string; confirm: stri
         title: 'Drop the new SP key?',
         confirm: 'Drop new key',
         danger: false,
-        body: 'The unpromoted SP key is wiped and its certificate leaves the metadata. The current key is not touched.',
+        body: "The unpromoted SP key is wiped and its certificate leaves the metadata. The current key isn't touched.",
       }
     case 'revoke':
       return {
         title: 'Revoke the SP keys?',
         confirm: 'Revoke and make a new key',
         danger: true,
-        body: 'Every SP key of this connection is wiped now, and a new one is made. Until your identity provider imports the new certificate from the metadata, signed requests and encrypted assertions stop working. Use this when a key may have been exposed. It does not change your identity provider\'s own key (the IdP key).',
+        body: "Every SP key of this connection is wiped now, and a new one is made. Until your identity provider imports the new certificate from the metadata, signed requests and encrypted assertions stop working. Use this when a key may have been exposed. It doesn't change your identity provider's own key (the IdP key).",
       }
   }
 }

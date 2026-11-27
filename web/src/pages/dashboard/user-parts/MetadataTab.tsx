@@ -17,7 +17,7 @@ function parseObject(text: string): { ok: true; value: Record<string, unknown> }
     if (!v || typeof v !== 'object' || Array.isArray(v)) return { ok: false, message: 'Must be a JSON object, like {"plan": "pro"}.' }
     return { ok: true, value: v as Record<string, unknown> }
   } catch {
-    return { ok: false, message: 'This is not valid JSON.' }
+    return { ok: false, message: "This isn't valid JSON." }
   }
 }
 
@@ -35,7 +35,7 @@ export function MetadataTab({ userId, readOnlyNote }: { userId: string; readOnly
   const load = useCallback(() => {
     usersApi.getMetadata(userId)
       .then((m) => { setData(m); setDrafts({ public_metadata: pretty(m.public_metadata), private_metadata: pretty(m.private_metadata) }); setLoadError('') })
-      .catch((err) => setLoadError(err?.message || 'Could not load metadata.'))
+      .catch((err) => setLoadError(err?.message || "Couldn't load metadata."))
   }, [userId])
   useEffect(() => { load() }, [load])
 
@@ -51,7 +51,7 @@ export function MetadataTab({ userId, readOnlyNote }: { userId: string; readOnly
       setSaved(which)
     } catch (err: any) {
       setConfirming(null)
-      setErrors((e) => ({ ...e, [which]: err?.status === 413 ? err.message : err?.status === 403 ? 'Only a super admin can change another administrator.' : err?.message || 'Could not save.' }))
+      setErrors((e) => ({ ...e, [which]: err?.status === 413 ? err.message : err?.status === 403 ? 'Only a super admin can change another administrator.' : err?.message || "Couldn't save." }))
     } finally {
       setBusy(null)
     }
@@ -106,7 +106,7 @@ export function MetadataTab({ userId, readOnlyNote }: { userId: string; readOnly
         onConfirm={(proof) => { if (confirming) void save(confirming, proof) }}
         onCancel={() => setConfirming(null)}
       >
-        <p>{confirming === 'public_metadata' ? 'Apps read public metadata and it goes into the person\'s tokens.' : 'Private metadata stays on the server.'} Confirm it is you to save it.</p>
+        <p>{confirming === 'public_metadata' ? 'Apps read public metadata and it goes into the person\'s tokens.' : 'Private metadata stays on the server.'} Confirm it's you to save it.</p>
       </ConfirmDialog>
       <p className="m-0 px-1 text-label leading-5 text-[var(--lx-fg-muted)]">
         A change reaches apps when the person's token is next refreshed.

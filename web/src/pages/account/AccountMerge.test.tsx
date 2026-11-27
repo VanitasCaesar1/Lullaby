@@ -30,7 +30,7 @@ describe('starting an account merge', () => {
     fireEvent.click(screen.getByRole('button', { name: /Continue/ }))
 
     // The dialog opens for the `account_merge` purpose; nothing has been sent yet.
-    await screen.findByText('Confirm it is you')
+    await screen.findByText('Confirm it\'s you')
     expect(stepUp.purposes).toContain('account_merge')
     expect(api.initiate).not.toHaveBeenCalled()
 

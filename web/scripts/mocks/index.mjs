@@ -45,7 +45,7 @@ const routes = [
   ['GET', /^\/security\/login-history$/, () => ok(f.loginHistory)],
   ['GET', /^\/2fa\/totp\/status$/, (_m, { token }) => ok({ enabled: !!f.profiles[token]?.has_totp })],
   ['GET', /^\/2fa\/passkeys$/, () => ok([])],
-  ['GET', /^\/2fa\/backup\/count$/, () => ok({ remaining: 8 })],
+  ['GET', /^\/2fa\/backup\/count$/, () => ok({ count: 8 })],
   ['GET', /^\/account\/sso-links$/, () => ok({ links: [
     { organization_id: 'org-globex', organization_name: 'Globex', linked_at: '2026-10-12T09:30:00Z', linked_via: 'proof' },
     { organization_id: 'org-initech', organization_name: 'Initech', linked_at: '2026-10-20T11:00:00Z', linked_via: 'email_code' },

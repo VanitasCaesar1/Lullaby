@@ -13,7 +13,7 @@ export function OpenAppLink({ app }: { app: SsoApp | null | undefined }) {
   return (
     <Notice
       tone="info"
-      title="You are signed in"
+      title="You're signed in"
       action={
         <Button nativeButton={false} render={<a href={link.href} />}>
           {link.label}

@@ -497,7 +497,7 @@ export const en: Record<string, string> = {
   "setup_err.token_not_found": "That token isn't one this link made, so it can't be revoked here.",
   "setup_err.scim_token_limit": "This link has made all the tokens it can. Ask an owner for a new link.",
   "setup.scim_observing": "The organization has already switched directory sync on, so this link can't make tokens for it. Ask an owner for a token.",
-  "setup.scim_off": "Directory sync is not switched on for this environment yet, so there's nothing to do in this step. The owners can tell you when it is.",
+  "setup.scim_off": "Directory sync isn't switched on for this environment yet, so there's nothing to do in this step. The owners can tell you when it is.",
   "setup.other_tokens_one": "1 more token was made elsewhere. You can't see or revoke it here.",
   "setup.other_tokens": "{n} more tokens were made elsewhere. You can't see or revoke them here.",
   "setup.test_draft_changed": "The saved settings changed while the test was running. Run it again.",
@@ -522,5 +522,5 @@ export const en: Record<string, string> = {
   "saml.oaep_sha256": "Your IdP uses RSA-OAEP with a SHA-256 digest; {product} supports RSA-OAEP with SHA-1 only. Change it in your identity provider or turn encryption off.",
   "saml.malformed": "The encrypted assertion is incomplete or malformed. Check the encryption settings of your identity provider.",
   "saml.unsupported": "Your IdP encrypts in a way {product} doesn't support. Use AES-128 with RSA-OAEP, or turn encryption off.",
-  "saml.decrypt_failed": "{product} could not decrypt the assertion. Check that your identity provider encrypts to the certificate in this connection's metadata, and import the metadata again if it changed.",
+  "saml.decrypt_failed": "{product} couldn't decrypt the assertion. Check that your identity provider encrypts to the certificate in this connection's metadata, and import the metadata again if it changed.",
 }

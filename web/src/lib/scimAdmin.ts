@@ -89,7 +89,7 @@ export function stateCopy(state: DirectoryState, resume: DirectoryState | null):
       return {
         tone: 'positive',
         label: 'Authoritative',
-        detail: 'Your identity provider decides who has a seat. People it does not list cannot sign in through your organization.',
+        detail: "Your identity provider decides who has a seat. People it doesn't list can't sign in through your organization.",
       }
     case 'paused':
       return {
@@ -120,7 +120,7 @@ export function linkStateLabel(state: LinkState): { label: string; tone: 'positi
     case 'conflict':
       return { label: 'Needs a look', tone: 'warning', hint: 'Their address belongs to an account that has not verified it, or to more than one.' }
     default:
-      return { label: 'Not matched', tone: 'neutral', hint: "Their address is missing or is not one of your organization's approved domains." }
+      return { label: 'Not matched', tone: 'neutral', hint: "Their address is missing or isn't one of your organization's approved domains." }
   }
 }
 
@@ -131,7 +131,7 @@ export function attentionLines(summary: Pick<DirectorySummary, 'counts' | 'queue
   if (conflict > 0) lines.push(`${conflict} ${conflict === 1 ? 'person needs' : 'people need'} a look: their address belongs to an unverified or shared account.`)
   if (unlinked > 0) lines.push(`${unlinked} ${unlinked === 1 ? 'person has' : 'people have'} no address on an approved domain, so they get no seat.`)
   if (pending_link > 0) lines.push(`${pending_link} ${pending_link === 1 ? 'person is' : 'people are'} waiting to confirm an existing account.`)
-  if (summary.queue.failed > 0) lines.push(`${summary.queue.failed} seat ${summary.queue.failed === 1 ? 'change' : 'changes'} could not be made. Lullaby tries again once a day.`)
+  if (summary.queue.failed > 0) lines.push(`${summary.queue.failed} seat ${summary.queue.failed === 1 ? 'change' : 'changes'} couldn't be made. Lullaby tries again once a day.`)
   return lines
 }
 
@@ -172,7 +172,7 @@ export function noDirectoryYet(err: unknown): boolean {
 
 /** Words for the owner who has just made a token: it is shown once. */
 export const TOKEN_ONCE_NOTE =
-  'Copy it now. It is shown once and Lullaby keeps only a fingerprint of it, so a lost token is revoked and made again.'
+  "Copy it now. It's shown once and Lullaby keeps only a fingerprint of it, so a lost token is revoked and made again."
 
 /** What an owner pastes into the identity provider. */
 export function setupSteps(baseUrl: string): { label: string; value: string }[] {

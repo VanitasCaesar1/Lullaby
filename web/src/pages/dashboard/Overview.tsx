@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Link } from 'react-router'
 import { useAuth } from '@/lib/auth'
+import { getLocale } from '@/lib/i18n'
 import { can } from '@/lib/consoleRoles'
 import { useConsoleCapabilities } from '@/lib/useConsoleCapabilities'
 import { adminApi, type EnhancedStats, type SecurityEvent, type DetailedHealth } from '@/lib/api'
@@ -52,7 +53,7 @@ export default function Overview() {
     { icon: AppWindow, label: 'Applications', value: stats.total_apps, sub: 'OAuth clients' },
     { icon: Building2, label: 'Organizations', value: stats.total_orgs, sub: `${fmt.number(stats.total_groups)} groups` },
     { icon: UserPlus, label: 'New today', value: stats.registrations_today, sub: `${fmt.number(stats.registrations_this_week)} this week · ${fmt.number(stats.registrations_this_month)} this month` },
-    { icon: TrendingUp, label: 'Logins today', value: stats.logins_today, sub: `${fmt.number(stats.failed_logins_today)} failed` },
+    { icon: TrendingUp, label: 'Sign-ins today', value: stats.logins_today, sub: `${fmt.number(stats.failed_logins_today)} failed` },
     { icon: ShieldCheck, label: '2FA adoption', value: Math.round(stats.mfa_adoption_rate), unit: '%', sub: `${fmt.number(stats.users_with_totp)} TOTP · ${fmt.number(stats.users_with_passkeys)} passkeys` },
     { icon: Smartphone, label: 'Phone users', value: stats.phone_users, sub: `${fmt.number(stats.verified_emails)} verified emails` },
   ] : []
@@ -61,9 +62,9 @@ export default function Overview() {
 
   return (
     <SoftPage>
-      <SoftPageHeader title="Overview" subtitle="Accounts, sign-ins and the state of the service." />
+      <SoftPageHeader title="Overview" />
 
-      {errors.length > 0 && <ErrorMessage error={`Some panels could not load. ${errors.join(' · ')}`} />}
+      {errors.length > 0 && <ErrorMessage error={`Couldn't load some panels. ${errors.join(' · ')}`} />}
 
       {loading ? (
         <div role="status" aria-busy="true" aria-label="Loading overview" className="flex flex-col gap-6">
@@ -87,7 +88,7 @@ export default function Overview() {
                       <Kpi.Title>{k.label}</Kpi.Title>
                     </Kpi.Header>
                     <Kpi.Value className="text-heading font-semibold leading-9">
-                      <RollingNumber value={k.value} format={NUMBER} locales="en-IN" duration={500} />
+                      <RollingNumber value={k.value} format={NUMBER} locales={getLocale()} duration={500} />
                       {k.unit ? <span className="ml-0.5 text-title-sm font-medium text-[var(--lx-fg-muted)]">{k.unit}</span> : null}
                     </Kpi.Value>
                     <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">{k.sub}</p>
@@ -104,7 +105,7 @@ export default function Overview() {
                   <Card className="flex flex-col gap-5">
                     <SoftRows
                       rows={[
-                        { label: 'Logins', value: fmt.number(stats.logins_today) },
+                        { label: 'Sign-ins', value: fmt.number(stats.logins_today) },
                         { label: 'Failed', value: fmt.number(stats.failed_logins_today) },
                         { label: 'MFA rate', value: fmt.percent(stats.mfa_adoption_rate) },
                       ]}

@@ -38,14 +38,14 @@ export function Credentials() {
       ])
       setCreds(credsData)
       setScore(scoreData)
-    } catch (err) { setError(describeError(err, 'Could not load your login methods.')) }
+    } catch (err) { setError(describeError(err, 'Couldn\'t load your sign-in methods.')) }
     finally { setLoading(false) }
   }, [])
 
   useEffect(() => { fetchData() }, [fetchData])
 
   const handleRemove = async (id: string) => {
-    if (!await confirm({ title: 'Remove this login method?', description: 'You will no longer be able to sign in with it.', confirmLabel: 'Remove', destructive: true })) return
+    if (!await confirm({ title: 'Remove this sign-in method?', description: 'You will no longer be able to sign in with it.', confirmLabel: 'Remove', destructive: true })) return
     try {
       await credentialsApi.remove(id)
       setSuccess('Credential removed')
@@ -64,7 +64,7 @@ export function Credentials() {
   return (
     <SoftPage>
       <SoftPageHeader
-        title="Login methods"
+        title="Sign-in methods"
         subtitle={<>How you sign in. To change your email use <Link to="/account/email" className="font-medium text-[var(--lx-accent-fg)] hover:underline">Email address</Link>.</>}
       />
 
@@ -74,7 +74,7 @@ export function Credentials() {
       {loading ? <ListSkeleton rows={3} /> : (
         <>
           {creds.length > 0 ? (
-            <SoftSection title="Methods" footnote="The primary method cannot be removed. Make another verified method primary first.">
+            <SoftSection title="Methods" footnote="The primary method can't be removed. Make another verified method primary first.">
               <Tray>
                 <SoftList>
                   {creds.map((cred) => {
@@ -112,7 +112,7 @@ export function Credentials() {
               </Tray>
             </SoftSection>
           ) : error ? null : (
-            <EmptyState title="No login methods">Phone numbers, emails and passkeys you sign in with appear here.</EmptyState>
+            <EmptyState title="No sign-in methods">Phone numbers, emails and passkeys you sign in with appear here.</EmptyState>
           )}
 
           {score && (

@@ -178,7 +178,7 @@ the same thing. A value that is not a hex colour or an https URL is ignored.
 | `name` | "to continue to &lt;name&gt;", the consent heading, and the name on its pages |
 | `logo_url` | The logo above the card |
 | `privacy_policy_url`, `terms_url` | The links under the card and in "By continuing, you agree to..." |
-| `primary_color`, `background_color`, `accent_color`, `favicon_url`, `login_message`, `custom_css_url` | Older per-app fields (set in SQL), still read: the primary, the page background, the glow, the tab icon, the line above the card, and an https stylesheet (its origin is added to the page's `style-src`) |
+| `primary_color`, `background_color`, `accent_color`, `favicon_url`, `login_message`, `custom_css_url` | Older per-app fields (set in SQL), still read: the primary, the page background, the accent (no longer drawn), the tab icon, the line above the card, and an https stylesheet (its origin is added to the page's `style-src`) |
 
 The public `GET /clients/:client_id/branding` answers these fields as the pages resolve them, and the whole brand in
 `brand`; `GET /branding?client_id=` answers the brand alone.

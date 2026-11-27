@@ -98,7 +98,7 @@ export function useStepUp(
       const res = await stepUpApi.sendCode()
       setRequestId(res.request_id); setSentTo(res.destination_hint); setCode('')
     } catch (err) {
-      setSendError(describeError(err, 'Could not send the code. Try again.'))
+      setSendError(describeError(err, 'Couldn\'t send the code. Try again.'))
     } finally { setSending(false) }
   }, [])
 
@@ -127,19 +127,19 @@ export function useStepUp(
 
   const fields = !purpose ? null : (
     <div className="flex flex-col gap-3 rounded-2xl border border-[var(--lx-border)] p-3.5" data-testid="step-up">
-      <p className="m-0 text-body-sm font-medium leading-5 text-[var(--lx-fg)]">Confirm it is you</p>
+      <p className="m-0 text-body-sm font-medium leading-5 text-[var(--lx-fg)]">Confirm it's you</p>
       {methods.length > 1 && (
         <SegmentedControl
           label="How to confirm"
           items={methods.map((m) => ({ value: m, label: LABELS[m] }))}
           value={method}
           onChange={(m) => { setMethod(m); setCode(''); setSendError('') }}
-          className="self-start"
+          fill
         />
       )}
       {methods.length === 0 && (
         <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">
-          Confirm with your passkey or authenticator app. This browser cannot use your passkey: open this page in one that can.
+          Confirm with your passkey or authenticator app. This browser can't use your passkey: open this page in one that can.
         </p>
       )}
       {methods.includes('totp') && method === 'totp' && (

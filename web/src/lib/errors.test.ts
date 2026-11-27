@@ -40,7 +40,7 @@ describe('describeError', () => {
 
   it('falls back for a bare 5xx and a network failure', () => {
     expect(describeError(new ApiError(502, 'HTTP 502'))).toBe('Something went wrong. Try again.')
-    expect(describeError(new TypeError('Failed to fetch'))).toBe('Could not reach the server. Check your connection and try again.')
+    expect(describeError(new TypeError('Failed to fetch'))).toBe("Couldn't reach the server. Check your connection and try again.")
   })
 })
 

@@ -52,7 +52,7 @@ export default function SecurityEvents() {
         setTotal(r.total)
         setError('')
       })
-      .catch((e) => setError(e?.message || 'Could not load security events.'))
+      .catch((e) => setError(e?.message || "Couldn't load security events."))
       .finally(() => setLoading(false))
   }, [filter, userId, page])
 

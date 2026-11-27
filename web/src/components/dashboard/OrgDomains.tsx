@@ -17,13 +17,13 @@ const METHODS: { id: DomainMethod; label: string }[] = [
 /** What the check found, as a sentence. Codes come from POST .../domains/:id/verify. */
 const DETAIL: Record<string, string> = {
   txt_not_found: 'We did not find the TXT record yet. DNS changes can take a few minutes to spread.',
-  txt_mismatch: 'A TXT record exists at that name, but its value is not your verification token.',
+  txt_mismatch: "A TXT record exists at that name, but its value isn't your verification token.",
   cname_not_found: 'We did not find the CNAME record yet. DNS changes can take a few minutes to spread.',
-  cname_mismatch: 'A CNAME record exists at that name, but it does not point to the target shown.',
-  http_not_found: 'We could not find the file. It must answer 200 over HTTPS at that exact address, without redirects.',
-  http_mismatch: 'The file exists, but its content is not exactly your verification token.',
+  cname_mismatch: "A CNAME record exists at that name, but it doesn't point to the target shown.",
+  http_not_found: "We couldn't find the file. It must answer 200 over HTTPS at that exact address, without redirects.",
+  http_mismatch: "The file exists, but its content isn't exactly your verification token.",
   dns_error: 'The DNS lookup failed or timed out. Try again in a minute.',
-  http_error: 'We could not read the file: the site did not answer, is not public, or the file is over 4 KiB.',
+  http_error: "We couldn't read the file: the site didn't answer, isn't public, or the file is over 4 KiB.",
 }
 
 /** The record to publish: label and value pairs, each copyable. */
@@ -91,7 +91,7 @@ export default function OrgDomains({ org }: { org: Organization }) {
       const res = await orgApi.verifyDomain(org.id, d.id)
       setNotes((n) => ({
         ...n,
-        [d.id]: res.verified ? '' : (DETAIL[res.detail ?? ''] ?? 'The domain is not verified yet.'),
+        [d.id]: res.verified ? '' : (DETAIL[res.detail ?? ''] ?? "The domain isn't verified yet."),
       }))
       await load()
     } catch (err) {
@@ -111,7 +111,7 @@ export default function OrgDomains({ org }: { org: Organization }) {
       </div>
       <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">
         Verify a domain you own so people with an address on it can join through SSO. Shared mail
-        providers such as gmail.com are not accepted.
+        providers such as gmail.com aren't accepted.
       </p>
 
       <ErrorMessage error={error} />

@@ -36,7 +36,7 @@ describe('urlProblem', () => {
   it('wants https and a public host', () => {
     expect(urlProblem('https://hooks.example.com/in')).toBeNull()
     expect(urlProblem('')).toMatch(/Enter/)
-    expect(urlProblem('hooks.example.com')).toMatch(/not a valid/)
+    expect(urlProblem('hooks.example.com')).toMatch(/isn't a valid/)
     expect(urlProblem('http://hooks.example.com')).toMatch(/https/)
     expect(urlProblem('https://user:pw@hooks.example.com')).toMatch(/login/)
     for (const host of ['localhost', '127.0.0.1', '10.1.2.3', '192.168.0.4', '172.16.0.1', '169.254.169.254']) {

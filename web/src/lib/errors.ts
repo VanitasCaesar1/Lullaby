@@ -28,11 +28,11 @@ export function errorCode(err: unknown): string | undefined {
  */
 const SERVER_TEXT: Record<string, string> = {
   // Sign-in to cookie exchange (server 647938a): only the hosted sign-in's session becomes a browser session.
-  invalid_session: 'Your sign-in could not be completed. Sign in again.',
+  invalid_session: "Your sign-in couldn't be completed. Sign in again.",
   origin_refused: 'The request was refused. Reload the page and try again.',
   // Organizations (server 1cd372d): ownership moves only with a transfer.
-  'Ownership moves with transfer-ownership, not an invitation': 'Owner cannot be given when adding or inviting someone. Add them first, then use Make owner.',
-  'Ownership moves with transfer-ownership, not a role change': 'Owner cannot be set as a role. Use Make owner to transfer ownership.',
+  'Ownership moves with transfer-ownership, not an invitation': "Owner can't be given when adding or inviting someone. Add them first, then use Make owner.",
+  'Ownership moves with transfer-ownership, not a role change': "Owner can't be set as a role. Use Make owner to transfer ownership.",
   // Console session revoke (server 433ed74): an unknown or already ended session is 404.
   'Session not found': 'That session has already ended.',
   // Bulk status (server 75ba999), before anything is changed.
@@ -60,6 +60,6 @@ export function describeError(err: unknown, fallback = 'Something went wrong. Tr
     if (err.status >= 500 && /^HTTP \d+$/.test(err.message)) return fallback
     return consoleErrorText(err.message) ?? serverText(err.message) ?? (err.message || fallback)
   }
-  if (err instanceof TypeError) return 'Could not reach the server. Check your connection and try again.'
+  if (err instanceof TypeError) return "Couldn't reach the server. Check your connection and try again."
   return err instanceof Error && err.message ? err.message : fallback
 }

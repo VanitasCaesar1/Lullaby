@@ -685,6 +685,29 @@ Paths are in the Lullaby repository. Every phase ends with these checks green:
 #### 26. `CHANGELOG.md`, `ROADMAP.md` (Modify)
 *   Changelog entries per phase, including the branding contract version and the CSS deprecation.
 
+### As built (27 Nov 2026)
+
+The build follows this design. Where the code settled a detail differently, the code is the record and this list says
+how:
+
+*   **Label on a brand colour.** White or Lullaby's dark ink (`#1a1a22`), whichever reaches 4.5:1 on step 9, rather
+    than the brand's own step 12; step 9 moves when neither does (`color.rs`, `SchemeScales::adjusted_from`).
+*   **The contrast gate.** The generator guarantees step 11 on step 2 at 4.5:1 and step 8 on step 1 at 3:1 by
+    construction, so the gate checks what an operator can still break: links (step 11) at 4.5:1 on the page colour
+    they set and on the card, and the focus ring (step 8) at 3:1 on that page colour (`contrast_gate`).
+*   **Emails.** The message sits in a white card on Lullaby's neutral cream page (`#f8f6f1`, dark `#070b24`), not on
+    plain white, and the product name and the code use weight 700, which mail clients render more evenly than 600.
+*   **No `frame.css`.** The consent and signed-out pages moved to the React frame, so no route stays server-rendered
+    and no generated `frame.css` is needed.
+*   **Corners.** Buttons follow the radius factor to a pill; inputs follow it up to 16px. Segmented controls and tags
+    are console parts, which always wear Lullaby's own look, so they stay pills; checkboxes and OTP cells keep fixed
+    shapes.
+*   **Languages.** English and Hindi. Spanish was dropped by the founder on 27 Nov 2026.
+*   **Re-authentication.** `ReauthFields` (the current password, or a code sent by SMS or email) stays for the email
+    change and the phone account's password: replacing it with step-up factors needs those endpoints to accept a
+    step-up proof, a server change that waits for the founder.
+*   **A `message` part** names the brand's line above the card (`.sf__message` before the part API).
+
 ### Verification Plan
 
 *   **Web:** `npm run typecheck`, `npm test`, `npm run check:design` with no baseline entries left by Phase 5, and

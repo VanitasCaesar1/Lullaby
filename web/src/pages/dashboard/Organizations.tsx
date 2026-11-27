@@ -112,8 +112,8 @@ export default function Organizations() {
     orgAdminApi.list({ limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE, q: query, kind, sort, status: listing || 'live' })
       .then((r) => { setOrgs(r.organizations); setTotal(r.total); setListError('') })
       .catch((err) => setListError(err?.status === 404
-        ? 'The server does not list organizations for admins yet (GET /admin/organizations).'
-        : err?.message || 'Could not load organizations.'))
+        ? "The server doesn't list organizations for admins yet (GET /admin/organizations)."
+        : err?.message || "Couldn't load organizations."))
       .finally(() => setLoading(false))
   }, [page, query, kind, sort, listing])
 
@@ -126,7 +126,7 @@ export default function Organizations() {
       setShowCreate(false); setOrgName(''); setSlug('')
       fetchOrgs()
     } catch (err: any) {
-      setCreateError(err?.message || 'Could not create the organization.')
+      setCreateError(err?.message || "Couldn't create the organization.")
     } finally { setCreating(false) }
   }
 
@@ -143,9 +143,9 @@ export default function Organizations() {
       orgApi.ssoDraft(org.id),
     ])
     if (detail.status === 'fulfilled') setOrgDetail(detail.value)
-    else setDetailError(detail.reason?.message || 'Could not load this organization.')
+    else setDetailError(detail.reason?.message || "Couldn't load this organization.")
     if (sc.status === 'fulfilled') setScopes(sc.value)
-    else if (detail.status === 'fulfilled') setDetailError(sc.reason?.message || 'Could not load the roles of this organization.')
+    else if (detail.status === 'fulfilled') setDetailError(sc.reason?.message || "Couldn't load the roles of this organization.")
     if (sso.status === 'fulfilled') setSsoConfig(sso.value)
     if (draft.status === 'fulfilled') setSsoDraft(draft.value)
     if (plain.status === 'fulfilled') setOrgSettings(plain.value.settings ?? null)
@@ -207,7 +207,7 @@ export default function Organizations() {
   const refreshSso = () => {
     if (!selectedOrg) return
     orgApi.ssoConfig(selectedOrg.id).then(setSsoConfig).catch(() => setSsoConfig(null))
-    orgApi.ssoDraft(selectedOrg.id).then(setSsoDraft).catch((err) => setDetailError(err?.message || 'Could not reload SSO settings.'))
+    orgApi.ssoDraft(selectedOrg.id).then(setSsoDraft).catch((err) => setDetailError(err?.message || "Couldn't reload SSO settings."))
     fetchOrgs()
   }
 
@@ -294,7 +294,7 @@ export default function Organizations() {
 
       <FormDialog open={showCreate} title="Create organization" formId="create-org" submitLabel="Create" busy={creating} error={createError} onSubmit={handleCreate} onClose={() => setShowCreate(false)}>
         <Field label="Organization name"><Input placeholder="Organization name" value={orgName} onChange={(e) => setOrgName(e.target.value)} required /></Field>
-        <Field label="Slug" hint="You become its owner. Add domains and SSO after it is created."><Input placeholder="slug (letters, numbers, dashes)" value={slug} onChange={(e) => setSlug(e.target.value)} required /></Field>
+        <Field label="Slug" hint="You become its owner. Add domains and SSO after it's created."><Input placeholder="slug (letters, numbers, dashes)" value={slug} onChange={(e) => setSlug(e.target.value)} required /></Field>
       </FormDialog>
 
       <Sheet open={!!selectedOrg} onOpenChange={(o) => { if (!o) closeDetail() }}>
@@ -340,7 +340,7 @@ export default function Organizations() {
                   <>
                     <TabsContent value="members">
                       {isArchived
-                        ? <Notice tone="info">Members cannot change while the organization is archived. Restore it to add, remove or change them.</Notice>
+                        ? <Notice tone="info">Members can't change while the organization is archived. Restore it to add, remove or change them.</Notice>
                         : scopes
                         ? <OrgMembersTab orgId={selectedOrg.id} orgName={selectedOrg.name} scopes={scopes} myUserId={auth.user?.id} isOwner />
                         : <ErrorMessage error="Couldn't load this organization's roles. Reload the page to try again." />}
@@ -348,7 +348,7 @@ export default function Organizations() {
 
                     <TabsContent value="invitations">
                       {isArchived
-                        ? <Notice tone="info">Invitations cannot be sent or accepted while the organization is archived. Restore it first.</Notice>
+                        ? <Notice tone="info">Invitations can't be sent or accepted while the organization is archived. Restore it first.</Notice>
                         : scopes
                         ? <OrgInvitationsTab orgId={selectedOrg.id} scopes={scopes} />
                         : <ErrorMessage error="Couldn't load this organization's roles. Reload the page to try again." />}
@@ -356,7 +356,7 @@ export default function Organizations() {
 
                     <TabsContent value="roles">
                       {isArchived
-                        ? <Notice tone="info">Roles cannot change while the organization is archived. Restore it first.</Notice>
+                        ? <Notice tone="info">Roles can't change while the organization is archived. Restore it first.</Notice>
                         : scopes
                         ? (
                           <RolesEditor

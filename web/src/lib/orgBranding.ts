@@ -13,7 +13,6 @@ export const ORG_FIELDS = [
   { key: 'primary_color_dark', label: 'Primary colour on dark', kind: 'color', hint: 'Empty: worked out from the primary.' },
   { key: 'background_color', label: 'Page background', kind: 'color', hint: '' },
   { key: 'background_color_dark', label: 'Page background on dark', kind: 'color', hint: '' },
-  { key: 'accent_color', label: 'Glow behind the card', kind: 'color', hint: '' },
   { key: 'login_message', label: 'Line above the card', kind: 'text', hint: 'Up to 280 characters of plain text.' },
   { key: 'support_url', label: 'Help link', kind: 'url', hint: 'An https page people can turn to.' },
 ] as const

@@ -205,7 +205,8 @@ pub struct BrandLook {
     /// The page behind the card, dark theme.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background_color_dark: Option<String>,
-    /// The soft glow behind the card.
+    /// Deprecated and ignored: still accepted and stored, but no longer drawn. It set the glow behind the card, which
+    /// the hosted frame no longer has.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accent_color: Option<String>,
     /// `#rrggbb` the greys lean toward. Unset: the primary colour's hue, at a very low chroma.
