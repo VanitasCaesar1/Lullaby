@@ -27,11 +27,14 @@ interface FormState {
   privacy_policy_url: string
   terms_url: string
   first_party: boolean
+  passwordless_sign_up: boolean
+  post_logout_redirect_uris: string
 }
 
 const emptyForm: FormState = {
   client_id: '', name: '', client_type: 'public', redirect_uris: '', scopes: DEFAULT_SCOPES,
   logo_url: '', description: '', privacy_policy_url: '', terms_url: '', first_party: false,
+  passwordless_sign_up: false, post_logout_redirect_uris: '',
 }
 
 const formFrom = (c: OAuthClient): FormState => ({
@@ -45,6 +48,8 @@ const formFrom = (c: OAuthClient): FormState => ({
   privacy_policy_url: c.privacy_policy_url ?? '',
   terms_url: c.terms_url ?? '',
   first_party: c.first_party,
+  passwordless_sign_up: c.passwordless_sign_up,
+  post_logout_redirect_uris: c.post_logout_redirect_uris.join('\n'),
 })
 
 /** The body POST /clients and PUT /clients/:id take (clients.rs `CreateClientRequest`). */
@@ -58,6 +63,8 @@ const inputFrom = (f: FormState): ClientInput => ({
   privacy_policy_url: f.privacy_policy_url.trim() || undefined,
   terms_url: f.terms_url.trim() || undefined,
   first_party: f.first_party,
+  passwordless_sign_up: f.passwordless_sign_up,
+  post_logout_redirect_uris: splitList(f.post_logout_redirect_uris),
 })
 
 const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
@@ -280,6 +287,15 @@ export default function Applications() {
           </Field>
         </div>
         <ToggleRow label="First-party app" hint="Your own apps: people are not asked to consent." checked={form.first_party} onChange={(v) => set('first_party', v)} />
+        <ToggleRow
+          label="Let an email code create the account"
+          hint="Someone new can sign up with just the code sent to their address; they give their name after it. Off: an unknown address is refused."
+          checked={form.passwordless_sign_up}
+          onChange={(v) => set('passwordless_sign_up', v)}
+        />
+        <Field label="After sign-out, return to" hint="One per line. Where /oauth/end-session may send people back after signing out; checked like redirect URIs.">
+          <Textarea className="font-mono text-[13px]" rows={2} value={form.post_logout_redirect_uris} onChange={(e) => set('post_logout_redirect_uris', e.target.value)} />
+        </Field>
       </FormDialog>
 
       <JwtTemplateDialog client={claimsFor} onClose={() => setClaimsFor(null)} />

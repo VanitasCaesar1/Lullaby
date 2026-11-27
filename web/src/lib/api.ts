@@ -555,6 +555,8 @@ interface RawClient {
   terms_url?: string | null
   first_party?: boolean
   client_secret?: string | null
+  passwordless_sign_up?: boolean
+  post_logout_redirect_uris?: string[]
 }
 
 const toClient = (c: RawClient): OAuthClient => ({
@@ -569,6 +571,8 @@ const toClient = (c: RawClient): OAuthClient => ({
   privacy_policy_url: c.privacy_policy_url || undefined,
   terms_url: c.terms_url || undefined,
   first_party: !!c.first_party,
+  passwordless_sign_up: !!c.passwordless_sign_up,
+  post_logout_redirect_uris: c.post_logout_redirect_uris ?? [],
 })
 
 export const clientApi = {
@@ -1127,6 +1131,10 @@ export interface OAuthClient {
   privacy_policy_url?: string
   terms_url?: string
   first_party: boolean
+  /** An email code sent for this app may create the account. */
+  passwordless_sign_up: boolean
+  /** Where `/oauth/end-session` may send the browser after signing out. */
+  post_logout_redirect_uris: string[]
 }
 
 /** Body of POST /clients (plus `client_id`) and PUT /clients/:id. */
@@ -1140,6 +1148,8 @@ export interface ClientInput {
   privacy_policy_url?: string
   terms_url?: string
   first_party?: boolean
+  passwordless_sign_up?: boolean
+  post_logout_redirect_uris?: string[]
 }
 
 export interface ClientBranding {

@@ -43,7 +43,7 @@ import {
 import {
   apiPost, sendOtp, verifyOtp, loginWithPassword, verifyMfa, loginLdap, startEmailSignup, finishEmailSignup,
   fetchMfaFactors, fetchCaptchaConfig, identifyAccount, isCaptchaRequired, fetchMagicLinkEnabled, type CaptchaConfig,
-  sendMagicLink, rememberOAuthState,
+  sendMagicLink, rememberOAuthState, saveProfileName, newEmailNext,
   fetchRequiredTerms, acceptTerms, loadPublicSignInExperience, type PendingTerms,
   friendlyError, redirectIfSsoRequired, ssoRequiredSlug, startSso, codeOf, retryAfterSeconds, isPasswordResetRequired, parseLockoutSeconds, isNoPasswordError, isMfaExpired, isExistingFactorRefusal,
   completePasswordChange, isPasswordChangeTokenExpired,
@@ -66,6 +66,7 @@ type Step =
   | 'ldap'
   | 'terms'
   | 'change-password'
+  | 'name'
 
 // Steps that show the captcha widget: each can start a request the server gates. Changing a starting password ends
 // with a password sign-in, so that step carries the widget too.
@@ -117,6 +118,9 @@ export function UniversalLogin() {
   // ── OTP state ──
   const [otpRequestId, setOtpRequestId] = useState('')
   const [otpCode, setOtpCode] = useState('')
+  // An account an email code just created (passwordless sign-up): its tokens wait for the name.
+  const [newAccount, setNewAccount] = useState<{ accessToken: string; refreshToken: string } | null>(null)
+  const [newName, setNewName] = useState('')
   const [resendTimer, setResendTimer] = useState(0)
   // Emailed sign-in link: offered only when the public sign-in experience turns it on for email.
   const [magicLinkEnabled, setMagicLinkEnabled] = useState(false)
@@ -371,7 +375,12 @@ export function UniversalLogin() {
         else goForward('sso-choice')
       } else if (res.status === 'new_user') {
         if (res.is_email) {
-          if (config.showRegister) {
+          const next = newEmailNext(res, config.showRegister)
+          if (next === 'code') {
+            // This app lets an email code create the account: no password, the name comes after the code.
+            await doSendOtp(id, true)
+            goForward('otp')
+          } else if (next === 'register') {
             goForward('register')
           } else {
             setError('No account found. Contact your administrator.')
@@ -442,7 +451,7 @@ export function UniversalLogin() {
   }
 
   async function doSendOtp(id: string, emailFlag: boolean) {
-    const res = await withCaptcha((token) => sendOtp(id, emailFlag, token))
+    const res = await withCaptcha((token) => sendOtp(id, emailFlag, token, oauth.clientId || undefined))
     setOtpRequestId(res.request_id)
     startResendTimer()
   }
@@ -536,10 +545,38 @@ export function UniversalLogin() {
         await startSecondFactor(res.mfa)
         return
       }
+      if (res.isNewUser) {
+        // The code just created the account: ask for a name once, then carry on with the sign-in.
+        setNewAccount({ accessToken: res.accessToken, refreshToken: res.refreshToken })
+        setNewName('')
+        goForward('name')
+        return
+      }
       await completeLogin(res.accessToken, 'otp', res.refreshToken)
     } catch (err) {
       fail(err)
       setOtpCode('')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  /** Save the new account's name, then finish the sign-in it started. */
+  const handleSaveName = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newAccount) return
+    const name = newName.trim()
+    if (!name) { setError('Enter your name'); return }
+    if (name.length > 100) { setError('Use at most 100 characters'); return }
+    setLoading(true)
+    setError('')
+    try {
+      await saveProfileName(newAccount.accessToken, name)
+      const { accessToken, refreshToken } = newAccount
+      setNewAccount(null)
+      await completeLogin(accessToken, 'otp', refreshToken)
+    } catch (err) {
+      fail(err)
     } finally {
       setLoading(false)
     }
@@ -1666,6 +1703,31 @@ export function UniversalLogin() {
           )}
 
           {/* ── STEP T: TERMS (client requires the current terms) ── */}
+          {step === 'name' && newAccount && (
+            <div className={animClass}>
+              <StepHeader title="What should we call you?">
+                Your account is ready. Add your name to finish.
+              </StepHeader>
+              <form onSubmit={handleSaveName} className="flex flex-col gap-5">
+                <SoftField label="Your name" htmlFor="new-account-name">
+                  <InputGroup>
+                    <InputGroupInput
+                      id="new-account-name"
+                      name="name"
+                      autoComplete="name"
+                      autoFocus
+                      maxLength={100}
+                      value={newName}
+                      onChange={(e) => { setNewName(e.target.value); setError('') }}
+                    />
+                  </InputGroup>
+                </SoftField>
+                <FormError error={error} />
+                <SubmitButton pending={loading} busy="Saving...">Continue</SubmitButton>
+              </form>
+            </div>
+          )}
+
           {step === 'terms' && pendingTerms && (
             <div className={animClass}>
               <StepHeader title="Before you continue">

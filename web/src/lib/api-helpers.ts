@@ -100,6 +100,8 @@ export interface IdentifyResponse {
   passkey_available?: boolean
   password_set?: boolean
   passkey_hint?: string
+  /** With `new_user` for an email: the client lets an email code create the account. */
+  passwordless_sign_up?: boolean
 }
 
 export interface OtpSendResponse {
@@ -238,11 +240,14 @@ export async function sendOtp(
   identifier: string,
   isEmail: boolean,
   captchaToken?: string,
+  clientId?: string,
 ): Promise<OtpSendResponse> {
   if (isEmail) {
+    // The OAuth client of the sign-in: a client with passwordless sign-up gets a code for a new address too.
     return apiPost<OtpSendResponse>('/email/otp/send', {
       email: identifier,
       captcha_token: captchaToken || undefined,
+      client_id: clientId || undefined,
     })
   }
   // /otp/send (not the legacy /phone/otp/request) so the captcha gate applies to phone codes too.
@@ -279,6 +284,26 @@ export async function verifyOtp(
   return {
     userId: tokens.user_id, accessToken: tokens.access_token, refreshToken: tokens.refresh_token, isNewUser: tokens.is_new_user,
   }
+}
+
+/** Set the signed-in person's name (`PUT /profile`) with the access token of the sign-in that just happened. */
+export async function saveProfileName(accessToken: string, name: string): Promise<void> {
+  const res = await fetch('/profile', {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify({ name }),
+  })
+  if (!res.ok) throw await errorFromResponse(res)
+}
+
+/**
+ * What the identify step does next for an address: an unknown email with a passwordless-sign-up client goes to the
+ * email code (which creates the account), any other unknown email to sign-up, or is refused.
+ */
+export function newEmailNext(res: Pick<IdentifyResponse, 'passwordless_sign_up'>, showRegister: boolean): 'code' | 'register' | 'none' {
+  if (res.passwordless_sign_up) return 'code'
+  return showRegister ? 'register' : 'none'
 }
 
 /** A code sign-in: tokens, or the second-factor challenge still owed. */
