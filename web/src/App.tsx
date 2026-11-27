@@ -62,6 +62,7 @@ const SecurityEvents = React.lazy(() => import('@/pages/dashboard/SecurityEvents
 const Providers = React.lazy(() => import('@/pages/dashboard/Providers'))
 const Secrets = React.lazy(() => import('@/pages/dashboard/Secrets'))
 const SigningKeys = React.lazy(() => import('@/pages/dashboard/SigningKeys'))
+const ManagementKeys = React.lazy(() => import('@/pages/dashboard/ManagementKeys'))
 const PermissionsSync = React.lazy(() => import('@/pages/dashboard/PermissionsSync'))
 const LogStreams = React.lazy(() => import('@/pages/dashboard/LogStreams'))
 const Messaging = React.lazy(() => import('@/pages/dashboard/Messaging'))
@@ -113,6 +114,7 @@ const pageTitles: Record<string, string> = {
   '/dashboard/providers': 'Providers',
   '/dashboard/secrets': 'Secrets',
   '/dashboard/signing-keys': 'Signing keys',
+  '/dashboard/management-keys': 'Management keys',
   '/dashboard/permissions-sync': 'Permissions sync',
   '/dashboard/log-streams': 'Log streams',
   '/dashboard/messaging': 'Email and SMS',
@@ -382,6 +384,7 @@ export default function App() {
             <Route path="/dashboard/providers" element={<D path="/dashboard/providers"><Providers /></D>} />
             <Route path="/dashboard/secrets" element={<D path="/dashboard/secrets"><Secrets /></D>} />
             <Route path="/dashboard/signing-keys" element={<D path="/dashboard/signing-keys"><SigningKeys /></D>} />
+            <Route path="/dashboard/management-keys" element={<D path="/dashboard/management-keys"><ManagementKeys /></D>} />
             <Route path="/dashboard/permissions-sync" element={<D path="/dashboard/permissions-sync"><PermissionsSync /></D>} />
             <Route path="/dashboard/log-streams" element={<D path="/dashboard/log-streams"><LogStreams /></D>} />
             <Route path="/dashboard/messaging" element={<D path="/dashboard/messaging"><Messaging /></D>} />

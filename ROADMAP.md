@@ -14,6 +14,15 @@ Owner, the console session, authorization code with PKCE, refresh, introspection
 refuses afterwards, a machine client).
 Nothing in the code or the seeded data is tied to one company, country or provider.
 
+Done for 1.0 (27 Nov 2026):
+
+- **Redirect URI validation.** Every way of registering a client checks redirect URIs against OAuth 2.1, RFC 8252
+  and RFC 7591, and the authorization endpoint matches exactly (a native app's loopback port excepted)
+  (`docs/src/advanced/custom-clients.md`).
+- **Admin API for automation.** Management keys (`lsa_...`) call the console's API with scopes, expiry, revocation,
+  audit and a rate limit; step-up gated actions open to a key only where a documented scope allows
+  (`docs/src/advanced/management-api.md`). Next: OpenAPI coverage beyond the management keys and applications.
+
 ## Before 1.0
 
 ### Release and distribution
@@ -68,8 +77,6 @@ Nothing in the code or the seeded data is tied to one company, country or provid
   refused on production, but a host name that resolves to one is not).
 - **Operator onboarding.** A first-run page in the console (instead of `lullaby grant-owner`) would make the first Owner
   discoverable; keep the command for recovery.
-- **Admin API for automation.** The console API is a cookie-session API for the console. Operators who script their
-  deployment need a token-based admin API (scoped machine-client access to user and client management).
 
 ### Documentation
 

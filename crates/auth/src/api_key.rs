@@ -4,6 +4,7 @@
 //!
 //! * API key: `lsk_<live|dev>_<id>.<secret>`
 //! * machine-app credential: `lsm_<live|dev>_<id>.<secret>`
+//! * management key (admin API): `lsa_<live|dev>_<id>.<secret>`
 //!
 //! `id` is 16 random bytes and `secret` 32 random bytes, both base64url without padding, both
 //! from the operating system's CSPRNG. The id is the lookup key and is not secret. Only the
@@ -25,6 +26,8 @@ use subtle::ConstantTimeEq;
 pub const API_KEY_PREFIX: &str = "lsk_";
 /// Prefix of a machine-app secret.
 pub const MACHINE_SECRET_PREFIX: &str = "lsm_";
+/// Prefix of a management key (the admin API's bearer credential).
+pub const MANAGEMENT_KEY_PREFIX: &str = "lsa_";
 /// The two deployment markers.
 pub const MARKERS: [&str; 2] = ["live", "dev"];
 
@@ -42,6 +45,7 @@ const HINT_CHARS: usize = 4;
 pub enum SecretKind {
     ApiKey,
     MachineSecret,
+    ManagementKey,
 }
 
 impl SecretKind {
@@ -49,6 +53,7 @@ impl SecretKind {
         match self {
             Self::ApiKey => API_KEY_PREFIX,
             Self::MachineSecret => MACHINE_SECRET_PREFIX,
+            Self::ManagementKey => MANAGEMENT_KEY_PREFIX,
         }
     }
 }
@@ -196,6 +201,17 @@ mod tests {
         assert!(key.value.contains(&format!("_{}.", key.id)));
         let machine = generate(SecretKind::MachineSecret, "live");
         assert!(machine.value.starts_with("lsm_live_"), "{}", machine.value);
+        let management = generate(SecretKind::ManagementKey, "dev");
+        assert!(
+            management.value.starts_with("lsa_dev_"),
+            "{}",
+            management.value
+        );
+        assert_eq!(
+            parse(SecretKind::ApiKey, "dev", &management.value).unwrap_err(),
+            ParseError::NotASecret,
+            "a management key is never read as an organization key"
+        );
     }
 
     #[test]

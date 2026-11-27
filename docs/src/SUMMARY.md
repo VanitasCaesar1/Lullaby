@@ -43,6 +43,7 @@
 # Operations
 
 - [Admin console](./advanced/admin-console.md)
+- [Management API](./advanced/management-api.md)
 - [Branding your sign-in](./advanced/branding.md)
 - [SMS and email delivery](./advanced/messaging.md)
 - [OpenFGA mirror](./advanced/openfga.md)

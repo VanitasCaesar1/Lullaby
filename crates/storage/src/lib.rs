@@ -22,6 +22,7 @@ pub mod jwt_templates;
 pub mod lockout;
 pub mod log_streams;
 pub mod machine_apps;
+pub mod management_keys;
 pub mod merges;
 pub mod messaging;
 pub mod one_time_tokens;
@@ -271,6 +272,10 @@ impl Storage {
     }
 
     /// Organization API keys.
+    pub fn management_keys(&self) -> management_keys::ManagementKeyStore {
+        management_keys::ManagementKeyStore::new(self.pool.clone())
+    }
+
     pub fn org_api_keys(&self) -> org_api_keys::OrgApiKeyStore {
         org_api_keys::OrgApiKeyStore::new(self.pool.clone())
     }

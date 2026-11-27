@@ -43,7 +43,8 @@ turns that session into a browser session: a random secret kept by the browser o
 cookie and by the server only as a hash. Every console request:
 
 - carries the cookie and passes a same-origin check (`Origin` must be the issuer's origin);
-- is refused if it carries an `Authorization` header at all: a bearer token never opens a console route;
+- is refused if it carries an `Authorization` header: a bearer token never opens a console route, except a
+  [management key](./management-api.md) (`Bearer lsa_...`), which scripts use instead of the console;
 - is refused for a session signed in through an organization's identity provider;
 - needs the route's console role.
 

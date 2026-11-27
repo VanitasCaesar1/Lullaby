@@ -188,6 +188,8 @@ pub enum Credential {
     Bearer,
     /// The `__Host-lullaby_session` cookie (`web_session.rs`).
     BrowserSession,
+    /// A management key (`lsa_...`) on a console route (`management_keys.rs`).
+    ManagementKey,
 }
 
 /// `401 {"error":"console_session_required"}`: a console route does not take a bearer token.
@@ -480,8 +482,9 @@ async fn finish_authenticated(
 
 /// Console middleware: the browser session of an account that holds a console role.
 ///
-/// The order, each step answering and stopping at the first failure
-/// (docs/src/advanced/admin-console.md): any `Authorization` header (`401
+/// A `Bearer lsa_...` management key takes its own path (`management_keys::serve`, documented
+/// there). Otherwise the order, each step answering and stopping at the first failure
+/// (docs/src/advanced/admin-console.md): any other `Authorization` header (`401
 /// console_session_required`, the cookie is not consulted); the cookie, the same-origin check, the
 /// live session and the account (`401`, `403 origin_refused`, `403 account_suspended`); the console
 /// role the matched route needs (`403 console_role_required`); the admin MFA rule (`403
@@ -494,6 +497,18 @@ pub async fn admin_middleware(
     mut request: Request,
     next: Next,
 ) -> Result<Response, StatusCode> {
+    // A management key is the one bearer a console route takes (`management_keys.rs`).
+    let key = request
+        .headers()
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|h| h.to_str().ok())
+        .and_then(|h| h.strip_prefix("Bearer "))
+        .map(str::trim)
+        .filter(|t| crate::management_keys::is_management_key(t))
+        .map(str::to_string);
+    if let Some(token) = key {
+        return Ok(crate::management_keys::serve(state, token, request, next).await);
+    }
     if request
         .headers()
         .contains_key(axum::http::header::AUTHORIZATION)

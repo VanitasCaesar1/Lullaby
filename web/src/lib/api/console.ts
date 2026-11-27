@@ -82,6 +82,8 @@ export type StepUpPurpose =
   | 'console_messaging_change'
   /** PUT and DELETE /admin/branding and /admin/clients/:id/branding: what every sign-in page shows and says. */
   | 'console_branding_change'
+  /** POST /admin/management-keys: a bearer credential for the admin API. */
+  | 'console_management_key_change'
   /**
    * Creating, changing, giving or deleting an organization's custom role that holds an administrative scope
    * (members, settings, billing or credentials write). Not anchored: a passkey, the app or a code is enough.

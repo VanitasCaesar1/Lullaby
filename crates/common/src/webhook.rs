@@ -372,6 +372,9 @@ impl HookEvent {
 /// noise, internal, or covered by another event). A unit test requires every audit key to be
 /// either mapped by [`HookEvent::audit_keys`] or listed here.
 pub const UNMAPPED_AUDIT_KEYS: &[&str] = &[
+    key::MANAGEMENT_KEY_CREATED,
+    key::MANAGEMENT_KEY_REVOKED,
+    key::MANAGEMENT_KEY_USED,
     key::ADMIN_USER_CONSOLE_ROLE_CHANGED,
     key::ORGANIZATION_SSO_CONFIGURED,
     key::ORGANIZATION_SSO_SP_KEY_CREATED,

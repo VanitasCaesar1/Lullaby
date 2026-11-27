@@ -43,6 +43,7 @@ pub const CAPABILITIES: &[(&str, &str, &str)] = &[
     ("providers.read", "GET", "/admin/upstream-providers"),
     ("secrets.read", "GET", "/admin/secrets/status"),
     ("signing_keys.read", "GET", "/admin/signing-keys"),
+    ("management_keys.read", "GET", "/admin/management-keys"),
     ("developer_scopes.read", "GET", "/admin/developer-scopes"),
     ("access_catalog.read", "GET", "/admin/organization-roles"),
     ("settings.read", "GET", "/admin/sign-in-experience"),

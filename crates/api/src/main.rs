@@ -25,6 +25,9 @@ mod log_stream_worker;
 mod log_stream_worker_tests;
 #[cfg(test)]
 mod log_streams_routes_tests;
+mod management_keys;
+#[cfg(test)]
+mod management_keys_tests;
 #[cfg(test)]
 mod messaging_routes_tests;
 mod messaging_settings;

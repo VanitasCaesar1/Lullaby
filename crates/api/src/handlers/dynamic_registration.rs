@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::ApiError;
 use crate::AppState;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct DynamicRegistrationRequest {
     /// Redirect URIs (required for authorization_code grant)
     pub redirect_uris: Option<Vec<String>>,
@@ -46,7 +46,7 @@ pub struct DynamicRegistrationRequest {
     pub application_type: Option<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct DynamicRegistrationResponse {
     pub client_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -146,6 +146,17 @@ fn display_uri(
 }
 
 /// POST /clients/register — RFC 7591 Dynamic Client Registration
+#[utoipa::path(
+    post,
+    path = "/clients/register",
+    tag = "applications",
+    request_body = DynamicRegistrationRequest,
+    responses(
+        (status = 201, description = "Registered (RFC 7591 §3.2.1)", body = DynamicRegistrationResponse),
+        (status = 400, description = "invalid_redirect_uri or invalid_client_metadata (RFC 7591 §3.2.2)", body = crate::openapi::OAuthError),
+    ),
+    security(("management_key" = []))
+)]
 pub async fn dynamic_register_client(
     State(state): State<AppState>,
     axum::Extension(admin_id): axum::Extension<uuid::Uuid>,

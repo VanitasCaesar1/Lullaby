@@ -1043,6 +1043,20 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             handlers::signing_keys::revoke_signing_key,
             step_up(&state, ConsolePurpose::SigningKeyRevoke),
         )
+        // Management keys: the admin API's bearer credentials (Owner; creating one spends a
+        // step-up proof in the handler). A key never reaches these routes.
+        .get(
+            "/admin/management-keys",
+            handlers::management_keys::list_management_keys,
+        )
+        .post(
+            "/admin/management-keys",
+            handlers::management_keys::create_management_key,
+        )
+        .delete(
+            "/admin/management-keys/:id",
+            handlers::management_keys::revoke_management_key,
+        )
         // Log streams: reading needs Admin; every write, `test` included, needs the
         // Owner role (`required_console_role`) and a step-up proof, because it sends audit data
         // to a third party.

@@ -425,6 +425,57 @@ pub fn oauth_authorize_login() {}
 #[cfg_attr(not(test), allow(dead_code))]
 pub struct InternalApiDoc;
 
+/// The management key scheme (`Authorization: Bearer lsa_...`) the management document names.
+#[cfg_attr(not(test), allow(dead_code))]
+struct ManagementKeyScheme;
+
+impl Modify for ManagementKeyScheme {
+    fn modify(&self, openapi: &mut utoipa::openapi::OpenApi) {
+        let components = openapi.components.get_or_insert_with(Default::default);
+        components.add_security_scheme(
+            "management_key",
+            SecurityScheme::Http(
+                HttpBuilder::new()
+                    .scheme(HttpAuthScheme::Bearer)
+                    .bearer_format("lsa_<live|dev>_<id>.<secret>")
+                    .description(Some(
+                        "A management key, or the console's browser session. See docs/src/advanced/management-api.md for the scopes each route needs.",
+                    ))
+                    .build(),
+            ),
+        );
+    }
+}
+
+/// The management API (`docs/src/advanced/management-api.md`): the management keys (console
+/// session only) and the application routes a key with `admin:clients` calls. Not served by any
+/// route; committed at `packages/auth-client/openapi.management.json`.
+#[derive(OpenApi)]
+#[openapi(
+    paths(
+        crate::handlers::management_keys::list_management_keys,
+        crate::handlers::management_keys::create_management_key,
+        crate::handlers::management_keys::revoke_management_key,
+        crate::handlers::clients::list_clients,
+        crate::handlers::clients::get_client,
+        crate::handlers::clients::create_client,
+        crate::handlers::clients::update_client,
+        crate::handlers::clients::delete_client,
+        crate::handlers::clients::rotate_client_secret,
+        crate::handlers::dynamic_registration::dynamic_register_client
+    ),
+    info(
+        title = "Lullaby management",
+        version = env!("CARGO_PKG_VERSION"),
+        description = "The admin API for scripts and infrastructure as code, with a management key (Bearer lsa_...).",
+        license(name = "Proprietary")
+    ),
+    components(schemas(ApiErrorPlain, OAuthError)),
+    modifiers(&ManagementKeyScheme)
+)]
+#[cfg_attr(not(test), allow(dead_code))]
+pub struct ManagementApiDoc;
+
 /// GET /openapi.json: the public document. Cacheable for five minutes (`security_headers`
 /// keeps a `public` Cache-Control). There is no Swagger UI: its assets come from a CDN that the
 /// content security policy would block.
@@ -450,7 +501,7 @@ mod tests {
 
     use utoipa::OpenApi;
 
-    use super::{ApiDoc, InternalApiDoc, APP_CALLED_PREFIXES};
+    use super::{ApiDoc, InternalApiDoc, ManagementApiDoc, APP_CALLED_PREFIXES};
     use crate::route_policy::RouteClass;
     use crate::test_support::{request, test_app};
 
@@ -493,6 +544,12 @@ mod tests {
             (
                 "openapi.internal.json",
                 InternalApiDoc::openapi()
+                    .to_pretty_json()
+                    .expect("serialize"),
+            ),
+            (
+                "openapi.management.json",
+                ManagementApiDoc::openapi()
                     .to_pretty_json()
                     .expect("serialize"),
             ),
@@ -559,7 +616,11 @@ mod tests {
             .iter()
             .map(|r| (r.method.to_string(), r.path.to_string()))
             .collect();
-        for doc in [ApiDoc::openapi(), InternalApiDoc::openapi()] {
+        for doc in [
+            ApiDoc::openapi(),
+            InternalApiDoc::openapi(),
+            ManagementApiDoc::openapi(),
+        ] {
             for (method, path) in documented(&doc) {
                 assert!(
                     registered.contains(&(method.clone(), path.clone())),
@@ -726,7 +787,11 @@ mod tests {
     /// Every `$ref` of both documents names a component the document has.
     #[test]
     fn every_ref_resolves() {
-        for doc in [ApiDoc::openapi(), InternalApiDoc::openapi()] {
+        for doc in [
+            ApiDoc::openapi(),
+            InternalApiDoc::openapi(),
+            ManagementApiDoc::openapi(),
+        ] {
             let value = serde_json::to_value(&doc).unwrap();
             let mut refs = Vec::new();
             collect_refs(&value, &mut refs);

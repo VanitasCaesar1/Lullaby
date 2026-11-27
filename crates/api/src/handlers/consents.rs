@@ -80,8 +80,26 @@ fn evidence(headers: &HeaderMap) -> serde_json::Value {
     serde_json::Value::Object(out)
 }
 
+/// `event` with the id of the management key the request came with, if any, in its metadata
+/// (`management_key_id`), so every change made through a key names it.
+fn tag_management_key(mut event: AuditEvent) -> AuditEvent {
+    let Some(caller) = crate::management_keys::current() else {
+        return event;
+    };
+    let id = serde_json::Value::String(caller.key_id);
+    match event.metadata.as_mut() {
+        Some(serde_json::Value::Object(map)) => {
+            map.entry("management_key_id").or_insert(id);
+        }
+        Some(_) => {}
+        None => event.metadata = Some(serde_json::json!({ "management_key_id": id })),
+    }
+    event
+}
+
 /// Write an audit event. The change already happened, so a failure is logged, not returned.
 pub(crate) async fn record_event(state: &AppState, event: AuditEvent) {
+    let event = tag_management_key(event);
     if let Err(e) = state.storage.audit().record_event(&event).await {
         tracing::error!(error = %e, key = %event.key, "Failed to write audit event");
     }

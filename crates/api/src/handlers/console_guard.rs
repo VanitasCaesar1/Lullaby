@@ -389,6 +389,9 @@ pub const CONSOLE_ROUTE_ROLES: &[(&str, &str, ConsoleRole)] = &[
     ("DELETE", "/admin/log-streams/:id", ConsoleRole::Owner),
     ("POST", "/admin/log-streams/:id/test", ConsoleRole::Owner),
     ("POST", "/admin/impersonate/:user_id", ConsoleRole::Owner),
+    ("GET", "/admin/management-keys", ConsoleRole::Owner),
+    ("POST", "/admin/management-keys", ConsoleRole::Owner),
+    ("DELETE", "/admin/management-keys/:id", ConsoleRole::Owner),
 ];
 
 /// The console role a request to a console route needs, from the route template Axum matched
@@ -509,11 +512,14 @@ pub enum ConsolePurpose {
     /// Saving or resetting the deployment's or an app's branding (`PUT`/`DELETE /admin/branding`,
     /// `/admin/clients/:id/branding`): it changes what every sign-in page shows and says.
     BrandingChange,
+    /// Creating a management key (`POST /admin/management-keys`): a bearer credential for the
+    /// admin API.
+    ManagementKeyChange,
 }
 
 impl ConsolePurpose {
     #[cfg(test)]
-    pub const ALL: [ConsolePurpose; 38] = [
+    pub const ALL: [ConsolePurpose; 39] = [
         ConsolePurpose::UserDelete,
         ConsolePurpose::UserBan,
         ConsolePurpose::OrgDelete,
@@ -552,6 +558,7 @@ impl ConsolePurpose {
         ConsolePurpose::UserMinorChange,
         ConsolePurpose::MessagingChange,
         ConsolePurpose::BrandingChange,
+        ConsolePurpose::ManagementKeyChange,
     ];
 
     /// The purpose string the proof is minted and spent under.
@@ -595,6 +602,7 @@ impl ConsolePurpose {
             ConsolePurpose::UserMinorChange => "console_user_minor_change",
             ConsolePurpose::MessagingChange => "console_messaging_change",
             ConsolePurpose::BrandingChange => "console_branding_change",
+            ConsolePurpose::ManagementKeyChange => "console_management_key_change",
         }
     }
 }
@@ -626,6 +634,10 @@ pub async fn peek_purpose(
     claims: &Claims,
     purpose: &str,
 ) -> Result<(), ApiError> {
+    // A management key never has a proof: its scopes decide, whatever the switch says.
+    if let Some(decision) = crate::management_keys::step_up_decision(purpose) {
+        return decision;
+    }
     if !state.config.security.console_step_up_required {
         return Ok(());
     }
@@ -665,6 +677,10 @@ pub async fn spend_purpose(
     claims: &Claims,
     purpose: &str,
 ) -> Result<(), ApiError> {
+    // A management key never has a proof: its scopes decide, whatever the switch says.
+    if let Some(decision) = crate::management_keys::step_up_decision(purpose) {
+        return decision;
+    }
     if !state.config.security.console_step_up_required {
         return Ok(());
     }
@@ -761,8 +777,16 @@ impl StepUp {
             .map(str::trim)
             .filter(|p| !p.is_empty() && p.len() <= MAX_PROOF_LEN)
             .map(JwtService::hash_refresh_token);
+        // A management key: allowed by its scopes (no proof needed), or required with no proof
+        // (so the store refuses).
+        let (required, token_hash) =
+            match crate::management_keys::step_up_decision(purpose.as_str()) {
+                Some(Ok(())) => (false, None),
+                Some(Err(_)) => (true, None),
+                None => (state.config.security.console_step_up_required, token_hash),
+            };
         TransactionProof {
-            required: state.config.security.console_step_up_required,
+            required,
             token_hash,
             user_id: self.admin_id,
             session_id: self

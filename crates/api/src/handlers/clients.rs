@@ -13,7 +13,7 @@ use crate::AppState;
 
 use super::register::ErrorResponse;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct CreateClientRequest {
     pub client_id: String,
     pub name: String,
@@ -31,7 +31,7 @@ pub struct CreateClientRequest {
 
 /// The session settings of a client, optional in a create or update body: absent keeps the
 /// stored value (on create, the default: browser class, rotating refresh tokens, five sessions).
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default, Deserialize, utoipa::ToSchema)]
 pub struct ClientSessionSettings {
     /// Sessions last as an installed app's (30 days idle, 90 in all) instead of a browser's.
     pub native: Option<bool>,
@@ -65,7 +65,7 @@ impl ClientSessionSettings {
     }
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct CreateClientResponse {
     pub client_id: String,
     pub client_secret: Option<String>,
@@ -83,7 +83,7 @@ pub struct CreateClientResponse {
     pub max_sessions_per_user: i32,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct ClientInfo {
     pub client_id: String,
     pub name: String,
@@ -133,6 +133,19 @@ impl ClientInfo {
 }
 
 /// POST /clients - Register a new OAuth client
+#[utoipa::path(
+    post,
+    path = "/clients",
+    tag = "applications",
+    request_body = CreateClientRequest,
+    responses(
+        (status = 200, description = "The client; a confidential client's secret is shown this once", body = CreateClientResponse),
+        (status = 400, description = "A refused field, e.g. `redirect_uris[0] has a fragment (#)`", body = crate::openapi::ApiErrorPlain),
+        (status = 403, description = "step_up_required (a first-party client), insufficient_scope, management_key_not_allowed"),
+        (status = 409, description = "The id exists", body = crate::openapi::ApiErrorPlain),
+    ),
+    security(("management_key" = []))
+)]
 pub async fn create_client(
     State(state): State<AppState>,
     Extension(admin_id): Extension<Uuid>,
@@ -256,6 +269,13 @@ pub async fn create_client(
 }
 
 /// GET /clients - List all OAuth clients
+#[utoipa::path(
+    get,
+    path = "/clients",
+    tag = "applications",
+    responses((status = 200, description = "Every client", body = Vec<ClientInfo>)),
+    security(("management_key" = []))
+)]
 pub async fn list_clients(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<ClientInfo>>, (StatusCode, Json<ErrorResponse>)> {
@@ -278,6 +298,17 @@ pub async fn list_clients(
 }
 
 /// GET /clients/:client_id - Get a specific OAuth client
+#[utoipa::path(
+    get,
+    path = "/clients/{client_id}",
+    tag = "applications",
+    params(("client_id" = String, Path)),
+    responses(
+        (status = 200, description = "The client", body = ClientInfo),
+        (status = 404, description = "No such client", body = crate::openapi::ApiErrorPlain),
+    ),
+    security(("management_key" = []))
+)]
 pub async fn get_client(
     State(state): State<AppState>,
     Path(client_id): Path<String>,
@@ -311,7 +342,7 @@ pub async fn get_client(
 /// Body of `PUT /clients/:client_id`: the editable fields of `POST /clients`, without the id.
 /// `client_type` cannot change (a public client has no secret and a confidential one must keep
 /// its own); sending the stored value is fine.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct UpdateClientRequest {
     pub name: String,
     pub redirect_uris: Vec<String>,
@@ -371,6 +402,20 @@ fn optional_url(
 }
 
 /// PUT /clients/:client_id - Replace an OAuth client's editable fields
+#[utoipa::path(
+    put,
+    path = "/clients/{client_id}",
+    tag = "applications",
+    params(("client_id" = String, Path)),
+    request_body = UpdateClientRequest,
+    responses(
+        (status = 200, description = "The client as stored", body = ClientInfo),
+        (status = 400, description = "A refused field", body = crate::openapi::ApiErrorPlain),
+        (status = 403, description = "step_up_required (console), insufficient_scope (key)"),
+        (status = 404, description = "No such client", body = crate::openapi::ApiErrorPlain),
+    ),
+    security(("management_key" = []))
+)]
 ///
 /// Keeps the id, the secret, the creation time and the branding and token settings the console
 /// does not send. The change is audited with the acting admin.
@@ -456,6 +501,17 @@ pub async fn update_client(
 }
 
 /// DELETE /clients/:client_id - Delete an OAuth client
+#[utoipa::path(
+    delete,
+    path = "/clients/{client_id}",
+    tag = "applications",
+    params(("client_id" = String, Path)),
+    responses(
+        (status = 204, description = "Deleted"),
+        (status = 403, description = "step_up_required (console), insufficient_scope (key)"),
+    ),
+    security(("management_key" = []))
+)]
 pub async fn delete_client(
     State(state): State<AppState>,
     Extension(admin_id): Extension<Uuid>,
@@ -496,6 +552,18 @@ pub async fn delete_client(
 ///
 /// Generates a new secret, hashes it, updates the DB, and returns the plaintext once.
 /// The old secret is immediately invalidated.
+#[utoipa::path(
+    post,
+    path = "/admin/clients/{client_id}/rotate-secret",
+    tag = "applications",
+    params(("client_id" = String, Path)),
+    responses(
+        (status = 200, description = "The new secret, shown this once", body = RotateSecretResponse),
+        (status = 400, description = "A public client has no secret", body = crate::openapi::ApiErrorPlain),
+        (status = 404, description = "No such client", body = crate::openapi::ApiErrorPlain),
+    ),
+    security(("management_key" = []))
+)]
 pub async fn rotate_client_secret(
     State(state): State<AppState>,
     Extension(admin_id): Extension<Uuid>,
@@ -574,7 +642,7 @@ pub async fn rotate_client_secret(
     }))
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct RotateSecretResponse {
     pub client_id: String,
     pub client_secret: String,

@@ -1,0 +1,1141 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Lullaby management",
+    "description": "The admin API for scripts and infrastructure as code, with a management key (Bearer lsa_...).",
+    "license": {
+      "name": "Proprietary"
+    },
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/admin/clients/{client_id}/rotate-secret": {
+      "post": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "POST /admin/clients/:client_id/rotate-secret - Rotate client secret (admin only)",
+        "description": "Generates a new secret, hashes it, updates the DB, and returns the plaintext once.\nThe old secret is immediately invalidated.",
+        "operationId": "rotate_client_secret",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The new secret, shown this once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotateSecretResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A public client has no secret",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorPlain"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such client",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorPlain"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "management_key": []
+          }
+        ]
+      }
+    },
+    "/admin/management-keys": {
+      "get": {
+        "tags": [
+          "management"
+        ],
+        "summary": "`GET /admin/management-keys`",
+        "operationId": "list_management_keys",
+        "responses": {
+          "200": {
+            "description": "Every management key, newest first, and the scopes a key may hold",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagementKeyList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "management"
+        ],
+        "summary": "`POST /admin/management-keys`",
+        "operationId": "create_management_key",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateManagementKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The key and its secret, shown once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedManagementKey"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_name, invalid_scopes or invalid_expiry"
+          },
+          "403": {
+            "description": "step_up_required"
+          },
+          "409": {
+            "description": "management_key_limit: 50 live keys"
+          }
+        }
+      }
+    },
+    "/admin/management-keys/{id}": {
+      "delete": {
+        "tags": [
+          "management"
+        ],
+        "summary": "`DELETE /admin/management-keys/:id`",
+        "operationId": "revoke_management_key",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The key's id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Revoked (or already revoked)"
+          },
+          "404": {
+            "description": "management_key_not_found"
+          }
+        }
+      }
+    },
+    "/clients": {
+      "get": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "GET /clients - List all OAuth clients",
+        "operationId": "list_clients",
+        "responses": {
+          "200": {
+            "description": "Every client",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClientInfo"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "management_key": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "POST /clients - Register a new OAuth client",
+        "operationId": "create_client",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateClientRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The client; a confidential client's secret is shown this once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateClientResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A refused field, e.g. `redirect_uris[0] has a fragment (#)`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorPlain"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "step_up_required (a first-party client), insufficient_scope, management_key_not_allowed"
+          },
+          "409": {
+            "description": "The id exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorPlain"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "management_key": []
+          }
+        ]
+      }
+    },
+    "/clients/register": {
+      "post": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "POST /clients/register — RFC 7591 Dynamic Client Registration",
+        "operationId": "dynamic_register_client",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DynamicRegistrationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Registered (RFC 7591 §3.2.1)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DynamicRegistrationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_redirect_uri or invalid_client_metadata (RFC 7591 §3.2.2)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "management_key": []
+          }
+        ]
+      }
+    },
+    "/clients/{client_id}": {
+      "get": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "GET /clients/:client_id - Get a specific OAuth client",
+        "operationId": "get_client",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The client",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientInfo"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such client",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorPlain"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "management_key": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "PUT /clients/:client_id - Replace an OAuth client's editable fields",
+        "description": "Keeps the id, the secret, the creation time and the branding and token settings the console\ndoes not send. The change is audited with the acting admin.",
+        "operationId": "update_client",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateClientRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The client as stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A refused field",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorPlain"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "step_up_required (console), insufficient_scope (key)"
+          },
+          "404": {
+            "description": "No such client",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorPlain"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "management_key": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "DELETE /clients/:client_id - Delete an OAuth client",
+        "operationId": "delete_client",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "403": {
+            "description": "step_up_required (console), insufficient_scope (key)"
+          }
+        },
+        "security": [
+          {
+            "management_key": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApiErrorPlain": {
+        "type": "object",
+        "description": "`{\"error\": \"<message>\"}`: `ApiError` and the `ErrorResponse` of the older handlers.",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Text written for the caller. A server error always says `Internal error`."
+          }
+        }
+      },
+      "ClientInfo": {
+        "type": "object",
+        "required": [
+          "client_id",
+          "name",
+          "redirect_uris",
+          "scopes",
+          "client_type",
+          "created_at",
+          "first_party",
+          "native",
+          "rotate_refresh_tokens",
+          "max_sessions_per_user"
+        ],
+        "properties": {
+          "client_id": {
+            "type": "string"
+          },
+          "client_type": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "first_party": {
+            "type": "boolean"
+          },
+          "logo_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_sessions_per_user": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "native": {
+            "type": "boolean"
+          },
+          "privacy_policy_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "redirect_uris": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rotate_refresh_tokens": {
+            "type": "boolean"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "terms_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ClientSessionSettings": {
+        "type": "object",
+        "description": "The session settings of a client, optional in a create or update body: absent keeps the\nstored value (on create, the default: browser class, rotating refresh tokens, five sessions).",
+        "properties": {
+          "max_sessions_per_user": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Live sessions per person for this client, 1 to 100; the oldest is ended to make room."
+          },
+          "native": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Sessions last as an installed app's (30 days idle, 90 in all) instead of a browser's."
+          },
+          "rotate_refresh_tokens": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Issue a new refresh token on every refresh (`false`: one token for the session's life)."
+          }
+        }
+      },
+      "CreateClientRequest": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ClientSessionSettings"
+          },
+          {
+            "type": "object",
+            "required": [
+              "client_id",
+              "name",
+              "redirect_uris",
+              "scopes"
+            ],
+            "properties": {
+              "client_id": {
+                "type": "string"
+              },
+              "client_type": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "first_party": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "logo_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "privacy_policy_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "redirect_uris": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "scopes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "terms_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "CreateClientResponse": {
+        "type": "object",
+        "required": [
+          "client_id",
+          "name",
+          "redirect_uris",
+          "scopes",
+          "client_type",
+          "first_party",
+          "native",
+          "rotate_refresh_tokens",
+          "max_sessions_per_user"
+        ],
+        "properties": {
+          "client_id": {
+            "type": "string"
+          },
+          "client_secret": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client_type": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "first_party": {
+            "type": "boolean"
+          },
+          "logo_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_sessions_per_user": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "native": {
+            "type": "boolean"
+          },
+          "privacy_policy_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "redirect_uris": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rotate_refresh_tokens": {
+            "type": "boolean"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "terms_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "CreateManagementKey": {
+        "type": "object",
+        "required": [
+          "name",
+          "scopes"
+        ],
+        "properties": {
+          "expires_in_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "1 to 365; default 90."
+          },
+          "name": {
+            "type": "string",
+            "description": "1 to 100 characters, for people: what the key is for."
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "One or more of the management scopes."
+          }
+        }
+      },
+      "CreatedManagementKey": {
+        "type": "object",
+        "required": [
+          "key",
+          "management_key"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The secret, shown this once: `lsa_<live|dev>_<id>.<secret>`."
+          },
+          "management_key": {
+            "$ref": "#/components/schemas/ManagementKeyView"
+          }
+        }
+      },
+      "DynamicRegistrationRequest": {
+        "type": "object",
+        "properties": {
+          "application_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "OpenID Connect Dynamic Registration §2: `web` (default) or `native`. A native app may\nregister loopback http and private-use scheme redirect URIs and gets an installed app's\nsession lifetime."
+          },
+          "client_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Human-readable client name"
+          },
+          "client_uri": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Client URI (homepage)"
+          },
+          "grant_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Grant types (authorization_code, client_credentials, refresh_token)"
+          },
+          "logo_uri": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Logo URI"
+          },
+          "policy_uri": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Privacy policy URI"
+          },
+          "redirect_uris": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Redirect URIs (required for authorization_code grant)"
+          },
+          "response_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Response types (code, token)"
+          },
+          "scope": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Requested scopes"
+          },
+          "token_endpoint_auth_method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Token endpoint auth method"
+          },
+          "tos_uri": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Terms of service URI"
+          }
+        }
+      },
+      "DynamicRegistrationResponse": {
+        "type": "object",
+        "required": [
+          "client_id",
+          "client_name",
+          "redirect_uris",
+          "grant_types",
+          "response_types",
+          "token_endpoint_auth_method",
+          "application_type",
+          "scope",
+          "client_id_issued_at"
+        ],
+        "properties": {
+          "application_type": {
+            "type": "string"
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "client_id_issued_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "client_name": {
+            "type": "string"
+          },
+          "client_secret": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client_secret_expires_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "grant_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "logo_uri": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "policy_uri": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "redirect_uris": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "response_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "scope": {
+            "type": "string"
+          },
+          "token_endpoint_auth_method": {
+            "type": "string"
+          },
+          "tos_uri": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ManagementKeyList": {
+        "type": "object",
+        "required": [
+          "keys",
+          "scopes"
+        ],
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ManagementKeyView"
+            }
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ManagementScopeView"
+            },
+            "description": "Every scope a key may hold, with what it allows."
+          }
+        }
+      },
+      "ManagementKeyView": {
+        "type": "object",
+        "required": [
+          "id",
+          "display",
+          "name",
+          "scopes",
+          "status",
+          "created_by",
+          "created_at",
+          "expires_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "display": {
+            "type": "string",
+            "description": "`lsa_<marker>_<first six of the id>…<last four of the secret>`."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "description": "The lookup id inside the secret (not secret)."
+          },
+          "last_used_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "revoked_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "revoked_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "`active`, `expired` or `revoked`."
+          }
+        }
+      },
+      "ManagementScopeView": {
+        "type": "object",
+        "required": [
+          "scope",
+          "description"
+        ],
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          }
+        }
+      },
+      "OAuthError": {
+        "type": "object",
+        "description": "`{\"error\": \"<code>\", \"error_description\": \"<text>\"}`: RFC 6749 section 5.2, `/token` and the\nother OAuth routes.",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "error_description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "RotateSecretResponse": {
+        "type": "object",
+        "required": [
+          "client_id",
+          "client_secret",
+          "message"
+        ],
+        "properties": {
+          "client_id": {
+            "type": "string"
+          },
+          "client_secret": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "UpdateClientRequest": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ClientSessionSettings"
+          },
+          {
+            "type": "object",
+            "required": [
+              "name",
+              "redirect_uris",
+              "scopes"
+            ],
+            "properties": {
+              "client_type": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "first_party": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "logo_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "privacy_policy_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "redirect_uris": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "scopes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "terms_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Body of `PUT /clients/:client_id`: the editable fields of `POST /clients`, without the id.\n`client_type` cannot change (a public client has no secret and a confidential one must keep\nits own); sending the stored value is fine."
+      }
+    },
+    "securitySchemes": {
+      "management_key": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "lsa_<live|dev>_<id>.<secret>",
+        "description": "A management key, or the console's browser session. See docs/src/advanced/management-api.md for the scopes each route needs."
+      }
+    }
+  }
+}

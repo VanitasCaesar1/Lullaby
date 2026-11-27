@@ -242,7 +242,7 @@ export const consoleRoutes = [
       'stats.read': 'read_only', 'analytics.read': 'read_only', 'users.read': 'support', 'organizations.list': 'support',
       'organizations.read': 'admin', 'clients.read': 'read_only', 'audit.read': 'support', 'security_events.read': 'support',
       'sessions.read': 'support', 'webhooks.read': 'read_only', 'providers.read': 'read_only', 'secrets.read': 'read_only',
-      'signing_keys.read': 'read_only', 'authz.read': 'admin', 'authz.repair': 'admin', 'developer_scopes.read': 'read_only', 'access_catalog.read': 'read_only', 'access_catalog.write': 'admin', 'settings.read': 'read_only', 'log_streams.read': 'admin',
+      'signing_keys.read': 'read_only', 'management_keys.read': 'super_admin', 'authz.read': 'admin', 'authz.repair': 'admin', 'developer_scopes.read': 'read_only', 'access_catalog.read': 'read_only', 'access_catalog.write': 'admin', 'settings.read': 'read_only', 'log_streams.read': 'admin',
       'users.unlock': 'support', 'users.sessions_revoke': 'support', 'users.password_reset': 'support',
       'users.verification_email': 'support', 'users.invite': 'support', 'users.status': 'admin', 'users.contact': 'admin',
       'users.metadata': 'admin', 'users.mfa_remove': 'admin', 'users.export': 'admin', 'users.role': 'super_admin',
@@ -361,6 +361,22 @@ export const consoleRoutes = [
     { name: 'org:settings:write', description: 'Change organization settings', built_in: true, roles: ['admin', 'owner'], custom_roles: 0, created_at: ago(60 * 24 * 30) },
     { name: 'projects:write', description: 'Edit projects', built_in: false, roles: ['editor'], custom_roles: 2, created_at: ago(60 * 24 * 2) },
   ] })],
+  ['GET', /^\/admin\/management-keys$/, () => ok({
+    keys: [
+      { id: 'Qm9vdHN0cmFwS2V5SWQxMg', display: 'lsa_dev_Qm9vdH…x7Pq', name: 'Terraform', scopes: ['admin:clients', 'admin:branding'], status: 'active', created_by: 'u1', created_at: ago(60 * 24 * 12), expires_at: ago(-60 * 24 * 78), last_used_at: ago(42), revoked_at: null, revoked_by: null },
+      { id: 'TmlnaHRseVVzZXJTeW5jMDE', display: 'lsa_dev_TmlnaH…c0aZ', name: 'Nightly user sync', scopes: ['admin:users'], status: 'active', created_by: 'u1', created_at: ago(60 * 24 * 40), expires_at: ago(-60 * 24 * 140), last_used_at: null, revoked_at: null, revoked_by: null },
+      { id: 'T2xkQ0lLZXkwMDAwMDAwMDA', display: 'lsa_dev_T2xkQ0…9fLm', name: 'Old CI', scopes: ['admin:read'], status: 'revoked', created_by: 'u1', created_at: ago(60 * 24 * 200), expires_at: ago(-60 * 24 * 10), last_used_at: ago(60 * 24 * 60), revoked_at: ago(60 * 24 * 30), revoked_by: 'u1' },
+    ],
+    scopes: [
+      { scope: 'admin:read', description: 'Read configuration and aggregates (what the Read-only console role sees; no person-level data)' },
+      { scope: 'admin:users', description: 'Users: read, create, invite, unlock, suspend, metadata, sign out everywhere' },
+      { scope: 'admin:clients', description: 'Applications: create, change, delete, rotate secrets, token templates' },
+      { scope: 'admin:organizations', description: 'Organizations: read, metadata, the MFA requirement' },
+      { scope: 'admin:branding', description: "Branding: the deployment's and each app's, and brand assets" },
+      { scope: 'admin:messaging', description: 'Email and SMS providers' },
+      { scope: 'admin:settings', description: 'Settings: sign-in experience, webhooks, upstream providers, developer scopes, roles and scopes catalogue, retention' },
+    ],
+  })],
   ['GET', /^\/admin\/signing-keys$/, () => ok({
     keys: [
       { kid: 'cef5802eda51f8ff', status: 'active', age_days: 203, created_at: ago(60 * 24 * 203), created_by: null, activate_at: null, activated_at: ago(60 * 24 * 203), retired_at: null, verify_until: null, revoked_at: null, revoked_reason: null },

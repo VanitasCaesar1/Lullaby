@@ -144,13 +144,21 @@ fn bad(code: &'static str, message: &'static str) -> ApiError {
     ApiError::bad_request(code, message)
 }
 
+/// The acting admin. A request made with a management key acts as the key's creator capped at
+/// the Admin console role (`management_keys.rs`): an Owner's key never has an Owner's power.
 pub(super) async fn acting_admin(state: &AppState, admin_id: Uuid) -> Result<User, ApiError> {
-    state
+    let mut admin = state
         .storage
         .users()
         .get(admin_id)
         .await?
-        .ok_or_else(|| ApiError::unauthorized("unauthorized", "Unauthorized"))
+        .ok_or_else(|| ApiError::unauthorized("unauthorized", "Unauthorized"))?;
+    if crate::management_keys::current().is_some()
+        && admin.console_role() == Some(lullaby_common::ConsoleRole::Owner)
+    {
+        admin.role = lullaby_common::UserRole::Admin;
+    }
+    Ok(admin)
 }
 
 async fn load_target(state: &AppState, user_id: Uuid) -> Result<User, ApiError> {
@@ -188,7 +196,10 @@ pub(super) fn check_target(admin: &User, target: &User, sensitive: bool) -> Resu
             Ok(())
         };
     }
-    if target.console_role().is_some() && admin.console_role() != Some(ConsoleRole::Owner) {
+    // A management key acts at most as an Admin, whoever created it (`management_keys.rs`).
+    let acting_owner = admin.console_role() == Some(ConsoleRole::Owner)
+        && crate::management_keys::current().is_none();
+    if target.console_role().is_some() && !acting_owner {
         return Err(ApiError::forbidden(
             "super_admin_required",
             "Only a super admin can change another administrator",

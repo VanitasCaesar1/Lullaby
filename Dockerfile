@@ -46,7 +46,7 @@ COPY migrations/ migrations/
 COPY docs/ docs/
 COPY config.toml ./
 COPY static/ static/
-COPY packages/auth-client/openapi.json packages/auth-client/openapi.internal.json packages/auth-client/
+COPY packages/auth-client/openapi.json packages/auth-client/openapi.internal.json packages/auth-client/openapi.management.json packages/auth-client/
 
 # Optional cargo features for the binary (the checks run the default features), e.g. `--build-arg CARGO_FEATURES=openfga` for the OpenFGA mirror
 # (docs/src/advanced/openfga.md).

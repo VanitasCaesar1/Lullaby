@@ -15,6 +15,7 @@ import type {
 } from '@/lib/orgWebhooks'
 import type { OutboxStatus, ReconcileReport } from '@/lib/permissionsSync'
 import type { RevokeBody, SigningKeyRow, SigningKeysResponse } from '@/lib/signingKeys'
+import type { CreateBody, CreatedManagementKey, ManagementKeyList } from '@/lib/managementKeys'
 import type { CreateBody as LogStreamCreate, ListAnswer as LogStreamList, UpdateBody as LogStreamUpdate, WriteAnswer as LogStreamWrite } from '@/lib/logStreams'
 import type {
   Channel as MessagingChannel, ChannelView as MessagingChannelView, MessagingView, SaveBody as MessagingSaveBody,
@@ -1181,6 +1182,15 @@ export const revokeSigningKey = (kid: string, body: RevokeBody, proof?: string) 
   adminJson<{ revoked: string; activated: string | null; replacement_generated: boolean }>(
     'POST', `/admin/signing-keys/${encodeURIComponent(kid)}/revoke`, body, stepUpHeaders(proof),
   )
+
+// ── Admin: management keys (Owner) ────────────────────────
+
+export const getManagementKeys = () => adminJson<ManagementKeyList>('GET', '/admin/management-keys')
+/** Needs a `console_management_key_change` step-up proof. The answer carries the secret, once. */
+export const createManagementKey = (body: CreateBody, proof?: string) =>
+  adminJson<CreatedManagementKey>('POST', '/admin/management-keys', body, stepUpHeaders(proof))
+export const revokeManagementKey = (id: string) =>
+  adminJson<void>('DELETE', `/admin/management-keys/${encodeURIComponent(id)}`)
 
 // ── Admin: permissions sync, the optional OpenFGA mirror ───────────────────────
 
