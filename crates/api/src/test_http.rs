@@ -20,7 +20,7 @@ pub(crate) const TEST_WEB_SECRET: &str = "test-web-secret-0123456789abcdef0123";
 
 /// A public, first-party native app: PKCE, native-class sessions, rotating refresh tokens.
 pub(crate) const TEST_NATIVE_CLIENT: &str = "test-native";
-pub(crate) const TEST_NATIVE_REDIRECT: &str = "test-native://callback";
+pub(crate) const TEST_NATIVE_REDIRECT: &str = "invalid.example.native:/callback";
 
 /// Register the neutral fixtures (`test-web`, `test-native`) through the configured-client
 /// bootstrap, as boot would with these `[[clients]]`, and accept every stored client's
@@ -51,7 +51,7 @@ pub(crate) async fn with_clients(state: &AppState) {
         ]))
         .expect("fixture entries");
     let env = |k: &str| (k == "TEST_WEB_CLIENT_SECRET").then(|| TEST_WEB_SECRET.to_string());
-    crate::client_bootstrap::bootstrap_clients(&state.storage, &entries, &env)
+    crate::client_bootstrap::bootstrap_clients(&state.storage, &entries, &env, true)
         .await
         .expect("register fixture clients");
     crate::client_bootstrap::load_audiences(&state.storage, &state.jwt_service)

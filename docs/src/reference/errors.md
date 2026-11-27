@@ -39,7 +39,7 @@ Lullaby returns consistent error responses across all endpoints.
 | Code | HTTP Status | Description |
 |------|-------------|-------------|
 | `invalid_client` | 401 | Unknown client_id |
-| `invalid_redirect_uri` | 400 | Redirect URI not registered |
+| `invalid_redirect_uri` | 400 | Redirect URI not registered (authorize), or refused at registration (RFC 7591; see [OAuth clients](../advanced/custom-clients.md#redirect-uris)) |
 | `invalid_grant` | 400 | Authorization code invalid |
 | `invalid_scope` | 400 | Requested scope not allowed |
 | `invalid_pkce` | 400 | PKCE verification failed |

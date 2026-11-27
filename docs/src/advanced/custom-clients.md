@@ -56,8 +56,7 @@ Content-Type: application/json
 {
   "name": "My Application",
   "redirect_uris": [
-    "https://myapp.com/callback",
-    "http://localhost:3000/callback"
+    "https://myapp.com/callback"
   ],
   "client_type": "confidential"
 }
@@ -99,10 +98,28 @@ DELETE /clients/:client_id
 
 ### Redirect URIs
 
-- Must be HTTPS in production
-- Localhost allowed for development
-- Custom schemes for native apps (`yourapp://`)
-- Exact match required
+Every way of registering a client (console, `POST /clients`, `PUT /clients/:id`, `[[clients]]`, dynamic
+registration) checks each redirect URI against the same rules, from OAuth 2.1, RFC 8252 (native apps) and RFC 7591:
+
+| Rule | Detail |
+|------|--------|
+| Absolute | `https://app.example.com/callback`, never `/callback` or `app.example.com/callback` |
+| Nothing hidden | no fragment (`#`), no user name or password, no whitespace or control characters, at most 2048 characters, at most 50 URIs per client |
+| No wildcards | no `*` anywhere: register every exact URI |
+| Never these schemes | `javascript:`, `data:`, `file:`, `vbscript:`, `blob:`, `about:`, `ftp:`, `ws:`, `wss:`, `mailto:`, `tel:`, `sms:` |
+| Web apps (confidential, not `native`) | `https` only. On a development deployment `http` on a loopback address (`localhost`, `127.0.0.1`, `[::1]`) is accepted too |
+| Native and public apps (`native: true`, or no secret) | `https` (for example a universal or app link), `http` on a loopback address with any port, and a private-use scheme named after a domain you own, reversed: `com.example.app:/callback`. A bare scheme like `myapp://` is refused (RFC 8252 §7.1) |
+
+The console API answers `400 {"error": "redirect_uris[1] has a fragment (#)"}` naming the first refused URI; dynamic
+registration answers RFC 7591's `400 {"error": "invalid_redirect_uri", "error_description": ...}`, and also when a
+client using the `authorization_code` grant (the default) registers no redirect URI. Dynamic registration takes
+OpenID Connect's `application_type` (`web`, the default, or `native`); `native` sets the client's `native` flag.
+
+At the authorization endpoint the `redirect_uri` must equal a registered one, character for character: no prefix,
+path, query, case or port variation is accepted. The one exception is RFC 8252 §7.3: for a native or public client,
+a registered `http` loopback URI matches any port, because a desktop app listens on whatever port the system gives
+it (`http://127.0.0.1/callback` registered, `http://127.0.0.1:51004/callback` requested). Everything except the port
+must still be identical, and the requested URI must be in canonical form.
 
 ### Scopes
 

@@ -213,6 +213,8 @@ mod org_break_glass_tests;
 #[cfg(test)]
 mod org_owner_guard_tests;
 #[cfg(test)]
+mod redirect_uri_tests;
+#[cfg(test)]
 mod setup_link_tests;
 #[cfg(test)]
 mod setup_portal_tests;

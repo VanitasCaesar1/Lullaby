@@ -24,6 +24,7 @@ pub mod password_policy;
 pub mod protection;
 pub mod ratelimit;
 pub mod redact;
+pub mod redirect_uri;
 pub mod scope;
 pub mod session;
 pub mod sign_in_experience;

@@ -26,6 +26,7 @@ use serde::Deserialize;
 use std::collections::HashSet;
 
 use crate::oauth::{is_reserved_client_id, ClientType, OAuthClient, DEFAULT_MAX_SESSIONS_PER_USER};
+use crate::redirect_uri::{self, RedirectClass, MAX_REDIRECT_URIS};
 use crate::{Error, Result};
 
 /// The most live sessions a client may allow one person (the admin API's limit too).
@@ -56,8 +57,10 @@ pub struct BootstrapClient {
     /// the secret named by `secret_env`).
     #[serde(rename = "type")]
     pub client_type: ClientType,
-    /// Exact redirect URIs. Absolute, no fragment. May be empty for a machine client that only
-    /// uses the client-credentials grant.
+    /// Exact redirect URIs, checked by [`crate::redirect_uri::validate`]: https for a
+    /// confidential web client; a native or public client may also use loopback http and a
+    /// reversed-domain private-use scheme. May be empty for a machine client that only uses the
+    /// client-credentials grant.
     #[serde(default)]
     pub redirect_uris: Vec<String>,
     /// Browser origins allowed to call the API directly (`scheme://host[:port]`).
@@ -115,14 +118,26 @@ impl BootstrapClient {
         &self,
         env: &dyn Fn(&str) -> Option<String>,
         hash: &dyn Fn(&str) -> String,
+        development: bool,
     ) -> Result<OAuthClient> {
         let id = self.id.as_str();
         validate_id(id)?;
         if self.name.trim().is_empty() {
             return Err(invalid(id, "name is empty"));
         }
+        let class = if self.native || self.client_type == ClientType::Public {
+            RedirectClass::Native
+        } else {
+            RedirectClass::Web
+        };
+        if self.redirect_uris.len() > MAX_REDIRECT_URIS {
+            return Err(invalid(
+                id,
+                format!("at most {MAX_REDIRECT_URIS} redirect URIs"),
+            ));
+        }
         for uri in &self.redirect_uris {
-            validate_redirect_uri(uri)
+            redirect_uri::validate(uri, class, development)
                 .map_err(|p| invalid(id, format!("redirect URI {uri:?} {p}")))?;
         }
         for origin in &self.allowed_origins {
@@ -214,10 +229,13 @@ impl BootstrapClient {
 }
 
 /// Every entry resolved, or the first problem. Two entries with the same id are refused.
+/// `development` lets a confidential web client use http on a loopback address
+/// ([`crate::redirect_uri::validate`]).
 pub fn resolve_all(
     entries: &[BootstrapClient],
     env: &dyn Fn(&str) -> Option<String>,
     hash: &dyn Fn(&str) -> String,
+    development: bool,
 ) -> Result<Vec<OAuthClient>> {
     let mut seen = HashSet::new();
     let mut out = Vec::with_capacity(entries.len());
@@ -225,7 +243,7 @@ pub fn resolve_all(
         if !seen.insert(entry.id.as_str()) {
             return Err(invalid(&entry.id, "the id is declared twice"));
         }
-        out.push(entry.resolve(env, hash)?);
+        out.push(entry.resolve(env, hash, development)?);
     }
     Ok(out)
 }
@@ -245,20 +263,6 @@ fn validate_id(id: &str) -> Result<()> {
     }
     if is_reserved_client_id(id) {
         return Err(invalid(id, "the id is reserved"));
-    }
-    Ok(())
-}
-
-fn validate_redirect_uri(uri: &str) -> std::result::Result<(), &'static str> {
-    let parsed = url::Url::parse(uri).map_err(|_| "is not an absolute URI")?;
-    if parsed.fragment().is_some() {
-        return Err("has a fragment");
-    }
-    if matches!(parsed.scheme(), "http" | "https") && parsed.host_str().is_none() {
-        return Err("has no host");
-    }
-    if uri.chars().any(|c| c.is_whitespace() || c.is_control()) {
-        return Err("has whitespace");
     }
     Ok(())
 }
@@ -328,7 +332,7 @@ mod tests {
             "#,
         )
         .unwrap();
-        let resolved = resolve_all(&clients, &env_with_secret, &hash).unwrap();
+        let resolved = resolve_all(&clients, &env_with_secret, &hash, false).unwrap();
 
         let web = &resolved[0];
         assert_eq!(web.id, "my-web");
@@ -390,7 +394,7 @@ mod tests {
     }
 
     fn refused(entry: BootstrapClient, env: &dyn Fn(&str) -> Option<String>) -> String {
-        match entry.resolve(env, &hash) {
+        match entry.resolve(env, &hash, false) {
             Err(Error::Config(msg)) => msg,
             other => panic!("expected a refusal, got {other:?}"),
         }
@@ -450,6 +454,38 @@ mod tests {
     }
 
     #[test]
+    fn a_web_client_redirect_follows_the_web_rules() {
+        let none = |_: &str| None;
+        let web = |uri: &str| {
+            let mut e = public("w");
+            e.client_type = ClientType::Confidential;
+            e.native = false;
+            e.secret_env = Some("WEB_SECRET".into());
+            e.redirect_uris = vec![uri.into()];
+            e
+        };
+        // A confidential web app: no private-use scheme, and loopback http only on development.
+        let msg = match web("com.example.app:/cb").resolve(&env_with_secret, &hash, true) {
+            Err(Error::Config(msg)) => msg,
+            other => panic!("expected a refusal, got {other:?}"),
+        };
+        assert!(msg.contains("private-use scheme"), "{msg}");
+        let loopback = web("http://localhost:3000/cb");
+        assert!(loopback.resolve(&env_with_secret, &hash, true).is_ok());
+        assert!(matches!(
+            loopback.resolve(&env_with_secret, &hash, false),
+            Err(Error::Config(m)) if m.contains("must use https")
+        ));
+        // A public app: loopback on production and a reversed-domain scheme, never a bare one.
+        let mut e = public("p");
+        e.native = false;
+        e.redirect_uris = vec!["http://127.0.0.1/cb".into(), "com.example.app:/cb".into()];
+        assert!(e.resolve(&none, &hash, false).is_ok());
+        e.redirect_uris = vec!["myapp://cb".into()];
+        assert!(refused(e, &none).contains("reversed domain"));
+    }
+
+    #[test]
     fn the_secret_comes_from_the_named_env_var_only() {
         let none = |_: &str| None;
         // Public with a secret, confidential without one.
@@ -472,7 +508,7 @@ mod tests {
         let msg = refused(e.clone(), &short);
         assert!(msg.contains("shorter than 32") && !msg.contains("short-secret"));
 
-        let client = e.resolve(&env_with_secret, &hash).unwrap();
+        let client = e.resolve(&env_with_secret, &hash, false).unwrap();
         assert_eq!(client.client_type, ClientType::Confidential);
         assert_eq!(client.secret_hash.as_deref(), Some("hashed:32"));
     }
@@ -480,11 +516,16 @@ mod tests {
     #[test]
     fn a_duplicate_id_is_refused() {
         let none = |_: &str| None;
-        let msg = match resolve_all(&[public("a"), public("b"), public("a")], &none, &hash) {
+        let msg = match resolve_all(
+            &[public("a"), public("b"), public("a")],
+            &none,
+            &hash,
+            false,
+        ) {
             Err(Error::Config(msg)) => msg,
             other => panic!("expected a refusal, got {other:?}"),
         };
         assert!(msg.contains("declared twice"));
-        assert!(resolve_all(&[], &none, &hash).unwrap().is_empty());
+        assert!(resolve_all(&[], &none, &hash, false).unwrap().is_empty());
     }
 }

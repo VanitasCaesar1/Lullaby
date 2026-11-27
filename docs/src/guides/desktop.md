@@ -5,7 +5,7 @@ Sign people in to desktop applications (Electron, Tauri, native) with Lullaby.
 ## Overview
 
 Desktop apps use OAuth 2.0 with PKCE and either:
-- Custom URL schemes (`yourapp://callback`)
+- Custom URL schemes (`com.example.yourapp:/callback`)
 - Localhost redirect (`http://localhost:PORT/callback`)
 
 When the redirect is a custom scheme and the browser is on a computer, the hosted sign-in ends on
@@ -112,7 +112,7 @@ async fn login(app: tauri::AppHandle) -> Result<(), String> {
         "https://auth.example.com/authorize?\
          response_type=code&\
          client_id=your-tauri-app&\
-         redirect_uri=yourapp://callback&\
+         redirect_uri=com.example.yourapp:/callback&\
          scope=openid%20profile%20email&\
          code_challenge={}&\
          code_challenge_method=S256",
@@ -128,11 +128,11 @@ async fn login(app: tauri::AppHandle) -> Result<(), String> {
 
 ## Custom URL Scheme
 
-Register your app to handle `yourapp://` URLs.
+Register your app to handle `com.example.yourapp:` URLs.
 
 ### Windows (registry)
 ```
-HKEY_CLASSES_ROOT\yourapp
+HKEY_CLASSES_ROOT\com.example.yourapp
   (Default) = "URL:YourApp Protocol"
   URL Protocol = ""
   shell\open\command
@@ -145,7 +145,7 @@ HKEY_CLASSES_ROOT\yourapp
 <array>
   <dict>
     <key>CFBundleURLSchemes</key>
-    <array><string>yourapp</string></array>
+    <array><string>com.example.yourapp</string></array>
   </dict>
 </array>
 ```
@@ -153,7 +153,7 @@ HKEY_CLASSES_ROOT\yourapp
 ### Linux (.desktop file)
 ```ini
 [Desktop Entry]
-MimeType=x-scheme-handler/yourapp;
+MimeType=x-scheme-handler/com.example.yourapp;
 ```
 
 ## Security

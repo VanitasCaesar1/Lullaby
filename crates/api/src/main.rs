@@ -564,9 +564,13 @@ async fn main() -> anyhow::Result<()> {
     // OAuth clients declared in configuration (`[[clients]]`; none by default): every entry is
     // validated first, then each is created or brought back to its declaration. An invalid entry
     // refuses boot.
-    let configured =
-        client_bootstrap::bootstrap_clients(&storage, &config.clients, &|k| std::env::var(k).ok())
-            .await?;
+    let configured = client_bootstrap::bootstrap_clients(
+        &storage,
+        &config.clients,
+        &|k| std::env::var(k).ok(),
+        !config.deployment.is_production(),
+    )
+    .await?;
     tracing::info!(
         count = configured.len(),
         "Configured OAuth clients registered"

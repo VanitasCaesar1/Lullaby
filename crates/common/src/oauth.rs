@@ -186,8 +186,24 @@ impl OAuthClient {
         self
     }
 
+    /// Whether `uri` is one of the client's registered redirect URIs: exact string comparison,
+    /// except that a native or public client's loopback URI matches any port
+    /// ([`crate::redirect_uri::matches`], RFC 8252 §7.3). Never a prefix match.
     pub fn is_redirect_uri_valid(&self, uri: &str) -> bool {
-        self.redirect_uris.iter().any(|allowed| allowed == uri)
+        let class = self.redirect_class();
+        self.redirect_uris
+            .iter()
+            .any(|allowed| crate::redirect_uri::matches(allowed, uri, class))
+    }
+
+    /// The redirect URIs this client may register: an installed app (`native`) or any public
+    /// client may use loopback http and a private-use scheme; a confidential web app uses https.
+    pub fn redirect_class(&self) -> crate::redirect_uri::RedirectClass {
+        if self.native || self.client_type == ClientType::Public {
+            crate::redirect_uri::RedirectClass::Native
+        } else {
+            crate::redirect_uri::RedirectClass::Web
+        }
     }
 
     pub fn are_scopes_valid(&self, requested: &[String]) -> bool {

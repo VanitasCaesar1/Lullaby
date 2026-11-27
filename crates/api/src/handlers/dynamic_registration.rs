@@ -8,6 +8,7 @@ use axum::{
     Json,
 };
 use chrono::Utc;
+use lullaby_common::redirect_uri::RedirectClass;
 use lullaby_common::{ClientType, OAuthClient};
 use lullaby_core::JwtService;
 use serde::{Deserialize, Serialize};
@@ -39,6 +40,10 @@ pub struct DynamicRegistrationRequest {
     pub response_types: Vec<String>,
     /// Token endpoint auth method
     pub token_endpoint_auth_method: Option<String>,
+    /// OpenID Connect Dynamic Registration §2: `web` (default) or `native`. A native app may
+    /// register loopback http and private-use scheme redirect URIs and gets an installed app's
+    /// session lifetime.
+    pub application_type: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -53,6 +58,7 @@ pub struct DynamicRegistrationResponse {
     pub grant_types: Vec<String>,
     pub response_types: Vec<String>,
     pub token_endpoint_auth_method: String,
+    pub application_type: String,
     pub scope: String,
     pub client_id_issued_at: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -73,6 +79,42 @@ fn invalid_client_metadata(description: String) -> Response {
         })),
     )
         .into_response()
+}
+
+/// RFC 7591 §3.2.2: `400 {"error": "invalid_redirect_uri", "error_description": ...}`.
+fn invalid_redirect_uri(description: String) -> Response {
+    (
+        StatusCode::BAD_REQUEST,
+        Json(serde_json::json!({
+            "error": "invalid_redirect_uri",
+            "error_description": description,
+        })),
+    )
+        .into_response()
+}
+
+/// The registration's redirect URIs, checked as RFC 7591 §2 and RFC 8252 ask
+/// ([`lullaby_common::redirect_uri::validate`]): required when the client uses a redirect-based
+/// grant (`authorization_code`, the default, or `implicit`), and each one allowed for its class.
+fn checked_redirect_uris(
+    state: &AppState,
+    uris: Option<Vec<String>>,
+    grant_types: &[String],
+    class: RedirectClass,
+) -> Result<Vec<String>, String> {
+    let uris = uris.unwrap_or_default();
+    let redirect_grant = grant_types
+        .iter()
+        .any(|g| g == "authorization_code" || g == "implicit");
+    if redirect_grant && uris.is_empty() {
+        return Err("redirect_uris is required for the authorization_code grant".to_string());
+    }
+    lullaby_common::redirect_uri::validate_all(
+        &uris,
+        class,
+        crate::branding_runtime::is_development(state),
+    )?;
+    Ok(uris)
 }
 
 /// A display address of the request (`logo_uri`, `policy_uri`, `tos_uri`, `client_uri`): absent
@@ -117,7 +159,6 @@ pub async fn dynamic_register_client(
     let tos_uri = display_uri(&state, "tos_uri", req.tos_uri).map_err(invalid_client_metadata)?;
     let client_uri =
         display_uri(&state, "client_uri", req.client_uri).map_err(invalid_client_metadata)?;
-    let redirect_uris = req.redirect_uris.unwrap_or_default();
     let client_name = req
         .client_name
         .unwrap_or_else(|| "Unnamed Client".to_string());
@@ -128,6 +169,27 @@ pub async fn dynamic_register_client(
         .unwrap_or_else(|| "client_secret_basic".to_string());
 
     let is_public = auth_method == "none";
+    let native = match req.application_type.as_deref().map(str::trim) {
+        None | Some("") | Some("web") => false,
+        Some("native") => true,
+        Some(_) => {
+            return Err(invalid_client_metadata(
+                "application_type must be web or native".to_string(),
+            ))
+        }
+    };
+    let grant_types = if req.grant_types.is_empty() {
+        vec!["authorization_code".to_string()]
+    } else {
+        req.grant_types.clone()
+    };
+    let class = if native || is_public {
+        RedirectClass::Native
+    } else {
+        RedirectClass::Web
+    };
+    let redirect_uris = checked_redirect_uris(&state, req.redirect_uris, &grant_types, class)
+        .map_err(invalid_redirect_uri)?;
 
     // Parse scopes
     let scopes: Vec<String> = req
@@ -149,12 +211,6 @@ pub async fn dynamic_register_client(
         (None, None)
     };
 
-    let grant_types = if req.grant_types.is_empty() {
-        vec!["authorization_code".to_string()]
-    } else {
-        req.grant_types.clone()
-    };
-
     let response_types = if req.response_types.is_empty() {
         vec!["code".to_string()]
     } else {
@@ -172,6 +228,7 @@ pub async fn dynamic_register_client(
     client.terms_url = tos_uri.clone();
     client.description = client_uri;
     client.created_at = Utc::now();
+    client.native = native;
 
     if let Some(hash) = secret_hash {
         client.secret_hash = Some(hash);
@@ -215,6 +272,7 @@ pub async fn dynamic_register_client(
             grant_types,
             response_types,
             token_endpoint_auth_method: auth_method,
+            application_type: if native { "native" } else { "web" }.to_string(),
             scope: scopes.join(" "),
             client_id_issued_at: Utc::now().timestamp(),
             logo_uri,

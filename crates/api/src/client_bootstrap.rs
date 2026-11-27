@@ -11,14 +11,16 @@ use lullaby_common::bootstrap_client::{resolve_all, BootstrapClient};
 use lullaby_core::JwtService;
 use lullaby_storage::{DeclaredOutcome, Storage};
 
-/// Validate every entry (secrets read from `env`), then create or update each client. Nothing is
+/// Validate every entry (secrets read from `env`; `development` as in
+/// [`lullaby_common::redirect_uri::validate`]), then create or update each client. Nothing is
 /// written when any entry is invalid. Returns what happened to each client, in order.
 pub(crate) async fn bootstrap_clients(
     storage: &Storage,
     entries: &[BootstrapClient],
     env: &dyn Fn(&str) -> Option<String>,
+    development: bool,
 ) -> anyhow::Result<Vec<(String, DeclaredOutcome)>> {
-    let clients = resolve_all(entries, env, &JwtService::hash_refresh_token)
+    let clients = resolve_all(entries, env, &JwtService::hash_refresh_token, development)
         .map_err(|e| anyhow::anyhow!("{e}"))?;
     let mut outcomes = Vec::with_capacity(clients.len());
     for client in &clients {
@@ -117,7 +119,7 @@ mod tests {
         let web_id = format!("boot-web-{tag}");
         let native_id = format!("boot-native-{tag}");
 
-        let first = bootstrap_clients(&state.storage, &declared, &env("BOOT_WEB_SECRET"))
+        let first = bootstrap_clients(&state.storage, &declared, &env("BOOT_WEB_SECRET"), true)
             .await
             .unwrap();
         assert_eq!(
@@ -127,7 +129,7 @@ mod tests {
                 (native_id.clone(), DeclaredOutcome::Inserted)
             ]
         );
-        let second = bootstrap_clients(&state.storage, &declared, &env("BOOT_WEB_SECRET"))
+        let second = bootstrap_clients(&state.storage, &declared, &env("BOOT_WEB_SECRET"), true)
             .await
             .unwrap();
         assert!(second
@@ -191,7 +193,7 @@ mod tests {
 
         // A rotated secret is the one change the next boot makes.
         let rotated = |k: &str| (k == "BOOT_WEB_SECRET").then(|| format!("{SECRET}-rotated"));
-        let third = bootstrap_clients(&state.storage, &declared, &rotated)
+        let third = bootstrap_clients(&state.storage, &declared, &rotated, true)
             .await
             .unwrap();
         assert_eq!(third[0], (web_id.clone(), DeclaredOutcome::Updated));
@@ -214,7 +216,7 @@ mod tests {
         let mut declared = entries(&tag, "BOOT_WEB_SECRET_UNSET");
         declared.swap(0, 1);
 
-        let err = bootstrap_clients(&state.storage, &declared, &|_| None)
+        let err = bootstrap_clients(&state.storage, &declared, &|_| None, true)
             .await
             .unwrap_err()
             .to_string();
@@ -232,7 +234,7 @@ mod tests {
             return;
         }
         let state = test_state().await;
-        assert!(bootstrap_clients(&state.storage, &[], &|_| None)
+        assert!(bootstrap_clients(&state.storage, &[], &|_| None, true)
             .await
             .unwrap()
             .is_empty());

@@ -4,7 +4,7 @@ Sign people in to iOS and Android apps with Lullaby.
 
 ## Overview
 
-Mobile apps use OAuth 2.0 with PKCE and custom URL schemes for callbacks.
+Mobile apps use OAuth 2.0 with PKCE and a private-use URL scheme named after a domain you own, reversed (`com.example.yourapp:/callback`; a bare `yourapp://` is refused at registration), or an https app link, for callbacks.
 
 ## iOS (Swift)
 
@@ -18,7 +18,7 @@ Add URL scheme to `Info.plist`:
     <dict>
         <key>CFBundleURLSchemes</key>
         <array>
-            <string>yourapp</string>
+            <string>com.example.yourapp</string>
         </array>
     </dict>
 </array>
@@ -43,7 +43,7 @@ class AuthManager: NSObject, ASWebAuthenticationPresentationContextProviding {
         components.queryItems = [
             URLQueryItem(name: "response_type", value: "code"),
             URLQueryItem(name: "client_id", value: "your-app-ios"),
-            URLQueryItem(name: "redirect_uri", value: "yourapp://callback"),
+            URLQueryItem(name: "redirect_uri", value: "com.example.yourapp:/callback"),
             URLQueryItem(name: "scope", value: "openid profile email"),
             URLQueryItem(name: "code_challenge", value: codeChallenge),
             URLQueryItem(name: "code_challenge_method", value: "S256")
@@ -52,7 +52,7 @@ class AuthManager: NSObject, ASWebAuthenticationPresentationContextProviding {
         // Start auth session
         let session = ASWebAuthenticationSession(
             url: components.url!,
-            callbackURLScheme: "yourapp"
+            callbackURLScheme: "com.example.yourapp"
         ) { callbackURL, error in
             guard let url = callbackURL else { return }
             self.handleCallback(url)
@@ -78,7 +78,7 @@ class AuthManager: NSObject, ASWebAuthenticationPresentationContextProviding {
         let body = [
             "grant_type": "authorization_code",
             "code": code,
-            "redirect_uri": "yourapp://callback",
+            "redirect_uri": "com.example.yourapp:/callback",
             "client_id": "your-app-ios",
             "code_verifier": codeVerifier!
         ].map { "\($0.key)=\($0.value)" }.joined(separator: "&")
@@ -114,7 +114,7 @@ Add to `AndroidManifest.xml`:
         <action android:name="android.intent.action.VIEW" />
         <category android:name="android.intent.category.DEFAULT" />
         <category android:name="android.intent.category.BROWSABLE" />
-        <data android:scheme="yourapp" android:host="callback" />
+        <data android:scheme="com.example.yourapp" android:path="/callback" />
     </intent-filter>
 </activity>
 ```
@@ -133,7 +133,7 @@ class AuthManager(private val context: Context) {
         val uri = Uri.parse("https://auth.example.com/authorize").buildUpon()
             .appendQueryParameter("response_type", "code")
             .appendQueryParameter("client_id", "your-app-android")
-            .appendQueryParameter("redirect_uri", "yourapp://callback")
+            .appendQueryParameter("redirect_uri", "com.example.yourapp:/callback")
             .appendQueryParameter("scope", "openid profile email")
             .appendQueryParameter("code_challenge", codeChallenge)
             .appendQueryParameter("code_challenge_method", "S256")
@@ -156,7 +156,7 @@ class AuthManager(private val context: Context) {
         val body = FormBody.Builder()
             .add("grant_type", "authorization_code")
             .add("code", code)
-            .add("redirect_uri", "yourapp://callback")
+            .add("redirect_uri", "com.example.yourapp:/callback")
             .add("client_id", "your-app-android")
             .add("code_verifier", codeVerifier!!)
             .build()
@@ -189,7 +189,7 @@ import { authorize, refresh } from 'react-native-app-auth';
 const config = {
   issuer: 'https://auth.example.com',
   clientId: 'your-app-mobile',
-  redirectUrl: 'yourapp://callback',
+  redirectUrl: 'com.example.yourapp:/callback',
   scopes: ['openid', 'profile', 'email'],
   usePKCE: true,
 };
@@ -236,7 +236,7 @@ class AuthService {
     final result = await _appAuth.authorizeAndExchangeCode(
       AuthorizationTokenRequest(
         'your-app-flutter',
-        'yourapp://callback',
+        'com.example.yourapp:/callback',
         issuer: 'https://auth.example.com',
         scopes: ['openid', 'profile', 'email'],
       ),
@@ -252,7 +252,7 @@ class AuthService {
     final result = await _appAuth.token(
       TokenRequest(
         'your-app-flutter',
-        'yourapp://callback',
+        'com.example.yourapp:/callback',
         issuer: 'https://auth.example.com',
         refreshToken: refreshToken,
       ),

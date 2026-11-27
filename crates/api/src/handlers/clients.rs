@@ -206,6 +206,7 @@ pub async fn create_client(
     } else {
         None
     };
+    check_redirect_uris(&state, &client)?;
 
     state.storage.clients().upsert(&client).await.map_err(|e| {
         tracing::error!("Failed to create client: {}", e);
@@ -334,14 +335,18 @@ fn client_error(status: StatusCode, msg: &str) -> (StatusCode, Json<ErrorRespons
     )
 }
 
-/// A redirect URI an admin may register: non-empty, no whitespace, no fragment, no wildcard.
-fn valid_redirect_uri(uri: &str) -> bool {
-    !uri.is_empty()
-        && uri.len() <= 2048
-        && !uri.contains(char::is_whitespace)
-        && !uri.contains('#')
-        && !uri.contains('*')
-        && uri.contains(':')
+/// The client's redirect URIs checked against the rules for its kind
+/// ([`lullaby_common::redirect_uri::validate`]): a 400 naming the first refused one.
+fn check_redirect_uris(
+    state: &AppState,
+    client: &OAuthClient,
+) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
+    lullaby_common::redirect_uri::validate_all(
+        &client.redirect_uris,
+        client.redirect_class(),
+        crate::branding_runtime::is_development(state),
+    )
+    .map_err(|msg| client_error(StatusCode::BAD_REQUEST, &msg))
 }
 
 /// An optional link or image field (`logo_url`, `privacy_policy_url`, `terms_url`): absent or
@@ -394,12 +399,6 @@ pub async fn update_client(
             "name must be 1 to 200 characters",
         ));
     }
-    if req.redirect_uris.len() > 50 || !req.redirect_uris.iter().all(|u| valid_redirect_uri(u)) {
-        return Err(client_error(
-            StatusCode::BAD_REQUEST,
-            "redirect_uris must be at most 50 exact URIs, without wildcards or fragments",
-        ));
-    }
     if req.scopes.len() > 100
         || req
             .scopes
@@ -439,6 +438,7 @@ pub async fn update_client(
         client.first_party = first_party;
     }
     req.sessions.apply(&mut client)?;
+    check_redirect_uris(&state, &client)?;
 
     state.storage.clients().upsert(&client).await.map_err(|e| {
         tracing::error!("Failed to update client: {}", e);
