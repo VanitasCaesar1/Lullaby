@@ -218,6 +218,7 @@ pub async fn authorize(
                 &user.email,
                 user.name.as_deref().unwrap_or(""),
                 &brand,
+                &state.config.email.base_url,
             );
             let csp =
                 crate::brand_page::page_csp(&html, crate::brand_page::PageKind::Hosted, &brand);
@@ -976,10 +977,22 @@ fn render_consent_screen(
     user_email: &str,
     user_name: &str,
     brand: &lullaby_common::branding::ResolvedBrand,
+    own_origin: &str,
 ) -> Html<String> {
     let product = html_escape(&brand.product_name);
-    let primary = brand.colors.primary.clone();
-    let on_primary = brand.colors.on_primary.clone();
+    // Colours go into the page's CSS: `#rrggbb` only (a resolved brand's always are).
+    let hex = |v: &str, fallback: &str| {
+        lullaby_common::branding::color::normalize_hex(v).unwrap_or_else(|| fallback.to_string())
+    };
+    let primary = hex(
+        &brand.colors.primary,
+        lullaby_common::branding::DEFAULT_PRIMARY,
+    );
+    let on_primary = hex(
+        &brand.colors.on_primary,
+        lullaby_common::branding::color::WHITE,
+    );
+    let page_bg = hex(brand.colors.background.as_deref().unwrap_or(""), "#f7f7f9");
     // Links take the primary colour when it reads on the white card, else dark ink.
     let link = match lullaby_common::branding::color::Rgb::parse(&primary) {
         Some(rgb)
@@ -1000,10 +1013,15 @@ fn render_consent_screen(
         user_name
     };
 
-    let logo_html = if let Some(ref url) = client.logo_url {
+    // The app's registration addresses are shown only when they are https (or on this
+    // deployment): never a `javascript:` or `data:` link.
+    let page_url = |u: &Option<String>| {
+        u.as_deref()
+            .and_then(|u| lullaby_common::html::safe_page_url(u.trim(), own_origin))
+    };
+    let logo_html = if let Some(url) = page_url(&client.logo_url) {
         format!(
-            r#"<img src="{}" alt="{}" class="app-logo">"#,
-            html_escape(url),
+            r#"<img src="{url}" alt="{}" class="app-logo">"#,
             html_escape(&client.name)
         )
     } else {
@@ -1014,7 +1032,10 @@ fn render_consent_screen(
             .unwrap_or('?')
             .to_uppercase()
             .to_string();
-        format!(r#"<div class="app-logo-placeholder">{}</div>"#, initial)
+        format!(
+            r#"<div class="app-logo-placeholder">{}</div>"#,
+            html_escape(&initial)
+        )
     };
 
     let description_html = if let Some(ref desc) = client.description {
@@ -1028,24 +1049,22 @@ fn render_consent_screen(
         scope_items.push_str(&format!(
             r#"<li><span class="scope-icon">{}</span><span>{}</span></li>"#,
             scope_icon(scope),
-            scope_description(scope),
+            html_escape(scope_description(scope)),
         ));
     }
 
     let mut policy_links = String::new();
-    if let Some(ref url) = client.privacy_policy_url {
+    if let Some(url) = page_url(&client.privacy_policy_url) {
         policy_links.push_str(&format!(
-            r#"<a href="{}" target="_blank" rel="noopener">Privacy Policy</a>"#,
-            html_escape(url)
+            r#"<a href="{url}" target="_blank" rel="noopener">Privacy Policy</a>"#
         ));
     }
-    if let Some(ref url) = client.terms_url {
+    if let Some(url) = page_url(&client.terms_url) {
         if !policy_links.is_empty() {
             policy_links.push_str(" · ");
         }
         policy_links.push_str(&format!(
-            r#"<a href="{}" target="_blank" rel="noopener">Terms of Service</a>"#,
-            html_escape(url)
+            r#"<a href="{url}" target="_blank" rel="noopener">Terms of Service</a>"#
         ));
     }
 
@@ -1122,7 +1141,6 @@ fn render_consent_screen(
 </html>"#,
         LIGHT_THEME_CSS = LIGHT_THEME_CSS,
         display = html_escape(&brand.display_name),
-        page_bg = brand.colors.background.as_deref().unwrap_or("#f7f7f9"),
         consent_action = "/authorize/consent",
         app_name = html_escape(&client.name),
         logo_html = logo_html,
@@ -1140,12 +1158,86 @@ fn render_consent_screen(
     ))
 }
 
-fn html_escape(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-        .replace('\'', "&#x27;")
+use lullaby_common::html::escape as html_escape;
+
+#[cfg(test)]
+mod consent_page_html_tests {
+    use super::{render_consent_screen, AuthorizeRequest};
+    use lullaby_common::branding::{BrandingConfig, ResolvedBrand};
+    use lullaby_common::OAuthClient;
+
+    const EVIL: &str = "<script>alert(1)</script>\"><img src=x onerror=1>'";
+
+    /// Every value on the consent page is escaped, whoever chose it (the app's registration, the
+    /// person, the request), and the app's links and logo are shown only when they are https.
+    #[test]
+    fn no_hostile_value_survives_on_the_consent_page() {
+        let mut client = OAuthClient::new(
+            "app".to_string(),
+            format!("<{EVIL}"),
+            vec!["https://app.example/cb".to_string()],
+            vec!["openid".to_string()],
+        );
+        client.logo_url = Some("javascript:alert(1)".to_string());
+        client.privacy_policy_url = Some("data:text/html,<script>alert(1)</script>".to_string());
+        client.terms_url = Some("\"><img src=x onerror=1>".to_string());
+        client.description = Some(EVIL.to_string());
+        let params = AuthorizeRequest {
+            response_type: "code".to_string(),
+            client_id: EVIL.to_string(),
+            redirect_uri: EVIL.to_string(),
+            scope: EVIL.to_string(),
+            state: Some(EVIL.to_string()),
+            code_challenge: Some(EVIL.to_string()),
+            code_challenge_method: Some(EVIL.to_string()),
+            nonce: Some(EVIL.to_string()),
+            prompt: None,
+            request_uri: None,
+        };
+        let config = BrandingConfig {
+            product_name: EVIL.to_string(),
+            ..BrandingConfig::default()
+        };
+        let brand = ResolvedBrand::resolve(&config, None, None, Default::default());
+        let html = render_consent_screen(
+            &client,
+            &[EVIL.to_string(), "openid".to_string()],
+            &params,
+            EVIL,
+            EVIL,
+            &brand,
+            "https://id.example",
+        )
+        .0;
+        for raw in [
+            "<script",
+            "<img src=x",
+            "onerror=1>",
+            "javascript:",
+            "data:text",
+        ] {
+            assert!(!html.contains(raw), "{raw:?} in:\n{html}");
+        }
+        assert!(html.contains("&lt;script&gt;"));
+        // The initial of a name that starts with `<` is escaped too.
+        assert!(html.contains(r#"<div class="app-logo-placeholder">&lt;</div>"#));
+
+        // An https logo and links stay.
+        client.logo_url = Some("https://app.example/logo.png".to_string());
+        client.privacy_policy_url = Some("https://app.example/privacy".to_string());
+        let html = render_consent_screen(
+            &client,
+            &[],
+            &params,
+            "a@b.example",
+            "",
+            &brand,
+            "https://id.example",
+        )
+        .0;
+        assert!(html.contains(r#"<img src="https://app.example/logo.png""#));
+        assert!(html.contains(r#"href="https://app.example/privacy""#));
+    }
 }
 
 #[cfg(test)]

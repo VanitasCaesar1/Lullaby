@@ -124,6 +124,22 @@ fn password_reset_url(base_url: &str, token: &str) -> String {
     )
 }
 
+/// `"Name" <address>` for a provider that takes the From header as one string. The name is a
+/// quoted string (RFC 5322) without control characters, so a `<`, `>`, `,` or `"` in a product
+/// name can neither add an address nor change the sender's.
+fn from_header(name: &str, address: &str) -> String {
+    let quoted = lullaby_common::html::header_text(name)
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"");
+    format!("\"{quoted}\" <{address}>")
+}
+
+/// Whether `to` can be a recipient at all: never with a control character (a CR or LF would
+/// start another header with a provider that writes the address into one).
+fn sendable_recipient(to: &str) -> bool {
+    !to.trim().is_empty() && !to.chars().any(char::is_control)
+}
+
 #[derive(Serialize)]
 struct ResendRequest<'a> {
     from: &'a str,
@@ -305,13 +321,15 @@ impl EmailService {
         !matches!(self.current().transport, Transport::Off)
     }
 
+    /// The sender's display name, without control characters: it goes into the From header.
     fn sender_name(&self, config: &EmailConfig) -> String {
-        config
+        let name = config
             .from_name
             .as_deref()
             .filter(|n| !n.trim().is_empty())
             .map(str::to_string)
-            .unwrap_or_else(|| self.product_name())
+            .unwrap_or_else(|| self.product_name());
+        lullaby_common::html::header_text(&name)
     }
 
     fn observe(
@@ -425,6 +443,11 @@ impl EmailService {
         active: &Active,
         mail: &Rendered<'_>,
     ) -> std::result::Result<(), SendError> {
+        if !sendable_recipient(mail.to) {
+            return Err(SendError::Invalid(Error::Validation(
+                "not a deliverable email address".into(),
+            )));
+        }
         match &active.transport {
             Transport::Off => Ok(()),
             Transport::Resend => self
@@ -460,7 +483,7 @@ impl EmailService {
         config: &EmailConfig,
         mail: &Rendered<'_>,
     ) -> std::result::Result<(), DeliveryFailure> {
-        let from = format!("{} <{}>", self.sender_name(config), config.from_email);
+        let from = from_header(&self.sender_name(config), config.from_email.trim());
         let body = ResendRequest {
             from: &from,
             to: vec![mail.to],
@@ -903,6 +926,7 @@ pub(crate) mod tests {
     }
 
     use lullaby_common::email::{EmailProviderKind, SmtpConfig, SmtpSecurity};
+    use lullaby_common::EmailLook;
     use std::sync::{Arc, Mutex};
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
@@ -1000,6 +1024,67 @@ pub(crate) mod tests {
             mail.contains("https://login.acme.example/password/reset/tok123"),
             "{mail}"
         );
+    }
+
+    /// A product name, a changed subject or a person's name with a line break in it never
+    /// adds a header to the message, and markup in the person's name is escaped in the HTML.
+    #[tokio::test]
+    async fn no_value_adds_a_header_or_markup_to_an_smtp_mail() {
+        let (port, mails) = smtp_stub().await;
+        let svc = smtp_service(port);
+        let mut texts = std::collections::BTreeMap::new();
+        texts.insert(
+            "email.welcome.subject".to_string(),
+            "Hi\r\nBcc: subject@evil.example".to_string(),
+        );
+        svc.set_brand(
+            "Acme\r\nBcc: name@evil.example",
+            Some(EmailLook {
+                texts,
+                ..EmailLook::default()
+            }),
+        );
+        svc.send_welcome(
+            "person@example.com",
+            Some("<script>alert(1)</script>\r\nBcc: user@evil.example"),
+        )
+        .await
+        .unwrap();
+        let mail = mails.lock().unwrap()[0].clone();
+        // The message's own headers end at the first empty line; the plain-text part may say
+        // anything, it is not a header.
+        let headers = mail.split("\n\n").next().unwrap_or_default();
+        assert!(
+            !headers
+                .lines()
+                .any(|l| l.to_ascii_lowercase().starts_with("bcc:")),
+            "{headers}"
+        );
+        let html = mail.split("text/html").nth(1).unwrap_or_default();
+        assert!(
+            !html.contains("<script>") && html.contains("&lt;script&gt;"),
+            "{html}"
+        );
+        // A recipient with a line break is refused before any provider sees it.
+        let err = svc
+            .send_welcome("person@example.com\r\nBcc: x@evil.example", None)
+            .await;
+        assert!(err.is_err());
+        assert_eq!(mails.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn the_resend_from_header_quotes_the_name() {
+        assert_eq!(
+            super::from_header("Acme ID", "id@example.com"),
+            "\"Acme ID\" <id@example.com>"
+        );
+        assert_eq!(
+            super::from_header("Evil <ceo@bank.example>, \"x\\\r\nBcc: y", "id@example.com"),
+            "\"Evil <ceo@bank.example>, \\\"x\\\\  Bcc: y\" <id@example.com>"
+        );
+        assert!(!super::sendable_recipient("a@b.example\nBcc: c@d"));
+        assert!(super::sendable_recipient("a@b.example"));
     }
 
     #[tokio::test]

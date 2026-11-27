@@ -137,6 +137,13 @@ images and stylesheets.
 Emails take the primary colour for buttons and codes (dark ink when the colour would not read on white), the logo at
 the top (an uploaded logo is linked under `[email] base_url`), and your subject, opening line and footer.
 
+Every value the server writes into HTML itself (emails, the consent page, the head of the hosted pages) is escaped,
+whoever chose it: a person's name, an organization or inviter name, a device or location, an app's registration, and
+your own product name and words. Colours go in only as `#rrggbb`. A link or image address goes in only when it is
+https or on the hosted pages' own origin (`[email] base_url`), or is an uploaded file; anything else (`javascript:`,
+`data:`, plain http elsewhere) is left out, and a mail's link becomes `#`. Subjects and the sender name never carry a
+line break, and a recipient address with a control character is refused before any provider sees it.
+
 ## API
 
 - `GET /branding?client_id=&ui_locales=` (public): the resolved brand of the deployment or an app, as the pages use it.

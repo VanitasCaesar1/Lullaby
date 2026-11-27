@@ -76,20 +76,7 @@ pub fn page_title(path: &str, brand: &ResolvedBrand) -> String {
     }
 }
 
-fn escape_attr(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        match c {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            '\'' => out.push_str("&#39;"),
-            _ => out.push(c),
-        }
-    }
-    out
-}
+use lullaby_common::html::escape as escape_attr;
 
 /// JSON safe inside a `<script>` element: no `<`, `>` or `&` survive as themselves.
 fn script_json<T: serde::Serialize>(v: &T) -> String {
@@ -230,9 +217,14 @@ pub fn render(template: &str, input: &PageInput<'_>) -> String {
          <meta property=\"og:title\" content=\"{title}\" />\n    \
          <meta property=\"og:site_name\" content=\"{product}\" />\n"
     );
-    match brand.icon_url.as_deref() {
+    // An icon that is not https or an uploaded asset (a `javascript:` or `data:` address saved
+    // before the check, say) is left out.
+    match brand
+        .icon_url
+        .as_deref()
+        .and_then(|u| lullaby_common::html::safe_page_url(u, input.base_url))
+    {
         Some(icon) => {
-            let icon = escape_attr(icon);
             match mime_of(&icon) {
                 Some(t) => head.push_str(&format!(
                     "    <link rel=\"icon\" type=\"{t}\" href=\"{icon}\" />\n"
@@ -255,10 +247,9 @@ pub fn render(template: &str, input: &PageInput<'_>) -> String {
         } else {
             None
         };
-        if let Some(abs) = absolute {
+        if let Some(abs) = absolute.and_then(|a| lullaby_common::html::safe_url(&a, base)) {
             head.push_str(&format!(
-                "    <meta property=\"og:image\" content=\"{}\" />\n",
-                escape_attr(&abs)
+                "    <meta property=\"og:image\" content=\"{abs}\" />\n"
             ));
         }
     }
@@ -580,6 +571,33 @@ mod tests {
             html.contains("\\u003c/title\\u003e"),
             "escaped in the JSON too"
         );
+    }
+
+    /// An icon or logo address that is not https (or an uploaded asset) never reaches the head,
+    /// however it got into the brand.
+    #[test]
+    fn hostile_addresses_are_left_out_of_the_head() {
+        let mut b = acme();
+        b.icon_url = Some("javascript:alert(1)".into());
+        b.logo_url = Some("https://x.example/\"><script>alert(1)</script>".into());
+        let html = render(
+            TEMPLATE,
+            &PageInput {
+                path: "/universal-login",
+                deployment: &b,
+                page: &b,
+                base_url: "https://id.acme.example",
+            },
+        );
+        let head = &html[..html.find("lullaby-brand-data").unwrap()];
+        assert!(!head.contains("javascript:"), "{head}");
+        assert!(!head.contains("<script>alert"), "{head}");
+        // An https address with markup in it stays, escaped.
+        assert!(
+            head.contains(r#"content="https://x.example/&quot;&gt;&lt;script&gt;"#),
+            "{head}"
+        );
+        assert!(head.contains(r#"href="/favicon.svg""#), "{head}");
     }
 
     #[test]

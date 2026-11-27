@@ -12,6 +12,7 @@ pub mod email;
 pub mod error;
 pub mod factor;
 pub mod group;
+pub mod html;
 pub mod jwt_template;
 pub mod lockout;
 pub mod messaging;

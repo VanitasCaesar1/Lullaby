@@ -455,7 +455,6 @@ pub fn generate_one_time_token() -> String {
     base64::Engine::encode(&base64::engine::general_purpose::URL_SAFE_NO_PAD, bytes)
 }
 
-/// Escape text for HTML element content and double-quoted attributes.
 /// What the IdP certificate notice says next to the advice.
 const SSO_CERTIFICATE_ADVICE: &str = "When it runs out, nobody can sign in through your organization's single sign-on. Ask whoever runs your identity provider for the new certificate, then add it to the connection in {product} and have an owner approve the change.";
 
@@ -506,20 +505,7 @@ fn sso_certificate_headline(
     }
 }
 
-fn escape_html(raw: &str) -> String {
-    let mut out = String::with_capacity(raw.len());
-    for c in raw.chars() {
-        match c {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            '\'' => out.push_str("&#39;"),
-            other => out.push(other),
-        }
-    }
-    out
-}
+use crate::html::escape as escape_html;
 
 /// Who a mail is from and where its links point: the brand's product name and the public
 /// origin of the hosted pages (`[email] base_url`), and optionally its look and changed words.
@@ -557,14 +543,27 @@ impl EmailBrand<'_> {
             .map(|t| t.replace("{product}", self.product_name))
     }
 
-    /// The button fill and its label colour.
+    /// The button fill and its label colour, both `#rrggbb` (they go into a `style` attribute):
+    /// a label colour that is not one is worked out from the fill.
     fn button(&self) -> (String, String) {
-        match self.look {
-            Some(l) if crate::branding::color::normalize_hex(&l.primary_color).is_some() => {
-                (l.primary_color.clone(), l.on_primary.clone())
-            }
-            _ => (DEFAULT_BUTTON.to_string(), "white".to_string()),
+        use crate::branding::color::{normalize_hex, on_color, Rgb};
+        match self
+            .look
+            .and_then(|l| Some((l, Rgb::parse(&l.primary_color)?)))
+        {
+            Some((l, fill)) => (
+                fill.hex(),
+                normalize_hex(&l.on_primary).unwrap_or_else(|| on_color(fill).to_string()),
+            ),
+            None => (DEFAULT_BUTTON.to_string(), "white".to_string()),
         }
+    }
+
+    /// The logo's address, when it may be an image source (https, or the hosted pages' own
+    /// origin), escaped for the attribute.
+    fn logo(&self) -> Option<String> {
+        let raw = self.look.and_then(|l| l.logo_url.as_deref())?;
+        crate::html::safe_url(raw, self.base_url)
     }
 
     /// The colour of a code or the name in the header on the white card: the primary colour
@@ -683,14 +682,20 @@ impl EmailTemplate {
             Self::ErasureNotice { .. } => "Your {product} account will be erased in 48 hours",
             Self::TestMessage => "Test email from {product}",
         };
-        brand
+        let subject = brand
             .text(&format!("email.{}.subject", self.kind()))
-            .unwrap_or_else(|| subject.replace("{product}", brand.product_name))
+            .unwrap_or_else(|| subject.replace("{product}", brand.product_name));
+        // A mail header: no line break from the product name or a changed subject survives.
+        crate::html::header_text(&subject)
     }
 
-    /// The HTML body.
+    /// The HTML body. Every value the mail carries is escaped first ([`Self::escaped_for_html`]);
+    /// the brand's words are escaped here, its colours are `#rrggbb` and its logo an https
+    /// address (or one on the hosted pages' origin).
     pub fn render_html(&self, brand: &EmailBrand<'_>) -> String {
-        let body = self.render_html_body(brand);
+        let body = self
+            .escaped_for_html(brand.base_url)
+            .render_html_body(brand);
         let (button, on_button) = brand.button();
         let accent = brand.accent_text();
         let body = body
@@ -708,10 +713,9 @@ impl EmailTemplate {
             None => body,
         };
         let product = escape_html(brand.product_name);
-        let header = match brand.look.and_then(|l| l.logo_url.as_deref()) {
+        let header = match brand.logo() {
             Some(logo) => format!(
-                r#"<img src="{}" alt="{product}" style="max-height: 40px; max-width: 200px;">"#,
-                escape_html(logo)
+                r#"<img src="{logo}" alt="{product}" style="max-height: 40px; max-width: 200px;">"#
             ),
             None => format!(
                 r#"<h1 style="color: {accent}; font-size: 24px; margin: 0;">{product}</h1>"#
@@ -741,10 +745,222 @@ impl EmailTemplate {
         )
     }
 
-    /// The card's content of the HTML body, in the default colours.
+    /// This mail with every value it carries made safe for HTML: text escaped, every link
+    /// checked ([`crate::html::safe_url`]: https, or the hosted pages' own origin `own_origin`)
+    /// and escaped for the `href`; a link that fails the check becomes `#`. Every field is named
+    /// (no `..`), so a new one does not compile until it is handled here.
+    /// [`Self::render_html_body`] only ever sees the result.
+    fn escaped_for_html(&self, own_origin: &str) -> Self {
+        let text = |v: &str| escape_html(v);
+        let name = |v: &Option<String>| v.as_deref().map(escape_html);
+        let lines = |v: &[String]| v.iter().map(|l| escape_html(l)).collect::<Vec<_>>();
+        let href =
+            |v: &str| crate::html::safe_url(v, own_origin).unwrap_or_else(|| "#".to_string());
+        match self {
+            Self::Verification {
+                user_name,
+                verification_url,
+                expires_in_hours,
+            } => Self::Verification {
+                user_name: name(user_name),
+                verification_url: href(verification_url),
+                expires_in_hours: *expires_in_hours,
+            },
+            Self::PasswordReset {
+                user_name,
+                reset_url,
+                expires_in_hours,
+            } => Self::PasswordReset {
+                user_name: name(user_name),
+                reset_url: href(reset_url),
+                expires_in_hours: *expires_in_hours,
+            },
+            Self::LoginNotification {
+                user_name,
+                ip_address,
+                user_agent,
+                timestamp,
+                location,
+            } => Self::LoginNotification {
+                user_name: name(user_name),
+                ip_address: text(ip_address),
+                user_agent: text(user_agent),
+                timestamp: text(timestamp),
+                location: name(location),
+            },
+            Self::PasswordChanged {
+                user_name,
+                timestamp,
+            } => Self::PasswordChanged {
+                user_name: name(user_name),
+                timestamp: text(timestamp),
+            },
+            Self::TwoFactorEnabled { user_name, method } => Self::TwoFactorEnabled {
+                user_name: name(user_name),
+                method: text(method),
+            },
+            Self::TwoFactorDisabled { user_name } => Self::TwoFactorDisabled {
+                user_name: name(user_name),
+            },
+            Self::AccountDeletionScheduled {
+                user_name,
+                deletion_date,
+                cancel_url,
+            } => Self::AccountDeletionScheduled {
+                user_name: name(user_name),
+                deletion_date: text(deletion_date),
+                cancel_url: href(cancel_url),
+            },
+            Self::Welcome { user_name } => Self::Welcome {
+                user_name: name(user_name),
+            },
+            Self::EmailChange {
+                old_email,
+                verify_url,
+            } => Self::EmailChange {
+                old_email: text(old_email),
+                verify_url: href(verify_url),
+            },
+            Self::AccountRecovery {
+                account_email,
+                recovery_url,
+            } => Self::AccountRecovery {
+                account_email: text(account_email),
+                recovery_url: href(recovery_url),
+            },
+            Self::OrganizationInvitation {
+                org_name,
+                inviter_name,
+                accept_url,
+                expires_in_hours,
+            } => Self::OrganizationInvitation {
+                org_name: text(org_name),
+                inviter_name: text(inviter_name),
+                accept_url: href(accept_url),
+                expires_in_hours: *expires_in_hours,
+            },
+            Self::UserInvitation {
+                user_name,
+                set_password_url,
+                expires_in_days,
+            } => Self::UserInvitation {
+                user_name: name(user_name),
+                set_password_url: href(set_password_url),
+                expires_in_days: *expires_in_days,
+            },
+            Self::EmailOtp {
+                user_name,
+                otp_code,
+                expires_in_minutes,
+            } => Self::EmailOtp {
+                user_name: name(user_name),
+                otp_code: text(otp_code),
+                expires_in_minutes: *expires_in_minutes,
+            },
+            Self::AccountLinkCode {
+                user_name,
+                otp_code,
+                expires_in_minutes,
+            } => Self::AccountLinkCode {
+                user_name: name(user_name),
+                otp_code: text(otp_code),
+                expires_in_minutes: *expires_in_minutes,
+            },
+            Self::SetupLinkCode {
+                otp_code,
+                expires_in_minutes,
+            } => Self::SetupLinkCode {
+                otp_code: text(otp_code),
+                expires_in_minutes: *expires_in_minutes,
+            },
+            Self::SetupLinkInvite {
+                org_name,
+                link_url,
+                expires_on,
+                allows,
+            } => Self::SetupLinkInvite {
+                org_name: text(org_name),
+                link_url: href(link_url),
+                expires_on: text(expires_on),
+                allows: lines(allows),
+            },
+            Self::SecurityNotice {
+                user_name,
+                headline,
+                detail,
+            } => Self::SecurityNotice {
+                user_name: name(user_name),
+                headline: text(headline),
+                detail: text(detail),
+            },
+            Self::SsoChangeRequested {
+                user_name,
+                org_name,
+                changes,
+            } => Self::SsoChangeRequested {
+                user_name: name(user_name),
+                org_name: text(org_name),
+                changes: lines(changes),
+            },
+            Self::SsoCertificateExpiring {
+                user_name,
+                org_name,
+                expires_on,
+                days_left,
+                kind,
+            } => Self::SsoCertificateExpiring {
+                user_name: name(user_name),
+                org_name: text(org_name),
+                expires_on: text(expires_on),
+                days_left: *days_left,
+                kind: *kind,
+            },
+            Self::MagicLink {
+                user_name,
+                link,
+                expires_in_minutes,
+            } => Self::MagicLink {
+                user_name: name(user_name),
+                link: href(link),
+                expires_in_minutes: *expires_in_minutes,
+            },
+            Self::MagicLinkSignUp {
+                link,
+                expires_in_minutes,
+            } => Self::MagicLinkSignUp {
+                link: href(link),
+                expires_in_minutes: *expires_in_minutes,
+            },
+            Self::AccountDeletionCode {
+                user_name,
+                code,
+                expires_in_minutes,
+            } => Self::AccountDeletionCode {
+                user_name: name(user_name),
+                code: text(code),
+                expires_in_minutes: *expires_in_minutes,
+            },
+            Self::ErasureNotice {
+                user_name,
+                scheduled_for,
+                cancel_hint,
+            } => Self::ErasureNotice {
+                user_name: name(user_name),
+                scheduled_for: text(scheduled_for),
+                cancel_hint: text(cancel_hint),
+            },
+            Self::TestMessage => Self::TestMessage,
+        }
+    }
+
+    /// The card's content of the HTML body, in the default colours. Called only on the result
+    /// of [`Self::escaped_for_html`]: every field is already HTML, so nothing here escapes a
+    /// field again.
     fn render_html_body(&self, brand: &EmailBrand<'_>) -> String {
         let product = escape_html(brand.product_name);
-        let security_url = escape_html(&account_security_url(brand.base_url));
+        let security_url =
+            crate::html::safe_url(&account_security_url(brand.base_url), brand.base_url)
+                .unwrap_or_else(|| "#".to_string());
         let body = match self {
             Self::Verification {
                 user_name,
@@ -753,7 +969,7 @@ impl EmailTemplate {
             } => {
                 let greeting = user_name
                     .as_ref()
-                    .map(|n| format!("Hi {},", n))
+                    .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
                 format!(
                     r#"
@@ -776,7 +992,7 @@ impl EmailTemplate {
             } => {
                 let greeting = user_name
                     .as_ref()
-                    .map(|n| format!("Hi {},", n))
+                    .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
                 format!(
                     r#"
@@ -801,7 +1017,7 @@ impl EmailTemplate {
             } => {
                 let greeting = user_name
                     .as_ref()
-                    .map(|n| format!("Hi {},", n))
+                    .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
                 let loc = location.as_ref().map(|l| format!("<tr><td style=\"padding: 8px 16px; color: #666;\">Location:</td><td style=\"padding: 8px 16px; font-weight: 500;\">{l}</td></tr>")).unwrap_or_default();
                 format!(
@@ -828,7 +1044,7 @@ impl EmailTemplate {
             } => {
                 let greeting = user_name
                     .as_ref()
-                    .map(|n| format!("Hi {},", n))
+                    .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
                 format!(
                     r#"
@@ -841,7 +1057,7 @@ impl EmailTemplate {
             Self::TwoFactorEnabled { user_name, method } => {
                 let greeting = user_name
                     .as_ref()
-                    .map(|n| format!("Hi {},", n))
+                    .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
                 format!(
                     r#"
@@ -854,7 +1070,7 @@ impl EmailTemplate {
             Self::TwoFactorDisabled { user_name } => {
                 let greeting = user_name
                     .as_ref()
-                    .map(|n| format!("Hi {},", n))
+                    .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
                 format!(
                     r#"
@@ -871,7 +1087,7 @@ impl EmailTemplate {
             } => {
                 let greeting = user_name
                     .as_ref()
-                    .map(|n| format!("Hi {},", n))
+                    .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
                 format!(
                     r#"
@@ -887,7 +1103,7 @@ impl EmailTemplate {
             Self::Welcome { user_name } => {
                 let greeting = user_name
                     .as_ref()
-                    .map(|n| format!("Hi {},", n))
+                    .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
                 format!(
                     r#"
@@ -933,10 +1149,6 @@ impl EmailTemplate {
                 accept_url,
                 expires_in_hours,
             } => {
-                // Names are chosen by other users: escape them before they reach HTML.
-                let org_name = escape_html(org_name);
-                let inviter_name = escape_html(inviter_name);
-                let accept_url = escape_html(accept_url);
                 format!(
                     r#"
                     <p>Hi,</p>
@@ -958,9 +1170,9 @@ impl EmailTemplate {
             } => {
                 let greeting = user_name
                     .as_ref()
-                    .map(|n| format!("Hi {},", escape_html(n)))
+                    .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
-                let link = escape_html(set_password_url);
+                let link = set_password_url;
                 format!(
                     r#"
                     <p>{greeting}</p>
@@ -982,7 +1194,7 @@ impl EmailTemplate {
             } => {
                 let greeting = user_name
                     .as_ref()
-                    .map(|n| format!("Hi {},", n))
+                    .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
                 format!(
                     r#"
@@ -1003,9 +1215,8 @@ impl EmailTemplate {
             } => {
                 let greeting = user_name
                     .as_ref()
-                    .map(|n| format!("Hi {},", escape_html(n)))
+                    .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
-                let otp_code = escape_html(otp_code);
                 format!(
                     r#"
                     <p>{greeting}</p>
@@ -1024,15 +1235,7 @@ impl EmailTemplate {
                 expires_on,
                 allows,
             } => {
-                let (org_name, link_url, expires_on) = (
-                    escape_html(org_name),
-                    escape_html(link_url),
-                    escape_html(expires_on),
-                );
-                let items: String = allows
-                    .iter()
-                    .map(|a| format!("<li>{}</li>", escape_html(a)))
-                    .collect();
+                let items: String = allows.iter().map(|a| format!("<li>{a}</li>")).collect();
                 format!(
                     r#"
                     <p>Hi,</p>
@@ -1049,7 +1252,6 @@ impl EmailTemplate {
                 otp_code,
                 expires_in_minutes,
             } => {
-                let otp_code = escape_html(otp_code);
                 format!(
                     r#"
                     <p>Hi,</p>
@@ -1069,9 +1271,8 @@ impl EmailTemplate {
             } => {
                 let greeting = user_name
                     .as_ref()
-                    .map(|n| format!("Hi {},", escape_html(n)))
+                    .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
-                let (headline, detail) = (escape_html(headline), escape_html(detail));
                 format!(
                     r#"
                     <p>{greeting}</p>
@@ -1088,13 +1289,9 @@ impl EmailTemplate {
             } => {
                 let greeting = user_name
                     .as_ref()
-                    .map(|n| format!("Hi {},", escape_html(n)))
+                    .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
-                let org_name = escape_html(org_name);
-                let items: String = changes
-                    .iter()
-                    .map(|c| format!("<li>{}</li>", escape_html(c)))
-                    .collect();
+                let items: String = changes.iter().map(|c| format!("<li>{c}</li>")).collect();
                 format!(
                     r#"
                     <p>{greeting}</p>
@@ -1113,15 +1310,10 @@ impl EmailTemplate {
             } => {
                 let greeting = user_name
                     .as_ref()
-                    .map(|n| format!("Hi {},", escape_html(n)))
+                    .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
-                let headline = sso_certificate_headline(
-                    &product,
-                    &escape_html(org_name),
-                    &escape_html(expires_on),
-                    *days_left,
-                    *kind,
-                );
+                let headline =
+                    sso_certificate_headline(&product, org_name, expires_on, *days_left, *kind);
                 let advice = match kind {
                     CertificateKind::Idp => SSO_CERTIFICATE_ADVICE,
                     CertificateKind::Sp => SP_CERTIFICATE_ADVICE,
@@ -1142,9 +1334,8 @@ impl EmailTemplate {
             } => {
                 let greeting = user_name
                     .as_ref()
-                    .map(|n| format!("Hi {},", escape_html(n)))
+                    .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
-                let link = escape_html(link);
                 format!(
                     r#"
                     <p>{greeting}</p>
@@ -1163,7 +1354,6 @@ impl EmailTemplate {
                 link,
                 expires_in_minutes,
             } => {
-                let link = escape_html(link);
                 format!(
                     r#"
                     <p>Hi,</p>
@@ -1185,7 +1375,7 @@ impl EmailTemplate {
             } => {
                 let greeting = user_name
                     .as_ref()
-                    .map(|n| format!("Hi {},", n))
+                    .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
                 let warning = "<p><strong>If you didn't ask to delete your account, don't share this code.</strong> Someone may be signed in to your account; change your password.</p>";
                 format!(
@@ -1207,10 +1397,8 @@ impl EmailTemplate {
             } => {
                 let greeting = user_name
                     .as_ref()
-                    .map(|n| format!("Hi {},", escape_html(n)))
+                    .map(|n| format!("Hi {n},"))
                     .unwrap_or_else(|| "Hi,".to_string());
-                let scheduled_for = escape_html(scheduled_for);
-                let cancel_hint = escape_html(cancel_hint);
                 format!(
                     r#"
                     <p>{greeting}</p>
@@ -1851,6 +2039,253 @@ mod tests {
             assert!(out.contains("cannot be recovered"));
         }
         assert!(!t.render_html(&B).contains("<b>Asha"));
+    }
+
+    /// Every value a mail carries, as a hostile person or admin would write it.
+    const EVIL: &str = "<script>alert(1)</script>\"><img src=x onerror=1>'\r\nBcc: x@evil.example";
+    const EVIL_URL: &str = "javascript:alert(1)";
+
+    /// One mail of every kind, every text field [`EVIL`] and every link [`EVIL_URL`].
+    fn every_kind_hostile() -> Vec<EmailTemplate> {
+        use super::CertificateKind;
+        let e = || EVIL.to_string();
+        let n = || Some(EVIL.to_string());
+        let u = || EVIL_URL.to_string();
+        vec![
+            EmailTemplate::Verification {
+                user_name: n(),
+                verification_url: u(),
+                expires_in_hours: 1,
+            },
+            EmailTemplate::PasswordReset {
+                user_name: n(),
+                reset_url: u(),
+                expires_in_hours: 1,
+            },
+            EmailTemplate::LoginNotification {
+                user_name: n(),
+                ip_address: e(),
+                user_agent: e(),
+                timestamp: e(),
+                location: n(),
+            },
+            EmailTemplate::PasswordChanged {
+                user_name: n(),
+                timestamp: e(),
+            },
+            EmailTemplate::TwoFactorEnabled {
+                user_name: n(),
+                method: e(),
+            },
+            EmailTemplate::TwoFactorDisabled { user_name: n() },
+            EmailTemplate::AccountDeletionScheduled {
+                user_name: n(),
+                deletion_date: e(),
+                cancel_url: u(),
+            },
+            EmailTemplate::Welcome { user_name: n() },
+            EmailTemplate::EmailChange {
+                old_email: e(),
+                verify_url: u(),
+            },
+            EmailTemplate::AccountRecovery {
+                account_email: e(),
+                recovery_url: u(),
+            },
+            EmailTemplate::OrganizationInvitation {
+                org_name: e(),
+                inviter_name: e(),
+                accept_url: u(),
+                expires_in_hours: 1,
+            },
+            EmailTemplate::UserInvitation {
+                user_name: n(),
+                set_password_url: u(),
+                expires_in_days: 1,
+            },
+            EmailTemplate::EmailOtp {
+                user_name: n(),
+                otp_code: e(),
+                expires_in_minutes: 1,
+            },
+            EmailTemplate::AccountLinkCode {
+                user_name: n(),
+                otp_code: e(),
+                expires_in_minutes: 1,
+            },
+            EmailTemplate::SetupLinkCode {
+                otp_code: e(),
+                expires_in_minutes: 1,
+            },
+            EmailTemplate::SetupLinkInvite {
+                org_name: e(),
+                link_url: u(),
+                expires_on: e(),
+                allows: vec![e(), e()],
+            },
+            EmailTemplate::SecurityNotice {
+                user_name: n(),
+                headline: e(),
+                detail: e(),
+            },
+            EmailTemplate::SsoChangeRequested {
+                user_name: n(),
+                org_name: e(),
+                changes: vec![e()],
+            },
+            EmailTemplate::SsoCertificateExpiring {
+                user_name: n(),
+                org_name: e(),
+                expires_on: e(),
+                days_left: Some(3),
+                kind: CertificateKind::Idp,
+            },
+            EmailTemplate::SsoCertificateExpiring {
+                user_name: n(),
+                org_name: e(),
+                expires_on: e(),
+                days_left: None,
+                kind: CertificateKind::Sp,
+            },
+            EmailTemplate::MagicLink {
+                user_name: n(),
+                link: u(),
+                expires_in_minutes: 1,
+            },
+            EmailTemplate::MagicLinkSignUp {
+                link: u(),
+                expires_in_minutes: 1,
+            },
+            EmailTemplate::AccountDeletionCode {
+                user_name: n(),
+                code: e(),
+                expires_in_minutes: 1,
+            },
+            EmailTemplate::ErasureNotice {
+                user_name: n(),
+                scheduled_for: e(),
+                cancel_hint: e(),
+            },
+            EmailTemplate::TestMessage,
+        ]
+    }
+
+    /// No markup a value brings survives in any mail's HTML, whoever wrote it: a person (name,
+    /// device, location), another user (organization or inviter name), an IdP or an admin
+    /// (product name, changed subject, opening line and footer, colours, logo). A link that is
+    /// not https or the hosted pages' own origin is no link; no subject carries a line break.
+    #[test]
+    fn no_hostile_value_survives_unescaped_in_any_mail() {
+        let mut texts = std::collections::BTreeMap::new();
+        for t in every_kind_hostile() {
+            texts.insert(
+                format!("email.{}.subject", t.kind()),
+                format!("{{product}} {EVIL}"),
+            );
+            texts.insert(format!("email.{}.intro", t.kind()), EVIL.to_string());
+        }
+        texts.insert("email.footer".to_string(), EVIL.to_string());
+        let hostile_look = super::EmailLook {
+            primary_color: "#fff\" onmouseover=\"alert(1)".into(),
+            on_primary: "red;background:url(javascript:alert(1))".into(),
+            logo_url: Some(EVIL_URL.into()),
+            texts,
+        };
+        let valid_colour_bad_label = super::EmailLook {
+            primary_color: "#0B1F4D".into(),
+            on_primary: "\"><script>alert(1)</script>".into(),
+            logo_url: Some("\"><img src=x onerror=1>".into()),
+            texts: std::collections::BTreeMap::new(),
+        };
+        let looks = [None, Some(&hostile_look), Some(&valid_colour_bad_label)];
+        let mut kinds = std::collections::BTreeSet::new();
+        for look in looks {
+            let brand = EmailBrand {
+                product_name: "<script>alert(1)</script>\r\nBcc: x@evil.example",
+                base_url: "https://id.example.test",
+                look,
+            };
+            for t in every_kind_hostile() {
+                kinds.insert(t.kind());
+                let html = t.render_html(&brand);
+                for raw in [
+                    "<script",
+                    "<img src=x",
+                    "onerror=1>",
+                    "javascript:",
+                    "onmouseover=\"",
+                    "url(",
+                    "Bcc: x@evil.example\">",
+                ] {
+                    assert!(!html.contains(raw), "{} carries {raw:?}:\n{html}", t.kind());
+                }
+                assert!(!html.contains("href=\"javascript"), "{}", t.kind());
+                let subject = t.subject(&brand);
+                assert!(
+                    !subject.contains('\r') && !subject.contains('\n'),
+                    "{} subject {subject:?}",
+                    t.kind()
+                );
+                // The values are there, as text.
+                assert!(
+                    html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"),
+                    "{}",
+                    t.kind()
+                );
+            }
+        }
+        // Every kind of email the service sends was rendered.
+        for kind in crate::messaging::MESSAGE_KINDS
+            .iter()
+            .filter(|k| k.channel == crate::messaging::Channel::Email)
+        {
+            assert!(kinds.contains(kind.id), "{} not rendered", kind.id);
+        }
+    }
+
+    /// A link to the hosted pages' own origin stays a link on a development machine (plain
+    /// http on localhost), a link anywhere else over http does not, and the brand's colours
+    /// reach the mail as `#rrggbb` only.
+    #[test]
+    fn links_are_https_or_the_own_origin_and_colours_are_hex() {
+        let brand = EmailBrand {
+            product_name: "Acme",
+            base_url: "http://localhost:3005",
+            look: None,
+        };
+        let local = EmailTemplate::MagicLink {
+            user_name: None,
+            link: "http://localhost:3005/magic/tok".into(),
+            expires_in_minutes: 5,
+        };
+        assert!(local
+            .render_html(&brand)
+            .contains(r#"href="http://localhost:3005/magic/tok""#));
+        let elsewhere = EmailTemplate::MagicLink {
+            user_name: None,
+            link: "http://evil.example/magic/tok".into(),
+            expires_in_minutes: 5,
+        };
+        let html = elsewhere.render_html(&brand);
+        assert!(!html.contains("evil.example"), "{html}");
+        assert!(html.contains(r##"href="#""##));
+
+        let look = super::EmailLook {
+            primary_color: " #0B1F4D ".into(),
+            on_primary: "not a colour".into(),
+            logo_url: Some("http://localhost:3005/branding/assets/a.png".into()),
+            texts: std::collections::BTreeMap::new(),
+        };
+        let brand = EmailBrand {
+            look: Some(&look),
+            ..brand
+        };
+        let html = local.render_html(&brand);
+        assert!(
+            html.contains("background-color: #0b1f4d; color: #ffffff;"),
+            "the fill normalised, the label worked out from it: {html}"
+        );
+        assert!(html.contains(r#"<img src="http://localhost:3005/branding/assets/a.png""#));
     }
 
     #[test]
