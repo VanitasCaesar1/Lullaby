@@ -152,7 +152,7 @@ function DeleteFlow() {
     const { challenge } = phase
     return (
       <form onSubmit={(e) => { e.preventDefault(); verify(challenge, code) }} className="flex flex-col gap-4">
-        <p className="m-0 text-[14px] leading-6 text-[var(--soft-ink-2)]">We sent a code to {challenge.destination_hint}.</p>
+        <p className="m-0 text-body-sm leading-6 text-[var(--lx-fg-muted)]">We sent a code to {challenge.destination_hint}.</p>
         <OtpField value={code} onChange={setCode} onComplete={(c) => verify(challenge, c)} autoFocus />
         {errorNote}
         <div className="flex flex-wrap gap-3">
@@ -166,11 +166,11 @@ function DeleteFlow() {
   const { methods } = phase
   const anyCode = methods.sms_hint || methods.email_hint
   if (!methods.password && !anyCode) {
-    return <p className="m-0 text-[14px] leading-6 text-[var(--soft-ink-2)]">Add a verified email address or phone number, or set a password, to confirm that it is you.</p>
+    return <p className="m-0 text-body-sm leading-6 text-[var(--lx-fg-muted)]">Add a verified email address or phone number, or set a password, to confirm that it is you.</p>
   }
   return (
     <div className="flex flex-col gap-4">
-      <p className="m-0 text-[14px] leading-6 text-[var(--soft-ink-2)]">Confirm that it is you first. Download your data above if you want a copy.</p>
+      <p className="m-0 text-body-sm leading-6 text-[var(--lx-fg-muted)]">Confirm that it is you first. Download your data above if you want a copy.</p>
       {methods.password ? (
         <form onSubmit={withPassword} className="flex flex-col gap-3">
           <PasswordField label="Password" value={password} onChange={setPassword} autoComplete="current-password" />

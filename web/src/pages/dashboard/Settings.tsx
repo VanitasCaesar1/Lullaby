@@ -54,7 +54,7 @@ function SectionCard({ title, description, error, children }: { title: string; d
   return (
     <SoftSection title={title} footnote={description}>
       <SoftCard className="flex flex-col gap-3">
-        <div className="flex flex-col [&>*+*]:border-t [&>*+*]:border-[var(--soft-line)]">{children}</div>
+        <div className="flex flex-col [&>*+*]:border-t [&>*+*]:border-[var(--lx-border)]">{children}</div>
         <ErrorNote message={error} />
       </SoftCard>
     </SoftSection>
@@ -63,12 +63,12 @@ function SectionCard({ title, description, error, children }: { title: string; d
 
 /** A recessed block inside a card: one identifier's sign-in options. */
 function Inset({ children }: { children: React.ReactNode }) {
-  return <div className="rounded-2xl bg-[var(--soft-tray)] px-3.5 py-1">{children}</div>
+  return <div className="rounded-2xl bg-[var(--lx-bg-subtle)] px-3.5 py-1">{children}</div>
 }
 
 function CheckRow({ label, checked, onChange }: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
   return (
-    <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[15px]">
+    <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-body">
       <Checkbox checked={checked} onCheckedChange={onChange} />
       {label}
     </label>
@@ -145,8 +145,8 @@ function SignInExperienceSection() {
   return (
     <div className="flex flex-col gap-7">
       <div>
-        <h2 className="m-0 text-[22px] font-semibold leading-7">Sign-in experience</h2>
-        <p className="m-0 mt-1 text-[14px] leading-5 text-[var(--soft-muted)]">What the hosted login offers. Saving sends the whole configuration and applies within about 30 seconds.</p>
+        <h2 className="m-0 text-title font-semibold leading-7">Sign-in experience</h2>
+        <p className="m-0 mt-1 text-body-sm leading-5 text-[var(--lx-fg-muted)]">What the hosted login offers. Saving sends the whole configuration and applies within about 30 seconds.</p>
       </div>
 
       <SectionCard title="Sign-in methods" description="Which ways of signing in each identifier offers." error={errFor('methods')}>
@@ -157,7 +157,7 @@ function SignInExperienceSection() {
               <Inset key={id}>
                 <ToggleRow label={IDENTIFIER_LABEL[id] ?? id} hint={m ? undefined : 'Not offered'} checked={!!m} onChange={(on) => patchMethod(id, on ? {} : null)} />
                 {m && (
-                  <div className="border-t border-[var(--soft-line)]">
+                  <div className="border-t border-[var(--lx-border)]">
                     <ToggleRow label="One-time code" checked={m.verification_code} onChange={(v) => patchMethod(id, { verification_code: v })} />
                     <ToggleRow label="Password" checked={m.password} onChange={(v) => patchMethod(id, v ? { password: true } : { password: false, is_password_primary: false })} />
                     <ToggleRow label="Ask for password first" checked={m.is_password_primary} disabled={!m.password} onChange={(v) => patchMethod(id, { is_password_primary: v })} />
@@ -259,7 +259,7 @@ function SignInExperienceSection() {
         )}
       </SectionCard>
 
-      <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-3 rounded-[28px] bg-[var(--soft-card)] p-2.5 shadow-[var(--shadow-raised)]">
+      <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-3 rounded-6 bg-[var(--lx-surface)] p-2.5 shadow-raised">
         <BusyButton onClick={() => { setSaveError(null); setConfirming(true) }} busy={saving} disabled={!dirty}><Save /> Save sign-in experience</BusyButton>
         <Button variant="ghost" disabled={!dirty || saving} onClick={() => { setExp(saved); setSaveError(null) }}><RotateCcw /> Discard changes</Button>
         {dirty && <TintTag tone="warning">Unsaved changes</TintTag>}
@@ -320,8 +320,8 @@ function RetentionRow({ policy, onSaved }: { policy: RetentionPolicyView; onSave
   return (
     <SoftCard className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="m-0 text-[15px] font-semibold leading-5">{label}</h3>
-        <p className="m-0 text-[12px] text-[var(--soft-muted)]">Updated {fmt.datetime(policy.updated_at)}</p>
+        <h3 className="m-0 text-body font-semibold leading-5">{label}</h3>
+        <p className="m-0 text-caption text-[var(--lx-fg-muted)]">Updated {fmt.datetime(policy.updated_at)}</p>
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-[10rem_1fr]">
         <NumberField
@@ -335,7 +335,7 @@ function RetentionRow({ policy, onSaved }: { policy: RetentionPolicyView; onSave
           <Input aria-label={`Legal basis for ${policy.data_class}`} value={basis} onChange={(e) => setBasis(e.target.value)} />
         </Field>
       </div>
-      {tooShort && <p className="m-0 text-[13px] text-[var(--c-warning)]">Below the minimum of {min} days; the server will refuse it.</p>}
+      {tooShort && <p className="m-0 text-label text-[var(--lx-warning-fg)]">Below the minimum of {min} days; the server will refuse it.</p>}
       <div className="flex items-center gap-2">
         <BusyButton variant="outline" onClick={() => { setError(null); setConfirming(true) }} busy={saving} disabled={!dirty}><Save /> Save</BusyButton>
         {saved && !dirty && <TintTag tone="positive">Saved</TintTag>}
@@ -370,13 +370,13 @@ function RetentionSection() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h2 className="m-0 text-[22px] font-semibold leading-7">Data retention</h2>
-        <p className="m-0 mt-1 text-[14px] leading-5 text-[var(--soft-muted)]">How long each kind of record is kept before the retention job erases it.</p>
+        <h2 className="m-0 text-title font-semibold leading-7">Data retention</h2>
+        <p className="m-0 mt-1 text-body-sm leading-5 text-[var(--lx-fg-muted)]">How long each kind of record is kept before the retention job erases it.</p>
       </div>
       {error ? <ErrorNote message={`Could not load the retention schedule: ${error}`} /> : !schedule ? (
         <div role="status" aria-busy="true" aria-label="Loading the retention schedule"><SoftSkeleton className="h-40" /></div>
       ) : schedule.policies.length === 0 ? (
-        <p className="m-0 text-[14px] text-[var(--soft-muted)]">No retention policies are set; the server uses its configured defaults.</p>
+        <p className="m-0 text-body-sm text-[var(--lx-fg-muted)]">No retention policies are set; the server uses its configured defaults.</p>
       ) : (
         <div className="flex flex-col gap-3">
           {schedule.policies.map((p) => (

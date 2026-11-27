@@ -195,7 +195,7 @@ export function SsoFinish() {
           <NoticeLink href={terms.body_url}>
             {terms.title ?? 'Terms of service and privacy policy'}
           </NoticeLink>
-          <label className="flex cursor-pointer items-start gap-3 text-[15px] leading-5 text-[var(--soft-ink)]">
+          <label className="flex cursor-pointer items-start gap-3 text-body leading-5 text-[var(--lx-fg)]">
             <Checkbox checked={termsAccepted} onCheckedChange={(v) => setTermsAccepted(v === true)} className="mt-px size-5 rounded-md" />
             <span>I have read and accept them</span>
           </label>
@@ -216,7 +216,7 @@ export function SsoFinish() {
     <SignInFrame>
       <IconBadge><Building2 aria-hidden /></IconBadge>
       <StepHeader title={`Continue to ${productName}?`}>
-        Continue as <strong className="font-semibold text-[var(--soft-ink)]">{handoff.account.email_masked}</strong>
+        Continue as <strong className="font-semibold text-[var(--lx-fg)]">{handoff.account.email_masked}</strong>
         {' '}from {handoff.account.org_name}.
       </StepHeader>
       <div className="flex flex-col gap-5">

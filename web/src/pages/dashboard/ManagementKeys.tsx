@@ -122,7 +122,7 @@ export default function ManagementKeys() {
                   key={k.id}
                   className="min-h-14"
                   leading={<SquareTerminal />}
-                  title={<span>{k.name} <span className="font-mono text-[13px] text-[var(--soft-muted)]">{k.display}</span></span>}
+                  title={<span>{k.name} <span className="font-mono text-label text-[var(--lx-fg-muted)]">{k.display}</span></span>}
                   subtitle={(
                     <span className="flex flex-wrap items-center gap-1">
                       <span>{detail}</span>
@@ -137,7 +137,7 @@ export default function ManagementKeys() {
                           variant="ghost"
                           size="icon-sm"
                           aria-label={`Revoke ${k.name}`}
-                          className="text-[var(--soft-muted)] hover:text-[var(--c-error)]"
+                          className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]"
                           onClick={() => { setDialogError(null); setRevoking(k) }}
                         >
                           <Trash2 />
@@ -178,13 +178,13 @@ export default function ManagementKeys() {
                       pressed={form.scopes.includes(s.scope)}
                       onPressedChange={() => setForm({ ...form, scopes: toggleScope(data.scopes, form.scopes, s.scope) })}
                       title={s.description}
-                      className="h-9 rounded-full bg-[var(--soft-tray)] px-4 font-mono text-[13px] font-semibold text-[var(--soft-ink-2)] hover:bg-[var(--surface-hover)] aria-pressed:bg-[var(--primary-fill)] aria-pressed:text-primary-foreground aria-pressed:hover:bg-[var(--primary-fill)]"
+                      className="h-9 rounded-full bg-[var(--lx-bg-subtle)] px-4 font-mono text-label font-semibold text-[var(--lx-fg-muted)] hover:bg-[var(--lx-hover)] aria-pressed:bg-[var(--lx-solid)] aria-pressed:text-primary-foreground aria-pressed:hover:bg-[var(--lx-solid)]"
                     >
                       {s.scope}
                     </Toggle>
                   ))}
                 </div>
-                <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[13px] leading-5 text-[var(--soft-muted)]">
+                <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-label leading-5 text-[var(--lx-fg-muted)]">
                   {data.scopes.filter((s) => form.scopes.includes(s.scope)).map((s) => (
                     <li key={s.scope}><span className="font-mono">{s.scope}</span>: {s.description}</li>
                   ))}
@@ -205,10 +205,10 @@ export default function ManagementKeys() {
       <Dialog open={!!secret} onOpenChange={(open) => { if (!open) setSecret(null) }}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="pr-8 text-[18px] leading-6 font-semibold">{secret ? `Key for ${secret.name}` : 'Key'}</DialogTitle>
+            <DialogTitle className="pr-8 text-title-sm leading-6 font-semibold">{secret ? `Key for ${secret.name}` : 'Key'}</DialogTitle>
           </DialogHeader>
           {secret && (
-            <div className="flex flex-col gap-3 text-[14px] leading-5 text-[var(--soft-ink-2)]">
+            <div className="flex flex-col gap-3 text-body-sm leading-5 text-[var(--lx-fg-muted)]">
               <Notice tone="warning">Copy it now. This is the only time it is shown, and it cannot be shown again. Lullaby keeps only a fingerprint of it.</Notice>
               <CopyValue value={secret.value} label="Copy key" data-testid="one-time-secret" />
               <p className="m-0">Send it as <code className="font-mono">Authorization: Bearer …</code> to the console's API routes its scopes open.</p>

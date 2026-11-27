@@ -63,12 +63,12 @@ export function OrgAuditTab({ orgId }: { orgId: string }) {
                 return (
                   <div key={ev.id} className="py-3">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                      <p className="m-0 break-all text-[15px] font-medium">{ev.key}</p>
-                      <span className="text-[13px] text-[var(--soft-muted)]">{fmt.datetime(ev.timestamp)}</span>
+                      <p className="m-0 break-all text-body font-medium">{ev.key}</p>
+                      <span className="text-label text-[var(--lx-fg-muted)]">{fmt.datetime(ev.timestamp)}</span>
                     </div>
-                    <p className="m-0 mt-0.5 break-all text-[13px] text-[var(--soft-muted)]">
+                    <p className="m-0 mt-0.5 break-all text-label text-[var(--lx-fg-muted)]">
                       By <span className="font-mono">{actor}</span>
-                      {failed && <span className="text-[var(--c-error)]"> · {ev.result}</span>}
+                      {failed && <span className="text-[var(--lx-danger-fg)]"> · {ev.result}</span>}
                       {ev.details && ` · ${ev.details}`}
                     </p>
                   </div>

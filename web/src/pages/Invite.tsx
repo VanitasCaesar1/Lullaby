@@ -98,7 +98,7 @@ export function Invite() {
         {!outcome && (
           <div className="py-8" role="status" aria-live="polite">
             <div className="mb-4 flex justify-center"><Spinner className="size-8" /></div>
-            <p className="m-0 text-[15px] text-[var(--soft-ink-2)]">Accepting your invitation...</p>
+            <p className="m-0 text-body text-[var(--lx-fg-muted)]">Accepting your invitation...</p>
           </div>
         )}
 
@@ -111,8 +111,8 @@ export function Invite() {
                 {outcome.roles.map((r) => <TintTag key={r}>{r}</TintTag>)}
               </div>
             )}
-            <p className="m-0 mb-6 text-[15px] leading-6 text-[var(--soft-ink-2)]">Switch to it now to work in this organization, or do it later from your account.</p>
-            {switchError && <p role="alert" className="m-0 mb-4 text-[14px] text-[var(--c-error)]">{switchError}</p>}
+            <p className="m-0 mb-6 text-body leading-6 text-[var(--lx-fg-muted)]">Switch to it now to work in this organization, or do it later from your account.</p>
+            {switchError && <p role="alert" className="m-0 mb-4 text-body-sm text-[var(--lx-danger-fg)]">{switchError}</p>}
             <div className="flex flex-col items-center gap-4">
               <SubmitButton type="button" pending={switching} busy={`Switch to ${outcome.name}`} onClick={() => switchAndContinue(outcome.orgId)}>
                 Switch to {outcome.name}

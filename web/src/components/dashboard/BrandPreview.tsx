@@ -44,7 +44,7 @@ export function BrandPreview({ brand, dark, width }: { brand: Brand; dark: boole
   return (
     <div
       ref={outer}
-      className="relative w-full overflow-hidden rounded-[20px] shadow-[var(--shadow-raised)] [corner-shape:squircle]"
+      className="relative w-full overflow-hidden rounded-5 shadow-raised [corner-shape:squircle]"
       style={{ height: size.height * scale }}
       role="img"
       aria-label={`Preview of the sign-in page, ${dark ? 'dark' : 'light'}, ${width === 'phone' ? 'phone' : 'desktop'} width`}
@@ -68,9 +68,9 @@ export function BrandPreview({ brand, dark, width }: { brand: Brand; dark: boole
             <Button type="button" variant="outline" className="w-full" tabIndex={-1}>
               <Building2 aria-hidden /> Sign in with SSO
             </Button>
-            <p className="m-0 pt-2 text-center text-[14px] text-[var(--soft-ink-2)]">
+            <p className="m-0 pt-2 text-center text-body-sm text-[var(--lx-fg-muted)]">
               No account yet?{' '}
-              <span className="font-semibold text-[var(--primary-text)]">{t('sign_in.create_account', 'Create account')}</span>
+              <span className="font-semibold text-[var(--lx-accent-fg)]">{t('sign_in.create_account', 'Create account')}</span>
             </p>
           </OtherWays>
         </SignInFrame>

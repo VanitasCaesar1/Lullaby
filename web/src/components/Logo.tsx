@@ -16,7 +16,7 @@ export function LogoMark({ className, name }: { className?: string; name?: strin
     return (
       <span
         className={cn(
-          'inline-flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-[var(--primary-fill)] text-[15px] font-semibold text-[var(--on-primary)] [corner-shape:squircle]',
+          'inline-flex size-8 shrink-0 items-center justify-center rounded-mark bg-[var(--lx-solid)] text-body font-semibold text-[var(--lx-on-solid)] [corner-shape:squircle]',
           className,
         )}
         aria-hidden
@@ -27,7 +27,7 @@ export function LogoMark({ className, name }: { className?: string; name?: strin
   }
   return (
     <span
-      className={cn('inline-flex size-8 shrink-0 overflow-hidden rounded-[10px] [corner-shape:squircle]', className)}
+      className={cn('inline-flex size-8 shrink-0 overflow-hidden rounded-mark [corner-shape:squircle]', className)}
       aria-hidden
     >
       <svg viewBox="0 0 1024 1024" className="size-full" focusable="false">
@@ -66,8 +66,8 @@ interface LogoProps {
 
 export function Logo({ size = 'md', showText = true, className }: LogoProps) {
   const brand = useDeploymentBrand()
-  const mark = size === 'lg' ? 'size-10 rounded-xl' : size === 'sm' ? 'size-7 rounded-[9px]' : 'size-8'
-  const text = size === 'lg' ? 'text-xl' : size === 'sm' ? 'text-[15px]' : 'text-base'
+  const mark = size === 'lg' ? 'size-10 rounded-xl' : size === 'sm' ? 'size-7 rounded-mark' : 'size-8'
+  const text = size === 'lg' ? 'text-xl' : size === 'sm' ? 'text-body' : 'text-base'
   const icon = safeUrl(brand.iconUrl)
   return (
     <span className={cn('inline-flex items-center gap-2.5', className)}>
@@ -76,7 +76,7 @@ export function Logo({ size = 'md', showText = true, className }: LogoProps) {
       ) : (
         <LogoMark className={mark} name={brand.productName} />
       )}
-      {showText ? <span className={cn('font-semibold leading-tight tracking-tight text-[var(--soft-ink)]', text)}>{brand.productName}</span> : null}
+      {showText ? <span className={cn('font-semibold leading-tight tracking-tight text-[var(--lx-fg)]', text)}>{brand.productName}</span> : null}
     </span>
   )
 }

@@ -21,17 +21,17 @@ export function StatusCard({
         {status === 'loading' ? (
           <div className="py-8" role="status" aria-live="polite">
             <div className="flex justify-center mb-4"><Spinner className="size-8" /></div>
-            <p className="m-0 text-[15px] text-[var(--soft-ink-2)]">{title}</p>
+            <p className="m-0 text-body text-[var(--lx-fg-muted)]">{title}</p>
           </div>
         ) : (
           <div role={status === 'error' ? 'alert' : 'status'} aria-live="polite">
-            <div className={`mx-auto mb-4 flex size-16 items-center justify-center rounded-full ${status === 'success' ? 'bg-[var(--c-positive-surface)]' : 'bg-[var(--c-error-surface)]'}`}>
+            <div className={`mx-auto mb-4 flex size-16 items-center justify-center rounded-full ${status === 'success' ? 'bg-[var(--lx-success-soft)]' : 'bg-[var(--lx-danger-soft)]'}`}>
               {status === 'success'
-                ? <CheckCircle size={28} className="text-[var(--c-positive)]" aria-hidden />
-                : <XCircle size={28} className="text-[var(--c-error)]" aria-hidden />}
+                ? <CheckCircle size={28} className="text-[var(--lx-success-fg)]" aria-hidden />
+                : <XCircle size={28} className="text-[var(--lx-danger-fg)]" aria-hidden />}
             </div>
-            <h1 className="m-0 mb-2 text-[26px] font-semibold leading-8 tracking-tight">{title}</h1>
-            {message && <p className="m-0 mb-6 text-[15px] leading-6 text-[var(--soft-ink-2)]">{message}</p>}
+            <h1 className="m-0 mb-2 text-heading font-semibold leading-8 tracking-tight">{title}</h1>
+            {message && <p className="m-0 mb-6 text-body leading-6 text-[var(--lx-fg-muted)]">{message}</p>}
             {action}
           </div>
         )}
@@ -41,5 +41,5 @@ export function StatusCard({
 }
 
 export function StatusLink({ href, children }: { href: string; children: ReactNode }) {
-  return <a href={href} className="text-[15px] font-semibold text-[var(--primary-text)] hover:underline">{children}</a>
+  return <a href={href} className="text-body font-semibold text-[var(--lx-accent-fg)] hover:underline">{children}</a>
 }

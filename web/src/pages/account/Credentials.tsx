@@ -65,7 +65,7 @@ export function Credentials() {
     <SoftPage>
       <SoftPageHeader
         title="Login methods"
-        subtitle={<>How you sign in. To change your email use <Link to="/account/email" className="font-medium text-[var(--primary-text)] hover:underline">Email address</Link>.</>}
+        subtitle={<>How you sign in. To change your email use <Link to="/account/email" className="font-medium text-[var(--lx-accent-fg)] hover:underline">Email address</Link>.</>}
       />
 
       <Feedback success={success} error={error} />
@@ -98,7 +98,7 @@ export function Credentials() {
                               </Button>
                             )}
                             {!cred.is_primary && (
-                              <Button variant="ghost" size="icon-sm" onClick={() => handleRemove(cred.id)} aria-label="Remove credential" className="text-[var(--soft-muted)] hover:text-[var(--c-error)]">
+                              <Button variant="ghost" size="icon-sm" onClick={() => handleRemove(cred.id)} aria-label="Remove credential" className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]">
                                 <Trash2 />
                               </Button>
                             )}
@@ -122,7 +122,7 @@ export function Credentials() {
               <Tray>
                 <SoftCard className="flex flex-col gap-4 p-5">
                   <div className="flex items-center gap-3">
-                    <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--c-data-surface)] text-[var(--primary-text)]">
+                    <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)]">
                       <Shield size={18} />
                     </span>
                     <div className="min-w-0 flex-1">
@@ -130,11 +130,11 @@ export function Credentials() {
                     </div>
                   </div>
                   {score.recommendations.length > 0 && (
-                    <div className="border-t border-[var(--soft-line)] pt-3">
-                      <p className="m-0 mb-1.5 text-[13px] font-medium text-[var(--soft-ink-2)]">Recommendations</p>
+                    <div className="border-t border-[var(--lx-border)] pt-3">
+                      <p className="m-0 mb-1.5 text-label font-medium text-[var(--lx-fg-muted)]">Recommendations</p>
                       <ul className="m-0 flex list-none flex-col gap-1 p-0">
                         {score.recommendations.map((rec, i) => (
-                          <li key={i} className="text-[14px] leading-5 text-[var(--soft-muted)]">· {rec}</li>
+                          <li key={i} className="text-body-sm leading-5 text-[var(--lx-fg-muted)]">· {rec}</li>
                         ))}
                       </ul>
                     </div>

@@ -27,7 +27,7 @@ import { errText } from './orgShared'
 
 function ScopePicker({ options, value, onChange }: { options: ScopeOption[]; value: string[]; onChange: (next: string[]) => void }) {
   if (options.length === 0) {
-    return <p className="m-0 text-[13px] text-[var(--soft-muted)]">No scopes are registered yet. A platform administrator registers them.</p>
+    return <p className="m-0 text-label text-[var(--lx-fg-muted)]">No scopes are registered yet. A platform administrator registers them.</p>
   }
   return (
     <div className="flex flex-col gap-2" role="group" aria-label="Scopes">
@@ -38,13 +38,13 @@ function ScopePicker({ options, value, onChange }: { options: ScopeOption[]; val
             pressed={value.includes(o.name)}
             onPressedChange={() => onChange(toggleScope(value, o.name))}
             title={o.description}
-            className="h-9 rounded-full bg-[var(--soft-tray)] px-4 font-mono text-[13px] font-semibold text-[var(--soft-ink-2)] hover:bg-[var(--surface-hover)] aria-pressed:bg-[var(--primary-fill)] aria-pressed:text-primary-foreground aria-pressed:hover:bg-[var(--primary-fill)]"
+            className="h-9 rounded-full bg-[var(--lx-bg-subtle)] px-4 font-mono text-label font-semibold text-[var(--lx-fg-muted)] hover:bg-[var(--lx-hover)] aria-pressed:bg-[var(--lx-solid)] aria-pressed:text-primary-foreground aria-pressed:hover:bg-[var(--lx-solid)]"
           >
             {o.name}
           </Toggle>
         ))}
       </div>
-      <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[13px] leading-5 text-[var(--soft-muted)]">
+      <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-label leading-5 text-[var(--lx-fg-muted)]">
         {options.filter((o) => value.includes(o.name) && o.description).map((o) => <li key={o.name}><span className="font-mono">{o.name}</span>: {o.description}</li>)}
       </ul>
     </div>
@@ -225,7 +225,7 @@ export function OrgDevelopersTab({ orgId, scopes }: { orgId: string; scopes: Acc
                   title={k.name}
                   subtitle={<span><span className="font-mono">{k.display}</span> · {keyDetail(k)} · <ScopeTags scopes={k.scopes} /></span>}
                   trailing={(
-                    <Button variant="ghost" size="icon-sm" aria-label={`Revoke key ${k.name}`} className="text-[var(--soft-muted)] hover:text-[var(--c-error)]" onClick={() => { setConfirmError(null); setRevokeKey(k) }}>
+                    <Button variant="ghost" size="icon-sm" aria-label={`Revoke key ${k.name}`} className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]" onClick={() => { setConfirmError(null); setRevokeKey(k) }}>
                       <Trash2 />
                     </Button>
                   )}
@@ -236,7 +236,7 @@ export function OrgDevelopersTab({ orgId, scopes }: { orgId: string; scopes: Acc
         )}
         {past.length > 0 && (
           <details className="mt-3">
-            <summary className="cursor-pointer text-[14px] text-[var(--soft-muted)]">Revoked and expired keys ({past.length})</summary>
+            <summary className="cursor-pointer text-body-sm text-[var(--lx-fg-muted)]">Revoked and expired keys ({past.length})</summary>
             <Tray className="mt-2">
               <SoftList>
                 {past.map((k) => (
@@ -274,30 +274,30 @@ export function OrgDevelopersTab({ orgId, scopes }: { orgId: string; scopes: Acc
                   <SoftCard className="flex flex-col gap-3 p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="m-0 flex items-center gap-2 text-[15px] font-medium leading-5"><Cpu size={16} aria-hidden /> {app.name}</p>
+                        <p className="m-0 flex items-center gap-2 text-body font-medium leading-5"><Cpu size={16} aria-hidden /> {app.name}</p>
                         <p className="m-0 mt-1"><ScopeTags scopes={app.scopes} /></p>
                       </div>
                       <div className="flex items-center gap-2">
                         <Button variant="outline" disabled={!canCreate || secrets.length >= 2} title={secrets.length >= 2 ? 'Revoke a secret first: an app holds two at most.' : block ?? undefined} onClick={() => { setFormError(null); setCredentialFor({ app, days: String(CREDENTIAL_EXPIRY.default) }) }}>
                           <Plus /> New secret
                         </Button>
-                        <Button variant="ghost" className="text-[var(--c-error)] hover:text-[var(--c-error)]" onClick={() => { setConfirmError(null); setDisableApp(app) }}>
+                        <Button variant="ghost" className="text-[var(--lx-danger-fg)] hover:text-[var(--lx-danger-fg)]" onClick={() => { setConfirmError(null); setDisableApp(app) }}>
                           Disable
                         </Button>
                       </div>
                     </div>
                     <CopyValue value={app.client_id} label={`Copy client id of ${app.name}`} />
                     {app.credentials.length === 0 ? (
-                      <p className="m-0 text-[13px] text-[var(--soft-muted)]">No secret yet. The app cannot get a token until you add one.</p>
+                      <p className="m-0 text-label text-[var(--lx-fg-muted)]">No secret yet. The app cannot get a token until you add one.</p>
                     ) : (
                       <SoftList>
                         {app.credentials.map((c) => (
                           <SoftListRow
                             key={c.id}
-                            title={<span className="font-mono text-[14px]">{c.display}</span>}
+                            title={<span className="font-mono text-body-sm">{c.display}</span>}
                             subtitle={c.status === 'revoked' ? 'revoked' : c.status === 'expired' ? `expired ${fmt.date(c.expires_at)}` : `expires ${fmt.date(c.expires_at)} · ${c.last_used_at ? `last used ${fmt.relative(c.last_used_at)}` : 'never used'}`}
                             trailing={c.status === 'active' ? (
-                              <Button variant="ghost" size="icon-sm" aria-label={`Revoke secret ${c.hint} of ${app.name}`} className="text-[var(--soft-muted)] hover:text-[var(--c-error)]" onClick={() => { setConfirmError(null); setRevokeCredential({ app, id: c.id, display: c.display }) }}>
+                              <Button variant="ghost" size="icon-sm" aria-label={`Revoke secret ${c.hint} of ${app.name}`} className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]" onClick={() => { setConfirmError(null); setRevokeCredential({ app, id: c.id, display: c.display }) }}>
                                 <Trash2 />
                               </Button>
                             ) : <TintTag tone={statusTag(c.status).tone}>{statusTag(c.status).label}</TintTag>}
@@ -313,7 +313,7 @@ export function OrgDevelopersTab({ orgId, scopes }: { orgId: string; scopes: Acc
         )}
         {disabledApps.length > 0 && (
           <details className="mt-3">
-            <summary className="cursor-pointer text-[14px] text-[var(--soft-muted)]">Disabled apps ({disabledApps.length})</summary>
+            <summary className="cursor-pointer text-body-sm text-[var(--lx-fg-muted)]">Disabled apps ({disabledApps.length})</summary>
             <Tray className="mt-2">
               <SoftList>
                 {disabledApps.map((a) => (
@@ -443,10 +443,10 @@ export function OrgDevelopersTab({ orgId, scopes }: { orgId: string; scopes: Acc
       <Dialog open={!!secret} onOpenChange={(open) => { if (!open) setSecret(null) }}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="pr-8 text-[18px] leading-6 font-semibold">{secret?.title ?? 'Secret'}</DialogTitle>
+            <DialogTitle className="pr-8 text-title-sm leading-6 font-semibold">{secret?.title ?? 'Secret'}</DialogTitle>
           </DialogHeader>
           {secret && (
-            <div className="flex flex-col gap-3 text-[14px] leading-5 text-[var(--soft-ink-2)]">
+            <div className="flex flex-col gap-3 text-body-sm leading-5 text-[var(--lx-fg-muted)]">
               <Notice tone="warning">Copy it now. This is the only time it is shown, and it cannot be shown again. Lullaby keeps only a fingerprint of it.</Notice>
               <CopyValue value={secret.value} label="Copy secret" data-testid="one-time-secret" />
               <p className="m-0">{secret.howTo}</p>

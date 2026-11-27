@@ -101,14 +101,14 @@ export default function DirectorySyncCard({ orgId, orgName, canManage }: { orgId
           <ErrorNote message={error} />
           {summary === undefined ? <ListSkeleton rows={1} label="Loading directory sync" /> : summary === null ? (
             <>
-              <p className="m-0 text-[14px] leading-5 text-[var(--soft-muted)]">Directory sync is not set up. {canManage ? 'Set it up to get a connection address and a token for your identity provider.' : 'An owner can set it up.'}</p>
+              <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">Directory sync is not set up. {canManage ? 'Set it up to get a connection address and a token for your identity provider.' : 'An owner can set it up.'}</p>
               {canManage && <div><Button onClick={() => { setError(null); setCreating(true) }}><RefreshCw aria-hidden /> Set up directory sync</Button></div>}
             </>
           ) : (
             <>
               {copy && <Notice tone={copy.tone} title={copy.label}><p className="m-0">{copy.detail}</p></Notice>}
               {attention.length > 0 && (
-                <Notice tone="warning" title="Needs a look"><ul className="m-0 list-disc pl-5 text-[13px]">{attention.map((l) => <li key={l}>{l}</li>)}</ul></Notice>
+                <Notice tone="warning" title="Needs a look"><ul className="m-0 list-disc pl-5 text-label">{attention.map((l) => <li key={l}>{l}</li>)}</ul></Notice>
               )}
               <SoftRows rows={[
                 { label: 'People', value: `${summary.counts.active} active of ${summary.counts.users}` },
@@ -126,8 +126,8 @@ export default function DirectorySyncCard({ orgId, orgName, canManage }: { orgId
               )}
               <div className="flex flex-col">
                 {summary.tokens.map((t) => (
-                  <div key={t.id} className="flex min-h-11 items-center justify-between gap-3 border-t border-[var(--soft-line)] py-2 first:border-t-0">
-                    <span className="min-w-0 text-[14px] leading-5"><KeyRound aria-hidden className="mr-1.5 inline size-4 text-[var(--soft-muted)]" />{tokenLine(t)}</span>
+                  <div key={t.id} className="flex min-h-11 items-center justify-between gap-3 border-t border-[var(--lx-border)] py-2 first:border-t-0">
+                    <span className="min-w-0 text-body-sm leading-5"><KeyRound aria-hidden className="mr-1.5 inline size-4 text-[var(--lx-fg-muted)]" />{tokenLine(t)}</span>
                     {canManage && !t.revoked_at && <Button variant="outline" size="sm" onClick={() => { setError(null); setRevoking(t.id) }}>Revoke</Button>}
                   </div>
                 ))}
@@ -137,13 +137,13 @@ export default function DirectorySyncCard({ orgId, orgName, canManage }: { orgId
                   <Button variant="outline" disabled={live.length >= MAX_LIVE_TOKENS} onClick={() => { setLabel(''); setFormError(null); setTokenDialog(true) }}>
                     <KeyRound aria-hidden /> Make a token
                   </Button>
-                  {live.length >= MAX_LIVE_TOKENS && <p className="m-0 mt-1 text-[13px] text-[var(--soft-muted)]">A directory holds two tokens at most. Revoke one to make another.</p>}
+                  {live.length >= MAX_LIVE_TOKENS && <p className="m-0 mt-1 text-label text-[var(--lx-fg-muted)]">A directory holds two tokens at most. Revoke one to make another.</p>}
                 </div>
               )}
               {summary.last_errors.length > 0 && (
                 <div className="flex flex-col gap-1">
-                  <p className="m-0 text-[14px] font-medium">Recent problems</p>
-                  <ul className="m-0 list-none p-0 text-[13px] text-[var(--soft-muted)]">{summary.last_errors.slice(0, 5).map((e, i) => <li key={`${e.at}-${i}`}>{errorLine(e)}</li>)}</ul>
+                  <p className="m-0 text-body-sm font-medium">Recent problems</p>
+                  <ul className="m-0 list-none p-0 text-label text-[var(--lx-fg-muted)]">{summary.last_errors.slice(0, 5).map((e, i) => <li key={`${e.at}-${i}`}>{errorLine(e)}</li>)}</ul>
                 </div>
               )}
             </>
@@ -154,9 +154,9 @@ export default function DirectorySyncCard({ orgId, orgName, canManage }: { orgId
       {summary && (
         <>
           <Tray>
-            <p className="m-0 px-1 text-[14px] font-medium"><Users aria-hidden className="mr-1.5 inline size-4" />People from the directory</p>
+            <p className="m-0 px-1 text-body-sm font-medium"><Users aria-hidden className="mr-1.5 inline size-4" />People from the directory</p>
             {users.length === 0 ? (
-              <SoftCard><p className="m-0 text-[14px] text-[var(--soft-muted)]">Nobody has arrived yet.</p></SoftCard>
+              <SoftCard><p className="m-0 text-body-sm text-[var(--lx-fg-muted)]">Nobody has arrived yet.</p></SoftCard>
             ) : (
               <SoftList>
                 {users.map((u) => {
@@ -176,7 +176,7 @@ export default function DirectorySyncCard({ orgId, orgName, canManage }: { orgId
           </Tray>
           {groups.length > 0 && (
             <Tray>
-              <p className="m-0 px-1 text-[14px] font-medium">Groups</p>
+              <p className="m-0 px-1 text-body-sm font-medium">Groups</p>
               <SoftList>
                 {groups.map((g) => (
                   <SoftListRow
@@ -222,7 +222,7 @@ export default function DirectorySyncCard({ orgId, orgName, canManage }: { orgId
         <Field label="A name for it" hint="For example the provider that will use it. Optional.">
           <Input maxLength={80} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Entra ID" />
         </Field>
-        <p className="m-0 text-[13px] leading-5 text-[var(--soft-muted)]">Passkeys and authenticator apps added to your organization's people after single sign-on was set up will not count as proof for it.</p>
+        <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">Passkeys and authenticator apps added to your organization's people after single sign-on was set up will not count as proof for it.</p>
       </FormDialog>
 
       <ConfirmDialog

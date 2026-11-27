@@ -143,7 +143,7 @@ export default function Messaging() {
         footnote={view.saved ? (
           <>
             Saved here, so it wins over config.toml and the environment.{' '}
-            <button type="button" className="cursor-pointer font-medium text-[var(--primary-text)] outline-none hover:underline focus-visible:underline" onClick={() => { setResetError(null); setToReset(channel) }}>
+            <button type="button" className="cursor-pointer font-medium text-[var(--lx-accent-fg)] outline-none hover:underline focus-visible:underline" onClick={() => { setResetError(null); setToReset(channel) }}>
               Use the environment instead
             </button>
           </>
@@ -325,7 +325,7 @@ export default function Messaging() {
       >
         {test && testView && (
           <>
-            <p className="m-0 text-[15px] leading-6 text-[var(--soft-ink-2)]">
+            <p className="m-0 text-body leading-6 text-[var(--lx-fg-muted)]">
               {testView.provider === 'message_central'
                 ? 'Message Central sends one of its own verification codes; it is never checked.'
                 : `One message with no code or link, through ${providerLabel(testView.provider)}.`}

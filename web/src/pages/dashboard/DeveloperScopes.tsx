@@ -92,14 +92,14 @@ export default function DeveloperScopes() {
 
       <SoftSection title="Registered" footnote="Lullaby's own scopes ship with it. Register a scope here when a service that verifies keys, such as the backend, starts to check it.">
         {live.length === 0 ? (
-          <p className="m-0 text-[15px] text-[var(--soft-muted)]">No scopes are registered, so no key or app can be created.</p>
+          <p className="m-0 text-body text-[var(--lx-fg-muted)]">No scopes are registered, so no key or app can be created.</p>
         ) : (
           <SoftList>
             {live.map((s) => (
               <SoftListRow
                 key={s.name}
                 leading={<Tag />}
-                title={<code className="font-mono text-[14px]">{s.name}</code>}
+                title={<code className="font-mono text-body-sm">{s.name}</code>}
                 subtitle={s.description || 'No description'}
                 trailing={<Button variant="outline" onClick={() => { setFormError(null); setRetiring(s) }} aria-label={`Retire scope ${s.name}`}>Retire</Button>}
               />
@@ -115,7 +115,7 @@ export default function DeveloperScopes() {
               <SoftListRow
                 key={s.name}
                 leading={<Tag />}
-                title={<code className="font-mono text-[14px]">{s.name}</code>}
+                title={<code className="font-mono text-body-sm">{s.name}</code>}
                 subtitle={s.description || 'No description'}
                 trailing={(
                   <span className="flex items-center gap-2">

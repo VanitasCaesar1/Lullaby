@@ -122,7 +122,7 @@ export function OrgBrandingPanel({
           onSubmit={(mint) => void doSave(mint)}
           onClose={() => { if (!busy) setConfirmSave(false) }}
         >
-          <p className="m-0 text-[15px]">Every sign-in for this organization shows it at once.</p>
+          <p className="m-0 text-body">Every sign-in for this organization shows it at once.</p>
         </FormDialog>
       )}
       {stepUp && (

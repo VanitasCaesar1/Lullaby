@@ -47,7 +47,7 @@ function ColorField({ label, value, placeholder, error, hint, onChange }: {
           aria-label={`${label}: pick`}
           value={swatch}
           onChange={(e) => onChange(e.target.value)}
-          className="size-11 shrink-0 cursor-pointer rounded-[12px] border border-[var(--line-default)] bg-transparent p-1 [corner-shape:squircle]"
+          className="size-11 shrink-0 cursor-pointer rounded-3 border border-[var(--lx-border-interactive)] bg-transparent p-1 [corner-shape:squircle]"
         />
         <Input
           value={value}
@@ -93,8 +93,8 @@ function AssetField({ label, value, placeholder, error, hint, accept, dark, onCh
   return (
     <Field label={label} error={uploadError ?? error} hint={hint}>
       <div className="flex items-center gap-2">
-        <span className={`${dark ? 'dark ' : ''}grid size-11 shrink-0 place-items-center overflow-hidden rounded-[12px] bg-[var(--soft-tray)] [corner-shape:squircle]`}>
-          {image ? <img src={image} alt="" className="max-h-9 max-w-9 object-contain" referrerPolicy="no-referrer" /> : <ImageUp aria-hidden className="size-5 text-[var(--soft-muted)]" />}
+        <span className={`${dark ? 'dark ' : ''}grid size-11 shrink-0 place-items-center overflow-hidden rounded-3 bg-[var(--lx-bg-subtle)] [corner-shape:squircle]`}>
+          {image ? <img src={image} alt="" className="max-h-9 max-w-9 object-contain" referrerPolicy="no-referrer" /> : <ImageUp aria-hidden className="size-5 text-[var(--lx-fg-muted)]" />}
         </span>
         <Input
           className="min-w-0 flex-1"
@@ -338,10 +338,10 @@ export default function Branding() {
             {scope.kind === 'deployment' ? (
               <>
                 {groupedKeys(deployment.text_keys).map(([group, keys]) => (
-                  <details key={group} className="group rounded-[16px] bg-[var(--soft-tray)] px-4 py-3 [corner-shape:squircle]">
-                    <summary className="cursor-pointer text-[15px] font-semibold text-[var(--soft-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-fill)]">
+                  <details key={group} className="group rounded-4 bg-[var(--lx-bg-subtle)] px-4 py-3 [corner-shape:squircle]">
+                    <summary className="cursor-pointer text-body font-semibold text-[var(--lx-fg)] outline-none">
                       {group}
-                      {keys.some((k) => draft.texts[k.key]?.trim()) ? <span className="ms-2 text-[13px] font-medium text-[var(--primary-text)]">Changed</span> : null}
+                      {keys.some((k) => draft.texts[k.key]?.trim()) ? <span className="ms-2 text-label font-medium text-[var(--lx-accent-fg)]">Changed</span> : null}
                     </summary>
                     <div className="mt-3 flex flex-col gap-3">
                       {keys.map((k) => (
@@ -367,7 +367,7 @@ export default function Branding() {
             <Field label="Help" error={problems.support_url}>
               <Input type="url" value={str('support_url')} placeholder={under.supportUrl ?? 'https://'} onChange={(e) => set('support_url', e.target.value)} />
             </Field>
-            <label className="flex items-center justify-between gap-4 text-[15px] text-[var(--soft-ink)]">
+            <label className="flex items-center justify-between gap-4 text-body text-[var(--lx-fg)]">
               Show “Powered by Lullaby”
               <Switch checked={s.show_powered_by ?? under.showPoweredBy} onCheckedChange={(on) => set('show_powered_by', on)} />
             </label>
@@ -382,7 +382,7 @@ export default function Branding() {
                 value={str('custom_css')}
                 spellCheck={false}
                 placeholder=".sf__card { box-shadow: none; }"
-                className="min-h-32 font-mono text-[13px]"
+                className="min-h-32 font-mono text-label"
                 onChange={(e) => set('custom_css', e.target.value)}
               />
             </Field>
@@ -392,7 +392,7 @@ export default function Branding() {
         <div className="min-w-0 lg:sticky lg:top-4 lg:self-start">
           <section className="flex min-w-0 flex-col gap-3" aria-label="Preview">
             <div className="flex min-h-9 flex-wrap items-center justify-between gap-2 px-1">
-              <h2 className="m-0 text-[18px] font-semibold leading-6">Preview</h2>
+              <h2 className="m-0 text-title-sm font-semibold leading-6">Preview</h2>
               <div className="flex flex-wrap items-center gap-2">
                 <SegmentedPill label="Theme" items={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} value={dark ? 'dark' : 'light'} onChange={(v) => setDark(v === 'dark')} />
                 <SegmentedPill label="Width" items={[{ value: 'desktop', label: 'Desktop' }, { value: 'phone', label: 'Phone' }]} value={width} onChange={setWidth} />
@@ -402,7 +402,7 @@ export default function Branding() {
               <BrandPreview brand={preview} dark={dark} width={width} />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-              <p className="m-0 text-[13px] leading-5 text-[var(--soft-muted)]">
+              <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">
                 {dirty ? 'Not published yet.' : savedAt ? `Published ${new Date(savedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.` : 'Nothing changed here yet.'}
               </p>
               <div className="flex flex-wrap items-center justify-end gap-2">

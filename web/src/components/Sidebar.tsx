@@ -116,12 +116,11 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
         aria-label={collapsed ? item.label : undefined}
         aria-current={active ? 'page' : undefined}
         className={cn(
-          'flex h-10 items-center gap-3 rounded-full px-3 text-[15px] font-medium outline-none transition-colors duration-150',
-          'focus-visible:ring-2 focus-visible:ring-[var(--primary-fill)]',
+          'flex h-10 items-center gap-3 rounded-full px-3 text-body font-medium outline-none transition-colors duration-150',
           collapsed && 'justify-center px-0',
           active
-            ? 'bg-[var(--primary-fill)] text-primary-foreground'
-            : 'text-[var(--soft-ink-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--soft-ink)]',
+            ? 'bg-[var(--lx-solid)] text-primary-foreground'
+            : 'text-[var(--lx-fg-muted)] hover:bg-[var(--lx-hover)] hover:text-[var(--lx-fg)]',
         )}
       >
         <Icon size={18} className="shrink-0" aria-hidden />
@@ -133,8 +132,8 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
   return (
     <aside
       className={cn(
-        'flex h-screen shrink-0 flex-col bg-[var(--surface-rail)] transition-[width] duration-200',
-        'border-e border-[var(--line-subtle)] dark:border-transparent',
+        'flex h-screen shrink-0 flex-col bg-[var(--lx-bg)] transition-[width] duration-200',
+        'border-e border-[var(--lx-border)] dark:border-transparent',
         collapsed ? 'w-[72px]' : 'w-[248px]',
       )}
     >
@@ -147,7 +146,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
           if ('type' in item) {
             if (collapsed) return null
             return (
-              <p key={item.label} className="m-0 px-3 pb-1.5 pt-5 text-[13px] font-medium text-[var(--soft-muted)]">
+              <p key={item.label} className="m-0 px-3 pb-1.5 pt-5 text-label font-medium text-[var(--lx-fg-muted)]">
                 {item.label}
               </p>
             )
@@ -163,7 +162,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
           title={collapsed ? 'Sign out' : undefined}
           aria-label={collapsed ? 'Sign out' : undefined}
           className={cn(
-            'w-full justify-start px-3 text-[15px] font-medium text-[var(--soft-ink-2)] hover:bg-[var(--c-error-surface)] hover:text-[var(--c-error)]',
+            'w-full justify-start px-3 text-body font-medium text-[var(--lx-fg-muted)] hover:bg-[var(--lx-danger-soft)] hover:text-[var(--lx-danger-fg)]',
             collapsed && 'justify-center px-0',
           )}
         >
@@ -175,7 +174,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
           variant="ghost"
           onClick={onToggle}
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className={cn('w-full text-[var(--soft-ink-2)]', collapsed ? 'justify-center' : 'justify-end')}
+          className={cn('w-full text-[var(--lx-fg-muted)]', collapsed ? 'justify-center' : 'justify-end')}
         >
           {collapsed ? <ChevronRight size={16} aria-hidden /> : <ChevronLeft size={16} aria-hidden />}
         </Button>

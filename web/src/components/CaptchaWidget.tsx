@@ -69,7 +69,7 @@ export function CaptchaWidget({ siteKey, tokenRef, widgetRef }: {
     <div>
       <div ref={boxRef} className="min-h-[65px]" aria-label="Security check" />
       {unavailable && (
-        <p className="m-0 mt-2 text-[14px] text-[var(--soft-muted)]" role="status">
+        <p className="m-0 mt-2 text-body-sm text-[var(--lx-fg-muted)]" role="status">
           The security check could not load. Reload the page to try again.
         </p>
       )}

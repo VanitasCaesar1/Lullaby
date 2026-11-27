@@ -39,8 +39,8 @@ export function SignInAgainPrompt({ reason }: { reason: SignInAgainReason }) {
     <Dialog open onOpenChange={() => { /* closed only by signing in again or leaving the console */ }}>
       <DialogContent showCloseButton={false} className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-[18px] font-semibold leading-6">{copy.title}</DialogTitle>
-          <DialogDescription className="text-[14px] leading-5">{copy.body}</DialogDescription>
+          <DialogTitle className="text-title-sm font-semibold leading-6">{copy.title}</DialogTitle>
+          <DialogDescription className="text-body-sm leading-5">{copy.body}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="ghost" disabled={leaving} onClick={() => { window.location.href = '/account/profile' }}>Go to my account</Button>

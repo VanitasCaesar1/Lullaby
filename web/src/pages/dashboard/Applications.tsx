@@ -194,30 +194,30 @@ export default function Applications() {
                 <TableRow key={client.client_id} className="align-top">
                   <TableCell className="max-w-[18rem] py-3 align-top">
                     <div className="flex items-start gap-3">
-                      <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--c-data-surface)] text-[var(--primary-text)] [&_svg]:size-[18px]">
+                      <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)] [&_svg]:size-[18px]">
                         <AppLogo src={client.logo_uri} />
                       </span>
                       <div className="min-w-0">
-                        <p className="m-0 truncate text-[15px] font-medium leading-5">{client.client_name}</p>
+                        <p className="m-0 truncate text-body font-medium leading-5">{client.client_name}</p>
                         <div className="my-0.5 flex flex-wrap gap-1">
                           <TintTag>{client.client_type}</TintTag>
                           {client.first_party && <TintTag tone="blue">first party</TintTag>}
                         </div>
                         <div className="flex items-center">
-                          <code className="truncate font-mono text-[12px] text-[var(--soft-muted)]" title={client.client_id}>{client.client_id}</code>
+                          <code className="truncate font-mono text-caption text-[var(--lx-fg-muted)]" title={client.client_id}>{client.client_id}</code>
                           <CopyButton text={client.client_id} label={`Copy client ID ${client.client_id}`} />
                         </div>
-                        {client.description && <p className="m-0 line-clamp-2 whitespace-normal text-[13px] leading-5 text-[var(--soft-muted)]">{client.description}</p>}
+                        {client.description && <p className="m-0 line-clamp-2 whitespace-normal text-label leading-5 text-[var(--lx-fg-muted)]">{client.description}</p>}
                       </div>
                     </div>
                   </TableCell>
                   <TableCell className="min-w-[17rem] max-w-[26rem] whitespace-normal py-3 align-top">
-                    {client.redirect_uris.map((uri) => <p key={uri} className="m-0 break-all font-mono text-[12px] leading-5 text-[var(--soft-ink-2)]">{uri}</p>)}
+                    {client.redirect_uris.map((uri) => <p key={uri} className="m-0 break-all font-mono text-caption leading-5 text-[var(--lx-fg-muted)]">{uri}</p>)}
                   </TableCell>
                   <TableCell className="hidden max-w-[14rem] whitespace-normal py-3 align-top xl:table-cell">
                     <div className="flex flex-wrap gap-1">{client.scopes.map((s) => <TintTag key={s}>{s}</TintTag>)}</div>
                   </TableCell>
-                  <TableCell className="hidden py-3 text-[14px] text-[var(--soft-ink-2)] align-top xl:table-cell">{client.created_at ? fmt.date(client.created_at) : '—'}</TableCell>
+                  <TableCell className="hidden py-3 text-body-sm text-[var(--lx-fg-muted)] align-top xl:table-cell">{client.created_at ? fmt.date(client.created_at) : '—'}</TableCell>
                   <TableCell className="w-[11rem] py-3 align-top">
                     <div className="flex items-center justify-end gap-0.5">
                       <Button variant="ghost" size="icon-sm" onClick={() => openEdit(client)} aria-label={`Edit ${client.client_name}`} title="Edit"><Pencil /></Button>
@@ -226,7 +226,7 @@ export default function Applications() {
                       {client.client_type === 'confidential' ? (
                         <Button variant="ghost" size="icon-sm" onClick={() => { setConfirmError(''); setToRotate(client) }} aria-label={`Rotate secret of ${client.client_name}`} title="Rotate secret"><RefreshCw /></Button>
                       ) : <span aria-hidden className="size-10 shrink-0" />}
-                      <Button variant="ghost" size="icon-sm" onClick={() => { setConfirmError(''); setToDelete(client) }} aria-label={`Delete ${client.client_name}`} title="Delete" className="text-[var(--c-error)] hover:text-[var(--c-error)]"><Trash2 /></Button>
+                      <Button variant="ghost" size="icon-sm" onClick={() => { setConfirmError(''); setToDelete(client) }} aria-label={`Delete ${client.client_name}`} title="Delete" className="text-[var(--lx-danger-fg)] hover:text-[var(--lx-danger-fg)]"><Trash2 /></Button>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -267,7 +267,7 @@ export default function Applications() {
           hint={editingId ? undefined : 'A confidential client gets its secret once, right after it is created.'}
         />
         <Field label="Redirect URIs" hint="One per line.">
-          <Textarea className="font-mono text-[13px]" rows={3} value={form.redirect_uris} onChange={(e) => set('redirect_uris', e.target.value)} />
+          <Textarea className="font-mono text-label" rows={3} value={form.redirect_uris} onChange={(e) => set('redirect_uris', e.target.value)} />
         </Field>
         <Field label="Scopes" hint="Separated by spaces.">
           <Input value={form.scopes} onChange={(e) => set('scopes', e.target.value)} />
@@ -294,7 +294,7 @@ export default function Applications() {
           onChange={(v) => set('passwordless_sign_up', v)}
         />
         <Field label="After sign-out, return to" hint="One per line. Where /oauth/end-session may send people back after signing out; checked like redirect URIs.">
-          <Textarea className="font-mono text-[13px]" rows={2} value={form.post_logout_redirect_uris} onChange={(e) => set('post_logout_redirect_uris', e.target.value)} />
+          <Textarea className="font-mono text-label" rows={2} value={form.post_logout_redirect_uris} onChange={(e) => set('post_logout_redirect_uris', e.target.value)} />
         </Field>
       </FormDialog>
 
@@ -303,17 +303,17 @@ export default function Applications() {
       <Dialog open={!!secret} onOpenChange={(o) => { if (!o) setSecret(null) }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="pr-8 text-[18px] leading-6 font-semibold">{secret?.title}</DialogTitle>
+            <DialogTitle className="pr-8 text-title-sm leading-6 font-semibold">{secret?.title}</DialogTitle>
           </DialogHeader>
           {secret && (
             <div className="flex flex-col gap-4">
               <Notice tone="warning">Copy the secret now. It is not shown again.</Notice>
               <div>
-                <p className="m-0 mb-1 text-[13px] text-[var(--soft-muted)]">Client ID</p>
-                <code className="font-mono text-[14px]">{secret.client_id}</code>
+                <p className="m-0 mb-1 text-label text-[var(--lx-fg-muted)]">Client ID</p>
+                <code className="font-mono text-body-sm">{secret.client_id}</code>
               </div>
               <div>
-                <p className="m-0 mb-1 text-[13px] text-[var(--soft-muted)]">Client secret</p>
+                <p className="m-0 mb-1 text-label text-[var(--lx-fg-muted)]">Client secret</p>
                 <CopyValue value={secret.client_secret} label="Copy secret" />
               </div>
             </div>

@@ -45,7 +45,7 @@ export function EnvironmentBadge() {
   const href = safeUrl(peerConsoleHref(env.peer))
   return (
     <div className="flex items-center gap-2">
-      <TintTag tone={badge.tone} title={badge.description} aria-label={badge.description} className="h-7 text-[13px]">
+      <TintTag tone={badge.tone} title={badge.description} aria-label={badge.description} className="h-7 text-label">
         {badge.label}
       </TintTag>
       {href && env.peer && (
@@ -53,7 +53,7 @@ export function EnvironmentBadge() {
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className="hidden items-center gap-1 text-[13px] font-medium text-[var(--primary-text)] hover:underline md:inline-flex"
+          className="hidden items-center gap-1 text-label font-medium text-[var(--lx-accent-fg)] hover:underline md:inline-flex"
         >
           {peerLabel(env.peer)}
           <ExternalLink size={13} aria-hidden />

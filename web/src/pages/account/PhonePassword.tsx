@@ -48,7 +48,7 @@ export function PhonePassword() {
       <SoftPage>
         <SoftPageHeader title="Set a password" subtitle="Add a password to an account that signs in with codes" />
         <Notice tone="info">
-          This account already has a password. Change it on the <Link to="/account/security" className="font-semibold text-[var(--primary-text)] underline">Security</Link> page.
+          This account already has a password. Change it on the <Link to="/account/security" className="font-semibold text-[var(--lx-accent-fg)] underline">Security</Link> page.
         </Notice>
       </SoftPage>
     )

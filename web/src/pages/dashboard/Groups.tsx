@@ -115,16 +115,16 @@ export default function Groups() {
             {groups.map((group) => (
               <TableRow key={group.id}>
                 <TableCell>
-                  <button type="button" onClick={() => openGroup(group)} className={`${linkClass} cursor-pointer rounded-md text-[15px]`}>{group.name}</button>
+                  <button type="button" onClick={() => openGroup(group)} className={`${linkClass} cursor-pointer rounded-md text-body`}>{group.name}</button>
                 </TableCell>
-                <TableCell className="hidden max-w-[26rem] truncate text-[14px] text-[var(--soft-ink-2)] md:table-cell" title={group.description ?? undefined}>{group.description || '—'}</TableCell>
-                <TableCell className="text-[14px] text-[var(--soft-ink-2)]">{fmt.date(group.created_at)}</TableCell>
+                <TableCell className="hidden max-w-[26rem] truncate text-body-sm text-[var(--lx-fg-muted)] md:table-cell" title={group.description ?? undefined}>{group.description || '—'}</TableCell>
+                <TableCell className="text-body-sm text-[var(--lx-fg-muted)]">{fmt.date(group.created_at)}</TableCell>
                 <TableCell>
                   <Button variant="ghost" size="icon-sm"
                     onClick={() => { setDeleteError(''); setToDelete(group) }}
                     aria-label={`Delete group ${group.name}`}
                     title="Delete group"
-                    className="text-[var(--c-error)] hover:text-[var(--c-error)]"
+                    className="text-[var(--lx-danger-fg)] hover:text-[var(--lx-danger-fg)]"
                   >
                     <Trash2 />
                   </Button>
@@ -143,14 +143,14 @@ export default function Groups() {
       <Dialog open={!!selectedGroup} onOpenChange={(o) => { if (!o) setSelectedGroup(null) }}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="pr-8 text-[18px] leading-6 font-semibold">{selectedGroup?.name ?? 'Group'}</DialogTitle>
+            <DialogTitle className="pr-8 text-title-sm leading-6 font-semibold">{selectedGroup?.name ?? 'Group'}</DialogTitle>
           </DialogHeader>
           {selectedGroup && (
             <div className="flex flex-col gap-4">
-              {selectedGroup.description && <p className="m-0 text-[14px] leading-5 text-[var(--soft-ink-2)]">{selectedGroup.description}</p>}
+              {selectedGroup.description && <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">{selectedGroup.description}</p>}
               <div className="flex items-end gap-2">
                 <Field label="User ID to add" className="flex-1">
-                  <Input aria-label="User ID to add" placeholder="User ID" value={addUserId} onChange={(e) => setAddUserId(e.target.value)} className="font-mono text-[13px]" />
+                  <Input aria-label="User ID to add" placeholder="User ID" value={addUserId} onChange={(e) => setAddUserId(e.target.value)} className="font-mono text-label" />
                 </Field>
                 <Button onClick={addMember} disabled={!addUserId.trim()}><UserPlus /> Add</Button>
               </div>
@@ -158,16 +158,16 @@ export default function Groups() {
               {loadingMembers ? (
                 <ListSkeleton rows={2} label="Loading members" />
               ) : members.length === 0 ? (
-                <p className="m-0 py-4 text-center text-[14px] text-[var(--soft-muted)]">No members</p>
+                <p className="m-0 py-4 text-center text-body-sm text-[var(--lx-fg-muted)]">No members</p>
               ) : (
-                <div className="flex max-h-64 flex-col overflow-y-auto [&>*+*]:border-t [&>*+*]:border-[var(--soft-line)]">
+                <div className="flex max-h-64 flex-col overflow-y-auto [&>*+*]:border-t [&>*+*]:border-[var(--lx-border)]">
                   {members.map((m) => (
                     <div key={m.user_id} className="flex items-center justify-between gap-3 py-2">
                       <div className="min-w-0">
-                        <Link to={`/dashboard/users/${m.user_id}`} className={`${linkClass} block truncate font-mono text-[13px]`}>{m.user_id}</Link>
-                        <p className="m-0 text-[13px] text-[var(--soft-muted)]">{m.role} · joined {fmt.date(m.joined_at)}</p>
+                        <Link to={`/dashboard/users/${m.user_id}`} className={`${linkClass} block truncate font-mono text-label`}>{m.user_id}</Link>
+                        <p className="m-0 text-label text-[var(--lx-fg-muted)]">{m.role} · joined {fmt.date(m.joined_at)}</p>
                       </div>
-                      <Button variant="ghost" size="icon-sm" onClick={() => removeMember(m.user_id)} aria-label="Remove member" title="Remove member" className="text-[var(--c-error)] hover:text-[var(--c-error)]">
+                      <Button variant="ghost" size="icon-sm" onClick={() => removeMember(m.user_id)} aria-label="Remove member" title="Remove member" className="text-[var(--lx-danger-fg)] hover:text-[var(--lx-danger-fg)]">
                         <X />
                       </Button>
                     </div>

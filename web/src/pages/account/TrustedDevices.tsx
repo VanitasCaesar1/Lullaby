@@ -62,7 +62,7 @@ export function TrustedDevices() {
                   title={device.device_name || 'Unknown device'}
                   subtitle={`${device.browser ? `${device.browser} · ` : ''}${device.os ? `${device.os} · ` : ''}${device.ip_address} · Trusted ${fmt.date(device.trusted_at)} · Last used ${fmt.relative(device.last_used)}`}
                   trailing={
-                    <Button variant="ghost" size="icon-sm" onClick={() => removeDevice(device.id)} aria-label="Remove device" className="text-[var(--soft-muted)] hover:text-[var(--c-error)]">
+                    <Button variant="ghost" size="icon-sm" onClick={() => removeDevice(device.id)} aria-label="Remove device" className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]">
                       <Trash2 />
                     </Button>
                   }

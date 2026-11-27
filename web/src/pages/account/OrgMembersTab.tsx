@@ -251,7 +251,7 @@ export function OrgMembersTab({ orgId, orgName, scopes, myUserId, onLeft, isOwne
                             <Pencil /> Edit roles
                           </Button>
                           {isSelf ? (
-                            <Button variant="ghost" size="sm" disabled={m.role === 'owner'} onClick={leave} title={m.role === 'owner' ? 'Transfer ownership before leaving' : undefined} className="text-[var(--soft-muted)] hover:text-[var(--c-error)]">
+                            <Button variant="ghost" size="sm" disabled={m.role === 'owner'} onClick={leave} title={m.role === 'owner' ? 'Transfer ownership before leaving' : undefined} className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]">
                               <LogOut /> Leave
                             </Button>
                           ) : (
@@ -261,7 +261,7 @@ export function OrgMembersTab({ orgId, orgName, scopes, myUserId, onLeft, isOwne
                               disabled={m.role === 'owner'}
                               onClick={() => remove(m)}
                               aria-label="Remove member"
-                              className="text-[var(--soft-muted)] hover:text-[var(--c-error)]"
+                              className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]"
                             >
                               <Trash2 />
                             </Button>

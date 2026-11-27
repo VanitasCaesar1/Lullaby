@@ -57,7 +57,7 @@ export function PasswordReset() {
         <div className="text-center" role="status">
           <IconBadge tone="positive"><Mail /></IconBadge>
           <StepHeader title="Check your email" className="mb-6">
-            We sent a password reset link to <span className="font-medium text-[var(--soft-ink)]">{email}</span>
+            We sent a password reset link to <span className="font-medium text-[var(--lx-fg)]">{email}</span>
           </StepHeader>
           <TextLink href="/login">Back to sign in</TextLink>
         </div>

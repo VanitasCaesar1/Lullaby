@@ -267,22 +267,22 @@ export default function Organizations() {
                   <TableRow key={org.id} className={canManage ? 'cursor-pointer' : undefined} onClick={() => openOrg(org)}>
                     <TableCell className="max-w-[20rem]">
                       <div className="flex items-center gap-3">
-                        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--c-data-surface)] text-[var(--primary-text)] [&_svg]:size-[18px]"><Building2 /></span>
+                        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)] [&_svg]:size-[18px]"><Building2 /></span>
                         <div className="min-w-0">
                           <div className="flex min-w-0 items-center gap-2">
-                            <button type="button" onClick={(e) => { e.stopPropagation(); openOrg(org) }} className="block min-w-0 max-w-full cursor-pointer truncate rounded-md text-left text-[15px] font-medium leading-5 outline-none hover:text-[var(--primary-text)] focus-visible:ring-2 focus-visible:ring-[var(--primary-fill)]">{org.name}</button>
+                            <button type="button" onClick={(e) => { e.stopPropagation(); openOrg(org) }} className="block min-w-0 max-w-full cursor-pointer truncate rounded-md text-left text-body font-medium leading-5 outline-none hover:text-[var(--lx-accent-fg)]">{org.name}</button>
                             {org.status === 'archived' && <TintTag tone="warning">Archived</TintTag>}
                           </div>
-                          <p className="m-0 truncate text-[13px] leading-5 text-[var(--soft-muted)]">/{org.slug}{org.kind ? ` · ${KIND_LABEL[org.kind]?.toLowerCase() ?? org.kind}` : ''}</p>
+                          <p className="m-0 truncate text-label leading-5 text-[var(--lx-fg-muted)]">/{org.slug}{org.kind ? ` · ${KIND_LABEL[org.kind]?.toLowerCase() ?? org.kind}` : ''}</p>
                         </div>
                       </div>
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{fmt.number(org.member_count ?? 0)}</TableCell>
-                    <TableCell>{org.has_sso ? <TintTag tone="blue">SSO</TintTag> : <span className="text-[14px] text-[var(--soft-muted)]">Standard</span>}</TableCell>
-                    <TableCell className="hidden max-w-[16rem] truncate text-[14px] text-[var(--soft-ink-2)] lg:table-cell">
-                      {org.domains?.[0] ? <>{org.domains[0]}{org.domains.length > 1 ? ` +${org.domains.length - 1}` : ''}</> : <span className="text-[var(--soft-muted)]">None</span>}
+                    <TableCell>{org.has_sso ? <TintTag tone="blue">SSO</TintTag> : <span className="text-body-sm text-[var(--lx-fg-muted)]">Standard</span>}</TableCell>
+                    <TableCell className="hidden max-w-[16rem] truncate text-body-sm text-[var(--lx-fg-muted)] lg:table-cell">
+                      {org.domains?.[0] ? <>{org.domains[0]}{org.domains.length > 1 ? ` +${org.domains.length - 1}` : ''}</> : <span className="text-[var(--lx-fg-muted)]">None</span>}
                     </TableCell>
-                    <TableCell className="hidden text-[14px] text-[var(--soft-ink-2)] xl:table-cell">{fmt.date(org.created_at)}</TableCell>
+                    <TableCell className="hidden text-body-sm text-[var(--lx-fg-muted)] xl:table-cell">{fmt.date(org.created_at)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -299,7 +299,7 @@ export default function Organizations() {
       <Sheet open={!!selectedOrg} onOpenChange={(o) => { if (!o) closeDetail() }}>
         <SheetContent className="w-full overflow-y-auto data-[side=right]:sm:max-w-2xl">
           <SheetHeader>
-            <SheetTitle className="break-words pr-10 text-[18px] leading-6 font-semibold">{selectedOrg?.name ?? 'Organization'}</SheetTitle>
+            <SheetTitle className="break-words pr-10 text-title-sm leading-6 font-semibold">{selectedOrg?.name ?? 'Organization'}</SheetTitle>
             <SheetDescription className="font-mono">{selectedOrg ? `/${selectedOrg.slug}` : ''}</SheetDescription>
           </SheetHeader>
           {selectedOrg && (
@@ -314,7 +314,7 @@ export default function Organizations() {
                 </Notice>
               )}
               {orgDetail && (
-                <p className="m-0 text-[13px] leading-5 text-[var(--soft-muted)]">
+                <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">
                   {KIND_LABEL[orgDetail.kind] ?? orgDetail.kind} · {fmt.number(orgDetail.member_count)} {orgDetail.member_count === 1 ? 'member' : 'members'}
                   {orgDetail.pending_invitations > 0 ? ` · ${orgDetail.pending_invitations} pending ${orgDetail.pending_invitations === 1 ? 'invitation' : 'invitations'}` : ''}
                   {orgDetail.owner ? ` · Owner ${orgDetail.owner.name || orgDetail.owner.email}` : ''}
@@ -381,7 +381,7 @@ export default function Organizations() {
                               disabled={mfaSaving || !orgDetail}
                               onChange={(v) => { setMfaError(null); setMfaPending(v) }}
                             />
-                            {mfaError && <p className="m-0 pb-2 text-[13px] text-[var(--c-error)]" role="alert">{mfaError}</p>}
+                            {mfaError && <p className="m-0 pb-2 text-label text-[var(--lx-danger-fg)]" role="alert">{mfaError}</p>}
                           </SoftCard>
                         </Tray>
                       </SoftSection>

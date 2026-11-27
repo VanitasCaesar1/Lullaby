@@ -83,7 +83,7 @@ export default function SecurityEvents() {
         <SegmentedPill label="Severity" items={FILTERS} value={filter as (typeof FILTERS)[number]['value']} onChange={setFilter} />
         <form onSubmit={applyUser} className="flex flex-wrap items-end gap-2">
           <Field label="User ID" className="w-72 max-w-full">
-            <Input aria-label="Filter by user ID" placeholder="User ID" value={userDraft} onChange={(e) => setUserDraft(e.target.value)} className="font-mono text-[13px]" />
+            <Input aria-label="Filter by user ID" placeholder="User ID" value={userDraft} onChange={(e) => setUserDraft(e.target.value)} className="font-mono text-label" />
           </Field>
           <Button variant="outline" type="submit">Filter</Button>
           {userId && <TextAction onClick={clearUser}>Clear</TextAction>}
@@ -118,9 +118,9 @@ export default function SecurityEvents() {
                     <TableCell className="max-w-[16rem] truncate">
                       <Link to={`/dashboard/users/${event.user_id}`} className={linkClass} title={event.user_email ?? undefined}>{event.user_email || `${event.user_id.slice(0, 8)}…`}</Link>
                     </TableCell>
-                    <TableCell className="hidden font-mono text-[13px] xl:table-cell">{event.ip_address}</TableCell>
-                    <TableCell className="hidden max-w-[18rem] truncate text-[14px] text-[var(--soft-ink-2)] lg:table-cell" title={event.details ?? undefined}>{event.details || '—'}</TableCell>
-                    <TableCell className="text-[14px] text-[var(--soft-ink-2)]" title={fmt.datetime(event.timestamp)}>{fmt.relative(event.timestamp)}</TableCell>
+                    <TableCell className="hidden font-mono text-label xl:table-cell">{event.ip_address}</TableCell>
+                    <TableCell className="hidden max-w-[18rem] truncate text-body-sm text-[var(--lx-fg-muted)] lg:table-cell" title={event.details ?? undefined}>{event.details || '—'}</TableCell>
+                    <TableCell className="text-body-sm text-[var(--lx-fg-muted)]" title={fmt.datetime(event.timestamp)}>{fmt.relative(event.timestamp)}</TableCell>
                   </TableRow>
                 )
               })}

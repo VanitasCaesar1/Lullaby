@@ -1,110 +1,71 @@
 /*
- * The soft kit, from the tokens only: flat canvas, recessed trays, raised cards, the primary colour for the
- * selection and the one action. Dark: the tray steps down to --soft-recessed so raised cards still read as raised,
- * with no outline.
- *
- * The --soft-* aliases live on :root, not on .soft, so a portaled dialog, menu or toast (which sit outside any
- * page root) read the same tokens as the page does.
+ * The soft skin for the shadcn parts a console page already uses (Table, ToggleGroup): the same tray, raised card and
+ * solid selection as the soft kit (components/soft/soft-kit.tsx), from the tokens only. `.soft-skin` sits on the page
+ * root (SoftPage can carry it); portaled sheets and menus are outside it and keep their own look.
  */
-:root {
-  --soft-tray-fill: var(--soft-tray);
-  --soft-card: var(--surface-raised);
-  --soft-ink: var(--text-primary);
-  --soft-ink-2: var(--text-secondary);
-  --soft-muted: var(--text-tertiary);
-  --soft-line: var(--line-subtle);
-}
-
-:root[data-theme='dark'],
-.dark {
-  --soft-tray-fill: var(--soft-recessed);
-}
-
-/* A forced theme on a subtree (the branding preview) takes the aliases from its own tokens. */
-.dark,
-.light {
-  --soft-card: var(--surface-raised);
-  --soft-ink: var(--text-primary);
-  --soft-ink-2: var(--text-secondary);
-  --soft-muted: var(--text-tertiary);
-  --soft-line: var(--line-subtle);
-}
-.light { --soft-tray-fill: var(--soft-tray); }
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    --soft-tray-fill: var(--soft-recessed);
-  }
-}
 
 .soft {
-  color: var(--soft-ink);
+  color: var(--lx-fg);
 }
-
-/*
- * Soft skin for the shadcn parts a console page already uses (Table, ToggleGroup): the same tray /
- * raised-card / primary-selection language without restyling every table. `.soft-skin` sits on the
- * page root (SoftPage can carry it); portaled sheets and menus are outside it and keep their own look.
- */
 
 /* shadcn Table: a raised card, quiet header, roomy rows with hairlines and a soft hover. */
 .soft-skin [data-slot='table-container'] {
-  border-radius: 24px;
-  background: var(--soft-card);
-  box-shadow: var(--shadow-raised);
-  padding: 4px 10px;
+  border-radius: var(--lx-radius-5);
+  background: var(--lx-surface);
+  box-shadow: var(--lx-shadow-raised);
+  padding: var(--lx-space-1) var(--lx-space-3);
 }
 .soft-skin [data-slot='table'] {
-  font-size: 0.9375rem;
+  font-size: var(--text-body);
 }
 .soft-skin [data-slot='table-header'] tr {
-  border-bottom-color: var(--soft-line);
+  border-bottom-color: var(--lx-border);
 }
 .soft-skin [data-slot='table-head'] {
-  height: 2.75rem;
-  font-size: 0.8125rem;
+  height: var(--lx-control-md);
+  font-size: var(--text-label);
   font-weight: 500;
-  color: var(--soft-muted);
+  color: var(--lx-fg-muted);
 }
 .soft-skin [data-slot='table-row'] {
-  border-color: var(--soft-line);
+  border-color: var(--lx-border);
 }
 .soft-skin [data-slot='table-body'] [data-slot='table-row'] {
   height: 3.5rem;
 }
 .soft-skin [data-slot='table-body'] [data-slot='table-row']:hover {
-  background: var(--surface-hover);
+  background: var(--lx-hover);
 }
 .soft-skin [data-slot='table-footer'] {
   background: transparent;
-  border-color: var(--soft-line);
+  border-color: var(--lx-border);
   font-weight: 600;
 }
 
-/* shadcn ToggleGroup (filters): a recessed track; the chosen item is a solid primary pill. */
+/* shadcn ToggleGroup (filters): a recessed track; the chosen item is a solid pill. */
 .soft-skin [data-slot='toggle-group'] {
   gap: 2px;
-  padding: 4px;
-  border-radius: 9999px;
-  background: var(--soft-tray-fill);
-  box-shadow: var(--shadow-recessed);
+  padding: var(--lx-space-1);
+  border-radius: var(--lx-radius-full);
+  background: var(--lx-tray);
+  box-shadow: var(--lx-shadow-inset);
 }
 .soft-skin [data-slot='toggle-group-item'] {
   height: 2.25rem;
-  padding-inline: 1rem;
+  padding-inline: var(--lx-space-4);
   border: 0;
-  border-radius: 9999px;
+  border-radius: var(--lx-radius-full);
   background: transparent;
-  color: var(--soft-ink-2);
-  font-size: 0.875rem;
+  color: var(--lx-fg-muted);
+  font-size: var(--text-body-sm);
   font-weight: 600;
   box-shadow: none;
 }
 .soft-skin [data-slot='toggle-group-item']:hover {
-  background: var(--surface-hover);
-  color: var(--soft-ink);
+  background: var(--lx-hover);
+  color: var(--lx-fg);
 }
 .soft-skin [data-slot='toggle-group-item'][data-pressed] {
-  background: var(--primary-fill);
-  color: var(--on-primary);
+  background: var(--lx-solid);
+  color: var(--lx-on-solid);
 }

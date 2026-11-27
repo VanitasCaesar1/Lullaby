@@ -35,7 +35,7 @@ interface Form {
 }
 
 function ScopeTags({ scopes }: { scopes: string[] }) {
-  if (scopes.length === 0) return <span className="text-[13px] text-[var(--soft-muted)]">No permissions</span>
+  if (scopes.length === 0) return <span className="text-label text-[var(--lx-fg-muted)]">No permissions</span>
   return (
     <span className="flex flex-wrap gap-1.5">
       {scopes.map((s) => (
@@ -61,7 +61,7 @@ function ScopePicker({ vocabulary, held, anyScope, value, onChange }: {
     <div className="flex flex-col gap-3" role="group" aria-label="Permissions">
       {groupScopes(vocabulary).map((g) => (
         <div key={g.id} className="flex flex-col gap-1.5">
-          <p className="m-0 text-[13px] font-semibold text-[var(--soft-ink-2)]">{g.label}</p>
+          <p className="m-0 text-label font-semibold text-[var(--lx-fg-muted)]">{g.label}</p>
           <div className="flex flex-wrap gap-2">
             {g.scopes.map((s) => {
               const allowed = anyScope || held.includes(s) || value.includes(s)
@@ -72,7 +72,7 @@ function ScopePicker({ vocabulary, held, anyScope, value, onChange }: {
                   disabled={!allowed}
                   onPressedChange={() => toggle(s)}
                   title={allowed ? undefined : 'You do not hold this permission, so you cannot put it in a role'}
-                  className="h-9 rounded-full bg-[var(--soft-tray)] px-4 font-mono text-[13px] font-semibold text-[var(--soft-ink-2)] hover:bg-[var(--surface-hover)] aria-pressed:bg-[var(--primary-fill)] aria-pressed:text-primary-foreground aria-pressed:hover:bg-[var(--primary-fill)]"
+                  className="h-9 rounded-full bg-[var(--lx-bg-subtle)] px-4 font-mono text-label font-semibold text-[var(--lx-fg-muted)] hover:bg-[var(--lx-hover)] aria-pressed:bg-[var(--lx-solid)] aria-pressed:text-primary-foreground aria-pressed:hover:bg-[var(--lx-solid)]"
                 >
                   {isAdministrative(s) && <ShieldAlert aria-label="Manages the organization" />}
                   {s}
@@ -226,7 +226,7 @@ export default function RolesEditor({ orgId, scopes, canEdit, isOwner, isPlatfor
                         size="icon-sm"
                         aria-label={`Delete ${r.display_name}`}
                         onClick={() => { setRemoveError(''); setRemoving(r) }}
-                        className="text-[var(--soft-muted)] hover:text-[var(--c-error)]"
+                        className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]"
                       >
                         <Trash2 />
                       </Button>

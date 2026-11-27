@@ -936,7 +936,7 @@ export function UniversalLogin() {
       const dataUrl = await QRCode.toDataURL(res.qr_uri, {
         width: 200,
         margin: 2,
-        color: { dark: '#000000', light: '#FFFFFF' },
+        color: { dark: '#000000', light: '#FFFFFF' }, // design-allow: hex (a QR code is dark on light in every theme)
       })
       setEnrollQr(dataUrl)
       setEnrollSecret(res.secret)
@@ -1168,11 +1168,11 @@ export function UniversalLogin() {
                     />
                   </InputGroup>
                   {identifierHint ? (
-                    <p id="identifier-hint" className="m-0 text-[14px] leading-5 text-[var(--soft-ink-2)]" aria-live="polite">
+                    <p id="identifier-hint" className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]" aria-live="polite">
                       {t('ul.did_you_mean', "Did you mean")}{' '}
                       <button
                         type="button"
-                        className="cursor-pointer rounded-full border-0 bg-transparent p-0 text-[14px] font-semibold text-[var(--primary-text)] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[var(--primary-fill)]"
+                        className="cursor-pointer rounded-full border-0 bg-transparent p-0 text-body-sm font-semibold text-[var(--lx-accent-fg)] outline-none hover:underline"
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => {
                           setIdentifier(identifierHint)
@@ -1211,13 +1211,13 @@ export function UniversalLogin() {
                     </Button>
                   )}
                   {showCreateAccount && (
-                    <p className="m-0 pt-2 text-center text-[14px] text-[var(--soft-ink-2)]">
+                    <p className="m-0 pt-2 text-center text-body-sm text-[var(--lx-fg-muted)]">
                       {t('ul.no_account_yet', "No account yet?")}{' '}
                       {/* A new email entered above leads to the code-first sign-up; this only puts the person there. */}
                       <button
                         type="button"
                         onClick={() => document.getElementById('identifier')?.focus()}
-                        className="rounded-full border-0 bg-transparent p-0 text-[14px] font-semibold text-[var(--primary-text)] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[var(--primary-fill)]"
+                        className="rounded-full border-0 bg-transparent p-0 text-body-sm font-semibold text-[var(--lx-accent-fg)] outline-none hover:underline"
                       >
                         {t('sign_in.create_account', 'Create account')}
                       </button>
@@ -1240,7 +1240,7 @@ export function UniversalLogin() {
                   : isEmail ? t('code.title_email', 'Verify your email') : t('code.title_phone', 'Verify your phone')}
               >
                 {isEmail ? t('ul.we_sent_a_code_to', "We sent a code to") : t('ul.we_sent_a_code_by_sms_to', "We sent a code by SMS to")}{' '}
-                <span className="font-medium text-[var(--soft-ink)]">{identifier}</span>
+                <span className="font-medium text-[var(--lx-fg)]">{identifier}</span>
               </StepHeader>
 
               {linkSent ? (
@@ -1273,7 +1273,7 @@ export function UniversalLogin() {
                   {/* Resend */}
                   <div className="mt-4 text-center">
                     {resendTimer > 0 ? (
-                      <p className="m-0 text-[14px] text-[var(--soft-muted)]">Resend code in {resendTimer}s</p>
+                      <p className="m-0 text-body-sm text-[var(--lx-fg-muted)]">Resend code in {resendTimer}s</p>
                     ) : (
                       <Button type="button" variant="ghost" size="sm" onClick={handleResendOtp}>
                         {t('ul.didn_t_receive_the_code_resend', "Didn't receive the code? Resend")}
@@ -1294,7 +1294,7 @@ export function UniversalLogin() {
               {/* Alternative methods */}
               {identifyResult?.methods && identifyResult.methods.length > 1 && (
                 <OtherWays>
-                  <p className="m-0 text-[13px] text-[var(--soft-muted)]">{t('ul.other_sign_in_methods', "Other sign-in methods")}</p>
+                  <p className="m-0 text-label text-[var(--lx-fg-muted)]">{t('ul.other_sign_in_methods', "Other sign-in methods")}</p>
                   {identifyResult?.password_set && (
                     <Button type="button" variant="ghost" className="w-full" onClick={switchToPassword}>
                       <Lock aria-hidden /> {t('ul.use_password_instead', "Use password instead")}
@@ -1423,15 +1423,15 @@ export function UniversalLogin() {
               <StepHeader title={identifyResult?.first_name ? t('ul.welcome_back_name', "Welcome back, {name}").replace('{name}', identifyResult.first_name) : t('ul.welcome_back', "Welcome back")}>
                 {t('ul.confirm_your_identity_with_your_passkey', "Confirm your identity with your passkey")}
                 {identifyResult?.passkey_hint && (
-                  <span className="mt-1 block text-[13px] leading-5 text-[var(--soft-muted)]">{identifyResult.passkey_hint}</span>
+                  <span className="mt-1 block text-label leading-5 text-[var(--lx-fg-muted)]">{identifyResult.passkey_hint}</span>
                 )}
               </StepHeader>
 
               <div className="flex flex-col items-center gap-3 py-4">
-                <div className="flex size-16 items-center justify-center rounded-full bg-[var(--c-data-surface)]">
-                  <Fingerprint size={32} className="text-[var(--primary-text)]" aria-hidden />
+                <div className="flex size-16 items-center justify-center rounded-full bg-[var(--lx-info-soft)]">
+                  <Fingerprint size={32} className="text-[var(--lx-accent-fg)]" aria-hidden />
                 </div>
-                <p className="m-0 text-center text-[15px] text-[var(--soft-ink-2)]" aria-live="polite">
+                <p className="m-0 text-center text-body text-[var(--lx-fg-muted)]" aria-live="polite">
                   {loading ? t('ul.waiting_for_your_passkey', "Waiting for your passkey...") : t('ul.passkey_verification_cancelled', "Passkey verification cancelled")}
                 </p>
                 {!loading && (
@@ -1462,7 +1462,7 @@ export function UniversalLogin() {
             <div className={animClass}>
               <BackButton onClick={() => { goBack('identify'); setRegPassword(''); setRegConfirm('') }} />
               <StepHeader title={t('sign_up.title', 'Create your account')}>
-                Create your {productName} account with <span className="font-medium text-[var(--soft-ink)]">{identifier}</span>
+                Create your {productName} account with <span className="font-medium text-[var(--lx-fg)]">{identifier}</span>
               </StepHeader>
 
               <form onSubmit={handleRegister} className="flex flex-col gap-4">
@@ -1535,9 +1535,9 @@ export function UniversalLogin() {
                 <SubmitButton pending={loading} busy={t('ul.verifying', "Verifying...")} disabled={mfaCode.length < 6}>{t('ul.verify', "Verify")}</SubmitButton>
               </form>
 
-              <p className="m-0 mt-4 text-center text-[13px] leading-5 text-[var(--soft-muted)]">
+              <p className="m-0 mt-4 text-center text-label leading-5 text-[var(--lx-fg-muted)]">
                 {t('ul.lost_your_authenticator_app', "Lost your authenticator app?")}{' '}
-                <TextLink href="/recover" className="text-[13px] font-medium">{t('ul.recover_your_account', "Recover your account")}</TextLink>
+                <TextLink href="/recover" className="text-label font-medium">{t('ul.recover_your_account', "Recover your account")}</TextLink>
               </p>
 
               {(mfaMethods.includes('backup') || mfaMethods.includes('passkey')) && (
@@ -1599,16 +1599,16 @@ export function UniversalLogin() {
                 <form onSubmit={handleEnrollTotp} className="flex flex-col gap-5">
                   {enrollQr && (
                     // A QR code needs a light quiet zone to scan, in dark mode too: the one fixed light surface.
-                    <div className="flex justify-center rounded-3xl bg-[var(--on-primary)] p-4">
+                    <div className="flex justify-center rounded-3xl bg-[var(--lx-on-solid)] p-4">
                       <img src={enrollQr} alt={t('ul.scan_this_qr_code', "Scan this QR code with your authenticator app")} className="size-48" />
                     </div>
                   )}
 
                   {enrollSecret && (
                     <div>
-                      <p className="m-0 mb-1.5 text-[13px] text-[var(--soft-muted)]">{t('ul.can_t_scan_enter_this_key', "Can't scan? Enter this key manually:")}</p>
-                      <div className="rounded-2xl bg-[var(--soft-tray)] p-3">
-                        <code className="break-all font-mono text-[13px] text-[var(--soft-ink-2)]">{enrollSecret}</code>
+                      <p className="m-0 mb-1.5 text-label text-[var(--lx-fg-muted)]">{t('ul.can_t_scan_enter_this_key', "Can't scan? Enter this key manually:")}</p>
+                      <div className="rounded-2xl bg-[var(--lx-bg-subtle)] p-3">
+                        <code className="break-all font-mono text-label text-[var(--lx-fg-muted)]">{enrollSecret}</code>
                       </div>
                     </div>
                   )}
@@ -1629,13 +1629,13 @@ export function UniversalLogin() {
                 <div className="flex flex-col gap-5">
                   <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                     {backupCodes.map((code, i) => (
-                      <div key={i} className="rounded-2xl bg-[var(--soft-tray)] px-3 py-2.5 text-center font-mono text-[14px] tracking-wider text-[var(--soft-ink)]">
+                      <div key={i} className="rounded-2xl bg-[var(--lx-bg-subtle)] px-3 py-2.5 text-center font-mono text-body-sm tracking-wider text-[var(--lx-fg)]">
                         {code}
                       </div>
                     ))}
                   </div>
 
-                  <p className="m-0 text-center text-[14px] text-[var(--soft-ink-2)]">{t('ul.each_code_works_once_you_won', "Each code works once. You won't see them again.")}</p>
+                  <p className="m-0 text-center text-body-sm text-[var(--lx-fg-muted)]">{t('ul.each_code_works_once_you_won', "Each code works once. You won't see them again.")}</p>
 
                   <div className="flex flex-col gap-3">
                     <SubmitButton type="button" pending={loading} busy={ssoEnrol ? 'Opening...' : 'Signing in...'} onClick={handleEnrollContinue}>
@@ -1677,9 +1677,9 @@ export function UniversalLogin() {
                 <SubmitButton pending={loading} busy={t('ul.verifying', "Verifying...")}>{t('ul.verify', "Verify")}</SubmitButton>
               </form>
 
-              <p className="m-0 mt-4 text-center text-[13px] leading-5 text-[var(--soft-muted)]">
+              <p className="m-0 mt-4 text-center text-label leading-5 text-[var(--lx-fg-muted)]">
                 {t('ul.lost_your_authenticator_app_and_codes', "Lost your authenticator app and backup codes?")}{' '}
-                <TextLink href="/recover" className="text-[13px] font-medium">{t('ul.recover_your_account', "Recover your account")}</TextLink>
+                <TextLink href="/recover" className="text-label font-medium">{t('ul.recover_your_account', "Recover your account")}</TextLink>
               </p>
 
               {(mfaMethods.includes('totp') || mfaMethods.includes('passkey')) && (
@@ -1736,7 +1736,7 @@ export function UniversalLogin() {
                   {pendingTerms.title ?? t('ul.terms_and_privacy', "Terms of service and privacy policy")}
                 </NoticeLink>
 
-                <label className="flex cursor-pointer items-start gap-3 text-[15px] leading-5 text-[var(--soft-ink)]">
+                <label className="flex cursor-pointer items-start gap-3 text-body leading-5 text-[var(--lx-fg)]">
                   <Checkbox checked={termsAccepted} onCheckedChange={(v) => setTermsAccepted(v === true)} className="mt-px size-5 rounded-md" />
                   <span>{t('ul.i_have_read_and_accept_them', "I have read and accept them")}</span>
                 </label>
@@ -1825,7 +1825,7 @@ export function UniversalLogin() {
                 <SubmitButton>{t('ul.continue_with_sso', "Continue with SSO")}</SubmitButton>
               </form>
 
-              <p className="m-0 mt-4 text-center text-[13px] text-[var(--soft-muted)]">
+              <p className="m-0 mt-4 text-center text-label text-[var(--lx-fg-muted)]">
                 {t('ul.don_t_know_your_org_slug', "Don't know your org slug? Contact your IT administrator.")}
               </p>
             </div>

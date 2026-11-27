@@ -10,6 +10,14 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
 
 ### Added
 
+- Design system, phase 1 (`docs/designs/design-system.md`): the web's tokens in three layers, generated from one table
+  (`web/scripts/gen-tokens.mjs`): 12-step accent, grey and status scales (`--lx-accent-1…12` …), the semantic tokens
+  components read (`--lx-bg`, `--lx-fg`, `--lx-solid`, `--lx-danger-fg` …), a type scale (`text-caption` …
+  `text-display`), space, radius (`rounded-1…6`, one radius factor), elevation (`shadow-raised`, `shadow-popover`,
+  `shadow-dialog`) and motion tokens. `npm run check:design` (also in the image build) fails on raw sizes, radii,
+  shadows, hex colours, palette classes, undefined variables and the old token names in Lullaby's own code.
+  `node scripts/shots.mjs --visual --check` compares 24 screens in light and dark, at 1280 and 390 wide, with their
+  baselines and runs axe on each.
 - Branding per organization: an organization's logo, icon, colours, message, help link and name go over the app's and
   the deployment's on its sign-ins (`organization` on `/authorize` and the hosted pages, invitations, its SSO). Edited
   in the console (`/admin/organizations/:id/branding`, step-up) and by the organization's admins with
@@ -30,6 +38,13 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
   names); an SSO identity's `raw_attributes.groups_overage` says when Entra sent a Graph link instead of the groups.
 
 ### Changed
+
+- The web's old token names (`--primary-fill`, `--on-primary`, `--soft-*`, `--surface-*`, `--text-*`, `--line-*`,
+  `--c-*`) are aliases of the `--lx-*` tokens for one release; custom CSS that reads them keeps working, and should
+  move to the new names. `--success`, `--warning`, `--radius` and `--radius-element` are defined at last.
+- One focus style everywhere: a 2px ring outline at a 2px offset, on keyboard focus. Dialogs, popovers, menus and
+  selects animate again (fade and grow in, quicker out; a fade only with reduced motion). The active tab's label and
+  the overlays' scrim come from the tokens (`--lx-on-solid`, `--lx-overlay`), not white and black.
 
 - Lullaby's own look follows its new app icon, a sleeping keyhole on a night sky: the mark in the console and above the
   sign-in card, the favicon, and the default palette (light: cream canvas, navy ink, primary `#2b3fd0`; dark: night

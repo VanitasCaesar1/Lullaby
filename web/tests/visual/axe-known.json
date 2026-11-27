@@ -1,0 +1,10 @@
+[
+  "console-dialog-dark aria-command-name: span[data-type=\"inside\"][data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(3)",
+  "console-dialog-dark aria-command-name: span[data-type=\"inside\"][data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(5)",
+  "console-dialog-light aria-command-name: span[data-type=\"inside\"][data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(3)",
+  "console-dialog-light aria-command-name: span[data-type=\"inside\"][data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(5)",
+  "console-sheet-dark aria-command-name: span[data-type=\"inside\"][data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(3)",
+  "console-sheet-dark aria-command-name: span[data-type=\"inside\"][data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(5)",
+  "console-sheet-light aria-command-name: span[data-type=\"inside\"][data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(3)",
+  "console-sheet-light aria-command-name: span[data-type=\"inside\"][data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(5)"
+]

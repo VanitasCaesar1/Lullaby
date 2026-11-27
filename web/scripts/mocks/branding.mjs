@@ -33,8 +33,15 @@ const ACME = {
   texts: { 'sign_in.title': 'Welcome to {product}', 'sign_in.subtitle': 'Sign in with your work email' },
 }
 
-/** Per-app brands over the deployment's. */
+/** Per-app brands over the deployment's. brand-pale, brand-ink and brand-neon are the visual run's awkward samples. */
+const sample = (id, name, primary, onPrimary, primaryDark, onPrimaryDark) => (d) => ({
+  ...d, client_id: id, app_name: name, display_name: name,
+  colors: { ...d.colors, primary, on_primary: onPrimary, primary_dark: primaryDark, on_primary_dark: onPrimaryDark },
+})
 const APP_BRANDS = {
+  'brand-pale': sample('brand-pale', 'Sunbeam', '#f6e27a', '#1a1a22', '#f6e27a', '#1a1a22'),
+  'brand-ink': sample('brand-ink', 'Inkwell', '#111114', '#ffffff', '#e4e4e8', '#1a1a22'),
+  'brand-neon': sample('brand-neon', 'Voltage', '#39ff14', '#1a1a22', '#39ff14', '#1a1a22'),
   'brand-demo': (d) => ({
     ...d, client_id: 'brand-demo', app_name: 'Northwind', display_name: 'Northwind',
     colors: { ...d.colors, primary: '#0f766e', on_primary: '#ffffff', primary_dark: '#2dd4bf', on_primary_dark: '#1a1a22' },

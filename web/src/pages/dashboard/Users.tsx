@@ -258,9 +258,9 @@ export default function Users() {
             {bulkOutcome.failures.length > 0 && (
               <ul className="m-0 flex list-none flex-col gap-1 p-0" aria-label="Accounts not changed">
                 {bulkOutcome.failures.map((f) => (
-                  <li key={f.id} className="text-[14px] leading-5">
-                    <span className="font-medium text-[var(--soft-ink)]">{f.label}</span>
-                    <span className="text-[var(--soft-ink-2)]"> · {f.reason}</span>
+                  <li key={f.id} className="text-body-sm leading-5">
+                    <span className="font-medium text-[var(--lx-fg)]">{f.label}</span>
+                    <span className="text-[var(--lx-fg-muted)]"> · {f.reason}</span>
                   </li>
                 ))}
               </ul>
@@ -309,12 +309,12 @@ export default function Users() {
                     </TableCell>}
                     <TableCell>
                       <div className="flex items-center gap-3">
-                        <span aria-hidden className="hidden size-9 shrink-0 place-items-center rounded-full bg-[var(--c-data-surface)] text-[13px] font-semibold text-[var(--primary-text)] lg:grid">
+                        <span aria-hidden className="hidden size-9 shrink-0 place-items-center rounded-full bg-[var(--lx-info-soft)] text-label font-semibold text-[var(--lx-accent-fg)] lg:grid">
                           {label[0]?.toUpperCase()}
                         </span>
                         <div className="min-w-0 max-w-[11rem] lg:max-w-[13rem] xl:max-w-[16rem] 2xl:max-w-[22rem]">
-                          <p className="m-0 flex items-center gap-1.5 text-[15px] font-medium leading-5"><span className="truncate" title={user.name || undefined}>{user.name || '—'}</span>{user.role !== 'user' && <TintTag tone="blue" className="xl:hidden">{consoleRoleLabel(user.role)}</TintTag>}</p>
-                          <p className="m-0 truncate text-[13px] leading-5 text-[var(--soft-muted)]" title={[user.email, user.phone].filter(Boolean).join(' · ')}>{[user.email, user.phone].filter(Boolean).join(' · ')}</p>
+                          <p className="m-0 flex items-center gap-1.5 text-body font-medium leading-5"><span className="truncate" title={user.name || undefined}>{user.name || '—'}</span>{user.role !== 'user' && <TintTag tone="blue" className="xl:hidden">{consoleRoleLabel(user.role)}</TintTag>}</p>
+                          <p className="m-0 truncate text-label leading-5 text-[var(--lx-fg-muted)]" title={[user.email, user.phone].filter(Boolean).join(' · ')}>{[user.email, user.phone].filter(Boolean).join(' · ')}</p>
                         </div>
                       </div>
                     </TableCell>
@@ -326,8 +326,8 @@ export default function Users() {
                       </div>
                     </TableCell>
                     <TableCell className="hidden 2xl:table-cell"><StatusDot tone={user.mfa_enabled ? 'positive' : 'neutral'} label={user.mfa_enabled ? 'On' : 'Off'} /></TableCell>
-                    <TableCell className="hidden text-[14px] text-[var(--soft-ink-2)] lg:table-cell">{user.last_login ? fmt.relative(user.last_login) : 'Never'}</TableCell>
-                    <TableCell className="hidden text-[14px] text-[var(--soft-ink-2)] 2xl:table-cell">{fmt.date(user.created_at)}</TableCell>
+                    <TableCell className="hidden text-body-sm text-[var(--lx-fg-muted)] lg:table-cell">{user.last_login ? fmt.relative(user.last_login) : 'Never'}</TableCell>
+                    <TableCell className="hidden text-body-sm text-[var(--lx-fg-muted)] 2xl:table-cell">{fmt.date(user.created_at)}</TableCell>
                     <TableCell>
                       <div className="flex items-center justify-end gap-0.5">
                         <Button variant="ghost" size="icon-xs" onClick={() => navigate(`/dashboard/users/${user.id}`)} aria-label={`View ${label}`} title="View"><Eye /></Button>
@@ -339,7 +339,7 @@ export default function Users() {
                         ) : (
                           <Button variant="ghost" size="icon-xs" onClick={() => openAction({ kind: 'suspend', user })} aria-label={`Suspend ${label}`} title="Suspend"><Ban /></Button>
                         ))}
-                        {allow('users.delete') && <Button variant="ghost" size="icon-xs" onClick={() => openAction({ kind: 'delete', user })} aria-label={`Delete ${label}`} title="Delete" className="text-[var(--c-error)] hover:text-[var(--c-error)]"><Trash2 /></Button>}
+                        {allow('users.delete') && <Button variant="ghost" size="icon-xs" onClick={() => openAction({ kind: 'delete', user })} aria-label={`Delete ${label}`} title="Delete" className="text-[var(--lx-danger-fg)] hover:text-[var(--lx-danger-fg)]"><Trash2 /></Button>}
                       </div>
                     </TableCell>
                   </TableRow>

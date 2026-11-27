@@ -73,7 +73,7 @@ export default function OrgMetadata({ orgId }: { orgId: string }) {
         <Tray>
           <SoftCard className="p-5">
             <SoftField label="Public metadata (JSON)" htmlFor="org-public-metadata" error={publicCheck.ok ? undefined : publicCheck.reason}>
-              <Textarea id="org-public-metadata" rows={6} spellCheck={false} className="font-mono text-[13px]" value={pub} onChange={(e) => setPub(e.target.value)} />
+              <Textarea id="org-public-metadata" rows={6} spellCheck={false} className="font-mono text-label" value={pub} onChange={(e) => setPub(e.target.value)} />
             </SoftField>
           </SoftCard>
         </Tray>
@@ -82,7 +82,7 @@ export default function OrgMetadata({ orgId }: { orgId: string }) {
         <Tray>
           <SoftCard className="p-5">
             <SoftField label="Private metadata (JSON)" htmlFor="org-private-metadata" error={privateCheck.ok ? undefined : privateCheck.reason}>
-              <Textarea id="org-private-metadata" rows={6} spellCheck={false} className="font-mono text-[13px]" value={priv} onChange={(e) => setPriv(e.target.value)} />
+              <Textarea id="org-private-metadata" rows={6} spellCheck={false} className="font-mono text-label" value={priv} onChange={(e) => setPriv(e.target.value)} />
             </SoftField>
           </SoftCard>
         </Tray>

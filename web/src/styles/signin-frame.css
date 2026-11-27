@@ -19,20 +19,20 @@
  */
 
 .sf {
-  --sf-ink: var(--text-primary);
-  --sf-ink-2: var(--text-secondary);
-  --sf-muted: var(--text-tertiary);
-  --sf-line: var(--line-subtle);
-  --sf-ease: cubic-bezier(0.23, 1, 0.32, 1);
-  --sf-shade: #181828;
-  --sf-tint: var(--brand-accent, var(--primary-fill));
-  --sf-card-radius: 24px;
+  --sf-ink: var(--lx-fg);
+  --sf-ink-2: var(--lx-fg-muted);
+  --sf-muted: var(--lx-fg-muted);
+  --sf-line: var(--lx-border);
+  --sf-ease: var(--lx-ease-out);
+  --sf-shade: var(--lx-gray-12);
+  --sf-tint: var(--brand-accent, var(--lx-solid));
+  --sf-card-radius: var(--lx-radius-5);
   container: sf / inline-size;
   position: relative;
   display: flex;
   min-height: 100dvh;
   overflow: clip;
-  background-color: var(--surface-canvas);
+  background-color: var(--lx-bg);
   background-image: radial-gradient(
     120% 60% at 50% 0%,
     color-mix(in srgb, var(--sf-tint) 9%, transparent),
@@ -42,25 +42,36 @@
   font-family: var(--font-sans);
 }
 
-/* The brand's primary on the frame, light and dark, and the tokens derived from it. */
+/*
+ * The brand's accent on the frame, light and dark, with Lullaby's own as the fallback, and the tokens derived from
+ * it. Today's names are declared again here so an operator's custom CSS that reads them sees the frame's brand.
+ */
 .sf[data-branded] {
-  --primary-fill: var(--b-primary, #2b3fd0);
-  --on-primary: var(--b-on-primary, #ffffff);
-  --primary-fill-pressed: color-mix(in oklab, var(--primary-fill) 86%, #000000);
-  --primary-text: color-mix(in oklab, var(--primary-fill) 82%, #000000);
-  --shadow-action: 0 6px 16px color-mix(in srgb, var(--primary-fill) 24%, transparent), 0 1px 3px color-mix(in srgb, var(--primary-fill) 20%, transparent);
-  background-color: var(--brand-canvas, var(--surface-canvas));
+  --lx-solid: var(--b-primary, var(--lx-accent-9));
+  --lx-on-solid: var(--b-on-primary, var(--lx-on-solid));
+  --lx-solid-hover: color-mix(in oklab, var(--lx-solid) 86%, black);
+  --lx-accent-fg: color-mix(in oklab, var(--lx-solid) 82%, black);
+  --lx-accent-soft: color-mix(in srgb, var(--lx-solid) 14%, var(--lx-surface));
+  --lx-accent-soft-hover: color-mix(in srgb, var(--lx-solid) 22%, var(--lx-surface));
+  --lx-ring: var(--lx-solid);
+  --lx-shadow-action: 0 6px 16px color-mix(in srgb, var(--lx-solid) 24%, transparent), 0 1px 3px color-mix(in srgb, var(--lx-solid) 20%, transparent);
+  --primary-fill: var(--lx-solid);
+  --on-primary: var(--lx-on-solid);
+  --primary-fill-pressed: var(--lx-solid-hover);
+  --primary-text: var(--lx-accent-fg);
+  --shadow-action: var(--lx-shadow-action);
+  background-color: var(--brand-canvas, var(--lx-bg));
 }
 :root[data-theme='dark'] .sf[data-branded],
 .dark .sf[data-branded],
 .sf[data-branded].dark {
-  --primary-fill: var(--b-primary-dark, #8fa2ff);
-  --on-primary: var(--b-on-primary-dark, #1a1a22);
-  --primary-text: color-mix(in oklab, var(--primary-fill) 58%, #ffffff);
-  --shadow-action: 0 6px 16px color-mix(in srgb, var(--primary-fill) 30%, transparent), 0 1px 3px rgba(0, 0, 0, 0.3);
-  --sf-shade: #000000;
-  --sf-tint: var(--primary-fill);
-  background-color: var(--brand-canvas-dark, var(--surface-canvas));
+  --lx-solid: var(--b-primary-dark, var(--lx-accent-9));
+  --lx-on-solid: var(--b-on-primary-dark, var(--lx-on-solid));
+  --lx-accent-fg: color-mix(in oklab, var(--lx-solid) 58%, white);
+  --lx-shadow-action: 0 6px 16px color-mix(in srgb, var(--lx-solid) 30%, transparent), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --sf-shade: black;
+  --sf-tint: var(--lx-solid);
+  background-color: var(--brand-canvas-dark, var(--lx-bg));
   background-image: radial-gradient(
     120% 60% at 50% 0%,
     color-mix(in srgb, var(--sf-tint) 12%, transparent),
@@ -69,23 +80,23 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) .sf[data-branded] {
-    --primary-fill: var(--b-primary-dark, #8fa2ff);
-    --on-primary: var(--b-on-primary-dark, #1a1a22);
-    --primary-text: color-mix(in oklab, var(--primary-fill) 58%, #ffffff);
-    --sf-shade: #000000;
-    background-color: var(--brand-canvas-dark, var(--surface-canvas));
+    --lx-solid: var(--b-primary-dark, var(--lx-accent-9));
+    --lx-on-solid: var(--b-on-primary-dark, var(--lx-on-solid));
+    --lx-accent-fg: color-mix(in oklab, var(--lx-solid) 58%, white);
+    --sf-shade: black;
+    background-color: var(--brand-canvas-dark, var(--lx-bg));
   }
 }
 
 /* A preview forced to light inside a dark console. */
 :root .light .sf[data-branded] {
-  --primary-fill: var(--b-primary, #2b3fd0);
-  --on-primary: var(--b-on-primary, #ffffff);
-  --primary-text: color-mix(in oklab, var(--primary-fill) 82%, #000000);
-  --shadow-action: 0 6px 16px color-mix(in srgb, var(--primary-fill) 24%, transparent), 0 1px 3px color-mix(in srgb, var(--primary-fill) 20%, transparent);
-  --sf-shade: #181828;
-  --sf-tint: var(--brand-accent, var(--primary-fill));
-  background-color: var(--brand-canvas, var(--surface-canvas));
+  --lx-solid: var(--b-primary, var(--lx-accent-9));
+  --lx-on-solid: var(--b-on-primary, var(--lx-on-solid));
+  --lx-accent-fg: color-mix(in oklab, var(--lx-solid) 82%, black);
+  --lx-shadow-action: 0 6px 16px color-mix(in srgb, var(--lx-solid) 24%, transparent), 0 1px 3px color-mix(in srgb, var(--lx-solid) 20%, transparent);
+  --sf-shade: var(--lx-gray-12);
+  --sf-tint: var(--brand-accent, var(--lx-solid));
+  background-color: var(--brand-canvas, var(--lx-bg));
   background-image: radial-gradient(
     120% 60% at 50% 0%,
     color-mix(in srgb, var(--sf-tint) 9%, transparent),
@@ -146,7 +157,7 @@
   display: block;
   width: 2rem;
   height: 2rem;
-  border-radius: 10px;
+  border-radius: var(--lx-radius-mark);
   corner-shape: squircle;
   object-fit: cover;
 }
@@ -167,7 +178,7 @@
   padding: 2.25rem 2rem 2rem;
   border-radius: var(--sf-card-radius);
   corner-shape: squircle;
-  background: var(--surface-raised);
+  background: var(--lx-surface);
   color: var(--sf-ink);
   box-shadow:
     0 1px 2px color-mix(in srgb, var(--sf-shade) 5%, transparent),
@@ -190,9 +201,8 @@
   color: var(--sf-muted);
   font-size: 0.8125rem;
 }
-.sf__foot a { border-radius: 999px; outline: none; }
+.sf__foot a { border-radius: var(--lx-radius-full); }
 .sf__foot a:hover { color: var(--sf-ink); }
-.sf__foot a:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-fill) 40%, transparent); }
 .sf__powered { color: var(--sf-muted); font-size: 0.75rem; letter-spacing: 0.01em; }
 
 /* ── Layouts ─────────────────────────────────────────────────────── */
@@ -207,11 +217,11 @@
     flex-shrink: 0;
     align-items: flex-end;
     padding: 3rem;
-    background-color: var(--primary-fill);
-    background-image: var(--b-image, linear-gradient(160deg, color-mix(in oklab, var(--primary-fill) 82%, #ffffff), var(--primary-fill) 60%));
+    background-color: var(--lx-solid);
+    background-image: var(--b-image, linear-gradient(160deg, color-mix(in oklab, var(--lx-solid) 82%, white), var(--lx-solid) 60%));
     background-position: center;
     background-size: cover;
-    color: var(--on-primary);
+    color: var(--lx-on-solid);
   }
 }
 .sf__panel-name {
@@ -225,45 +235,46 @@
 }
 /* Full bleed: the image behind the whole page, under a soft scrim so the card and the footer read. */
 :root .sf[data-branded][data-layout='full_bleed'][data-image] {
-  background-image: linear-gradient(color-mix(in srgb, var(--surface-canvas) 28%, transparent), color-mix(in srgb, var(--surface-canvas) 28%, transparent)), var(--b-image);
+  background-image: linear-gradient(color-mix(in srgb, var(--lx-bg) 28%, transparent), color-mix(in srgb, var(--lx-bg) 28%, transparent)), var(--b-image);
   background-position: center;
   background-size: cover;
 }
 .sf[data-layout='full_bleed'][data-image] .sf__message,
 .sf[data-layout='full_bleed'][data-image] .sf__foot {
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--surface-raised) 82%, transparent);
+  border-radius: var(--lx-radius-full);
+  background: color-mix(in srgb, var(--lx-surface) 82%, transparent);
   padding: 0.25rem 0.875rem;
   justify-self: center;
 }
 .sf[data-layout='full_bleed'][data-image] .sf__message { align-self: center; margin-top: -0.5rem; }
 .sf[data-layout='full_bleed'][data-image] .sf__foot { align-self: center; margin-bottom: 1.5rem; padding-block: 0.5rem; }
 
-/* ── Corners ─────────────────────────────────────────────────────── */
-.sf[data-corners='square'] { --sf-card-radius: 8px; --radius-control: 6px; }
-.sf[data-corners='subtle'] { --sf-card-radius: 14px; --radius-control: 10px; }
-.sf[data-corners='pill'] { --sf-card-radius: 28px; --radius-control: 999px; }
-.sf[data-corners='square'] .sf__card [data-slot='button'],
-.sf[data-corners='subtle'] .sf__card [data-slot='button'] { border-radius: var(--radius-control); }
+/* ── Corners ─────────────────────────────────────────────────────
+   One radius factor: the card and the field follow it; buttons are pills at rounded and pill, and follow the field's
+   corner at square and subtle. Checkboxes and code cells keep their own shapes. */
+.sf[data-corners='square'] { --lx-radius-factor: 0.34; --lx-radius-button: var(--lx-radius-control); }
+.sf[data-corners='subtle'] { --lx-radius-factor: 0.58; --lx-radius-button: var(--lx-radius-control); }
+.sf[data-corners='pill'] { --lx-radius-factor: 1.17; }
+.sf .sf__card [data-slot='button'] { border-radius: var(--lx-radius-button); }
 
 /* ── Buttons ─────────────────────────────────────────────────────── */
 /* Soft: a tint of the primary with the primary's own text. Outline: a ring of it. The one primary stays the one
    action either way. */
 .sf[data-buttons='soft'] .sf__card [data-slot='button'][data-variant='default'] {
-  background: color-mix(in srgb, var(--primary-fill) 14%, var(--surface-raised));
+  background: color-mix(in srgb, var(--lx-solid) 14%, var(--lx-surface));
   box-shadow: none;
-  color: var(--primary-text);
+  color: var(--lx-accent-fg);
 }
 .sf[data-buttons='soft'] .sf__card [data-slot='button'][data-variant='default']:hover {
-  background: color-mix(in srgb, var(--primary-fill) 22%, var(--surface-raised));
+  background: color-mix(in srgb, var(--lx-solid) 22%, var(--lx-surface));
 }
 .sf[data-buttons='outline'] .sf__card [data-slot='button'][data-variant='default'] {
   background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--primary-fill);
-  color: var(--primary-text);
+  box-shadow: inset 0 0 0 1.5px var(--lx-solid);
+  color: var(--lx-accent-fg);
 }
 .sf[data-buttons='outline'] .sf__card [data-slot='button'][data-variant='default']:hover {
-  background: color-mix(in srgb, var(--primary-fill) 8%, transparent);
+  background: color-mix(in srgb, var(--lx-solid) 8%, transparent);
 }
 
 /* ── The console's preview ───────────────────────────────────────── */
@@ -280,34 +291,29 @@
 .sf__card [data-slot='input'],
 .sf__card [data-slot='input-group'] {
   height: 3.25rem;
-  border: 1px solid var(--line-default);
-  border-radius: var(--radius-control);
-  background: var(--surface-field);
+  border: 1px solid var(--lx-border-interactive);
+  border-radius: var(--lx-radius-control);
+  background: var(--lx-input-bg);
   padding-inline: 1rem;
   transition: border-color 150ms var(--sf-ease), box-shadow 150ms var(--sf-ease);
 }
 .sf__card [data-slot='input-group'] { padding-inline: 1rem 0; }
 .sf__card [data-slot='input-group-control'] { padding-inline: 0.25rem 1rem; font-size: 1rem; font-weight: 500; }
-.sf__card [data-slot='input']:focus-visible,
-.sf__card [data-slot='input-group']:has([data-slot='input-group-control']:focus-visible) {
-  border-color: var(--primary-fill);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary-fill) 16%, transparent);
-}
 .sf__card [data-slot='input-group-addon'] { padding: 0; color: var(--sf-ink); font-size: 1rem; font-weight: 600; gap: 0.5rem; }
 .sf__card [data-slot='input-group-addon'] span { color: var(--sf-ink); font-size: 1rem; font-weight: 600; }
 .sf__card [data-slot='input'][aria-invalid='true'],
 .sf__card [data-slot='input-group']:has([aria-invalid='true']) {
-  border-color: var(--c-error);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c-error) 12%, transparent);
+  border-color: var(--lx-danger-fg);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--lx-danger-fg) 12%, transparent);
 }
 /* Full-width buttons in the card are 48px pills. The primary stays the one action. */
-.sf__card [data-slot='button'].w-full { height: var(--control-large); font-size: 0.95rem; }
+.sf__card [data-slot='button'].w-full { height: var(--lx-control-lg); font-size: 0.95rem; }
 /* The other ways in (SSO, directory): a soft tile, not an outline. */
 .sf__card [data-slot='button'][data-variant='outline'] {
-  background: var(--soft-tray);
+  background: var(--lx-bg-subtle);
   box-shadow: none;
   color: var(--sf-ink);
 }
-.sf__card [data-slot='button'][data-variant='outline']:hover { background: var(--soft-recessed); }
+.sf__card [data-slot='button'][data-variant='outline']:hover { background: var(--lx-tray-strong); }
 .sf__card [data-slot='button'][data-variant='outline'] svg { color: var(--sf-ink-2); }
 .sf__card ::placeholder { color: var(--sf-muted); font-weight: 400; opacity: 1; }

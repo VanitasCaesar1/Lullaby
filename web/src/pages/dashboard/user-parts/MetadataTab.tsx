@@ -74,14 +74,14 @@ export function MetadataTab({ userId, readOnlyNote }: { userId: string; readOnly
           <Textarea
             rows={9}
             spellCheck={false}
-            className="font-mono text-[13px] leading-5"
+            className="font-mono text-label leading-5"
             value={drafts[which]}
             onChange={(e) => { setDrafts((d) => ({ ...d, [which]: e.target.value })); setSaved(null) }}
           />
         </Field>
         <div className="mt-3 flex items-center gap-3">
           <BusyButton busy={busy === which} disabled={!dirty || !parsed.ok || over || busy !== null} onClick={() => setConfirming(which)}>Save {which === 'public_metadata' ? 'public' : 'private'}</BusyButton>
-          {saved === which && <span role="status" className="text-[13px] text-[var(--c-positive)]">Saved</span>}
+          {saved === which && <span role="status" className="text-label text-[var(--lx-success-fg)]">Saved</span>}
         </div>
       </SoftCard>
     )
@@ -106,7 +106,7 @@ export function MetadataTab({ userId, readOnlyNote }: { userId: string; readOnly
       >
         <p>{confirming === 'public_metadata' ? 'Apps read public metadata and it goes into the person\'s tokens.' : 'Private metadata stays on the server.'} Confirm it is you to save it.</p>
       </ConfirmDialog>
-      <p className="m-0 px-1 text-[13px] leading-5 text-[var(--soft-muted)]">
+      <p className="m-0 px-1 text-label leading-5 text-[var(--lx-fg-muted)]">
         A change reaches apps when the person's token is next refreshed.
         {data.updated_at ? ` Last changed ${fmt.datetime(data.updated_at)}.` : ' Nothing stored yet.'}
       </p>

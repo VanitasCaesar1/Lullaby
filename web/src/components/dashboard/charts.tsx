@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
 export interface ChartSeries {
   key: string
   label: string
-  /** A CSS colour: a token, e.g. `var(--primary-fill)`. */
+  /** A CSS colour: a token, e.g. `var(--lx-solid)`. */
   color: string
 }
 
@@ -96,7 +96,7 @@ export function TimeChart({
           role="img"
           aria-label={ariaLabel}
           tabIndex={0}
-          className="block overflow-visible rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-fill)]"
+          className="block overflow-visible rounded-xl outline-none"
           onPointerMove={(e) => pick(e.clientX, e.currentTarget)}
           onPointerLeave={() => setActive(null)}
           onBlur={() => setActive(null)}
@@ -115,22 +115,22 @@ export function TimeChart({
 
           {ticks.map((t) => (
             <g key={t}>
-              <line x1={MARGIN.left} x2={width - MARGIN.right} y1={y(t)} y2={y(t)} stroke="var(--soft-line)" strokeWidth={1} />
-              <text x={MARGIN.left - 8} y={y(t)} textAnchor="end" dominantBaseline="middle" fontSize={12} fill="var(--soft-muted)">
+              <line x1={MARGIN.left} x2={width - MARGIN.right} y1={y(t)} y2={y(t)} stroke="var(--lx-border)" strokeWidth={1} />
+              <text x={MARGIN.left - 8} y={y(t)} textAnchor="end" dominantBaseline="middle" fontSize={12} fill="var(--lx-fg-muted)">
                 {compact.format(t)}
               </text>
             </g>
           ))}
 
           {rows.map((r, i) => (i % every === 0 ? (
-            <text key={r.label + i} x={x(i)} y={height - 6} textAnchor="middle" fontSize={12} fill="var(--soft-muted)">{r.label}</text>
+            <text key={r.label + i} x={x(i)} y={height - 6} textAnchor="middle" fontSize={12} fill="var(--lx-fg-muted)">{r.label}</text>
           ) : null))}
 
           {active !== null && kind === 'bars' && (
-            <rect x={MARGIN.left + band * active} y={MARGIN.top} width={band} height={innerH} rx={8} fill="var(--soft-tray-fill)" />
+            <rect x={MARGIN.left + band * active} y={MARGIN.top} width={band} height={innerH} rx={8} fill="var(--lx-tray)" />
           )}
           {active !== null && kind === 'area' && (
-            <line x1={x(active)} x2={x(active)} y1={MARGIN.top} y2={MARGIN.top + innerH} stroke="var(--line-strong)" strokeWidth={1.5} />
+            <line x1={x(active)} x2={x(active)} y1={MARGIN.top} y2={MARGIN.top + innerH} stroke="var(--lx-border-strong)" strokeWidth={1.5} />
           )}
 
           {kind === 'bars' && rows.map((r, i) => {
@@ -155,7 +155,7 @@ export function TimeChart({
               <g key={s.key}>
                 {si === 0 && n > 1 && <path d={`${line} L${x(n - 1)},${y(0)} L${x(0)},${y(0)} Z`} fill={`url(#${gradient})`} />}
                 <path d={line} fill="none" stroke={s.color} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
-                {active !== null && <circle cx={x(active)} cy={y(rows[active].values[s.key] ?? 0)} r={4.5} fill={s.color} stroke="var(--soft-card)" strokeWidth={2} />}
+                {active !== null && <circle cx={x(active)} cy={y(rows[active].values[s.key] ?? 0)} r={4.5} fill={s.color} stroke="var(--lx-surface)" strokeWidth={2} />}
               </g>
             )
           })}
@@ -165,17 +165,17 @@ export function TimeChart({
       {tip && (
         <div
           aria-hidden
-          className="pointer-events-none absolute top-0 z-10 min-w-32 -translate-x-1/2 rounded-2xl bg-[var(--soft-card)] px-3 py-2 text-[13px] leading-5 shadow-[var(--shadow-raised)]"
+          className="pointer-events-none absolute top-0 z-10 min-w-32 -translate-x-1/2 rounded-2xl bg-[var(--lx-surface)] px-3 py-2 text-label leading-5 shadow-raised"
           style={{ left: tipLeft }}
         >
           <p className="m-0 font-semibold">{tip.label}</p>
           {series.map((s) => (
-            <p key={s.key} className="m-0 flex items-center justify-between gap-4 text-[var(--soft-ink-2)]">
+            <p key={s.key} className="m-0 flex items-center justify-between gap-4 text-[var(--lx-fg-muted)]">
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden className="size-2 rounded-full" style={{ background: s.color }} />
                 {s.label}
               </span>
-              <span className="font-semibold tabular-nums text-[var(--soft-ink)]">{fmtValue(tip.values[s.key] ?? 0)}</span>
+              <span className="font-semibold tabular-nums text-[var(--lx-fg)]">{fmtValue(tip.values[s.key] ?? 0)}</span>
             </p>
           ))}
         </div>
@@ -199,7 +199,7 @@ export function TimeChart({
 /** A colour key under or beside a chart. */
 export function ChartLegend({ series }: { series: ChartSeries[] }) {
   return (
-    <div className="flex flex-wrap items-center gap-4 text-[13px] text-[var(--soft-ink-2)]">
+    <div className="flex flex-wrap items-center gap-4 text-label text-[var(--lx-fg-muted)]">
       {series.map((s) => (
         <span key={s.key} className="inline-flex items-center gap-1.5">
           <span aria-hidden className="size-2.5 rounded-full" style={{ background: s.color }} />

@@ -75,12 +75,12 @@ export function EmailChange() {
           <SoftCard className="p-5">
             {sent ? (
               <div className="flex flex-col items-center gap-1 py-4 text-center" role="status">
-                <span aria-hidden className="mb-2 grid size-12 place-items-center rounded-full bg-[var(--c-positive-surface)] text-[var(--c-positive)]">
+                <span aria-hidden className="mb-2 grid size-12 place-items-center rounded-full bg-[var(--lx-success-soft)] text-[var(--lx-success-fg)]">
                   <CheckCircle size={24} />
                 </span>
-                <p className="m-0 text-[16px] font-semibold">Verification sent</p>
-                <p className="m-0 text-[14px] text-[var(--soft-muted)]">
-                  Check <span className="font-medium text-[var(--soft-ink)]">{newEmail}</span> and click the link to confirm.
+                <p className="m-0 text-title-sm font-semibold">Verification sent</p>
+                <p className="m-0 text-body-sm text-[var(--lx-fg-muted)]">
+                  Check <span className="font-medium text-[var(--lx-fg)]">{newEmail}</span> and click the link to confirm.
                 </p>
                 <Button variant="ghost" className="mt-3" onClick={() => { setSent(false); setNewEmail('') }}>
                   Use a different email

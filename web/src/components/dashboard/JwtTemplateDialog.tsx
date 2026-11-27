@@ -134,8 +134,8 @@ export function JwtTemplateDialog({ client, onClose }: { client: OAuthClient | n
         onSubmit={save}
         onClose={onClose}
       >
-        <p className="m-0 text-[14px] leading-5 text-[var(--soft-muted)]">
-          These claims go in this application's access tokens, under <code className="font-mono text-[13px]">lullaby.custom</code>, and in no
+        <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">
+          These claims go in this application's access tokens, under <code className="font-mono text-label">lullaby.custom</code>, and in no
           other app's. Private metadata, email, phone and name cannot be read here.
         </p>
         {loading || !loaded ? (error ? null : <ListSkeleton rows={3} label="Loading claims" />) : (
@@ -145,11 +145,11 @@ export function JwtTemplateDialog({ client, onClose }: { client: OAuthClient | n
               const sourceHasPath = SOURCES.find((s) => s.kind === r.source)?.hasPath
               const message = messageFor(r.key)
               return (
-                <fieldset key={r.key} className="m-0 flex flex-col gap-3 rounded-2xl bg-[var(--soft-recessed)] p-3">
+                <fieldset key={r.key} className="m-0 flex flex-col gap-3 rounded-2xl bg-[var(--lx-tray-strong)] p-3">
                   <legend className="sr-only">Claim {i + 1}</legend>
                   <div className="flex items-end gap-2">
                     <Field label="Claim name" className="min-w-0 flex-1">
-                      <Input value={r.name} aria-label={`Claim ${i + 1} name`} onChange={(e) => update(r.key, { name: e.target.value })} className="font-mono text-[13px]" />
+                      <Input value={r.name} aria-label={`Claim ${i + 1} name`} onChange={(e) => update(r.key, { name: e.target.value })} className="font-mono text-label" />
                     </Field>
                     <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove claim ${r.name || i + 1}`} title="Remove" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}><Trash2 /></Button>
                   </div>
@@ -159,7 +159,7 @@ export function JwtTemplateDialog({ client, onClose }: { client: OAuthClient | n
                       <ChoiceSelect label={`Claim ${i + 1} source`} value={r.source} options={SOURCES.map((s) => ({ id: s.kind, label: s.label }))} onChange={(source: SourceKind) => update(r.key, { source })} />
                       {sourceHasPath && (
                         <Field label="Path" hint="Up to 4 parts separated by dots. Empty reads the whole object.">
-                          <Input value={r.path} className="font-mono text-[13px]" onChange={(e) => update(r.key, { path: e.target.value })} />
+                          <Input value={r.path} className="font-mono text-label" onChange={(e) => update(r.key, { path: e.target.value })} />
                         </Field>
                       )}
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -177,28 +177,28 @@ export function JwtTemplateDialog({ client, onClose }: { client: OAuthClient | n
                       <ChoiceSelect label={`Claim ${i + 1} value type`} value={r.literalType} options={TYPES} onChange={(literalType) => update(r.key, { literalType })} />
                     </div>
                   )}
-                  {message && <p role="alert" className="m-0 text-[13px] leading-5 text-[var(--c-error)]">{message}</p>}
+                  {message && <p role="alert" className="m-0 text-label leading-5 text-[var(--lx-danger-fg)]">{message}</p>}
                 </fieldset>
               )
             })}
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" variant="outline" disabled={atMax} onClick={() => setRows((rs) => [...rs, newRow()])}><Plus /> Add claim</Button>
-              {atMax && <span className="text-[13px] text-[var(--soft-muted)]">At most {limits?.max_claims} claims.</span>}
+              {atMax && <span className="text-label text-[var(--lx-fg-muted)]">At most {limits?.max_claims} claims.</span>}
               {loaded.version > 0 && (
-                <Button type="button" variant="ghost" className="ml-auto text-[var(--c-error)] hover:text-[var(--c-error)]" onClick={() => { setDeleteError(''); setConfirmDelete(true) }}>
+                <Button type="button" variant="ghost" className="ml-auto text-[var(--lx-danger-fg)] hover:text-[var(--lx-danger-fg)]" onClick={() => { setDeleteError(''); setConfirmDelete(true) }}>
                   <Trash2 /> Delete claims
                 </Button>
               )}
             </div>
 
-            <div className="flex flex-col gap-3 border-t border-[var(--line-subtle)] pt-4">
-              <p className="m-0 text-[15px] font-medium">Preview</p>
-              <p className="m-0 text-[13px] leading-5 text-[var(--soft-muted)]">
+            <div className="flex flex-col gap-3 border-t border-[var(--lx-border)] pt-4">
+              <p className="m-0 text-body font-medium">Preview</p>
+              <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">
                 See what one person's token would carry. This reads their public metadata and is recorded in the audit log.
               </p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field label="User ID"><Input value={personId} className="font-mono text-[13px]" onChange={(e) => setPersonId(e.target.value)} /></Field>
-                <Field label="Organization ID (optional)"><Input value={orgId} className="font-mono text-[13px]" onChange={(e) => setOrgId(e.target.value)} /></Field>
+                <Field label="User ID"><Input value={personId} className="font-mono text-label" onChange={(e) => setPersonId(e.target.value)} /></Field>
+                <Field label="Organization ID (optional)"><Input value={orgId} className="font-mono text-label" onChange={(e) => setOrgId(e.target.value)} /></Field>
               </div>
               <div>
                 <BusyButton type="button" variant="outline" busy={previewing} onClick={runPreview}>Preview claims</BusyButton>
@@ -211,7 +211,7 @@ export function JwtTemplateDialog({ client, onClose }: { client: OAuthClient | n
                     <TintTag tone={preview.active_org ? 'positive' : 'neutral'}>{preview.active_org ? 'In the organization' : 'No active organization'}</TintTag>
                   </div>
                   {preview.custom_truncated && <Notice tone="warning">These claims would not fit the token for this person, so the token would carry none of them.</Notice>}
-                  <pre className="m-0 overflow-x-auto rounded-2xl bg-[var(--soft-recessed)] p-3 font-mono text-[12px] leading-5" aria-label="Rendered claims">{preview.custom ? JSON.stringify(preview.custom, null, 2) : 'No claims.'}</pre>
+                  <pre className="m-0 overflow-x-auto rounded-2xl bg-[var(--lx-tray-strong)] p-3 font-mono text-caption leading-5" aria-label="Rendered claims">{preview.custom ? JSON.stringify(preview.custom, null, 2) : 'No claims.'}</pre>
                 </div>
               )}
             </div>

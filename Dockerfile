@@ -15,7 +15,7 @@ WORKDIR /build/web
 RUN npm ci --ignore-scripts
 # The web checks gate the image (RUN_CHECKS=0 skips them, e.g. for a quick local try-out).
 ARG RUN_CHECKS=1
-RUN if [ "$RUN_CHECKS" = "1" ]; then npm run typecheck && npm test; fi
+RUN if [ "$RUN_CHECKS" = "1" ]; then npm run typecheck && npm test && npm run check:design; fi
 # vite writes to ../static, i.e. /build/static.
 RUN npm run build
 

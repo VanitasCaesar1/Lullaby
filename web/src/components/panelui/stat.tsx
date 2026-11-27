@@ -38,7 +38,7 @@
  * done in CSS from data attributes, so a Server Component can render it.
  */
 import type { ComponentProps } from 'react';
-import { tv } from 'tailwind-variants';
+import { tv } from '@/lib/tw';
 
 const statVariants = tv({
   slots: {

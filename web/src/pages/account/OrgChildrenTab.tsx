@@ -14,13 +14,13 @@ const slugify = (s: string) =>
 function Node({ node, depth, rootId }: { node: AccountOrgTreeNode; depth: number; rootId: string }) {
   return (
     <>
-      <div className="flex min-h-12 flex-wrap items-center gap-2 border-t border-[var(--soft-line)] py-2 first:border-t-0" style={{ paddingLeft: depth * 20 }}>
-        <Building2 size={16} className="shrink-0 text-[var(--soft-muted)]" aria-hidden />
-        <span className="text-[15px] font-medium">{node.name}</span>
+      <div className="flex min-h-12 flex-wrap items-center gap-2 border-t border-[var(--lx-border)] py-2 first:border-t-0" style={{ paddingLeft: depth * 20 }}>
+        <Building2 size={16} className="shrink-0 text-[var(--lx-fg-muted)]" aria-hidden />
+        <span className="text-body font-medium">{node.name}</span>
         <KindChip kind={node.kind} />
         {node.status !== 'active' && <StatusChip status={node.status} />}
         {node.id !== rootId && (
-          <Link to={`/account/organizations/${node.id}`} className="ml-auto text-[14px] font-semibold text-[var(--primary-text)] hover:underline">Open</Link>
+          <Link to={`/account/organizations/${node.id}`} className="ml-auto text-body-sm font-semibold text-[var(--lx-accent-fg)] hover:underline">Open</Link>
         )}
       </div>
       {node.children.map((c) => <Node key={c.id} node={c} depth={depth + 1} rootId={rootId} />)}

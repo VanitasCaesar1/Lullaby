@@ -67,7 +67,7 @@ export default function Sessions() {
                   subtitle={[session.location, session.ip_address].filter(Boolean).join(' · ')}
                   detail={<span className="hidden sm:inline">Last active {fmt.relative(session.last_used)}</span>}
                   trailing={session.is_current ? <span className="size-10 shrink-0" aria-hidden /> : (
-                    <Button variant="ghost" size="icon-sm" onClick={() => revoke(session.id)} aria-label="Revoke session" title="Revoke session" className="text-[var(--c-error)] hover:text-[var(--c-error)]">
+                    <Button variant="ghost" size="icon-sm" onClick={() => revoke(session.id)} aria-label="Revoke session" title="Revoke session" className="text-[var(--lx-danger-fg)] hover:text-[var(--lx-danger-fg)]">
                       <Trash2 />
                     </Button>
                   )}

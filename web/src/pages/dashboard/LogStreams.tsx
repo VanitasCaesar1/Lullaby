@@ -173,7 +173,7 @@ export default function LogStreams() {
                       <Button variant="ghost" size="sm" disabled={!!block} title={block ?? undefined} aria-label={`Send a test event to ${row.name}`} onClick={() => { setConfirmError(null); setToTest(stream) }}><Play /> Test</Button>
                       <Button variant="ghost" size="sm" disabled={!!block} title={block ?? undefined} aria-label={`Edit ${row.name}`} onClick={() => openEdit(stream)}><Pencil /> Edit</Button>
                       <Button variant="ghost" size="sm" disabled={!!block} title={block ?? undefined} aria-label={`${stream.status === 'disabled' ? 'Turn on' : 'Turn off'} ${row.name}`} onClick={() => { setConfirmError(null); setToToggle(stream) }}><Power /> {stream.status === 'disabled' ? 'Turn on' : 'Turn off'}</Button>
-                      <Button variant="ghost" size="sm" className="text-[var(--c-error)] hover:text-[var(--c-error)]" disabled={!!block} title={block ?? undefined} aria-label={`Delete ${row.name}`} onClick={() => { setConfirmError(null); setToDelete(stream) }}><Trash2 /> Delete</Button>
+                      <Button variant="ghost" size="sm" className="text-[var(--lx-danger-fg)] hover:text-[var(--lx-danger-fg)]" disabled={!!block} title={block ?? undefined} aria-label={`Delete ${row.name}`} onClick={() => { setConfirmError(null); setToDelete(stream) }}><Trash2 /> Delete</Button>
                     </span>
                   )}
                 />
@@ -198,7 +198,7 @@ export default function LogStreams() {
         {form && fields && (
           <>
             {editing ? (
-              <p className="m-0 text-[15px] text-[var(--soft-muted)]">{kindLabel(form.values.kind)} stream. The kind cannot be changed.</p>
+              <p className="m-0 text-body text-[var(--lx-fg-muted)]">{kindLabel(form.values.kind)} stream. The kind cannot be changed.</p>
             ) : (
               <SelectField label="Where to send" value={form.values.kind} options={KINDS} onChange={changeKind} />
             )}
@@ -247,12 +247,12 @@ export default function LogStreams() {
       <Dialog open={!!shown} onOpenChange={() => { /* closed only with the button */ }}>
         <DialogContent className="sm:max-w-lg" showCloseButton={false}>
           <DialogHeader>
-            <DialogTitle className="text-[18px] leading-6 font-semibold">{shown?.title}</DialogTitle>
+            <DialogTitle className="text-title-sm leading-6 font-semibold">{shown?.title}</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-3">
             <Notice tone="warning">Copy the key now. It is shown only once and cannot be read again.</Notice>
             <CopyValue value={shown?.value ?? ''} label="Copy signing key" data-testid="stream-secret" />
-            <p className="m-0 text-[13px] text-[var(--soft-muted)]">Each batch is signed like a webhook (webhook-id, webhook-timestamp, webhook-signature) with this key. Your receiver checks the signature with it.</p>
+            <p className="m-0 text-label text-[var(--lx-fg-muted)]">Each batch is signed like a webhook (webhook-id, webhook-timestamp, webhook-signature) with this key. Your receiver checks the signature with it.</p>
           </div>
           <DialogFooter>
             <Button onClick={() => setShown(null)}>I have copied it</Button>
@@ -261,7 +261,7 @@ export default function LogStreams() {
       </Dialog>
 
       <ConfirmDialog isOpen={!!toTest} title="Send a test event" confirmLabel="Send" stepUp={CHANGE_PURPOSE} danger={false} pending={busy} error={confirmError} onConfirm={test} onCancel={() => setToTest(null)}>
-        <p>Send one marked test event to <span className="font-medium text-[var(--soft-ink)]">{toTest?.name}</span>? It leaves Lullaby, so it needs your confirmation. It is not written to the audit log and does not move the stream.</p>
+        <p>Send one marked test event to <span className="font-medium text-[var(--lx-fg)]">{toTest?.name}</span>? It leaves Lullaby, so it needs your confirmation. It is not written to the audit log and does not move the stream.</p>
       </ConfirmDialog>
 
       <ConfirmDialog
@@ -276,12 +276,12 @@ export default function LogStreams() {
         onCancel={() => setToToggle(null)}
       >
         <p>{toToggle?.status === 'disabled'
-          ? <>Turn <span className="font-medium text-[var(--soft-ink)]">{toToggle?.name}</span> on? It starts again where it stopped and sends what was written since.</>
-          : <>Turn <span className="font-medium text-[var(--soft-ink)]">{toToggle?.name}</span> off? Nothing is sent until it is turned on again; it keeps its place in the log.</>}</p>
+          ? <>Turn <span className="font-medium text-[var(--lx-fg)]">{toToggle?.name}</span> on? It starts again where it stopped and sends what was written since.</>
+          : <>Turn <span className="font-medium text-[var(--lx-fg)]">{toToggle?.name}</span> off? Nothing is sent until it is turned on again; it keeps its place in the log.</>}</p>
       </ConfirmDialog>
 
       <ConfirmDialog isOpen={!!toDelete} title="Delete log stream" confirmLabel="Delete" stepUp={CHANGE_PURPOSE} pending={busy} error={confirmError} onConfirm={remove} onCancel={() => setToDelete(null)}>
-        <p>Delete <span className="font-medium text-[var(--soft-ink)]">{toDelete?.name}</span>? It stops sending and forgets its place and its key. Events already sent stay with the receiver.</p>
+        <p>Delete <span className="font-medium text-[var(--lx-fg)]">{toDelete?.name}</span>? It stops sending and forgets its place and its key. Events already sent stay with the receiver.</p>
       </ConfirmDialog>
     </SoftPage>
   )

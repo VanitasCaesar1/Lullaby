@@ -135,7 +135,7 @@ export function MyOrganizations() {
                     trailing={
                       <span className="flex shrink-0 items-center gap-2">
                         {row.canManage && (
-                          <Link to={`/account/organizations/${row.org.id}`} className="px-2 text-[14px] font-semibold text-[var(--primary-text)] hover:underline">
+                          <Link to={`/account/organizations/${row.org.id}`} className="px-2 text-body-sm font-semibold text-[var(--lx-accent-fg)] hover:underline">
                             Manage
                           </Link>
                         )}
@@ -151,7 +151,7 @@ export function MyOrganizations() {
                             disabled={leaving === row.org.id || row.roles.includes('owner')}
                             title={row.roles.includes('owner') ? 'The owner cannot leave. Transfer ownership first.' : undefined}
                             onClick={() => leave(row)}
-                            className="text-[var(--soft-muted)] hover:text-[var(--c-error)]"
+                            className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]"
                           >
                             {leaving === row.org.id ? <Busy on /> : <LogOut />} Leave
                           </Button>

@@ -116,8 +116,8 @@ export default function Providers() {
 
   const detail = (label: string, value: React.ReactNode) => (
     <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-2 py-0.5">
-      <dt className="text-[13px] leading-5 text-[var(--soft-muted)]">{label}</dt>
-      <dd className="m-0 min-w-0 break-all font-mono text-[12px] leading-5">{value}</dd>
+      <dt className="text-label leading-5 text-[var(--lx-fg-muted)]">{label}</dt>
+      <dd className="m-0 min-w-0 break-all font-mono text-caption leading-5">{value}</dd>
     </div>
   )
 
@@ -151,13 +151,13 @@ export default function Providers() {
                 {providers.map((p) => (
                   <TableRow key={p.id} className="align-top">
                     <TableCell className="py-3 align-top">
-                      <p className="m-0 text-[15px] font-medium leading-5">{p.display_name}</p>
-                      <code className="text-[12px] text-[var(--soft-muted)]">{p.id}</code>
+                      <p className="m-0 text-body font-medium leading-5">{p.display_name}</p>
+                      <code className="text-caption text-[var(--lx-fg-muted)]">{p.id}</code>
                       <div className="mt-1.5 flex flex-col gap-0.5">
-                        <StatusDot tone={p.enabled ? 'positive' : 'neutral'} label={p.enabled ? 'Enabled' : 'Disabled'} className="text-[13px]" />
-                        <StatusDot tone={p.client_secret_configured ? 'positive' : 'warning'} label={p.client_secret_configured ? 'Secret configured' : 'Secret not configured'} className="text-[13px]" />
+                        <StatusDot tone={p.enabled ? 'positive' : 'neutral'} label={p.enabled ? 'Enabled' : 'Disabled'} className="text-label" />
+                        <StatusDot tone={p.client_secret_configured ? 'positive' : 'warning'} label={p.client_secret_configured ? 'Secret configured' : 'Secret not configured'} className="text-label" />
                       </div>
-                      <p className="m-0 mt-1.5 text-[12px] text-[var(--soft-muted)]">Updated {fmt.date(p.updated_at)}</p>
+                      <p className="m-0 mt-1.5 text-caption text-[var(--lx-fg-muted)]">Updated {fmt.date(p.updated_at)}</p>
                     </TableCell>
                     <TableCell className="max-w-[28rem] whitespace-normal py-3 align-top">
                       <dl className="m-0">
@@ -180,7 +180,7 @@ export default function Providers() {
                     <TableCell className="py-3 align-top">
                       <div className="flex items-center justify-end gap-0.5">
                         <Button variant="ghost" size="icon-sm" onClick={() => open(p)} aria-label={`Edit ${p.display_name}`} title="Edit"><Pencil /></Button>
-                        <Button variant="ghost" size="icon-sm" onClick={() => { setDeleteError(null); setToDelete(p) }} aria-label={`Delete ${p.display_name}`} title="Delete" className="text-[var(--c-error)] hover:text-[var(--c-error)]"><Trash2 /></Button>
+                        <Button variant="ghost" size="icon-sm" onClick={() => { setDeleteError(null); setToDelete(p) }} aria-label={`Delete ${p.display_name}`} title="Delete" className="text-[var(--lx-danger-fg)] hover:text-[var(--lx-danger-fg)]"><Trash2 /></Button>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -229,7 +229,7 @@ export default function Providers() {
             <Field label="Allowed email domains" hint="Leave empty to allow any domain.">
               <Input placeholder="example.com, example.org" value={draft.allowed_domains} onChange={(e) => set('allowed_domains', e.target.value)} />
             </Field>
-            <div className="flex flex-col [&>*+*]:border-t [&>*+*]:border-[var(--soft-line)]">
+            <div className="flex flex-col [&>*+*]:border-t [&>*+*]:border-[var(--lx-border)]">
               <ToggleRow label="Enabled" checked={draft.enabled} onChange={(v) => set('enabled', v)} />
               <ToggleRow label="Use PKCE" checked={draft.use_pkce} onChange={(v) => set('use_pkce', v)} />
               <ToggleRow label="Auto-link by email" hint="Link to an existing account that has the same verified email" checked={draft.auto_link} onChange={(v) => set('auto_link', v)} />
@@ -250,7 +250,7 @@ export default function Providers() {
         onConfirm={remove}
         onCancel={() => setToDelete(null)}
       >
-        <p>Delete <span className="font-semibold text-[var(--soft-ink)]">{toDelete?.display_name}</span> ({toDelete?.id})? People can no longer sign in with it. If it is listed under Settings, Social sign-in, switch it off there too.</p>
+        <p>Delete <span className="font-semibold text-[var(--lx-fg)]">{toDelete?.display_name}</span> ({toDelete?.id})? People can no longer sign in with it. If it is listed under Settings, Social sign-in, switch it off there too.</p>
       </ConfirmDialog>
     </SoftPage>
   )

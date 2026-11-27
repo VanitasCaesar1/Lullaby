@@ -126,8 +126,8 @@ export function useStepUp(
   )
 
   const fields = !purpose ? null : (
-    <div className="flex flex-col gap-3 rounded-2xl border border-[var(--soft-line)] p-3.5" data-testid="step-up">
-      <p className="m-0 text-[14px] font-medium leading-5 text-[var(--soft-ink)]">Confirm it is you</p>
+    <div className="flex flex-col gap-3 rounded-2xl border border-[var(--lx-border)] p-3.5" data-testid="step-up">
+      <p className="m-0 text-body-sm font-medium leading-5 text-[var(--lx-fg)]">Confirm it is you</p>
       {methods.length > 1 && (
         <SegmentedPill
           label="How to confirm"
@@ -138,7 +138,7 @@ export function useStepUp(
         />
       )}
       {methods.length === 0 && (
-        <p className="m-0 text-[13px] leading-5 text-[var(--soft-muted)]">
+        <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">
           Confirm with your passkey or authenticator app. This browser cannot use your passkey: open this page in one that can.
         </p>
       )}
@@ -167,11 +167,11 @@ export function useStepUp(
         </SoftField>
       )}
       {method === 'passkey' && (
-        <p className="m-0 text-[13px] leading-5 text-[var(--soft-muted)]">Your browser will ask for your passkey when you confirm.</p>
+        <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">Your browser will ask for your passkey when you confirm.</p>
       )}
       {method === 'code' && (
         <div className="flex flex-col gap-2">
-          <p className="m-0 text-[13px] leading-5 text-[var(--soft-muted)]">
+          <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">
             {sentTo ? `We sent a code to ${sentTo}.` : 'We send a one-time code to your verified phone, or your email when there is no phone.'}
           </p>
           <div className="flex items-end gap-2">
@@ -190,7 +190,7 @@ export function useStepUp(
               {sentTo ? 'Send again' : 'Send code'}
             </Button>
           </div>
-          {sendError && <p role="alert" className="m-0 text-[13px] leading-5 text-[var(--c-error)]">{sendError}</p>}
+          {sendError && <p role="alert" className="m-0 text-label leading-5 text-[var(--lx-danger-fg)]">{sendError}</p>}
         </div>
       )}
     </div>

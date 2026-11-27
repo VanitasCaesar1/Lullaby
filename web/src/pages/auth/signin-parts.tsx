@@ -21,8 +21,8 @@ import { tr } from '@/lib/i18n'
 export function StepHeader({ title, children, className }: { title: ReactNode; children?: ReactNode; className?: string }) {
   return (
     <div className={cn('mb-8 text-center', className)}>
-      <h1 className="m-0 text-balance text-[26px] font-semibold leading-8 tracking-tight text-[var(--soft-ink)]">{title}</h1>
-      {children ? <div className="m-0 mt-2 text-balance text-[15px] leading-6 text-[var(--soft-ink-2)]">{children}</div> : null}
+      <h1 className="m-0 text-balance text-heading font-semibold leading-8 tracking-tight text-[var(--lx-fg)]">{title}</h1>
+      {children ? <div className="m-0 mt-2 text-balance text-body leading-6 text-[var(--lx-fg-muted)]">{children}</div> : null}
     </div>
   )
 }
@@ -77,7 +77,7 @@ export function TextLink({ href, children, external = false, className }: {
     <a
       href={href}
       {...(external ? { target: '_blank', rel: 'noopener' } : {})}
-      className={cn('rounded-full text-[15px] font-semibold text-[var(--primary-text)] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[var(--primary-fill)]', className)}
+      className={cn('rounded-full text-body font-semibold text-[var(--lx-accent-fg)] outline-none hover:underline', className)}
     >
       {children}
     </a>
@@ -90,7 +90,7 @@ export function TextLink({ href, children, external = false, className }: {
  */
 export function NoticeLink({ href, children }: { href: string; children: ReactNode }) {
   const safe = safeUrl(href)
-  if (!safe) return <span className="block text-[15px] font-semibold text-[var(--soft-ink)]">{children}</span>
+  if (!safe) return <span className="block text-body font-semibold text-[var(--lx-fg)]">{children}</span>
   return <TextLink href={safe} external className="block">{children}</TextLink>
 }
 
@@ -99,7 +99,7 @@ export function LegalLink({ href, children }: { href: string; children: ReactNod
   const safe = safeUrl(href)
   if (!safe) return <span>{children}</span>
   return (
-    <a href={safe} target="_blank" rel="noopener" className="font-medium text-[var(--primary-text)] hover:underline">
+    <a href={safe} target="_blank" rel="noopener" className="font-medium text-[var(--lx-accent-fg)] hover:underline">
       {children}
     </a>
   )
@@ -115,7 +115,7 @@ export function LegalLine({ lead, className }: { lead: string; className?: strin
   const privacy = safeUrl(branding?.privacyUrl)
   if (!terms && !privacy) return null
   return (
-    <p className={cn('m-0 text-center text-[13px] leading-5 text-pretty text-[var(--soft-muted)]', className)}>
+    <p className={cn('m-0 text-center text-label leading-5 text-pretty text-[var(--lx-fg-muted)]', className)}>
       {lead}{' '}
       {terms ? <LegalLink href={terms}>{tr('parts.terms', "Terms")}</LegalLink> : null}
       {terms && privacy ? ' and ' : null}
@@ -127,7 +127,7 @@ export function LegalLine({ lead, className }: { lead: string; className?: strin
 /** A hairline between the primary and the other ways in. */
 export function OtherWays({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn('mt-6 flex flex-col gap-2 border-t border-[var(--soft-line)] pt-4', className)}>
+    <div className={cn('mt-6 flex flex-col gap-2 border-t border-[var(--lx-border)] pt-4', className)}>
       {children}
     </div>
   )
@@ -231,7 +231,7 @@ export function LiveError({ error, className }: { error: ReactNode; className?: 
   return (
     <div role="alert" className={className}>
       {error ? (
-        <p className="m-0 rounded-[20px] bg-[var(--c-error-surface)] px-4 py-3 text-[14px] font-medium leading-5 text-[var(--c-error)]">
+        <p className="m-0 rounded-5 bg-[var(--lx-danger-soft)] px-4 py-3 text-body-sm font-medium leading-5 text-[var(--lx-danger-fg)]">
           {error}
         </p>
       ) : null}
@@ -246,10 +246,10 @@ export function IconBadge({ tone = 'info', children, className }: {
   className?: string
 }) {
   const t = {
-    info: 'bg-[var(--c-data-surface)] text-[var(--primary-text)]',
-    positive: 'bg-[var(--c-positive-surface)] text-[var(--c-positive)]',
-    warning: 'bg-[var(--c-warning-surface)] text-[var(--c-warning)]',
-    error: 'bg-[var(--c-error-surface)] text-[var(--c-error)]',
+    info: 'bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)]',
+    positive: 'bg-[var(--lx-success-soft)] text-[var(--lx-success-fg)]',
+    warning: 'bg-[var(--lx-warning-soft)] text-[var(--lx-warning-fg)]',
+    error: 'bg-[var(--lx-danger-soft)] text-[var(--lx-danger-fg)]',
   }[tone]
   return (
     <div aria-hidden className={cn('mx-auto mb-4 flex size-16 items-center justify-center rounded-full [&_svg]:size-7', t, className)}>
@@ -261,10 +261,10 @@ export function IconBadge({ tone = 'info', children, className }: {
 /** What an app asks for, one tick per line, on a recessed tray. */
 export function ScopeList({ scopes, describe }: { scopes: string[]; describe: Record<string, string> }) {
   return (
-    <ul className="m-0 flex list-none flex-col rounded-[24px] bg-[var(--soft-tray)] px-4 py-1 [&>li+li]:border-t [&>li+li]:border-[var(--soft-line)]">
+    <ul className="m-0 flex list-none flex-col rounded-5 bg-[var(--lx-bg-subtle)] px-4 py-1 [&>li+li]:border-t [&>li+li]:border-[var(--lx-border)]">
       {scopes.map((scope) => (
-        <li key={scope} className="flex items-center gap-3 py-3 text-[15px] leading-5 text-[var(--soft-ink)]">
-          <span aria-hidden className="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--c-positive-surface)] text-[var(--c-positive)]">
+        <li key={scope} className="flex items-center gap-3 py-3 text-body leading-5 text-[var(--lx-fg)]">
+          <span aria-hidden className="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--lx-success-soft)] text-[var(--lx-success-fg)]">
             <Check className="size-3" strokeWidth={3} />
           </span>
           {describe[scope] || scope}

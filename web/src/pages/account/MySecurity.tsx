@@ -389,7 +389,7 @@ export function MySecurity() {
                       title={pk.name}
                       subtitle={`${pk.platform ? `${pk.platform} · ` : ''}Added ${pk.createdAt ? pk.createdAt.toLocaleDateString() : 'unknown'} · ${pk.lastUsedAt ? `Last used ${pk.lastUsedAt.toLocaleDateString()}` : 'Never used'}`}
                       trailing={
-                        <Button variant="ghost" size="icon-sm" onClick={() => setRemovePasskey(pk)} aria-label="Remove passkey" className="text-[var(--soft-muted)] hover:text-[var(--c-error)]">
+                        <Button variant="ghost" size="icon-sm" onClick={() => setRemovePasskey(pk)} aria-label="Remove passkey" className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]">
                           <Trash2 />
                         </Button>
                       }
@@ -435,9 +435,9 @@ export function MySecurity() {
               <SoftCard className="p-5">
                 {user?.password_set === false ? (
                   <div className="flex items-center gap-3">
-                    <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--c-data-surface)] text-[var(--primary-text)]"><Lock size={18} /></span>
-                    <p className="m-0 min-w-0 flex-1 text-[14px] leading-5 text-[var(--soft-muted)]">You sign in with codes; no password is set</p>
-                    <Link to="/account/phone-password" className="shrink-0 text-[14px] font-semibold text-[var(--primary-text)] hover:underline">Set a password</Link>
+                    <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)]"><Lock size={18} /></span>
+                    <p className="m-0 min-w-0 flex-1 text-body-sm leading-5 text-[var(--lx-fg-muted)]">You sign in with codes; no password is set</p>
+                    <Link to="/account/phone-password" className="shrink-0 text-body-sm font-semibold text-[var(--lx-accent-fg)] hover:underline">Set a password</Link>
                   </div>
                 ) : (
                   <form onSubmit={handlePasswordChange} className="flex flex-col gap-4">
@@ -469,7 +469,7 @@ export function MySecurity() {
       <Dialog open={showTotpSetup} onOpenChange={setShowTotpSetup}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-[18px] font-semibold leading-6">Set up authenticator</DialogTitle>
+            <DialogTitle className="text-title-sm font-semibold leading-6">Set up authenticator</DialogTitle>
             <DialogDescription>Scan this QR code with your authenticator app, then enter the 6-digit code to verify.</DialogDescription>
           </DialogHeader>
           <form
@@ -484,9 +484,9 @@ export function MySecurity() {
             )}
             {totpSecret && (
               <div className="flex flex-col gap-1.5">
-                <p className="m-0 text-[13px] text-[var(--soft-muted)]">Can't scan? Enter this key manually:</p>
-                <div className="flex items-center gap-2 rounded-2xl bg-[var(--soft-tray)] p-3">
-                  <code className="min-w-0 flex-1 break-all font-mono text-[13px]">{totpSecret}</code>
+                <p className="m-0 text-label text-[var(--lx-fg-muted)]">Can't scan? Enter this key manually:</p>
+                <div className="flex items-center gap-2 rounded-2xl bg-[var(--lx-bg-subtle)] p-3">
+                  <code className="min-w-0 flex-1 break-all font-mono text-label">{totpSecret}</code>
                   <Button type="button" variant="ghost" size="icon-sm" onClick={copySecret} aria-label="Copy secret" className="shrink-0">
                     {secretCopied ? <Check /> : <Copy />}
                   </Button>
@@ -521,7 +521,7 @@ export function MySecurity() {
       <Dialog open={showTotpDisable} onOpenChange={(o) => { if (!disabling) setShowTotpDisable(o) }}>
         <DialogContent showCloseButton={false}>
           <DialogHeader>
-            <DialogTitle className="text-[18px] font-semibold leading-6">Turn off the authenticator app?</DialogTitle>
+            <DialogTitle className="text-title-sm font-semibold leading-6">Turn off the authenticator app?</DialogTitle>
             <DialogDescription>Enter the current 6-digit code from the app, or one of your backup codes, to confirm it is you.</DialogDescription>
           </DialogHeader>
           <form id="totp-disable" onSubmit={disableTotp}>
@@ -548,12 +548,12 @@ export function MySecurity() {
       <Dialog open={showBackupCodes} onOpenChange={() => undefined}>
         <DialogContent className="sm:max-w-md" showCloseButton={false}>
           <DialogHeader>
-            <DialogTitle className="text-[18px] font-semibold leading-6">Save your backup codes</DialogTitle>
+            <DialogTitle className="text-title-sm font-semibold leading-6">Save your backup codes</DialogTitle>
           </DialogHeader>
           <Notice tone="warning">Save these codes in a safe place. Each code can only be used once. You won't be able to see them again.</Notice>
           <div className="grid grid-cols-2 gap-2">
             {backupCodes.map((code, i) => (
-              <div key={i} className="rounded-xl bg-[var(--soft-tray)] px-3 py-2.5 text-center font-mono text-[14px] tracking-wider">
+              <div key={i} className="rounded-xl bg-[var(--lx-bg-subtle)] px-3 py-2.5 text-center font-mono text-body-sm tracking-wider">
                 {code}
               </div>
             ))}

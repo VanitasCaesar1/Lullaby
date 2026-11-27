@@ -61,7 +61,7 @@ export function MagicLink({ token }: MagicLinkProps) {
         {!error && (
           <div className="py-8" role="status" aria-live="polite">
             <div className="mb-4 flex justify-center"><Spinner className="size-8" /></div>
-            <p className="m-0 text-[15px] text-[var(--soft-ink-2)]">Signing you in...</p>
+            <p className="m-0 text-body text-[var(--lx-fg-muted)]">Signing you in...</p>
           </div>
         )}
 

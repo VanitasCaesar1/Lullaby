@@ -121,7 +121,7 @@ function LanguagePicker() {
       <select
         value={locale}
         onChange={(e) => setLocale(e.target.value as Locale)}
-        className="cursor-pointer rounded-full border-0 bg-transparent py-1 text-[13px] text-inherit outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-fill)]"
+        className="cursor-pointer rounded-full border-0 bg-transparent py-1 text-label text-inherit outline-none"
       >
         {LOCALES.map((l) => (
           <option key={l} value={l} lang={l}>{LOCALE_NAMES[l]}</option>
@@ -153,7 +153,7 @@ export function BrandLogo({ brand: b }: { brand: Brand }) {
       ) : (
         <LogoMark className="size-8" name={b.name} />
       )}
-      <span className="text-base font-semibold leading-tight tracking-tight text-[var(--soft-ink)]">{b.name}</span>
+      <span className="text-base font-semibold leading-tight tracking-tight text-[var(--lx-fg)]">{b.name}</span>
     </span>
   )
 }

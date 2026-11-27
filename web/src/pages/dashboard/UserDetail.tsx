@@ -194,11 +194,11 @@ export default function UserDetail({ userId }: UserDetailProps) {
 
   const severityTone = (s: string): TagTone => (s === 'critical' ? 'error' : s === 'warning' ? 'warning' : 'neutral')
   const detailRows = user ? [
-    { label: 'User ID', value: <span className="inline-flex items-center gap-1"><span className="block max-w-[11rem] break-all font-mono text-[13px] sm:max-w-[16rem] 2xl:max-w-[22rem]">{user.id}</span><CopyButton text={user.id} label="Copy User ID" /></span> },
+    { label: 'User ID', value: <span className="inline-flex items-center gap-1"><span className="block max-w-[11rem] break-all font-mono text-label sm:max-w-[16rem] 2xl:max-w-[22rem]">{user.id}</span><CopyButton text={user.id} label="Copy User ID" /></span> },
     { label: 'Email', value: <span className="block max-w-[11rem] break-all sm:max-w-[16rem] 2xl:max-w-[22rem]">{user.email || '—'}</span> },
     { label: 'Email verified', value: user.email_verified ? 'Yes' : 'No' },
-    { label: 'Phone', value: user.phone ? <span>{user.phone} <span className="text-[13px] font-normal text-[var(--soft-muted)]">{user.phone_verified ? 'verified' : 'not verified'}</span></span> : '—' },
-    { label: 'Two-step verification', value: <StatusDot tone={user.mfa_enabled ? 'positive' : 'neutral'} label={user.mfa_enabled ? 'On' : 'Off'} className="font-semibold text-[var(--soft-ink)]" /> },
+    { label: 'Phone', value: user.phone ? <span>{user.phone} <span className="text-label font-normal text-[var(--lx-fg-muted)]">{user.phone_verified ? 'verified' : 'not verified'}</span></span> : '—' },
+    { label: 'Two-step verification', value: <StatusDot tone={user.mfa_enabled ? 'positive' : 'neutral'} label={user.mfa_enabled ? 'On' : 'Off'} className="font-semibold text-[var(--lx-fg)]" /> },
     { label: 'Failed sign-in attempts', value: String(user.failed_login_attempts) },
     { label: 'Created', value: fmt.datetime(user.created_at) },
     { label: 'Last sign-in', value: user.last_login ? fmt.datetime(user.last_login) : 'Never' },
@@ -275,7 +275,7 @@ export default function UserDetail({ userId }: UserDetailProps) {
                         {consoleRoleLabel('user')}
                       </Button>
                     </div>
-                    <p className="m-0 mt-4 text-[13px] font-medium text-[var(--soft-muted)]">Console team</p>
+                    <p className="m-0 mt-4 text-label font-medium text-[var(--lx-fg-muted)]">Console team</p>
                     <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Console team role">
                       {CONSOLE_TEAM_ROLES.map((role) => {
                         const on = user.role === role
@@ -294,9 +294,9 @@ export default function UserDetail({ userId }: UserDetailProps) {
                     </div>
                   </>
                 ) : (
-                  <p className="m-0 mt-4 text-[15px] text-[var(--soft-ink)]">{consoleRoleLabel(user.role)}</p>
+                  <p className="m-0 mt-4 text-body text-[var(--lx-fg)]">{consoleRoleLabel(user.role)}</p>
                 )}
-                {isSelf && <p className="m-0 mt-3 text-[13px] text-[var(--soft-muted)]">You cannot change your own role.</p>}
+                {isSelf && <p className="m-0 mt-3 text-label text-[var(--lx-fg-muted)]">You cannot change your own role.</p>}
               </SoftCard>
             </div>
           </TabsContent>
@@ -335,7 +335,7 @@ export default function UserDetail({ userId }: UserDetailProps) {
                           </>
                         )}
                         trailing={(
-                          <Button variant="ghost" size="icon-sm" onClick={() => open({ kind: 'revoke-session', session })} aria-label="Revoke session" title="Revoke session" className="text-[var(--c-error)] hover:text-[var(--c-error)]">
+                          <Button variant="ghost" size="icon-sm" onClick={() => open({ kind: 'revoke-session', session })} aria-label="Revoke session" title="Revoke session" className="text-[var(--lx-danger-fg)] hover:text-[var(--lx-danger-fg)]">
                             <Trash2 />
                           </Button>
                         )}
@@ -464,9 +464,9 @@ export default function UserDetail({ userId }: UserDetailProps) {
           <p>The token no longer works.</p>
         ) : (
           <>
-            <p>Send this token as <code className="font-mono text-[13px]">Authorization: Bearer …</code> to act as {impResult.target_user.email || impResult.target_user.phone || who}. It expires {fmt.datetime(impResult.expires_at)}. It is shown only now.</p>
+            <p>Send this token as <code className="font-mono text-label">Authorization: Bearer …</code> to act as {impResult.target_user.email || impResult.target_user.phone || who}. It expires {fmt.datetime(impResult.expires_at)}. It is shown only now.</p>
             <CopyValue value={impResult.access_token} label="Copy token" className="max-h-36 overflow-y-auto" />
-            <p className="text-[13px] text-[var(--soft-muted)]">Session <span className="font-mono">{impResult.session_id}</span>. End it here, or from Impersonation logs, when you are done.</p>
+            <p className="text-label text-[var(--lx-fg-muted)]">Session <span className="font-mono">{impResult.session_id}</span>. End it here, or from Impersonation logs, when you are done.</p>
           </>
         )}
       </ConfirmDialog>

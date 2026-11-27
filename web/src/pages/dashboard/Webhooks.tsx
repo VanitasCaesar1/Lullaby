@@ -67,7 +67,7 @@ function Deliveries({ hook }: { hook: HookSubscription }) {
   return (
     <div className="flex flex-col gap-3 px-4 pb-4">
       <div className="flex items-center justify-between gap-3">
-        <p className="m-0 break-all font-mono text-[13px] text-[var(--soft-ink-2)]">{hook.url}</p>
+        <p className="m-0 break-all font-mono text-label text-[var(--lx-fg-muted)]">{hook.url}</p>
         <Button variant="outline" onClick={load} disabled={loading} aria-label="Refresh deliveries"><RefreshCw /> Refresh</Button>
       </div>
       <ErrorNote message={error} />
@@ -90,15 +90,15 @@ function Deliveries({ hook }: { hook: HookSubscription }) {
               {rows.map((d) => (
                 <TableRow key={d.id}>
                   <TableCell>
-                    <span className="text-[14px]">{d.event_type}</span>
-                    {d.replay_of && <span className="ml-1 text-[12px] text-[var(--soft-muted)]">replay</span>}
-                    {d.last_error && d.status !== 'delivered' && <p className="m-0 max-w-[14rem] truncate text-[12px] text-[var(--soft-muted)]" title={d.last_error}>{d.last_error}</p>}
+                    <span className="text-body-sm">{d.event_type}</span>
+                    {d.replay_of && <span className="ml-1 text-caption text-[var(--lx-fg-muted)]">replay</span>}
+                    {d.last_error && d.status !== 'delivered' && <p className="m-0 max-w-[14rem] truncate text-caption text-[var(--lx-fg-muted)]" title={d.last_error}>{d.last_error}</p>}
                   </TableCell>
                   <TableCell>{statusTag(d.status)}</TableCell>
                   <TableCell className="tabular-nums">{d.attempts}</TableCell>
-                  <TableCell><code className="text-[13px] text-[var(--soft-ink-2)]">{d.status_code ?? '-'}</code></TableCell>
-                  <TableCell className="text-[14px]">{d.status === 'pending' && d.next_attempt_at ? fmt.datetime(d.next_attempt_at) : '-'}</TableCell>
-                  <TableCell className="text-[14px]">{fmt.relative(d.created_at)}</TableCell>
+                  <TableCell><code className="text-label text-[var(--lx-fg-muted)]">{d.status_code ?? '-'}</code></TableCell>
+                  <TableCell className="text-body-sm">{d.status === 'pending' && d.next_attempt_at ? fmt.datetime(d.next_attempt_at) : '-'}</TableCell>
+                  <TableCell className="text-body-sm">{fmt.relative(d.created_at)}</TableCell>
                   <TableCell className="text-right">
                     {!readOnly && <BusyButton variant="ghost" onClick={() => replay(d)} busy={replaying === d.id} aria-label={`Replay ${d.event_type}`}><RotateCcw /> Replay</BusyButton>}
                   </TableCell>
@@ -301,12 +301,12 @@ export default function Webhooks() {
                 <TableRow key={hook.id} className="align-top">
                   <TableCell className="whitespace-normal py-3 align-top">
                     <div className="flex flex-wrap items-center gap-2">
-                      <code className="break-all font-mono text-[14px]">{hook.url}</code>
+                      <code className="break-all font-mono text-body-sm">{hook.url}</code>
                       {hook.include_pii && <TintTag tone="warning">Includes personal data</TintTag>}
                       {hook.url_masked && <TintTag>Path hidden</TintTag>}
                       {hook.suspended_at && <TintTag tone="error">{hook.suspended_by === 'system' ? 'Suspended automatically' : 'Suspended'}</TintTag>}
                     </div>
-                    <p className="m-0 mt-0.5 text-[13px] text-[var(--soft-muted)]">{hook.description ? `${hook.description} · ` : ''}Created {fmt.date(hook.created_at)}</p>
+                    <p className="m-0 mt-0.5 text-label text-[var(--lx-fg-muted)]">{hook.description ? `${hook.description} · ` : ''}Created {fmt.date(hook.created_at)}</p>
                     <div className="mt-2 flex flex-wrap gap-1">
                       {hook.events.length === 0
                         ? <TintTag>All events</TintTag>
@@ -320,18 +320,18 @@ export default function Webhooks() {
                       {hookOwner(hook) === 'organization' && (hook.suspended_at
                         ? <Button variant="ghost" size="sm" onClick={() => { setConfirmError(null); setToLift(hook) }}><PlayCircle /> Lift suspension</Button>
                         : <Button variant="ghost" size="sm" onClick={() => suspend(hook)}><PauseCircle /> Suspend</Button>)}
-                      <Button variant="ghost" size="sm" className="text-[var(--c-error)] hover:text-[var(--c-error)]" onClick={() => { setConfirmError(null); setToDelete(hook) }}><Trash2 /> Delete</Button>
+                      <Button variant="ghost" size="sm" className="text-[var(--lx-danger-fg)] hover:text-[var(--lx-danger-fg)]" onClick={() => { setConfirmError(null); setToDelete(hook) }}><Trash2 /> Delete</Button>
                     </div>
                     {testResult && testResult.id === hook.id && (
                       <Notice className="mt-2" tone={testResult.ok ? 'positive' : 'error'}>{testResult.text}</Notice>
                     )}
                   </TableCell>
-                  <TableCell className="py-3 align-top text-[13px]">
+                  <TableCell className="py-3 align-top text-label">
                     {hook.organization_id
                       ? hook.organization_name
                         ? <span title={hook.organization_id}>{hook.organization_name}</span>
-                        : <code title={hook.organization_id} className="font-mono text-[13px]">{hook.organization_id.slice(0, 8)}</code>
-                      : <span className="text-[var(--soft-muted)]">Platform</span>}
+                        : <code title={hook.organization_id} className="font-mono text-label">{hook.organization_id.slice(0, 8)}</code>
+                      : <span className="text-[var(--lx-fg-muted)]">Platform</span>}
                   </TableCell>
                   <TableCell className="py-3 align-top">
                     <Switch aria-label={`${hook.enabled ? 'Disable' : 'Enable'} webhook`} checked={hook.enabled} disabled={hookOwner(hook) === 'organization'} onCheckedChange={(v) => setEnabled(hook, v)} />
@@ -345,7 +345,7 @@ export default function Webhooks() {
       <Sheet open={!!viewing} onOpenChange={(o) => { if (!o) setViewing(null) }}>
         <SheetContent className="w-full overflow-y-auto data-[side=right]:sm:max-w-3xl">
           <SheetHeader>
-            <SheetTitle className="text-[18px] leading-6 font-semibold">Deliveries</SheetTitle>
+            <SheetTitle className="text-title-sm leading-6 font-semibold">Deliveries</SheetTitle>
             <SheetDescription>Recent attempts to reach this endpoint, newest first.</SheetDescription>
           </SheetHeader>
           {viewing && <Deliveries hook={viewing} />}
@@ -374,25 +374,25 @@ export default function Webhooks() {
             </Field>
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2">
-                <p className="m-0 text-[14px] font-medium leading-5">Events {form.events.length === 0 && <span className="font-normal text-[var(--soft-muted)]">(none selected: every event is sent)</span>}</p>
+                <p className="m-0 text-body-sm font-medium leading-5">Events {form.events.length === 0 && <span className="font-normal text-[var(--lx-fg-muted)]">(none selected: every event is sent)</span>}</p>
                 <div className="flex gap-1">
                   <Button type="button" variant="ghost" onClick={() => patch({ events: catalogue.map((c) => c.event) })}>Select all</Button>
                   <Button type="button" variant="ghost" onClick={() => patch({ events: [] })}>Clear</Button>
                 </div>
               </div>
-              <div className="grid grid-cols-1 gap-x-4 gap-y-3 rounded-2xl bg-[var(--soft-tray)] p-3.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-x-4 gap-y-3 rounded-2xl bg-[var(--lx-bg-subtle)] p-3.5 sm:grid-cols-2">
                 {catalogue.map(({ event: ev, description }) => (
                   <label key={ev} className="flex cursor-pointer items-start gap-2.5">
                     <Checkbox className="mt-0.5" checked={form.events.includes(ev)} onCheckedChange={(on) => toggleEvent(ev, on)} />
                     <span className="min-w-0">
-                      <span className="block break-all text-[14px] leading-5">{ev}</span>
-                      {description && <span className="block text-[12px] leading-4 text-[var(--soft-muted)]">{description}</span>}
+                      <span className="block break-all text-body-sm leading-5">{ev}</span>
+                      {description && <span className="block text-caption leading-4 text-[var(--lx-fg-muted)]">{description}</span>}
                     </span>
                   </label>
                 ))}
               </div>
             </div>
-            <div className="flex flex-col [&>*+*]:border-t [&>*+*]:border-[var(--soft-line)]">
+            <div className="flex flex-col [&>*+*]:border-t [&>*+*]:border-[var(--lx-border)]">
               <ToggleRow label="Include personal data" hint="Adds names, IP addresses, user agents and identifying metadata to payloads. Off: they are removed." checked={form.include_pii} onChange={(v) => patch({ include_pii: v })} />
               <ToggleRow label="Enabled" checked={form.enabled} onChange={(v) => patch({ enabled: v })} />
             </div>
@@ -404,13 +404,13 @@ export default function Webhooks() {
       <Dialog open={!!secret} onOpenChange={() => { /* closed only with the button */ }}>
         <DialogContent className="sm:max-w-lg" showCloseButton={false}>
           <DialogHeader>
-            <DialogTitle className="text-[18px] leading-6 font-semibold">{secret?.created ? 'Webhook created' : 'New signing secret'}</DialogTitle>
+            <DialogTitle className="text-title-sm leading-6 font-semibold">{secret?.created ? 'Webhook created' : 'New signing secret'}</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-3">
             <Notice tone="warning">Copy the secret now. It is shown only once and cannot be read again.</Notice>
-            <p className="m-0 break-all text-[13px] text-[var(--soft-muted)]">{secret?.url}</p>
+            <p className="m-0 break-all text-label text-[var(--lx-fg-muted)]">{secret?.url}</p>
             <CopyValue value={secret?.secret ?? ''} label="Copy secret" data-testid="hook-secret" />
-            {!secret?.created && <p className="m-0 text-[13px] text-[var(--soft-muted)]">Deliveries already queued are signed with the new secret when they are next attempted. Update your receiver now.</p>}
+            {!secret?.created && <p className="m-0 text-label text-[var(--lx-fg-muted)]">Deliveries already queued are signed with the new secret when they are next attempted. Update your receiver now.</p>}
           </div>
           <DialogFooter>
             <Button onClick={() => setSecret(null)}>I have copied it</Button>
@@ -419,15 +419,15 @@ export default function Webhooks() {
       </Dialog>
 
       <ConfirmDialog isOpen={!!toRotate} title="Rotate signing secret" confirmLabel="Rotate" stepUp="console_secret_rotate" pending={busy} error={confirmError} danger={false} onConfirm={rotate} onCancel={() => setToRotate(null)}>
-        <p>Generate a new secret for <span className="break-all font-mono text-[13px] text-[var(--soft-ink)]">{toRotate?.url}</span>? The old secret stops working at once, so your receiver will reject events until it is updated.</p>
+        <p>Generate a new secret for <span className="break-all font-mono text-label text-[var(--lx-fg)]">{toRotate?.url}</span>? The old secret stops working at once, so your receiver will reject events until it is updated.</p>
       </ConfirmDialog>
 
       <ConfirmDialog isOpen={!!toLift} title="Lift suspension" confirmLabel="Lift suspension" stepUp="console_webhook_change" pending={busy} error={confirmError} danger={false} onConfirm={lift} onCancel={() => setToLift(null)}>
-        <p>Let <span className="break-all font-mono text-[13px] text-[var(--soft-ink)]">{toLift?.url}</span> receive events again? It belongs to an organization, and its failure count starts again.</p>
+        <p>Let <span className="break-all font-mono text-label text-[var(--lx-fg)]">{toLift?.url}</span> receive events again? It belongs to an organization, and its failure count starts again.</p>
       </ConfirmDialog>
 
       <ConfirmDialog isOpen={!!toDelete} title="Delete webhook" confirmLabel="Delete" stepUp="console_webhook_change" pending={busy} error={confirmError} onConfirm={remove} onCancel={() => setToDelete(null)}>
-        <p>Delete <span className="break-all font-mono text-[13px] text-[var(--soft-ink)]">{toDelete?.url}</span>? Its delivery history is deleted with it.</p>
+        <p>Delete <span className="break-all font-mono text-label text-[var(--lx-fg)]">{toDelete?.url}</span>? Its delivery history is deleted with it.</p>
       </ConfirmDialog>
     </SoftPage>
   )

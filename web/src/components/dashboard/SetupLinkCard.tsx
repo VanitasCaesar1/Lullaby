@@ -89,13 +89,13 @@ export default function SetupLinkCard({ orgId, orgName, canManage }: { orgId: st
               <Notice tone={copy.tone} title={copy.title}>
                 <p className="m-0">{copy.detail}</p>
                 {copy.progress.length > 0 && (
-                  <ul className="m-0 mt-1 list-disc pl-5 text-[13px]">{copy.progress.map((p) => <li key={p}>{p}</li>)}</ul>
+                  <ul className="m-0 mt-1 list-disc pl-5 text-label">{copy.progress.map((p) => <li key={p}>{p}</li>)}</ul>
                 )}
               </Notice>
-              {sentNote && <p className="m-0 text-[13px] leading-5 text-[var(--soft-muted)]">{setupLinkUrlHint()}</p>}
+              {sentNote && <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">{setupLinkUrlHint()}</p>}
             </>
           ) : (
-            <p className="m-0 text-[14px] leading-5 text-[var(--soft-muted)]">No link is active. {canManage ? 'Issue one to invite your IT contact.' : 'An owner can issue one.'}</p>
+            <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">No link is active. {canManage ? 'Issue one to invite your IT contact.' : 'An owner can issue one.'}</p>
           )}
           {canManage && (
             <div className="flex flex-wrap gap-2">
@@ -122,9 +122,9 @@ export default function SetupLinkCard({ orgId, orgName, canManage }: { orgId: st
           <Input type="email" autoComplete="off" placeholder="it@example.com" value={contact} onChange={(e) => setContact(e.target.value)} />
         </Field>
         <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-          <legend className="mb-1 p-0 text-[14px] font-medium">What they may do</legend>
+          <legend className="mb-1 p-0 text-body-sm font-medium">What they may do</legend>
           {choices.map((c) => (
-            <label key={c.id} className="flex items-start gap-2.5 text-[14px] leading-5">
+            <label key={c.id} className="flex items-start gap-2.5 text-body-sm leading-5">
               <Checkbox
                 checked={intents.includes(c.id)}
                 onCheckedChange={(on) => setIntents((cur) => (on ? [...cur, c.id] : cur.filter((i) => i !== c.id)))}
@@ -134,7 +134,7 @@ export default function SetupLinkCard({ orgId, orgName, canManage }: { orgId: st
           ))}
         </fieldset>
         <SelectField label="Works for" value={days} options={expiryChoices().map((c) => ({ id: String(c.days), label: c.label }))} onChange={setDays} />
-        <p className="m-0 text-[13px] leading-5 text-[var(--soft-muted)]">
+        <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">
           Passkeys and authenticator apps added to your organization's people after this moment will not count as proof for it.
         </p>
       </FormDialog>

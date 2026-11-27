@@ -118,7 +118,7 @@ export default function SigningKeys() {
 
       <SoftSection title="Keys" footnote="A new key is published 30 minutes before it signs, so every verifier has it. A retired key keeps verifying until its tokens have expired, then it is wiped.">
         {rows.length === 0 ? (
-          <p className="m-0 text-[15px] text-[var(--soft-muted)]">No signing keys are stored. This process signs with the key it was started with.</p>
+          <p className="m-0 text-body text-[var(--lx-fg-muted)]">No signing keys are stored. This process signs with the key it was started with.</p>
         ) : (
           <SoftList>
             {rows.map((row, i) => {
@@ -129,7 +129,7 @@ export default function SigningKeys() {
                   key={row.kid}
                   className="min-h-14"
                   leading={<KeyRound />}
-                  title={<code className="font-mono text-[14px]">{row.kid}</code>}
+                  title={<code className="font-mono text-body-sm">{row.kid}</code>}
                   subtitle={`${row.detail} · ${row.ageDays} ${row.ageDays === 1 ? 'day' : 'days'} old`}
                   trailing={(
                     <span className="flex items-center gap-2">

@@ -25,7 +25,7 @@
  * the nines roll to zeroes instead of being replaced by them.
  */
 import { useMemo, type ComponentProps } from 'react';
-import { tv } from 'tailwind-variants';
+import { tv } from '@/lib/tw';
 
 const rollingNumberVariants = tv({
   slots: {

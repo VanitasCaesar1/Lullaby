@@ -1,0 +1,46 @@
+// The screens the visual regression run covers (docs/designs/design-system.md, entry 7): the sign-in steps, three
+// awkward sample brands on the frame, the console's list, detail, dialog, sheet, empty state and skeleton, and the
+// account center. `node scripts/shots.mjs --visual --check` compares each with its baseline in ./baselines/ and runs
+// axe on it; `--update` writes the baselines. Run it on any change to styles/, components/ or branding/.
+//
+// A state: { name, url, role, steps?(page), api?: { 'GET /path': body | { status, body } }, hold?: ['GET /path'] }.
+// `api` answers a request differently for this state (an empty list); `hold` never answers one (a skeleton).
+
+const REDIRECT = 'https%3A%2F%2Facme.example%2Fcb'
+const oauthFor = (clientId) => `?client_id=${clientId}&redirect_uri=${REDIRECT}&response_type=code&state=s&code_challenge=c&code_challenge_method=S256`
+
+const type = (page, label, value) => page.getByLabel(label, { exact: true }).fill(value)
+const press = (page, name) => page.getByRole('button', { name, exact: true }).click()
+const settle = (page) => page.waitForTimeout(450)
+const identify = async (page, who) => { await type(page, 'Phone number or email address', who); await press(page, 'Continue'); await settle(page) }
+
+export const states = [
+  // The hosted sign-in steps, Lullaby's own brand.
+  { name: 'signin-identify', url: '/universal-login', role: 'anon' },
+  { name: 'signin-error', url: '/universal-login', role: 'anon', steps: (p) => identify(p, 'nope') },
+  { name: 'signin-code', url: '/universal-login', role: 'anon', steps: (p) => identify(p, '+14155550111') },
+  { name: 'signin-password', url: '/universal-login', role: 'anon', steps: (p) => identify(p, 'asha@example.com') },
+  { name: 'signin-mfa', url: '/universal-login', role: 'anon', steps: async (p) => { await identify(p, 'asha@example.com'); await type(p, 'Password', 'mfa'); await press(p, 'Sign in'); await settle(p) } },
+  { name: 'signin-name', url: '/universal-login', role: 'anon', steps: (p) => identify(p, 'new@example.com') },
+  { name: 'signin-sso-confirm', url: '/sign-in/sso-confirm#p=q3Zx8n2Lr0VbYw7TcHk5mDa9sFgJpE4uNiO6ReAtXyU', role: 'anon' },
+  { name: 'consent', url: `/authorize/consent?client_id=acme-web&scope=openid%20profile%20email%20offline_access&redirect_uri=${REDIRECT}`, role: 'member' },
+  { name: 'reset-error', url: '/password/reset/tok', role: 'anon', steps: async (p) => { await type(p, 'New password', 'short'); await press(p, 'Reset password'); await settle(p) } },
+  // Three awkward brands on the frame: pale yellow, near-black and neon green (scripts/mocks/branding.mjs).
+  { name: 'brand-pale', url: `/universal-login${oauthFor('brand-pale')}`, role: 'anon' },
+  { name: 'brand-ink', url: `/universal-login${oauthFor('brand-ink')}`, role: 'anon' },
+  { name: 'brand-neon', url: `/universal-login${oauthFor('brand-neon')}`, role: 'anon', steps: (p) => identify(p, 'nope') },
+  // The console.
+  { name: 'console-overview', url: '/dashboard', role: 'admin' },
+  { name: 'console-list', url: '/dashboard/users', role: 'admin' },
+  { name: 'console-detail', url: '/dashboard/users/u-cx-1', role: 'admin' },
+  { name: 'console-dialog', url: '/dashboard/users', role: 'admin', steps: async (p) => { await p.getByRole('button', { name: /^Delete / }).first().click(); await p.waitForTimeout(500) } },
+  { name: 'console-sheet', url: '/dashboard/organizations', role: 'admin', steps: async (p) => { await p.getByText('Northwind Traders', { exact: true }).first().click(); await p.waitForTimeout(900) } },
+  { name: 'console-empty', url: '/dashboard/webhooks', role: 'admin', api: { 'GET /admin/webhooks': [] } },
+  { name: 'console-skeleton', url: '/dashboard/users', role: 'admin', hold: ['GET /admin/users'] },
+  { name: 'console-branding', url: '/dashboard/branding', role: 'admin' },
+  { name: 'console-settings', url: '/dashboard/settings', role: 'admin' },
+  // The account center.
+  { name: 'account-security', url: '/account/security', role: 'member' },
+  { name: 'account-profile', url: '/account/profile', role: 'member' },
+  { name: 'account-empty', url: '/account/devices', role: 'member' },
+]

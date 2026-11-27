@@ -10,10 +10,10 @@ import { PageFrame } from './page-frame'
 function Shell({ area, title, width, children }: { area: string; title: string; width: 'console' | 'account'; children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(() => window.matchMedia('(max-width: 1023px)').matches)
   return (
-    <div className="flex h-screen overflow-hidden bg-[var(--surface-canvas)] text-[var(--soft-ink)]">
+    <div className="flex h-screen overflow-hidden bg-[var(--lx-bg)] text-[var(--lx-fg)]">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-full focus:bg-[var(--surface-raised)] focus:px-4 focus:py-2 focus:text-[14px] focus:font-semibold focus:shadow-[var(--shadow-raised)]"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-full focus:bg-[var(--lx-surface)] focus:px-4 focus:py-2 focus:text-body-sm focus:font-semibold focus:shadow-raised"
       >
         Skip to content
       </a>

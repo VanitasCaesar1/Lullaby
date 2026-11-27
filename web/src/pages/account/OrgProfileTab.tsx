@@ -113,7 +113,7 @@ export function OrgProfileTab({ orgId, canArchive, needsStepUp, archived, onRena
         <SoftSection title="Archive organization" footnote="Members lose access straight away and sign in through it stops. Nothing is deleted: its records, members and roles are kept, and a platform administrator can restore it. People keep their Lullaby accounts. Child organizations have to be archived first.">
           <Tray>
             <SoftCard className="flex items-center justify-between gap-4 p-5">
-              <p className="m-0 text-[14px] text-[var(--soft-muted)]">Only a platform administrator can undo this.</p>
+              <p className="m-0 text-body-sm text-[var(--lx-fg-muted)]">Only a platform administrator can undo this.</p>
               <Button variant="destructive" onClick={() => { setTyped(''); setArchiveError(''); setConfirming(true) }}><Archive /> Archive organization</Button>
             </SoftCard>
           </Tray>

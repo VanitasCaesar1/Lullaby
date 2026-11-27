@@ -224,7 +224,7 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
                   ]}
                 />
               ) : (
-                <p className="m-0 mt-3 text-[15px] text-[var(--soft-muted)]">No reconcile has run yet.</p>
+                <p className="m-0 mt-3 text-body text-[var(--lx-fg-muted)]">No reconcile has run yet.</p>
               )}
               {last?.error && <Notice tone="error" className="mt-3" title="The run failed">{last.error}</Notice>}
             </SoftCard>
@@ -278,15 +278,15 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
           <>
             <ReportSummary report={report} />
             {groups.length === 0 ? (
-              <p className="m-0 px-1 text-[15px] text-[var(--soft-muted)]">No relation differs.</p>
+              <p className="m-0 px-1 text-body text-[var(--lx-fg-muted)]">No relation differs.</p>
             ) : (
               <SoftList aria-label="Drift by relation">
                 {groups.map((g) => (
                   <SoftListRow
                     key={g.relation}
                     className="min-h-14"
-                    title={<code className="font-mono text-[14px]">{g.relation}</code>}
-                    subtitle={<span className={g.would_delete > 0 ? 'font-semibold text-[var(--c-error)]' : undefined}>{groupSentence(g)}</span>}
+                    title={<code className="font-mono text-body-sm">{g.relation}</code>}
+                    subtitle={<span className={g.would_delete > 0 ? 'font-semibold text-[var(--lx-danger-fg)]' : undefined}>{groupSentence(g)}</span>}
                     trailing={g.would_delete > 0 ? <TintTag tone="error">{fmt.number(g.would_delete)} to delete</TintTag> : undefined}
                   />
                 ))}
@@ -317,16 +317,16 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
                         {tuples.slice(0, DETAIL_ROWS_SHOWN).map((t, i) => (
                           <TableRow key={`${t.relation}-${t.object}-${t.user}-${t.action}-${i}`}>
                             <TableCell><TintTag tone={t.action === 'delete' ? 'error' : 'positive'}>{t.action}</TintTag></TableCell>
-                            <TableCell><code className="text-[13px]">{t.relation}</code></TableCell>
-                            <TableCell><code className="text-[13px]">{t.object}</code></TableCell>
-                            <TableCell><code className="text-[13px]">{t.user}</code></TableCell>
-                            <TableCell><code className="text-[13px]">{shortId(t.organization_id)}</code></TableCell>
-                            <TableCell><code className="text-[13px]">{shortId(t.user_id)}</code></TableCell>
+                            <TableCell><code className="text-label">{t.relation}</code></TableCell>
+                            <TableCell><code className="text-label">{t.object}</code></TableCell>
+                            <TableCell><code className="text-label">{t.user}</code></TableCell>
+                            <TableCell><code className="text-label">{shortId(t.organization_id)}</code></TableCell>
+                            <TableCell><code className="text-label">{shortId(t.user_id)}</code></TableCell>
                           </TableRow>
                         ))}
                       </TableBody>
                     </Table>
-                    <p className="m-0 px-1 text-[13px] leading-5 text-[var(--soft-muted)]">
+                    <p className="m-0 px-1 text-label leading-5 text-[var(--lx-fg-muted)]">
                       {tuples.length > DETAIL_ROWS_SHOWN ? `First ${DETAIL_ROWS_SHOWN} of ${fmt.number(tuples.length)} stored tuples. ` : ''}
                       {report.detail.truncated ? `The run drifted on more than ${fmt.number(report.detail.key_cap)} keys, so the list is cut; the groups above count every key. ` : ''}
                       Ids only; kept 90 days.
@@ -344,10 +344,10 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
           <ol className="m-0 flex list-none flex-col gap-3.5 p-0">
             {WRITER_CHECKLIST.map((step, i) => (
               <li key={step.title} className="flex items-start gap-3">
-                <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-[var(--soft-tray-fill)] text-[13px] font-semibold tabular-nums">{i + 1}</span>
+                <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-[var(--lx-tray)] text-label font-semibold tabular-nums">{i + 1}</span>
                 <div className="min-w-0">
-                  <p className="m-0 text-[15px] font-semibold leading-6">{step.title}</p>
-                  <p className="m-0 text-[14px] leading-5 text-[var(--soft-ink-2)]">{step.detail}</p>
+                  <p className="m-0 text-body font-semibold leading-6">{step.title}</p>
+                  <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">{step.detail}</p>
                 </div>
               </li>
             ))}
@@ -413,8 +413,8 @@ function ReportSummary({ report }: { report: ReconcileReport }) {
 function Count({ label, value, risk }: { label: string; value: number; risk?: boolean }) {
   return (
     <SoftCard className="flex flex-col gap-1 p-4">
-      <p className="m-0 text-[14px] leading-5 text-[var(--soft-ink-2)]">{label}</p>
-      <p className={`m-0 text-[28px] font-semibold leading-9 tracking-tight tabular-nums ${risk ? 'text-[var(--c-error)]' : ''}`}>{fmt.number(value)}</p>
+      <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">{label}</p>
+      <p className={`m-0 text-heading font-semibold leading-9 tracking-tight tabular-nums ${risk ? 'text-[var(--lx-danger-fg)]' : ''}`}>{fmt.number(value)}</p>
     </SoftCard>
   )
 }

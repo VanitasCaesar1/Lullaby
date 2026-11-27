@@ -51,37 +51,37 @@ export function AppHandoff() {
       <div className="text-center" role="status" aria-live="polite">
         {view === 'open' ? (
           <>
-            <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-[var(--c-positive-surface)]">
-              <CheckCircle size={28} className="text-[var(--c-positive)]" aria-hidden />
+            <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-[var(--lx-success-soft)]">
+              <CheckCircle size={28} className="text-[var(--lx-success-fg)]" aria-hidden />
             </div>
-            <h1 className="m-0 mb-2 text-[26px] font-semibold leading-8 tracking-tight">You're signed in</h1>
-            <p className="m-0 mb-6 text-[15px] leading-6 text-[var(--soft-ink-2)]">
+            <h1 className="m-0 mb-2 text-heading font-semibold leading-8 tracking-tight">You're signed in</h1>
+            <p className="m-0 mb-6 text-body leading-6 text-[var(--lx-fg-muted)]">
               {opened ? 'You can close this tab.' : `Opening ${appName}…`}
             </p>
             {openButton}
-            <p className="m-0 mt-4 text-[13px] leading-5 text-[var(--soft-muted)]">
+            <p className="m-0 mt-4 text-label leading-5 text-[var(--lx-fg-muted)]">
               Your browser may ask to open {appName}. Choose Open.
             </p>
           </>
         ) : view === 'refused' ? (
           <>
-            <h1 className="m-0 mb-2 text-[26px] font-semibold leading-8 tracking-tight">Returning to {appName}</h1>
-            <p className="m-0 mb-6 text-[15px] leading-6 text-[var(--soft-ink-2)]">
+            <h1 className="m-0 mb-2 text-heading font-semibold leading-8 tracking-tight">Returning to {appName}</h1>
+            <p className="m-0 mb-6 text-body leading-6 text-[var(--lx-fg-muted)]">
               The sign-in didn't go ahead. You can try again from {appName}.
             </p>
             {openButton}
           </>
         ) : view === 'expired' ? (
           <>
-            <h1 className="m-0 mb-2 text-[26px] font-semibold leading-8 tracking-tight">This sign-in has expired</h1>
-            <p className="m-0 text-[15px] leading-6 text-[var(--soft-ink-2)]">
+            <h1 className="m-0 mb-2 text-heading font-semibold leading-8 tracking-tight">This sign-in has expired</h1>
+            <p className="m-0 text-body leading-6 text-[var(--lx-fg-muted)]">
               In {appName}, press Sign in again.
             </p>
           </>
         ) : (
           <>
-            <h1 className="m-0 mb-2 text-[26px] font-semibold leading-8 tracking-tight">This sign-in is finished</h1>
-            <p className="m-0 text-[15px] leading-6 text-[var(--soft-ink-2)]">
+            <h1 className="m-0 mb-2 text-heading font-semibold leading-8 tracking-tight">This sign-in is finished</h1>
+            <p className="m-0 text-body leading-6 text-[var(--lx-fg-muted)]">
               {name ? `Go back to ${name} to continue.` : 'Go back to the app you were signing in to.'}
             </p>
           </>

@@ -136,7 +136,7 @@ export function ConsentPage() {
       ) : error && !consent ? (
         <div className="text-center">
           <IconBadge tone="warning"><AlertTriangle /></IconBadge>
-          <h1 role="alert" className="m-0 mb-4 text-[22px] font-semibold leading-7 tracking-tight text-[var(--soft-ink)]">{error}</h1>
+          <h1 role="alert" className="m-0 mb-4 text-title font-semibold leading-7 tracking-tight text-[var(--lx-fg)]">{error}</h1>
           <TextLink href="/">{tr('consent.back_to_account', "Back to your account")}</TextLink>
         </div>
       ) : consent && (
@@ -148,7 +148,7 @@ export function ConsentPage() {
             {brandText(brand, 'consent.subtitle', 'wants to access your account')}
           </StepHeader>
 
-          <p className="m-0 mb-3 text-[14px] font-medium text-[var(--soft-ink-2)]">{tr('consent.this_will_allow', "This will allow the app to:")}</p>
+          <p className="m-0 mb-3 text-body-sm font-medium text-[var(--lx-fg-muted)]">{tr('consent.this_will_allow', "This will allow the app to:")}</p>
           <ScopeList scopes={consent.scopes} describe={scopeDescriptions()} />
 
           <div className="mt-6 grid grid-cols-2 gap-3">
@@ -162,9 +162,9 @@ export function ConsentPage() {
 
           <LiveError error={error} className="mt-4 empty:mt-0" />
 
-          <p className="m-0 mt-4 text-center text-[13px] leading-5 text-[var(--soft-muted)]">
+          <p className="m-0 mt-4 text-center text-label leading-5 text-[var(--lx-fg-muted)]">
             {tr('consent.revoke_anytime', "You can revoke access anytime from your")}{' '}
-            <TextLink href="/account/apps" className="text-[13px] font-medium">{tr('consent.connected_apps', "Connected Apps")}</TextLink>
+            <TextLink href="/account/apps" className="text-label font-medium">{tr('consent.connected_apps', "Connected Apps")}</TextLink>
           </p>
         </>
       )}

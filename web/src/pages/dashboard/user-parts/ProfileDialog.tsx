@@ -78,7 +78,7 @@ export function ProfileDialog({
       <Field label="Phone" hint="With the country code. Clear it to remove the phone (the account needs an email for that).">
         <Input type="tel" autoComplete="off" value={phone} disabled={lockContact} onChange={(e) => setPhone(e.target.value)} />
       </Field>
-      {lockContact && <p className="m-0 text-[13px] text-[var(--soft-muted)]">Change your own email or phone from your account pages.</p>}
+      {lockContact && <p className="m-0 text-label text-[var(--lx-fg-muted)]">Change your own email or phone from your account pages.</p>}
       {(emailChanged || phoneChanged) && (
         <Notice tone="warning">
           The new {emailChanged && phoneChanged ? 'email and phone start' : emailChanged ? 'email starts' : 'phone starts'} unverified, and the person is signed out everywhere.

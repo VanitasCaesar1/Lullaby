@@ -42,7 +42,7 @@ export function StatusChip({ status }: { status: string }) {
 }
 
 export function RoleChips({ roles }: { roles: string[] }) {
-  if (roles.length === 0) return <span className="text-[13px] text-[var(--soft-muted)]">No roles</span>
+  if (roles.length === 0) return <span className="text-label text-[var(--lx-fg-muted)]">No roles</span>
   return (
     <>
       {roles.map((r) => <TintTag key={r}>{r}</TintTag>)}
@@ -66,7 +66,7 @@ export function RolePicker({
     onChange(value.includes(name) ? value.filter((v) => v !== name) : [...value, name])
   const toggleCustom = (id: string) =>
     onCustomChange?.(customValue.includes(id) ? customValue.filter((v) => v !== id) : [...customValue, id])
-  const pill = 'h-9 rounded-full bg-[var(--soft-tray)] px-4 text-[14px] font-semibold text-[var(--soft-ink-2)] hover:bg-[var(--surface-hover)] aria-pressed:bg-[var(--primary-fill)] aria-pressed:text-primary-foreground aria-pressed:hover:bg-[var(--primary-fill)]'
+  const pill = 'h-9 rounded-full bg-[var(--lx-bg-subtle)] px-4 text-body-sm font-semibold text-[var(--lx-fg-muted)] hover:bg-[var(--lx-hover)] aria-pressed:bg-[var(--lx-solid)] aria-pressed:text-primary-foreground aria-pressed:hover:bg-[var(--lx-solid)]'
   return (
     <div className="flex flex-wrap gap-2" role="group" aria-label="Roles">
       {roles.map((r) => (
@@ -114,8 +114,8 @@ export function InviteResult({ invitation }: { invitation: AccountOrgInvitation 
         {' '}The invitation is pending. Share this link yourself; it is shown only now.
       </Notice>
       {link && (
-        <div className="flex items-center gap-2 rounded-2xl bg-[var(--soft-tray)] p-3">
-          <code className="min-w-0 flex-1 break-all font-mono text-[13px]">{link}</code>
+        <div className="flex items-center gap-2 rounded-2xl bg-[var(--lx-bg-subtle)] p-3">
+          <code className="min-w-0 flex-1 break-all font-mono text-label">{link}</code>
           <Button variant="ghost" size="icon-sm" onClick={() => navigator.clipboard.writeText(link)} aria-label="Copy invitation link" className="shrink-0">
             <Copy />
           </Button>

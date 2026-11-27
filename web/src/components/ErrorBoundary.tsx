@@ -23,10 +23,10 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   render() {
     if (!this.state.error) return this.props.children
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--surface-canvas)] p-4">
-        <div role="alert" className="w-full max-w-[420px] rounded-[24px] bg-[var(--surface-raised)] p-8 text-center shadow-[var(--shadow-raised)]">
+      <div className="min-h-screen flex items-center justify-center bg-[var(--lx-bg)] p-4">
+        <div role="alert" className="w-full max-w-[420px] rounded-5 bg-[var(--lx-surface)] p-8 text-center shadow-raised">
           <h1 className="text-lg font-semibold text-foreground font-sans">Something went wrong</h1>
-          <p className="mt-2 text-sm text-[var(--text-secondary)]">This page could not be shown. Reload to try again, or go back to your account.</p>
+          <p className="mt-2 text-sm text-[var(--lx-fg-muted)]">This page could not be shown. Reload to try again, or go back to your account.</p>
           <div className="mt-6 flex justify-center gap-3">
             <Button onClick={() => window.location.reload()}>Reload</Button>
             <Button variant="ghost" onClick={() => window.location.assign('/account/profile')}>Go to my account</Button>

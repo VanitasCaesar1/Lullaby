@@ -27,13 +27,13 @@ const STORE_LABEL: Record<string, string> = {
 function Figure({ label, value, tag, sub }: { label: string; value?: number; tag?: { tone: TagTone; text: string } | string; sub?: string }) {
   return (
     <SoftCard className="flex min-h-[7.5rem] flex-col gap-1.5 p-4">
-      <p className="m-0 text-[14px] leading-5 text-[var(--soft-ink-2)]">{label}</p>
-      <div className="flex min-h-9 items-center text-[28px] font-semibold leading-9 tracking-tight tabular-nums">
-        {typeof tag === 'object' ? <TintTag tone={tag.tone} className="h-7 text-[14px]">{tag.text}</TintTag>
-          : typeof tag === 'string' ? <span className="truncate font-mono text-[20px] font-semibold">{tag}</span>
+      <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">{label}</p>
+      <div className="flex min-h-9 items-center text-heading font-semibold leading-9 tracking-tight tabular-nums">
+        {typeof tag === 'object' ? <TintTag tone={tag.tone} className="h-7 text-body-sm">{tag.text}</TintTag>
+          : typeof tag === 'string' ? <span className="truncate font-mono text-title-sm font-semibold">{tag}</span>
           : <RollingNumber value={value ?? 0} format={{ maximumFractionDigits: 0 }} locales="en-IN" duration={500} />}
       </div>
-      {sub && <p className="m-0 text-[13px] leading-5 text-[var(--soft-muted)]">{sub}</p>}
+      {sub && <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">{sub}</p>}
     </SoftCard>
   )
 }
@@ -149,17 +149,17 @@ export default function Secrets() {
               return (
                 <TableRow key={s.store}>
                   <TableCell>
-                    <span className="block text-[15px]">{STORE_LABEL[s.store] ?? s.store}</span>
-                    <code className="text-[12px] text-[var(--soft-muted)]">{s.store}</code>
+                    <span className="block text-body">{STORE_LABEL[s.store] ?? s.store}</span>
+                    <code className="text-caption text-[var(--lx-fg-muted)]">{s.store}</code>
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{fmt.number(s.total)}</TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {s.plaintext > 0 ? <StatusDot tone="warning" label={fmt.number(s.plaintext)} className="justify-end font-semibold text-[var(--soft-ink)]" /> : fmt.number(s.plaintext)}
+                    {s.plaintext > 0 ? <StatusDot tone="warning" label={fmt.number(s.plaintext)} className="justify-end font-semibold text-[var(--lx-fg)]" /> : fmt.number(s.plaintext)}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {s.other_kid > 0 ? <StatusDot tone="warning" label={fmt.number(s.other_kid)} className="justify-end font-semibold text-[var(--soft-ink)]" /> : fmt.number(s.other_kid)}
+                    {s.other_kid > 0 ? <StatusDot tone="warning" label={fmt.number(s.other_kid)} className="justify-end font-semibold text-[var(--lx-fg)]" /> : fmt.number(s.other_kid)}
                   </TableCell>
-                  {result && <TableCell className="text-right text-[13px] text-[var(--soft-muted)]">{r ? `${r.rotated} rotated${r.failed ? `, ${r.failed} failed` : ''}${r.skipped ? `, ${r.skipped} skipped` : ''}` : '-'}</TableCell>}
+                  {result && <TableCell className="text-right text-label text-[var(--lx-fg-muted)]">{r ? `${r.rotated} rotated${r.failed ? `, ${r.failed} failed` : ''}${r.skipped ? `, ${r.skipped} skipped` : ''}` : '-'}</TableCell>}
                 </TableRow>
               )
             })}
@@ -174,7 +174,7 @@ export default function Secrets() {
               <SoftListRow
                 key={k.kid}
                 className="min-h-12"
-                title={<code className="font-mono text-[14px]">{k.kid}</code>}
+                title={<code className="font-mono text-body-sm">{k.kid}</code>}
                 subtitle={`Activated ${fmt.date(k.activated_at)}${k.retired_at ? ` · retired ${fmt.date(k.retired_at)}` : ''}`}
                 trailing={k.kid === status.active_kid ? <TintTag tone="positive">Active</TintTag> : undefined}
               />
@@ -184,7 +184,7 @@ export default function Secrets() {
       )}
 
       <ConfirmDialog isOpen={confirm} title="Rotate secrets" confirmLabel="Rotate" stepUp="console_secret_rotate" danger={false} pending={rotating} error={rotateError} onConfirm={rotate} onCancel={() => setConfirm(false)}>
-        <p>Rewrite every stored secret under the active key{status.active_kid ? <> (<code className="text-[13px]">{status.active_kid}</code>)</> : ''}. {fmt.number(status.stragglers)} {status.stragglers === 1 ? 'row is' : 'rows are'} not on it yet.</p>
+        <p>Rewrite every stored secret under the active key{status.active_kid ? <> (<code className="text-label">{status.active_kid}</code>)</> : ''}. {fmt.number(status.stragglers)} {status.stragglers === 1 ? 'row is' : 'rows are'} not on it yet.</p>
         <p>Nothing changes for users. The action is recorded in the audit log.</p>
       </ConfirmDialog>
     </SoftPage>

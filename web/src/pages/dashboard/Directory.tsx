@@ -72,7 +72,7 @@ export default function Directory() {
         </div>
       ) : configMissing ? (
         <Notice tone="info" title="LDAP is not configured on this server.">
-          Add an <code className="font-mono text-[13px]">[ldap]</code> section to the server's config.toml (or its environment) and restart it.
+          Add an <code className="font-mono text-label">[ldap]</code> section to the server's config.toml (or its environment) and restart it.
         </Notice>
       ) : config && (
         <>
@@ -94,16 +94,16 @@ export default function Directory() {
               <SoftCard>
                 <dl className="m-0 flex flex-col">
                   {[['Enabled', config.enabled ? 'Yes' : 'No'], ...rows].map(([label, value], i) => (
-                    <div key={label} className={`grid grid-cols-[9.5rem_minmax(0,1fr)] items-start gap-4 py-2.5 ${i > 0 ? 'border-t border-[var(--soft-line)]' : ''}`}>
-                      <dt className="text-[14px] leading-5 text-[var(--soft-ink-2)]">{label}</dt>
-                      <dd className="m-0 break-all text-[14px] leading-5">{label === 'Enabled' ? <span className="font-semibold">{value}</span> : <code className="font-mono text-[13px]">{value || '—'}</code>}</dd>
+                    <div key={label} className={`grid grid-cols-[9.5rem_minmax(0,1fr)] items-start gap-4 py-2.5 ${i > 0 ? 'border-t border-[var(--lx-border)]' : ''}`}>
+                      <dt className="text-body-sm leading-5 text-[var(--lx-fg-muted)]">{label}</dt>
+                      <dd className="m-0 break-all text-body-sm leading-5">{label === 'Enabled' ? <span className="font-semibold">{value}</span> : <code className="font-mono text-label">{value || '—'}</code>}</dd>
                     </div>
                   ))}
                 </dl>
                 {Object.keys(config.role_mappings ?? {}).length > 0 && (
-                  <div className="mt-3 border-t border-[var(--soft-line)] pt-3">
-                    <h3 className="m-0 mb-1 text-[15px] font-semibold leading-5">Group to role mapping</h3>
-                    <SoftRows rows={Object.entries(config.role_mappings).map(([group, role]) => ({ label: <code className="break-all font-mono text-[13px]">{group}</code>, value: role, key: group }))} />
+                  <div className="mt-3 border-t border-[var(--lx-border)] pt-3">
+                    <h3 className="m-0 mb-1 text-body font-semibold leading-5">Group to role mapping</h3>
+                    <SoftRows rows={Object.entries(config.role_mappings).map(([group, role]) => ({ label: <code className="break-all font-mono text-label">{group}</code>, value: role, key: group }))} />
                   </div>
                 )}
               </SoftCard>
@@ -124,7 +124,7 @@ export default function Directory() {
                 {testResult && (
                   <Notice tone={testResult.success ? 'positive' : 'error'} icon={testResult.success ? <CheckCircle /> : <XCircle />} title={testResult.message}>
                     {testResult.test_user && (
-                      <div className="space-y-0.5 text-[13px]">
+                      <div className="space-y-0.5 text-label">
                         <p className="m-0">DN: <code className="break-all font-mono">{testResult.test_user.dn}</code></p>
                         <p className="m-0">Email: {testResult.test_user.email}{testResult.test_user.display_name ? ` · ${testResult.test_user.display_name}` : ''}</p>
                         <p className="m-0">Groups: {testResult.test_user.groups.join(', ') || 'none'} · role {testResult.test_user.mapped_role || 'none'}</p>

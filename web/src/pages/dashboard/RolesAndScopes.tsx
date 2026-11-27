@@ -60,7 +60,7 @@ function ScopePicker({ scopes, value, onChange }: { scopes: OrgScope[]; value: s
           pressed={value.includes(s.name)}
           onPressedChange={() => toggle(s.name)}
           title={s.description || undefined}
-          className="h-9 rounded-full bg-[var(--soft-tray)] px-4 font-mono text-[13px] font-semibold text-[var(--soft-ink-2)] hover:bg-[var(--surface-hover)] aria-pressed:bg-[var(--primary-fill)] aria-pressed:text-primary-foreground aria-pressed:hover:bg-[var(--primary-fill)]"
+          className="h-9 rounded-full bg-[var(--lx-bg-subtle)] px-4 font-mono text-label font-semibold text-[var(--lx-fg-muted)] hover:bg-[var(--lx-hover)] aria-pressed:bg-[var(--lx-solid)] aria-pressed:text-primary-foreground aria-pressed:hover:bg-[var(--lx-solid)]"
         >
           {isAdministrative(s.name) && <ShieldAlert aria-label="Manages the organization" />}
           {s.name}
@@ -201,7 +201,7 @@ export default function RolesAndScopes() {
             <SoftListRow
               key={r.name}
               leading={<UserCog />}
-              title={<>{r.display_name} <code className="font-mono text-[13px] text-[var(--soft-muted)]">{r.name}</code></>}
+              title={<>{r.display_name} <code className="font-mono text-label text-[var(--lx-fg-muted)]">{r.name}</code></>}
               subtitle={<Meta builtIn={r.built_in} parts={[holdersText(r.holders, 'account'), r.description]} />}
               trailing={editButtons(r.name,
                 () => open(setGlobalForm, { mode: 'edit', name: r.name, display_name: r.display_name, description: r.description ?? '' }),
@@ -221,7 +221,7 @@ export default function RolesAndScopes() {
             <SoftListRow
               key={r.name}
               leading={<Users />}
-              title={<>{r.display_name} <code className="font-mono text-[13px] text-[var(--soft-muted)]">{r.name}</code></>}
+              title={<>{r.display_name} <code className="font-mono text-label text-[var(--lx-fg-muted)]">{r.name}</code></>}
               subtitle={(
                 <span className="flex flex-col gap-1.5">
                   <Meta builtIn={r.built_in} parts={[holdersText(r.holders, 'seat'), r.description]} />
@@ -246,7 +246,7 @@ export default function RolesAndScopes() {
             <SoftListRow
               key={s.name}
               leading={<Tag />}
-              title={<code className="font-mono text-[14px]">{s.name}</code>}
+              title={<code className="font-mono text-body-sm">{s.name}</code>}
               subtitle={<Meta builtIn={s.built_in} parts={[
                 s.description || 'No description',
                 s.roles.length ? `Held by ${s.roles.join(', ')}` : 'No organization role holds it',

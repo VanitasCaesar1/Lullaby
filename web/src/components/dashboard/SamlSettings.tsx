@@ -175,13 +175,13 @@ export default function SamlSettings({
 
       <div className="mt-4 flex flex-col gap-4">
         <div>
-          <p className="m-0 mb-1.5 text-[14px] font-medium leading-5">Give these to your identity provider</p>
-          <div className="flex flex-col divide-y divide-[var(--soft-line)] rounded-2xl bg-[var(--soft-tray)]">
+          <p className="m-0 mb-1.5 text-body-sm font-medium leading-5">Give these to your identity provider</p>
+          <div className="flex flex-col divide-y divide-[var(--lx-border)] rounded-2xl bg-[var(--lx-bg-subtle)]">
             {spValues(org, saml).map((row) => (
               <div key={row.label} className="flex items-center gap-2 py-1.5 pl-3.5 pr-1.5">
                 <div className="min-w-0 flex-1">
-                  <p className="m-0 text-[12px] leading-4 text-[var(--soft-muted)]">{row.label}</p>
-                  <p className="m-0 truncate font-mono text-[13px] leading-5" title={row.value}>{row.value}</p>
+                  <p className="m-0 text-caption leading-4 text-[var(--lx-fg-muted)]">{row.label}</p>
+                  <p className="m-0 truncate font-mono text-label leading-5" title={row.value}>{row.value}</p>
                 </div>
                 <CopyButton text={row.value} label={`Copy ${row.label}`} />
               </div>
@@ -190,24 +190,24 @@ export default function SamlSettings({
         </div>
 
         {panel === 'ready' && spKey?.certificate_sha256 && (
-          <div className="rounded-2xl bg-[var(--soft-tray)] px-3.5 py-2.5" data-testid="sp-key-ready">
-            <p className="m-0 text-[14px] font-medium leading-5">Service-provider certificate</p>
-            <p className="m-0 mt-1 break-all font-mono text-[12px] leading-4" title="SHA-256 fingerprint">
+          <div className="rounded-2xl bg-[var(--lx-bg-subtle)] px-3.5 py-2.5" data-testid="sp-key-ready">
+            <p className="m-0 text-body-sm font-medium leading-5">Service-provider certificate</p>
+            <p className="m-0 mt-1 break-all font-mono text-caption leading-4" title="SHA-256 fingerprint">
               {fingerprintDisplay(spKey.certificate_sha256)}
             </p>
-            <p className="m-0 mt-1 text-[13px] leading-5 text-[var(--soft-muted)]">
+            <p className="m-0 mt-1 text-label leading-5 text-[var(--lx-fg-muted)]">
               {spKey.certificate_expires_at ? `Expires ${fmt.date(spKey.certificate_expires_at)}. ` : ''}
               Your identity provider reads it from the metadata.
             </p>
             <a
-              className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--soft-card)] px-3.5 text-[14px] font-medium"
+              className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--lx-surface)] px-3.5 text-body-sm font-medium"
               href={safeUrl(spValues(org, saml)[2].value) ?? undefined}
               download={metadataFileName(org.slug)}
             >
               <Download className="size-4" aria-hidden /> Download metadata
             </a>
             {nextKeyText(spKey.next) && (
-              <p className="m-0 mt-2 text-[13px] leading-5">{nextKeyText(spKey.next)}</p>
+              <p className="m-0 mt-2 text-label leading-5">{nextKeyText(spKey.next)}</p>
             )}
             {/* The server refuses anyone else after a step-up ceremony, so they are not offered the buttons. */}
             {canChangeSpKey && (
@@ -223,7 +223,7 @@ export default function SamlSettings({
                 <Button variant="outline" disabled={busy} onClick={() => setKeyAction('revoke')}>Revoke keys</Button>
               </div>
             )}
-            <p className="m-0 mt-1.5 text-[12px] leading-4 text-[var(--soft-muted)]">Only an owner can change the SP key.</p>
+            <p className="m-0 mt-1.5 text-caption leading-4 text-[var(--lx-fg-muted)]">Only an owner can change the SP key.</p>
           </div>
         )}
         {panel === 'prepare' && (
@@ -260,15 +260,15 @@ export default function SamlSettings({
               value={metadataXml}
               onChange={(e) => setMetadataXml(e.target.value)}
               spellCheck={false}
-              className="min-h-28 font-mono text-[12px]"
+              className="min-h-28 font-mono text-caption"
             />
           </Field>
         )}
-        <p className="m-0 text-[13px] leading-5 text-[var(--soft-muted)]">
+        <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">
           The URL is fetched once, now. Pasted XML is never fetched. Use Refresh to read the URL again.
         </p>
 
-        <div className="rounded-2xl bg-[var(--soft-tray)] px-3.5 py-1">
+        <div className="rounded-2xl bg-[var(--lx-bg-subtle)] px-3.5 py-1">
           <ToggleRow
             label="Allow IdP-initiated sign-in"
             hint="Accept sign-ins that start at the identity provider. Off is safer: every sign-in then answers a request made here."
@@ -296,12 +296,12 @@ export default function SamlSettings({
         </div>
 
         <div data-testid="slo-state">
-          {slo === 'needs_key' && <p className="m-0 text-[13px] leading-5 text-[var(--soft-muted)]">{SLO_NEEDS_KEY_TEXT}</p>}
+          {slo === 'needs_key' && <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">{SLO_NEEDS_KEY_TEXT}</p>}
           {slo === 'idp_url_missing' && <Notice tone="warning" title="IdP logout URL missing">{SLO_IDP_URL_MISSING_TEXT}</Notice>}
-          {slo === 'ready' && <p className="m-0 text-[13px] leading-5 text-[var(--soft-muted)]">{SLO_READY_TEXT}</p>}
+          {slo === 'ready' && <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">{SLO_READY_TEXT}</p>}
         </div>
 
-        <div className="rounded-2xl bg-[var(--soft-tray)] px-3.5 py-1">
+        <div className="rounded-2xl bg-[var(--lx-bg-subtle)] px-3.5 py-1">
           <ToggleRow
             label="Sign requests"
             hint={signRequestsNote({ on: signRequests, idpAsked: notes.some((n) => /asks for them/.test(n)), keyPanel: panel })}
@@ -310,7 +310,7 @@ export default function SamlSettings({
             onChange={(v) => { setSignRequests(v); setSignTouched(true) }}
           />
         </div>
-        <p className="m-0 text-[13px] leading-5 text-[var(--soft-muted)]">{ENCRYPTION_NOTE}</p>
+        <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">{ENCRYPTION_NOTE}</p>
 
         <ErrorNote message={error} />
         {notes.map((n) => <Notice key={n} tone="info">{n}</Notice>)}
@@ -327,7 +327,7 @@ export default function SamlSettings({
           )}
         </div>
         {saml?.metadata_fetched_at && (
-          <p className="m-0 text-[13px] text-[var(--soft-muted)]">Metadata fetched {fmt.date(saml.metadata_fetched_at)}</p>
+          <p className="m-0 text-label text-[var(--lx-fg-muted)]">Metadata fetched {fmt.date(saml.metadata_fetched_at)}</p>
         )}
       </div>
       <ConfirmDialog

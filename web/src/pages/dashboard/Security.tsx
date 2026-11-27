@@ -55,7 +55,7 @@ export default function Security() {
       .finally(() => setLoading(false))
   }, [])
 
-  const sectionLink = cn(linkClass, 'inline-flex min-h-9 items-center rounded-full px-2 text-[14px] hover:bg-[var(--surface-hover)] hover:no-underline')
+  const sectionLink = cn(linkClass, 'inline-flex min-h-9 items-center rounded-full px-2 text-body-sm hover:bg-[var(--lx-hover)] hover:no-underline')
 
   return (
     <SoftPage>
@@ -94,7 +94,7 @@ export default function Security() {
                 title={e.action}
                 subtitle={(
                   <span className="block truncate">
-                    <Link to={`/dashboard/users/${e.user_id}`} className="hover:text-[var(--primary-text)] hover:underline">{e.user_email || `${e.user_id.slice(0, 8)}…`}</Link>
+                    <Link to={`/dashboard/users/${e.user_id}`} className="hover:text-[var(--lx-accent-fg)] hover:underline">{e.user_email || `${e.user_id.slice(0, 8)}…`}</Link>
                     {' · '}{e.ip_address}{e.details ? ` · ${e.details}` : ''}
                   </span>
                 )}
@@ -113,13 +113,13 @@ function PolicyCard({ title, items, icon }: { title: string; items: string[]; ic
   return (
     <SoftCard>
       <div className="flex items-center gap-2.5">
-        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--c-data-surface)] text-[var(--primary-text)] [&_svg]:size-[18px]">{icon}</span>
+        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)] [&_svg]:size-[18px]">{icon}</span>
         <CardHeader title={title} />
       </div>
       <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
         {items.map((item) => (
-          <li key={item} className="flex items-start gap-2.5 text-[14px] leading-5 text-[var(--soft-ink-2)]">
-            <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-[var(--line-strong)]" aria-hidden="true" />
+          <li key={item} className="flex items-start gap-2.5 text-body-sm leading-5 text-[var(--lx-fg-muted)]">
+            <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-[var(--lx-border-strong)]" aria-hidden="true" />
             {item}
           </li>
         ))}

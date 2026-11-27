@@ -69,14 +69,14 @@ export function OrgAutoJoinTab({ orgId, scopes }: { orgId: string; scopes: Accou
             {domains.length > 0 && (
               <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
                 {domains.map((d) => (
-                  <li key={d} className="flex items-center gap-2 rounded-full bg-[var(--soft-tray)] py-1 pl-4 pr-1">
-                    <span className="text-[14px]">{d}</span>
+                  <li key={d} className="flex items-center gap-2 rounded-full bg-[var(--lx-bg-subtle)] py-1 pl-4 pr-1">
+                    <span className="text-body-sm">{d}</span>
                     {verified(d) === undefined
                       ? <TintTag>Not saved</TintTag>
                       : verified(d)
                         ? <TintTag tone="positive">Verified</TintTag>
                         : <TintTag tone="warning">Unverified</TintTag>}
-                    <Button variant="ghost" size="icon-sm" onClick={() => setDomains(domains.filter((x) => x !== d))} aria-label={`Remove ${d}`} className="text-[var(--soft-muted)] hover:text-[var(--c-error)]">
+                    <Button variant="ghost" size="icon-sm" onClick={() => setDomains(domains.filter((x) => x !== d))} aria-label={`Remove ${d}`} className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]">
                       <X />
                     </Button>
                   </li>

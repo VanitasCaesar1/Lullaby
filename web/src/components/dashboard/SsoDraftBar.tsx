@@ -65,7 +65,7 @@ export default function SsoDraftBar({
         Not live yet: members still sign in with the live settings.
         {draft.via_setup_link && ' It was written through the IT setup link by your IT contact, not by a person in this organization; check it before you publish it.'}
         {draft.diff.length > 0 && (
-          <ul className="m-0 mt-1 list-disc pl-5 text-[13px]">
+          <ul className="m-0 mt-1 list-disc pl-5 text-label">
             {draft.diff.slice(0, 8).map((c) => <li key={c.field}>{changeLine(c)}</li>)}
             {draft.diff.length > 8 && <li>and {draft.diff.length - 8} more</li>}
           </ul>

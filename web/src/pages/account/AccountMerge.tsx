@@ -109,7 +109,7 @@ export function AccountMerge() {
                   ? "We sent a code to the other account's verified phone. Enter it to complete the merge."
                   : "We sent a code to the other account's verified email. Enter it to complete the merge."}
               />
-              <p className="m-0 rounded-2xl bg-[var(--soft-tray)] p-4 text-[14px] leading-5">
+              <p className="m-0 rounded-2xl bg-[var(--lx-bg-subtle)] p-4 text-body-sm leading-5">
                 {mergeReq.credentials_to_move === 1
                   ? '1 login method'
                   : `${mergeReq.credentials_to_move} login methods`} will move from the other account to this one.
@@ -145,11 +145,11 @@ export function AccountMerge() {
       {step === 'done' && (
         <Tray>
           <SoftCard className="flex flex-col items-center gap-2 px-6 py-8 text-center">
-            <span aria-hidden className="mb-2 grid size-14 place-items-center rounded-full bg-[var(--c-positive-surface)] text-[var(--c-positive)]">
+            <span aria-hidden className="mb-2 grid size-14 place-items-center rounded-full bg-[var(--lx-success-soft)] text-[var(--lx-success-fg)]">
               <CheckCircle2 size={28} />
             </span>
-            <h2 className="m-0 text-[18px] font-semibold">Accounts merged</h2>
-            <p className="m-0 max-w-sm text-[14px] leading-5 text-[var(--soft-muted)]">
+            <h2 className="m-0 text-title-sm font-semibold">Accounts merged</h2>
+            <p className="m-0 max-w-sm text-body-sm leading-5 text-[var(--lx-fg-muted)]">
               {mergeResult ? `${mergeResult.credentials_moved} login method${mergeResult.credentials_moved === 1 ? '' : 's'} moved to this account.` : 'The login methods were moved to this account.'}
               {mergeResult?.donor_deactivated ? ' The other account is deactivated.' : ''}
             </p>

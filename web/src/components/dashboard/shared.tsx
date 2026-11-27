@@ -23,7 +23,7 @@ import type { StepUpPurpose } from '@/lib/api/console'
 import { useStepUp, type StepUpFactors } from './StepUpFields'
 
 /** A blue text link inside a table cell or a sentence. */
-export const linkClass = 'font-medium text-[var(--primary-text)] outline-none hover:underline focus-visible:underline'
+export const linkClass = 'font-medium text-[var(--lx-accent-fg)] outline-none hover:underline focus-visible:underline'
 
 /** An error, as an `error` Notice (role alert). Renders nothing for an empty message. */
 export function ErrorNote({ message, className }: { message: string | null | undefined; className?: string }) {
@@ -68,12 +68,12 @@ export function Pager({
   const more = total === undefined ? !!hasNext : page < lastPage
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-      <p className="m-0 text-[13px] leading-5 text-[var(--soft-muted)]">
+      <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">
         {total === undefined ? `Showing ${from}–${to} ${noun}` : `Showing ${from}–${to} of ${total.toLocaleString('en-IN')} ${noun}`}
       </p>
       <div className="flex items-center gap-2">
         <Button variant="outline" disabled={page <= 1 || loading} onClick={() => onPage(page - 1)}>Previous</Button>
-        <span className="text-[13px] tabular-nums text-[var(--soft-muted)]">{total === undefined ? `Page ${page}` : `Page ${page} of ${lastPage}`}</span>
+        <span className="text-label tabular-nums text-[var(--lx-fg-muted)]">{total === undefined ? `Page ${page}` : `Page ${page} of ${lastPage}`}</span>
         <Button variant="outline" disabled={!more || loading} onClick={() => onPage(page + 1)}>Next</Button>
       </div>
     </div>
@@ -111,8 +111,8 @@ export function ToggleRow({
   return (
     <div className="flex min-h-11 items-center justify-between gap-4 py-1.5">
       <div className="min-w-0">
-        <p className="m-0 text-[15px] leading-5">{label}</p>
-        {hint && <p className="m-0 mt-0.5 text-[13px] leading-5 text-[var(--soft-muted)]">{hint}</p>}
+        <p className="m-0 text-body leading-5">{label}</p>
+        {hint && <p className="m-0 mt-0.5 text-label leading-5 text-[var(--lx-fg-muted)]">{hint}</p>}
       </div>
       <Switch aria-label={label} checked={checked} onCheckedChange={(v) => onChange(v)} disabled={disabled} />
     </div>
@@ -236,7 +236,7 @@ export function CopyButton({ text, label = 'Copy' }: { text: string; label?: str
       variant="ghost"
       size="icon-sm"
       aria-label={label}
-      className="shrink-0 text-[var(--soft-muted)]"
+      className="shrink-0 text-[var(--lx-fg-muted)]"
       onClick={() => {
         navigator.clipboard?.writeText(text).then(() => {
           setDone(true)
@@ -252,8 +252,8 @@ export function CopyButton({ text, label = 'Copy' }: { text: string; label?: str
 /** A value in a recessed tray with its copy button: a token, a secret, a redirect URI. */
 export function CopyValue({ value, label, className, 'data-testid': testId }: { value: string; label: string; className?: string; 'data-testid'?: string }) {
   return (
-    <div className={cn('flex items-start gap-1 rounded-2xl bg-[var(--soft-tray)] py-1.5 pl-3.5 pr-1.5', className)}>
-      <code data-testid={testId} className="min-w-0 flex-1 select-all break-all py-1.5 font-mono text-[13px] leading-5">{value}</code>
+    <div className={cn('flex items-start gap-1 rounded-2xl bg-[var(--lx-bg-subtle)] py-1.5 pl-3.5 pr-1.5', className)}>
+      <code data-testid={testId} className="min-w-0 flex-1 select-all break-all py-1.5 font-mono text-label leading-5">{value}</code>
       <CopyButton text={value} label={label} />
     </div>
   )
@@ -306,9 +306,9 @@ export function ConfirmDialog({
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open && !pending && !minting) onCancel() }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="pr-8 text-[18px] leading-6 font-semibold">{title}</DialogTitle>
+          <DialogTitle className="pr-8 text-title-sm leading-6 font-semibold">{title}</DialogTitle>
         </DialogHeader>
-        <div className="flex flex-col gap-3 text-[14px] leading-5 text-[var(--soft-ink-2)] [&_p]:m-0">{children}</div>
+        <div className="flex flex-col gap-3 text-body-sm leading-5 text-[var(--lx-fg-muted)] [&_p]:m-0">{children}</div>
         {stepUp ? proof.fields : null}
         <ErrorNote message={proofError ?? error} />
         <DialogFooter>
@@ -360,7 +360,7 @@ export function FormDialog({
     <Dialog open={open} onOpenChange={(o) => { if (!o && !busy) onClose() }}>
       <DialogContent className={cn(wide ? 'sm:max-w-xl' : 'sm:max-w-md')}>
         <DialogHeader>
-          <DialogTitle className="pr-8 text-[18px] leading-6 font-semibold">{title}</DialogTitle>
+          <DialogTitle className="pr-8 text-title-sm leading-6 font-semibold">{title}</DialogTitle>
         </DialogHeader>
         <div className="-mx-1 max-h-[60vh] overflow-y-auto overflow-x-hidden px-1 py-1">
           <form id={formId} onSubmit={(e) => { e.preventDefault(); onSubmit(mintProof) }} className="flex flex-col gap-4">{children}</form>

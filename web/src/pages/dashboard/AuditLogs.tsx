@@ -47,7 +47,7 @@ function toFilters(d: FilterDraft): AuditEventFilters {
 }
 
 function resultChip(result: string | null) {
-  if (!result) return <span className="text-[13px] text-[var(--soft-muted)]">-</span>
+  if (!result) return <span className="text-label text-[var(--lx-fg-muted)]">-</span>
   const ok = result.toLowerCase() === 'success'
   return <TintTag tone={ok ? 'positive' : 'error'}>{result}</TintTag>
 }
@@ -57,22 +57,22 @@ function shortId(id: string) {
 }
 
 function actorLabel(e: AuditEventRow) {
-  if (!e.actor) return <span className="text-[var(--soft-muted)]">system</span>
-  return <span title={e.actor.id}>{e.actor.name || shortId(e.actor.id)} <span className="text-[var(--soft-muted)]">({e.actor.type})</span></span>
+  if (!e.actor) return <span className="text-[var(--lx-fg-muted)]">system</span>
+  return <span title={e.actor.id}>{e.actor.name || shortId(e.actor.id)} <span className="text-[var(--lx-fg-muted)]">({e.actor.type})</span></span>
 }
 
 function targetLabel(e: AuditEventRow) {
-  if (e.targets.length === 0) return <span className="text-[var(--soft-muted)]">-</span>
+  if (e.targets.length === 0) return <span className="text-[var(--lx-fg-muted)]">-</span>
   const t = e.targets[0]
-  return <span title={t.id}>{t.type}: {t.name || shortId(t.id)}{e.targets.length > 1 && <span className="text-[var(--soft-muted)]"> +{e.targets.length - 1}</span>}</span>
+  return <span title={t.id}>{t.type}: {t.name || shortId(t.id)}{e.targets.length > 1 && <span className="text-[var(--lx-fg-muted)]"> +{e.targets.length - 1}</span>}</span>
 }
 
 function Row({ label, value, mono }: { label: string; value?: React.ReactNode; mono?: boolean }) {
   if (value === undefined || value === null || value === '') return null
   return (
     <div className="grid grid-cols-[7rem_1fr] gap-3 py-2">
-      <dt className="text-[13px] leading-5 text-[var(--soft-muted)]">{label}</dt>
-      <dd className={`m-0 break-all text-[13px] leading-5 ${mono ? 'font-mono' : ''}`}>{value}</dd>
+      <dt className="text-label leading-5 text-[var(--lx-fg-muted)]">{label}</dt>
+      <dd className={`m-0 break-all text-label leading-5 ${mono ? 'font-mono' : ''}`}>{value}</dd>
     </div>
   )
 }
@@ -80,8 +80,8 @@ function Row({ label, value, mono }: { label: string; value?: React.ReactNode; m
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
-      <h3 className="m-0 mb-1 text-[15px] font-semibold leading-5">{title}</h3>
-      <dl className="m-0 divide-y divide-[var(--soft-line)]">{children}</dl>
+      <h3 className="m-0 mb-1 text-body font-semibold leading-5">{title}</h3>
+      <dl className="m-0 divide-y divide-[var(--lx-border)]">{children}</dl>
     </section>
   )
 }
@@ -125,10 +125,10 @@ function EventDetails({ e }: { e: AuditEventRow }) {
         {!ctx.ip && !ctx.user_agent && !ctx.request_id && !ctx.client_id && !ctx.session_id && !ctx.location && <Row label="Context" value="None recorded" />}
       </Section>
       <section>
-        <h3 className="m-0 mb-1 text-[15px] font-semibold leading-5">Metadata</h3>
+        <h3 className="m-0 mb-1 text-body font-semibold leading-5">Metadata</h3>
         {e.metadata
-          ? <pre className="m-0 overflow-x-auto whitespace-pre-wrap break-all rounded-2xl bg-[var(--soft-tray)] p-3 font-mono text-[12px] leading-5">{JSON.stringify(e.metadata, null, 2)}</pre>
-          : <p className="m-0 text-[13px] text-[var(--soft-muted)]">None</p>}
+          ? <pre className="m-0 overflow-x-auto whitespace-pre-wrap break-all rounded-2xl bg-[var(--lx-bg-subtle)] p-3 font-mono text-caption leading-5">{JSON.stringify(e.metadata, null, 2)}</pre>
+          : <p className="m-0 text-label text-[var(--lx-fg-muted)]">None</p>}
       </section>
       <Section title="Chain">
         <Row label="Hash" value={e.hash ?? 'Not chained (written before the chain existed)'} mono />
@@ -233,7 +233,7 @@ export default function AuditLogs() {
               <select
                 value={draft.type}
                 onChange={(e) => set('type', e.target.value)}
-                className="h-10 w-full rounded-md border border-input bg-transparent px-3 text-[14px]"
+                className="h-10 w-full rounded-md border border-input bg-transparent px-3 text-body-sm"
               >
                 <option value="">Every event</option>
                 <option value="configuration">Configuration changes</option>
@@ -259,7 +259,7 @@ export default function AuditLogs() {
         <Notice tone={report.report.ok ? 'positive' : 'error'} title={report.report.ok ? 'Chain verified' : 'Chain broken'}>
           <span className="block">Window: {report.window}. {fmt.number(report.report.checked)} chained rows checked, {fmt.number(report.report.unchained)} without a hash (not verified).</span>
           {report.report.first_break && (
-            <span className="mt-1 block">First break: <code className="text-[13px]">{report.report.first_break.reason}</code> at {new Date(report.report.first_break.timestamp).toLocaleString('en-IN')}, event <code className="text-[13px]">{report.report.first_break.id}</code>.</span>
+            <span className="mt-1 block">First break: <code className="text-label">{report.report.first_break.reason}</code> at {new Date(report.report.first_break.timestamp).toLocaleString('en-IN')}, event <code className="text-label">{report.report.first_break.id}</code>.</span>
           )}
           {report.report.head_matches !== null && (
             <span className="block">Newest row {report.report.head_matches ? 'matches' : 'does not match'} the stored chain head.</span>
@@ -284,13 +284,13 @@ export default function AuditLogs() {
               <TableBody>
                 {events.map((ev) => (
                   <TableRow key={ev.id} className="cursor-pointer" onClick={() => setSelected(ev)}>
-                    <TableCell className="text-[14px]" title={new Date(ev.timestamp).toLocaleString('en-IN')}>{fmt.datetime(ev.timestamp)}</TableCell>
+                    <TableCell className="text-body-sm" title={new Date(ev.timestamp).toLocaleString('en-IN')}>{fmt.datetime(ev.timestamp)}</TableCell>
                     <TableCell>
-                      <button type="button" className="cursor-pointer rounded-md text-left text-[15px] font-medium outline-none hover:text-[var(--primary-text)] focus-visible:ring-2 focus-visible:ring-[var(--primary-fill)]" onClick={(e) => { e.stopPropagation(); setSelected(ev) }}>{ev.key}</button>
+                      <button type="button" className="cursor-pointer rounded-md text-left text-body font-medium outline-none hover:text-[var(--lx-accent-fg)]" onClick={(e) => { e.stopPropagation(); setSelected(ev) }}>{ev.key}</button>
                     </TableCell>
                     <TableCell>{resultChip(ev.result)}</TableCell>
-                    <TableCell className="max-w-[14rem] truncate text-[14px]">{actorLabel(ev)}</TableCell>
-                    <TableCell className="hidden max-w-[16rem] truncate text-[14px] lg:table-cell">{targetLabel(ev)}</TableCell>
+                    <TableCell className="max-w-[14rem] truncate text-body-sm">{actorLabel(ev)}</TableCell>
+                    <TableCell className="hidden max-w-[16rem] truncate text-body-sm lg:table-cell">{targetLabel(ev)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -304,11 +304,11 @@ export default function AuditLogs() {
       <Sheet open={!!selected} onOpenChange={(o) => { if (!o) setSelected(null) }}>
         <SheetContent className="w-full overflow-y-auto data-[side=right]:sm:max-w-md">
           <SheetHeader>
-            <SheetTitle className="break-all pr-10 text-[18px] leading-6 font-semibold">{selected?.key ?? 'Event'}</SheetTitle>
+            <SheetTitle className="break-all pr-10 text-title-sm leading-6 font-semibold">{selected?.key ?? 'Event'}</SheetTitle>
           </SheetHeader>
           <div className="px-4">{selected && <EventDetails e={selected} />}</div>
           <SheetFooter className="flex-row items-center justify-between">
-            {selected && <span className="flex items-center gap-1"><CopyButton text={JSON.stringify(selected, null, 2)} label="Copy event JSON" /><span className="text-[13px] text-[var(--soft-muted)]">Copy as JSON</span></span>}
+            {selected && <span className="flex items-center gap-1"><CopyButton text={JSON.stringify(selected, null, 2)} label="Copy event JSON" /><span className="text-label text-[var(--lx-fg-muted)]">Copy as JSON</span></span>}
             <Button variant="outline" onClick={() => setSelected(null)}>Close</Button>
           </SheetFooter>
         </SheetContent>

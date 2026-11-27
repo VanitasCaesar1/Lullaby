@@ -108,7 +108,7 @@ export default function OrgDomains({ org }: { org: Organization }) {
         <SelectField label="Method" value={method} options={METHODS} onChange={setMethod} className="w-48 shrink-0" />
         <BusyButton onClick={add} busy={busy === 'add'}><Plus /> Add</BusyButton>
       </div>
-      <p className="m-0 text-[13px] leading-5 text-[var(--soft-muted)]">
+      <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">
         Verify a domain you own so people with an address on it can join through SSO. Shared mail
         providers such as gmail.com are not accepted.
       </p>
@@ -122,8 +122,8 @@ export default function OrgDomains({ org }: { org: Organization }) {
               <div key={d.id} className="py-2.5">
                 <div className="flex min-h-10 items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <Globe aria-hidden className="size-4 shrink-0 text-[var(--soft-muted)]" />
-                    <span className="truncate text-[15px] font-medium">{d.domain}</span>
+                    <Globe aria-hidden className="size-4 shrink-0 text-[var(--lx-fg-muted)]" />
+                    <span className="truncate text-body font-medium">{d.domain}</span>
                   </div>
                   {d.verified
                     ? <TintTag tone="positive"><CheckCircle className="size-3" aria-hidden /> Verified{d.verified_at ? ` ${fmt.date(d.verified_at)}` : ''}</TintTag>
@@ -131,17 +131,17 @@ export default function OrgDomains({ org }: { org: Organization }) {
                 </div>
                 {!d.verified && (
                   <div className="mt-2 flex flex-col gap-2">
-                    <p className="m-0 text-[13px] leading-5 text-[var(--soft-muted)]">
+                    <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">
                       {d.verification_method === 'http_file'
                         ? 'Publish this file, then press Verify.'
                         : 'Add this record at your DNS provider, then press Verify.'}
                     </p>
-                    <div className="flex flex-col divide-y divide-[var(--soft-line)] rounded-2xl bg-[var(--soft-tray)]">
+                    <div className="flex flex-col divide-y divide-[var(--lx-border)] rounded-2xl bg-[var(--lx-bg-subtle)]">
                       {recordRows(d).map((row) => (
                         <div key={row.label} className="flex items-center gap-2 py-1.5 pl-3.5 pr-1.5">
                           <div className="min-w-0 flex-1">
-                            <p className="m-0 text-[12px] leading-4 text-[var(--soft-muted)]">{row.label}</p>
-                            <p className="m-0 truncate font-mono text-[13px] leading-5" title={row.value}>{row.value}</p>
+                            <p className="m-0 text-caption leading-4 text-[var(--lx-fg-muted)]">{row.label}</p>
+                            <p className="m-0 truncate font-mono text-label leading-5" title={row.value}>{row.value}</p>
                           </div>
                           <CopyButton text={row.value} label={`Copy ${row.label}`} />
                         </div>

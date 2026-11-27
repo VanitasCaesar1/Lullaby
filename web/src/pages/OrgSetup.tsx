@@ -196,7 +196,7 @@ const METHODS: { id: SetupDomain['verification_method']; label: string }[] = [
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="m-0 text-[18px] font-semibold leading-6">{title}</h2>
+      <h2 className="m-0 text-title-sm font-semibold leading-6">{title}</h2>
       {children}
     </section>
   )
@@ -217,7 +217,7 @@ function DomainStep({ st, reload }: { st: SetupState; reload: () => Promise<Setu
 
   return (
     <Section title="Your domains">
-      <p className="m-0 text-[14px] leading-5 text-[var(--soft-ink-2)]">
+      <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">
         Prove the organization controls the domains its people sign in with. A verified domain still waits for an owner to approve it.
       </p>
       <form
@@ -227,7 +227,7 @@ function DomainStep({ st, reload }: { st: SetupState; reload: () => Promise<Setu
         <SoftField label="Domain" className="min-w-0 flex-1"><Input placeholder="example.com" value={domain} onChange={(e) => setDomain(e.target.value)} /></SoftField>
         <SoftField label="Proof by">
           <select
-            className="h-10 rounded-2xl bg-[var(--soft-tray)] px-3 text-[14px]"
+            className="h-10 rounded-2xl bg-[var(--lx-bg-subtle)] px-3 text-body-sm"
             value={method}
             onChange={(e) => setMethod(e.target.value as SetupDomain['verification_method'])}
             aria-label="Proof by"
@@ -238,12 +238,12 @@ function DomainStep({ st, reload }: { st: SetupState; reload: () => Promise<Setu
         <Button type="submit" disabled={busy === 'add' || !domain.trim()}>Add</Button>
       </form>
       <FormError error={error} />
-      {rows.length === 0 ? <p className="m-0 text-[14px] text-[var(--soft-muted)]">No domains yet.</p> : (
+      {rows.length === 0 ? <p className="m-0 text-body-sm text-[var(--lx-fg-muted)]">No domains yet.</p> : (
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {rows.map((d) => (
-            <li key={d.id} className="rounded-2xl bg-[var(--soft-tray)] p-3.5">
+            <li key={d.id} className="rounded-2xl bg-[var(--lx-bg-subtle)] p-3.5">
               <div className="flex min-h-9 items-center justify-between gap-3">
-                <span className="flex min-w-0 items-center gap-2"><Globe aria-hidden className="size-4 shrink-0 text-[var(--soft-muted)]" /><span className="truncate text-[15px] font-medium">{d.domain}</span></span>
+                <span className="flex min-w-0 items-center gap-2"><Globe aria-hidden className="size-4 shrink-0 text-[var(--lx-fg-muted)]" /><span className="truncate text-body font-medium">{d.domain}</span></span>
                 <span className="flex items-center gap-2">
                   {d.verified
                     ? <TintTag tone={d.approved ? 'positive' : 'warning'}><CheckCircle aria-hidden className="size-3" /> {d.approved ? 'Verified and approved' : 'Verified, waiting for an owner'}</TintTag>
@@ -256,8 +256,8 @@ function DomainStep({ st, reload }: { st: SetupState; reload: () => Promise<Setu
               </div>
               {!d.verified && d.verification_token && (
                 <div className="mt-2 flex flex-col gap-1.5">
-                  {d.instructions && <p className="m-0 text-[13px] leading-5 text-[var(--soft-ink-2)]">{d.instructions}</p>}
-                  <div className="flex items-center gap-2"><code className="min-w-0 flex-1 truncate font-mono text-[13px]">{d.verification_token}</code><CopyButton text={d.verification_token} label="Copy the verification value" /></div>
+                  {d.instructions && <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">{d.instructions}</p>}
+                  <div className="flex items-center gap-2"><code className="min-w-0 flex-1 truncate font-mono text-label">{d.verification_token}</code><CopyButton text={d.verification_token} label="Copy the verification value" /></div>
                   {notes[d.id] && <Notice tone="warning">{notes[d.id]}</Notice>}
                 </div>
               )}
@@ -276,10 +276,10 @@ type SamlMode = 'url' | 'xml' | 'manual'
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center gap-2 rounded-2xl bg-[var(--soft-tray)] py-1.5 pl-3.5 pr-1.5">
+    <div className="flex items-center gap-2 rounded-2xl bg-[var(--lx-bg-subtle)] py-1.5 pl-3.5 pr-1.5">
       <div className="min-w-0 flex-1">
-        <p className="m-0 text-[12px] leading-4 text-[var(--soft-muted)]">{label}</p>
-        <p className="m-0 truncate font-mono text-[13px] leading-5" title={value}>{value}</p>
+        <p className="m-0 text-caption leading-4 text-[var(--lx-fg-muted)]">{label}</p>
+        <p className="m-0 truncate font-mono text-label leading-5" title={value}>{value}</p>
       </div>
       <CopyButton text={value} label={`Copy ${label}`} />
     </div>
@@ -332,7 +332,7 @@ function ConnectionStep({ st, reload }: { st: SetupState; reload: () => Promise<
         onChange={(v) => setKind(v as Kind)}
         items={[{ value: 'saml', label: 'SAML' }, { value: 'oidc', label: 'OpenID Connect' }]}
       />
-      <p className="m-0 text-[14px] leading-5 text-[var(--soft-ink-2)]">Enter these in your identity provider first:</p>
+      <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">Enter these in your identity provider first:</p>
       {kind === 'saml' ? (
         <div className="flex flex-col gap-2">
           <Fact label="Entity ID" value={sso.sp.saml_entity_id} />
@@ -341,7 +341,7 @@ function ConnectionStep({ st, reload }: { st: SetupState; reload: () => Promise<
           {sso.sp.saml_sp_key?.status === 'ready' && sso.sp.saml_sp_key.certificate_sha256 && (
             <Fact label="Certificate fingerprint" value={fingerprintDisplay(sso.sp.saml_sp_key.certificate_sha256)} />
           )}
-          <p className="m-0 text-[13px] leading-5 text-[var(--soft-muted)]">{ENCRYPTION_NOTE}</p>
+          <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">{ENCRYPTION_NOTE}</p>
         </div>
       ) : <Fact label="Redirect URL" value={sso.sp.oidc_callback_url} />}
 
@@ -401,7 +401,7 @@ function TestStep({ st, reload }: { st: SetupState; reload: () => Promise<SetupS
     <Section title="Test the sign-in">
       {!draft ? <Notice tone="warning">Save your identity provider's settings first.</Notice> : (
         <>
-          <p className="m-0 text-[14px] leading-5 text-[var(--soft-ink-2)]">
+          <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">
             You will sign in at your identity provider and come back here. The test signs nobody in.
           </p>
           <FormError error={error} />
@@ -436,11 +436,11 @@ function SubmitStep({ st, reload }: { st: SetupState; reload: () => Promise<Setu
         <Notice tone="positive" title="Waiting for an owner to approve">The owners of {st.org.name} were emailed what changes. You can finish here.</Notice>
       ) : (
         <>
-          <p className="m-0 text-[14px] leading-5 text-[var(--soft-ink-2)]">
+          <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">
             An owner reviews what changes and approves it with a passkey or authenticator app. Until then the organization's sign-in does not change.
           </p>
           {draft.diff.length > 0 && (
-            <ul className="m-0 list-disc pl-5 text-[13px] leading-5">
+            <ul className="m-0 list-disc pl-5 text-label leading-5">
               {draft.diff.slice(0, 8).map((c) => <li key={c.field}>{c.secret ? `${c.field} (changed)` : c.field}</li>)}
             </ul>
           )}
@@ -478,8 +478,8 @@ function FreshCode({ onFresh }: { onFresh: () => void }) {
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-[var(--soft-tray)] p-3.5">
-      <p className="m-0 text-[14px] leading-5 text-[var(--soft-ink-2)]">
+    <div className="flex flex-col gap-3 rounded-2xl bg-[var(--lx-bg-subtle)] p-3.5">
+      <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">
         Making a token needs a new code from your email, so we know it is still you.
       </p>
       {requestId ? (
@@ -530,7 +530,7 @@ function DirectoryStep({ st, reload }: { st: SetupState; reload: () => Promise<S
 
   return (
     <Section title="Directory sync">
-      <p className="m-0 text-[14px] leading-5 text-[var(--soft-ink-2)]">
+      <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">
         Your identity provider can send your people to the organization. This step makes the token it needs. It only watches at first:
         nobody gains or loses access until an owner switches it on.
       </p>
@@ -539,7 +539,7 @@ function DirectoryStep({ st, reload }: { st: SetupState; reload: () => Promise<S
       {shown && (
         <Notice tone="positive" title="Copy this token now">
           <span className="block">It is shown once. We keep only a scrambled copy, so nobody can show it to you again.</span>
-          <span className="mt-2 flex items-center gap-2"><code className="min-w-0 flex-1 break-all font-mono text-[13px]">{shown.token}</code><CopyButton text={shown.token} label="Copy the token" /></span>
+          <span className="mt-2 flex items-center gap-2"><code className="min-w-0 flex-1 break-all font-mono text-label">{shown.token}</code><CopyButton text={shown.token} label="Copy the token" /></span>
         </Notice>
       )}
       {!fresh ? <FreshCode onFresh={() => setFresh(true)} /> : (
@@ -554,18 +554,18 @@ function DirectoryStep({ st, reload }: { st: SetupState; reload: () => Promise<S
         <>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {directory.tokens.filter((t) => !t.revoked_at).map((t) => (
-              <li key={t.id} className="flex min-h-9 items-center justify-between gap-3 rounded-2xl bg-[var(--soft-tray)] px-3.5 py-2">
-                <span className="min-w-0 truncate text-[14px]">{t.label ?? 'Token'} <span className="text-[var(--soft-muted)]">{t.last_used_at ? 'used' : 'not used yet'}</span></span>
+              <li key={t.id} className="flex min-h-9 items-center justify-between gap-3 rounded-2xl bg-[var(--lx-bg-subtle)] px-3.5 py-2">
+                <span className="min-w-0 truncate text-body-sm">{t.label ?? 'Token'} <span className="text-[var(--lx-fg-muted)]">{t.last_used_at ? 'used' : 'not used yet'}</span></span>
                 <Button variant="ghost" size="icon-sm" aria-label={`Revoke ${t.label ?? 'the token'}`} disabled={!fresh || busy === t.id} onClick={() => void run(t.id, () => setupApi.revokeScimToken(t.id))}><Trash2 aria-hidden /></Button>
               </li>
             ))}
           </ul>
-          {otherTokensNote(directory.other_live_tokens) && <p className="m-0 text-[13px] text-[var(--soft-muted)]">{otherTokensNote(directory.other_live_tokens)}</p>}
-          <p className="m-0 text-[14px] leading-5">{directory.counts.users} {directory.counts.users === 1 ? 'person' : 'people'} and {directory.counts.groups} {directory.counts.groups === 1 ? 'group' : 'groups'} received so far.</p>
+          {otherTokensNote(directory.other_live_tokens) && <p className="m-0 text-label text-[var(--lx-fg-muted)]">{otherTokensNote(directory.other_live_tokens)}</p>}
+          <p className="m-0 text-body-sm leading-5">{directory.counts.users} {directory.counts.users === 1 ? 'person' : 'people'} and {directory.counts.groups} {directory.counts.groups === 1 ? 'group' : 'groups'} received so far.</p>
           {directory.last_errors.length > 0 && (
             <div className="flex flex-col gap-1.5">
-              <p className="m-0 text-[13px] font-medium">Latest errors from your identity provider</p>
-              <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px] leading-5 text-[var(--soft-ink-2)]">
+              <p className="m-0 text-label font-medium">Latest errors from your identity provider</p>
+              <ul className="m-0 flex list-none flex-col gap-1 p-0 text-label leading-5 text-[var(--lx-fg-muted)]">
                 {directory.last_errors.map((e, i) => <li key={`${e.at}-${i}`}>{e.method} {e.route}: {e.status}{e.scim_type ? ` ${e.scim_type}` : ''}{e.detail ? `, ${e.detail}` : ''}</li>)}
               </ul>
             </div>
@@ -585,7 +585,7 @@ function FinishStep({ st, onDone }: { st: SetupState; onDone: () => void }) {
   const draft = st.sso?.draft
   return (
     <Section title="Finish">
-      <ul className="m-0 list-disc pl-5 text-[14px] leading-6">
+      <ul className="m-0 list-disc pl-5 text-body-sm leading-6">
         {st.intents.includes('domain') && <li>{verified} {verified === 1 ? 'domain' : 'domains'} verified</li>}
         {st.intents.includes('sso') && <li>Single sign-on: {draft ? (draft.status === 'submitted' ? 'sent for approval' : 'saved, not sent') : 'not set up'}</li>}
         {st.intents.includes('scim') && st.scim?.available && <li>Directory sync: {st.scim.directory ? `${st.scim.directory.tokens.length} ${st.scim.directory.tokens.length === 1 ? 'token' : 'tokens'} made` : 'not set up'}</li>}

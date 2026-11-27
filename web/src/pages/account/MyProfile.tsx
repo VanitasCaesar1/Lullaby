@@ -48,7 +48,7 @@ export function MyProfile() {
               <SoftCard className="flex flex-col gap-6 p-5">
                 <div className="flex items-center gap-4">
                   <div className="relative shrink-0">
-                    <div className="grid size-16 place-items-center rounded-full bg-[var(--surface-subtle)] text-[24px] font-semibold text-[var(--soft-ink)]">
+                    <div className="grid size-16 place-items-center rounded-full bg-[var(--lx-fill)] text-title font-semibold text-[var(--lx-fg)]">
                       {user?.name?.[0]?.toUpperCase() ?? user?.email?.[0]?.toUpperCase() ?? 'U'}
                     </div>
                     <Button
@@ -62,8 +62,8 @@ export function MyProfile() {
                     </Button>
                   </div>
                   <div className="min-w-0">
-                    <p className="m-0 truncate text-[16px] font-semibold leading-6">{user?.name || 'No name set'}</p>
-                    <p className="m-0 truncate text-[14px] text-[var(--soft-muted)]">{user?.email}</p>
+                    <p className="m-0 truncate text-title-sm font-semibold leading-6">{user?.name || 'No name set'}</p>
+                    <p className="m-0 truncate text-body-sm text-[var(--lx-fg-muted)]">{user?.email}</p>
                   </div>
                 </div>
 

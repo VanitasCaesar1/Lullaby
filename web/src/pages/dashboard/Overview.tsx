@@ -18,7 +18,7 @@ import {
 
 const NUMBER: Intl.NumberFormatOptions = { maximumFractionDigits: 0 }
 
-const sectionLink = cn(linkClass, 'inline-flex min-h-9 items-center rounded-full px-2 text-[14px] hover:bg-[var(--surface-hover)] hover:no-underline')
+const sectionLink = cn(linkClass, 'inline-flex min-h-9 items-center rounded-full px-2 text-body-sm hover:bg-[var(--lx-hover)] hover:no-underline')
 
 const severityTone = (s: string): TagTone => (s === 'critical' ? 'error' : s === 'warning' ? 'warning' : 'neutral')
 
@@ -86,11 +86,11 @@ export default function Overview() {
                       <Kpi.Icon><k.icon /></Kpi.Icon>
                       <Kpi.Title>{k.label}</Kpi.Title>
                     </Kpi.Header>
-                    <Kpi.Value className="text-[28px] font-semibold leading-9">
+                    <Kpi.Value className="text-heading font-semibold leading-9">
                       <RollingNumber value={k.value} format={NUMBER} locales="en-IN" duration={500} />
-                      {k.unit ? <span className="ml-0.5 text-[18px] font-medium text-[var(--soft-muted)]">{k.unit}</span> : null}
+                      {k.unit ? <span className="ml-0.5 text-title-sm font-medium text-[var(--lx-fg-muted)]">{k.unit}</span> : null}
                     </Kpi.Value>
-                    <p className="m-0 text-[13px] leading-5 text-[var(--soft-muted)]">{k.sub}</p>
+                    <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">{k.sub}</p>
                   </Kpi>
                 ))}
               </div>
@@ -110,8 +110,8 @@ export default function Overview() {
                       ]}
                     />
                     {stats.top_browsers.length > 0 && (
-                      <div className="flex flex-col gap-3 border-t border-[var(--soft-line)] pt-4">
-                        <h3 className="m-0 text-[15px] font-semibold leading-5">Sessions by browser</h3>
+                      <div className="flex flex-col gap-3 border-t border-[var(--lx-border)] pt-4">
+                        <h3 className="m-0 text-body font-semibold leading-5">Sessions by browser</h3>
                         {stats.top_browsers.slice(0, 5).map((b) => (
                           <SoftMeter key={b.name} label={b.name} value={b.count} max={maxBrowser} display={fmt.number(b.count)} />
                         ))}

@@ -76,20 +76,20 @@ export default function ImpersonationLogs() {
                   <TableRow key={log.id}>
                     <TableCell className="max-w-[17rem]">
                       <Link to={`/dashboard/users/${log.target_user_id}`} className={`${linkClass} block truncate`} title={log.target_user_email}>{log.target_user_email || `${log.target_user_id.slice(0, 8)}…`}</Link>
-                      <p className="m-0 truncate text-[13px] leading-5 text-[var(--soft-muted)]">
-                        by <Link to={`/dashboard/users/${log.admin_id}`} className="hover:text-[var(--primary-text)] hover:underline" title={log.admin_email}>{log.admin_email || `${log.admin_id.slice(0, 8)}…`}</Link>
+                      <p className="m-0 truncate text-label leading-5 text-[var(--lx-fg-muted)]">
+                        by <Link to={`/dashboard/users/${log.admin_id}`} className="hover:text-[var(--lx-accent-fg)] hover:underline" title={log.admin_email}>{log.admin_email || `${log.admin_id.slice(0, 8)}…`}</Link>
                         <span className="lg:hidden"> · {log.started_at ? fmt.datetime(log.started_at) : '—'}</span>
                       </p>
-                      <p className="m-0 truncate text-[13px] leading-5 text-[var(--soft-ink-2)] lg:hidden" title={log.reason}>{log.reason || '—'}</p>
+                      <p className="m-0 truncate text-label leading-5 text-[var(--lx-fg-muted)] lg:hidden" title={log.reason}>{log.reason || '—'}</p>
                     </TableCell>
-                    <TableCell className="hidden max-w-[20rem] whitespace-normal lg:table-cell"><span className="line-clamp-2 text-[14px] leading-5">{log.reason || '—'}</span></TableCell>
-                    <TableCell className="hidden text-[14px] lg:table-cell">
+                    <TableCell className="hidden max-w-[20rem] whitespace-normal lg:table-cell"><span className="line-clamp-2 text-body-sm leading-5">{log.reason || '—'}</span></TableCell>
+                    <TableCell className="hidden text-body-sm lg:table-cell">
                       {log.started_at ? fmt.datetime(log.started_at) : '—'}
-                      {log.ip_address && <span className="block font-mono text-[12px] text-[var(--soft-muted)]">{log.ip_address}</span>}
+                      {log.ip_address && <span className="block font-mono text-caption text-[var(--lx-fg-muted)]">{log.ip_address}</span>}
                     </TableCell>
                     <TableCell>
                       <StatusDot tone={state.tone} label={state.label} />
-                      {isActive(log) && log.expires_at && <span className="block text-[12px] text-[var(--soft-muted)]">until {fmt.datetime(log.expires_at)}</span>}
+                      {isActive(log) && log.expires_at && <span className="block text-caption text-[var(--lx-fg-muted)]">until {fmt.datetime(log.expires_at)}</span>}
                     </TableCell>
                     <TableCell className="text-right">
                       {isActive(log) && (

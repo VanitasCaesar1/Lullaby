@@ -47,7 +47,7 @@ function Deliveries({ orgId, hook, canReplay, onReplay }: { orgId: string; hook:
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <p className="m-0 break-all font-mono text-[13px] text-[var(--soft-ink-2)]">{hook.url}</p>
+        <p className="m-0 break-all font-mono text-label text-[var(--lx-fg-muted)]">{hook.url}</p>
         <Button variant="outline" onClick={load} disabled={loading} aria-label="Refresh deliveries"><RefreshCw /> Refresh</Button>
       </div>
       <ErrorNote message={error} />
@@ -57,7 +57,7 @@ function Deliveries({ orgId, hook, canReplay, onReplay }: { orgId: string; hook:
             {rows.map((d) => (
               <SoftListRow
                 key={d.id}
-                title={<span className="text-[14px]">{d.event_type}{d.replay_of ? <span className="ml-1 text-[12px] text-[var(--soft-muted)]">replay</span> : null}</span>}
+                title={<span className="text-body-sm">{d.event_type}{d.replay_of ? <span className="ml-1 text-caption text-[var(--lx-fg-muted)]">replay</span> : null}</span>}
                 subtitle={<span>{fmt.relative(d.created_at)} · {d.attempts} attempt{d.attempts === 1 ? '' : 's'}{d.status_code ? ` · HTTP ${d.status_code}` : ''}{d.last_error && d.status !== 'delivered' ? ` · ${d.last_error}` : ''}</span>}
                 trailing={(
                   <span className="flex items-center gap-2">
@@ -210,13 +210,13 @@ export function OrgWebhooksSection({ orgId, myScopes }: { orgId: string; myScope
                 <div className="flex flex-col gap-2 p-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <Webhook size={16} aria-hidden />
-                    <code className="break-all font-mono text-[14px]">{h.url}</code>
+                    <code className="break-all font-mono text-body-sm">{h.url}</code>
                     {!h.enabled && <TintTag tone="neutral">Off</TintTag>}
                     {isSuspended(h) && <TintTag tone="error">Suspended</TintTag>}
                     {h.include_pii && <TintTag tone="warning">Includes personal data</TintTag>}
                     {h.url_masked && <TintTag>Path hidden</TintTag>}
                   </div>
-                  {h.description && <p className="m-0 text-[13px] text-[var(--soft-muted)]">{h.description}</p>}
+                  {h.description && <p className="m-0 text-label text-[var(--lx-fg-muted)]">{h.description}</p>}
                   <div className="flex flex-wrap gap-1">{h.events.map((ev) => <TintTag key={ev} tone="blue">{ev}</TintTag>)}</div>
                   {suspensionNote(h) && <Notice tone="warning">{suspensionNote(h)}</Notice>}
                   {testResult?.id === h.id && <Notice tone={testResult.ok ? 'positive' : 'error'}>{testResult.text}</Notice>}
@@ -227,7 +227,7 @@ export function OrgWebhooksSection({ orgId, myScopes }: { orgId: string; myScope
                         <Button variant="ghost" size="sm" disabled={!h.enabled || isSuspended(h)} onClick={() => { setConfirmError(null); setTest(h) }}><Play /> Test</Button>
                         <Button variant="ghost" size="sm" onClick={() => { setFormError(null); setForm({ id: h.id, values: formFrom(h) }) }}><Pencil /> Edit</Button>
                         <Button variant="ghost" size="sm" onClick={() => { setConfirmError(null); setRotate(h) }}><KeyRound /> Rotate secret</Button>
-                        <Button variant="ghost" size="sm" className="text-[var(--c-error)] hover:text-[var(--c-error)]" onClick={() => { setConfirmError(null); setRemove(h) }}><Trash2 /> Delete</Button>
+                        <Button variant="ghost" size="sm" className="text-[var(--lx-danger-fg)] hover:text-[var(--lx-danger-fg)]" onClick={() => { setConfirmError(null); setRemove(h) }}><Trash2 /> Delete</Button>
                       </>
                     )}
                   </div>
@@ -261,20 +261,20 @@ export function OrgWebhooksSection({ orgId, myScopes }: { orgId: string; myScope
               <Input aria-label="Description" maxLength={MAX_DESCRIPTION_CHARS} value={form.values.description} onChange={(e) => patch({ description: e.target.value })} />
             </Field>
             <div className="flex flex-col gap-2">
-              <p className="m-0 text-[14px] font-medium leading-5">Events <span className="font-normal text-[var(--soft-muted)]">(choose at least one)</span></p>
-              <div className="grid grid-cols-1 gap-x-4 gap-y-3 rounded-2xl bg-[var(--soft-tray)] p-3.5 sm:grid-cols-2">
+              <p className="m-0 text-body-sm font-medium leading-5">Events <span className="font-normal text-[var(--lx-fg-muted)]">(choose at least one)</span></p>
+              <div className="grid grid-cols-1 gap-x-4 gap-y-3 rounded-2xl bg-[var(--lx-bg-subtle)] p-3.5 sm:grid-cols-2">
                 {allowed.map(({ event, description }) => (
                   <label key={event} className="flex cursor-pointer items-start gap-2.5">
                     <Checkbox className="mt-0.5" checked={form.values.events.includes(event)} onCheckedChange={() => patch({ events: toggleEvent(form.values.events, event) })} />
                     <span className="min-w-0">
-                      <span className="block break-all text-[14px] leading-5">{event}</span>
-                      {description && <span className="block text-[12px] leading-4 text-[var(--soft-muted)]">{description}</span>}
+                      <span className="block break-all text-body-sm leading-5">{event}</span>
+                      {description && <span className="block text-caption leading-4 text-[var(--lx-fg-muted)]">{description}</span>}
                     </span>
                   </label>
                 ))}
               </div>
             </div>
-            <div className="flex flex-col [&>*+*]:border-t [&>*+*]:border-[var(--soft-line)]">
+            <div className="flex flex-col [&>*+*]:border-t [&>*+*]:border-[var(--lx-border)]">
               {/* Only the primary owner may send personal data; nobody else is offered the switch. */}
               {canPersonal && (
                 <ToggleRow label="Include personal data" hint="Adds names, e-mail addresses, IP addresses and user agents of the people in each event. Off: they are removed." checked={form.values.include_pii} onChange={(v) => patch({ include_pii: v })} />
@@ -287,7 +287,7 @@ export function OrgWebhooksSection({ orgId, myScopes }: { orgId: string; myScope
 
       <Dialog open={!!viewing} onOpenChange={(open) => { if (!open) setViewing(null) }}>
         <DialogContent className="sm:max-w-3xl">
-          <DialogHeader><DialogTitle className="pr-8 text-[18px] leading-6 font-semibold">Deliveries</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="pr-8 text-title-sm leading-6 font-semibold">Deliveries</DialogTitle></DialogHeader>
           <div className="max-h-[60vh] overflow-y-auto">
             {viewing && <Deliveries orgId={orgId} hook={viewing} canReplay={canWrite && !isSuspended(viewing)} onReplay={(d) => { setConfirmError(null); setReplay({ hook: viewing, delivery: d }) }} />}
           </div>
@@ -296,10 +296,10 @@ export function OrgWebhooksSection({ orgId, myScopes }: { orgId: string; myScope
 
       <Dialog open={!!secret} onOpenChange={() => { /* closed only with the button */ }}>
         <DialogContent className="sm:max-w-lg" showCloseButton={false}>
-          <DialogHeader><DialogTitle className="text-[18px] leading-6 font-semibold">{secret?.title}</DialogTitle></DialogHeader>
-          <div className="flex flex-col gap-3 text-[14px] leading-5 text-[var(--soft-ink-2)]">
+          <DialogHeader><DialogTitle className="text-title-sm leading-6 font-semibold">{secret?.title}</DialogTitle></DialogHeader>
+          <div className="flex flex-col gap-3 text-body-sm leading-5 text-[var(--lx-fg-muted)]">
             <Notice tone="warning">Copy the secret now. It is shown only once and cannot be read again.</Notice>
-            <p className="m-0 break-all text-[13px] text-[var(--soft-muted)]">{secret?.url}</p>
+            <p className="m-0 break-all text-label text-[var(--lx-fg-muted)]">{secret?.url}</p>
             <CopyValue value={secret?.value ?? ''} label="Copy secret" data-testid="org-hook-secret" />
             <p className="m-0">{secret?.howTo}</p>
           </div>
@@ -308,16 +308,16 @@ export function OrgWebhooksSection({ orgId, myScopes }: { orgId: string; myScope
       </Dialog>
 
       <ConfirmDialog isOpen={!!rotate} title="Rotate signing secret" confirmLabel="Rotate" stepUp={ORG_WEBHOOK_PURPOSE} stepUpOrganizationId={orgId} pending={busy} error={confirmError} danger={false} onConfirm={doRotate} onCancel={() => setRotate(null)}>
-        <p>Generate a new secret for <span className="break-all font-mono text-[13px] text-[var(--soft-ink)]">{rotate?.url}</span>? The old secret stops working at once, so your receiver rejects events until it is updated.</p>
+        <p>Generate a new secret for <span className="break-all font-mono text-label text-[var(--lx-fg)]">{rotate?.url}</span>? The old secret stops working at once, so your receiver rejects events until it is updated.</p>
       </ConfirmDialog>
       <ConfirmDialog isOpen={!!remove} title="Delete webhook" confirmLabel="Delete" stepUp={ORG_WEBHOOK_PURPOSE} stepUpOrganizationId={orgId} pending={busy} error={confirmError} onConfirm={doRemove} onCancel={() => setRemove(null)}>
-        <p>Delete <span className="break-all font-mono text-[13px] text-[var(--soft-ink)]">{remove?.url}</span>? Its delivery history is deleted with it.</p>
+        <p>Delete <span className="break-all font-mono text-label text-[var(--lx-fg)]">{remove?.url}</span>? Its delivery history is deleted with it.</p>
       </ConfirmDialog>
       <ConfirmDialog isOpen={!!test} title="Send a test event" confirmLabel="Send test" stepUp={ORG_WEBHOOK_PURPOSE} stepUpOrganizationId={orgId} pending={busy} error={confirmError} danger={false} onConfirm={doTest} onCancel={() => setTest(null)}>
-        <p>Send one signed <span className="font-mono text-[13px]">Test</span> event to <span className="break-all font-mono text-[13px] text-[var(--soft-ink)]">{test?.url}</span> now.</p>
+        <p>Send one signed <span className="font-mono text-label">Test</span> event to <span className="break-all font-mono text-label text-[var(--lx-fg)]">{test?.url}</span> now.</p>
       </ConfirmDialog>
       <ConfirmDialog isOpen={!!replay} title="Send this delivery again" confirmLabel="Replay" stepUp={ORG_WEBHOOK_PURPOSE} stepUpOrganizationId={orgId} pending={busy} error={confirmError} danger={false} onConfirm={doReplay} onCancel={() => setReplay(null)}>
-        <p>Queue <span className="font-mono text-[13px]">{replay?.delivery.event_type}</span> again with a new delivery id. The payload is built again with this webhook's current personal-data setting.</p>
+        <p>Queue <span className="font-mono text-label">{replay?.delivery.event_type}</span> again with a new delivery id. The payload is built again with this webhook's current personal-data setting.</p>
       </ConfirmDialog>
     </>
   )

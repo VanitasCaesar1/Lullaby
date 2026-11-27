@@ -102,7 +102,7 @@ export function RecoveryContacts() {
                         size="icon-sm"
                         onClick={() => handleRemove(contact.id)}
                         aria-label={`Remove ${contact.contact_name}`}
-                        className="text-[var(--soft-muted)] hover:text-[var(--c-error)]"
+                        className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]"
                       >
                         <Trash2 />
                       </Button>
@@ -125,7 +125,7 @@ export function RecoveryContacts() {
       <Dialog open={showAdd} onOpenChange={setShowAdd}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="text-[18px] font-semibold leading-6">Add recovery contact</DialogTitle>
+            <DialogTitle className="text-title-sm font-semibold leading-6">Add recovery contact</DialogTitle>
             <DialogDescription>This person is only used to help you get back into your account.</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4">

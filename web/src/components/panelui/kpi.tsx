@@ -42,7 +42,7 @@
  * adds nothing to the JavaScript a page sends.
  */
 import type { ComponentProps, ReactNode } from 'react';
-import { tv } from 'tailwind-variants';
+import { tv } from '@/lib/tw';
 
 /** Which of the theme's roles a chart or a bar is drawn in. */
 export type KpiColor = 'primary' | 'info' | 'success' | 'warning' | 'destructive';
@@ -79,29 +79,29 @@ const kpiVariants = tv({
   variants: {
     surface: {
       true: {
-        root: 'rounded-[24px] bg-card p-5 text-card-foreground shadow-[var(--shadow-raised)]',
-        group: 'rounded-[24px] bg-card p-5 text-card-foreground shadow-[var(--shadow-raised)]',
+        root: 'rounded-5 bg-card p-5 text-card-foreground shadow-raised',
+        group: 'rounded-5 bg-card p-5 text-card-foreground shadow-raised',
       },
     },
     color: {
-      primary: { chart: '[--pu-color:var(--primary)]', progress: '[--pu-color:var(--primary)]' },
-      info: { chart: '[--pu-color:var(--info)]', progress: '[--pu-color:var(--info)]' },
-      success: { chart: '[--pu-color:var(--success)]', progress: '[--pu-color:var(--success)]' },
-      warning: { chart: '[--pu-color:var(--warning)]', progress: '[--pu-color:var(--warning)]' },
+      primary: { chart: '[--pu-color:var(--lx-solid)]', progress: '[--pu-color:var(--lx-solid)]' },
+      info: { chart: '[--pu-color:var(--lx-info-fg)]', progress: '[--pu-color:var(--lx-info-fg)]' },
+      success: { chart: '[--pu-color:var(--lx-success-fg)]', progress: '[--pu-color:var(--lx-success-fg)]' },
+      warning: { chart: '[--pu-color:var(--lx-warning-fg)]', progress: '[--pu-color:var(--lx-warning-fg)]' },
       destructive: {
-        chart: '[--pu-color:var(--destructive)]',
-        progress: '[--pu-color:var(--destructive)]',
+        chart: '[--pu-color:var(--lx-danger-fg)]',
+        progress: '[--pu-color:var(--lx-danger-fg)]',
       },
     },
     /** Which way the number moved, after the metric's own polarity. */
     tone: {
       good: {
-        trend: 'text-[var(--success)]',
-        icon: 'bg-[color-mix(in_oklab,var(--success)_14%,transparent)] text-[var(--success)]',
+        trend: 'text-[var(--lx-success-fg)]',
+        icon: 'bg-[color-mix(in_oklab,var(--lx-success-fg)_14%,transparent)] text-[var(--lx-success-fg)]',
       },
       bad: {
         trend: 'text-destructive',
-        icon: 'bg-[color-mix(in_oklab,var(--destructive)_14%,transparent)] text-destructive',
+        icon: 'bg-[color-mix(in_oklab,var(--lx-danger-fg)_14%,transparent)] text-destructive',
       },
       flat: { trend: 'text-muted-foreground', icon: 'bg-fill-subtle text-muted-foreground' },
       neutral: { trend: 'text-muted-foreground', icon: 'bg-secondary text-muted-foreground' },
@@ -136,12 +136,12 @@ const kpiVariants = tv({
     {
       trendVariant: 'badge',
       tone: 'good',
-      class: { trend: 'bg-[color-mix(in_oklab,var(--success)_14%,transparent)]' },
+      class: { trend: 'bg-[color-mix(in_oklab,var(--lx-success-fg)_14%,transparent)]' },
     },
     {
       trendVariant: 'badge',
       tone: 'bad',
-      class: { trend: 'bg-[color-mix(in_oklab,var(--destructive)_14%,transparent)]' },
+      class: { trend: 'bg-[color-mix(in_oklab,var(--lx-danger-fg)_14%,transparent)]' },
     },
     { trendVariant: 'badge', tone: 'flat', class: { trend: 'bg-fill-subtle' } },
     { trendVariant: 'badge', tone: 'neutral', class: { trend: 'bg-fill-subtle' } },

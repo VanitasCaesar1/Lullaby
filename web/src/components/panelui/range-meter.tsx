@@ -44,7 +44,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
-import { tv } from 'tailwind-variants';
+import { tv } from '@/lib/tw';
 
 /** Which of the theme's roles the lit ticks and the tag are drawn in. */
 export type RangeMeterColor = 'primary' | 'info' | 'success' | 'warning' | 'destructive';
@@ -53,11 +53,11 @@ const rangeMeterVariants = tv({
   slots: {
     // Room above the ruler for the tag, so the tag is inside the control's
     // own box and cannot be clipped by whatever the meter sits in.
-    root: 'relative w-full touch-none select-none rounded-2xl pt-9 outline-none rtl:[--pu-dir:-1] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background',
+    root: 'relative w-full touch-none select-none rounded-2xl pt-9 outline-none rtl:[--pu-dir:-1] ',
     ruler: 'relative flex h-10 items-end justify-between',
     tick: 'w-[3px] rounded-full transition-[height,background-color,opacity,box-shadow] duration-200 ease-out motion-reduce:transition-none',
     marker:
-      'pointer-events-none absolute -bottom-2.5 size-1.5 -translate-x-1/2 rotate-45 rounded-[1px] bg-foreground rtl:translate-x-1/2',
+      'pointer-events-none absolute -bottom-2.5 size-1.5 -translate-x-1/2 rotate-45 rounded-xs bg-foreground rtl:translate-x-1/2',
     // Siblings of the meter, written beside it rather than inside it.
     label: 'text-sm font-medium',
     scale: 'flex justify-between text-xs text-muted-foreground',
@@ -70,12 +70,12 @@ const rangeMeterVariants = tv({
      * writes on them in near-black whether the page is light or dark.
      */
     color: {
-      primary: { root: '[--pu-color:var(--primary)] [--pu-on-color:var(--primary-foreground)]' },
-      info: { root: '[--pu-color:var(--info)] [--pu-on-color:var(--surface-canvas)]' },
-      success: { root: '[--pu-color:var(--success)] [--pu-on-color:var(--surface-canvas)]' },
-      warning: { root: '[--pu-color:var(--warning)] [--pu-on-color:var(--surface-canvas)]' },
+      primary: { root: '[--pu-color:var(--lx-solid)] [--pu-on-color:var(--lx-on-solid)]' },
+      info: { root: '[--pu-color:var(--lx-info-fg)] [--pu-on-color:var(--lx-bg)]' },
+      success: { root: '[--pu-color:var(--lx-success-fg)] [--pu-on-color:var(--lx-bg)]' },
+      warning: { root: '[--pu-color:var(--lx-warning-fg)] [--pu-on-color:var(--lx-bg)]' },
       destructive: {
-        root: '[--pu-color:var(--destructive)] [--pu-on-color:var(--surface-canvas)]',
+        root: '[--pu-color:var(--lx-danger-fg)] [--pu-on-color:var(--lx-bg)]',
       },
     },
     lit: {

@@ -35,16 +35,16 @@ const METHOD_LABEL: Record<string, string> = {
   unknown: 'Not recorded',
 }
 
-const BLUE: ChartSeries = { key: 'count', label: 'Accounts', color: 'var(--primary-fill)' }
+const BLUE: ChartSeries = { key: 'count', label: 'Accounts', color: 'var(--lx-solid)' }
 const OUTCOMES: ChartSeries[] = [
-  { key: 'success', label: 'Succeeded', color: 'var(--c-positive)' },
-  { key: 'failure', label: 'Failed', color: 'var(--c-error)' },
+  { key: 'success', label: 'Succeeded', color: 'var(--lx-success-fg)' },
+  { key: 'failure', label: 'Failed', color: 'var(--lx-danger-fg)' },
 ]
 const ENROLMENTS: ChartSeries[] = [
-  { key: 'new_totp', label: 'Authenticator app', color: 'var(--primary-fill)' },
-  { key: 'new_passkey', label: 'Passkey', color: 'var(--c-data)' },
+  { key: 'new_totp', label: 'Authenticator app', color: 'var(--lx-solid)' },
+  { key: 'new_passkey', label: 'Passkey', color: 'var(--lx-info-fg)' },
 ]
-const ADOPTION: ChartSeries = { key: 'rate', label: 'Accounts with a second factor', color: 'var(--primary-fill)' }
+const ADOPTION: ChartSeries = { key: 'rate', label: 'Accounts with a second factor', color: 'var(--lx-solid)' }
 
 const NUMBER: Intl.NumberFormatOptions = { maximumFractionDigits: 0 }
 const percent = (n: number) => `${n.toLocaleString('en-IN', { maximumFractionDigits: 1 })}%`
@@ -154,11 +154,11 @@ export default function Analytics() {
                       <Kpi.Icon><k.icon /></Kpi.Icon>
                       <Kpi.Title>{k.label}</Kpi.Title>
                     </Kpi.Header>
-                    <Kpi.Value className="text-[28px] font-semibold leading-9">
+                    <Kpi.Value className="text-heading font-semibold leading-9">
                       <RollingNumber value={k.value} format={NUMBER} locales="en-IN" duration={500} />
-                      {k.unit ? <span className="ml-0.5 text-[18px] font-medium text-[var(--soft-muted)]">{k.unit}</span> : null}
+                      {k.unit ? <span className="ml-0.5 text-title-sm font-medium text-[var(--lx-fg-muted)]">{k.unit}</span> : null}
                     </Kpi.Value>
-                    <p className="m-0 text-[13px] leading-5 text-[var(--soft-muted)]">{k.sub}</p>
+                    <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">{k.sub}</p>
                   </Kpi>
                 ))}
               </div>
@@ -209,7 +209,7 @@ export default function Analytics() {
                   : <TimeChart kind="bars" rows={signInRows} series={OUTCOMES} ariaLabel={`Sign-ins per day, last ${label}`} />)}
               </SoftCard>
               <div className="flex flex-col gap-2.5">
-                <h3 className="m-0 px-1 text-[15px] font-semibold leading-5">By method</h3>
+                <h3 className="m-0 px-1 text-body font-semibold leading-5">By method</h3>
                 {signIns.data && signIns.data.methods.length > 0 ? (
                   <SoftList>
                     {signIns.data.methods.map((m) => {

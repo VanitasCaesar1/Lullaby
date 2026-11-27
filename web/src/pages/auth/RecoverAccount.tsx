@@ -197,12 +197,12 @@ export function RecoverAccount() {
                 type="button"
                 disabled={loading}
                 onClick={() => void choose(r)}
-                className="flex w-full cursor-pointer items-start gap-3 rounded-2xl bg-[var(--soft-tray)] p-4 text-left outline-none hover:bg-[var(--surface-hover)] focus-visible:ring-2 focus-visible:ring-[var(--primary-fill)] disabled:opacity-50"
+                className="flex w-full cursor-pointer items-start gap-3 rounded-2xl bg-[var(--lx-bg-subtle)] p-4 text-left outline-none hover:bg-[var(--lx-hover)] disabled:opacity-50"
               >
-                <Icon size={20} className="mt-0.5 shrink-0 text-[var(--primary-text)]" aria-hidden="true" />
+                <Icon size={20} className="mt-0.5 shrink-0 text-[var(--lx-accent-fg)]" aria-hidden="true" />
                 <span>
-                  <span className="block text-[15px] font-medium leading-5 text-[var(--soft-ink)]">{label}</span>
-                  <span className="mt-0.5 block text-[13px] leading-5 text-[var(--soft-muted)]">{hint}</span>
+                  <span className="block text-body font-medium leading-5 text-[var(--lx-fg)]">{label}</span>
+                  <span className="mt-0.5 block text-label leading-5 text-[var(--lx-fg-muted)]">{hint}</span>
                 </span>
               </button>
             ))}
@@ -213,7 +213,7 @@ export function RecoverAccount() {
             </div>
           )}
           <FormError error={error} className="mt-4" />
-          <p className="m-0 mt-6 text-[13px] leading-5 text-[var(--soft-muted)]">
+          <p className="m-0 mt-6 text-label leading-5 text-[var(--lx-fg-muted)]">
             None of these work? A phone or email added in the last 7 days does not count. Contact support from the app you use.
           </p>
         </>

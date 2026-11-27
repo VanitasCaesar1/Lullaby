@@ -70,7 +70,7 @@ export function ReauthFields({
   }
   return (
     <div className="flex flex-col gap-2">
-      <p className="m-0 text-[14px] leading-5 text-[var(--soft-muted)]">
+      <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">
         {sentTo ? `We sent a code to ${sentTo}.` : 'To confirm it is you, we send a one-time code to your verified phone or email.'}
       </p>
       <div className="flex items-end gap-2">

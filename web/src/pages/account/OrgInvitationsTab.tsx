@@ -246,7 +246,7 @@ export function OrgInvitationsTab({ orgId, scopes }: { orgId: string; scopes: Ac
                         {resending === inv.id ? <Busy on /> : <RotateCw />} Send again
                       </Button>
                       {inv.status === 'pending' && (
-                        <Button variant="ghost" size="icon-sm" onClick={() => revoke(inv)} aria-label="Revoke invitation" className="text-[var(--soft-muted)] hover:text-[var(--c-error)]">
+                        <Button variant="ghost" size="icon-sm" onClick={() => revoke(inv)} aria-label="Revoke invitation" className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]">
                           <Trash2 />
                         </Button>
                       )}

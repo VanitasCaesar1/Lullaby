@@ -33,12 +33,12 @@ export function SoftSection({
     <section {...props} className={cn('flex min-w-0 flex-col gap-3', className)}>
       {title || action ? (
         <div className="flex min-h-9 items-center justify-between gap-3 px-1">
-          {title ? <h2 className="m-0 truncate text-[18px] font-semibold leading-6">{title}</h2> : <span />}
+          {title ? <h2 className="m-0 truncate text-title-sm font-semibold leading-6">{title}</h2> : <span />}
           {action ? <div className="flex shrink-0 flex-nowrap items-center gap-2">{action}</div> : null}
         </div>
       ) : null}
       {children}
-      {footnote ? <p className="m-0 px-1 text-[13px] leading-5 text-[var(--soft-muted)]">{footnote}</p> : null}
+      {footnote ? <p className="m-0 px-1 text-label leading-5 text-[var(--lx-fg-muted)]">{footnote}</p> : null}
     </section>
   )
 }
@@ -48,7 +48,7 @@ export function Tray({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       {...props}
-      className={cn('rounded-[28px] bg-[var(--soft-tray-fill)] p-2.5 shadow-[var(--shadow-recessed)]', className)}
+      className={cn('rounded-6 bg-[var(--lx-tray)] p-2.5 shadow-inset', className)}
     />
   )
 }
@@ -58,7 +58,7 @@ export function SoftCard({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       {...props}
-      className={cn('min-w-0 rounded-[24px] bg-[var(--soft-card)] p-[18px] shadow-[var(--shadow-raised)]', className)}
+      className={cn('min-w-0 rounded-5 bg-[var(--lx-surface)] p-[18px] shadow-raised', className)}
     />
   )
 }
@@ -78,8 +78,8 @@ export function CardHeader({
   return (
     <div className={cn('flex min-w-0 items-start justify-between gap-3', className)}>
       <div className="min-w-0">
-        <h3 className="m-0 truncate text-[15px] font-semibold leading-5">{title}</h3>
-        {subtitle ? <p className="m-0 mt-0.5 text-[13px] leading-5 text-[var(--soft-muted)]">{subtitle}</p> : null}
+        <h3 className="m-0 truncate text-body font-semibold leading-5">{title}</h3>
+        {subtitle ? <p className="m-0 mt-0.5 text-label leading-5 text-[var(--lx-fg-muted)]">{subtitle}</p> : null}
       </div>
       {action ? <div className="flex shrink-0 flex-nowrap items-center gap-1">{action}</div> : null}
     </div>
@@ -93,8 +93,8 @@ export function TextAction({ className, type = 'button', ...props }: ComponentPr
       {...props}
       type={type}
       className={cn(
-        'inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full px-2 text-[14px] font-semibold text-[var(--primary-text)] outline-none',
-        'hover:bg-[var(--surface-hover)] focus-visible:ring-2 focus-visible:ring-[var(--primary-fill)]',
+        'inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full px-2 text-body-sm font-semibold text-[var(--lx-accent-fg)] outline-none',
+        'hover:bg-[var(--lx-hover)]',
         className,
       )}
     />
@@ -120,7 +120,7 @@ export function SegmentedPill<T extends string>({
       role="radiogroup"
       aria-label={label}
       className={cn(
-        'inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--soft-tray-fill)] p-1 shadow-[var(--shadow-recessed)]',
+        'inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--lx-tray)] p-1 shadow-inset',
         className,
       )}
     >
@@ -135,11 +135,10 @@ export function SegmentedPill<T extends string>({
             title={item.title}
             onClick={() => onChange(item.value)}
             className={cn(
-              'h-9 cursor-pointer rounded-full px-4 text-[14px] font-semibold outline-none transition-colors duration-150',
-              'focus-visible:ring-2 focus-visible:ring-[var(--primary-fill)]',
+              'h-9 cursor-pointer rounded-full px-4 text-body-sm font-semibold outline-none transition-colors duration-150',
               on
-                ? 'bg-[var(--primary-fill)] text-primary-foreground'
-                : 'text-[var(--soft-ink-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--soft-ink)]',
+                ? 'bg-[var(--lx-solid)] text-primary-foreground'
+                : 'text-[var(--lx-fg-muted)] hover:bg-[var(--lx-hover)] hover:text-[var(--lx-fg)]',
             )}
           >
             {item.label}
@@ -153,11 +152,11 @@ export function SegmentedPill<T extends string>({
 export type TagTone = 'neutral' | 'blue' | 'positive' | 'warning' | 'error'
 
 const TAG_TONE: Record<TagTone, string> = {
-  neutral: 'bg-[var(--surface-subtle)] text-[var(--soft-ink-2)]',
-  blue: 'bg-[var(--c-data-surface)] text-[var(--primary-text)]',
-  positive: 'bg-[var(--c-positive-surface)] text-[var(--c-positive)]',
-  warning: 'bg-[var(--c-warning-surface)] text-[var(--c-warning)]',
-  error: 'bg-[var(--c-error-surface)] text-[var(--c-error)]',
+  neutral: 'bg-[var(--lx-fill)] text-[var(--lx-fg-muted)]',
+  blue: 'bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)]',
+  positive: 'bg-[var(--lx-success-soft)] text-[var(--lx-success-fg)]',
+  warning: 'bg-[var(--lx-warning-soft)] text-[var(--lx-warning-fg)]',
+  error: 'bg-[var(--lx-danger-soft)] text-[var(--lx-danger-fg)]',
 }
 
 /** A small tinted pill for a state or a change ("+12% vs last week"). */
@@ -166,7 +165,7 @@ export function TintTag({ tone = 'neutral', className, ...props }: ComponentProp
     <span
       {...props}
       className={cn(
-        'inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-semibold tabular-nums',
+        'inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-caption font-semibold tabular-nums',
         TAG_TONE[tone],
         className,
       )}
@@ -187,13 +186,13 @@ export function SoftRows({
       {rows.map((row, i) => (
         <div
           key={row.key ?? (typeof row.label === 'string' ? row.label : i)}
-          className={cn('flex min-h-11 items-center justify-between gap-4 py-2', i > 0 && 'border-t border-[var(--soft-line)]')}
+          className={cn('flex min-h-11 items-center justify-between gap-4 py-2', i > 0 && 'border-t border-[var(--lx-border)]')}
         >
-          <dt className="min-w-0 text-[14px] leading-5 text-[var(--soft-ink-2)]">
+          <dt className="min-w-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">
             {row.label}
-            {row.hint ? <span className="block text-[12px] text-[var(--soft-muted)]">{row.hint}</span> : null}
+            {row.hint ? <span className="block text-caption text-[var(--lx-fg-muted)]">{row.hint}</span> : null}
           </dt>
-          <dd className="m-0 shrink-0 text-right text-[15px] font-semibold tabular-nums">{row.value}</dd>
+          <dd className="m-0 shrink-0 text-right text-body font-semibold tabular-nums">{row.value}</dd>
         </div>
       ))}
     </dl>
@@ -220,8 +219,8 @@ export function SoftMeter({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="min-w-0 truncate text-[14px] text-[var(--soft-ink-2)]">{label}</span>
-        <span className="shrink-0 text-[14px] font-semibold tabular-nums">{display}</span>
+        <span className="min-w-0 truncate text-body-sm text-[var(--lx-fg-muted)]">{label}</span>
+        <span className="shrink-0 text-body-sm font-semibold tabular-nums">{display}</span>
       </div>
       <div
         role="meter"
@@ -229,17 +228,17 @@ export function SoftMeter({
         aria-valuenow={value}
         aria-valuemin={0}
         aria-valuemax={max}
-        className="h-2.5 overflow-hidden rounded-full bg-[var(--soft-tray-fill)] shadow-[var(--shadow-recessed)]"
+        className="h-2.5 overflow-hidden rounded-full bg-[var(--lx-tray)] shadow-inset"
       >
         <div
           className={cn(
             'h-full rounded-full transition-[width] duration-500 ease-out',
-            tone === 'warning' ? 'bg-[var(--c-warning)]' : tone === 'muted' ? 'bg-[var(--line-strong)]' : 'bg-[var(--primary-fill)]',
+            tone === 'warning' ? 'bg-[var(--lx-warning-fg)]' : tone === 'muted' ? 'bg-[var(--lx-border-strong)]' : 'bg-[var(--lx-solid)]',
           )}
           style={{ width: `${ratio * 100}%` }}
         />
       </div>
-      {hint ? <span className="text-[12px] leading-4 text-[var(--soft-muted)]">{hint}</span> : null}
+      {hint ? <span className="text-caption leading-4 text-[var(--lx-fg-muted)]">{hint}</span> : null}
     </div>
   )
 }
@@ -257,12 +256,12 @@ export function Sparkline({ data, label, className }: { data: number[]; label: s
     <svg viewBox="0 0 100 36" preserveAspectRatio="none" role="img" aria-label={label} className={cn('h-9 w-full overflow-visible', className)}>
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--primary-fill)" stopOpacity={0.22} />
-          <stop offset="100%" stopColor="var(--primary-fill)" stopOpacity={0} />
+          <stop offset="0%" stopColor="var(--lx-solid)" stopOpacity={0.22} />
+          <stop offset="100%" stopColor="var(--lx-solid)" stopOpacity={0} />
         </linearGradient>
       </defs>
       <path d={`${line} L100,36 L0,36 Z`} fill={`url(#${id})`} />
-      <path d={line} fill="none" stroke="var(--primary-fill)" strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      <path d={line} fill="none" stroke="var(--lx-solid)" strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
     </svg>
   )
 }
@@ -273,7 +272,7 @@ export function Keycap({ className, ...props }: ComponentProps<'kbd'>) {
     <kbd
       {...props}
       className={cn(
-        'inline-flex h-8 min-w-8 items-center justify-center rounded-[10px] bg-[var(--soft-card)] px-2 [font-family:inherit] text-[13px] font-semibold leading-none text-[var(--soft-ink)] shadow-[var(--shadow-raised)]',
+        'inline-flex h-8 min-w-8 items-center justify-center rounded-2 bg-[var(--lx-surface)] px-2 [font-family:inherit] text-label font-semibold leading-none text-[var(--lx-fg)] shadow-raised',
         className,
       )}
     />
@@ -282,7 +281,7 @@ export function Keycap({ className, ...props }: ComponentProps<'kbd'>) {
 
 /** Row-height grey bars in a tray: the loading state. */
 export function SoftSkeleton({ className }: { className?: string }) {
-  return <div aria-hidden className={cn('animate-pulse rounded-[24px] bg-[var(--surface-skeleton)]', className)} />
+  return <div aria-hidden className={cn('animate-pulse rounded-5 bg-[var(--lx-skeleton)]', className)} />
 }
 
 /* ---------- Page, list, form and state parts (shadcn underneath) ---------- */
@@ -319,7 +318,7 @@ export function SoftPageHeader({
             type="button"
             onClick={onBack}
             aria-label="Go back"
-            className="-ms-2 mt-0.5 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-[var(--soft-ink)] outline-none hover:bg-[var(--surface-hover)] focus-visible:ring-2 focus-visible:ring-[var(--primary-fill)]"
+            className="-ms-2 mt-0.5 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-[var(--lx-fg)] outline-none hover:bg-[var(--lx-hover)]"
           >
             <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
               <path d="m15 18-6-6 6-6" />
@@ -328,10 +327,10 @@ export function SoftPageHeader({
         ) : null}
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-2.5">
-            <h1 className="m-0 truncate text-[26px] font-semibold leading-8 tracking-tight">{title}</h1>
+            <h1 className="m-0 truncate text-heading font-semibold leading-8 tracking-tight">{title}</h1>
             {stamp}
           </div>
-          {subtitle ? <p className="m-0 mt-0.5 text-[14px] leading-5 text-[var(--soft-muted)]">{subtitle}</p> : null}
+          {subtitle ? <p className="m-0 mt-0.5 text-body-sm leading-5 text-[var(--lx-fg-muted)]">{subtitle}</p> : null}
         </div>
       </div>
       {actions ? <div className="flex shrink-0 flex-nowrap items-center gap-2 print:hidden">{actions}</div> : null}
@@ -377,20 +376,20 @@ export function SoftListRow({
           aria-hidden
           className={cn(
             'grid size-9 shrink-0 place-items-center rounded-full [&_svg]:size-[18px]',
-            selected ? 'bg-[var(--primary-fill)] text-primary-foreground' : destructive ? 'bg-[var(--c-error-surface)] text-[var(--c-error)]' : 'bg-[var(--c-data-surface)] text-[var(--primary-text)]',
+            selected ? 'bg-[var(--lx-solid)] text-primary-foreground' : destructive ? 'bg-[var(--lx-danger-soft)] text-[var(--lx-danger-fg)]' : 'bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)]',
           )}
         >
           {leading}
         </span>
       ) : null}
       <span className="min-w-0 flex-1">
-        <span className={cn('block truncate text-[15px] font-medium leading-5', destructive && 'text-[var(--c-error)]')}>{title}</span>
-        {subtitle ? <span className="mt-0.5 block text-[13px] leading-5 text-[var(--soft-muted)]">{subtitle}</span> : null}
+        <span className={cn('block truncate text-body font-medium leading-5', destructive && 'text-[var(--lx-danger-fg)]')}>{title}</span>
+        {subtitle ? <span className="mt-0.5 block text-label leading-5 text-[var(--lx-fg-muted)]">{subtitle}</span> : null}
       </span>
-      {detail ? <span className="shrink-0 text-[14px] tabular-nums text-[var(--soft-ink-2)]">{detail}</span> : null}
+      {detail ? <span className="shrink-0 text-body-sm tabular-nums text-[var(--lx-fg-muted)]">{detail}</span> : null}
       {trailing}
       {(onClick || href) && !trailing ? (
-        <svg aria-hidden viewBox="0 0 24 24" className="size-4 shrink-0 text-[var(--soft-muted)]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <svg aria-hidden viewBox="0 0 24 24" className="size-4 shrink-0 text-[var(--lx-fg-muted)]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
           <path d="m9 18 6-6-6-6" />
         </svg>
       ) : null}
@@ -398,7 +397,7 @@ export function SoftListRow({
   )
   const cls = cn(
     'flex min-h-14 w-full items-center gap-3 py-2.5 text-left',
-    (onClick || href) && 'cursor-pointer rounded-2xl outline-none hover:bg-[var(--surface-hover)] focus-visible:ring-2 focus-visible:ring-[var(--primary-fill)]',
+    (onClick || href) && 'cursor-pointer rounded-2xl outline-none hover:bg-[var(--lx-hover)]',
     className,
   )
   if (href) return <a href={href} className={cls}>{body}</a>
@@ -411,7 +410,7 @@ export function SoftList({ className, children, ...props }: ComponentProps<'div'
   return (
     <div
       {...props}
-      className={cn('flex flex-col rounded-[24px] bg-[var(--soft-card)] px-3 py-1 shadow-[var(--shadow-raised)] [&>*+*]:border-t [&>*+*]:border-[var(--soft-line)]', className)}
+      className={cn('flex flex-col rounded-5 bg-[var(--lx-surface)] px-3 py-1 shadow-raised [&>*+*]:border-t [&>*+*]:border-[var(--lx-border)]', className)}
     >
       {children}
     </div>
@@ -421,10 +420,10 @@ export function SoftList({ className, children, ...props }: ComponentProps<'div'
 export type NoticeTone = 'info' | 'positive' | 'warning' | 'error'
 
 const NOTICE_TONE: Record<NoticeTone, string> = {
-  info: 'bg-[var(--c-data-surface)] text-[var(--primary-text)]',
-  positive: 'bg-[var(--c-positive-surface)] text-[var(--c-positive)]',
-  warning: 'bg-[var(--c-warning-surface)] text-[var(--c-warning)]',
-  error: 'bg-[var(--c-error-surface)] text-[var(--c-error)]',
+  info: 'bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)]',
+  positive: 'bg-[var(--lx-success-soft)] text-[var(--lx-success-fg)]',
+  warning: 'bg-[var(--lx-warning-soft)] text-[var(--lx-warning-fg)]',
+  error: 'bg-[var(--lx-danger-soft)] text-[var(--lx-danger-fg)]',
 }
 
 /**
@@ -450,12 +449,12 @@ export function Notice({
     // A title-only notice is one line: centre it on the action instead of hanging it from the top.
     <div
       role={tone === 'error' ? 'alert' : 'status'}
-      className={cn('flex gap-3 rounded-[20px] px-4 py-3', children ? 'items-start' : 'items-center', NOTICE_TONE[tone], className)}
+      className={cn('flex gap-3 rounded-5 px-4 py-3', children ? 'items-start' : 'items-center', NOTICE_TONE[tone], className)}
     >
       {icon ? <span aria-hidden className={cn('shrink-0 [&_svg]:size-5', children && 'mt-0.5')}>{icon}</span> : null}
-      <div className="min-w-0 flex-1 text-[var(--soft-ink)]">
-        {title ? <p className="m-0 text-[15px] font-semibold leading-5">{title}</p> : null}
-        {children ? <div className={cn('text-[14px] leading-5 text-[var(--soft-ink-2)]', title && 'mt-0.5')}>{children}</div> : null}
+      <div className="min-w-0 flex-1 text-[var(--lx-fg)]">
+        {title ? <p className="m-0 text-body font-semibold leading-5">{title}</p> : null}
+        {children ? <div className={cn('text-body-sm leading-5 text-[var(--lx-fg-muted)]', title && 'mt-0.5')}>{children}</div> : null}
       </div>
       {action ? <div className="flex shrink-0 items-center gap-2">{action}</div> : null}
     </div>
@@ -465,14 +464,14 @@ export function Notice({
 /** A coloured dot with its word. Replaces HeroUI Chip used as a state. */
 export function StatusDot({ tone = 'neutral', label, className }: { tone?: TagTone; label: ReactNode; className?: string }) {
   const dot = {
-    neutral: 'bg-[var(--line-strong)]',
-    blue: 'bg-[var(--primary-fill)]',
-    positive: 'bg-[var(--c-positive)]',
-    warning: 'bg-[var(--c-warning)]',
-    error: 'bg-[var(--c-error)]',
+    neutral: 'bg-[var(--lx-border-strong)]',
+    blue: 'bg-[var(--lx-solid)]',
+    positive: 'bg-[var(--lx-success-fg)]',
+    warning: 'bg-[var(--lx-warning-fg)]',
+    error: 'bg-[var(--lx-danger-fg)]',
   }[tone]
   return (
-    <span className={cn('inline-flex items-center gap-1.5 text-[14px] text-[var(--soft-ink-2)]', className)}>
+    <span className={cn('inline-flex items-center gap-1.5 text-body-sm text-[var(--lx-fg-muted)]', className)}>
       <span aria-hidden className={cn('size-2 shrink-0 rounded-full', dot)} />
       {label}
     </span>
@@ -482,9 +481,9 @@ export function StatusDot({ tone = 'neutral', label, className }: { tone?: TagTo
 /** Nothing here yet: one line of what this place holds, and the action that fills it. Never repeats the control above it. */
 export function SoftEmpty({ title, children, action, className }: { title: ReactNode; children?: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <div className={cn('flex flex-col items-center gap-1.5 rounded-[24px] px-6 py-10 text-center', className)}>
-      <p className="m-0 text-[16px] font-semibold">{title}</p>
-      {children ? <p className="m-0 max-w-md text-[14px] leading-5 text-[var(--soft-muted)]">{children}</p> : null}
+    <div className={cn('flex flex-col items-center gap-1.5 rounded-5 px-6 py-10 text-center', className)}>
+      <p className="m-0 text-title-sm font-semibold">{title}</p>
+      {children ? <p className="m-0 max-w-md text-body-sm leading-5 text-[var(--lx-fg-muted)]">{children}</p> : null}
       {action ? <div className="mt-3 flex flex-wrap justify-center gap-2">{action}</div> : null}
     </div>
   )
@@ -513,15 +512,15 @@ export function SoftField({
 }) {
   return (
     <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
-      <label htmlFor={htmlFor} className="text-[14px] font-medium leading-5 text-[var(--soft-ink)]">
+      <label htmlFor={htmlFor} className="text-body-sm font-medium leading-5 text-[var(--lx-fg)]">
         {label}
-        {required ? <span className="text-[var(--c-error)]"> *</span> : null}
+        {required ? <span className="text-[var(--lx-danger-fg)]"> *</span> : null}
       </label>
       {children}
       {error ? (
-        <p role="alert" className="m-0 text-[13px] leading-5 text-[var(--c-error)]">{error}</p>
+        <p role="alert" className="m-0 text-label leading-5 text-[var(--lx-danger-fg)]">{error}</p>
       ) : help ? (
-        <p className="m-0 text-[13px] leading-5 text-[var(--soft-muted)]">{help}</p>
+        <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">{help}</p>
       ) : null}
     </div>
   )

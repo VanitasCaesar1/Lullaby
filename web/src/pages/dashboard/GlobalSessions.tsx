@@ -83,10 +83,10 @@ export default function GlobalSessions() {
                   <TableRow key={session.id}>
                     <TableCell>
                       <div className="flex items-center gap-3">
-                        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--c-data-surface)] text-[var(--primary-text)] [&_svg]:size-[18px]"><Icon /></span>
+                        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)] [&_svg]:size-[18px]"><Icon /></span>
                         <div className="min-w-0">
-                          <p className="m-0 truncate text-[15px] font-medium leading-5">{session.device_name || 'Unknown Device'}</p>
-                          <p className="m-0 truncate text-[13px] leading-5 text-[var(--soft-muted)]">{[session.browser, session.os].filter(Boolean).join(' · ') || session.user_agent?.slice(0, 40) || '—'}</p>
+                          <p className="m-0 truncate text-body font-medium leading-5">{session.device_name || 'Unknown Device'}</p>
+                          <p className="m-0 truncate text-label leading-5 text-[var(--lx-fg-muted)]">{[session.browser, session.os].filter(Boolean).join(' · ') || session.user_agent?.slice(0, 40) || '—'}</p>
                         </div>
                       </div>
                     </TableCell>
@@ -95,16 +95,16 @@ export default function GlobalSessions() {
                         {session.user_email || <span className="font-mono">{session.user_id.slice(0, 8)}…</span>}
                       </Link>
                     </TableCell>
-                    <TableCell className="hidden text-[14px] lg:table-cell">
+                    <TableCell className="hidden text-body-sm lg:table-cell">
                       {session.city || session.country
                         ? [session.city, session.country].filter(Boolean).join(', ')
-                        : <span className="text-[var(--soft-muted)]">—</span>}
+                        : <span className="text-[var(--lx-fg-muted)]">—</span>}
                     </TableCell>
-                    <TableCell className="hidden font-mono text-[13px] xl:table-cell">{session.ip_address || '—'}</TableCell>
-                    <TableCell className="text-[14px] text-[var(--soft-ink-2)]">{fmt.relative(session.created_at)}</TableCell>
-                    <TableCell className="hidden text-[14px] text-[var(--soft-ink-2)] lg:table-cell">{fmt.datetime(session.expires_at)}</TableCell>
+                    <TableCell className="hidden font-mono text-label xl:table-cell">{session.ip_address || '—'}</TableCell>
+                    <TableCell className="text-body-sm text-[var(--lx-fg-muted)]">{fmt.relative(session.created_at)}</TableCell>
+                    <TableCell className="hidden text-body-sm text-[var(--lx-fg-muted)] lg:table-cell">{fmt.datetime(session.expires_at)}</TableCell>
                     <TableCell>
-                      <Button variant="ghost" size="icon-sm" onClick={() => { setRevokeError(''); setToRevoke(session) }} aria-label="Revoke session" title="Revoke session" className="text-[var(--c-error)] hover:text-[var(--c-error)]">
+                      <Button variant="ghost" size="icon-sm" onClick={() => { setRevokeError(''); setToRevoke(session) }} aria-label="Revoke session" title="Revoke session" className="text-[var(--lx-danger-fg)] hover:text-[var(--lx-danger-fg)]">
                         <Trash2 />
                       </Button>
                     </TableCell>

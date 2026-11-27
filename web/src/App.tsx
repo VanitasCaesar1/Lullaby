@@ -143,7 +143,7 @@ const pageTitles: Record<string, string> = {
 
 function FullPageSpinner() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[var(--surface-canvas)]">
+    <div className="min-h-screen flex items-center justify-center bg-[var(--lx-bg)]">
       <Spinner className="size-8" />
     </div>
   )
@@ -248,9 +248,9 @@ function PageFallback({ title }: { title: string }) {
 /** The shell while its chunk loads: the sidebar's width, the top bar's height and the page column. */
 function ShellFallback({ title, width }: { title: string; width: 'console' | 'account' }) {
   return (
-    <div className="flex h-screen overflow-hidden bg-[var(--surface-canvas)]">
+    <div className="flex h-screen overflow-hidden bg-[var(--lx-bg)]">
       <div className="w-[72px] shrink-0 p-3 lg:w-[248px]">
-        <SoftSkeleton className="h-full rounded-[24px]" />
+        <SoftSkeleton className="h-full rounded-5" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <div className="h-16 shrink-0" />

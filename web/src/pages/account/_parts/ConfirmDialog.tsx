@@ -58,8 +58,8 @@ function ConfirmDialog({ options, onSettle }: { options: ConfirmOptions | null; 
     <Dialog open={options !== null} onOpenChange={(open) => { if (!open) onSettle(false) }}>
       <DialogContent showCloseButton={false}>
         <DialogHeader>
-          <DialogTitle className="text-[18px] font-semibold leading-6">{shown?.title}</DialogTitle>
-          {shown?.description ? <DialogDescription className="text-[14px] leading-5">{shown.description}</DialogDescription> : null}
+          <DialogTitle className="text-title-sm font-semibold leading-6">{shown?.title}</DialogTitle>
+          {shown?.description ? <DialogDescription className="text-body-sm leading-5">{shown.description}</DialogDescription> : null}
         </DialogHeader>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onSettle(false)}>{shown?.cancelLabel ?? 'Cancel'}</Button>

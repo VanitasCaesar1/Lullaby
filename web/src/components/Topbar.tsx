@@ -34,7 +34,7 @@ export function Topbar({ area }: TopbarProps) {
   return (
     <header className="flex h-16 shrink-0 items-center justify-between gap-4 px-4 md:px-6">
       <div className="flex min-w-0 items-center gap-3">
-        <p className="m-0 truncate text-[15px] font-semibold text-[var(--soft-ink-2)]">{area}</p>
+        <p className="m-0 truncate text-body font-semibold text-[var(--lx-fg-muted)]">{area}</p>
         <EnvironmentBadge />
       </div>
 
@@ -45,20 +45,20 @@ export function Topbar({ area }: TopbarProps) {
           onClick={cycleMode}
           aria-label={`Colour mode: ${colorModeLabel[mode]}. Switch to ${colorModeLabel[NEXT[mode]]}`}
           title={`Colour mode: ${colorModeLabel[mode]}`}
-          className="text-[var(--soft-ink-2)]"
+          className="text-[var(--lx-fg-muted)]"
         >
           <ModeIcon size={18} aria-hidden />
         </Button>
-        <div className="flex items-center gap-2.5 rounded-full bg-[var(--surface-raised)] py-1 pe-4 ps-1 shadow-[var(--shadow-raised)]">
+        <div className="flex items-center gap-2.5 rounded-full bg-[var(--lx-surface)] py-1 pe-4 ps-1 shadow-raised">
           <div
-            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--primary-fill)] text-[14px] font-semibold text-primary-foreground"
+            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--lx-solid)] text-body-sm font-semibold text-primary-foreground"
             aria-hidden="true"
           >
             {initials}
           </div>
           <div className="hidden min-w-0 md:block">
-            <p className="m-0 max-w-[200px] truncate text-[14px] font-semibold leading-4 text-[var(--soft-ink)]">{displayName}</p>
-            {state.user?.email && <p className="m-0 mt-0.5 max-w-[200px] truncate text-[12px] leading-4 text-[var(--soft-muted)]">{state.user.email}</p>}
+            <p className="m-0 max-w-[200px] truncate text-body-sm font-semibold leading-4 text-[var(--lx-fg)]">{displayName}</p>
+            {state.user?.email && <p className="m-0 mt-0.5 max-w-[200px] truncate text-caption leading-4 text-[var(--lx-fg-muted)]">{state.user.email}</p>}
           </div>
         </div>
       </div>

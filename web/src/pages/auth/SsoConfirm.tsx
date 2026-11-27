@@ -167,7 +167,7 @@ export function SsoConfirm() {
           <FormError error={error} />
         </div>
         <OtherWays>
-          <p className="m-0 text-[13px] leading-5 text-[var(--soft-muted)]">
+          <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">
             Cannot use any of these? Sign in the way you did before, add a passkey or an authenticator app
             under Security, then sign in with your organization again. Your IT team can help if you are stuck.
           </p>
@@ -189,7 +189,7 @@ export function SsoConfirm() {
         <OtpField value={code} onChange={setCode} error={error || undefined} />
         <SubmitButton pending={pending} busy="Confirming...">Confirm</SubmitButton>
         {email && (
-          <p className="m-0 text-center text-[13px] text-[var(--soft-muted)]">
+          <p className="m-0 text-center text-label text-[var(--lx-fg-muted)]">
             {sentNote ? 'Sent. ' : ''}
             <TextAction disabled={pending} onClick={() => void sendEmailCode()}>Send a new code</TextAction>
           </p>

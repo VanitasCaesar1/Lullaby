@@ -11,22 +11,22 @@ export function ToastHost() {
       containerAriaLabel="Notifications"
       style={
         {
-          '--normal-bg': 'var(--surface-raised)',
-          '--normal-text': 'var(--text-primary)',
+          '--normal-bg': 'var(--lx-surface)',
+          '--normal-text': 'var(--lx-fg)',
           '--normal-border': 'transparent',
-          '--success-bg': 'var(--c-positive-surface)',
-          '--success-text': 'var(--c-positive)',
+          '--success-bg': 'var(--lx-success-soft)',
+          '--success-text': 'var(--lx-success-fg)',
           '--success-border': 'transparent',
-          '--error-bg': 'var(--c-error-surface)',
-          '--error-text': 'var(--c-error)',
+          '--error-bg': 'var(--lx-danger-soft)',
+          '--error-text': 'var(--lx-danger-fg)',
           '--error-border': 'transparent',
           '--border-radius': '20px',
         } as React.CSSProperties
       }
       toastOptions={{
         classNames: {
-          toast: '!shadow-[var(--shadow-raised)] !font-[inherit] !text-[14px]',
-          actionButton: '!rounded-full !bg-[var(--primary-fill)] !font-semibold !text-primary-foreground',
+          toast: '!shadow-raised !font-[inherit] !text-body-sm',
+          actionButton: '!rounded-full !bg-[var(--lx-solid)] !font-semibold !text-primary-foreground',
         },
       }}
     />

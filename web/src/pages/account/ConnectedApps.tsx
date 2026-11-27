@@ -48,7 +48,7 @@ export function ConnectedApps() {
                   title={app.client_name}
                   subtitle={`Authorized ${fmt.date(app.authorized_at)} · ${app.scopes.join(', ')}`}
                   trailing={
-                    <Button variant="ghost" size="icon-sm" onClick={() => revokeApp(app.client_id)} aria-label="Revoke app access" className="text-[var(--soft-muted)] hover:text-[var(--c-error)]">
+                    <Button variant="ghost" size="icon-sm" onClick={() => revokeApp(app.client_id)} aria-label="Revoke app access" className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]">
                       <Trash2 />
                     </Button>
                   }
