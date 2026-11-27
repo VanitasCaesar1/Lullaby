@@ -43,6 +43,9 @@ pub struct AuthorizeRequest {
     pub prompt: Option<String>,
     /// PAR request_uri (RFC 9126)
     pub request_uri: Option<String>,
+    /// An organization (id or slug) the sign-in is for: the hosted pages wear its branding.
+    #[serde(default)]
+    pub organization: Option<String>,
 }
 
 /// OIDC `prompt` is a space-separated list. `login` means the person must sign in again, even
@@ -258,6 +261,14 @@ pub async fn authorize(
             }
             if force_login {
                 login_url.push_str("&prompt=login");
+            }
+            if let Some(org) = params
+                .organization
+                .as_deref()
+                .map(str::trim)
+                .filter(|o| !o.is_empty() && o.len() <= 64)
+            {
+                login_url.push_str(&format!("&organization={}", urlencoding::encode(org)));
             }
             Ok(AuthorizeResponse::Redirect(Redirect::to(&login_url)))
         }
@@ -1193,6 +1204,7 @@ mod consent_page_html_tests {
             nonce: Some(EVIL.to_string()),
             prompt: None,
             request_uri: None,
+            organization: None,
         };
         let config = BrandingConfig {
             product_name: EVIL.to_string(),

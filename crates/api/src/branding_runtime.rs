@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use lullaby_common::branding::texts::{effective_texts, Texts};
 use lullaby_common::branding::{
-    css, is_https_url, AppLayer, AppMetadata, BrandLook, ResolvedBrand,
+    css, is_https_url, AppLayer, AppMetadata, BrandLook, BrandSettings, OrgLayer, ResolvedBrand,
 };
 use lullaby_common::{EmailLook, OAuthClient};
 use lullaby_storage::branding::StoredBrand;
@@ -155,22 +155,122 @@ pub async fn resolve(
     wanted: &[String],
 ) -> lullaby_common::Result<ResolvedBrand> {
     let deployment = state.brand.deployment();
-    let app = match client_id.filter(|id| !id.is_empty() && id.len() <= 255) {
-        Some(id) => match state.storage.clients().get(id).await? {
-            Some(client) => Some(AppLayer {
-                metadata: metadata_of(state, &client),
-                settings: state
-                    .storage
-                    .branding()
-                    .client(id)
-                    .await?
-                    .map(|r| r.settings),
-            }),
-            None => None,
-        },
+    let app = app_layer(state, client_id).await?;
+    Ok(resolve_with(state, &deployment, app.as_ref(), wanted))
+}
+
+/// The brand of an organization-scoped page: the deployment's, the app's when `client_id` names
+/// one, and on top the organization's when `organization` (an id or a slug) names an active one.
+pub async fn resolve_for(
+    state: &AppState,
+    client_id: Option<&str>,
+    organization: Option<&str>,
+    wanted: &[String],
+) -> lullaby_common::Result<ResolvedBrand> {
+    let org = match organization {
+        Some(o) => org_layer(state, o).await?,
         None => None,
     };
-    Ok(resolve_with(state, &deployment, app.as_ref(), wanted))
+    let Some(org) = org else {
+        return resolve(state, client_id, wanted).await;
+    };
+    let deployment = state.brand.deployment();
+    let app = app_layer(state, client_id).await?;
+    Ok(resolve_layers_with(
+        state,
+        &deployment,
+        app.as_ref(),
+        Some(&org),
+        wanted,
+    ))
+}
+
+/// The branding layer of the organization `key` names (a UUID or a slug), if it is active.
+pub async fn org_layer(state: &AppState, key: &str) -> lullaby_common::Result<Option<OrgLayer>> {
+    let key = key.trim();
+    if key.is_empty() || key.len() > 64 {
+        return Ok(None);
+    }
+    let store = state.storage.organizations();
+    let org = match uuid::Uuid::parse_str(key) {
+        Ok(id) => store.get_organization(id).await?,
+        Err(_)
+            if key
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-') =>
+        {
+            store.get_organization_by_slug(key).await?
+        }
+        Err(_) => None,
+    };
+    Ok(org
+        .filter(|o| o.status == lullaby_common::OrganizationStatus::Active)
+        .map(|o| OrgLayer {
+            organization_id: o.id.to_string(),
+            slug: o.slug.clone(),
+            settings: org_settings(&o.branding),
+            name: o.name,
+        }))
+}
+
+/// The organization's stored branding (`organizations.branding`) as settings: only the
+/// organization's fields, and nothing from a value that is not an object of them.
+pub fn org_settings(raw: &serde_json::Value) -> BrandSettings {
+    let parsed: BrandSettings = serde_json::from_value(raw.clone()).unwrap_or_default();
+    BrandSettings {
+        product_name: parsed.product_name,
+        look: parsed.look.organization_part(),
+    }
+}
+
+async fn app_layer(
+    state: &AppState,
+    client_id: Option<&str>,
+) -> lullaby_common::Result<Option<AppLayer>> {
+    Ok(
+        match client_id.filter(|id| !id.is_empty() && id.len() <= 255) {
+            Some(id) => match state.storage.clients().get(id).await? {
+                Some(client) => Some(AppLayer {
+                    metadata: metadata_of(state, &client),
+                    settings: state
+                        .storage
+                        .branding()
+                        .client(id)
+                        .await?
+                        .map(|r| r.settings),
+                }),
+                None => None,
+            },
+            None => None,
+        },
+    )
+}
+
+/// [`resolve_with`] with an organization's layer on top.
+pub fn resolve_layers_with(
+    state: &AppState,
+    deployment: &StoredBrand,
+    app: Option<&AppLayer>,
+    org: Option<&OrgLayer>,
+    wanted: &[String],
+) -> ResolvedBrand {
+    let mut brand = ResolvedBrand::resolve_layers(
+        &state.config.branding,
+        Some(&deployment.settings),
+        app,
+        org,
+        effective_texts(&deployment.texts, wanted),
+    );
+    let dropped = brand.retain_urls(|u| display_url_ok(state, u));
+    if !dropped.is_empty() {
+        tracing::warn!(
+            client_id = brand.client_id.as_deref().unwrap_or(""),
+            organization_id = brand.organization_id.as_deref().unwrap_or(""),
+            fields = ?dropped,
+            "stored brand addresses refused; not served"
+        );
+    }
+    brand
 }
 
 /// [`resolve`] from layers already read.
@@ -180,21 +280,7 @@ pub fn resolve_with(
     app: Option<&AppLayer>,
     wanted: &[String],
 ) -> ResolvedBrand {
-    let mut brand = ResolvedBrand::resolve(
-        &state.config.branding,
-        Some(&deployment.settings),
-        app,
-        effective_texts(&deployment.texts, wanted),
-    );
-    let dropped = brand.retain_urls(|u| display_url_ok(state, u));
-    if !dropped.is_empty() {
-        tracing::warn!(
-            client_id = brand.client_id.as_deref().unwrap_or(""),
-            fields = ?dropped,
-            "stored brand addresses refused; not served"
-        );
-    }
-    brand
+    resolve_layers_with(state, deployment, app, None, wanted)
 }
 
 /// The deployment's product name now: the console's, else `[branding]`.

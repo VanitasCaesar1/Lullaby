@@ -22,6 +22,9 @@ Done for 1.0 (27 Nov 2026):
 - **Admin API for automation.** Management keys (`lsa_...`) call the console's API with scopes, expiry, revocation,
   audit and a rate limit; step-up gated actions open to a key only where a documented scope allows
   (`docs/src/advanced/management-api.md`). Next: OpenAPI coverage beyond the management keys and applications.
+- **Per-organization branding.** An organization's logo, icon, colours, message, help link and name go over the app's
+  and the deployment's on its sign-ins (`organization` on `/authorize`, invitations, its SSO), edited in the console
+  and by its own admins in the account center (`docs/src/advanced/branding.md`, "Organizations").
 
 ## Before 1.0
 
@@ -39,9 +42,6 @@ Done for 1.0 (27 Nov 2026):
 
 ### Branding
 
-- **Per-organization branding.** An organization's members see its logo and colours (selected by an
-  `organization_id` sign-in parameter or the organization's SSO domain), as a layer between the app's and the
-  deployment's. The resolution already layers; it needs a column, an API, the console section and the selector.
 - **Texts in more languages from the console.** The API stores overrides per language and the pages pick by
   `ui_locales` / `Accept-Language`; the console edits English only. Emails always use English overrides.
 - **Per-app texts.** Words are deployment-wide; an app can change its name and login message, not every key.

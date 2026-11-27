@@ -2375,6 +2375,36 @@ impl OrganizationStore {
 
     // ---- Invitations ----
 
+    /// The organization a pending, unexpired invitation is for, by its token (for the brand of
+    /// the invitation page). `None` for an unknown, spent or expired token.
+    pub async fn pending_invitation_organization(&self, token: &str) -> Result<Option<Uuid>> {
+        let sql = format!(
+            "SELECT organization_id FROM organization_invitations \
+             WHERE token_hash = {SHA256_HEX_SQL} AND status = 'pending' AND expires_at > NOW()"
+        );
+        let row: Option<(Uuid,)> = sqlx::query_as(&sql)
+            .bind(token)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(|e| Error::Storage(format!("Failed to read an invitation: {}", e)))?;
+        Ok(row.map(|r| r.0))
+    }
+
+    /// Replace an organization's branding (`organizations.branding`, a JSON object the caller has
+    /// checked). False when there is no such organization.
+    pub async fn set_branding(&self, org_id: Uuid, branding: &serde_json::Value) -> Result<bool> {
+        let done =
+            sqlx::query("UPDATE organizations SET branding = $2, updated_at = NOW() WHERE id = $1")
+                .bind(org_id)
+                .bind(branding)
+                .execute(&self.pool)
+                .await
+                .map_err(|e| {
+                    Error::Storage(format!("Failed to save an organization's branding: {}", e))
+                })?;
+        Ok(done.rows_affected() > 0)
+    }
+
     /// SHA-256 hex of an invitation token, as stored in `token_hash`.
     pub async fn invitation_token_hash(&self, token: &str) -> Result<String> {
         let sql = format!("SELECT {SHA256_HEX_SQL}");

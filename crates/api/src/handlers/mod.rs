@@ -76,6 +76,7 @@ mod mfa_writers_tests;
 pub mod org_admin;
 #[cfg(test)]
 mod org_admin_tests;
+pub mod org_branding;
 #[cfg(test)]
 mod org_credential_scope_tests;
 pub mod org_credentials;

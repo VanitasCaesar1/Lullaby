@@ -257,7 +257,9 @@ pub fn render(template: &str, input: &PageInput<'_>) -> String {
         "    <style id=\"lullaby-brand\">{}</style>\n",
         brand_css(input.deployment, "html:root")
     ));
-    let app = (kind == PageKind::Hosted && input.page.client_id.is_some()).then_some(input.page);
+    let app = (kind == PageKind::Hosted
+        && (input.page.client_id.is_some() || input.page.organization_id.is_some()))
+    .then_some(input.page);
     head.push_str(&format!(
         "    <script type=\"application/json\" id=\"lullaby-brand-data\">{}</script>\n",
         script_json(&serde_json::json!({ "deployment": input.deployment, "app": app }))
@@ -381,6 +383,32 @@ pub fn wanted_of(uri: &Uri, headers: &HeaderMap) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// The organization a hosted page signs someone in for: the `organization` parameter (an id or a
+/// slug, forwarded from `/authorize`), or the organization of the invitation an `/invite/<token>`
+/// page opens. `None` when there is none or the token is unknown.
+async fn page_organization(state: &AppState, uri: &Uri) -> Option<String> {
+    if let Some(org) = query_param(uri, "organization").filter(|o| !o.trim().is_empty()) {
+        return Some(org);
+    }
+    let token = uri.path().strip_prefix("/invite/")?;
+    if token.is_empty() || token.len() > 256 || token.contains('/') {
+        return None;
+    }
+    match state
+        .storage
+        .organizations()
+        .pending_invitation_organization(token)
+        .await
+    {
+        Ok(Some(org_id)) => Some(org_id.to_string()),
+        Ok(None) => None,
+        Err(e) => {
+            tracing::warn!(error = %e, "Branding: the invitation's organization could not be read");
+            None
+        }
+    }
+}
+
 /// Serve the branded `index.html` for `uri`. HEAD gets the headers only.
 pub async fn serve(
     state: &AppState,
@@ -398,17 +426,30 @@ pub async fn serve(
     let client_id = (kind == PageKind::Hosted)
         .then(|| query_param(uri, "client_id"))
         .flatten();
+    let organization = if kind == PageKind::Hosted {
+        page_organization(state, uri).await
+    } else {
+        None
+    };
     let deployment =
         crate::branding_runtime::resolve_with(state, &state.brand.deployment(), None, &wanted);
-    let page = match client_id.as_deref() {
-        Some(id) => match crate::branding_runtime::resolve(state, Some(id), &wanted).await {
+    let page = if client_id.is_some() || organization.is_some() {
+        match crate::branding_runtime::resolve_for(
+            state,
+            client_id.as_deref(),
+            organization.as_deref(),
+            &wanted,
+        )
+        .await
+        {
             Ok(b) => b,
             Err(e) => {
-                tracing::warn!(error = %e, "Branding: the app's brand could not be read; the deployment's is used");
+                tracing::warn!(error = %e, "Branding: the app's or organization's brand could not be read; the deployment's is used");
                 deployment.clone()
             }
-        },
-        None => deployment.clone(),
+        }
+    } else {
+        deployment.clone()
     };
     let html = render(
         &template,

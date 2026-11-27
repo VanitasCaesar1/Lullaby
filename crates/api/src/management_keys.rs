@@ -64,7 +64,7 @@ pub const SCOPES: &[(&str, &str)] = &[
     ),
     (
         SCOPE_ORGANIZATIONS,
-        "Organizations: read, metadata, the MFA requirement",
+        "Organizations: read, metadata, the MFA requirement, branding",
     ),
     (
         SCOPE_BRANDING,
@@ -152,7 +152,9 @@ pub fn step_up_scopes(purpose: &str) -> &'static [&'static str] {
         // An app's secret or a webhook's: the route's own area decides which (the deployment's
         // master secrets are in no area, so never).
         "console_secret_rotate" => &[SCOPE_CLIENTS, SCOPE_SETTINGS],
-        "console_branding_change" => &[SCOPE_BRANDING],
+        // The deployment's and an app's branding (admin:branding routes), or an organization's
+        // (admin:organizations routes).
+        "console_branding_change" => &[SCOPE_BRANDING, SCOPE_ORGANIZATIONS],
         "console_messaging_change" => &[SCOPE_MESSAGING],
         "console_sign_in_experience_change"
         | "console_webhook_change"
@@ -520,7 +522,10 @@ mod tests {
             assert!(step_up_scopes(purpose).is_empty(), "{purpose}");
         }
         assert_eq!(step_up_scopes("console_client_change"), &[SCOPE_CLIENTS]);
-        assert_eq!(step_up_scopes("console_branding_change"), &[SCOPE_BRANDING]);
+        assert_eq!(
+            step_up_scopes("console_branding_change"),
+            &[SCOPE_BRANDING, SCOPE_ORGANIZATIONS]
+        );
         // Every purpose named in the table is a real one.
         for purpose in [
             "console_client_change",

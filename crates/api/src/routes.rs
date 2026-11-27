@@ -779,6 +779,18 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             handlers::org_roles::delete_role,
         )
         .get(
+            "/organizations/:org_id/branding",
+            handlers::org_branding::get_org_branding,
+        )
+        .put(
+            "/organizations/:org_id/branding",
+            handlers::org_branding::save_org_branding,
+        )
+        .delete(
+            "/organizations/:org_id/branding",
+            handlers::org_branding::reset_org_branding,
+        )
+        .get(
             "/organizations/:org_id/audit",
             handlers::list_organization_audit,
         )
@@ -1345,6 +1357,20 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
         .get(
             "/admin/organizations/:org_id",
             handlers::admin_get_organization,
+        )
+        .get(
+            "/admin/organizations/:org_id/branding",
+            handlers::org_branding::admin_get_org_branding,
+        )
+        .put_with(
+            "/admin/organizations/:org_id/branding",
+            handlers::org_branding::admin_save_org_branding,
+            step_up(&state, ConsolePurpose::BrandingChange),
+        )
+        .delete_with(
+            "/admin/organizations/:org_id/branding",
+            handlers::org_branding::admin_reset_org_branding,
+            step_up(&state, ConsolePurpose::BrandingChange),
         )
         .put_with(
             "/admin/organizations/:org_id/metadata",

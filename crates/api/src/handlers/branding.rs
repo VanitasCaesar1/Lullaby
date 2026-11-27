@@ -46,6 +46,9 @@ pub struct ClientBranding {
 pub struct BrandingQuery {
     /// The app whose branding to use; unknown or absent: the deployment's.
     pub client_id: Option<String>,
+    /// An organization (id or slug) whose branding goes on top, for an organization-scoped
+    /// sign-in; unknown, archived or absent: none.
+    pub organization: Option<String>,
     /// Space-separated language tags, best first (as in OpenID Connect); else `Accept-Language`.
     /// Read from the address by `brand_page::wanted_of`; here for the document.
     #[allow(dead_code)]
@@ -72,7 +75,13 @@ pub async fn get_branding(
     Query(q): Query<BrandingQuery>,
 ) -> Result<Json<ResolvedBrand>, ApiError> {
     let wanted = crate::brand_page::wanted_of(&uri, &headers);
-    let brand = crate::branding_runtime::resolve(&state, q.client_id.as_deref(), &wanted).await?;
+    let brand = crate::branding_runtime::resolve_for(
+        &state,
+        q.client_id.as_deref(),
+        q.organization.as_deref(),
+        &wanted,
+    )
+    .await?;
     Ok(Json(brand))
 }
 

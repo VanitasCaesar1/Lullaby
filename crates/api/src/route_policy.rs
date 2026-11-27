@@ -457,6 +457,22 @@ pub static PROTECTED_ROUTES: &[RouteDecl] = &[
         "/organizations/:org_id/roles/:role_id",
         BoundPolicy::Refuse,
     ),
+    // Branding: what the organization's sign-in looks like. In the bound organization only.
+    route(
+        "GET",
+        "/organizations/:org_id/branding",
+        BoundPolicy::AllowInOrg,
+    ),
+    route(
+        "PUT",
+        "/organizations/:org_id/branding",
+        BoundPolicy::AllowInOrg,
+    ),
+    route(
+        "DELETE",
+        "/organizations/:org_id/branding",
+        BoundPolicy::AllowInOrg,
+    ),
     route("GET", "/organizations/:org_id/audit", BoundPolicy::Refuse),
     route(
         "GET",

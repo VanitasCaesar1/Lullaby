@@ -96,8 +96,34 @@ function adminView() {
   }
 }
 
+/** An organization's brand (Northwind): its colours and logo over the deployment's. */
+export function orgBrand(clientId) {
+  const base = clientId ? brandFor(clientId) : deploymentBrand()
+  return {
+    ...base,
+    display_name: clientId ? base.display_name : 'Northwind Health',
+    organization_id: 'o-1', organization_slug: 'northwind', organization_name: 'Northwind Health',
+    login_message: 'Northwind staff sign-in',
+    colors: { ...base.colors, primary: '#7c2d12', on_primary: '#ffffff', primary_dark: '#fb923c', on_primary_dark: '#1a1a22', background: '#fff7ed' },
+  }
+}
+
+function orgView(id) {
+  return {
+    organization_id: id, organization_name: 'Northwind Health',
+    settings: { product_name: 'Northwind Health', primary_color: '#7c2d12', primary_color_dark: '#fb923c', background_color: '#fff7ed', login_message: 'Northwind staff sign-in', support_url: 'https://help.northwind.example' },
+    fields: ['logo_url', 'logo_dark_url', 'icon_url', 'primary_color', 'primary_color_dark', 'background_color', 'background_color_dark', 'accent_color', 'login_message', 'support_url'],
+    inherited: deploymentBrand(), resolved: orgBrand(null), warnings: [], updated_at: '2026-11-27T04:20:00Z',
+  }
+}
+
 export const brandingRoutes = [
-  ['GET', /^\/branding$/, (_m, { search }) => ok(brandFor(new URLSearchParams(search).get('client_id')))],
+  ['GET', /^\/branding$/, (_m, { search }) => {
+    const q = new URLSearchParams(search)
+    return ok(q.get('organization') ? orgBrand(q.get('client_id')) : brandFor(q.get('client_id')))
+  }],
+  ['GET', /^\/admin\/organizations\/([^/]+)\/branding$/, (m) => ok(orgView(m[1]))],
+  ['GET', /^\/organizations\/([^/]+)\/branding$/, (m) => ok(orgView(m[1]))],
   ['GET', /^\/admin\/branding$/, () => ok(adminView())],
   ['PUT', /^\/admin\/branding$/, () => ok(adminView())],
   ['DELETE', /^\/admin\/branding$/, () => ok(adminView())],

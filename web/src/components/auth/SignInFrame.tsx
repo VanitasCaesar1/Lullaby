@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { LogoMark } from '@/components/Logo'
-import { brandText, frameVars, useBrand, type Brand } from '@/lib/branding'
+import { brandText, frameVars, useBrand, useBrandOrganization, type Brand } from '@/lib/branding'
 import { pageLabelOf, usePageTitle } from '@/lib/document-title'
 import { getOAuthParams } from '@/lib/oauth'
 import { safeUrl } from '@/lib/safeUrl'
@@ -41,7 +41,8 @@ export function SignInFrame({
   brand?: Brand
   preview?: boolean
 }) {
-  const loaded = useBrand(given ? '' : getOAuthParams().clientId)
+  const org = useBrandOrganization()
+  const loaded = useBrand(given ? '' : getOAuthParams().clientId, given ? '' : org)
   const b = given ?? loaded
   const live = !preview
   const { pathname } = useLocation()

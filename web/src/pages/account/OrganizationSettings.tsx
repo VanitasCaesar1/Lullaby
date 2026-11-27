@@ -21,8 +21,9 @@ import { cn } from '@/lib/utils'
 import { ConfirmDialog } from '@/components/dashboard/shared'
 import DirectorySyncCard from '@/components/dashboard/DirectorySyncCard'
 import SetupLinkCard from '@/components/dashboard/SetupLinkCard'
+import { OrgBrandingPanel } from '@/components/org/OrgBrandingPanel'
 
-type TabId = 'members' | 'invitations' | 'autojoin' | 'roles' | 'security' | 'settings' | 'developers' | 'audit' | 'children'
+type TabId = 'members' | 'invitations' | 'autojoin' | 'roles' | 'security' | 'settings' | 'branding' | 'developers' | 'audit' | 'children'
 
 /** Route element for /account/organizations/:id. */
 export function OrganizationSettingsRoute() {
@@ -213,6 +214,7 @@ export function OrganizationSettings({ orgId }: { orgId: string }) {
             <TabsTrigger value="roles">Roles</TabsTrigger>
             <TabsTrigger value="security">Security</TabsTrigger>
             <TabsTrigger value="settings">Settings</TabsTrigger>
+            {canAudit && <TabsTrigger value="branding">Branding</TabsTrigger>}
             {canDevelop && <TabsTrigger value="developers">Developers</TabsTrigger>}
             {canAudit && <TabsTrigger value="audit">Audit</TabsTrigger>}
             <TabsTrigger value="children">Children</TabsTrigger>
@@ -246,6 +248,16 @@ export function OrganizationSettings({ orgId }: { orgId: string }) {
             onArchived={back}
           />
         </TabsContent>
+        {canAudit && (
+          <TabsContent value="branding">
+            <OrgBrandingPanel
+              load={() => accountOrgs.branding(orgId)}
+              save={(settings) => accountOrgs.saveBranding(orgId, settings)}
+              reset={() => accountOrgs.resetBranding(orgId)}
+              errorText={errText}
+            />
+          </TabsContent>
+        )}
         {canDevelop && <TabsContent value="developers"><OrgDevelopersTab orgId={orgId} scopes={scopes} /></TabsContent>}
         {canAudit && <TabsContent value="audit"><OrgAuditTab orgId={orgId} /></TabsContent>}
         <TabsContent value="children"><OrgChildrenTab orgId={orgId} /></TabsContent>

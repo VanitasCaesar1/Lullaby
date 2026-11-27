@@ -2278,6 +2278,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "organization",
+            "in": "query",
+            "description": "An organization (id or slug) the sign-in is for: the hosted pages wear its branding.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2466,6 +2475,18 @@
             "name": "client_id",
             "in": "path",
             "description": "The app whose branding to use; unknown or absent: the deployment's.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "organization",
+            "in": "path",
+            "description": "An organization (id or slug) whose branding goes on top, for an organization-scoped\nsign-in; unknown, archived or absent: none.",
             "required": true,
             "schema": {
               "type": [
@@ -3724,6 +3745,15 @@
             "name": "request_uri",
             "in": "query",
             "description": "PAR request_uri (RFC 9126)",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "organization",
+            "in": "query",
+            "description": "An organization (id or slug) the sign-in is for: the hosted pages wear its branding.",
             "required": false,
             "schema": {
               "type": "string"
@@ -9227,6 +9257,26 @@
             ]
           },
           "logo_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "organization_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The organization whose brand is on top, for an organization-scoped sign-in."
+          },
+          "organization_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The organization's name as its branding shows it."
+          },
+          "organization_slug": {
             "type": [
               "string",
               "null"

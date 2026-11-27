@@ -592,6 +592,54 @@ pub struct AppLayer {
     pub settings: Option<BrandSettings>,
 }
 
+/// The fields an organization's branding may set: its logos and icon, its colours, the line above
+/// the card and its support link. Never stylesheets, fonts, layout, the legal links or texts:
+/// an organization's admins are not the deployment's, so they cannot restyle or reword the pages.
+pub const ORG_LOOK_FIELDS: &[&str] = &[
+    "logo_url",
+    "logo_dark_url",
+    "icon_url",
+    "primary_color",
+    "primary_color_dark",
+    "background_color",
+    "background_color_dark",
+    "accent_color",
+    "login_message",
+    "support_url",
+];
+
+impl BrandLook {
+    /// Only the fields an organization may set ([`ORG_LOOK_FIELDS`]).
+    pub fn organization_part(&self) -> BrandLook {
+        BrandLook {
+            logo_url: self.logo_url.clone(),
+            logo_dark_url: self.logo_dark_url.clone(),
+            icon_url: self.icon_url.clone(),
+            primary_color: self.primary_color.clone(),
+            primary_color_dark: self.primary_color_dark.clone(),
+            background_color: self.background_color.clone(),
+            background_color_dark: self.background_color_dark.clone(),
+            accent_color: self.accent_color.clone(),
+            login_message: self.login_message.clone(),
+            support_url: self.support_url.clone(),
+            ..BrandLook::default()
+        }
+    }
+}
+
+/// The organization part of a resolution: an organization-scoped sign-in (the `organization`
+/// parameter, an invitation, the organization's SSO) shows the organization's brand over the
+/// app's and the deployment's.
+#[derive(Debug, Clone, Default)]
+pub struct OrgLayer {
+    pub organization_id: String,
+    pub slug: String,
+    pub name: String,
+    /// `organizations.branding`; only [`ORG_LOOK_FIELDS`] and `product_name` (the name to show)
+    /// are used.
+    pub settings: BrandSettings,
+}
+
 /// The colours a page uses, every one filled.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct BrandColors {
@@ -617,6 +665,14 @@ pub struct ResolvedBrand {
     /// The app the page is for, when there is one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub client_id: Option<String>,
+    /// The organization whose brand is on top, for an organization-scoped sign-in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub organization_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub organization_slug: Option<String>,
+    /// The organization's name as its branding shows it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub organization_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -680,6 +736,19 @@ impl ResolvedBrand {
         app: Option<&AppLayer>,
         texts: BTreeMap<String, String>,
     ) -> ResolvedBrand {
+        Self::resolve_layers(config, deployment, app, None, texts)
+    }
+
+    /// [`Self::resolve`] with an organization's layer on top: deployment, then the app, then
+    /// the organization (only [`ORG_LOOK_FIELDS`]). The page shows the app's name when there is
+    /// an app, else the organization's.
+    pub fn resolve_layers(
+        config: &BrandingConfig,
+        deployment: Option<&BrandSettings>,
+        app: Option<&AppLayer>,
+        org: Option<&OrgLayer>,
+        texts: BTreeMap<String, String>,
+    ) -> ResolvedBrand {
         let deployment_look = deployment.map(|d| d.look.clone()).unwrap_or_default();
         let base = layer(&deployment_look, &config.look);
         let product_name = deployment
@@ -707,6 +776,15 @@ impl ResolvedBrand {
             }
             None => (base, None, None),
         };
+        let look = match org {
+            Some(o) => layer(&o.settings.look.organization_part(), &look),
+            None => look,
+        };
+        let organization_name = org.map(|o| {
+            set(&o.settings.product_name)
+                .filter(|n| check_product_name(n).is_ok())
+                .unwrap_or_else(|| o.name.clone())
+        });
 
         let primary = look.primary_color.as_deref().and_then(Rgb::parse);
         let primary_dark = look
@@ -758,11 +836,17 @@ impl ResolvedBrand {
         } else {
             font
         };
-        let display_name = app_name.clone().unwrap_or_else(|| product_name.clone());
+        let display_name = app_name
+            .clone()
+            .or_else(|| organization_name.clone())
+            .unwrap_or_else(|| product_name.clone());
         ResolvedBrand {
             product_name,
             display_name,
             client_id,
+            organization_id: org.map(|o| o.organization_id.clone()),
+            organization_slug: org.map(|o| o.slug.clone()),
+            organization_name,
             app_name,
             logo_url: set(&look.logo_url),
             logo_dark_url: set(&look.logo_dark_url),
@@ -1067,6 +1151,74 @@ mod tests {
             },
             settings,
         }
+    }
+
+    #[test]
+    fn an_organization_goes_over_the_app_and_sets_only_its_own_fields() {
+        let config = BrandingConfig {
+            product_name: "Acme".into(),
+            look: BrandLook {
+                primary_color: Some("#0b1f4d".into()),
+                layout: Some(Layout::Split),
+                ..BrandLook::default()
+            },
+        };
+        let app = AppLayer {
+            metadata: AppMetadata {
+                client_id: "notes".into(),
+                name: "Notes".into(),
+                look: BrandLook {
+                    primary_color: Some("#0f766e".into()),
+                    accent_color: Some("#111111".into()),
+                    ..BrandLook::default()
+                },
+                custom_css_url: None,
+            },
+            settings: None,
+        };
+        let org = OrgLayer {
+            organization_id: "o1".into(),
+            slug: "globex".into(),
+            name: "Globex Inc".into(),
+            settings: BrandSettings {
+                product_name: Some("Globex".into()),
+                look: BrandLook {
+                    primary_color: Some("#7c2d12".into()),
+                    // Not an organization's to set: ignored.
+                    layout: Some(Layout::FullBleed),
+                    custom_css: Some("body{display:none}".into()),
+                    privacy_url: Some("https://globex.example/privacy".into()),
+                    ..BrandLook::default()
+                },
+            },
+        };
+        let b =
+            ResolvedBrand::resolve_layers(&config, None, Some(&app), Some(&org), BTreeMap::new());
+        assert_eq!(b.colors.primary, "#7c2d12");
+        assert_eq!(
+            b.colors.accent.as_deref(),
+            Some("#111111"),
+            "the app's shows through"
+        );
+        assert_eq!(b.layout, Layout::Split, "the deployment's layout stays");
+        assert!(b.privacy_url.is_none());
+        assert!(b.custom_css_urls.is_empty());
+        assert_eq!(b.display_name, "Notes", "an app's sign-in names the app");
+        assert_eq!(b.organization_name.as_deref(), Some("Globex"));
+        assert_eq!(b.organization_slug.as_deref(), Some("globex"));
+
+        let alone = ResolvedBrand::resolve_layers(&config, None, None, Some(&org), BTreeMap::new());
+        assert_eq!(
+            alone.display_name, "Globex",
+            "no app: the organization's name"
+        );
+        let unnamed = OrgLayer {
+            settings: BrandSettings::default(),
+            ..org
+        };
+        let b = ResolvedBrand::resolve_layers(&config, None, None, Some(&unnamed), BTreeMap::new());
+        assert_eq!(b.display_name, "Globex Inc");
+        assert_eq!(b.colors.primary, "#0b1f4d");
     }
 
     #[test]

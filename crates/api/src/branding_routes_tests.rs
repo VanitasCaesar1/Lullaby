@@ -668,3 +668,251 @@ async fn files_are_checked_served_safely_and_kept_while_used() {
     assert_eq!(f.events(key::BRANDING_ASSET_DELETED).await.len(), 1);
     f.done().await;
 }
+
+/// An organization made through the API by `owner` (who then holds `org:settings:write`).
+async fn org_of(f: &Fx, owner_token: &str) -> (Uuid, String) {
+    let slug = format!("brand-org-{}", &Uuid::new_v4().simple().to_string()[..12]);
+    let res = call(
+        &f.app,
+        Method::POST,
+        "/organizations",
+        Some(owner_token),
+        None,
+        Payload::Json(json!({ "name": "Globex Clinics", "slug": slug })),
+    )
+    .await;
+    assert!(res.status.is_success(), "{}", res.text());
+    let body = res.json();
+    let id = body["id"]
+        .as_str()
+        .or_else(|| body["organization"]["id"].as_str())
+        .map(|s| Uuid::parse_str(s).unwrap())
+        .expect("organization id");
+    (id, slug)
+}
+
+fn brand_data(html: &str) -> Value {
+    let a = html.find("id=\"lullaby-brand-data\">").unwrap() + "id=\"lullaby-brand-data\">".len();
+    let b = a + html[a..].find("</script>").unwrap();
+    serde_json::from_str(&html[a..b].replace("\\u003c", "<")).unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_organizations_branding_goes_over_the_apps_on_its_sign_ins() {
+    let _g = LOCK.lock().await;
+    let Some(f) = fx().await else { return };
+    let owner = make_user(&f.state, UserStatus::Active, UserRole::User).await;
+    let (owner_token, _) = session_token(&f.state, &owner).await;
+    let (org_id, slug) = org_of(&f, &owner_token).await;
+
+    // An app with its own colour and message.
+    let client_id = format!("brand-app-{}", Uuid::new_v4());
+    let client = OAuthClient::new(
+        client_id.clone(),
+        "Acme Notes".into(),
+        vec!["https://notes.example.invalid/cb".into()],
+        vec!["openid".into()],
+    );
+    f.state.storage.clients().upsert(&client).await.unwrap();
+    let res = f
+        .proven(
+            Method::PUT,
+            &format!("/admin/clients/{client_id}/branding"),
+            Payload::Json(json!({ "settings": { "primary_color": "#0f766e", "login_message": "Notes for teams" } })),
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+
+    // The owner sets the organization's branding from the account center (no proof needed).
+    let uri = format!("/organizations/{org_id}/branding");
+    let body = json!({ "settings": {
+        "product_name": "Globex",
+        "primary_color": "#7c2d12",
+        "logo_url": "https://cdn.globex.example/logo.svg",
+        "login_message": "Globex staff sign-in",
+    } });
+    let res = call(
+        &f.app,
+        Method::PUT,
+        &uri,
+        Some(&owner_token),
+        None,
+        Payload::Json(body),
+    )
+    .await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    assert_eq!(res.json()["resolved"]["colors"]["primary"], "#7c2d12");
+    assert_eq!(res.json()["resolved"]["display_name"], "Globex");
+
+    // It may not restyle the pages: no stylesheet, layout, font or legal links.
+    for (field, value) in [
+        ("custom_css", json!(".card{display:none}")),
+        ("layout", json!("split")),
+        ("privacy_url", json!("https://globex.example/privacy")),
+        ("font", json!("system")),
+    ] {
+        let mut settings = serde_json::Map::new();
+        settings.insert(field.into(), value);
+        let res = call(
+            &f.app,
+            Method::PUT,
+            &uri,
+            Some(&owner_token),
+            None,
+            Payload::Json(json!({ "settings": settings })),
+        )
+        .await;
+        assert_eq!(
+            res.status,
+            StatusCode::BAD_REQUEST,
+            "{field}: {}",
+            res.text()
+        );
+    }
+    // A member without org:settings:write may not.
+    let stranger = make_user(&f.state, UserStatus::Active, UserRole::User).await;
+    let (stranger_token, _) = session_token(&f.state, &stranger).await;
+    let res = call(
+        &f.app,
+        Method::GET,
+        &uri,
+        Some(&stranger_token),
+        None,
+        Payload::None,
+    )
+    .await;
+    assert!(
+        matches!(res.status, StatusCode::FORBIDDEN | StatusCode::NOT_FOUND),
+        "{}",
+        res.status
+    );
+
+    // Precedence on a sign-in for the organization through the app: organization over app over
+    // deployment; the page names the app; fields the organization left alone come from the app.
+    for org_key in [org_id.to_string(), slug.clone()] {
+        let res = f
+            .page(&format!(
+                "/branding?client_id={client_id}&organization={org_key}"
+            ))
+            .await;
+        let b = res.json();
+        assert_eq!(b["colors"]["primary"], "#7c2d12", "{b}");
+        assert_eq!(b["login_message"], "Globex staff sign-in");
+        assert_eq!(b["display_name"], "Acme Notes");
+        assert_eq!(b["organization_name"], "Globex");
+        assert_eq!(b["organization_id"], org_id.to_string());
+    }
+    let b = f
+        .page(&format!("/branding?client_id={client_id}"))
+        .await
+        .json();
+    assert_eq!(b["colors"]["primary"], "#0f766e", "the app alone: {b}");
+    assert!(b.get("organization_id").is_none());
+    let b = f.page("/branding?organization=no-such-org").await.json();
+    assert!(
+        b.get("organization_id").is_none(),
+        "an unknown organization is ignored"
+    );
+
+    // The hosted page carries it before any script runs.
+    let html = f
+        .page(&format!(
+            "/universal-login?client_id={client_id}&organization={slug}"
+        ))
+        .await
+        .text();
+    assert!(html.contains("--primary-fill:"), "{html}");
+    let data = brand_data(&html);
+    assert_eq!(data["app"]["organization_id"], org_id.to_string());
+    assert_eq!(data["app"]["colors"]["primary"], "#7c2d12");
+
+    // /authorize carries the organization to the sign-in page.
+    let res = f
+        .page(&format!(
+            "/authorize?response_type=code&client_id={client_id}&redirect_uri=https%3A%2F%2Fnotes.example.invalid%2Fcb&scope=openid&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&organization={slug}"
+        ))
+        .await;
+    let location = res
+        .headers
+        .get(header::LOCATION)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default()
+        .to_string();
+    assert!(
+        location.contains(&format!("organization={slug}")),
+        "{} {location}",
+        res.status
+    );
+
+    // The console sees and resets it (a proof is needed).
+    let admin_uri = format!("/admin/organizations/{org_id}/branding");
+    let res = f.admin(Method::GET, &admin_uri, Payload::None).await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    assert_eq!(res.json()["settings"]["primary_color"], "#7c2d12");
+    let res = f.admin(Method::DELETE, &admin_uri, Payload::None).await;
+    assert_eq!(res.status, StatusCode::FORBIDDEN);
+    let res = f.proven(Method::DELETE, &admin_uri, Payload::None).await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    let b = f
+        .page(&format!(
+            "/branding?client_id={client_id}&organization={slug}"
+        ))
+        .await
+        .json();
+    assert_eq!(b["colors"]["primary"], "#0f766e", "back to the app's: {b}");
+    assert_eq!(f.events(key::BRANDING_ORGANIZATION_RESET).await.len(), 1);
+
+    let _ = f.state.storage.clients().delete(&client_id).await;
+    f.done().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_invitation_page_wears_the_inviting_organizations_brand() {
+    let _g = LOCK.lock().await;
+    let Some(f) = fx().await else { return };
+    let owner = make_user(&f.state, UserStatus::Active, UserRole::User).await;
+    let (owner_token, _) = session_token(&f.state, &owner).await;
+    let (org_id, _) = org_of(&f, &owner_token).await;
+    f.state
+        .storage
+        .organizations()
+        .set_branding(
+            org_id,
+            &json!({ "primary_color": "#1d4ed8", "product_name": "Initech" }),
+        )
+        .await
+        .unwrap();
+    let roles = f
+        .state
+        .storage
+        .organizations()
+        .resolve_role_names(org_id, &["member".to_string()])
+        .await
+        .unwrap();
+    let made = f
+        .state
+        .storage
+        .organizations()
+        .create_invitation(&lullaby_storage::organizations::NewInvitation {
+            organization_id: org_id,
+            inviter_id: owner.id,
+            identifier: format!("invitee-{}@example.invalid", Uuid::new_v4().simple()),
+            kind: lullaby_common::InviteeKind::Email,
+            role_ids: roles.iter().map(|r| r.id).collect(),
+            ttl: Duration::days(7),
+            invitee_user_id: None,
+        })
+        .await
+        .unwrap();
+    let lullaby_storage::organizations::InvitationCreate::Created(made) = made else {
+        panic!("an invitation was made");
+    };
+    let html = f.page(&format!("/invite/{}", made.token)).await.text();
+    let data = brand_data(&html);
+    assert_eq!(data["app"]["organization_id"], org_id.to_string(), "{data}");
+    assert_eq!(data["app"]["display_name"], "Initech");
+    assert_eq!(data["app"]["colors"]["primary"], "#1d4ed8");
+    let html = f.page("/invite/not-a-token").await.text();
+    assert!(brand_data(&html)["app"].is_null());
+    f.done().await;
+}

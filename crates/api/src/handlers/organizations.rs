@@ -681,7 +681,9 @@ pub async fn create_child_organization(
     let mut child = Organization::new(req.name.trim().to_string(), req.slug, caller);
     child.kind = req.kind.unwrap_or(OrganizationKind::Department);
     child.custom_data = custom_data;
-    child.branding = branding;
+    // Only the fields an organization's branding may hold are kept (`org_branding.rs`).
+    child.branding = serde_json::to_value(crate::branding_runtime::org_settings(&branding))
+        .unwrap_or_else(|_| serde_json::json!({}));
     let child = store.create_child(parent.id, &child).await?;
 
     // The creator owns the new organization. set_member_roles keeps the legacy role columns,

@@ -41,7 +41,7 @@ use crate::branding_runtime;
 use crate::error::ApiError;
 use crate::AppState;
 
-fn invalid(problems: Vec<BrandProblem>) -> ApiError {
+pub(super) fn invalid(problems: Vec<BrandProblem>) -> ApiError {
     let message = problems
         .first()
         .map(|p| format!("{}: {}", p.field, p.message))
@@ -160,7 +160,7 @@ async fn deployment_view(state: &AppState) -> Result<BrandingView, ApiError> {
 
 /// Parse a settings object field by field, so a bad value is reported against its field and an
 /// unknown key is refused.
-fn parse_settings(
+pub(super) fn parse_settings(
     raw: Option<&Value>,
     allow_name: bool,
 ) -> Result<BrandSettings, Vec<BrandProblem>> {
@@ -223,7 +223,7 @@ fn parse_settings(
 }
 
 /// Every uploaded file `look` names must exist.
-async fn check_assets_exist(state: &AppState, look: &BrandLook) -> Result<(), ApiError> {
+pub(super) async fn check_assets_exist(state: &AppState, look: &BrandLook) -> Result<(), ApiError> {
     let store = state.storage.branding();
     let mut missing = Vec::new();
     for path in look.asset_paths() {
@@ -247,7 +247,7 @@ async fn check_assets_exist(state: &AppState, look: &BrandLook) -> Result<(), Ap
     }
 }
 
-fn object(
+pub(super) fn object(
     body: Result<Json<Value>, JsonRejection>,
     allowed: &[&str],
 ) -> Result<Map<String, Value>, ApiError> {

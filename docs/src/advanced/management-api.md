@@ -43,7 +43,7 @@ a step-up proof: which gated actions it may take is decided by its scopes alone 
 | `admin:read` | Every `GET` the Read-only console role may call: settings, applications, aggregates. No person-level data |
 | `admin:users` | `/admin/users*`, `/admin/sessions*`: read, create, invite, unlock, suspend and reactivate, metadata, sign out everywhere |
 | `admin:clients` | `/clients*` (including dynamic registration), `/admin/clients/:id/rotate-secret`, `/admin/clients/:id/jwt-template` |
-| `admin:organizations` | `/admin/organizations*`: list, read, metadata, the MFA requirement |
+| `admin:organizations` | `/admin/organizations*`: list, read, metadata, the MFA requirement, an organization's branding |
 | `admin:branding` | `/admin/branding*`, `/admin/clients/:id/branding` |
 | `admin:messaging` | `/admin/messaging*`: the email and SMS providers |
 | `admin:settings` | `/admin/sign-in-experience`, `/admin/webhooks*`, `/admin/upstream-providers*`, `/admin/developer-scopes*`, `/admin/global-roles*`, `/admin/organization-scopes*`, `/admin/organization-roles*`, `/admin/retention*` |
@@ -67,7 +67,7 @@ proofs off does not open a closed purpose to keys.
 |---|---|
 | `console_client_change`, `console_client_delete` (change or delete an app, create a first-party one) | `admin:clients` |
 | `console_secret_rotate` (an app's or a webhook's secret; the route decides which) | `admin:clients` or `admin:settings` |
-| `console_branding_change` | `admin:branding` |
+| `console_branding_change` | `admin:branding` (the deployment's and apps' branding) or `admin:organizations` (an organization's) |
 | `console_messaging_change` | `admin:messaging` |
 | `console_sign_in_experience_change`, `console_webhook_change`, `console_upstream_change`, `console_developer_scope_change`, `console_access_catalog_change` | `admin:settings` |
 | `console_user_ban` (suspend), `console_sessions_revoke_all` | `admin:users` |

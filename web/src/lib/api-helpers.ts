@@ -16,6 +16,7 @@ import type {
 import type { OutboxStatus, ReconcileReport } from '@/lib/permissionsSync'
 import type { RevokeBody, SigningKeyRow, SigningKeysResponse } from '@/lib/signingKeys'
 import type { CreateBody, CreatedManagementKey, ManagementKeyList } from '@/lib/managementKeys'
+import type { OrgBrandingView, OrgBrandSettings } from '@/lib/orgBranding'
 import type { CreateBody as LogStreamCreate, ListAnswer as LogStreamList, UpdateBody as LogStreamUpdate, WriteAnswer as LogStreamWrite } from '@/lib/logStreams'
 import type {
   Channel as MessagingChannel, ChannelView as MessagingChannelView, MessagingView, SaveBody as MessagingSaveBody,
@@ -1183,6 +1184,17 @@ export const revokeSigningKey = (kid: string, body: RevokeBody, proof?: string) 
     'POST', `/admin/signing-keys/${encodeURIComponent(kid)}/revoke`, body, stepUpHeaders(proof),
   )
 
+// ── Admin: an organization's branding ────────────────────
+
+export const getAdminOrgBranding = (orgId: string) =>
+  adminJson<OrgBrandingView>('GET', `/admin/organizations/${encodeURIComponent(orgId)}/branding`)
+/** Needs a `console_branding_change` step-up proof. */
+export const saveAdminOrgBranding = (orgId: string, settings: OrgBrandSettings, proof?: string) =>
+  adminJson<OrgBrandingView>('PUT', `/admin/organizations/${encodeURIComponent(orgId)}/branding`, { settings }, stepUpHeaders(proof))
+/** Needs a `console_branding_change` step-up proof. */
+export const resetAdminOrgBranding = (orgId: string, proof?: string) =>
+  adminJson<OrgBrandingView>('DELETE', `/admin/organizations/${encodeURIComponent(orgId)}/branding`, undefined, stepUpHeaders(proof))
+
 // ── Admin: management keys (Owner) ────────────────────────
 
 export const getManagementKeys = () => adminJson<ManagementKeyList>('GET', '/admin/management-keys')
@@ -1493,6 +1505,11 @@ export const orgWebhooks = {
 }
 
 export const accountOrgs = {
+  /** The organization's branding (members holding `org:settings:write`). */
+  branding: (id: string) => orgJson<OrgBrandingView>('GET', orgPath(id, '/branding')),
+  saveBranding: (id: string, settings: OrgBrandSettings) =>
+    orgJson<OrgBrandingView>('PUT', orgPath(id, '/branding'), { settings }),
+  resetBranding: (id: string) => orgJson<OrgBrandingView>('DELETE', orgPath(id, '/branding')),
   /** The organization itself; the Security tab reads `is_mfa_required` from it. */
   get: (id: string) => orgJson<{ id: string; name: string; slug?: string; has_sso?: boolean; is_mfa_required: boolean; public_metadata?: Record<string, unknown> }>('GET', orgPath(id)),
   list: () => orgJson<AccountOrgBrief[]>('GET', '/organizations'),

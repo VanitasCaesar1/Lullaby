@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react'
 
 /**
  * The brand on the hosted pages: the deployment's (product name, logo, colours, layout, words) and, while an app is
@@ -32,6 +32,10 @@ export interface Brand {
   clientId: string | null
   /** The app's name when the page is for an app. */
   appName: string | null
+  /** The organization whose brand is on top, on an organization-scoped sign-in. */
+  organizationId: string | null
+  organizationSlug: string | null
+  organizationName: string | null
   logoUrl: string | null
   logoDarkUrl: string | null
   iconUrl: string | null
@@ -73,6 +77,9 @@ export const DEFAULT_BRAND: Brand = {
   name: DEFAULT_PRODUCT_NAME,
   clientId: null,
   appName: null,
+  organizationId: null,
+  organizationSlug: null,
+  organizationName: null,
   logoUrl: null,
   logoDarkUrl: null,
   iconUrl: null,
@@ -236,6 +243,9 @@ export function parseBrand(body: unknown): Brand | null {
     name: text(b.display_name) ?? text(b.app_name) ?? productName,
     clientId: text(b.client_id),
     appName: text(b.app_name),
+    organizationId: text(b.organization_id),
+    organizationSlug: text(b.organization_slug),
+    organizationName: text(b.organization_name),
     logoUrl: safeImageUrl(b.logo_url),
     logoDarkUrl: safeImageUrl(b.logo_dark_url),
     iconUrl: safeImageUrl(b.icon_url),
@@ -293,54 +303,106 @@ export function readInjected(): Injected {
 /** Forget what was read (tests). */
 export function resetBrandCache() {
   injected = null
+  brandOrg = null
   cache.clear()
 }
 
 const cache = new Map<string, Promise<Brand | null>>()
 
-/** The brand for `clientId` (or the deployment's), one read per page load; a failed read is not kept. */
-export function loadBrand(clientId = ''): Promise<Brand | null> {
-  const now = knownBrand(clientId)
+/** Whether `b` is the brand of `org` (an organization id or slug). */
+function isOrg(b: Brand, org: string): boolean {
+  return b.organizationId === org || b.organizationSlug === org
+}
+
+/**
+ * The brand for `clientId` (or the deployment's) and, on an organization-scoped sign-in, `org` (an organization id or
+ * slug) on top. One read per page load; a failed read is not kept.
+ */
+export function loadBrand(clientId = '', org = ''): Promise<Brand | null> {
+  const now = knownBrand(clientId, org)
   if (now) return Promise.resolve(now)
-  const hit = cache.get(clientId)
+  const key = `${clientId}\n${org}`
+  const hit = cache.get(key)
   if (hit) return hit
-  const read = fetch(`/branding${clientId ? `?client_id=${encodeURIComponent(clientId)}` : ''}`)
+  const q = new URLSearchParams()
+  if (clientId) q.set('client_id', clientId)
+  if (org) q.set('organization', org)
+  const qs = q.toString()
+  const read = fetch(`/branding${qs ? `?${qs}` : ''}`)
     .then((res) => (res.ok ? res.json() : null))
     .then(parseBrand)
     .catch(() => null)
     .then((b) => {
-      if (!b) cache.delete(clientId)
+      if (!b) cache.delete(key)
       return b
     })
-  cache.set(clientId, read)
+  cache.set(key, read)
   return read
 }
 
-/** The brand already known without a request: the injected one when it is for the same app. */
-export function knownBrand(clientId = ''): Brand | null {
+/**
+ * The brand already known without a request: the one the server injected when it is for the same app (and, with
+ * `org`, the same organization; without one, an organization the server chose for the page, such as an invitation's).
+ */
+export function knownBrand(clientId = '', org = ''): Brand | null {
   const { deployment, app } = readInjected()
-  if (!clientId) return deployment
-  return app && app.clientId === clientId ? app : null
+  if (app && (app.clientId ?? '') === clientId && (!org || isOrg(app, org))) return app
+  if (!clientId && !org) return deployment
+  return null
 }
 
-/** The brand of a page for `clientId` (the deployment's without one). Never null: the default until it is known. */
-export function useBrand(clientId = ''): Brand {
-  const [brand, setBrand] = useState<Brand>(() => knownBrand(clientId) ?? knownBrand('') ?? DEFAULT_BRAND)
+/**
+ * The brand of a page for `clientId` (the deployment's without one), with `org`'s on top when given. Never null: the
+ * default until it is known.
+ */
+export function useBrand(clientId = '', org = ''): Brand {
+  const [brand, setBrand] = useState<Brand>(() => knownBrand(clientId, org) ?? knownBrand(clientId) ?? knownBrand('') ?? DEFAULT_BRAND)
   useEffect(() => {
-    const known = knownBrand(clientId)
+    const known = knownBrand(clientId, org)
     if (known) {
       setBrand(known)
       return
     }
     let live = true
-    void loadBrand(clientId).then((b) => {
+    void loadBrand(clientId, org).then((b) => {
       if (live && b) setBrand(b)
     })
     return () => {
       live = false
     }
-  }, [clientId])
+  }, [clientId, org])
   return brand
+}
+
+// ── The organization of a sign-in ───────────────────────────────────
+
+let brandOrg: string | null = null
+const orgListeners = new Set<() => void>()
+
+function initialOrg(): string {
+  if (typeof window === 'undefined') return ''
+  return new URLSearchParams(window.location.search).get('organization')?.trim() ?? ''
+}
+
+/**
+ * Put an organization's brand on the sign-in frame from now on: the identifier step found that the address signs in
+ * through the organization's SSO. The `organization` URL parameter (from `/authorize`) sets it at load.
+ */
+export function setBrandOrganization(org: string) {
+  brandOrg = org.trim()
+  orgListeners.forEach((l) => l())
+}
+
+/** The organization whose brand the sign-in frame wears ('' for none). */
+export function useBrandOrganization(): string {
+  return useSyncExternalStore(
+    (l) => {
+      orgListeners.add(l)
+      return () => orgListeners.delete(l)
+    },
+    () => brandOrg ?? initialOrg(),
+    () => '',
+  )
 }
 
 /** The deployment's brand (the console, the account pages, the product name). */

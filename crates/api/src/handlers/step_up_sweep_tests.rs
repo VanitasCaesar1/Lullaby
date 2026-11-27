@@ -71,6 +71,8 @@ const RULES: &[(&str, &str, Rule)] = &[
     ("POST", "/admin/webhooks/:id/test", Exempt("Sends one synthetic event to the destination already approved")),
     ("POST", "/admin/signing-keys/rotate", Always(ConsolePurpose::SigningKeyRotate)),
     ("POST", "/admin/signing-keys/:kid/revoke", Always(ConsolePurpose::SigningKeyRevoke)),
+    ("PUT", "/admin/organizations/:org_id/branding", Always(ConsolePurpose::BrandingChange)),
+    ("DELETE", "/admin/organizations/:org_id/branding", Always(ConsolePurpose::BrandingChange)),
     ("POST", "/admin/management-keys", When(ConsolePurpose::ManagementKeyChange, "every create, after the body, the scopes and the key limit are checked, so a refused create keeps the proof")),
     ("DELETE", "/admin/management-keys/:id", Exempt("Revoking a management key only takes access away")),
     ("POST", "/admin/log-streams", Always(ConsolePurpose::LogStreamChange)),

@@ -647,6 +647,9 @@ pub mod key {
     pub const BRANDING_APP_UPDATED: &str = "Branding.App.Updated";
     /// An app's branding was removed; it inherits the deployment's (`metadata.client_id`).
     pub const BRANDING_APP_RESET: &str = "Branding.App.Reset";
+    /// An organization's branding was saved or reset (field names only).
+    pub const BRANDING_ORGANIZATION_UPDATED: &str = "Branding.Organization.Updated";
+    pub const BRANDING_ORGANIZATION_RESET: &str = "Branding.Organization.Reset";
     /// A brand file was uploaded (`metadata.content_type`, `byte_size`).
     pub const BRANDING_ASSET_UPLOADED: &str = "Branding.Asset.Uploaded";
     /// A brand file was deleted.
@@ -893,6 +896,8 @@ pub mod key {
         BRANDING_RESET,
         BRANDING_APP_UPDATED,
         BRANDING_APP_RESET,
+        BRANDING_ORGANIZATION_UPDATED,
+        BRANDING_ORGANIZATION_RESET,
         BRANDING_ASSET_UPLOADED,
         BRANDING_ASSET_DELETED,
     ];
@@ -1028,6 +1033,8 @@ pub mod key {
         BRANDING_RESET,
         BRANDING_APP_UPDATED,
         BRANDING_APP_RESET,
+        BRANDING_ORGANIZATION_UPDATED,
+        BRANDING_ORGANIZATION_RESET,
         CONSENT_NOTICE_PUBLISHED,
     ];
 

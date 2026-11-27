@@ -30,7 +30,7 @@ import { ApiError, startWebSession } from '@/lib/api'
 import { postSignInPath, readReturnTo, signedOutNotice } from '@/lib/returnTo'
 import { CaptchaWidget, CAPTCHA_PENDING } from '@/components/CaptchaWidget'
 import { DEFAULT_SIGN_IN_OPTIONS, identifierCopy, normalizePhone, signInOptions } from '@/lib/sign-in-options'
-import { brandText, useBrand, useClientBranding } from '@/lib/branding'
+import { brandText, setBrandOrganization, useBrand, useClientBranding } from '@/lib/branding'
 import { cleanIdentifier, suggestIdentifier } from '@/lib/identifier-hint'
 import { useProductName } from '@/lib/product'
 import { beginSsoFlow, endSsoFlow, getOAuthParams, isOAuthFlow, completeOAuthFlow, followOAuthResult, type OAuthParams } from '@/lib/oauth'
@@ -364,6 +364,8 @@ export function UniversalLogin() {
       setIdentifyResult(res)
 
       if (res.status === 'sso' && res.sso) {
+        // The sign-in is the organization's now: its brand goes on the frame (docs: advanced/branding.md).
+        setBrandOrganization(res.sso.org_slug)
         // Only the organization's own sign-in: go there. Otherwise let the person choose.
         if (res.methods.every((m) => m === 'sso')) await beginSso(res.sso.org_slug, id)
         else goForward('sso-choice')

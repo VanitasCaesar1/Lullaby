@@ -10,6 +10,8 @@ brand for the whole deployment and, where an app needs its own look, a brand for
 
 Each field is taken from the first of these that sets it:
 
+0. **The organization's branding**, on a sign-in for an organization (see [Organizations](#organizations)); only
+   the fields an organization may set.
 1. **The app's branding** (console: Branding, then the app; or `PUT /admin/clients/:id/branding`), while that app is
    signing someone in (`?client_id=` on the page).
 2. **The app's registration**: its logo, privacy and terms links, and the older colour fields of `oauth_clients`.
@@ -21,6 +23,31 @@ An empty value in the console means "inherit". Through the API, an empty string 
 (an app that wants no login message although the deployment has one).
 
 The console and the account pages always use the deployment's brand, never an app's.
+
+### Organizations
+
+An organization can carry its own logo, dark logo, icon, colours (primary, primary on dark, page backgrounds, glow),
+the line above the card, a help link and the name its sign-ins show. Its admins cannot set stylesheets, fonts, the
+layout, corners, buttons, the privacy and terms links or any wording: those stay the deployment's and the app's, so an
+organization can make the page recognisably its own but cannot restyle, reword or hide parts of it.
+
+**Precedence: deployment, then app, then organization.** On a sign-in for an organization the organization's fields go
+on top of the app's, which go on top of the deployment's; a field the organization leaves empty shows the app's (or
+the deployment's). The page still names the app ("to continue to Notes") when there is one; with no app it shows the
+organization's name. The reasoning: the person signing in belongs to the organization, and an app used by many
+organizations should look like each one's own tool, while the app keeps the structure of the page.
+
+A sign-in is for an organization when:
+
+- the app sends `organization=<id or slug>` to `/authorize` (it is carried to the hosted pages), or a hosted page is
+  opened with `?organization=`;
+- the page is an invitation (`/invite/<token>`): the inviting organization;
+- the identifier step finds that the address signs in through the organization's SSO: the frame switches to the
+  organization's brand before handing over to its identity provider.
+
+An unknown, archived or misspelt organization is ignored (the app's and deployment's brand show). Edit it in the
+console (Organizations, then the organization, **Branding**; saving needs a step-up proof) or, for the organization's
+own admins holding `org:settings:write`, in the account center (the organization's **Branding** tab).
 
 ```toml
 [branding]
@@ -146,7 +173,9 @@ line break, and a recipient address with a control character is refused before a
 
 ## API
 
-- `GET /branding?client_id=&ui_locales=` (public): the resolved brand of the deployment or an app, as the pages use it.
+- `GET /branding?client_id=&organization=&ui_locales=` (public): the resolved brand of the deployment, an app, and an
+  organization on top, as the pages use it (`organization_id`, `organization_slug`, `organization_name` when one
+  applies).
 - `GET /clients/:client_id/branding` (public): the older per-app answer, from the same resolution, with the whole brand
   in `brand`.
 - `GET /admin/branding`: the saved settings and texts, what `[branding]` gives (`defaults`), the resolved brand,
@@ -155,6 +184,11 @@ line break, and a recipient address with a control character is refused before a
 - `GET`, `PUT` `{"settings": {...}}` and `DELETE /admin/clients/:client_id/branding`: an app's own brand (`inherited`
   is what it gets without one). Saving and removing need a step-up proof.
 - `GET /admin/branding/assets`, `POST /admin/branding/assets`, `DELETE /admin/branding/assets/:id`.
+- `GET`, `PUT` `{"settings": {...}}` and `DELETE /admin/organizations/:org_id/branding` (console, step-up to save or
+  reset) and the same on `/organizations/:org_id/branding` (an organization admin with `org:settings:write`, no
+  step-up): an organization's brand, with `inherited` (the deployment's), `resolved` and `fields` (what it may set). A
+  field it may not set is refused with `400 invalid_branding`. Audit: `Branding.Organization.Updated` and
+  `Branding.Organization.Reset`.
 
 A refused body answers `400 invalid_branding` with `problems: [{"field", "message"}]`, one per field.
 

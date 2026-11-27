@@ -8,7 +8,12 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
 
 ## Unreleased
 
-Nothing yet.
+### Added
+
+- Branding per organization: an organization's logo, icon, colours, message, help link and name go over the app's and
+  the deployment's on its sign-ins (`organization` on `/authorize` and the hosted pages, invitations, its SSO). Edited
+  in the console (`/admin/organizations/:id/branding`, step-up) and by the organization's admins with
+  `org:settings:write` (`/organizations/:id/branding`). `GET /branding` takes `organization`.
 
 ## 0.1.0 (27 November 2026)
 

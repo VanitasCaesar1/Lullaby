@@ -8,7 +8,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/shadcn/tabs'
 import { Notice, SoftCard, SoftEmpty, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
 import { fmt } from '@/lib/utils'
-import { accountOrgs, adminErrorText, setOrgMfaRequired, type AccountOrgScopes } from '@/lib/api-helpers'
+import { accountOrgs, adminErrorText, getAdminOrgBranding, resetAdminOrgBranding, saveAdminOrgBranding, setOrgMfaRequired, type AccountOrgScopes } from '@/lib/api-helpers'
+import { OrgBrandingPanel } from '@/components/org/OrgBrandingPanel'
 import { useAuth } from '@/lib/auth'
 import { can } from '@/lib/consoleRoles'
 import { useConsoleCapabilities } from '@/lib/useConsoleCapabilities'
@@ -327,6 +328,7 @@ export default function Organizations() {
                     <TabsTrigger value="invitations">Invitations</TabsTrigger>
                     <TabsTrigger value="roles">Roles</TabsTrigger>
                     <TabsTrigger value="settings">Settings</TabsTrigger>
+                    <TabsTrigger value="branding">Branding</TabsTrigger>
                     <TabsTrigger value="metadata">Metadata</TabsTrigger>
                     <TabsTrigger value="domains">Domains</TabsTrigger>
                     <TabsTrigger value="sso">SSO</TabsTrigger>
@@ -417,6 +419,17 @@ export default function Organizations() {
                         archived={isArchived}
                         onRenamed={(name, newSlug) => { setSelectedOrg({ ...selectedOrg, name, slug: newSlug }); fetchOrgs() }}
                         onArchived={() => { closeDetail(); fetchOrgs() }}
+                      />
+                    </TabsContent>
+
+                    <TabsContent value="branding">
+                      <OrgBrandingPanel
+                        key={selectedOrg.id}
+                        load={() => getAdminOrgBranding(selectedOrg.id)}
+                        save={(settings, proof) => saveAdminOrgBranding(selectedOrg.id, settings, proof)}
+                        reset={(proof) => resetAdminOrgBranding(selectedOrg.id, proof)}
+                        stepUp="console_branding_change"
+                        errorText={adminErrorText}
                       />
                     </TabsContent>
 
