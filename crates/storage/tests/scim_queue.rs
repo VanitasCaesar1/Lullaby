@@ -22,15 +22,25 @@ use uuid::Uuid;
 struct Env {
     storage: Storage,
     raw: PgPool,
+    // Claims and the daily pass act on the whole queue, not one directory: the tests of this file
+    // run one at a time so one's claim never takes another's rows.
+    _one_at_a_time: tokio::sync::MutexGuard<'static, ()>,
 }
+
+static QUEUE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 async fn env() -> Option<Env> {
     let url = support::test_url()?;
+    let guard = QUEUE.lock().await;
     let storage = Storage::connect(&url, &lullaby_common::config::DatabaseConfig::default())
         .await
         .unwrap();
     let raw = PgPool::connect(&url).await.unwrap();
-    Some(Env { storage, raw })
+    Some(Env {
+        storage,
+        raw,
+        _one_at_a_time: guard,
+    })
 }
 
 async fn directory(env: &Env, state: &str) -> (Organization, ScimDirectory) {
