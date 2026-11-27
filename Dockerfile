@@ -37,14 +37,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 RUN rustup component add rustfmt clippy
 
-# Copy everything needed for the build. docs/, config.toml, static/ and the OpenAPI snapshots in
-# packages/ are read by tests (docs checks, the shipped config, the served pages, the snapshot).
+# Copy everything needed for the build. docs/, config.toml, static/, the OpenAPI snapshots in
+# packages/, CHANGELOG.md and web/package*.json are read by tests (docs checks, the shipped config,
+# the served pages, the snapshot, the one release version).
 COPY Cargo.toml Cargo.lock ./
 COPY .cargo/ .cargo/
 COPY crates/ crates/
 COPY migrations/ migrations/
 COPY docs/ docs/
-COPY config.toml ./
+COPY config.toml CHANGELOG.md ./
+COPY web/package.json web/package-lock.json web/
 COPY static/ static/
 COPY packages/auth-client/openapi.json packages/auth-client/openapi.internal.json packages/auth-client/openapi.management.json packages/auth-client/
 
@@ -52,6 +54,9 @@ COPY packages/auth-client/openapi.json packages/auth-client/openapi.internal.jso
 # (docs/src/advanced/openfga.md).
 ARG CARGO_FEATURES=""
 ARG RUN_CHECKS=1
+# The git commit, compiled into the binary (GET /version, /health/detailed) when given.
+ARG REVISION=""
+ENV LULLABY_GIT_SHA=${REVISION}
 
 # The checks gate the image: formatting, clippy with warnings as errors, and the test suite. With
 # no LULLABY_TEST_DATABASE_URL the database-backed tests skip, so this runs the unit tests; the
@@ -71,6 +76,19 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 
 # ── Stage 3: Runtime ────────────────────────────────────────────────────────
 FROM debian:bookworm-slim AS runtime
+
+# OCI image labels (https://github.com/opencontainers/image-spec/blob/main/annotations.md). The
+# release workflow passes VERSION, REVISION and CREATED; a local build leaves them empty.
+ARG VERSION=""
+ARG REVISION=""
+ARG CREATED=""
+LABEL org.opencontainers.image.title="Lullaby" \
+      org.opencontainers.image.description="Self-hostable identity and sign-in: OAuth 2.0 / OpenID Connect provider, hosted sign-in pages and admin console" \
+      org.opencontainers.image.source="https://github.com/VanitasCaesar1/Lullaby" \
+      org.opencontainers.image.documentation="https://github.com/VanitasCaesar1/Lullaby/tree/main/docs/src" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}" \
+      org.opencontainers.image.created="${CREATED}"
 
 # libxmlsec1-openssl, libxml2 and libssl3 are the shared libraries the binary links for SAML.
 RUN apt-get update && apt-get install -y --no-install-recommends \

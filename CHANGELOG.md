@@ -1,0 +1,63 @@
+# Changelog
+
+Every release of Lullaby: the server, its hosted pages and console (`web/`), and the database migrations they carry.
+The version is the one in the workspace `Cargo.toml` (`[workspace.package] version`); `web/package.json` carries the
+same number, and the server answers it at `GET /version` and in `GET /health/detailed`. Versions follow
+[Semantic Versioning](https://semver.org/): before 1.0 a minor version may change a wire format, and the notes say so.
+How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/src/getting-started/upgrading.md).
+
+## Unreleased
+
+Nothing yet.
+
+## 0.1.0 (27 November 2026)
+
+The first version under the name Lullaby, extracted from a company's in-house identity service and made
+product-neutral. Not yet published as a release (no tag, no image): this entry records what exists.
+
+### Sign-in and accounts
+
+- Email and password, email codes, magic links, SMS codes, phone and password, passkeys (WebAuthn), Google and Apple
+  ID tokens (off unless configured), upstream OpenID Connect providers, LDAP / Active Directory.
+- Authenticator apps (TOTP), passkeys and backup codes as second factors; MFA policies, adaptive MFA, step-up proofs
+  for sensitive actions, account recovery with holds, trusted devices, breached-password checks.
+- Account pages: profile, security, sessions, devices, connected apps, data export, account deletion with an erasure
+  proof, account merge, recovery contacts.
+
+### OAuth 2.0 and OpenID Connect
+
+- Authorization code with PKCE, refresh-token rotation with replay detection, client credentials, device
+  authorization (RFC 8628), pushed authorization requests (RFC 9126), dynamic client registration (RFC 7591),
+  introspection (RFC 7662), revocation (RFC 7009), discovery and JWKS, RS256 signing-key rotation from the console.
+- Per-client settings: session class, refresh rotation, session cap, token lifetimes, JWT templates (custom claims),
+  branding. Clients can be declared in `config.toml` (`[[clients]]`); none is built in.
+- Redirect URIs checked at registration against OAuth 2.1, RFC 8252 and RFC 7591 (https for web apps; loopback and
+  reversed-domain private-use schemes for native and public apps; no fragments, wildcards or dangerous schemes), and
+  matched exactly at the authorization endpoint except a native app's loopback port.
+
+### Organizations and enterprise
+
+- Organizations with departments and teams, invitations, a role template and custom roles, verified domains,
+  per-organization SAML 2.0 and OIDC single sign-on with single logout, SCIM 2.0 directory sync, self-serve setup
+  links, organization API keys and machine apps, organization webhooks.
+
+### Operations
+
+- Admin console with four team roles, MFA for administrators, step-up before destructive actions, a hash-chained audit
+  log with export, management keys (`lsa_...`) for scripts and infrastructure as code (scoped, expiring, audited), webhooks (Standard Webhooks), an events API, log streams, an optional OpenFGA mirror, rate limits,
+  captcha, credential-stuffing detection, security alerts, `lullaby grant-owner`.
+- Email (SMTP, Resend, signed webhook) and SMS (Twilio, signed webhook, Message Central) providers chosen in config or
+  the console and sealed at rest; branding of every hosted page and email per deployment and per app, with a live
+  preview.
+- Privacy: consent notices and records, data-subject rights requests, retention schedules, inactive-account erasure
+  (off by default), an incident register.
+
+### Distribution
+
+- `GET /version` and the version in `GET /health/detailed`; OCI labels on the image; a release workflow that builds a
+  multi-arch image (amd64, arm64) and pushes it to `ghcr.io/vanitascaesar1/lullaby` on a `v*` tag.
+
+### Database
+
+- `001_baseline.sql` (the whole schema), `002_messaging_providers.sql`, `003_branding.sql`,
+  `004_management_keys.sql`.

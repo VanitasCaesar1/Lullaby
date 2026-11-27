@@ -143,3 +143,31 @@ fn user_metadata_points_at_the_templates() {
         "user-metadata.md does not link to the JWT templates in the developer guide"
     );
 }
+
+/// One version for the release: the workspace's (`CARGO_PKG_VERSION`) is also `web/package.json`'s
+/// and its lockfile's, and `CHANGELOG.md` has a heading for it (`scripts/set-version.sh` moves
+/// all of them).
+#[test]
+fn the_release_version_is_the_same_everywhere() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let version = env!("CARGO_PKG_VERSION");
+    for file in ["web/package.json", "web/package-lock.json"] {
+        let text =
+            std::fs::read_to_string(root.join(file)).unwrap_or_else(|e| panic!("{file}: {e}"));
+        let json: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(json["version"], version, "{file}");
+        if file.ends_with("lock.json") {
+            assert_eq!(
+                json["packages"][""]["version"], version,
+                "{file} root package"
+            );
+        }
+    }
+    let changelog = std::fs::read_to_string(root.join("CHANGELOG.md")).unwrap();
+    assert!(
+        changelog
+            .lines()
+            .any(|l| l.starts_with(&format!("## {version} ")) || l == format!("## {version}")),
+        "CHANGELOG.md has no '## {version}' heading"
+    );
+}

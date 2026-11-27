@@ -6149,6 +6149,26 @@
           }
         ]
       }
+    },
+    "/version": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "operationId": "version",
+        "responses": {
+          "200": {
+            "description": "The server's version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -10861,6 +10881,26 @@
           "user_id": {
             "type": "string",
             "description": "User ID"
+          }
+        }
+      },
+      "VersionResponse": {
+        "type": "object",
+        "description": "`GET /version`: the release this server is (the workspace version, also in `CHANGELOG.md` and\n`web/package.json`) and the commit it was built from.",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "revision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Git commit id, when the build recorded one."
+          },
+          "version": {
+            "type": "string",
+            "description": "Semantic version, e.g. `0.1.0`."
           }
         }
       },

@@ -71,6 +71,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
         .post("/refresh", handlers::refresh)
         .get("/health", health_check)
         .get("/health/detailed", handlers::health_detailed)
+        .get("/version", handlers::admin_stats::version)
         // Phone auth (OTP)
         .post("/phone/otp/request", handlers::request_otp)
         .post("/phone/otp/verify", handlers::verify_otp)

@@ -7,6 +7,7 @@
 - [Quick start](./getting-started/quick-start.md)
 - [Installation](./getting-started/installation.md)
 - [Configuration](./getting-started/configuration.md)
+- [Upgrading](./getting-started/upgrading.md)
 
 # Concepts
 

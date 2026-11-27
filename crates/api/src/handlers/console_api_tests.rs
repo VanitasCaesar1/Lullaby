@@ -233,6 +233,20 @@ async fn stats_count_every_user_and_report_the_real_version_and_uptime() {
     env.cleanup().await;
 }
 
+#[tokio::test]
+async fn version_answers_the_release_version_without_signing_in() {
+    let app = crate::test_support::test_app().await;
+    let res = crate::test_support::request(&app, Method::GET, "/version").await;
+    assert_eq!(res.status, 200);
+    let body = res.json();
+    assert_eq!(body["version"], json!(env!("CARGO_PKG_VERSION")));
+    // No LULLABY_GIT_SHA in a test build: the field is left out, never empty.
+    assert_eq!(
+        body.get("revision").is_some(),
+        crate::handlers::admin_stats::build_revision().is_some()
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn sessions_and_security_events_filter_by_user() {
     // DB-backed. Before this both feeds were global and ignored `user_id`.

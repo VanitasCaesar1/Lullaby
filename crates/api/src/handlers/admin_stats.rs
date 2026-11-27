@@ -477,6 +477,9 @@ pub async fn list_all_organizations(
 pub struct DetailedHealthResponse {
     pub status: String,
     pub version: String,
+    /// The git commit the binary was built from, when the build recorded it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub revision: Option<&'static str>,
     pub uptime_secs: u64,
     pub components: HealthComponents,
 }
@@ -501,6 +504,38 @@ pub fn started_at() -> std::time::Instant {
 }
 
 /// GET /health/detailed — Detailed health check with component status
+/// The git commit the binary was built from: `LULLABY_GIT_SHA` at compile time (the image build
+/// sets it from its `REVISION` argument), if it looks like a commit id.
+pub fn build_revision() -> Option<&'static str> {
+    option_env!("LULLABY_GIT_SHA")
+        .map(str::trim)
+        .filter(|s| (7..=40).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+/// `GET /version`: the release this server is (the workspace version, also in `CHANGELOG.md` and
+/// `web/package.json`) and the commit it was built from.
+#[derive(Debug, Serialize, utoipa::ToSchema)]
+pub struct VersionResponse {
+    /// Semantic version, e.g. `0.1.0`.
+    pub version: &'static str,
+    /// Git commit id, when the build recorded one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub revision: Option<&'static str>,
+}
+
+#[utoipa::path(
+    get,
+    path = "/version",
+    tag = "Health",
+    responses((status = 200, description = "The server's version", body = VersionResponse))
+)]
+pub async fn version() -> Json<VersionResponse> {
+    Json(VersionResponse {
+        version: env!("CARGO_PKG_VERSION"),
+        revision: build_revision(),
+    })
+}
+
 pub async fn health_detailed(State(state): State<AppState>) -> Json<DetailedHealthResponse> {
     // Check database
     let db_start = std::time::Instant::now();
@@ -517,6 +552,7 @@ pub async fn health_detailed(State(state): State<AppState>) -> Json<DetailedHeal
     Json(DetailedHealthResponse {
         status: overall.to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
+        revision: build_revision(),
         uptime_secs: started_at().elapsed().as_secs(),
         components: HealthComponents {
             database: ComponentHealth {

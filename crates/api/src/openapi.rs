@@ -227,6 +227,7 @@ pub const APP_CALLED_PREFIXES: &[&str] = &[
 #[derive(OpenApi)]
 #[openapi(
     paths(
+        crate::handlers::admin_stats::version,
         crate::handlers::login::login,
         crate::handlers::login::login_mfa,
         crate::handlers::login::login_mfa_passkey_start,

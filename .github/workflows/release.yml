@@ -1,0 +1,92 @@
+# Release: on a tag v<major>.<minor>.<patch>[-pre], check that the tag is the workspace version,
+# build the image for linux/amd64 and linux/arm64 and push it to GitHub Container Registry as
+# ghcr.io/vanitascaesar1/lullaby:<version>, :<major>.<minor> (and :latest for a stable release),
+# with OCI labels and a build provenance attestation. The image build runs the same checks as
+# CI's (fmt, clippy, the unit tests, the web typecheck and tests); the database-backed suite runs
+# in ci.yml on the tagged commit.
+#
+# How to cut a release: docs/src/getting-started/upgrading.md ("Making a release").
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/vanitascaesar1/lullaby
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The tag is the workspace version and has a changelog entry
+        id: version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          crate="$(awk '/^\[workspace.package\]/{p=1} p && /^version = /{gsub(/"/,"",$3); print $3; exit}' Cargo.toml)"
+          web="$(node -p "require('./web/package.json').version")"
+          if [ "$tag" != "$crate" ] || [ "$tag" != "$web" ]; then
+            echo "tag v$tag, Cargo.toml $crate, web/package.json $web: run scripts/set-version.sh $tag first" >&2
+            exit 1
+          fi
+          grep -q "^## $tag" CHANGELOG.md || { echo "CHANGELOG.md has no '## $tag' section" >&2; exit 1; }
+          echo "version=$tag" >> "$GITHUB_OUTPUT"
+          echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tags and labels
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
+          labels: |
+            org.opencontainers.image.title=Lullaby
+            org.opencontainers.image.source=https://github.com/VanitasCaesar1/Lullaby
+
+      - name: Build and push (amd64, arm64)
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VERSION=${{ steps.version.outputs.version }}
+            REVISION=${{ github.sha }}
+            CREATED=${{ steps.version.outputs.created }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true

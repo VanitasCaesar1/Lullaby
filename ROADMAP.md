@@ -29,9 +29,11 @@ Done for 1.0 (27 Nov 2026):
 
 - **Licence.** Decide it. The crates declare `MIT OR Apache-2.0`, but there is no licence file and the decision is
   open; nothing should be published before it is made.
-- **Releases.** Versioned releases with a changelog, a published container image (multi-arch), and a published
-  `@lullaby/auth-client`. The `Dockerfile` and `deploy/docker-compose.yml` exist but have not been built and run in a
-  release pipeline yet (CI builds the image; nothing publishes it).
+- **Releases.** Versioning is in place: one version (workspace `Cargo.toml`, `web/package.json`, `GET /version`),
+  `CHANGELOG.md` from 0.1.0, OCI labels, and `.github/workflows/release.yml`, which builds a multi-arch image and pushes
+  it to `ghcr.io/vanitascaesar1/lullaby` on a `v*` tag (`docs/src/getting-started/upgrading.md`). Left: the workflow
+  has never run (GitHub Actions is unavailable on the account while its billing fails), no tag exists yet, and
+  `@lullaby/auth-client` is not published.
 - **Upgrades.** Lullaby has one baseline migration and no deployment that applied it. From the first release on,
   migrations are append-only; add an upgrade test that applies release N's schema and data, then N+1's migrations.
 

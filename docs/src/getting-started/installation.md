@@ -14,6 +14,9 @@ docker build -t lullaby .
 docker build --build-arg CARGO_FEATURES=openfga -t lullaby .   # with the optional OpenFGA mirror
 ```
 
+Released images are published as `ghcr.io/vanitascaesar1/lullaby:<version>` (linux/amd64 and linux/arm64) once a
+release is tagged; pin a version. Upgrades and rollbacks: [Upgrading](upgrading.md).
+
 `deploy/docker-compose.yml` is a minimal example stack (PostgreSQL, Redis, Lullaby) reading its settings from `.env`;
 see the [Quick start](quick-start.md). For production, put a TLS-terminating reverse proxy in front, set
 `TRUSTED_PROXY_CIDRS` to the proxy's network so client addresses are read from its headers, and mount a volume at
