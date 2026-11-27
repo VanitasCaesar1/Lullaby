@@ -199,6 +199,8 @@ pub(crate) struct LinkOrigin {
     pub client_id: Option<String>,
     pub app_source: Option<String>,
     pub request_ip: Option<String>,
+    /// The language of the mail (`lullaby_common::i18n`): the asking page's, else English.
+    pub locale: &'static str,
 }
 
 /// Create the token and mail the link to `email`, the one function every send ends in: the
@@ -252,7 +254,7 @@ async fn issue_and_mail(
     protection::count_send(&state, protection::Send::Email).await;
     if let Err(e) = state
         .email_service
-        .send(&email, user_name.as_deref(), template)
+        .send_in(&email, user_name.as_deref(), template, origin.locale)
         .await
     {
         tracing::error!(error = %e, "Failed to send magic link email");
@@ -367,6 +369,7 @@ pub async fn magic_link_send(
         client_id: req.client_id,
         app_source: req.app_source,
         request_ip: Some(super::login::extract_ip(&headers)),
+        locale: crate::brand_page::request_locale(&state, &headers),
     };
     tokio::spawn(async move {
         issue_and_mail(state, email, plan, origin).await;
@@ -447,6 +450,7 @@ pub(crate) async fn send_sign_in_link(
         client_id,
         app_source,
         request_ip: None,
+        locale: lullaby_common::i18n::FALLBACK,
     };
     if !issue_and_mail(state.clone(), email, plan, origin).await {
         return Err(ApiError::coded(

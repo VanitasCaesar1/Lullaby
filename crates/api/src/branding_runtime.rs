@@ -10,7 +10,7 @@
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
-use lullaby_common::branding::texts::{effective_texts, Texts};
+use lullaby_common::branding::texts::{effective_texts, texts_for_locale, Texts};
 use lullaby_common::branding::{
     css, is_https_url, AppLayer, AppMetadata, BrandLook, BrandSettings, OrgLayer, ResolvedBrand,
 };
@@ -254,13 +254,15 @@ pub fn resolve_layers_with(
     org: Option<&OrgLayer>,
     wanted: &[String],
 ) -> ResolvedBrand {
+    let locale = lullaby_common::i18n::pick(wanted, &state.config.branding.default_locale);
     let mut brand = ResolvedBrand::resolve_layers(
         &state.config.branding,
         Some(&deployment.settings),
         app,
         org,
-        effective_texts(&deployment.texts, wanted),
+        texts_for_locale(&deployment.texts, locale, wanted),
     );
+    brand.locale = locale.to_string();
     let dropped = brand.retain_urls(|u| display_url_ok(state, u));
     if !dropped.is_empty() {
         tracing::warn!(

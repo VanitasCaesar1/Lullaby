@@ -179,7 +179,12 @@ pub async fn email_otp_send(
     protection::count_send(&state, protection::Send::Email).await;
     match state
         .email_otp_service
-        .send_otp(&email, name.as_deref(), EmailOtpPurpose::SignIn)
+        .send_otp_in(
+            &email,
+            name.as_deref(),
+            EmailOtpPurpose::SignIn,
+            crate::brand_page::request_locale(&state, &headers),
+        )
         .await
     {
         Ok(request_id) => {

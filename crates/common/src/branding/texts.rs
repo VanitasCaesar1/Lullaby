@@ -318,6 +318,29 @@ pub fn check_texts(texts: &Texts) -> Vec<(String, String)> {
 /// The overrides the pages use for a browser asking for `wanted` (best first): English
 /// overrides, then those of the first wanted language that has any (its base language first, so
 /// `pt-BR` also takes `pt`). Blank texts are left out (a blank override means "the default").
+/// The overrides a page in `locale` uses. English (or a language Lullaby has no catalogue for,
+/// asked for in `wanted`) layers as [`effective_texts`]; Hindi or Spanish uses only that
+/// language's overrides, so an English override never shows on a translated page.
+pub fn texts_for_locale(
+    texts: &Texts,
+    locale: &str,
+    wanted: &[String],
+) -> BTreeMap<String, String> {
+    if locale == DEFAULT_LOCALE {
+        return effective_texts(texts, wanted);
+    }
+    texts
+        .get(locale)
+        .map(|entries| {
+            entries
+                .iter()
+                .filter(|(_, v)| !v.trim().is_empty())
+                .map(|(k, v)| (k.clone(), v.trim().to_string()))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 pub fn effective_texts(texts: &Texts, wanted: &[String]) -> BTreeMap<String, String> {
     let mut out: BTreeMap<String, String> = BTreeMap::new();
     let mut layer = |locale: &str| {

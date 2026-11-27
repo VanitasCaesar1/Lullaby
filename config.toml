@@ -95,6 +95,8 @@ allowed_countries = []       # ISO 3166-1 alpha-2 codes; empty = all
 # the authenticator-app issuer and the passkey prompt. PRODUCT_NAME overrides. No colon.
 [branding]
 product_name = "Lullaby"
+# The hosted pages' language when the browser asks for none Lullaby has: en, hi or es (DEFAULT_LOCALE).
+# default_locale = "en"
 
 # SMS codes (phone sign-in, verification, recovery). Off until enabled. Numbers are E.164; no country
 # is assumed. SMS_ENABLED and SMS_PROVIDER override. Credentials are environment-only:

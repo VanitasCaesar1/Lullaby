@@ -25,6 +25,10 @@ Done for 1.0 (27 Nov 2026):
 - **Per-organization branding.** An organization's logo, icon, colours, message, help link and name go over the app's
   and the deployment's on its sign-ins (`organization` on `/authorize`, invitations, its SSO), edited in the console
   and by its own admins in the account center (`docs/src/advanced/branding.md`, "Organizations").
+- **Languages.** The hosted sign-in pages and the sign-in emails in English, Hindi and Spanish, negotiated from
+  `ui_locales`, the picker, `Accept-Language` and `default_locale`; the console edits words per language
+  (`docs/src/advanced/languages.md`). Left: the account pages, the console, the other emails, the server-rendered
+  consent page, and server error messages are English; a per-user saved language.
 
 ## Before 1.0
 
@@ -42,8 +46,6 @@ Done for 1.0 (27 Nov 2026):
 
 ### Branding
 
-- **Texts in more languages from the console.** The API stores overrides per language and the pages pick by
-  `ui_locales` / `Accept-Language`; the console edits English only. Emails always use English overrides.
 - **Per-app texts.** Words are deployment-wide; an app can change its name and login message, not every key.
 - **Every email body line by key.** Each kind's subject and an opening line can be changed; the rest of a body is the
   built-in text.
@@ -70,7 +72,6 @@ Done for 1.0 (27 Nov 2026):
 
 ### Product
 
-- **Languages.** The hosted pages and the messages are English only; add a translation layer and per-user locale.
 - **Phone invitations.** An invitation to a phone-only account sends nothing yet.
 - **Message templates and routing.** Every message goes through its channel's one provider (set in the console or the
   environment) with the built-in wording. Next: per-kind subject and body overrides (keyed by `EmailTemplate::kind`)

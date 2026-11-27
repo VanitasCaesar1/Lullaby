@@ -46,6 +46,9 @@ pub struct AuthorizeRequest {
     /// An organization (id or slug) the sign-in is for: the hosted pages wear its branding.
     #[serde(default)]
     pub organization: Option<String>,
+    /// OpenID Connect `ui_locales`: the languages the hosted pages should use, best first.
+    #[serde(default)]
+    pub ui_locales: Option<String>,
 }
 
 /// OIDC `prompt` is a space-separated list. `login` means the person must sign in again, even
@@ -269,6 +272,14 @@ pub async fn authorize(
                 .filter(|o| !o.is_empty() && o.len() <= 64)
             {
                 login_url.push_str(&format!("&organization={}", urlencoding::encode(org)));
+            }
+            if let Some(ui) = params
+                .ui_locales
+                .as_deref()
+                .map(str::trim)
+                .filter(|v| !v.is_empty() && v.len() <= 128)
+            {
+                login_url.push_str(&format!("&ui_locales={}", urlencoding::encode(ui)));
             }
             Ok(AuthorizeResponse::Redirect(Redirect::to(&login_url)))
         }
@@ -1205,6 +1216,7 @@ mod consent_page_html_tests {
             prompt: None,
             request_uri: None,
             organization: None,
+            ui_locales: None,
         };
         let config = BrandingConfig {
             product_name: EVIL.to_string(),

@@ -112,9 +112,8 @@ footer links, and each email's subject and an opening line (by the message kind,
 (`text_keys`) with its English default and the placeholders it may use: `{product}` (the product name) and, on the
 sign-in pages, `{app}` (the app's name). Texts are plain text: no markup, no line breaks.
 
-Texts are stored per language (`{"en": {"sign_in.title": "Welcome to {product}"}}`); the console edits English. A page
-uses English overrides, then those of the first language the browser asks for (`ui_locales` on the page, else
-`Accept-Language`) that has any. Emails use English.
+Texts are stored per language (`{"en": {"sign_in.title": "Welcome to {product}"}, "hi": {...}}`) and the console edits
+each language; a page uses only the words of its own language. See [Languages](./languages.md).
 
 ## Files
 

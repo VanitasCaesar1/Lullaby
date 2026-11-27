@@ -207,6 +207,18 @@ impl EmailOtpService {
         user_name: Option<&str>,
         purpose: EmailOtpPurpose,
     ) -> Result<Uuid, String> {
+        self.send_otp_in(email, user_name, purpose, lullaby_common::i18n::FALLBACK)
+            .await
+    }
+
+    /// [`Self::send_otp`] with the email in `locale` (`lullaby_common::i18n`).
+    pub async fn send_otp_in(
+        &self,
+        email: &str,
+        user_name: Option<&str>,
+        purpose: EmailOtpPurpose,
+        locale: &str,
+    ) -> Result<Uuid, String> {
         let fixed = self.test_mode_code(email, purpose);
         if !self.is_enabled() && fixed.is_none() {
             return Err("Email OTP is not configured (Resend API key missing)".to_string());
@@ -264,7 +276,11 @@ impl EmailOtpService {
         // Send email via Resend
         let template = purpose.template(user_name, code, expires_in_minutes);
 
-        if let Err(e) = self.email_service.send(email, user_name, template).await {
+        if let Err(e) = self
+            .email_service
+            .send_in(email, user_name, template, locale)
+            .await
+        {
             error!("Failed to send email OTP: {}", e);
             // Best-effort cleanup: the error is returned either way, and the
             // keys expire by TTL if the delete fails (the code was never sent).

@@ -368,19 +368,24 @@ fn query_param(uri: &Uri, name: &str) -> Option<String> {
     })
 }
 
-/// The languages the request asks for: `ui_locales`, else `Accept-Language`.
+/// The languages the request asks for, best first: `ui_locales`, then `Accept-Language`
+/// (OpenID Connect: `ui_locales` is a preference, so a language it names that Lullaby lacks falls
+/// through to the browser's).
 pub fn wanted_of(uri: &Uri, headers: &HeaderMap) -> Vec<String> {
-    if let Some(ui) = query_param(uri, "ui_locales") {
-        let w = wanted_locales(&ui);
-        if !w.is_empty() {
-            return w;
-        }
-    }
-    headers
+    let mut out = query_param(uri, "ui_locales")
+        .map(|ui| wanted_locales(&ui))
+        .unwrap_or_default();
+    let header = headers
         .get(header::ACCEPT_LANGUAGE)
         .and_then(|v| v.to_str().ok())
         .map(wanted_locales)
-        .unwrap_or_default()
+        .unwrap_or_default();
+    for tag in header {
+        if !out.contains(&tag) {
+            out.push(tag);
+        }
+    }
+    out
 }
 
 /// The organization a hosted page signs someone in for: the `organization` parameter (an id or a
@@ -407,6 +412,18 @@ async fn page_organization(state: &AppState, uri: &Uri) -> Option<String> {
             None
         }
     }
+}
+
+/// The language a request's emails are written in: its `Accept-Language` (the hosted pages send
+/// the language the person picked), else the deployment's default (`lullaby_common::i18n`).
+pub fn request_locale(state: &AppState, headers: &HeaderMap) -> &'static str {
+    lullaby_common::i18n::negotiate(
+        None,
+        headers
+            .get(header::ACCEPT_LANGUAGE)
+            .and_then(|v| v.to_str().ok()),
+        &state.config.branding.default_locale,
+    )
 }
 
 /// Serve the branded `index.html` for `uri`. HEAD gets the headers only.
@@ -516,6 +533,7 @@ mod tests {
     fn acme() -> ResolvedBrand {
         let config = BrandingConfig {
             product_name: "Acme".into(),
+            default_locale: "en".into(),
             look: BrandLook {
                 primary_color: Some("#0b1f4d".into()),
                 icon_url: Some("https://cdn.acme.example/icon.png".into()),
@@ -594,6 +612,7 @@ mod tests {
     fn hostile_names_cannot_break_out_of_the_head() {
         let config = BrandingConfig {
             product_name: "</title><script>alert(1)</script>".into(),
+            default_locale: "en".into(),
             look: BrandLook::default(),
         };
         let b = ResolvedBrand::resolve(&config, None, None, BTreeMap::new());
@@ -677,6 +696,7 @@ mod tests {
     fn a_forced_scheme_marks_hosted_pages_only() {
         let config = BrandingConfig {
             product_name: "Acme".into(),
+            default_locale: "en".into(),
             look: BrandLook {
                 color_scheme: Some(ColorScheme::Dark),
                 ..BrandLook::default()
@@ -704,7 +724,8 @@ mod tests {
         let uri: Uri = "/universal-login?client_id=x&ui_locales=pt-BR%20en"
             .parse()
             .unwrap();
-        assert_eq!(wanted_of(&uri, &h), vec!["pt-BR", "en"]);
+        // ui_locales first, then the browser's languages it did not name.
+        assert_eq!(wanted_of(&uri, &h), vec!["pt-BR", "en", "de-DE", "de"]);
         let uri: Uri = "/universal-login".parse().unwrap();
         assert_eq!(wanted_of(&uri, &h), vec!["de-DE", "de"]);
         assert_eq!(

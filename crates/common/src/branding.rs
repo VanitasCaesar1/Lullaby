@@ -239,6 +239,10 @@ pub struct BrandingConfig {
     /// The name people see (`PRODUCT_NAME` overrides). Default `Lullaby`.
     #[serde(default = "default_product_name")]
     pub product_name: String,
+    /// The language of the hosted pages and emails when the request asks for none Lullaby has
+    /// (`DEFAULT_LOCALE` overrides): one of [`crate::i18n::SUPPORTED`]. Default `en`.
+    #[serde(default = "default_locale")]
+    pub default_locale: String,
     /// Any [`BrandLook`] field (`primary_color`, `logo_url`, `layout`, ...).
     #[serde(flatten)]
     pub look: BrandLook,
@@ -248,10 +252,15 @@ fn default_product_name() -> String {
     DEFAULT_PRODUCT_NAME.to_string()
 }
 
+pub(crate) fn default_locale() -> String {
+    crate::i18n::FALLBACK.to_string()
+}
+
 impl Default for BrandingConfig {
     fn default() -> Self {
         Self {
             product_name: default_product_name(),
+            default_locale: default_locale(),
             look: BrandLook::default(),
         }
     }
@@ -276,6 +285,9 @@ impl BrandingConfig {
     pub fn apply_env(&mut self, env: &dyn Fn(&str) -> Option<String>) {
         if let Some(v) = env("PRODUCT_NAME").filter(|v| !v.trim().is_empty()) {
             self.product_name = v.trim().to_string();
+        }
+        if let Some(v) = env("DEFAULT_LOCALE").filter(|v| !v.trim().is_empty()) {
+            self.default_locale = v.trim().to_ascii_lowercase();
         }
         for (var, field) in ENV_FIELDS {
             let Some(v) = env(var).filter(|v| !v.trim().is_empty()) else {
@@ -304,6 +316,12 @@ impl BrandingConfig {
             .map_err(|why| format!("branding.product_name {why}"))?;
         if let Some(p) = self.look.problems().first() {
             return Err(format!("branding.{}: {}", p.field, p.message));
+        }
+        if !crate::i18n::SUPPORTED.contains(&self.default_locale.as_str()) {
+            return Err(format!(
+                "branding.default_locale must be one of {}",
+                crate::i18n::SUPPORTED.join(", ")
+            ));
         }
         Ok(())
     }
@@ -711,9 +729,13 @@ pub struct ResolvedBrand {
     /// https stylesheet named by the app's registration.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub custom_css_urls: Vec<String>,
-    /// The changed words, by key (see [`texts`]).
+    /// The changed words, by key (see [`texts`]), for [`Self::locale`].
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub texts: BTreeMap<String, String>,
+    /// The language of the page: the first of `ui_locales` and `Accept-Language` that Lullaby
+    /// has a catalogue for, else the deployment's `default_locale` ([`crate::i18n`]).
+    #[serde(default = "crate::branding::default_locale")]
+    pub locale: String,
 }
 
 /// A short digest of `css`, for a stylesheet address that changes when the sheet does.
@@ -871,6 +893,7 @@ impl ResolvedBrand {
             show_powered_by: look.show_powered_by.unwrap_or(false),
             custom_css_urls,
             texts,
+            locale: config.default_locale.clone(),
         }
     }
 
@@ -1048,6 +1071,7 @@ mod tests {
         for bad in ["", "  ", "Acme: ID", "Acme\nID", &"x".repeat(65)] {
             let b = BrandingConfig {
                 product_name: bad.to_string(),
+                default_locale: "en".into(),
                 look: BrandLook::default(),
             };
             assert!(b.validate().is_err(), "{bad:?}");
@@ -1157,6 +1181,7 @@ mod tests {
     fn an_organization_goes_over_the_app_and_sets_only_its_own_fields() {
         let config = BrandingConfig {
             product_name: "Acme".into(),
+            default_locale: "en".into(),
             look: BrandLook {
                 primary_color: Some("#0b1f4d".into()),
                 layout: Some(Layout::Split),
@@ -1225,6 +1250,7 @@ mod tests {
     fn layers_resolve_app_then_registration_then_deployment_then_config() {
         let config = BrandingConfig {
             product_name: "Acme".into(),
+            default_locale: "en".into(),
             look: BrandLook {
                 primary_color: Some("#0b1f4d".into()),
                 privacy_url: Some("https://acme.example/privacy".into()),
@@ -1372,6 +1398,7 @@ mod tests {
     fn a_pale_primary_gets_contrast_warnings() {
         let config = BrandingConfig {
             product_name: "Acme".into(),
+            default_locale: "en".into(),
             look: BrandLook {
                 primary_color: Some("#f5f5f5".into()),
                 ..BrandLook::default()
@@ -1383,6 +1410,7 @@ mod tests {
         let navy = ResolvedBrand::resolve(
             &BrandingConfig {
                 product_name: "Acme".into(),
+                default_locale: "en".into(),
                 look: BrandLook {
                     primary_color: Some("#0b1f4d".into()),
                     ..BrandLook::default()

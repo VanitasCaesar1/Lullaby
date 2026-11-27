@@ -17,6 +17,7 @@ import type { OutboxStatus, ReconcileReport } from '@/lib/permissionsSync'
 import type { RevokeBody, SigningKeyRow, SigningKeysResponse } from '@/lib/signingKeys'
 import type { CreateBody, CreatedManagementKey, ManagementKeyList } from '@/lib/managementKeys'
 import type { OrgBrandingView, OrgBrandSettings } from '@/lib/orgBranding'
+import { getLocale } from '@/lib/i18n'
 import type { CreateBody as LogStreamCreate, ListAnswer as LogStreamList, UpdateBody as LogStreamUpdate, WriteAnswer as LogStreamWrite } from '@/lib/logStreams'
 import type {
   Channel as MessagingChannel, ChannelView as MessagingChannelView, MessagingView, SaveBody as MessagingSaveBody,
@@ -37,6 +38,8 @@ export async function apiPost<T>(path: string, body: unknown, bearer?: string): 
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
+      // The language picked on the hosted pages: the codes and links mailed from here are written in it.
+      'Accept-Language': getLocale(),
       ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
     },
     body: JSON.stringify(body),

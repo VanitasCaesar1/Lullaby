@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n'
 import type { PublicSignInExperience } from '@/lib/api-helpers'
 
 /**
@@ -38,12 +39,12 @@ export function signInOptions(exp: PublicSignInExperience | null | undefined): S
 /** What the identifier field says for each type, so the label never promises what the field refuses. */
 export function identifierCopy(type: IdentifierType): { label: string; placeholder: string; empty: string } {
   if (type === 'phone') {
-    return { label: 'Phone number', placeholder: '+1 415 555 0123', empty: 'Enter your phone number' }
+    return { label: tr('id.phone_label', "Phone number"), placeholder: '+1 415 555 0123', empty: tr('id.phone_empty', "Enter your phone number") }
   }
   if (type === 'email') {
-    return { label: 'Email address', placeholder: 'name@example.com', empty: 'Enter your email address' }
+    return { label: tr('id.email_label', "Email address"), placeholder: 'name@example.com', empty: tr('id.email_empty', "Enter your email address") }
   }
-  return { label: 'Phone number or email address', placeholder: 'Email or phone', empty: 'Enter your phone number or email' }
+  return { label: tr('id.both_label', "Phone number or email address"), placeholder: tr('id.both_placeholder', "Email or phone"), empty: tr('id.both_empty', "Enter your phone number or email") }
 }
 
 /** A phone number as typed, with its country code: `+` and 8 to 15 digits once spaces, dashes and brackets go. */

@@ -103,3 +103,20 @@ describe('the text keys', () => {
     expect(groupedKeys(view().text_keys).map(([g]) => g)).toEqual(['Sign in', 'Emails'])
   })
 })
+
+describe('words per language', () => {
+  it('edits and saves one language, keeping the others', () => {
+    const saved = { en: { 'sign_in.title': 'Hi' }, hi: { 'sign_in.title': 'नमस्ते' } }
+    const d = draftOf({}, saved, 'hi')
+    expect(d.texts).toEqual({ 'sign_in.title': 'नमस्ते' })
+    d.texts['sign_in.submit'] = ' आगे '
+    expect(isDirty(d, {}, saved, 'hi')).toBe(true)
+    expect(saveBody(d, saved, 'hi').texts).toEqual({
+      en: { 'sign_in.title': 'Hi' },
+      hi: { 'sign_in.title': 'नमस्ते', 'sign_in.submit': 'आगे' },
+    })
+    const cleared = draftOf({}, saved, 'hi')
+    cleared.texts = {}
+    expect(saveBody(cleared, saved, 'hi').texts).toEqual({ en: { 'sign_in.title': 'Hi' } })
+  })
+})

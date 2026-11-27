@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { CATALOGUES, LOCALE_NAMES, LOCALES, type Locale } from '@/lib/i18n'
 import { useNavigate, useSearchParams } from 'react-router'
 import { ImageUp, RotateCcw, Trash2, Upload } from 'lucide-react'
 import { Button } from '@/components/shadcn/button'
@@ -146,6 +147,8 @@ export default function Branding() {
   const [app, setApp] = useState<AppBrandingView | null>(null)
   const [apps, setApps] = useState<{ id: string; label: string }[]>([])
   const [draft, setDraft] = useState<Draft | null>(null)
+  // The language whose words the editor shows and saves (the rest of the brand is one for every language).
+  const [textLocale, setTextLocale] = useState<Locale>('en')
   const [loadError, setLoadError] = useState<string | null>(null)
   const [dark, setDark] = useState(false)
   const [width, setWidth] = useState<PreviewWidth>('desktop')
@@ -164,7 +167,7 @@ export default function Branding() {
         .catch((err) => setLoadError(adminErrorText(err)))
     } else {
       deploymentRead
-        .then((d) => { setApp(null); setDraft(draftOf(d.settings, d.texts)) })
+        .then((d) => { setApp(null); setDraft(draftOf(d.settings, d.texts, textLocale)) })
         .catch((err) => setLoadError(adminErrorText(err)))
     }
   }, [appId])
@@ -189,7 +192,7 @@ export default function Branding() {
   const warnings = preview ? contrastWarnings(preview) : []
   const dirty = !!draft && (scope.kind === 'app'
     ? !!app && isDirty(draft, app.settings)
-    : !!deployment && isDirty(draft, deployment.settings, deployment.texts))
+    : !!deployment && isDirty(draft, deployment.settings, deployment.texts, textLocale))
   const hasProblems = Object.keys(problems).length > 0
 
   const publish = async (proof?: string) => {
@@ -200,8 +203,8 @@ export default function Branding() {
         const saved = await saveAppBranding(scope.clientId, saveBody(draft).settings, proof)
         setApp(saved); setDraft(draftOf(saved.settings))
       } else {
-        const saved = await saveBranding(saveBody(draft, deployment?.texts), proof)
-        setDeployment(saved); setDraft(draftOf(saved.settings, saved.texts))
+        const saved = await saveBranding(saveBody(draft, deployment?.texts, textLocale), proof)
+        setDeployment(saved); setDraft(draftOf(saved.settings, saved.texts, textLocale))
       }
       setConfirmPublish(false)
       toast.success('Branding published. Sign-in pages show it now.')
@@ -218,7 +221,7 @@ export default function Branding() {
         setApp(saved); setDraft(draftOf(saved.settings))
       } else {
         const saved = await resetBranding(proof)
-        setDeployment(saved); setDraft(draftOf(saved.settings, saved.texts))
+        setDeployment(saved); setDraft(draftOf(saved.settings, saved.texts, textLocale))
       }
       setConfirmReset(false)
       toast.success(scope.kind === 'app' ? 'The app uses the deployment’s branding again.' : 'Branding is back to the defaults.')
@@ -313,6 +316,22 @@ export default function Branding() {
           </Group>
 
           <Group title="Words">
+            {scope.kind === 'deployment' ? (
+              <Field label="Language" hint={dirty ? 'Save or discard this language\'s changes before you switch.' : 'The hosted pages show the words of the language each person reads them in; an empty field shows Lullaby\'s own text in that language.'}>
+                <Choices>
+                  <SegmentedPill
+                    label="Language"
+                    items={LOCALES.map((l) => ({ value: l, label: LOCALE_NAMES[l] }))}
+                    value={textLocale}
+                    onChange={(l) => {
+                      if (dirty || !deployment) return
+                      setTextLocale(l)
+                      setDraft(draftOf(deployment.settings, deployment.texts, l))
+                    }}
+                  />
+                </Choices>
+              </Field>
+            ) : null}
             <Field label="Line above the card" error={problems.login_message}>
               <Input value={str('login_message')} placeholder={under.loginMessage ?? 'None'} maxLength={280} onChange={(e) => set('login_message', e.target.value)} />
             </Field>
@@ -327,7 +346,7 @@ export default function Branding() {
                     <div className="mt-3 flex flex-col gap-3">
                       {keys.map((k) => (
                         <Field key={k.key} label={k.label} hint={k.placeholders.length ? `Can use ${k.placeholders.join(' and ')}` : undefined}>
-                          <Input value={draft.texts[k.key] ?? ''} placeholder={k.default || 'None'} maxLength={300} onChange={(e) => setText(k.key, e.target.value)} />
+                          <Input value={draft.texts[k.key] ?? ''} lang={textLocale} placeholder={(textLocale === 'en' ? k.default : CATALOGUES[textLocale][k.key]) || k.default || 'None'} maxLength={300} onChange={(e) => setText(k.key, e.target.value)} />
                         </Field>
                       ))}
                     </div>

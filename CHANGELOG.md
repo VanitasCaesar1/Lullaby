@@ -22,6 +22,9 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
 - OpenID Connect RP-Initiated Logout: `GET /oauth/end-session`, per-client `post_logout_redirect_uris`,
   `end_session_endpoint` in discovery; ID tokens carry `sid`.
 - Migration `005_client_sign_up_and_logout.sql`.
+- Languages: the hosted sign-in pages and the sign-in emails (code, link) in English, Hindi and Spanish; `ui_locales`
+  (forwarded by `/authorize`), a language picker, `Accept-Language`, then `[branding] default_locale` /
+  `DEFAULT_LOCALE`. The console edits words per language; a page uses only its own language's words.
 
 ### Changed
 

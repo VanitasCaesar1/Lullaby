@@ -1,6 +1,8 @@
 import { useEffect, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
+import { Languages } from 'lucide-react'
 import { LogoMark } from '@/components/Logo'
+import { LOCALE_NAMES, LOCALES, setLocale, tr, useLocale, type Locale } from '@/lib/i18n'
 import { brandText, frameVars, useBrand, useBrandOrganization, type Brand } from '@/lib/branding'
 import { pageLabelOf, usePageTitle } from '@/lib/document-title'
 import { getOAuthParams } from '@/lib/oauth'
@@ -86,10 +88,11 @@ export function SignInFrame({
           </div>
         </main>
 
-        {footer && (links.length > 0 || b.showPoweredBy) ? (
+        {footer && (links.length > 0 || b.showPoweredBy || live) ? (
           <footer className="sf__foot" data-brand-part="footer">
+            {live ? <LanguagePicker /> : null}
             {links.length > 0 ? (
-              <nav aria-label="Legal" className="flex items-center gap-5">
+              <nav aria-label={tr('frame.legal', 'Legal')} className="flex items-center gap-5">
                 {links.map(([label, href]) => (
                   <a key={label} href={href} target="_blank" rel="noopener">
                     {label}
@@ -97,11 +100,34 @@ export function SignInFrame({
                 ))}
               </nav>
             ) : null}
-            {b.showPoweredBy ? <span className="sf__powered" data-brand-part="powered-by">Powered by Lullaby</span> : null}
+            {b.showPoweredBy ? <span className="sf__powered" data-brand-part="powered-by">{tr('frame.powered_by', 'Powered by Lullaby')}</span> : null}
           </footer>
         ) : null}
       </div>
     </div>
+  )
+}
+
+/**
+ * The language of the hosted pages (lib/i18n.ts): each language in its own name. The choice is kept in this browser and
+ * sent with every request, so the codes and links mailed from here are in it too.
+ */
+function LanguagePicker() {
+  const locale = useLocale()
+  return (
+    <label className="sf__lang inline-flex items-center gap-1.5" data-brand-part="language">
+      <Languages aria-hidden className="size-4" />
+      <span className="sr-only">{tr('frame.language', 'Language')}</span>
+      <select
+        value={locale}
+        onChange={(e) => setLocale(e.target.value as Locale)}
+        className="cursor-pointer rounded-full border-0 bg-transparent py-1 text-[13px] text-inherit outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-fill)]"
+      >
+        {LOCALES.map((l) => (
+          <option key={l} value={l} lang={l}>{LOCALE_NAMES[l]}</option>
+        ))}
+      </select>
+    </label>
   )
 }
 

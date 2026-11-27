@@ -10,6 +10,7 @@ import { dropConsentToken, heldConsentToken, leaveForApp } from '@/lib/oauth'
 import { useAuth } from '@/lib/auth'
 import { currentPath, signInPath } from '@/lib/returnTo'
 import { brandText, loadBrand, useBrand } from '@/lib/branding'
+import { tr } from '@/lib/i18n'
 import { getOAuthParams } from '@/lib/oauth'
 
 interface ConsentData {
@@ -18,12 +19,15 @@ interface ConsentData {
   redirect_uri: string
 }
 
-const scopeDescriptions: Record<string, string> = {
-  openid: 'Verify your identity',
-  profile: 'View your name and profile picture',
-  email: 'View your email address',
-  phone: 'View your phone number',
-  offline_access: 'Stay signed in',
+/** What each scope lets the app do, in the page's language. */
+function scopeDescriptions(): Record<string, string> {
+  return {
+    openid: tr('scope.openid', "Verify your identity"),
+    profile: tr('scope.profile', "View your name and profile picture"),
+    email: tr('scope.email', "View your email address"),
+    phone: tr('scope.phone', "View your phone number"),
+    offline_access: tr('scope.offline_access', "Stay signed in"),
+  }
 }
 
 /**
@@ -58,21 +62,21 @@ export function ConsentPage() {
     const redirectUri = params.get('redirect_uri') || ''
 
     if (!clientId) {
-      setError('Missing client_id parameter')
+      setError(tr('consent.missing_client', "Missing client_id parameter"))
       setLoading(false)
       return
     }
 
     loadBrand(clientId)
       .then((branding) => {
-        if (!branding || branding.clientId !== clientId) throw new Error('Client not found')
+        if (!branding || branding.clientId !== clientId) throw new Error(tr('consent.client_not_found', "Client not found"))
         setConsent({
-          client_name: branding.name || 'An app',
+          client_name: branding.name || tr('consent.an_app', "An app"),
           scopes,
           redirect_uri: redirectUri,
         })
       })
-      .catch(() => setError('Unable to load application details'))
+      .catch(() => setError(tr('consent.unable_to_load', "Unable to load application details")))
       .finally(() => setLoading(false))
   }, [bearer, auth.loading, auth.authenticated])
 
@@ -118,9 +122,9 @@ export function ConsentPage() {
         leaveForApp(data.redirect_uri, params.get('client_id') ?? '', navigate)
         return
       }
-      setError(data.error_description || data.error || 'Authorization failed. Try again.')
+      setError(data.error_description || data.error || tr('consent.failed', "Authorization failed. Try again."))
     } catch {
-      setError('Network error. Please try again.')
+      setError(tr('common.network_error', "Network error. Please try again."))
     }
     setSubmitting(false)
   }
@@ -133,7 +137,7 @@ export function ConsentPage() {
         <div className="text-center">
           <IconBadge tone="warning"><AlertTriangle /></IconBadge>
           <h1 role="alert" className="m-0 mb-4 text-[22px] font-semibold leading-7 tracking-tight text-[var(--soft-ink)]">{error}</h1>
-          <TextLink href="/">Back to your account</TextLink>
+          <TextLink href="/">{tr('consent.back_to_account', "Back to your account")}</TextLink>
         </div>
       ) : consent && (
         <>
@@ -144,8 +148,8 @@ export function ConsentPage() {
             {brandText(brand, 'consent.subtitle', 'wants to access your account')}
           </StepHeader>
 
-          <p className="m-0 mb-3 text-[14px] font-medium text-[var(--soft-ink-2)]">This will allow the app to:</p>
-          <ScopeList scopes={consent.scopes} describe={scopeDescriptions} />
+          <p className="m-0 mb-3 text-[14px] font-medium text-[var(--soft-ink-2)]">{tr('consent.this_will_allow', "This will allow the app to:")}</p>
+          <ScopeList scopes={consent.scopes} describe={scopeDescriptions()} />
 
           <div className="mt-6 grid grid-cols-2 gap-3">
             <Button type="button" variant="outline" className="w-full" onClick={() => handleConsent(false)} disabled={submitting}>
@@ -159,8 +163,8 @@ export function ConsentPage() {
           <LiveError error={error} className="mt-4 empty:mt-0" />
 
           <p className="m-0 mt-4 text-center text-[13px] leading-5 text-[var(--soft-muted)]">
-            You can revoke access anytime from your{' '}
-            <TextLink href="/account/apps" className="text-[13px] font-medium">Connected Apps</TextLink>
+            {tr('consent.revoke_anytime', "You can revoke access anytime from your")}{' '}
+            <TextLink href="/account/apps" className="text-[13px] font-medium">{tr('consent.connected_apps', "Connected Apps")}</TextLink>
           </p>
         </>
       )}

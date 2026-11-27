@@ -306,7 +306,7 @@ export function UniversalLogin() {
 
   const handleAcceptTerms = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!termsAccepted) { setError('Tick the box to continue'); return }
+    if (!termsAccepted) { setError(t('ul.tick_the_box_to_continue', "Tick the box to continue")); return }
     setLoading(true)
     setError('')
     try {
@@ -333,7 +333,7 @@ export function UniversalLogin() {
     if (config.identifierType === 'phone' || (config.identifierType === 'both' && looksLikePhone)) {
       const phone = normalizePhone(id)
       if (!phone) {
-        setError('Enter the phone number with its country code, like +1 415 555 0123')
+        setError(t('ul.enter_the_phone_number_with_its', "Enter the phone number with its country code, like +1 415 555 0123"))
         return
       }
       id = phone
@@ -342,8 +342,8 @@ export function UniversalLogin() {
       const hint = suggestIdentifier(id)
       setIdentifierHint(hint)
       setError(hint
-        ? 'Check the address'
-        : config.identifierType === 'email' ? 'Enter a valid email address' : 'Enter a valid email address or phone number')
+        ? t('ul.check_the_address', "Check the address")
+        : config.identifierType === 'email' ? t('ul.enter_a_valid_email', "Enter a valid email address") : t('ul.enter_a_valid_email_or_phone', "Enter a valid email address or phone number"))
       return
     }
     setIdentifierHint(null)
@@ -383,7 +383,7 @@ export function UniversalLogin() {
           } else if (next === 'register') {
             goForward('register')
           } else {
-            setError('No account found. Contact your administrator.')
+            setError(t('ul.no_account_found_contact_your_administrator', "No account found. Contact your administrator."))
           }
         } else {
           await doSendOtp(id, res.is_email || false)
@@ -407,7 +407,7 @@ export function UniversalLogin() {
         } else if (hasPassword) {
           goForward('password')
         } else {
-          setError('No login methods available for this account.')
+          setError(t('ul.no_login_methods_available_for_this', "No login methods available for this account."))
         }
       }
     } catch (err) {
@@ -529,7 +529,7 @@ export function UniversalLogin() {
   const handleVerifyOtp = async (e?: React.FormEvent, codeOverride?: string) => {
     e?.preventDefault()
     const code = codeOverride || otpCode
-    if (code.length < 4) { setError('Enter the verification code'); return }
+    if (code.length < 4) { setError(t('ul.enter_the_verification_code', "Enter the verification code")); return }
 
     setLoading(true)
     setError('')
@@ -566,8 +566,8 @@ export function UniversalLogin() {
     e.preventDefault()
     if (!newAccount) return
     const name = newName.trim()
-    if (!name) { setError('Enter your name'); return }
-    if (name.length > 100) { setError('Use at most 100 characters'); return }
+    if (!name) { setError(t('ul.enter_your_name', "Enter your name")); return }
+    if (name.length > 100) { setError(t('ul.use_at_most_100_characters', "Use at most 100 characters")); return }
     setLoading(true)
     setError('')
     try {
@@ -594,7 +594,7 @@ export function UniversalLogin() {
 
   const handlePasswordLogin = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!password) { setError('Enter your password'); return }
+    if (!password) { setError(t('ul.enter_your_password', "Enter your password")); return }
 
     setLoading(true)
     setError('')
@@ -630,7 +630,7 @@ export function UniversalLogin() {
         }
         return
       } else if (isNoPasswordError(err)) {
-        setError('This account uses OTP login only.')
+        setError(t('ul.this_account_uses_otp_login_only', "This account uses OTP login only."))
       } else {
         fail(err)
       }
@@ -646,8 +646,8 @@ export function UniversalLogin() {
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newPassword) { setError('Enter a new password'); return }
-    if (newPassword !== newPasswordConfirm) { setError("Passwords don't match"); return }
+    if (!newPassword) { setError(t('ul.enter_a_new_password', "Enter a new password")); return }
+    if (newPassword !== newPasswordConfirm) { setError(t('ul.passwords_don_t_match', "Passwords don't match")); return }
 
     setLoading(true)
     setError('')
@@ -659,8 +659,8 @@ export function UniversalLogin() {
         setChangeToken(''); setNewPassword(''); setNewPasswordConfirm(''); setPassword('')
         goBack('password')
         setError(changeAfterBreach
-          ? 'That took too long. Sign in again.'
-          : 'That took too long. Sign in again with the password you were given.')
+          ? t('ul.too_long_sign_in_again', "That took too long. Sign in again.")
+          : t('ul.too_long_sign_in_with_given', "That took too long. Sign in again with the password you were given."))
       } else {
         const msg = err instanceof Error ? err.message : ''
         // The policy's rules come joined with ';': one per line.
@@ -687,7 +687,7 @@ export function UniversalLogin() {
       } else {
         setPassword('')
         goBack('password')
-        setError('Your password is changed. Sign in with your new password.')
+        setError(t('ul.your_password_is_changed_sign_in', "Your password is changed. Sign in with your new password."))
       }
     } catch (err) {
       // The change stands; only the sign-in after it failed.
@@ -766,8 +766,8 @@ export function UniversalLogin() {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (regPassword.length < 8) { setError('Password must be at least 8 characters'); return }
-    if (regPassword !== regConfirm) { setError("Passwords don't match"); return }
+    if (regPassword.length < 8) { setError(t('ul.password_must_be_at_least_8', "Password must be at least 8 characters")); return }
+    if (regPassword !== regConfirm) { setError(t('ul.passwords_don_t_match', "Passwords don't match")); return }
 
     setLoading(true)
     setError('')
@@ -798,7 +798,7 @@ export function UniversalLogin() {
   const handleMfaTotp = async (e?: React.FormEvent, codeOverride?: string) => {
     e?.preventDefault()
     const code = codeOverride || mfaCode
-    if (code.length < 6) { setError('Enter the 6-digit code'); return }
+    if (code.length < 6) { setError(t('ul.enter_the_6_digit_code', "Enter the 6-digit code")); return }
 
     setLoading(true)
     setError('')
@@ -821,7 +821,7 @@ export function UniversalLogin() {
 
   const handleMfaBackup = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!mfaCode.trim()) { setError('Enter your backup code'); return }
+    if (!mfaCode.trim()) { setError(t('ul.enter_your_backup_code', "Enter your backup code")); return }
 
     setLoading(true)
     setError('')
@@ -891,7 +891,7 @@ export function UniversalLogin() {
   function enrollmentExpired() {
     clearEnrollment()
     goBack('identify')
-    setError('Session expired. Please sign in again.')
+    setError(t('ul.session_expired_please_sign_in_again', "Session expired. Please sign in again."))
   }
 
   const isUnauthorized = (err: unknown) => (err as { status?: number })?.status === 401
@@ -901,7 +901,7 @@ export function UniversalLogin() {
   function enrollmentHasFactor() {
     clearEnrollment()
     goBack('identify')
-    setError('This account already has a passkey or an authenticator app. Sign in with it to continue. You can add another one from Security in your account.')
+    setError(t('ul.this_account_already_has_a_passkey', "This account already has a passkey or an authenticator app. Sign in with it to continue. You can add another one from Security in your account."))
   }
 
   async function beginEnrollment(token: string) {
@@ -916,7 +916,7 @@ export function UniversalLogin() {
     const factors = allowed.filter(f => f === 'totp' || (f === 'webauthn' && canPasskey))
     if (factors.length === 0) {
       setMfaToken('')
-      setError('This browser cannot set up 2-step verification. Try another browser.')
+      setError(t('ul.this_browser_cannot_set_up_2', "This browser cannot set up 2-step verification. Try another browser."))
       return
     }
 
@@ -954,7 +954,7 @@ export function UniversalLogin() {
   const handleEnrollTotp = async (e?: React.FormEvent, codeOverride?: string) => {
     e?.preventDefault()
     const code = codeOverride || mfaCode
-    if (code.length < 6) { setError('Enter the 6-digit code'); return }
+    if (code.length < 6) { setError(t('ul.enter_the_6_digit_code', "Enter the 6-digit code")); return }
 
     setLoading(true)
     setError('')
@@ -987,7 +987,7 @@ export function UniversalLogin() {
         setBackupCodes(codes)
         setEnrollView('backup')
       } else {
-        setError('Sign-in did not finish. Enter the code again.')
+        setError(t('ul.sign_in_did_not_finish_enter', "Sign-in did not finish. Enter the code again."))
         setMfaCode('')
       }
     } catch (err) {
@@ -1043,7 +1043,7 @@ export function UniversalLogin() {
       } catch (err) {
         if (isUnauthorized(err)) enrollmentExpired()
         else if (isExistingFactorRefusal(err)) enrollmentHasFactor()
-        else if ((err as { name?: string })?.name === 'NotAllowedError') setError('Passkey setup was cancelled.')
+        else if ((err as { name?: string })?.name === 'NotAllowedError') setError(t('ul.passkey_setup_was_cancelled', "Passkey setup was cancelled."))
         else fail(err)
         setLoading(false)
         return
@@ -1058,7 +1058,7 @@ export function UniversalLogin() {
     }
     await triggerPasskeyMfa(mfaToken, (err) => {
       if (isMfaExpired(err) || isUnauthorized(err)) enrollmentExpired()
-      else setError('Passkey saved, but sign-in did not finish. Try again.')
+      else setError(t('ul.passkey_saved_but_sign_in_did', "Passkey saved, but sign-in did not finish. Try again."))
     })
   }
 
@@ -1087,7 +1087,7 @@ export function UniversalLogin() {
   const handleSso = (e: React.FormEvent) => {
     e.preventDefault()
     const slug = ssoSlug.trim().toLowerCase()
-    if (!slug) { setError('Enter your organization identifier'); return }
+    if (!slug) { setError(t('ul.enter_your_organization_identifier', "Enter your organization identifier")); return }
     void beginSso(slug, isEmail ? identifier.trim() : undefined)
   }
 
@@ -1097,8 +1097,8 @@ export function UniversalLogin() {
 
   const handleLdap = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!ldapLogin.trim()) { setError('Enter your username'); return }
-    if (!ldapPassword) { setError('Enter your password'); return }
+    if (!ldapLogin.trim()) { setError(t('ul.enter_your_username', "Enter your username")); return }
+    if (!ldapPassword) { setError(t('ul.enter_your_password', "Enter your password")); return }
 
     setLoading(true)
     setError('')
@@ -1169,7 +1169,7 @@ export function UniversalLogin() {
                   </InputGroup>
                   {identifierHint ? (
                     <p id="identifier-hint" className="m-0 text-[14px] leading-5 text-[var(--soft-ink-2)]" aria-live="polite">
-                      Did you mean{' '}
+                      {t('ul.did_you_mean', "Did you mean")}{' '}
                       <button
                         type="button"
                         className="cursor-pointer rounded-full border-0 bg-transparent p-0 text-[14px] font-semibold text-[var(--primary-text)] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[var(--primary-fill)]"
@@ -1194,7 +1194,7 @@ export function UniversalLogin() {
 
                 <FormError error={error} />
 
-                <SubmitButton pending={loading} busy="Continuing...">{t('sign_in.submit', 'Continue')}</SubmitButton>
+                <SubmitButton pending={loading} busy={t('ul.continuing', "Continuing...")}>{t('sign_in.submit', 'Continue')}</SubmitButton>
               </form>
 
               {/* SSO / LDAP / Register */}
@@ -1202,17 +1202,17 @@ export function UniversalLogin() {
                 <OtherWays>
                   {showSsoTile && (
                     <Button type="button" variant="outline" className="w-full" onClick={() => goForward('sso')}>
-                      <Building2 aria-hidden /> Sign in with SSO
+                      <Building2 aria-hidden /> {t('ul.sign_in_with_sso', "Sign in with SSO")}
                     </Button>
                   )}
                   {config.showLDAP && (
                     <Button type="button" variant="outline" className="w-full" onClick={() => goForward('ldap')}>
-                      <Server aria-hidden /> Sign in with your directory
+                      <Server aria-hidden /> {t('ul.sign_in_with_your_directory', "Sign in with your directory")}
                     </Button>
                   )}
                   {showCreateAccount && (
                     <p className="m-0 pt-2 text-center text-[14px] text-[var(--soft-ink-2)]">
-                      No account yet?{' '}
+                      {t('ul.no_account_yet', "No account yet?")}{' '}
                       {/* A new email entered above leads to the code-first sign-up; this only puts the person there. */}
                       <button
                         type="button"
@@ -1226,7 +1226,7 @@ export function UniversalLogin() {
                 </OtherWays>
               )}
 
-              <LegalLine lead="By continuing, you agree to the" className="mt-6" />
+              <LegalLine lead={t('ul.by_continuing_you_agree_to_the', "By continuing, you agree to the")} className="mt-6" />
             </div>
           )}
 
@@ -1236,20 +1236,19 @@ export function UniversalLogin() {
               <BackButton onClick={() => { goBack('identify'); setOtpCode(''); setSignupToken(null) }} />
               <StepHeader
                 title={identifyResult?.status === 'existing_user' && identifyResult?.first_name
-                  ? `Welcome back, ${identifyResult.first_name}`
+                  ? t('ul.welcome_back_name', "Welcome back, {name}").replace('{name}', identifyResult.first_name)
                   : isEmail ? t('code.title_email', 'Verify your email') : t('code.title_phone', 'Verify your phone')}
               >
-                We sent a code{' '}
-                {isEmail ? 'to' : 'via SMS to'}{' '}
+                {isEmail ? t('ul.we_sent_a_code_to', "We sent a code to") : t('ul.we_sent_a_code_by_sms_to', "We sent a code by SMS to")}{' '}
                 <span className="font-medium text-[var(--soft-ink)]">{identifier}</span>
               </StepHeader>
 
               {linkSent ? (
                 <div className="flex flex-col gap-3">
-                  <Notice tone="positive">Check your email for a sign-in link.</Notice>
+                  <Notice tone="positive">{t('ul.check_your_email_for_a_sign', "Check your email for a sign-in link.")}</Notice>
                   <div className="text-center">
                     <Button type="button" variant="ghost" size="sm" onClick={() => setLinkSent(false)}>
-                      Use a code instead
+                      {t('ul.use_a_code_instead', "Use a code instead")}
                     </Button>
                   </div>
                 </div>
@@ -1268,7 +1267,7 @@ export function UniversalLogin() {
 
                     <FormError error={error} />
 
-                    <SubmitButton pending={loading} busy="Verifying...">Verify &amp; Continue</SubmitButton>
+                    <SubmitButton pending={loading} busy={t('ul.verifying', "Verifying...")}>{t('ul.verify_and_continue', "Verify & Continue")}</SubmitButton>
                   </form>
 
                   {/* Resend */}
@@ -1277,7 +1276,7 @@ export function UniversalLogin() {
                       <p className="m-0 text-[14px] text-[var(--soft-muted)]">Resend code in {resendTimer}s</p>
                     ) : (
                       <Button type="button" variant="ghost" size="sm" onClick={handleResendOtp}>
-                        Didn't receive the code? Resend
+                        {t('ul.didn_t_receive_the_code_resend', "Didn't receive the code? Resend")}
                       </Button>
                     )}
                   </div>
@@ -1285,7 +1284,7 @@ export function UniversalLogin() {
                   {isEmail && magicLinkEnabled && !signupToken && (
                     <div className="mt-1 text-center">
                       <Button type="button" variant="ghost" size="sm" onClick={handleSendMagicLink} disabled={linkSending}>
-                        {linkSending && <Spinner aria-hidden />} Email me a sign-in link
+                        {linkSending && <Spinner aria-hidden />} {t('ul.email_me_a_sign_in_link', "Email me a sign-in link")}
                       </Button>
                     </div>
                   )}
@@ -1295,15 +1294,15 @@ export function UniversalLogin() {
               {/* Alternative methods */}
               {identifyResult?.methods && identifyResult.methods.length > 1 && (
                 <OtherWays>
-                  <p className="m-0 text-[13px] text-[var(--soft-muted)]">Other sign-in methods</p>
+                  <p className="m-0 text-[13px] text-[var(--soft-muted)]">{t('ul.other_sign_in_methods', "Other sign-in methods")}</p>
                   {identifyResult?.password_set && (
                     <Button type="button" variant="ghost" className="w-full" onClick={switchToPassword}>
-                      <Lock aria-hidden /> Use password instead
+                      <Lock aria-hidden /> {t('ul.use_password_instead', "Use password instead")}
                     </Button>
                   )}
                   {identifyResult?.passkey_available && (
                     <Button type="button" variant="ghost" className="w-full" onClick={switchToPasskey}>
-                      <Fingerprint aria-hidden /> Use passkey instead
+                      <Fingerprint aria-hidden /> {t('ul.use_passkey_instead', "Use passkey instead")}
                     </Button>
                   )}
                 </OtherWays>
@@ -1321,11 +1320,11 @@ export function UniversalLogin() {
 
               <form onSubmit={handlePasswordLogin} className="flex flex-col gap-5">
                 <PasswordField
-                  label="Password"
+                  label={t('ul.password', "Password")}
                   name="password"
                   value={password}
                   onChange={setPassword}
-                  placeholder="Enter your password"
+                  placeholder={t('ul.enter_your_password', "Enter your password")}
                   autoComplete="current-password"
                   autoFocus
                 />
@@ -1339,14 +1338,14 @@ export function UniversalLogin() {
                 {lockoutSeconds > 0 && (
                   <div role="alert">
                     <Notice tone="warning">
-                      {lockoutIsRateLimit ? 'Too many attempts.' : 'Account locked.'} Try again in {lockoutSeconds}s
+                      {lockoutIsRateLimit ? t('ul.too_many_attempts', "Too many attempts.") : t('ul.account_locked', "Account locked.")} {t('ul.try_again_in_seconds', "Try again in {s}s").replace('{s}', String(lockoutSeconds))}
                     </Notice>
                   </div>
                 )}
 
-                <SubmitButton pending={loading} busy="Signing in..." disabled={lockoutSeconds > 0}>Sign in</SubmitButton>
+                <SubmitButton pending={loading} busy={t('ul.signing_in', "Signing in...")} disabled={lockoutSeconds > 0}>{t('ul.sign_in', "Sign in")}</SubmitButton>
                 <p className="m-0 text-center">
-                  <TextLink href={forgotPasswordHref()}>Forgot password?</TextLink>
+                  <TextLink href={forgotPasswordHref()}>{t('ul.forgot_password', "Forgot password?")}</TextLink>
                 </p>
               </form>
 
@@ -1354,11 +1353,11 @@ export function UniversalLogin() {
               <OtherWays>
                 <Button type="button" variant="ghost" className="w-full" onClick={switchToOtp}>
                   {isEmail ? <Mail aria-hidden /> : <Smartphone aria-hidden />}
-                  Use OTP instead
+                  {t('ul.use_otp_instead', "Use OTP instead")}
                 </Button>
                 {identifyResult?.passkey_available && (
                   <Button type="button" variant="ghost" className="w-full" onClick={switchToPasskey}>
-                    <Fingerprint aria-hidden /> Use passkey instead
+                    <Fingerprint aria-hidden /> {t('ul.use_passkey_instead', "Use passkey instead")}
                   </Button>
                 )}
               </OtherWays>
@@ -1370,34 +1369,32 @@ export function UniversalLogin() {
             <div className={animClass}>
               <BackButton onClick={() => { goBack('password'); setPassword(''); setChangeToken(''); setNewPassword(''); setNewPasswordConfirm('') }} />
               {changeAfterBreach ? (
-                <StepHeader title="Choose a new password">
-                  The password you signed in with has appeared in a data breach of another service. Choose a new
-                  one for <span className="font-medium text-[var(--soft-ink)]">{identifier}</span> to continue.
+                <StepHeader title={t('ul.choose_a_new_password', "Choose a new password")}>
+                  {t('ul.breached_password_choose_new', "The password you signed in with has appeared in a data breach of another service. Choose a new one for {id} to continue.").replace('{id}', identifier)}
                 </StepHeader>
               ) : (
-                <StepHeader title="Choose your own password">
-                  The password you were given was for your first sign-in only. Choose a new one for{' '}
-                  <span className="font-medium text-[var(--soft-ink)]">{identifier}</span> to continue.
+                <StepHeader title={t('ul.choose_your_own_password', "Choose your own password")}>
+                  {t('ul.starting_password_choose_new', "The password you were given was for your first sign-in only. Choose a new one for {id} to continue.").replace('{id}', identifier)}
                 </StepHeader>
               )}
 
               <form onSubmit={handleChangePassword} className="flex flex-col gap-4">
                 <PasswordField
-                  label="New password"
+                  label={t('ul.new_password', "New password")}
                   name="new-password"
                   value={newPassword}
                   onChange={setNewPassword}
-                  placeholder="Create a password"
+                  placeholder={t('ul.create_a_password', "Create a password")}
                   autoComplete="new-password"
                   autoFocus
                 />
 
-                <SoftField label="Confirm password" htmlFor="change-confirm">
+                <SoftField label={t('ul.confirm_password', "Confirm password")} htmlFor="change-confirm">
                   <Input
                     id="change-confirm"
                     name="confirm-password"
                     type="password"
-                    placeholder="Confirm password"
+                    placeholder={t('ul.confirm_password', "Confirm password")}
                     value={newPasswordConfirm}
                     onChange={(e) => setNewPasswordConfirm(e.target.value)}
                     autoComplete="new-password"
@@ -1414,7 +1411,7 @@ export function UniversalLogin() {
                     : error}
                 />
 
-                <SubmitButton pending={loading} busy="Saving...">Set password and continue</SubmitButton>
+                <SubmitButton pending={loading} busy={t('ul.saving', "Saving...")}>{t('ul.set_password_and_continue', "Set password and continue")}</SubmitButton>
               </form>
             </div>
           )}
@@ -1423,8 +1420,8 @@ export function UniversalLogin() {
           {step === 'passkey' && (
             <div className={animClass}>
               <BackButton onClick={() => goBack('identify')} />
-              <StepHeader title={`Welcome back${identifyResult?.first_name ? `, ${identifyResult.first_name}` : ''}`}>
-                Confirm your identity with your passkey
+              <StepHeader title={identifyResult?.first_name ? t('ul.welcome_back_name', "Welcome back, {name}").replace('{name}', identifyResult.first_name) : t('ul.welcome_back', "Welcome back")}>
+                {t('ul.confirm_your_identity_with_your_passkey', "Confirm your identity with your passkey")}
                 {identifyResult?.passkey_hint && (
                   <span className="mt-1 block text-[13px] leading-5 text-[var(--soft-muted)]">{identifyResult.passkey_hint}</span>
                 )}
@@ -1435,11 +1432,11 @@ export function UniversalLogin() {
                   <Fingerprint size={32} className="text-[var(--primary-text)]" aria-hidden />
                 </div>
                 <p className="m-0 text-center text-[15px] text-[var(--soft-ink-2)]" aria-live="polite">
-                  {loading ? 'Waiting for your passkey...' : 'Passkey verification cancelled'}
+                  {loading ? t('ul.waiting_for_your_passkey', "Waiting for your passkey...") : t('ul.passkey_verification_cancelled', "Passkey verification cancelled")}
                 </p>
                 {!loading && (
                   <Button type="button" variant="ghost" size="sm" onClick={triggerPasskeyLogin}>
-                    Try again
+                    {t('ul.try_again', "Try again")}
                   </Button>
                 )}
                 {error && <FormError error={error} className="w-full" />}
@@ -1449,11 +1446,11 @@ export function UniversalLogin() {
               <OtherWays>
                 <Button type="button" variant="ghost" className="w-full" onClick={switchToOtp}>
                   {isEmail ? <Mail aria-hidden /> : <Smartphone aria-hidden />}
-                  Use OTP instead
+                  {t('ul.use_otp_instead', "Use OTP instead")}
                 </Button>
                 {identifyResult?.password_set && (
                   <Button type="button" variant="ghost" className="w-full" onClick={switchToPassword}>
-                    <Lock aria-hidden /> Use password instead
+                    <Lock aria-hidden /> {t('ul.use_password_instead', "Use password instead")}
                   </Button>
                 )}
               </OtherWays>
@@ -1469,12 +1466,12 @@ export function UniversalLogin() {
               </StepHeader>
 
               <form onSubmit={handleRegister} className="flex flex-col gap-4">
-                <SoftField label="Full name (optional)" htmlFor="reg-name">
+                <SoftField label={t('ul.full_name_optional', "Full name (optional)")} htmlFor="reg-name">
                   <Input
                     id="reg-name"
                     name="name"
                     type="text"
-                    placeholder="Full name (optional)"
+                    placeholder={t('ul.full_name_optional', "Full name (optional)")}
                     value={regName}
                     onChange={(e) => setRegName(e.target.value)}
                     autoComplete="name"
@@ -1483,20 +1480,20 @@ export function UniversalLogin() {
                 </SoftField>
 
                 <PasswordField
-                  label="New password"
+                  label={t('ul.new_password', "New password")}
                   name="new-password"
                   value={regPassword}
                   onChange={setRegPassword}
-                  placeholder="Create a password"
+                  placeholder={t('ul.create_a_password', "Create a password")}
                   autoComplete="new-password"
                 />
 
-                <SoftField label="Confirm password" htmlFor="reg-confirm">
+                <SoftField label={t('ul.confirm_password', "Confirm password")} htmlFor="reg-confirm">
                   <Input
                     id="reg-confirm"
                     name="confirm-password"
                     type="password"
-                    placeholder="Confirm password"
+                    placeholder={t('ul.confirm_password', "Confirm password")}
                     value={regConfirm}
                     onChange={(e) => setRegConfirm(e.target.value)}
                     autoComplete="new-password"
@@ -1513,10 +1510,10 @@ export function UniversalLogin() {
                     : error}
                 />
 
-                <SubmitButton pending={loading} busy="Creating..."><UserPlus aria-hidden /> {t('sign_up.submit', 'Create account')}</SubmitButton>
+                <SubmitButton pending={loading} busy={t('ul.creating', "Creating...")}><UserPlus aria-hidden /> {t('sign_up.submit', 'Create account')}</SubmitButton>
               </form>
 
-              <LegalLine lead="By creating an account, you agree to the" className="mt-4" />
+              <LegalLine lead={t('ul.by_creating_an_account_you_agree', "By creating an account, you agree to the")} className="mt-4" />
             </div>
           )}
 
@@ -1535,24 +1532,24 @@ export function UniversalLogin() {
 
                 <FormError error={error} />
 
-                <SubmitButton pending={loading} busy="Verifying..." disabled={mfaCode.length < 6}>Verify</SubmitButton>
+                <SubmitButton pending={loading} busy={t('ul.verifying', "Verifying...")} disabled={mfaCode.length < 6}>{t('ul.verify', "Verify")}</SubmitButton>
               </form>
 
               <p className="m-0 mt-4 text-center text-[13px] leading-5 text-[var(--soft-muted)]">
-                Lost your authenticator app?{' '}
-                <TextLink href="/recover" className="text-[13px] font-medium">Recover your account</TextLink>
+                {t('ul.lost_your_authenticator_app', "Lost your authenticator app?")}{' '}
+                <TextLink href="/recover" className="text-[13px] font-medium">{t('ul.recover_your_account', "Recover your account")}</TextLink>
               </p>
 
               {(mfaMethods.includes('backup') || mfaMethods.includes('passkey')) && (
                 <OtherWays>
                   {mfaMethods.includes('backup') && (
                     <Button type="button" variant="ghost" className="w-full" onClick={() => { setMfaCode(''); setError(''); goForward('mfa-backup') }}>
-                      Use backup code
+                      {t('ul.use_backup_code', "Use backup code")}
                     </Button>
                   )}
                   {mfaMethods.includes('passkey') && (
                     <Button type="button" variant="ghost" className="w-full" onClick={() => triggerPasskeyMfa(mfaToken)}>
-                      <KeyRound aria-hidden /> Use passkey instead
+                      <KeyRound aria-hidden /> {t('ul.use_passkey_instead', "Use passkey instead")}
                     </Button>
                   )}
                 </OtherWays>
@@ -1571,26 +1568,26 @@ export function UniversalLogin() {
                   }}
                 />
               )}
-              <StepHeader title={enrollView === 'backup' ? 'Save your backup codes' : 'Set up 2-Step Verification'}>
+              <StepHeader title={enrollView === 'backup' ? t('ul.save_your_backup_codes', "Save your backup codes") : t('ul.set_up_2_step_verification', "Set up 2-Step Verification")}>
                 {enrollView === 'backup'
-                  ? 'Keep them somewhere safe'
+                  ? t('ul.keep_them_somewhere_safe', "Keep them somewhere safe")
                   : enrollView === 'totp'
-                    ? 'Scan the QR code with your authenticator app, then enter the 6-digit code'
+                    ? t('ul.scan_the_qr_code', "Scan the QR code with your authenticator app, then enter the 6-digit code")
                     : ssoEnrol
-                      ? 'Your organization signs you in with single sign-on. Add a passkey or an authenticator app first, so we can link your account to it'
-                      : 'Add a second step to finish signing in'}
+                      ? t('ul.sso_enrol_first', "Your organization signs you in with single sign-on. Add a passkey or an authenticator app first, so we can link your account to it")
+                      : t('ul.add_a_second_step', "Add a second step to finish signing in")}
               </StepHeader>
 
               {enrollView === 'pick' && (
                 <div className="flex flex-col gap-3">
                   {enrollFactors.includes('totp') && (
                     <Button type="button" className="w-full" disabled={loading} aria-busy={loading || undefined} onClick={() => startEnrollTotp()}>
-                      {loading ? <Spinner aria-hidden /> : <Smartphone aria-hidden />} Authenticator app
+                      {loading ? <Spinner aria-hidden /> : <Smartphone aria-hidden />} {t('ul.authenticator_app', "Authenticator app")}
                     </Button>
                   )}
                   {enrollFactors.includes('webauthn') && (
                     <Button type="button" variant="outline" className="w-full" disabled={loading} onClick={handleEnrollPasskey}>
-                      <Fingerprint aria-hidden /> {passkeyEnrolled ? 'Continue with passkey' : 'Passkey'}
+                      <Fingerprint aria-hidden /> {passkeyEnrolled ? t('ul.continue_with_passkey', "Continue with passkey") : t('ul.passkey', "Passkey")}
                     </Button>
                   )}
 
@@ -1603,13 +1600,13 @@ export function UniversalLogin() {
                   {enrollQr && (
                     // A QR code needs a light quiet zone to scan, in dark mode too: the one fixed light surface.
                     <div className="flex justify-center rounded-3xl bg-[var(--on-primary)] p-4">
-                      <img src={enrollQr} alt="Scan this QR code with your authenticator app" className="size-48" />
+                      <img src={enrollQr} alt={t('ul.scan_this_qr_code', "Scan this QR code with your authenticator app")} className="size-48" />
                     </div>
                   )}
 
                   {enrollSecret && (
                     <div>
-                      <p className="m-0 mb-1.5 text-[13px] text-[var(--soft-muted)]">Can't scan? Enter this key manually:</p>
+                      <p className="m-0 mb-1.5 text-[13px] text-[var(--soft-muted)]">{t('ul.can_t_scan_enter_this_key', "Can't scan? Enter this key manually:")}</p>
                       <div className="rounded-2xl bg-[var(--soft-tray)] p-3">
                         <code className="break-all font-mono text-[13px] text-[var(--soft-ink-2)]">{enrollSecret}</code>
                       </div>
@@ -1624,7 +1621,7 @@ export function UniversalLogin() {
 
                   <FormError error={error} />
 
-                  <SubmitButton pending={loading} busy="Verifying..." disabled={mfaCode.length < 6}>Verify</SubmitButton>
+                  <SubmitButton pending={loading} busy={t('ul.verifying', "Verifying...")} disabled={mfaCode.length < 6}>{t('ul.verify', "Verify")}</SubmitButton>
                 </form>
               )}
 
@@ -1638,14 +1635,14 @@ export function UniversalLogin() {
                     ))}
                   </div>
 
-                  <p className="m-0 text-center text-[14px] text-[var(--soft-ink-2)]">Each code works once. You won't see them again.</p>
+                  <p className="m-0 text-center text-[14px] text-[var(--soft-ink-2)]">{t('ul.each_code_works_once_you_won', "Each code works once. You won't see them again.")}</p>
 
                   <div className="flex flex-col gap-3">
                     <SubmitButton type="button" pending={loading} busy={ssoEnrol ? 'Opening...' : 'Signing in...'} onClick={handleEnrollContinue}>
-                      {ssoEnrol ? 'Continue to your organization' : 'Continue'}
+                      {ssoEnrol ? t('ul.continue_to_your_organization', "Continue to your organization") : t('ul.continue', "Continue")}
                     </SubmitButton>
                     <Button type="button" variant="outline" className="w-full" onClick={copyBackupCodes}>
-                      {codesCopied ? <><Check aria-hidden /> Copied</> : <><Copy aria-hidden /> Copy codes</>}
+                      {codesCopied ? <><Check aria-hidden /> {t('ul.copied', "Copied")}</> : <><Copy aria-hidden /> {t('ul.copy_codes', "Copy codes")}</>}
                     </Button>
                   </div>
 
@@ -1659,15 +1656,15 @@ export function UniversalLogin() {
           {step === 'mfa-backup' && (
             <div className={animClass}>
               <BackButton onClick={() => { setMfaCode(''); setError(''); goBack(mfaMethods.includes('totp') ? 'mfa-totp' : 'password') }} />
-              <StepHeader title="Use a backup code">Enter one of your backup codes</StepHeader>
+              <StepHeader title={t('ul.use_a_backup_code', "Use a backup code")}>{t('ul.enter_one_of_your_backup_codes', "Enter one of your backup codes")}</StepHeader>
 
               <form onSubmit={handleMfaBackup} className="flex flex-col gap-5">
-                <SoftField label="Backup code" htmlFor="backup-code">
+                <SoftField label={t('ul.backup_code', "Backup code")} htmlFor="backup-code">
                   <Input
                     id="backup-code"
                     name="backup-code"
                     type="text"
-                    placeholder="Enter backup code"
+                    placeholder={t('ul.enter_backup_code', "Enter backup code")}
                     value={mfaCode}
                     onChange={(e) => setMfaCode(e.target.value)}
                     autoComplete="off"
@@ -1677,24 +1674,24 @@ export function UniversalLogin() {
 
                 <FormError error={error} />
 
-                <SubmitButton pending={loading} busy="Verifying...">Verify</SubmitButton>
+                <SubmitButton pending={loading} busy={t('ul.verifying', "Verifying...")}>{t('ul.verify', "Verify")}</SubmitButton>
               </form>
 
               <p className="m-0 mt-4 text-center text-[13px] leading-5 text-[var(--soft-muted)]">
-                Lost your authenticator app and backup codes?{' '}
-                <TextLink href="/recover" className="text-[13px] font-medium">Recover your account</TextLink>
+                {t('ul.lost_your_authenticator_app_and_codes', "Lost your authenticator app and backup codes?")}{' '}
+                <TextLink href="/recover" className="text-[13px] font-medium">{t('ul.recover_your_account', "Recover your account")}</TextLink>
               </p>
 
               {(mfaMethods.includes('totp') || mfaMethods.includes('passkey')) && (
                 <OtherWays>
                   {mfaMethods.includes('totp') && (
                     <Button type="button" variant="ghost" className="w-full" onClick={() => { setMfaCode(''); setError(''); goBack('mfa-totp') }}>
-                      Use authenticator app
+                      {t('ul.use_authenticator_app', "Use authenticator app")}
                     </Button>
                   )}
                   {mfaMethods.includes('passkey') && (
                     <Button type="button" variant="ghost" className="w-full" onClick={() => triggerPasskeyMfa(mfaToken)}>
-                      <KeyRound aria-hidden /> Use passkey instead
+                      <KeyRound aria-hidden /> {t('ul.use_passkey_instead', "Use passkey instead")}
                     </Button>
                   )}
                 </OtherWays>
@@ -1705,11 +1702,11 @@ export function UniversalLogin() {
           {/* ── STEP T: TERMS (client requires the current terms) ── */}
           {step === 'name' && newAccount && (
             <div className={animClass}>
-              <StepHeader title="What should we call you?">
-                Your account is ready. Add your name to finish.
+              <StepHeader title={t('ul.what_should_we_call_you', "What should we call you?")}>
+                {t('ul.your_account_is_ready_add_your', "Your account is ready. Add your name to finish.")}
               </StepHeader>
               <form onSubmit={handleSaveName} className="flex flex-col gap-5">
-                <SoftField label="Your name" htmlFor="new-account-name">
+                <SoftField label={t('ul.your_name', "Your name")} htmlFor="new-account-name">
                   <InputGroup>
                     <InputGroupInput
                       id="new-account-name"
@@ -1723,30 +1720,30 @@ export function UniversalLogin() {
                   </InputGroup>
                 </SoftField>
                 <FormError error={error} />
-                <SubmitButton pending={loading} busy="Saving...">Continue</SubmitButton>
+                <SubmitButton pending={loading} busy={t('ul.saving', "Saving...")}>{t('ul.continue', "Continue")}</SubmitButton>
               </form>
             </div>
           )}
 
           {step === 'terms' && pendingTerms && (
             <div className={animClass}>
-              <StepHeader title="Before you continue">
-                {appName || 'This app'} needs you to accept its terms of service and privacy policy.
+              <StepHeader title={t('ul.before_you_continue', "Before you continue")}>
+                {t('ul.app_needs_terms', "{app} needs you to accept its terms of service and privacy policy.").replace('{app}', appName || t('ul.this_app', "This app"))}
               </StepHeader>
 
               <form onSubmit={handleAcceptTerms} className="flex flex-col gap-5">
                 <NoticeLink href={pendingTerms.body_url}>
-                  {pendingTerms.title ?? 'Terms of service and privacy policy'}
+                  {pendingTerms.title ?? t('ul.terms_and_privacy', "Terms of service and privacy policy")}
                 </NoticeLink>
 
                 <label className="flex cursor-pointer items-start gap-3 text-[15px] leading-5 text-[var(--soft-ink)]">
                   <Checkbox checked={termsAccepted} onCheckedChange={(v) => setTermsAccepted(v === true)} className="mt-px size-5 rounded-md" />
-                  <span>I have read and accept them</span>
+                  <span>{t('ul.i_have_read_and_accept_them', "I have read and accept them")}</span>
                 </label>
 
                 <FormError error={error} />
 
-                <SubmitButton pending={loading} busy="Continuing...">Continue</SubmitButton>
+                <SubmitButton pending={loading} busy={t('ul.continuing', "Continuing...")}>{t('ul.continue', "Continue")}</SubmitButton>
               </form>
             </div>
           )}
@@ -1758,21 +1755,21 @@ export function UniversalLogin() {
             return (
               <div className={animClass}>
                 <BackButton onClick={() => goBack('identify')} />
-                <StepHeader title="Sign in with your organization">
+                <StepHeader title={t('ul.sign_in_with_your_organization', "Sign in with your organization")}>
                   {identifier.trim()} belongs to {org.org_name}.
                 </StepHeader>
                 <div className="flex flex-col gap-3">
-                  <SubmitButton type="button" pending={loading} busy="Opening..." onClick={() => beginSso(org.org_slug, identifier.trim())}>
-                    <Building2 aria-hidden /> Continue to your organization
+                  <SubmitButton type="button" pending={loading} busy={t('ul.opening', "Opening...")} onClick={() => beginSso(org.org_slug, identifier.trim())}>
+                    <Building2 aria-hidden /> {t('ul.continue_to_your_organization', "Continue to your organization")}
                   </SubmitButton>
                   {others.includes('passkey') && (
                     <Button type="button" variant="outline" className="w-full" disabled={loading} onClick={() => goForward('passkey')}>
-                      <Fingerprint aria-hidden /> Use a passkey
+                      <Fingerprint aria-hidden /> {t('ul.use_a_passkey', "Use a passkey")}
                     </Button>
                   )}
                   {others.includes('password') && (
                     <Button type="button" variant="outline" className="w-full" disabled={loading} onClick={() => goForward('password')}>
-                      <Lock aria-hidden /> Use my password
+                      <Lock aria-hidden /> {t('ul.use_my_password', "Use my password")}
                     </Button>
                   )}
                   {others.includes('email_otp') && (
@@ -1794,7 +1791,7 @@ export function UniversalLogin() {
                         }
                       }}
                     >
-                      <Mail aria-hidden /> Email me a code
+                      <Mail aria-hidden /> {t('ul.email_me_a_code', "Email me a code")}
                     </Button>
                   )}
                   <FormError error={error} />
@@ -1807,15 +1804,15 @@ export function UniversalLogin() {
           {step === 'sso' && (
             <div className={animClass}>
               <BackButton onClick={() => goBack('identify')} />
-              <StepHeader title="Sign in with SSO">Enter your organization's identifier</StepHeader>
+              <StepHeader title={t('ul.sign_in_with_sso', "Sign in with SSO")}>{t('ul.enter_your_organization_s_identifier', "Enter your organization's identifier")}</StepHeader>
 
               <form onSubmit={handleSso} className="flex flex-col gap-5">
-                <SoftField label="Organization identifier" htmlFor="sso-slug">
+                <SoftField label={t('ul.organization_identifier', "Organization identifier")} htmlFor="sso-slug">
                   <Input
                     id="sso-slug"
                     name="sso-slug"
                     type="text"
-                    placeholder="Organization slug (e.g. acme-corp)"
+                    placeholder={t('ul.organization_slug_e_g_acme_corp', "Organization slug (e.g. acme-corp)")}
                     value={ssoSlug}
                     onChange={(e) => setSsoSlug(e.target.value)}
                     autoComplete="organization"
@@ -1825,11 +1822,11 @@ export function UniversalLogin() {
 
                 <FormError error={error} />
 
-                <SubmitButton>Continue with SSO</SubmitButton>
+                <SubmitButton>{t('ul.continue_with_sso', "Continue with SSO")}</SubmitButton>
               </form>
 
               <p className="m-0 mt-4 text-center text-[13px] text-[var(--soft-muted)]">
-                Don't know your org slug? Contact your IT administrator.
+                {t('ul.don_t_know_your_org_slug', "Don't know your org slug? Contact your IT administrator.")}
               </p>
             </div>
           )}
@@ -1838,15 +1835,15 @@ export function UniversalLogin() {
           {step === 'ldap' && (
             <div className={animClass}>
               <BackButton onClick={() => { goBack('identify'); setLdapPassword('') }} />
-              <StepHeader title="Corporate Directory">Sign in with your corporate credentials</StepHeader>
+              <StepHeader title={t('ul.corporate_directory', "Corporate Directory")}>{t('ul.sign_in_with_your_corporate_credentials', "Sign in with your corporate credentials")}</StepHeader>
 
               <form onSubmit={handleLdap} className="flex flex-col gap-4">
-                <SoftField label="Username" htmlFor="ldap-username">
+                <SoftField label={t('ul.username', "Username")} htmlFor="ldap-username">
                   <Input
                     id="ldap-username"
                     name="ldap-username"
                     type="text"
-                    placeholder="Email or username"
+                    placeholder={t('ul.email_or_username', "Email or username")}
                     value={ldapLogin}
                     onChange={(e) => setLdapLogin(e.target.value)}
                     autoComplete="username"
@@ -1855,17 +1852,17 @@ export function UniversalLogin() {
                 </SoftField>
 
                 <PasswordField
-                  label="Password"
+                  label={t('ul.password', "Password")}
                   name="ldap-password"
                   value={ldapPassword}
                   onChange={setLdapPassword}
-                  placeholder="Password"
+                  placeholder={t('ul.password', "Password")}
                   autoComplete="current-password"
                 />
 
                 <FormError error={error} />
 
-                <SubmitButton pending={loading} busy="Signing in...">Sign in</SubmitButton>
+                <SubmitButton pending={loading} busy={t('ul.signing_in', "Signing in...")}>{t('ul.sign_in', "Sign in")}</SubmitButton>
               </form>
             </div>
           )}

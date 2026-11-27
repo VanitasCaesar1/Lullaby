@@ -693,9 +693,37 @@ impl EmailTemplate {
     /// the brand's words are escaped here, its colours are `#rrggbb` and its logo an https
     /// address (or one on the hosted pages' origin).
     pub fn render_html(&self, brand: &EmailBrand<'_>) -> String {
-        let body = self
-            .escaped_for_html(brand.base_url)
-            .render_html_body(brand);
+        self.render_html_in(brand, crate::i18n::FALLBACK)
+    }
+
+    /// The subject in `locale` (`crate::email_i18n`): a translated email's own subject, else
+    /// [`Self::subject`].
+    pub fn subject_in(&self, brand: &EmailBrand<'_>, locale: &str) -> String {
+        match crate::email_i18n::subject(self, locale, brand.product_name) {
+            Some(s) => crate::html::header_text(&s),
+            None => self.subject(brand),
+        }
+    }
+
+    /// The plain-text body in `locale`, else [`Self::render_text`].
+    pub fn render_text_in(&self, brand: &EmailBrand<'_>, locale: &str) -> String {
+        crate::email_i18n::text_body(self, locale, brand.product_name)
+            .unwrap_or_else(|| self.render_text(brand))
+    }
+
+    /// [`Self::render_html`] in `locale`: a translated email's body and footer
+    /// (`crate::email_i18n`), else the English mail.
+    pub fn render_html_in(&self, brand: &EmailBrand<'_>, locale: &str) -> String {
+        let localized = if locale == crate::i18n::FALLBACK {
+            None
+        } else {
+            crate::email_i18n::html_body(self, locale, brand.product_name, brand.base_url)
+        };
+        let translated = localized.is_some();
+        let body = localized.unwrap_or_else(|| {
+            self.escaped_for_html(brand.base_url)
+                .render_html_body(brand)
+        });
         let (button, on_button) = brand.button();
         let accent = brand.accent_text();
         let body = body
@@ -704,7 +732,12 @@ impl EmailTemplate {
                 &format!("background-color: {button}; color: {on_button};"),
             )
             .replace("#0071E3", &accent);
-        let body = match brand.text(&format!("email.{}.intro", self.kind())) {
+        let intro = if translated {
+            None
+        } else {
+            brand.text(&format!("email.{}.intro", self.kind()))
+        };
+        let body = match intro {
             Some(intro) => insert_after_first(
                 &body,
                 "</p>",
@@ -722,9 +755,12 @@ impl EmailTemplate {
             ),
         };
         let footer = escape_html(
-            &brand
-                .text("email.footer")
-                .unwrap_or_else(|| format!("This email was sent by {}", brand.product_name)),
+            &(if translated {
+                crate::email_i18n::footer(locale, brand.product_name)
+            } else {
+                brand.text("email.footer")
+            })
+            .unwrap_or_else(|| format!("This email was sent by {}", brand.product_name)),
         );
         format!(
             r#"<!DOCTYPE html>

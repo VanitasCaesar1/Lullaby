@@ -346,8 +346,21 @@ impl EmailService {
     pub async fn send(
         &self,
         to_email: &str,
+        to_name: Option<&str>,
+        template: EmailTemplate,
+    ) -> Result<()> {
+        self.send_in(to_email, to_name, template, lullaby_common::i18n::FALLBACK)
+            .await
+    }
+
+    /// [`Self::send`] in `locale` (`lullaby_common::email_i18n`: the sign-in emails have Hindi
+    /// and Spanish text; any other email, or language, is English).
+    pub async fn send_in(
+        &self,
+        to_email: &str,
         _to_name: Option<&str>,
         template: EmailTemplate,
+        locale: &str,
     ) -> Result<()> {
         let active = self.current();
         let mail_brand = self.brand();
@@ -356,7 +369,7 @@ impl EmailService {
             base_url: &active.config.base_url,
             look: mail_brand.look.as_ref(),
         };
-        let subject = template.subject(&brand);
+        let subject = template.subject_in(&brand, locale);
         // A phone-only account's placeholder address is not a mailbox: sending would bounce
         // and leak the account's phone digits to the provider. Not an error for the caller.
         if is_placeholder_address(to_email) {
@@ -381,8 +394,8 @@ impl EmailService {
         let mail = Rendered {
             to: to_email,
             kind: template.kind(),
-            html: template.render_html(&brand),
-            text: template.render_text(&brand),
+            html: template.render_html_in(&brand, locale),
+            text: template.render_text_in(&brand, locale),
             subject,
         };
         match self.deliver(&active, &mail).await {

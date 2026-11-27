@@ -46,6 +46,7 @@
 - [Admin console](./advanced/admin-console.md)
 - [Management API](./advanced/management-api.md)
 - [Branding your sign-in](./advanced/branding.md)
+- [Languages](./advanced/languages.md)
 - [SMS and email delivery](./advanced/messaging.md)
 - [Test mode](./advanced/test-mode.md)
 - [OpenFGA mirror](./advanced/openfga.md)

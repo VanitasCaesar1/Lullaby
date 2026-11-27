@@ -217,7 +217,12 @@ pub async fn register_email_start(
 
     let request_id = state
         .email_otp_service
-        .send_otp(&email, None, lullaby_core::EmailOtpPurpose::SignUp)
+        .send_otp_in(
+            &email,
+            None,
+            lullaby_core::EmailOtpPurpose::SignUp,
+            crate::brand_page::request_locale(&state, &headers),
+        )
         .await
         .map_err(|e| {
             tracing::error!("register-email OTP send failed: {}", e);

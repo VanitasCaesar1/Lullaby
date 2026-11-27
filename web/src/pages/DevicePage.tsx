@@ -10,6 +10,7 @@ import { FormError, IconBadge, ScopeList, StepHeader, SubmitButton } from '@/pag
 import { authedFetch } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { brandText, useBrand } from '@/lib/branding'
+import { tr } from '@/lib/i18n'
 import { currentPath, signInPath } from '@/lib/returnTo'
 
 interface DeviceStatus {
@@ -19,11 +20,15 @@ interface DeviceStatus {
   scopes: string[]
 }
 
-const scopeDescriptions: Record<string, string> = {
-  openid: 'Verify your identity',
-  profile: 'View your name and profile picture',
-  email: 'View your email address',
-  offline_access: 'Stay signed in',
+/** What each scope lets the app do, in the page's language. */
+function scopeDescriptions(): Record<string, string> {
+  return {
+    openid: tr('scope.openid', "Verify your identity"),
+    profile: tr('scope.profile', "View your name and profile picture"),
+    email: tr('scope.email', "View your email address"),
+    phone: tr('scope.phone', "View your phone number"),
+    offline_access: tr('scope.offline_access', "Stay signed in"),
+  }
 }
 
 export function DevicePage() {
@@ -69,14 +74,14 @@ export function DevicePage() {
       const res = await fetch(`${issuer}/device/status?user_code=${encodeURIComponent(formattedCode)}`)
       const data = await res.json()
       if (!res.ok) {
-        setError(data.error_description || data.error || 'Invalid code')
+        setError(data.error_description || data.error || tr('device.invalid_code', "Invalid code"))
         setLoading(false)
         return
       }
       setDeviceStatus(data)
       setStep('consent')
     } catch {
-      setError('Network error. Please try again.')
+      setError(tr('common.network_error', "Network error. Please try again."))
     }
     setLoading(false)
   }
@@ -100,10 +105,10 @@ export function DevicePage() {
         setStep(action === 'allow' ? 'success' : 'denied')
       } else {
         const data = await res.json().catch(() => ({}))
-        setError(data.error_description || data.error || 'Could not complete the request. Try again.')
+        setError(data.error_description || data.error || tr('device.could_not_complete', "Could not complete the request. Try again."))
       }
     } catch {
-      setError('Network error. Please try again.')
+      setError(tr('common.network_error', "Network error. Please try again."))
     }
     setLoading(false)
   }
@@ -119,7 +124,7 @@ export function DevicePage() {
             onSubmit={(e) => { e.preventDefault(); if (isComplete && !loading) handleVerify() }}
             className="flex flex-col gap-5"
           >
-            <SoftField label="Device code" htmlFor="device-code">
+            <SoftField label={tr('device.device_code', "Device code")} htmlFor="device-code">
               <Input
                 id="device-code"
                 name="user_code"
@@ -137,7 +142,7 @@ export function DevicePage() {
 
             <FormError error={error} />
 
-            <SubmitButton pending={loading} busy="Continuing..." disabled={!isComplete} id="verify-btn">Continue</SubmitButton>
+            <SubmitButton pending={loading} busy={tr('common.continuing', "Continuing...")} disabled={!isComplete} id="verify-btn">{tr('common.continue', "Continue")}</SubmitButton>
           </form>
         </>
       )}
@@ -150,18 +155,18 @@ export function DevicePage() {
           ) : (
             <IconBadge><Smartphone /></IconBadge>
           )}
-          <StepHeader title={`Sign in to ${deviceStatus.client_name}`} className="mb-6">
-            {deviceStatus.client_description || 'This app wants to access your account'}
+          <StepHeader title={tr('device.sign_in_to_app', "Sign in to {app}").replace('{app}', deviceStatus.client_name)} className="mb-6">
+            {deviceStatus.client_description || tr('device.app_wants_access', "This app wants to access your account")}
           </StepHeader>
 
-          <ScopeList scopes={deviceStatus.scopes} describe={scopeDescriptions} />
+          <ScopeList scopes={deviceStatus.scopes} describe={scopeDescriptions()} />
 
           <div className="mt-6 grid grid-cols-2 gap-3">
             <Button type="button" variant="outline" onClick={() => handleAuthorize('deny')} disabled={loading}>
-              Deny
+              {brandText(brand, 'consent.deny', 'Deny')}
             </Button>
             <Button type="button" onClick={() => handleAuthorize('allow')} disabled={loading} aria-busy={loading || undefined}>
-              {loading && <Spinner aria-hidden />} Allow
+              {loading && <Spinner aria-hidden />} {brandText(brand, 'consent.allow', 'Allow')}
             </Button>
           </div>
 
@@ -173,8 +178,8 @@ export function DevicePage() {
       {step === 'success' && (
         <div role="status">
           <IconBadge tone="positive"><CheckCircle /></IconBadge>
-          <StepHeader title="Device connected" className="mb-0">
-            You have successfully signed in on your device. You can close this page.
+          <StepHeader title={tr('device.connected', "Device connected")} className="mb-0">
+            {tr('device.connected_body', "You have successfully signed in on your device. You can close this page.")}
           </StepHeader>
         </div>
       )}
@@ -183,8 +188,8 @@ export function DevicePage() {
       {step === 'denied' && (
         <div role="status">
           <IconBadge tone="error"><XCircle /></IconBadge>
-          <StepHeader title="Request denied" className="mb-0">
-            The device sign-in request was denied. You can close this page.
+          <StepHeader title={tr('device.denied', "Request denied")} className="mb-0">
+            {tr('device.denied_body', "The device sign-in request was denied. You can close this page.")}
           </StepHeader>
         </div>
       )}

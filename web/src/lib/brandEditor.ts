@@ -95,7 +95,7 @@ export interface BrandAsset {
 /** What the editor holds: every text field as a string (empty: inherit), the switches as they are. */
 export interface Draft {
   settings: BrandSettings
-  /** Overrides of the default language (`en`). */
+  /** Overrides of the language being edited (`en` unless the editor picked another). */
   texts: Record<string, string>
 }
 
@@ -106,12 +106,12 @@ export const STRING_FIELDS: TextField[] = [
 ]
 
 /** The draft a saved layer starts as. */
-export function draftOf(settings: BrandSettings, texts?: Texts): Draft {
-  return { settings: { ...settings }, texts: { ...(texts?.en ?? {}) } }
+export function draftOf(settings: BrandSettings, texts?: Texts, locale = 'en'): Draft {
+  return { settings: { ...settings }, texts: { ...(texts?.[locale] ?? {}) } }
 }
 
 /** The body `PUT` sends: empty fields left out (they inherit), texts left out when empty; other languages kept. */
-export function saveBody(draft: Draft, saved?: Texts): { settings: BrandSettings; texts?: Texts } {
+export function saveBody(draft: Draft, saved?: Texts, locale = 'en'): { settings: BrandSettings; texts?: Texts } {
   const settings: BrandSettings = {}
   for (const [k, v] of Object.entries(draft.settings) as [TextField, BrandSettings[TextField]][]) {
     if (v === undefined || v === null) continue
@@ -123,17 +123,17 @@ export function saveBody(draft: Draft, saved?: Texts): { settings: BrandSettings
       ;(settings as Record<string, unknown>)[k] = v
     }
   }
-  const en: Record<string, string> = {}
-  for (const [k, v] of Object.entries(draft.texts)) if (v.trim()) en[k] = v.trim()
+  const mine: Record<string, string> = {}
+  for (const [k, v] of Object.entries(draft.texts)) if (v.trim()) mine[k] = v.trim()
   const texts: Texts = { ...(saved ?? {}) }
-  if (Object.keys(en).length) texts.en = en
-  else delete texts.en
+  if (Object.keys(mine).length) texts[locale] = mine
+  else delete texts[locale]
   return { settings, texts }
 }
 
 /** Whether the draft differs from what is saved. */
-export function isDirty(draft: Draft, settings: BrandSettings, texts?: Texts): boolean {
-  return JSON.stringify(saveBody(draft, texts)) !== JSON.stringify(saveBody(draftOf(settings, texts), texts))
+export function isDirty(draft: Draft, settings: BrandSettings, texts?: Texts, locale = 'en'): boolean {
+  return JSON.stringify(saveBody(draft, texts, locale)) !== JSON.stringify(saveBody(draftOf(settings, texts, locale), texts, locale))
 }
 
 const PRODUCT_NAME_MAX = 64

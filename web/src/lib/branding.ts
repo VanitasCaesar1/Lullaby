@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { getLocale, translate, useLocale } from '@/lib/i18n'
 
 /**
  * The brand on the hosted pages: the deployment's (product name, logo, colours, layout, words) and, while an app is
@@ -55,6 +56,8 @@ export interface Brand {
   showPoweredBy: boolean
   customCssUrls: string[]
   texts: Record<string, string>
+  /** The language `texts` are for. */
+  locale: string
 }
 
 export const DEFAULT_PRODUCT_NAME = 'Lullaby'
@@ -107,6 +110,7 @@ export const DEFAULT_BRAND: Brand = {
   showPoweredBy: false,
   customCssUrls: [],
   texts: {},
+  locale: 'en',
 }
 
 // ── Checks ──────────────────────────────────────────────────────────
@@ -273,6 +277,7 @@ export function parseBrand(body: unknown): Brand | null {
     showPoweredBy: b.show_powered_by === true,
     customCssUrls: Array.isArray(b.custom_css_urls) ? b.custom_css_urls.map(safeStylesheet).filter((u): u is string => !!u) : [],
     texts,
+    locale: text(b.locale) ?? 'en',
   }
 }
 
@@ -319,14 +324,17 @@ function isOrg(b: Brand, org: string): boolean {
  * slug) on top. One read per page load; a failed read is not kept.
  */
 export function loadBrand(clientId = '', org = ''): Promise<Brand | null> {
+  const locale = getLocale()
+  // The injected brand's words are for the page's first language; after the person picks another, read it again.
   const now = knownBrand(clientId, org)
-  if (now) return Promise.resolve(now)
-  const key = `${clientId}\n${org}`
+  if (now && now.locale === locale) return Promise.resolve(now)
+  const key = `${clientId}\n${org}\n${locale}`
   const hit = cache.get(key)
   if (hit) return hit
   const q = new URLSearchParams()
   if (clientId) q.set('client_id', clientId)
   if (org) q.set('organization', org)
+  q.set('ui_locales', locale)
   const qs = q.toString()
   const read = fetch(`/branding${qs ? `?${qs}` : ''}`)
     .then((res) => (res.ok ? res.json() : null))
@@ -356,13 +364,12 @@ export function knownBrand(clientId = '', org = ''): Brand | null {
  * default until it is known.
  */
 export function useBrand(clientId = '', org = ''): Brand {
+  const locale = useLocale()
   const [brand, setBrand] = useState<Brand>(() => knownBrand(clientId, org) ?? knownBrand(clientId) ?? knownBrand('') ?? DEFAULT_BRAND)
   useEffect(() => {
     const known = knownBrand(clientId, org)
-    if (known) {
-      setBrand(known)
-      return
-    }
+    if (known) setBrand(known)
+    if (known && known.locale === locale) return
     let live = true
     void loadBrand(clientId, org).then((b) => {
       if (live && b) setBrand(b)
@@ -370,7 +377,7 @@ export function useBrand(clientId = '', org = ''): Brand {
     return () => {
       live = false
     }
-  }, [clientId, org])
+  }, [clientId, org, locale])
   return brand
 }
 
@@ -420,7 +427,9 @@ export function useClientBranding(clientId: string): Brand | null {
 
 /** The operator's text for `key`, else `fallback`, with `{product}` and `{app}` filled. */
 export function brandText(brand: Brand, key: string, fallback: string): string {
-  const raw = brand.texts[key] ?? fallback
+  // The operator's words for this language, else the catalogue's, else the English given here (lib/i18n.ts).
+  const own = brand.locale === getLocale() ? brand.texts[key] : undefined
+  const raw = own ?? translate(key) ?? fallback
   return raw.replaceAll('{product}', brand.productName).replaceAll('{app}', brand.appName ?? brand.productName)
 }
 

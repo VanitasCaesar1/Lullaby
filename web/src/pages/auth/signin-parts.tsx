@@ -15,6 +15,7 @@ import { useClientBranding } from '@/lib/branding'
 import { getOAuthParams } from '@/lib/oauth'
 import { safeUrl } from '@/lib/safeUrl'
 import { cn } from '@/lib/utils'
+import { tr } from '@/lib/i18n'
 
 /** The page's one heading and its one quiet line. */
 export function StepHeader({ title, children, className }: { title: ReactNode; children?: ReactNode; className?: string }) {
@@ -28,12 +29,12 @@ export function StepHeader({ title, children, className }: { title: ReactNode; c
 
 /** The ghost "Back" above a step's heading. */
 export function BackButton({
-  onClick, children = 'Back', label = 'Go back',
+  onClick, children, label,
 }: { onClick: () => void; children?: ReactNode; label?: string }) {
   return (
     <div className="mb-3">
-      <Button type="button" variant="ghost" size="sm" className="-ml-2" onClick={onClick} aria-label={label}>
-        <ArrowLeft aria-hidden /> {children}
+      <Button type="button" variant="ghost" size="sm" className="-ml-2" onClick={onClick} aria-label={label ?? tr('parts.go_back', "Go back")}>
+        <ArrowLeft aria-hidden /> {children ?? tr('parts.back', "Back")}
       </Button>
     </div>
   )
@@ -54,7 +55,7 @@ export function SubmitButton({
 }) {
   return (
     <Button id={id} type={type} className="w-full" disabled={pending || disabled} aria-busy={pending || undefined} onClick={onClick}>
-      {pending ? <><Spinner aria-hidden /> {busy ?? 'Working...'}</> : children}
+      {pending ? <><Spinner aria-hidden /> {busy ?? tr('parts.working', "Working...")}</> : children}
     </Button>
   )
 }
@@ -116,9 +117,9 @@ export function LegalLine({ lead, className }: { lead: string; className?: strin
   return (
     <p className={cn('m-0 text-center text-[13px] leading-5 text-pretty text-[var(--soft-muted)]', className)}>
       {lead}{' '}
-      {terms ? <LegalLink href={terms}>Terms</LegalLink> : null}
+      {terms ? <LegalLink href={terms}>{tr('parts.terms', "Terms")}</LegalLink> : null}
       {terms && privacy ? ' and ' : null}
-      {privacy ? <LegalLink href={privacy}>Privacy Policy</LegalLink> : null}
+      {privacy ? <LegalLink href={privacy}>{tr('parts.privacy_policy', "Privacy Policy")}</LegalLink> : null}
     </p>
   )
 }
@@ -213,7 +214,7 @@ export function PasswordField({
         <InputGroupAddon align="inline-end">
           <InputGroupButton
             size="icon-sm"
-            aria-label={shown ? 'Hide password' : 'Show password'}
+            aria-label={shown ? tr('parts.hide_password', "Hide password") : tr('parts.show_password', "Show password")}
             aria-pressed={shown}
             onClick={() => setShown((s) => !s)}
           >

@@ -829,7 +829,7 @@ async fn an_organizations_branding_goes_over_the_apps_on_its_sign_ins() {
     // /authorize carries the organization to the sign-in page.
     let res = f
         .page(&format!(
-            "/authorize?response_type=code&client_id={client_id}&redirect_uri=https%3A%2F%2Fnotes.example.invalid%2Fcb&scope=openid&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&organization={slug}"
+            "/authorize?response_type=code&client_id={client_id}&redirect_uri=https%3A%2F%2Fnotes.example.invalid%2Fcb&scope=openid&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&organization={slug}&ui_locales=hi%20en"
         ))
         .await;
     let location = res
@@ -839,7 +839,8 @@ async fn an_organizations_branding_goes_over_the_apps_on_its_sign_ins() {
         .unwrap_or_default()
         .to_string();
     assert!(
-        location.contains(&format!("organization={slug}")),
+        location.contains(&format!("organization={slug}"))
+            && location.contains("ui_locales=hi%20en"),
         "{} {location}",
         res.status
     );
@@ -914,5 +915,68 @@ async fn an_invitation_page_wears_the_inviting_organizations_brand() {
     assert_eq!(data["app"]["colors"]["primary"], "#1d4ed8");
     let html = f.page("/invite/not-a-token").await.text();
     assert!(brand_data(&html)["app"].is_null());
+    f.done().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_page_language_comes_from_ui_locales_then_the_browser_and_words_never_cross_languages()
+{
+    let _g = LOCK.lock().await;
+    let Some(f) = fx().await else { return };
+    let res = f
+        .proven(
+            Method::PUT,
+            "/admin/branding",
+            Payload::Json(json!({ "settings": {}, "texts": {
+                "en": { "sign_in.title": "Welcome to Acme" },
+                "hi": { "sign_in.title": "Acme में स्वागत है" },
+            } })),
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+
+    let page = |uri: &'static str, accept: Option<&'static str>| {
+        let app = f.app.clone();
+        async move {
+            let mut b = Request::builder()
+                .method(Method::GET)
+                .uri(uri)
+                .header("x-real-ip", crate::test_http::own_ip());
+            if let Some(a) = accept {
+                b = b.header(header::ACCEPT_LANGUAGE, a);
+            }
+            send(&app, b.body(Body::empty()).unwrap()).await
+        }
+    };
+    // Accept-Language picks Hindi: Hindi words only.
+    let d = brand_data(
+        &page("/universal-login", Some("hi-IN,en;q=0.5"))
+            .await
+            .text(),
+    );
+    assert_eq!(d["deployment"]["locale"], "hi");
+    assert_eq!(d["deployment"]["texts"]["sign_in.title"], "Acme में स्वागत है");
+    // ui_locales wins; a Spanish page has no Spanish words, and the English ones do not leak.
+    let d = brand_data(
+        &page("/universal-login?ui_locales=es", Some("hi"))
+            .await
+            .text(),
+    );
+    assert_eq!(d["deployment"]["locale"], "es");
+    assert!(d["deployment"].get("texts").is_none(), "{d}");
+    // A language Lullaby lacks in ui_locales falls through to the browser's.
+    let d = brand_data(
+        &page("/universal-login?ui_locales=fr", Some("hi"))
+            .await
+            .text(),
+    );
+    assert_eq!(d["deployment"]["locale"], "hi");
+    // Nothing asked: the deployment default (English here).
+    let d = brand_data(&page("/universal-login", None).await.text());
+    assert_eq!(d["deployment"]["locale"], "en");
+    assert_eq!(d["deployment"]["texts"]["sign_in.title"], "Welcome to Acme");
+    // /branding answers the same way.
+    let b = f.page("/branding?ui_locales=hi").await.json();
+    assert_eq!(b["locale"], "hi");
     f.done().await;
 }

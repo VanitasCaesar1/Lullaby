@@ -27,6 +27,15 @@ struct Env {
 
 async fn env(step_up_on: bool) -> Option<Env> {
     test_database_url()?;
+    // A deployment holds at most 50 live keys: keys earlier runs left in the shared test database
+    // must not use them up (this run's tests are minutes old at most).
+    sqlx::query(
+        "UPDATE management_keys SET revoked_at = NOW() \
+         WHERE revoked_at IS NULL AND created_at < NOW() - INTERVAL '10 minutes'",
+    )
+    .execute(&pool().await)
+    .await
+    .unwrap();
     let state = test_state_with(|c| {
         c.security.console_step_up_required = step_up_on;
     })

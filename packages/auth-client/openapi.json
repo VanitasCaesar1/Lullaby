@@ -2287,6 +2287,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "ui_locales",
+            "in": "query",
+            "description": "OpenID Connect `ui_locales`: the languages the hosted pages should use, best first.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3754,6 +3763,15 @@
             "name": "organization",
             "in": "query",
             "description": "An organization (id or slug) the sign-in is for: the hosted pages wear its branding.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ui_locales",
+            "in": "query",
+            "description": "OpenID Connect `ui_locales`: the languages the hosted pages should use, best first.",
             "required": false,
             "schema": {
               "type": "string"
@@ -9329,6 +9347,10 @@
           "layout": {
             "type": "string"
           },
+          "locale": {
+            "type": "string",
+            "description": "The language of the page: the first of `ui_locales` and `Accept-Language` that Lullaby\nhas a catalogue for, else the deployment's `default_locale` ([`crate::i18n`])."
+          },
           "login_message": {
             "type": [
               "string",
@@ -9394,7 +9416,7 @@
           },
           "texts": {
             "type": "object",
-            "description": "The changed words, by key (see [`texts`]).",
+            "description": "The changed words, by key (see [`texts`]), for [`Self::locale`].",
             "additionalProperties": {
               "type": "string"
             },
