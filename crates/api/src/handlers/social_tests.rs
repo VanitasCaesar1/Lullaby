@@ -1516,3 +1516,64 @@ async fn a_bare_google_issuer_is_refused_as_before_and_recorded_with_its_reason(
     assert!(captured.text().matches("bare_google_issuer").count() == 2);
     env.cleanup().await;
 }
+
+/// A native app's refresh token from `/social/token` (with its `client_id`, a public native
+/// client) refreshes at `POST /token` with only that `client_id` and revokes at `/token/revoke`.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_native_clients_social_refresh_token_refreshes_and_revokes() {
+    let Some(mut env) = env(SocialProvider::Google).await else {
+        return;
+    };
+    let app_id = unique("social-native");
+    let mut client = OAuthClient::new(
+        app_id.clone(),
+        "Native".to_string(),
+        vec!["com.example.app:/callback".to_string()],
+        vec!["openid".to_string(), "offline_access".to_string()],
+    );
+    client.native = true;
+    env.state.storage.clients().upsert(&client).await.unwrap();
+    env.state.jwt_service.add_expected_audience(&app_id);
+
+    let (sub, mail) = (unique("g-sub"), email());
+    let token = env.token(env.google_claims(&sub, &mail, true), &env.native_id);
+    let res = env.sign_in(&token, json!({ "client_id": app_id })).await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    let refresh = res.json()["refresh_token"].as_str().unwrap().to_string();
+    let _ = env.created(&mail).await;
+
+    let form = |uri: &'static str, body: String| {
+        let app = env.app.clone();
+        async move {
+            let req = Request::builder()
+                .method(Method::POST)
+                .uri(uri)
+                .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .header("x-real-ip", random_ip())
+                .body(Body::from(body))
+                .expect("valid request");
+            send(&app, req).await
+        }
+    };
+    let res = form(
+        "/token",
+        format!("grant_type=refresh_token&client_id={app_id}&refresh_token={refresh}"),
+    )
+    .await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    let rotated = res.json()["refresh_token"].as_str().unwrap().to_string();
+    let res = form(
+        "/token/revoke",
+        format!("token={rotated}&token_type_hint=refresh_token&client_id={app_id}"),
+    )
+    .await;
+    assert!(res.status.is_success(), "{} {}", res.status, res.text());
+    let res = form(
+        "/token",
+        format!("grant_type=refresh_token&client_id={app_id}&refresh_token={rotated}"),
+    )
+    .await;
+    assert_ne!(res.status, StatusCode::OK, "{}", res.text());
+    let _ = env.state.storage.clients().delete(&app_id).await;
+    env.cleanup().await;
+}
