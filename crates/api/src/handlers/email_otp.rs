@@ -1,7 +1,8 @@
 //! Email OTP handlers
 //!
-//! POST /email/otp/send   — Send OTP to email (must have account with that email)
-//! POST /email/otp/verify  — Verify OTP and return tokens
+//! POST /email/otp/send   — Send OTP to email (an account must have that email, unless the
+//!                           request's client allows passwordless sign-up)
+//! POST /email/otp/verify  — Verify OTP and return tokens (creating the account for such a client)
 
 use super::org_sign_in::{require_org_sign_in, SignInError, SignInMethod};
 use axum::http::HeaderMap;
@@ -31,7 +32,9 @@ pub struct EmailOtpSendRequest {
     /// Turnstile token; required when the sign-in experience enables captcha.
     #[serde(default)]
     pub captcha_token: Option<String>,
-    /// Registered native client id; lets first-party native apps skip the captcha.
+    /// Registered client id: lets first-party native apps skip the captcha, and when the client
+    /// has `passwordless_sign_up` an unknown address is sent a code too (the answer is the same
+    /// either way).
     #[serde(default)]
     pub client_id: Option<String>,
 }
@@ -42,7 +45,9 @@ pub struct EmailOtpSendResponse {
     pub message: String,
 }
 
-/// Send OTP to an email address. The email must be linked to an existing account.
+/// Send OTP to an email address. The email must be linked to an existing account, unless
+/// `client_id` names a client with `passwordless_sign_up`: then an unknown address gets a code
+/// too and the answer is the same.
 ///
 /// POST /email/otp/send
 #[utoipa::path(
@@ -93,7 +98,10 @@ pub async fn email_otp_send(
     // Many wrong codes for this address make the next send wait (S4); a send is never refused.
     protection::precheck_send(&state, Who::Identifier(&email)).await;
 
-    if !state.email_otp_service.is_enabled() {
+    let test_code = state
+        .email_otp_service
+        .test_mode_code(&email, EmailOtpPurpose::SignIn);
+    if !state.email_otp_service.is_enabled() && test_code.is_none() {
         return Err((
             StatusCode::SERVICE_UNAVAILABLE,
             Json(ErrorResponse {
@@ -155,34 +163,122 @@ pub async fn email_otp_send(
             .flatten(),
     };
 
-    // If no account has this email, tell the user
-    let user = match user {
-        Some(u) => u,
-        None => {
-            return Err((
-                StatusCode::NOT_FOUND,
-                Json(ErrorResponse {
-                    error: "No account is linked to this email address.".to_string(),
-                }),
-            ));
-        }
-    };
+    // No account with this email: refused, unless the client lets a code create the account.
+    // Then the answer is the one a known address gets, so it says nothing about who exists.
+    if user.is_none() && !passwordless_sign_up(&state, req.client_id.as_deref()).await {
+        return Err((
+            StatusCode::NOT_FOUND,
+            Json(ErrorResponse {
+                error: "No account is linked to this email address.".to_string(),
+            }),
+        ));
+    }
+    let name = user.as_ref().and_then(|u| u.name.clone());
 
     // Send OTP
     protection::count_send(&state, protection::Send::Email).await;
     match state
         .email_otp_service
-        .send_otp(&email, user.name.as_deref(), EmailOtpPurpose::SignIn)
+        .send_otp(&email, name.as_deref(), EmailOtpPurpose::SignIn)
         .await
     {
-        Ok(request_id) => Ok(Json(EmailOtpSendResponse {
-            request_id: request_id.to_string(),
-            message: "Verification code sent to your email.".to_string(),
-        })),
+        Ok(request_id) => {
+            if test_code.is_some() {
+                super::test_mode::audit_use(
+                    &state,
+                    &headers,
+                    &email,
+                    EmailOtpPurpose::SignIn,
+                    "send",
+                )
+                .await;
+            }
+            Ok(Json(EmailOtpSendResponse {
+                request_id: request_id.to_string(),
+                message: "Verification code sent to your email.".to_string(),
+            }))
+        }
         Err(e) => {
-            tracing::error!(user_id = %user.id, "Failed to send email OTP: {}", e);
+            tracing::error!("Failed to send email OTP: {}", e);
             let (status, body) = map_send_error(&e);
             Err((status, Json(body)))
+        }
+    }
+}
+
+/// Whether `client_id` names a client with `passwordless_sign_up` on. Unknown or absent: no.
+pub(super) async fn passwordless_sign_up(state: &AppState, client_id: Option<&str>) -> bool {
+    let Some(id) = client_id
+        .map(str::trim)
+        .filter(|id| !id.is_empty() && id.len() <= 255)
+    else {
+        return false;
+    };
+    match state.storage.clients().get(id).await {
+        Ok(Some(client)) => client.passwordless_sign_up,
+        Ok(None) => false,
+        Err(e) => {
+            tracing::error!(error = %e, "Client lookup for passwordless sign-up failed; refusing");
+            false
+        }
+    }
+}
+
+/// The name a passwordless sign-up gives the new account: trimmed, 1 to 100 characters, no
+/// control characters or markup. `Ok(None)` when absent or blank.
+fn sign_up_name(raw: Option<&str>) -> Result<Option<String>, (StatusCode, Json<ErrorResponse>)> {
+    let Some(name) = raw.map(str::trim).filter(|n| !n.is_empty()) else {
+        return Ok(None);
+    };
+    if name.chars().count() > 100 || name.chars().any(|c| c.is_control() || c == '<' || c == '>') {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(ErrorResponse {
+                error: "name must be 1 to 100 characters of plain text".to_string(),
+            }),
+        ));
+    }
+    Ok(Some(name.to_string()))
+}
+
+/// Create the account a passwordless sign-up stands for: the address verified by the code,
+/// `name` set, no password. Returns it and whether it was created now (false when it appeared
+/// in the meantime: the code proved the address, so they sign in to it).
+async fn create_passwordless_account(
+    state: &AppState,
+    email: &str,
+    name: Option<String>,
+) -> Result<(User, bool), (StatusCode, Json<ErrorResponse>)> {
+    let internal = || {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: "Internal error".to_string(),
+            }),
+        )
+    };
+    let mut user = User::new(email.to_string(), String::new());
+    user.email_verified = true;
+    user.name = name;
+    match state.storage.users().create(&user).await {
+        Ok(()) => {
+            let audit =
+                lullaby_common::AuditLog::new(user.id, lullaby_common::AuditAction::AccountCreated)
+                    .with_details("Registered via email code (passwordless sign-up)");
+            let _ = state.storage.audit().record_audit(&audit).await;
+            Ok((user, true))
+        }
+        Err(lullaby_common::Error::UserAlreadyExists) => state
+            .storage
+            .users()
+            .get_by_email(email)
+            .await
+            .map_err(|_| internal())?
+            .map(|u| (u, false))
+            .ok_or_else(internal),
+        Err(e) => {
+            tracing::error!(error = %e, "Failed to create an account from an email code");
+            Err(internal())
         }
     }
 }
@@ -236,6 +332,10 @@ pub struct EmailOtpVerifyRequest {
     /// App source (for per-app session limits)
     #[serde(default)]
     pub app_source: Option<String>,
+    /// The new account's name, used only when this code creates the account (a client with
+    /// `passwordless_sign_up`). 1 to 100 characters of plain text.
+    #[serde(default)]
+    pub name: Option<String>,
 }
 
 #[derive(Debug, Serialize, utoipa::ToSchema)]
@@ -245,6 +345,7 @@ pub struct EmailOtpVerifyResponse {
     pub refresh_token: String,
     pub token_type: String,
     pub expires_in: u64,
+    /// True when this sign-in created the account (passwordless sign-up, or a sign-up link).
     pub is_new_user: bool,
     pub session_id: String,
 }
@@ -283,6 +384,7 @@ pub async fn email_otp_verify(
             }),
         )));
     }
+    let name = sign_up_name(req.name.as_deref())?;
 
     // Find the pending OTP for this email
     let pending = state
@@ -343,6 +445,15 @@ pub async fn email_otp_verify(
         )));
     }
 
+    if state
+        .email_otp_service
+        .test_mode_code(&email, EmailOtpPurpose::SignIn)
+        .is_some()
+    {
+        super::test_mode::audit_use(&state, &headers, &email, EmailOtpPurpose::SignIn, "verify")
+            .await;
+    }
+
     // Settle who owns the address before looking it up: no unproven claim may answer.
     super::proven_identifier::settle_proven(
         &state,
@@ -383,6 +494,7 @@ pub async fn email_otp_verify(
                     }),
                 )
             })?
+            .map(Some)
             .ok_or_else(|| {
                 (
                     StatusCode::INTERNAL_SERVER_ERROR,
@@ -407,14 +519,22 @@ pub async fn email_otp_verify(
                         }),
                     )
                 })?
-                .ok_or_else(|| {
-                    (
-                        StatusCode::NOT_FOUND,
-                        Json(ErrorResponse {
-                            error: "No account linked to this email".to_string(),
-                        }),
-                    )
-                })?
+        }
+    };
+
+    // No account: a client with passwordless sign-up creates it now; any other is refused.
+    let (user, is_new_user) = match user {
+        Some(user) => (user, false),
+        None if passwordless_sign_up(&state, req.client_id.as_deref()).await => {
+            create_passwordless_account(&state, &email, name).await?
+        }
+        None => {
+            return Err(SignInError::from((
+                StatusCode::NOT_FOUND,
+                Json(ErrorResponse {
+                    error: "No account linked to this email".to_string(),
+                }),
+            )))
         }
     };
 
@@ -428,7 +548,12 @@ pub async fn email_otp_verify(
         EmailProof::Code,
     )
     .await
-    .map(Json)
+    .map(|mut outcome| {
+        if let SignInOutcome::Tokens(ref mut response) = outcome {
+            response.is_new_user = is_new_user;
+        }
+        Json(outcome)
+    })
 }
 
 /// How control of an email address was proved. It names the login method recorded in login

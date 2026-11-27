@@ -190,6 +190,9 @@ check "GET /health is 200" curl -fsS -o /dev/null "$base/health"
 disco="$(curl -fsS "$base/.well-known/openid-configuration")"
 check "discovery names the issuer" test "$(jq -r .issuer <<< "$disco")" = "$base"
 check "discovery lists S256 PKCE" jqt '.code_challenge_methods_supported | index("S256")' <<< "$disco"
+check "discovery names the end_session_endpoint" test "$(jq -r .end_session_endpoint <<< "$disco")" = "$base/oauth/end-session"
+eso="$(curl -sS -o /dev/null -w '%{http_code}' "$base/oauth/end-session")"
+check "GET /oauth/end-session with nothing shows the signed-out page" test "$eso" = 200
 jwks="$(curl -fsS "$base/.well-known/jwks.json")"
 check "JWKS has an RSA signing key" jqt '[.keys[] | select(.kty == "RSA")] | length > 0' <<< "$jwks"
 

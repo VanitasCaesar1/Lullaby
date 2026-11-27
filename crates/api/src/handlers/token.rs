@@ -531,6 +531,7 @@ async fn handle_authorization_code(
             acr: assurance.acr.clone(),
             nonce: auth_code.nonce.clone(),
             at_hash: Some(at_hash),
+            sid: Some(session_id.to_string()),
             name: if auth_code.scopes.contains(&scopes::PROFILE.to_string()) {
                 user.name.clone()
             } else {
@@ -982,6 +983,7 @@ async fn handle_refresh_token(
             acr: session.assurance.acr.clone(),
             nonce: None,
             at_hash: Some(at_hash),
+            sid: Some(session.id.to_string()),
             name: if token_scopes.contains(&scopes::PROFILE.to_string()) {
                 user.name.clone()
             } else {

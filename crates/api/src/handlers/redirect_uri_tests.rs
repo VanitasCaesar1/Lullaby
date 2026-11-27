@@ -434,3 +434,62 @@ async fn authorize_matches_exactly_except_a_native_loopback_port() {
     let _ = env.state.storage.users().delete(user.id).await;
     let _ = env.state.storage.clients().delete(&client_id).await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_console_sets_passwordless_sign_up_and_checked_post_logout_uris() {
+    let Some(env) = env(true).await else { return };
+    let id = format!("redirect-{}", Uuid::new_v4().simple());
+    let mut body = json!({
+        "client_id": id,
+        "name": "Web",
+        "client_type": "confidential",
+        "redirect_uris": ["https://app.example.invalid/cb"],
+        "scopes": ["openid"],
+        "passwordless_sign_up": true,
+        "post_logout_redirect_uris": ["javascript:alert(1)"],
+    });
+    let res = env.send(Method::POST, "/clients", &body).await;
+    assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
+    assert!(
+        res.text().contains("post_logout_redirect_uris[0]"),
+        "{}",
+        res.text()
+    );
+    body["post_logout_redirect_uris"] = json!(["https://app.example.invalid/"]);
+    let res = env.send(Method::POST, "/clients", &body).await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    assert_eq!(res.json()["passwordless_sign_up"], true);
+    let stored = env.state.storage.clients().get(&id).await.unwrap().unwrap();
+    assert!(stored.passwordless_sign_up);
+    assert_eq!(
+        stored.post_logout_redirect_uris,
+        ["https://app.example.invalid/"]
+    );
+
+    // An update that leaves them out keeps them; one that sets them changes them.
+    let uri = format!("/clients/{id}");
+    let res = env
+        .send(
+            Method::PUT,
+            &uri,
+            &json!({ "name": "Web", "redirect_uris": ["https://app.example.invalid/cb"], "scopes": ["openid"] }),
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    assert_eq!(res.json()["passwordless_sign_up"], true);
+    assert_eq!(
+        res.json()["post_logout_redirect_uris"],
+        json!(["https://app.example.invalid/"])
+    );
+    let res = env
+        .send(
+            Method::PUT,
+            &uri,
+            &json!({ "name": "Web", "redirect_uris": ["https://app.example.invalid/cb"], "scopes": ["openid"],
+                     "passwordless_sign_up": false, "post_logout_redirect_uris": [] }),
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    assert_eq!(res.json()["passwordless_sign_up"], false);
+    let _ = env.state.storage.clients().delete(&id).await;
+}

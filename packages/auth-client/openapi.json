@@ -2645,7 +2645,7 @@
         "tags": [
           "Sign in"
         ],
-        "summary": "Send OTP to an email address. The email must be linked to an existing account.",
+        "summary": "Send OTP to an email address. The email must be linked to an existing account, unless\n`client_id` names a client with `passwordless_sign_up`: then an unknown address gets a code\ntoo and the answer is the same.",
         "description": "POST /email/otp/send",
         "operationId": "email_otp_send",
         "requestBody": {
@@ -3868,6 +3868,76 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/oauth/end-session": {
+      "get": {
+        "tags": [
+          "OAuth"
+        ],
+        "summary": "GET /oauth/end-session",
+        "operationId": "end_session",
+        "parameters": [
+          {
+            "name": "id_token_hint",
+            "in": "path",
+            "description": "An ID token this server issued to the client (its expiry is not checked).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "client_id",
+            "in": "path",
+            "description": "The client, when there is no hint (with a hint, it must be the hint's audience).",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "post_logout_redirect_uri",
+            "in": "path",
+            "description": "One of the client's `post_logout_redirect_uris`, exactly.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "state",
+            "in": "path",
+            "description": "Returned on the redirect.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Signed out; the \"Signed out\" page (no registered redirect asked for)",
+            "content": {
+              "text/html": {}
+            }
+          },
+          "303": {
+            "description": "Signed out; to the registered post_logout_redirect_uri, with state"
           }
         }
       }
@@ -7193,7 +7263,7 @@
               "string",
               "null"
             ],
-            "description": "Registered native client id; lets first-party native apps skip the captcha."
+            "description": "Registered client id: lets first-party native apps skip the captcha, and when the client\nhas `passwordless_sign_up` an unknown address is sent a code too (the answer is the same\neither way)."
           },
           "email": {
             "type": "string",
@@ -7244,6 +7314,13 @@
           "email": {
             "type": "string",
             "description": "Email address"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The new account's name, used only when this code creates the account (a client with\n`passwordless_sign_up`). 1 to 100 characters of plain text."
           }
         }
       },
@@ -7268,7 +7345,8 @@
             "minimum": 0
           },
           "is_new_user": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "True when this sign-in created the account (passwordless sign-up, or a sign-up link)."
           },
           "refresh_token": {
             "type": "string"
@@ -7497,6 +7575,13 @@
               "null"
             ],
             "description": "Whether user has a password set"
+          },
+          "passwordless_sign_up": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "With `new_user` for an email address: `true` when the request's `client_id` has\n`passwordless_sign_up`, so an email code (`/email/otp/send` and `/email/otp/verify` with\nthat `client_id`) creates the account. Absent otherwise."
           },
           "sso": {
             "oneOf": [
@@ -9782,7 +9867,8 @@
                 "minimum": 0
               },
               "is_new_user": {
-                "type": "boolean"
+                "type": "boolean",
+                "description": "True when this sign-in created the account (passwordless sign-up, or a sign-up link)."
               },
               "refresh_token": {
                 "type": "string"

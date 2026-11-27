@@ -173,10 +173,126 @@ pub struct Config {
     /// Organization domain verification (`[domain_verification]`).
     #[serde(default)]
     pub domain_verification: DomainVerificationConfig,
+    /// Fixed email codes for test addresses on a non-production deployment (`[test_mode]`).
+    /// See [`TestModeConfig`].
+    #[serde(default)]
+    pub test_mode: TestModeConfig,
     /// Which deployment this process is (`DEPLOYMENT_NAME`, `PEER_CONSOLE_URL`). Environment
     /// only; `config.toml` cannot set it.
     #[serde(skip)]
     pub deployment: DeploymentConfig,
+}
+
+/// Test mode (`[test_mode]`, docs/src/advanced/test-mode.md): on a deployment that is not
+/// production, an email address matching one of `identifiers` gets `code` as its email code for
+/// signing in and signing up, and no email is sent. Each use is audited (`TestMode.CodeUsed`).
+/// Boot refuses it on the production deployment.
+#[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct TestModeConfig {
+    /// Email globs, `*` matching any run of characters (`*+test@example.com`). Case-insensitive.
+    /// Env: `TEST_MODE_IDENTIFIERS` (comma-separated).
+    #[serde(default)]
+    pub identifiers: Vec<String>,
+    /// The fixed code, six digits. Env: `TEST_MODE_CODE`.
+    #[serde(default)]
+    pub code: Option<String>,
+}
+
+impl TestModeConfig {
+    /// On when any identifier is set.
+    pub fn is_enabled(&self) -> bool {
+        !self.identifiers.is_empty()
+    }
+
+    /// `TEST_MODE_IDENTIFIERS` and `TEST_MODE_CODE` replace the file's values when set.
+    pub fn apply_env(&mut self, env: &dyn Fn(&str) -> Option<String>) {
+        if let Some(v) = env("TEST_MODE_IDENTIFIERS").filter(|v| !v.trim().is_empty()) {
+            self.identifiers = v
+                .split(',')
+                .map(|p| p.trim().to_string())
+                .filter(|p| !p.is_empty())
+                .collect();
+        }
+        if let Some(v) = env("TEST_MODE_CODE").filter(|v| !v.trim().is_empty()) {
+            self.code = Some(v.trim().to_string());
+        }
+    }
+
+    /// The fixed code for `email`, when test mode is on and the address matches.
+    pub fn code_for(&self, email: &str) -> Option<&str> {
+        let code = self.code.as_deref()?;
+        let email = email.trim().to_ascii_lowercase();
+        self.identifiers
+            .iter()
+            .any(|p| glob_match(&p.to_ascii_lowercase(), &email))
+            .then_some(code)
+    }
+
+    /// Why boot must refuse this setting, if it must: on production at all; elsewhere a code
+    /// that is not six digits, or an identifier that is not an address pattern.
+    pub fn problems(&self, production: bool) -> Vec<String> {
+        let mut out = Vec::new();
+        if !self.is_enabled() && self.code.is_none() {
+            return out;
+        }
+        if production {
+            out.push(
+                "[test_mode] is set on the production deployment (DEPLOYMENT_NAME=production): \
+                 remove it (TEST_MODE_IDENTIFIERS, TEST_MODE_CODE)"
+                    .to_string(),
+            );
+            return out;
+        }
+        if !self.is_enabled() {
+            out.push("[test_mode] has a code but no identifiers".to_string());
+        }
+        match self.code.as_deref() {
+            Some(c) if c.len() == 6 && c.bytes().all(|b| b.is_ascii_digit()) => {}
+            _ => out.push("[test_mode] code must be six digits".to_string()),
+        }
+        for p in &self.identifiers {
+            let at = p.find('@');
+            let ok = p.len() <= 254
+                && at.is_some_and(|i| i > 0 && i + 1 < p.len())
+                && p.matches('@').count() == 1
+                && !p.chars().any(|c| c.is_whitespace() || c.is_control())
+                && !p.ends_with('*');
+            if !ok {
+                out.push(format!(
+                    "[test_mode] identifier {p:?} must be an email pattern such as *+test@example.com"
+                ));
+            }
+        }
+        out
+    }
+}
+
+/// `*` matches any run of characters (including none); everything else matches itself.
+fn glob_match(pattern: &str, text: &str) -> bool {
+    let (p, t): (Vec<char>, Vec<char>) = (pattern.chars().collect(), text.chars().collect());
+    let (mut pi, mut ti) = (0usize, 0usize);
+    let (mut star, mut mark) = (None::<usize>, 0usize);
+    while ti < t.len() {
+        if pi < p.len() && p[pi] != '*' && p[pi] == t[ti] {
+            pi += 1;
+            ti += 1;
+        } else if pi < p.len() && p[pi] == '*' {
+            star = Some(pi);
+            mark = ti;
+            pi += 1;
+        } else if let Some(s) = star {
+            pi = s + 1;
+            mark += 1;
+            ti = mark;
+        } else {
+            return false;
+        }
+    }
+    while pi < p.len() && p[pi] == '*' {
+        pi += 1;
+    }
+    pi == p.len()
 }
 
 /// The two deployments an operator runs (development and production). Each has its own database; nothing is shared between them.
@@ -891,6 +1007,7 @@ impl Config {
         config.branding.apply_env(&|k| std::env::var(k).ok());
         config.sms.apply_env(&|k| std::env::var(k).ok());
         config.email.apply_env(&|k| std::env::var(k).ok());
+        config.test_mode.apply_env(&|k| std::env::var(k).ok());
         config.apply_branding_defaults();
 
         Ok(config)
@@ -912,7 +1029,8 @@ impl Config {
     /// Branding, SMS, email and step-up settings that refuse boot on any deployment: an enabled
     /// provider without its credentials, an unknown provider, a product name an authenticator
     /// cannot show, the development `log` providers on the production deployment, and a malformed
-    /// `[step_up] app_purposes`, and `[incidents]` clocks out of range.
+    /// `[step_up] app_purposes`, `[incidents]` clocks out of range, and `[test_mode]` on
+    /// production or malformed.
     pub fn messaging_problems(&self) -> Vec<String> {
         let production = self.deployment.is_production();
         let mut problems = Vec::new();
@@ -923,6 +1041,7 @@ impl Config {
         problems.extend(self.email.problems(production));
         problems.extend(self.step_up.problems());
         problems.extend(self.incidents.problems());
+        problems.extend(self.test_mode.problems(production));
         problems
     }
 
@@ -1580,6 +1699,54 @@ lockout_duration_secs = 900
         c.social
             .apply_env(&env_of(&[("APPLE_BUNDLE_ID", "app.example")]));
         assert!(c.social.apple.is_enabled() && !c.social.google.is_enabled());
+    }
+
+    #[test]
+    fn test_mode_matches_globs_and_is_refused_on_production() {
+        let mut t = TestModeConfig::default();
+        assert!(t.problems(true).is_empty(), "off is fine anywhere");
+        assert_eq!(t.code_for("a+test@borrro.com"), None);
+        t.apply_env(&env_of(&[
+            ("TEST_MODE_IDENTIFIERS", "*+test@borrro.com, qa@example.com"),
+            ("TEST_MODE_CODE", "424242"),
+        ]));
+        assert!(t.is_enabled());
+        assert!(t.problems(false).is_empty(), "{:?}", t.problems(false));
+        assert_eq!(t.code_for("Rohan+Test@Borrro.com"), Some("424242"));
+        assert_eq!(t.code_for("+test@borrro.com"), Some("424242"));
+        assert_eq!(t.code_for("qa@example.com"), Some("424242"));
+        for other in [
+            "rohan@borrro.com",
+            "rohan+test@borrro.com.evil.example",
+            "rohan+test@borrro.co",
+            "xqa@example.com",
+        ] {
+            assert_eq!(t.code_for(other), None, "{other}");
+        }
+        assert_eq!(t.problems(true).len(), 1);
+        assert!(t.problems(true)[0].contains("production"));
+
+        for (code, ids) in [
+            ("12345", vec!["*@x.example"]),
+            ("abcdef", vec!["*@x.example"]),
+            ("123456", vec!["*"]),
+            ("123456", vec!["a@b@c"]),
+            ("123456", vec!["*@*"]),
+        ] {
+            let bad = TestModeConfig {
+                identifiers: ids.iter().map(|s| s.to_string()).collect(),
+                code: Some(code.into()),
+            };
+            assert!(!bad.problems(false).is_empty(), "{code} {ids:?}");
+        }
+        let parsed: Config = toml::from_str(&format!(
+            "{BASE}\n[test_mode]\nidentifiers = [\"*+test@example.com\"]\ncode = \"000000\"\n"
+        ))
+        .expect("config parses");
+        assert_eq!(
+            parsed.test_mode.code_for("a+test@example.com"),
+            Some("000000")
+        );
     }
 
     #[test]

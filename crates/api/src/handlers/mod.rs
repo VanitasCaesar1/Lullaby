@@ -177,6 +177,7 @@ pub(crate) mod sso_policy;
 pub mod sso_reauth;
 pub mod sso_test;
 pub mod step_up;
+pub(crate) mod test_mode;
 #[cfg(test)]
 mod token_email_tests;
 #[cfg(test)]
@@ -203,6 +204,8 @@ mod console_owners_tests;
 #[cfg(test)]
 mod console_roles_tests;
 #[cfg(test)]
+mod end_session_tests;
+#[cfg(test)]
 mod factor_change_tests;
 #[cfg(test)]
 mod factor_enrol_tests;
@@ -214,6 +217,8 @@ mod org_archive_tests;
 mod org_break_glass_tests;
 #[cfg(test)]
 mod org_owner_guard_tests;
+#[cfg(test)]
+mod passwordless_sign_up_tests;
 #[cfg(test)]
 mod redirect_uri_tests;
 #[cfg(test)]
@@ -441,6 +446,7 @@ pub use otp::{otp_send, otp_verify};
 
 // Email OTP endpoints (used by example-admin)
 pub mod email_otp;
+pub mod end_session;
 pub mod environment;
 pub(crate) mod factor_anchor;
 pub mod signing_keys;

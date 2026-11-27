@@ -264,6 +264,51 @@ class AuthService {
 }
 ```
 
+## Your own sign-in screens (email code, Google, Apple)
+
+An app that draws its own screens calls Lullaby's sign-in endpoints directly with its public native client id:
+
+```http
+POST /email/otp/send     {"email": "a@example.com", "client_id": "my-app"}
+POST /email/otp/verify   {"email": "a@example.com", "code": "123456", "client_id": "my-app", "name": "Asha"}
+POST /social/token       {"provider": "google", "id_token": "<from Google Sign-In>", "client_id": "my-app"}
+```
+
+The verify and social answers are `{"user_id", "access_token", "refresh_token", "token_type", "expires_in",
+"is_new_user", "session_id"}`. With `passwordless_sign_up` on the client, an unknown address gets a code too and the
+verify creates the account (`is_new_user: true`, `name` set); see
+[OAuth clients](../advanced/custom-clients.md#passwordless-sign-up). Google and Apple ID tokens must be issued to a
+client id Lullaby knows (`GOOGLE_IOS_CLIENT_ID`, `GOOGLE_ANDROID_CLIENT_ID`, `APPLE_BUNDLE_ID`, each a
+comma-separated list for apps that ship several builds).
+
+**A second factor.** When the account owes one, the answer is instead `{"requires_mfa": true, "mfa_token": "...",
+"mfa_methods": ["totp", "backup", "passkey"]}`. Answer it with:
+
+```http
+POST /login/mfa   {"mfa_token": "...", "code": "123456", "method": "totp", "client_id": "my-app"}
+```
+
+(`method` is `totp` or `backup`; a passkey uses `POST /login/mfa/passkey/start` with the `mfa_token`, then
+`/login/mfa/passkey/finish`). The answer has `access_token`, `refresh_token`, `token_type`, `expires_in` and
+`session_id`. With `enrollment_required: true` the token only allows enrolling a factor first.
+
+**Refreshing.** Refresh at the token endpoint with only the client id (a public client has no secret):
+
+```http
+POST /token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=refresh_token&client_id=my-app&refresh_token=<token>
+```
+
+A native client rotates refresh tokens: each refresh returns a new one and the old one is spent; presenting a spent
+one again ends the session. So refresh **single-flight**: one refresh at a time in the whole app, every caller
+waiting on it, and the new pair stored before anything else uses it. Sign out with
+`POST /token/revoke` (`token=<refresh token>&token_type_hint=refresh_token&client_id=my-app`).
+
+**Testing.** On a development deployment, [test mode](../advanced/test-mode.md) gives addresses you choose a fixed
+code and sends no email, for automated tests and app review accounts.
+
 ## Security Best Practices
 
 1. **Always use PKCE** - Required for mobile apps

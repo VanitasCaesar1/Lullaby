@@ -16,6 +16,8 @@
 //! allowed_origins = ["https://app.example.com"]
 //! scopes = ["openid", "profile", "email", "offline_access"]
 //! first_party = true
+//! # passwordless_sign_up = true                       # an email code may create the account
+//! # post_logout_redirect_uris = ["https://app.example.com/"]
 //! ```
 //!
 //! Boot validates every entry before it writes anything, then creates each missing client and
@@ -97,6 +99,14 @@ pub struct BootstrapClient {
     /// client, refused on a public one.
     #[serde(default)]
     pub secret_env: Option<String>,
+    /// An email code sent for this client may create the account (no password). Default
+    /// `false`.
+    #[serde(default)]
+    pub passwordless_sign_up: bool,
+    /// Where `GET /oauth/end-session` may send the browser after signing out; checked like
+    /// `redirect_uris`.
+    #[serde(default)]
+    pub post_logout_redirect_uris: Vec<String>,
 }
 
 fn default_true() -> bool {
@@ -139,6 +149,16 @@ impl BootstrapClient {
         for uri in &self.redirect_uris {
             redirect_uri::validate(uri, class, development)
                 .map_err(|p| invalid(id, format!("redirect URI {uri:?} {p}")))?;
+        }
+        if self.post_logout_redirect_uris.len() > MAX_REDIRECT_URIS {
+            return Err(invalid(
+                id,
+                format!("at most {MAX_REDIRECT_URIS} post-logout redirect URIs"),
+            ));
+        }
+        for uri in &self.post_logout_redirect_uris {
+            redirect_uri::validate(uri, class, development)
+                .map_err(|p| invalid(id, format!("post-logout redirect URI {uri:?} {p}")))?;
         }
         for origin in &self.allowed_origins {
             validate_origin(origin).map_err(|p| invalid(id, format!("origin {origin:?} {p}")))?;
@@ -193,6 +213,8 @@ impl BootstrapClient {
         client.access_token_ttl_secs = self.access_token_ttl_secs;
         client.refresh_inactivity_ttl_secs = self.refresh_inactivity_ttl_secs;
         client.refresh_absolute_ttl_secs = self.refresh_absolute_ttl_secs;
+        client.passwordless_sign_up = self.passwordless_sign_up;
+        client.post_logout_redirect_uris = self.post_logout_redirect_uris.clone();
 
         match (self.client_type, self.secret_env.as_deref()) {
             (ClientType::Public, None) => Ok(client),
@@ -329,6 +351,8 @@ mod tests {
             type = "public"
             native = true
             redirect_uris = ["com.example.app://oauth2redirect"]
+            passwordless_sign_up = true
+            post_logout_redirect_uris = ["com.example.app:/signed-out"]
             "#,
         )
         .unwrap();
@@ -353,6 +377,11 @@ mod tests {
         assert_eq!(app.max_sessions_per_user, DEFAULT_MAX_SESSIONS_PER_USER);
         assert!(app.scopes.is_empty() && app.allowed_origins.is_empty());
         assert_eq!(app.access_token_ttl_secs, None);
+        assert!(app.passwordless_sign_up && !web.passwordless_sign_up);
+        assert_eq!(
+            app.post_logout_redirect_uris,
+            ["com.example.app:/signed-out"]
+        );
     }
 
     #[test]
@@ -390,6 +419,8 @@ mod tests {
             refresh_inactivity_ttl_secs: None,
             refresh_absolute_ttl_secs: None,
             secret_env: None,
+            passwordless_sign_up: false,
+            post_logout_redirect_uris: Vec::new(),
         }
     }
 
@@ -433,6 +464,10 @@ mod tests {
             e.allowed_origins = vec![origin.into()];
             assert!(refused(e, &none).contains("origin"), "{origin}");
         }
+
+        let mut e = public("a");
+        e.post_logout_redirect_uris = vec!["https://a.example/out#x".into()];
+        assert!(refused(e, &none).contains("post-logout redirect URI"));
 
         let mut e = public("a");
         e.scopes = vec!["open id".into()];

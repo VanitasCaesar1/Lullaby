@@ -757,6 +757,30 @@ impl JwtService {
         }
     }
 
+    /// Verify an ID token this service issued, as an `id_token_hint` (OpenID Connect
+    /// RP-Initiated Logout §2): RS256 by `kid` over the ring, this issuer, an audience of a
+    /// registered client. Its expiry is not checked: a hint names who is signing out and may be
+    /// old; it grants nothing.
+    pub fn verify_id_token_hint(&self, token: &str) -> Result<lullaby_common::IdTokenClaims> {
+        let header = jsonwebtoken::decode_header(token).map_err(|_| Error::InvalidToken)?;
+        if header.alg != Algorithm::RS256 {
+            return Err(Error::InvalidToken);
+        }
+        let ring = self.key_ring.as_ref().ok_or(Error::InvalidToken)?;
+        let kid = header.kid.ok_or(Error::InvalidToken)?;
+        let snapshot = ring.snapshot();
+        let key = snapshot
+            .verifier(&kid, Utc::now())
+            .ok_or(Error::InvalidToken)?;
+        let mut validation = Validation::new(Algorithm::RS256);
+        self.configure_validation(&mut validation, &self.audience_snapshot());
+        validation.validate_exp = false;
+        validation.required_spec_claims.remove("exp");
+        decode::<lullaby_common::IdTokenClaims>(token, key, &validation)
+            .map(|data| data.claims)
+            .map_err(|_| Error::InvalidToken)
+    }
+
     /// Mint an organization M2M token for the machine app `client_id` of organization `org_id`
     /// with `scopes`, signed by the ring's active key. [`Error::NoSigner`] without a ring or an
     /// active key: these tokens are never HS256. The caller records the token (so `/introspect`
@@ -1510,6 +1534,7 @@ mod tests {
             acr: None,
             nonce: None,
             at_hash: None,
+            sid: None,
             name: None,
             picture: None,
             email: Some("id@example.com".to_string()),

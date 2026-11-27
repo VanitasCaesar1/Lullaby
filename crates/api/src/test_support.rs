@@ -117,6 +117,7 @@ pub fn test_config() -> Config {
         domain_verification: Default::default(),
         incidents: Default::default(),
         deployment: Default::default(),
+        test_mode: Default::default(),
     }
 }
 
@@ -367,7 +368,8 @@ async fn build_test_state(
         .with_cache(Arc::clone(&cache));
     let email_otp_service =
         EmailOtpService::new(Arc::clone(&email_service), config.sms.otp_expiry_secs)
-            .with_cache(Arc::clone(&cache));
+            .with_cache(Arc::clone(&cache))
+            .with_test_mode(config.test_mode.clone());
     let webhook_service = WebhookService::new(Vec::new());
 
     let password_policy = config.password_policy.clone();

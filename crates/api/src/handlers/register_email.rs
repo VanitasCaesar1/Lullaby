@@ -175,7 +175,10 @@ pub async fn register_email_start(
     if !is_valid_email(&email) {
         return Err(bad("Enter a valid email address"));
     }
-    if !state.email_otp_service.is_enabled() {
+    let test_code = state
+        .email_otp_service
+        .test_mode_code(&email, lullaby_core::EmailOtpPurpose::SignUp);
+    if !state.email_otp_service.is_enabled() && test_code.is_none() {
         return Err((
             StatusCode::SERVICE_UNAVAILABLE,
             Json(ErrorResponse {
@@ -221,6 +224,16 @@ pub async fn register_email_start(
             let (status, body) = super::email_otp::map_send_error(&e);
             (status, Json(body))
         })?;
+    if test_code.is_some() {
+        super::test_mode::audit_use(
+            &state,
+            &headers,
+            &email,
+            lullaby_core::EmailOtpPurpose::SignUp,
+            "send",
+        )
+        .await;
+    }
 
     let pending = PendingRegistration {
         signup_token: generate_signup_token(),
@@ -295,6 +308,20 @@ pub async fn register_email_verify(
     if !pending.email_verified {
         let ctx = Ctx::new(&state, &headers, None);
         verify_emailed_code(&state, &ctx, &pending.email, &req.code).await?;
+        if state
+            .email_otp_service
+            .test_mode_code(&pending.email, lullaby_core::EmailOtpPurpose::SignUp)
+            .is_some()
+        {
+            super::test_mode::audit_use(
+                &state,
+                &headers,
+                &pending.email,
+                lullaby_core::EmailOtpPurpose::SignUp,
+                "verify",
+            )
+            .await;
+        }
         pending.email_verified = true;
         if save_pending(&state, &pending).await.is_err() {
             return Err(internal("Failed to save progress"));

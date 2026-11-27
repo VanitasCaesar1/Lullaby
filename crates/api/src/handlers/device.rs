@@ -377,6 +377,7 @@ pub(crate) async fn redeem_device_code(
                     acr: None,
                     nonce: None,
                     at_hash: Some(at_hash),
+                    sid: None,
                     name: if code
                         .scopes
                         .contains(&lullaby_common::oauth::scopes::PROFILE.to_string())

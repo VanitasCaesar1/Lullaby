@@ -258,6 +258,7 @@ pub const APP_CALLED_PREFIXES: &[&str] = &[
         crate::openapi::oauth_authorize,
         crate::openapi::oauth_authorize_login,
         crate::handlers::revoke::oauth_revoke,
+        crate::handlers::end_session::end_session,
         crate::handlers::introspect::introspect,
         crate::handlers::revoke::revoke,
         crate::handlers::email::verify_email,

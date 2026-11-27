@@ -84,6 +84,11 @@ pub struct IdentifyResponse {
     /// ("Rohan's iPhone"). Kept (always omitted) for older clients.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub passkey_hint: Option<String>,
+    /// With `new_user` for an email address: `true` when the request's `client_id` has
+    /// `passwordless_sign_up`, so an email code (`/email/otp/send` and `/email/otp/verify` with
+    /// that `client_id`) creates the account. Absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub passwordless_sign_up: Option<bool>,
 }
 
 // ============================================================================
@@ -165,6 +170,7 @@ fn sso_answer(
         passkey_available: None,
         password_set: None,
         passkey_hint: None,
+        passwordless_sign_up: None,
     }
 }
 
@@ -331,12 +337,16 @@ pub async fn identify(
                 passkey_available: Some(has_passkey),
                 password_set: Some(has_password),
                 passkey_hint: None,
+                passwordless_sign_up: None,
             }))
         }
         None => {
             // Unknown identifier — don't reveal non-existence
             // Return same shape as new user would get after OTP
             let (methods, otp_enabled) = offered_methods(&experience, is_email, false, false);
+            let code_sign_up = is_email
+                && methods.iter().any(|m| m == "email_otp")
+                && super::email_otp::passwordless_sign_up(&state, req.client_id.as_deref()).await;
             Ok(Json(IdentifyResponse {
                 status: "new_user".to_string(),
                 sso: None,
@@ -352,6 +362,7 @@ pub async fn identify(
                 passkey_available: None,
                 password_set: None,
                 passkey_hint: None,
+                passwordless_sign_up: code_sign_up.then_some(true),
             }))
         }
     }

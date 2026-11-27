@@ -119,6 +119,8 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
         .get("/oauth/authorize", handlers::authorize)
         .post("/oauth/authorize", handlers::authorize_login)
         .post("/oauth/revoke", handlers::oauth_revoke)
+        // OpenID Connect RP-Initiated Logout (`end_session_endpoint`).
+        .get("/oauth/end-session", handlers::end_session::end_session)
         .post("/token/introspect", handlers::introspect)
         .post("/token/revoke", handlers::revoke)
         // OIDC Discovery

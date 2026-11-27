@@ -15,6 +15,14 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
   in the console (`/admin/organizations/:id/branding`, step-up) and by the organization's admins with
   `org:settings:write` (`/organizations/:id/branding`). `GET /branding` takes `organization`.
 
+- Passwordless sign-up per client (`passwordless_sign_up`): an email code creates the account; `/email/otp/send`
+  answers an unknown address as a known one, `/email/otp/verify` takes `name` and answers `is_new_user: true`,
+  `/identify` answers `passwordless_sign_up: true`; the hosted page sends the code and asks for the name.
+- Test mode (`[test_mode]`, non-production only): fixed email codes for matching addresses, no email, audited.
+- OpenID Connect RP-Initiated Logout: `GET /oauth/end-session`, per-client `post_logout_redirect_uris`,
+  `end_session_endpoint` in discovery; ID tokens carry `sid`.
+- Migration `005_client_sign_up_and_logout.sql`.
+
 ### Changed
 
 - `APPLE_BUNDLE_ID`, `GOOGLE_IOS_CLIENT_ID` and `GOOGLE_ANDROID_CLIENT_ID` take comma-separated lists (an app ships

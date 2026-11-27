@@ -39,6 +39,11 @@ pub struct ClientSessionSettings {
     pub rotate_refresh_tokens: Option<bool>,
     /// Live sessions per person for this client, 1 to 100; the oldest is ended to make room.
     pub max_sessions_per_user: Option<i32>,
+    /// An email code sent for this client may create the account (no password).
+    pub passwordless_sign_up: Option<bool>,
+    /// Where `GET /oauth/end-session` may send the browser after signing out (checked like
+    /// `redirect_uris`).
+    pub post_logout_redirect_uris: Option<Vec<String>>,
 }
 
 const MAX_SESSIONS_PER_USER_LIMIT: i32 = 100;
@@ -61,6 +66,12 @@ impl ClientSessionSettings {
         if let Some(rotate) = self.rotate_refresh_tokens {
             client.rotate_refresh_tokens = rotate;
         }
+        if let Some(on) = self.passwordless_sign_up {
+            client.passwordless_sign_up = on;
+        }
+        if let Some(uris) = &self.post_logout_redirect_uris {
+            client.post_logout_redirect_uris = uris.iter().map(|u| u.trim().to_string()).collect();
+        }
         Ok(())
     }
 }
@@ -81,6 +92,8 @@ pub struct CreateClientResponse {
     pub native: bool,
     pub rotate_refresh_tokens: bool,
     pub max_sessions_per_user: i32,
+    pub passwordless_sign_up: bool,
+    pub post_logout_redirect_uris: Vec<String>,
 }
 
 #[derive(Debug, Serialize, utoipa::ToSchema)]
@@ -99,6 +112,8 @@ pub struct ClientInfo {
     pub native: bool,
     pub rotate_refresh_tokens: bool,
     pub max_sessions_per_user: i32,
+    pub passwordless_sign_up: bool,
+    pub post_logout_redirect_uris: Vec<String>,
 }
 
 impl ClientInfo {
@@ -128,6 +143,8 @@ impl ClientInfo {
             native: client.native,
             rotate_refresh_tokens: client.rotate_refresh_tokens,
             max_sessions_per_user: client.max_sessions_per_user,
+            passwordless_sign_up: client.passwordless_sign_up,
+            post_logout_redirect_uris: client.post_logout_redirect_uris,
         }
     }
 }
@@ -265,6 +282,8 @@ pub async fn create_client(
         native: client.native,
         rotate_refresh_tokens: client.rotate_refresh_tokens,
         max_sessions_per_user: client.max_sessions_per_user,
+        passwordless_sign_up: client.passwordless_sign_up,
+        post_logout_redirect_uris: client.post_logout_redirect_uris,
     }))
 }
 
@@ -366,18 +385,30 @@ fn client_error(status: StatusCode, msg: &str) -> (StatusCode, Json<ErrorRespons
     )
 }
 
-/// The client's redirect URIs checked against the rules for its kind
+/// The client's redirect URIs (and post-logout redirect URIs) checked against the rules for its kind
 /// ([`lullaby_common::redirect_uri::validate`]): a 400 naming the first refused one.
 fn check_redirect_uris(
     state: &AppState,
     client: &OAuthClient,
 ) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
+    let development = crate::branding_runtime::is_development(state);
     lullaby_common::redirect_uri::validate_all(
         &client.redirect_uris,
         client.redirect_class(),
-        crate::branding_runtime::is_development(state),
+        development,
     )
-    .map_err(|msg| client_error(StatusCode::BAD_REQUEST, &msg))
+    .map_err(|msg| client_error(StatusCode::BAD_REQUEST, &msg))?;
+    lullaby_common::redirect_uri::validate_all(
+        &client.post_logout_redirect_uris,
+        client.redirect_class(),
+        development,
+    )
+    .map_err(|msg| {
+        client_error(
+            StatusCode::BAD_REQUEST,
+            &msg.replacen("redirect_uris", "post_logout_redirect_uris", 1),
+        )
+    })
 }
 
 /// An optional link or image field (`logo_url`, `privacy_policy_url`, `terms_url`): absent or

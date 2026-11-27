@@ -44,6 +44,9 @@ pub struct DynamicRegistrationRequest {
     /// register loopback http and private-use scheme redirect URIs and gets an installed app's
     /// session lifetime.
     pub application_type: Option<String>,
+    /// OpenID Connect RP-Initiated Logout §3.1: where `/oauth/end-session` may send the browser
+    /// after signing out. Checked like `redirect_uris`.
+    pub post_logout_redirect_uris: Option<Vec<String>>,
 }
 
 #[derive(Debug, Serialize, utoipa::ToSchema)]
@@ -59,6 +62,8 @@ pub struct DynamicRegistrationResponse {
     pub response_types: Vec<String>,
     pub token_endpoint_auth_method: String,
     pub application_type: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub post_logout_redirect_uris: Vec<String>,
     pub scope: String,
     pub client_id_issued_at: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -201,6 +206,15 @@ pub async fn dynamic_register_client(
     };
     let redirect_uris = checked_redirect_uris(&state, req.redirect_uris, &grant_types, class)
         .map_err(invalid_redirect_uri)?;
+    let post_logout_redirect_uris = req.post_logout_redirect_uris.unwrap_or_default();
+    lullaby_common::redirect_uri::validate_all(
+        &post_logout_redirect_uris,
+        class,
+        crate::branding_runtime::is_development(&state),
+    )
+    .map_err(|e| {
+        invalid_redirect_uri(e.replacen("redirect_uris", "post_logout_redirect_uris", 1))
+    })?;
 
     // Parse scopes
     let scopes: Vec<String> = req
@@ -240,6 +254,7 @@ pub async fn dynamic_register_client(
     client.description = client_uri;
     client.created_at = Utc::now();
     client.native = native;
+    client.post_logout_redirect_uris = post_logout_redirect_uris.clone();
 
     if let Some(hash) = secret_hash {
         client.secret_hash = Some(hash);
@@ -284,6 +299,7 @@ pub async fn dynamic_register_client(
             response_types,
             token_endpoint_auth_method: auth_method,
             application_type: if native { "native" } else { "web" }.to_string(),
+            post_logout_redirect_uris,
             scope: scopes.join(" "),
             client_id_issued_at: Utc::now().timestamp(),
             logo_uri,

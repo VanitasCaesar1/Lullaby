@@ -33,15 +33,16 @@ impl ClientStore {
                  created_at, logo_url, description, privacy_policy_url, terms_url, first_party, allowed_origins, \
                  primary_color, background_color, accent_color, custom_css_url, favicon_url, login_message, \
                   max_sessions_per_user, require_pkce, rotate_refresh_tokens, access_token_ttl_secs, \
-                  refresh_inactivity_ttl_secs, refresh_absolute_ttl_secs, native) \
-                  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26) \
+                  refresh_inactivity_ttl_secs, refresh_absolute_ttl_secs, native, passwordless_sign_up, \
+                  post_logout_redirect_uris) \
+                  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28) \
                  ON CONFLICT (id) DO UPDATE SET secret_hash=$2, name=$3, redirect_uris=$4, scopes=$5, \
                  client_type=$6, logo_url=$8, description=$9, privacy_policy_url=$10, terms_url=$11, \
                  first_party=$12, allowed_origins=$13, primary_color=$14, background_color=$15, \
                  accent_color=$16, custom_css_url=$17, favicon_url=$18, login_message=$19, \
                   max_sessions_per_user=$20, require_pkce=$21, rotate_refresh_tokens=$22, \
                   access_token_ttl_secs=$23, refresh_inactivity_ttl_secs=$24, refresh_absolute_ttl_secs=$25, \
-                  native=$26",
+                  native=$26, passwordless_sign_up=$27, post_logout_redirect_uris=$28",
         )
         .bind(&client.id)
         .bind(&client.secret_hash)
@@ -72,6 +73,8 @@ impl ClientStore {
         .bind(client.refresh_inactivity_ttl_secs)
         .bind(client.refresh_absolute_ttl_secs)
         .bind(client.native)
+        .bind(client.passwordless_sign_up)
+        .bind(serde_json::to_value(&client.post_logout_redirect_uris).unwrap_or_default())
         .execute(&self.pool)
         .await
         .map_err(|e| Error::Storage(format!("Failed to store client: {}", e)))?;
@@ -83,7 +86,8 @@ impl ClientStore {
     ///
     /// One statement: a missing row is inserted; an existing row gets the declared fields back
     /// (secret and type, name, redirect URIs, origins, scopes, first-party, native, refresh
-    /// rotation, session cap, PKCE and the three token lifetimes) only when one of them differs,
+    /// rotation, session cap, PKCE, the three token lifetimes, passwordless sign-up and the
+    /// post-logout redirect URIs) only when one of them differs,
     /// so a second boot with the same configuration writes nothing. Every other column (branding,
     /// description, `created_at`) is left as it is. Concurrent boots of several instances are
     /// safe: the conflict is resolved by the database.
@@ -96,8 +100,9 @@ impl ClientStore {
             "INSERT INTO oauth_clients AS c (id, secret_hash, client_type, name, redirect_uris, \
                  allowed_origins, scopes, first_party, native, rotate_refresh_tokens, \
                  max_sessions_per_user, require_pkce, access_token_ttl_secs, \
-                 refresh_inactivity_ttl_secs, refresh_absolute_ttl_secs) \
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) \
+                 refresh_inactivity_ttl_secs, refresh_absolute_ttl_secs, passwordless_sign_up, \
+                 post_logout_redirect_uris) \
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) \
              ON CONFLICT (id) DO UPDATE SET secret_hash = EXCLUDED.secret_hash, \
                  client_type = EXCLUDED.client_type, name = EXCLUDED.name, \
                  redirect_uris = EXCLUDED.redirect_uris, allowed_origins = EXCLUDED.allowed_origins, \
@@ -107,18 +112,22 @@ impl ClientStore {
                  require_pkce = EXCLUDED.require_pkce, \
                  access_token_ttl_secs = EXCLUDED.access_token_ttl_secs, \
                  refresh_inactivity_ttl_secs = EXCLUDED.refresh_inactivity_ttl_secs, \
-                 refresh_absolute_ttl_secs = EXCLUDED.refresh_absolute_ttl_secs \
+                 refresh_absolute_ttl_secs = EXCLUDED.refresh_absolute_ttl_secs, \
+                 passwordless_sign_up = EXCLUDED.passwordless_sign_up, \
+                 post_logout_redirect_uris = EXCLUDED.post_logout_redirect_uris \
              WHERE (c.secret_hash, c.client_type, c.name, c.redirect_uris, c.allowed_origins, \
                     c.scopes, c.first_party, c.native, c.rotate_refresh_tokens, \
                     c.max_sessions_per_user, c.require_pkce, c.access_token_ttl_secs, \
-                    c.refresh_inactivity_ttl_secs, c.refresh_absolute_ttl_secs) \
+                    c.refresh_inactivity_ttl_secs, c.refresh_absolute_ttl_secs, \
+                    c.passwordless_sign_up, c.post_logout_redirect_uris) \
                  IS DISTINCT FROM \
                    (EXCLUDED.secret_hash, EXCLUDED.client_type, EXCLUDED.name, \
                     EXCLUDED.redirect_uris, EXCLUDED.allowed_origins, EXCLUDED.scopes, \
                     EXCLUDED.first_party, EXCLUDED.native, EXCLUDED.rotate_refresh_tokens, \
                     EXCLUDED.max_sessions_per_user, EXCLUDED.require_pkce, \
                     EXCLUDED.access_token_ttl_secs, EXCLUDED.refresh_inactivity_ttl_secs, \
-                    EXCLUDED.refresh_absolute_ttl_secs) \
+                    EXCLUDED.refresh_absolute_ttl_secs, EXCLUDED.passwordless_sign_up, \
+                    EXCLUDED.post_logout_redirect_uris) \
              RETURNING (xmax = 0)",
         )
         .bind(&client.id)
@@ -139,6 +148,8 @@ impl ClientStore {
         .bind(client.access_token_ttl_secs)
         .bind(client.refresh_inactivity_ttl_secs)
         .bind(client.refresh_absolute_ttl_secs)
+        .bind(client.passwordless_sign_up)
+        .bind(to_json(&client.post_logout_redirect_uris))
         .fetch_optional(&self.pool)
         .await
         .map_err(|e| Error::Storage(format!("Failed to apply declared client: {e}")))?;
@@ -209,6 +220,8 @@ struct ClientRow {
     refresh_inactivity_ttl_secs: Option<i32>,
     refresh_absolute_ttl_secs: Option<i32>,
     native: bool,
+    passwordless_sign_up: bool,
+    post_logout_redirect_uris: serde_json::Value,
 }
 
 impl From<ClientRow> for OAuthClient {
@@ -246,6 +259,9 @@ impl From<ClientRow> for OAuthClient {
             refresh_inactivity_ttl_secs: r.refresh_inactivity_ttl_secs,
             refresh_absolute_ttl_secs: r.refresh_absolute_ttl_secs,
             native: r.native,
+            passwordless_sign_up: r.passwordless_sign_up,
+            post_logout_redirect_uris: serde_json::from_value(r.post_logout_redirect_uris)
+                .unwrap_or_default(),
         }
     }
 }

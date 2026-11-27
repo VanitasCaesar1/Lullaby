@@ -25,6 +25,8 @@ pub struct OpenIdConfiguration {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_authorization_endpoint: Option<String>,
     pub pushed_authorization_request_endpoint: String,
+    /// OpenID Connect RP-Initiated Logout 1.0.
+    pub end_session_endpoint: String,
 }
 
 impl OpenIdConfiguration {
@@ -32,6 +34,7 @@ impl OpenIdConfiguration {
         Self {
             issuer: issuer.to_string(),
             authorization_endpoint: format!("{}/authorize", issuer),
+            end_session_endpoint: format!("{}/oauth/end-session", issuer),
             token_endpoint: format!("{}/token", issuer),
             userinfo_endpoint: format!("{}/userinfo", issuer),
             jwks_uri: format!("{}/.well-known/jwks.json", issuer),
@@ -166,6 +169,10 @@ pub struct IdTokenClaims {
     pub nonce: Option<String>, // Nonce from authorization request
     #[serde(skip_serializing_if = "Option::is_none")]
     pub at_hash: Option<String>, // Access token hash
+    /// The session the token was issued for (OpenID Connect Front-Channel Logout §3): what
+    /// `/oauth/end-session` ends when the token comes back as `id_token_hint`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sid: Option<String>,
 
     // Profile claims
     #[serde(skip_serializing_if = "Option::is_none")]

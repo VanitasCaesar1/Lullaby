@@ -70,6 +70,14 @@ pub struct OAuthClient {
     /// session when it is created (`sessions.native`). Default: `false`.
     #[serde(default)]
     pub native: bool,
+    /// An email code sent for this client may create the account it signs in to (no password,
+    /// the address verified by the code). Default: `false`, an unknown address is refused.
+    #[serde(default)]
+    pub passwordless_sign_up: bool,
+    /// Where `GET /oauth/end-session` may send the browser after signing out (exact, checked
+    /// like `redirect_uris`).
+    #[serde(default)]
+    pub post_logout_redirect_uris: Vec<String>,
     #[serde(default)]
     pub access_token_ttl_secs: Option<i32>,
     #[serde(default)]
@@ -132,6 +140,8 @@ impl OAuthClient {
             require_pkce: false,
             rotate_refresh_tokens: true,
             native: false,
+            passwordless_sign_up: false,
+            post_logout_redirect_uris: Vec::new(),
             access_token_ttl_secs: None,
             refresh_inactivity_ttl_secs: None,
             refresh_absolute_ttl_secs: None,

@@ -557,7 +557,14 @@ async fn main() -> anyhow::Result<()> {
         Arc::clone(&email_service),
         config.sms.otp_expiry_secs, // reuse same TTL as phone OTP (default 300s)
     )
-    .with_cache(Arc::clone(&cache_arc));
+    .with_cache(Arc::clone(&cache_arc))
+    .with_test_mode(config.test_mode.clone());
+    if config.test_mode.is_enabled() {
+        tracing::warn!(
+            patterns = config.test_mode.identifiers.len(),
+            "Test mode is on: matching addresses get the fixed email code and no email"
+        );
+    }
     if email_otp_service.is_enabled() {
         tracing::info!("Initialized email OTP service (Redis-backed OTP)");
     } else {

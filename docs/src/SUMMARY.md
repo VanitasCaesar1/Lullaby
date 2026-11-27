@@ -47,6 +47,7 @@
 - [Management API](./advanced/management-api.md)
 - [Branding your sign-in](./advanced/branding.md)
 - [SMS and email delivery](./advanced/messaging.md)
+- [Test mode](./advanced/test-mode.md)
 - [OpenFGA mirror](./advanced/openfga.md)
 - [Abuse protection](./advanced/protection.md)
 - [Rate limiting](./advanced/rate-limiting.md)

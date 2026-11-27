@@ -457,7 +457,9 @@
           "first_party",
           "native",
           "rotate_refresh_tokens",
-          "max_sessions_per_user"
+          "max_sessions_per_user",
+          "passwordless_sign_up",
+          "post_logout_redirect_uris"
         ],
         "properties": {
           "client_id": {
@@ -493,6 +495,15 @@
           },
           "native": {
             "type": "boolean"
+          },
+          "passwordless_sign_up": {
+            "type": "boolean"
+          },
+          "post_logout_redirect_uris": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "privacy_policy_url": {
             "type": [
@@ -541,6 +552,23 @@
               "null"
             ],
             "description": "Sessions last as an installed app's (30 days idle, 90 in all) instead of a browser's."
+          },
+          "passwordless_sign_up": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "An email code sent for this client may create the account (no password)."
+          },
+          "post_logout_redirect_uris": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Where `GET /oauth/end-session` may send the browser after signing out (checked like\n`redirect_uris`)."
           },
           "rotate_refresh_tokens": {
             "type": [
@@ -634,7 +662,9 @@
           "first_party",
           "native",
           "rotate_refresh_tokens",
-          "max_sessions_per_user"
+          "max_sessions_per_user",
+          "passwordless_sign_up",
+          "post_logout_redirect_uris"
         ],
         "properties": {
           "client_id": {
@@ -673,6 +703,15 @@
           },
           "native": {
             "type": "boolean"
+          },
+          "passwordless_sign_up": {
+            "type": "boolean"
+          },
+          "post_logout_redirect_uris": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "privacy_policy_url": {
             "type": [
@@ -792,6 +831,16 @@
             ],
             "description": "Privacy policy URI"
           },
+          "post_logout_redirect_uris": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "OpenID Connect RP-Initiated Logout §3.1: where `/oauth/end-session` may send the browser\nafter signing out. Checked like `redirect_uris`."
+          },
           "redirect_uris": {
             "type": [
               "array",
@@ -889,6 +938,12 @@
               "string",
               "null"
             ]
+          },
+          "post_logout_redirect_uris": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "redirect_uris": {
             "type": "array",

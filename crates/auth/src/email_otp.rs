@@ -144,6 +144,8 @@ pub struct EmailOtpService {
     otp_length: u32,
     otp_expiry_secs: u64,
     max_attempts: u32,
+    /// `[test_mode]`: fixed sign-in and sign-up codes for matching addresses, never mailed.
+    test_mode: Option<Arc<lullaby_common::config::TestModeConfig>>,
 }
 
 impl EmailOtpService {
@@ -154,7 +156,26 @@ impl EmailOtpService {
             otp_length: 6,
             otp_expiry_secs,
             max_attempts: 5,
+            test_mode: None,
         }
+    }
+
+    /// Turn on test mode (`[test_mode]`; the caller has refused it on production): a sign-in or
+    /// sign-up code for a matching address is the fixed code and is not sent.
+    pub fn with_test_mode(mut self, test_mode: lullaby_common::config::TestModeConfig) -> Self {
+        self.test_mode = test_mode.is_enabled().then(|| Arc::new(test_mode));
+        self
+    }
+
+    /// The fixed test-mode code `email` gets for `purpose`, if any (sign-in and sign-up only).
+    pub fn test_mode_code(&self, email: &str, purpose: EmailOtpPurpose) -> Option<String> {
+        if !matches!(purpose, EmailOtpPurpose::SignIn | EmailOtpPurpose::SignUp) {
+            return None;
+        }
+        self.test_mode
+            .as_ref()
+            .and_then(|t| t.code_for(email))
+            .map(str::to_string)
     }
 
     /// Attach a cache store for Redis-backed OTP storage.
@@ -186,11 +207,12 @@ impl EmailOtpService {
         user_name: Option<&str>,
         purpose: EmailOtpPurpose,
     ) -> Result<Uuid, String> {
-        if !self.is_enabled() {
+        let fixed = self.test_mode_code(email, purpose);
+        if !self.is_enabled() && fixed.is_none() {
             return Err("Email OTP is not configured (Resend API key missing)".to_string());
         }
 
-        let code = self.generate_code();
+        let code = fixed.clone().unwrap_or_else(|| self.generate_code());
         let request_id = Uuid::new_v4();
         let now = chrono::Utc::now();
         let expires_at = now + chrono::Duration::seconds(self.otp_expiry_secs as i64);
@@ -232,6 +254,11 @@ impl EmailOtpService {
                     return Err(OTP_STORAGE_UNAVAILABLE.to_string());
                 }
             }
+        }
+
+        if fixed.is_some() {
+            info!("Email OTP issued in test mode; nothing sent");
+            return Ok(request_id);
         }
 
         // Send email via Resend

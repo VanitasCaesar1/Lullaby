@@ -246,6 +246,42 @@ app.get('/callback', async (req, res) => {
 initOIDC().then(() => app.listen(3000));
 ```
 
+## Sign-up with an email code (passwordless)
+
+When the app's client has `passwordless_sign_up` (see [OAuth clients](../advanced/custom-clients.md#passwordless-sign-up)),
+the hosted sign-in page lets someone new create an account with only the code sent to their address:
+
+1. The identifier step calls `/identify` with the authorize request's `client_id`. An unknown address comes back as
+   `new_user` with `passwordless_sign_up: true`, so the page sends a code (`POST /email/otp/send` with `client_id`)
+   instead of offering a password sign-up.
+2. The person enters the code; `POST /email/otp/verify` (with `client_id`) creates the account and answers
+   `is_new_user: true`.
+3. The page asks for their name once and saves it (`PUT /profile` with the new access token), then carries on with
+   the authorization request as for any sign-in: consent if the app needs it, then back to your `redirect_uri` with
+   the code.
+
+Nothing changes in your app: it still sends people to `/authorize` and exchanges the code.
+
+## Signing out
+
+Sign people out of your app and of the hosted sign-in in one step with OpenID Connect RP-Initiated Logout:
+
+```text
+GET /oauth/end-session?id_token_hint=<the ID token>&post_logout_redirect_uri=https://app.example.com/&state=<opaque>
+```
+
+- Your back end clears its own session first (and revokes the refresh token at `/oauth/revoke`), then redirects the
+  browser here.
+- Lullaby revokes the hosted sign-in's browser session (its cookie) and the session the ID token was issued for
+  (the token's `sid`): that session's refresh token and access tokens stop working.
+- It sends the browser to `post_logout_redirect_uri`, with `state`, only when the URI is one of the client's
+  `post_logout_redirect_uris` (exact). The client is the ID token's audience; without a hint, pass `client_id`.
+  Otherwise, or with no URI, it shows a "Signed out" page.
+- The hint's expiry is not checked (it may be old by the time someone signs out); a hint that does not verify is
+  ignored and then no redirect happens.
+
+Discovery lists the endpoint as `end_session_endpoint`.
+
 ## Security Best Practices
 
 1. **Always use PKCE** - Even for confidential clients

@@ -121,6 +121,29 @@ a registered `http` loopback URI matches any port, because a desktop app listens
 it (`http://127.0.0.1/callback` registered, `http://127.0.0.1:51004/callback` requested). Everything except the port
 must still be identical, and the requested URI must be in canonical form.
 
+### Passwordless sign-up
+
+`passwordless_sign_up` (default `false`; console: "Let an email code create the account"; `[[clients]]` and the
+client API take the same name) lets an email code sent for this client create the account:
+
+- `POST /email/otp/send` with `client_id` sends a code to an address no account has, and answers exactly as it does
+  for a known address (`{"request_id", "message"}`), so the answer says nothing about who has an account.
+- `POST /email/otp/verify` with `client_id` and the code creates the account when there is none: the address verified,
+  no password, and the optional `name` (1 to 100 characters of plain text) set. The answer carries tokens and
+  `is_new_user: true`; a later sign-in answers `is_new_user: false` and leaves the name alone.
+- `/identify` with that `client_id` answers an unknown address with `status: "new_user"` and
+  `passwordless_sign_up: true`, so a sign-in page goes straight to the code (the hosted page does; see
+  [Web applications](../guides/web-apps.md)).
+
+Without the setting, or without `client_id`, an unknown address is refused with `404` as before. The sign-in
+experience must offer the email code method (it does by default).
+
+### Post-logout redirect URIs
+
+`post_logout_redirect_uris` lists where `GET /oauth/end-session` (OpenID Connect RP-Initiated Logout, advertised as
+`end_session_endpoint`) may send the browser after signing out. They are checked like redirect URIs (above) and
+matched exactly. Dynamic registration takes the same field. See [Web applications](../guides/web-apps.md#signing-out).
+
 ### Scopes
 
 Available scopes:
