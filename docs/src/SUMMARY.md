@@ -38,6 +38,7 @@
 
 - [Single sign-on](./advanced/sso.md)
 - [SAML](./advanced/saml.md)
+- [Okta and Microsoft Entra ID](./advanced/sso-okta-entra.md)
 - [Directory sync (SCIM)](./advanced/scim.md)
 - [Setup links](./advanced/setup-links.md)
 

@@ -25,9 +25,14 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
 - Languages: the hosted sign-in pages and the sign-in emails (code, link) in English, Hindi and Spanish; `ui_locales`
   (forwarded by `/authorize`), a language picker, `Accept-Language`, then `[branding] default_locale` /
   `DEFAULT_LOCALE`. The console edits words per language; a page uses only its own language's words.
+- Okta and Microsoft Entra ID setup guides for SAML and OIDC (`docs/src/advanced/sso-okta-entra.md`). SAML reads an
+  attribute's well-known names when the mapped one is absent (Entra's claim URIs, the eduPerson/X.500 OIDs, the plain
+  names); an SSO identity's `raw_attributes.groups_overage` says when Entra sent a Graph link instead of the groups.
 
 ### Changed
 
+- Saving a SAML connection with a transient NameID and no `attribute_mapping.id` is refused (`400`): the link would
+  never match again.
 - The hosted page shows "Sign in with SSO" only when an active organization has SSO configured (or the new
   sign-in-experience setting `show_sso_button` says always; migration `006_sign_in_sso_button.sql`), and hides
   "Create account" for a client with `passwordless_sign_up`.

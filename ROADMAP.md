@@ -29,6 +29,11 @@ Done for 1.0 (27 Nov 2026):
   `ui_locales`, the picker, `Accept-Language` and `default_locale`; the console edits words per language
   (`docs/src/advanced/languages.md`). Left: the account pages, the console, the other emails, the server-rendered
   consent page, and server error messages are English; a per-user saved language.
+- **Okta and Microsoft Entra ID.** SAML and OIDC setup guides for both (`docs/src/advanced/sso-okta-entra.md`). SAML
+  reads Entra's claim URIs and the common OIDs without a mapping, accepts an assertion-only signature (Entra's default)
+  and a double signature (Okta's), flags Entra's groups overage instead of reading it as no groups, and refuses a
+  transient NameID without an id attribute. Documented and tested against synthetic responses; not yet tested
+  against live tenants.
 
 ## Before 1.0
 
@@ -54,8 +59,9 @@ Done for 1.0 (27 Nov 2026):
 
 - **Flaky tests.** The suite passes, but a few DB-backed tests are flaky only when the whole suite shares one database
   (for example `scim_queue::a_retry_of_a_superseded_row...`); make each independent of the others' rows.
-- **Live identity providers.** SAML and SCIM are verified against Keycloak and authentik only. Run Microsoft Entra ID,
-  Okta, ADFS and Shibboleth, and Microsoft's and Okta's SCIM validators.
+- **Live identity providers.** SAML and SCIM are verified against Keycloak and authentik only. Run Microsoft Entra ID
+  and Okta (SAML and OIDC, following `docs/src/advanced/sso-okta-entra.md`), ADFS and Shibboleth, and Microsoft's and
+  Okta's SCIM validators. Entra's groups overage is flagged, not resolved through Microsoft Graph.
 - **SAML gaps.** SP-initiated single logout is not built; AES-256-GCM and SHA-256 OAEP encrypted assertions are refused
   until `samael` supports them.
 - **The end-to-end test covers the console without MFA.** `scripts/smoke.sh` signs the Owner in with

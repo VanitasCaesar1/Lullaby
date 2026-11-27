@@ -7,6 +7,8 @@ themselves (`samael`'s IdP helpers, OpenSSL, hand-built XML). **One live IdP has
 (SP-initiated sign-in, signed requests, encrypted assertions, both logout bindings and SP certificate rotation passed with
 the settings in [Directory sync](scim.md), "Identity provider notes"). **No live Entra, Okta, ADFS or Shibboleth tenant has
 been checked**: conformance with them is *planned*, not claimed. Vendor behaviour below is marked *unverified*.
+Responses shaped like Entra ID's and Okta's (their attribute names, an assertion-only or a double signature, the groups
+overage) are tested synthetically: [Okta and Microsoft Entra ID](sso-okta-entra.md).
 
 ## What exists
 

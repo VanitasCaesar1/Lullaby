@@ -460,6 +460,19 @@ async fn build_config(
         idp_enforces_mfa,
         mfa_context_classes,
     };
+    // A transient NameID is new at every sign-in: as the link's subject it would never match
+    // again, so the person would prove the first link at each sign-in.
+    let id_mapped = config
+        .attribute_mapping
+        .id
+        .as_deref()
+        .is_some_and(|a| !a.trim().is_empty());
+    if matches!(config.name_id_format, NameIdFormat::Transient) && !id_mapped {
+        return Err(ApiError::bad_request(
+            "transient_name_id_needs_id",
+            "A transient NameID changes at every sign-in: map the user id attribute (attribute_mapping.id)",
+        ));
+    }
     if config.idp_entity_id.is_empty() || config.idp_entity_id.len() > 1024 {
         return Err(ApiError::bad_request(
             "invalid_saml_config",
@@ -1126,10 +1139,69 @@ fn first_value<'a>(identity: &'a VerifiedSamlIdentity, attribute: &str) -> Optio
         .filter(|v| !v.is_empty())
 }
 
-/// The e-mail address of the assertion: the mapped attribute, else the NameID when the
-/// configured NameID format is e-mail.
+/// The names identity providers give the attributes Lullaby reads, tried when the mapped name is
+/// not in the assertion: Microsoft Entra ID's claim URIs, the OIDs of eduPerson / ADFS /
+/// Shibboleth, and the plain names Okta and Google use. docs/src/advanced/sso-okta-entra.md.
+mod aliases {
+    pub const EMAIL: &[&str] = &[
+        "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress",
+        "urn:oid:0.9.2342.19200300.100.1.3",
+        "email",
+        "mail",
+        "Email",
+        "emailAddress",
+    ];
+    pub const DISPLAY_NAME: &[&str] = &[
+        "http://schemas.microsoft.com/identity/claims/displayname",
+        "urn:oid:2.16.840.1.113730.3.1.241",
+        "displayName",
+        "name",
+    ];
+    pub const FIRST_NAME: &[&str] = &[
+        "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname",
+        "urn:oid:2.5.4.42",
+        "firstName",
+        "givenName",
+        "given_name",
+    ];
+    pub const LAST_NAME: &[&str] = &[
+        "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname",
+        "urn:oid:2.5.4.4",
+        "lastName",
+        "sn",
+        "surname",
+        "family_name",
+    ];
+    pub const GROUPS: &[&str] = &[
+        "http://schemas.microsoft.com/ws/2008/06/identity/claims/groups",
+        "groups",
+        "memberOf",
+    ];
+    /// Microsoft Entra ID sends this instead of the groups when a person is in more than 150
+    /// (the "groups overage"): the groups must be read from Microsoft Graph.
+    pub const GROUPS_OVERAGE: &str = "http://schemas.microsoft.com/claims/groups.link";
+}
+
+/// The first value of the mapped attribute, else of the first alias the assertion carries.
+fn value_or_alias<'a>(
+    identity: &'a VerifiedSamlIdentity,
+    mapped: Option<&str>,
+    alias: &[&str],
+) -> Option<&'a str> {
+    mapped
+        .and_then(|a| first_value(identity, a))
+        .or_else(|| alias.iter().find_map(|a| first_value(identity, a)))
+}
+
+/// The e-mail address of the assertion: the mapped attribute (or a well-known name for it),
+/// else the NameID when the configured NameID format is e-mail.
 fn assertion_email(config: &SamlConfig, identity: &VerifiedSamlIdentity) -> Option<String> {
-    let raw = first_value(identity, &config.attribute_mapping.email).or_else(|| {
+    let raw = value_or_alias(
+        identity,
+        Some(&config.attribute_mapping.email),
+        aliases::EMAIL,
+    )
+    .or_else(|| {
         matches!(config.name_id_format, NameIdFormat::EmailAddress)
             .then_some(identity.name_id.as_str())
     })?;
@@ -1208,18 +1280,40 @@ fn sso_identity(
             .and_then(|a| first_value(identity, a))
             .map(str::to_string)
     };
-    let name = mapped(&mapping.name).or_else(|| {
-        let parts: Vec<String> = [&mapping.first_name, &mapping.last_name]
-            .into_iter()
-            .filter_map(mapped)
-            .collect();
+    let or_alias = |attr: &Option<String>, alias: &[&str]| {
+        value_or_alias(identity, attr.as_deref(), alias).map(str::to_string)
+    };
+    let name = or_alias(&mapping.name, aliases::DISPLAY_NAME).or_else(|| {
+        let parts: Vec<String> = [
+            or_alias(&mapping.first_name, aliases::FIRST_NAME),
+            or_alias(&mapping.last_name, aliases::LAST_NAME),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
         (!parts.is_empty()).then(|| parts.join(" "))
     });
+    // Groups only when a groups attribute is mapped (the default maps one): the mapped name,
+    // else a well-known one.
     let groups = mapping
         .groups
         .as_deref()
-        .and_then(|a| identity.attributes.get(a).cloned())
+        .and_then(|a| {
+            identity.attributes.get(a).or_else(|| {
+                aliases::GROUPS
+                    .iter()
+                    .find_map(|alias| identity.attributes.get(*alias))
+            })
+        })
+        .cloned()
         .unwrap_or_default();
+    // Entra ID's groups overage: the list is incomplete, never read as "no groups".
+    let groups_overage = identity.attributes.contains_key(aliases::GROUPS_OVERAGE);
+    if groups_overage {
+        tracing::warn!(
+            "SAML assertion carries Entra ID's groups overage link: the groups are incomplete"
+        );
+    }
     SsoIdentity {
         provider_type: SsoProviderType::Saml,
         external_id: subject.to_string(),
@@ -1232,6 +1326,7 @@ fn sso_identity(
             "session_index": identity.session_index,
             "attributes": identity.attributes,
             "avatar": mapped(&mapping.avatar),
+            "groups_overage": groups_overage,
         }),
     }
 }

@@ -765,6 +765,17 @@ fn map_identity(
         .as_deref()
         .map(|g| claim_list(claims, g))
         .unwrap_or_default();
+    // Microsoft Entra ID's groups overage: over 200 groups (150 in SAML) the token names a
+    // Graph source in `_claim_names` (or says `hasgroups`) instead of listing them. The list is
+    // then incomplete, never read as "no groups".
+    let groups_overage = matches!(
+        claim_value(claims, "_claim_names"),
+        Some(serde_json::Value::Object(names)) if names.contains_key("groups")
+    ) || claim_value(claims, "hasgroups")
+        == Some(serde_json::Value::Bool(true));
+    if groups_overage {
+        tracing::warn!("OIDC token carries Entra ID's groups overage: the groups are incomplete");
+    }
 
     let issuer = claims.issuer().as_str();
     let subject = claims.subject().as_str();
@@ -783,6 +794,7 @@ fn map_identity(
             "subject": subject,
             "email_verified": identity.email_verified,
             "picture": picture,
+            "groups_overage": groups_overage,
         }),
     };
     Some((sso, email_verified))

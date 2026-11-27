@@ -121,11 +121,40 @@ struct Spec {
     /// One `AuthnStatement` per class, each naming it in `AuthnContextClassRef`; empty keeps the
     /// template's statement.
     authn_classes: Vec<String>,
+    /// Which element the IdP signs: the Response (the template's), only the Assertion (Microsoft
+    /// Entra ID's default), or both (Okta can).
+    signed: SignedPart,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SignedPart {
+    Response,
+    Assertion,
+    Both,
 }
 
 /// The response of `spec` as the IdP would send it, signed.
 fn sign(idp: &Idp, spec: &Spec) -> String {
-    sign_xml(idp, &unsigned_xml(idp, spec))
+    let xml = unsigned_xml(idp, spec);
+    if spec.signed != SignedPart::Both {
+        return sign_xml(idp, &xml);
+    }
+    // xmlsec signs the first template it finds. Sign the Assertion with the Response's template
+    // taken out, then put that back and sign the Response over the signed Assertion, in the
+    // order an IdP signs them.
+    const CLOSE: &str = "</ds:Signature>";
+    let start = xml
+        .find("<ds:Signature")
+        .expect("the Response's signature template");
+    let end = start + xml[start..].find(CLOSE).unwrap() + CLOSE.len();
+    let template = &xml[start..end];
+    let before = &xml[..start];
+    let marker = &before[before.rfind("</").expect("the Issuer before the signature")..];
+    let inner = sign_xml(idp, &format!("{before}{}", &xml[end..]));
+    let at = inner.find(marker).unwrap() + marker.len();
+    let signed = sign_xml(idp, &format!("{}{template}{}", &inner[..at], &inner[at..]));
+    assert_eq!(signed.matches("</ds:SignatureValue>").count(), 2);
+    signed
 }
 
 /// Sign `xml` (a response with a signature template) with the IdP's key.
@@ -207,6 +236,16 @@ fn unsigned_xml(idp: &Idp, spec: &Spec) -> String {
         statement.session_index = Some("session-1".to_string());
         if let Some(instant) = spec.authn_instant {
             statement.authn_instant = instant;
+        }
+    }
+    if spec.signed != SignedPart::Response {
+        let mut template = samael::signature::Signature::template(&assertion.id, &idp.cert);
+        for reference in &mut template.signed_info.reference {
+            reference.digest_method.algorithm = samael::signature::DigestAlgorithm::Sha256;
+        }
+        assertion.signature = Some(template);
+        if spec.signed == SignedPart::Assertion {
+            response.signature = None;
         }
     }
     response.to_string().unwrap()
@@ -311,6 +350,7 @@ impl Fixture {
             not_on_or_after: Utc::now() + Duration::minutes(5),
             authn_instant: None,
             authn_classes: Vec::new(),
+            signed: SignedPart::Response,
         }
     }
 
@@ -2956,6 +2996,7 @@ async fn a_sign_in_from_a_new_device_raises_the_alert_and_the_first_one_does_not
 mod cores;
 mod drafts;
 mod encrypted;
+mod idp_shapes;
 mod link;
 mod reauth;
 mod signed;

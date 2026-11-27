@@ -83,7 +83,6 @@ Content-Type: application/json
   "idp_sso_url": "https://acme.okta.com/app/xxx/sso/saml",
   "idp_certificate": "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----",
   "sign_requests": false,
-  "want_assertions_signed": true,
   "attribute_mapping": {
     "email": "email",
     "name": "displayName",
@@ -93,7 +92,7 @@ Content-Type: application/json
 ```
 
 Lullaby will provide:
-- **Entity ID**: `https://auth.example.com/saml/acme-corp`
+- **Entity ID**: `https://auth.example.com/sso/saml/acme-corp/metadata`
 - **ACS URL**: `https://auth.example.com/sso/saml/acme-corp/acs`
 - **Metadata URL**: `https://auth.example.com/sso/saml/acme-corp/metadata`
 
@@ -204,6 +203,8 @@ The `amr` of an SSO session is `["sso"]`, or `["sso", "idp_mfa"]` when the IdP s
 An e-mail address on a verified domain of organization O that leaves an account ends the account's links in O, in the same transaction, and its sessions bound to O: the address changed (`POST /account/email/change/:token`), detached (`DELETE /credentials/:id`), merged away (`POST /merge/confirm`, the donor's addresses), or changed by the console (`PATCH /admin/users/:id`). An account that O manages (`users.managed_by_org_id`) keeps its links. The `sso_links_deleted` alert (with `reason`) goes to the account's own addresses outside O's domains. The next sign-in through O meets the first-link proof again.
 
 ## Supported Identity Providers
+
+Step-by-step setup for Okta and Microsoft Entra ID, over SAML and OIDC: [Okta and Microsoft Entra ID](sso-okta-entra.md).
 
 ### SAML 2.0
 - Okta

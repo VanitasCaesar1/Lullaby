@@ -3316,6 +3316,7 @@ async fn configure_sets_and_keeps_the_mfa_attestation() {
 }
 
 mod drafts;
+mod idp_shapes;
 mod link_proof;
 mod reauth;
 mod secret_reuse;
