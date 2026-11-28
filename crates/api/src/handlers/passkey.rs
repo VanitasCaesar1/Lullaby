@@ -252,6 +252,58 @@ pub(crate) async fn require_enrol_proof(
     }
 }
 
+/// After a factor was enrolled in a session with a fresh proof, record that proof on that session:
+/// add the factor's `amr` methods (`passkey` + `uv` for a user-verified passkey, `totp` for an
+/// app whose code was just verified) to the session's stored `amr`, so the rest of the session
+/// counts as signed in with a second factor (`console_guard::signed_in_with_second_factor`,
+/// `mfa_policy::require_org_mfa`). Without it an administrator who adds a first factor is
+/// refused `admin_mfa_sign_in_required` on the next console request and signed out, though the
+/// person just proved the new factor and could sign in again with it.
+///
+/// Only the session that enrolled (`claims.sid`, of the account that enrolled), and only when the
+/// request was authenticated by a real session: never for an enrolment-only or sign-in
+/// enrolment token (`claims` is `None` or `scope` is set), never for an SSO-bound session
+/// (`SSO_BINDING`; the storage call refuses a bound row too), never another session of the
+/// account. The new factor needs no stronger proof than the sign-in it just made possible: with
+/// no factor on the account, the person could sign in again with the new passkey (user-verified
+/// is two factors alone) or the app plus the password; with a factor on the account, enrolling
+/// another already needed a `factor_enrol` proof from the existing one.
+///
+/// A failure is logged, not raised: the factor is enrolled either way.
+pub(crate) async fn record_enrolment_assurance(
+    state: &AppState,
+    user_id: Uuid,
+    claims: Option<&lullaby_core::Claims>,
+    from_enrolment_token: bool,
+    methods: &[&str],
+) {
+    let Some(claims) = claims else { return };
+    if from_enrolment_token
+        || crate::sso_binding::current_is_bound()
+        || claims.lullaby.as_ref().is_some_and(|l| l.sso_org.is_some())
+    {
+        return;
+    }
+    let Some(session_id) = claims.sid.as_deref().and_then(|s| Uuid::parse_str(s).ok()) else {
+        return;
+    };
+    let methods: Vec<String> = methods.iter().map(|m| m.to_string()).collect();
+    match state
+        .storage
+        .sessions()
+        .add_session_amr(session_id, user_id, &methods)
+        .await
+    {
+        Ok(Some(_)) => {
+            tracing::info!(session_id = %session_id, ?methods, "Session assurance raised by a factor enrolled in it");
+        }
+        Ok(None) => {}
+        Err(e) => {
+            tracing::error!(session_id = %session_id, error = %e, "Could not record an enrolled factor on its session");
+        }
+    }
+}
+
 /// Start passkey registration. With a factor already on the account, needs a `factor_enrol`
 /// proof ([`require_enrol_proof`]).
 #[utoipa::path(
@@ -461,6 +513,18 @@ pub async fn passkey_register_finish(
         .delete_temp(&format!("{WEBAUTHN_REG_PROVEN_PREFIX}{}", req.session_id))
         .await;
     audit_passkey(&state, user_uuid, lullaby_common::AuditAction::PasskeyAdded).await;
+    // A user-verified credential is two factors on its own (`amr::passkey_methods`): this
+    // session proved it just now.
+    if new_passkey.user_verified {
+        record_enrolment_assurance(
+            &state,
+            user_uuid,
+            claims.as_ref().map(|Extension(c)| c),
+            scope.is_some(),
+            &["passkey", "uv"],
+        )
+        .await;
+    }
 
     Ok(Json(PasskeyInfo {
         id: stored_passkey.id,

@@ -6226,7 +6226,7 @@
         "tags": [
           "Sign up"
         ],
-        "summary": "Create the real account from a fully-populated pending registration and\nissue tokens, or, when the MFA policy requires a second factor, the enrolment challenge\ninstead (no token exists until policy MFA is satisfied). Consumes (deletes) the pending\nrecord on success.",
+        "summary": "Create the real account from a fully-populated pending registration and\nissue tokens, or, when an organization that owns the address's domain requires MFA, the\nenrolment challenge instead. The global `mandatory` policy returns tokens with `mfa_prompt`. Consumes (deletes) the pending\nrecord on success.",
         "description": "# Errors\n- `400` expired token / signup not finished (email unverified or no password)\n- `409` email became a real account meanwhile (sign in)",
         "operationId": "register_email_complete",
         "requestBody": {
@@ -6241,7 +6241,7 @@
         },
         "responses": {
           "200": {
-            "description": "Tokens, or the enrolment challenge when the MFA policy requires a second factor",
+            "description": "Tokens (with `mfa_prompt` when the MFA policy asks for a passkey), or the enrolment challenge when the domain's organization requires MFA",
             "content": {
               "application/json": {
                 "schema": {
@@ -11701,6 +11701,13 @@
           "is_new_user": {
             "type": "boolean"
           },
+          "mfa_prompt": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "The account has no second factor and the MFA policy asks clients to offer one\n(`mandatory`, `prompt_only_at_sign_in`, `prompt_at_sign_in_and_sign_up`). Sign-up is not\nblocked by it; the app or site decides whether to show a passkey step."
+          },
           "refresh_token": {
             "type": "string"
           },
@@ -12729,6 +12736,13 @@
               },
               "is_new_user": {
                 "type": "boolean"
+              },
+              "mfa_prompt": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "The account has no second factor and the MFA policy asks clients to offer one\n(`mandatory`, `prompt_only_at_sign_in`, `prompt_at_sign_in_and_sign_up`). Sign-up is not\nblocked by it; the app or site decides whether to show a passkey step."
               },
               "refresh_token": {
                 "type": "string"

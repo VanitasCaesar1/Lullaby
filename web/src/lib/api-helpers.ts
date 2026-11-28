@@ -535,8 +535,9 @@ export async function startEmailSignup(email: string, captchaToken?: string, cli
 }
 
 /**
- * Enter the code, set the password, create the account: the tokens of the new account, or (when the MFA policy
- * requires a second factor) the enrolment challenge, `requires_mfa` with `enrollment_required`.
+ * Enter the code, set the password, create the account: the tokens of the new account (with `mfa_prompt` when the
+ * global policy asks for a second factor), or, when the address's organization requires MFA, the enrolment challenge,
+ * `requires_mfa` with `enrollment_required`.
  */
 export async function finishEmailSignup(
   signupToken: string,

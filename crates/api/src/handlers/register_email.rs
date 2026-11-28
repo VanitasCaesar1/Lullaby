@@ -476,11 +476,16 @@ pub struct RegisterEmailCompleteResponse {
     pub expires_in: u64,
     pub is_new_user: bool,
     pub session_id: String,
+    /// The account has no second factor and the MFA policy asks clients to offer one
+    /// (`mandatory`, `prompt_only_at_sign_in`, `prompt_at_sign_in_and_sign_up`). Sign-up is not
+    /// blocked by it; the app or site decides whether to show a passkey step.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mfa_prompt: Option<bool>,
 }
 
 /// Create the real account from a fully-populated pending registration and
-/// issue tokens, or, when the MFA policy requires a second factor, the enrolment challenge
-/// instead (no token exists until policy MFA is satisfied). Consumes (deletes) the pending
+/// issue tokens, or, when an organization that owns the address's domain requires MFA, the
+/// enrolment challenge instead. The global `mandatory` policy returns tokens with `mfa_prompt`. Consumes (deletes) the pending
 /// record on success.
 ///
 /// # Errors
@@ -493,7 +498,7 @@ pub struct RegisterEmailCompleteResponse {
     operation_id = "register_email_complete",
     request_body = RegisterEmailCompleteRequest,
     responses(
-        (status = 200, description = "Tokens, or the enrolment challenge when the MFA policy requires a second factor", body = SignInOutcome<RegisterEmailCompleteResponse>),
+        (status = 200, description = "Tokens (with `mfa_prompt` when the MFA policy asks for a passkey), or the enrolment challenge when the domain's organization requires MFA", body = SignInOutcome<RegisterEmailCompleteResponse>),
         (status = 403, description = "Refused", body = crate::handlers::org_sign_in::OrgSignInRefusal),
         (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody),
         (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
@@ -587,12 +592,11 @@ async fn complete_registration(
     // tokens are issued so they list the membership.
     super::jit::apply_jit_membership(&state, &user).await;
 
-    // The MFA policy (the sign-in experience, or an organization that owns the address's domain
-    // and requires MFA) decides before any token exists: a new account has no factor, so it is
-    // given the enrolment challenge, as a password sign-in would be.
-    if super::mfa_policy::first_factor_policy(&state, &user).await?
-        == super::mfa_policy::FirstFactorMfa::EnrollmentRequired
-    {
+    // An organization that owns the address's domain and requires MFA decides before any token
+    // exists: the new account has no factor, so it is given the enrolment challenge. The global
+    // `mandatory` policy does not block sign-up; it only sets `mfa_prompt` (founder, 28 Nov 2026).
+    let mfa_gate = super::mfa_policy::sign_up_policy(&state, &user).await?;
+    if mfa_gate == super::mfa_policy::FirstFactorMfa::EnrollmentRequired {
         let challenge = super::mfa_policy::create_enrollment_challenge(
             &state,
             &user,
@@ -701,6 +705,7 @@ async fn complete_registration(
         expires_in: state.config.jwt.access_token_ttl_secs,
         is_new_user: true,
         session_id: session.id.to_string(),
+        mfa_prompt: (mfa_gate == super::mfa_policy::FirstFactorMfa::Prompt).then_some(true),
     })))
 }
 

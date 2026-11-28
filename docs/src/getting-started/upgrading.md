@@ -148,8 +148,9 @@ their own shapes. Code that matched the old bodies needs changing:
 
 **Behaviour you may notice.**
 
-- `POST /register/email/complete` no longer issues tokens while the MFA policy requires a second factor; it answers the
-  enrolment challenge (`requires_mfa`, `enrollment_required`, `mfa_token`), as a password sign-in does.
+- `POST /register/email/complete` no longer issues tokens while an organization that owns the address's domain requires
+  MFA; it answers the enrolment challenge (`requires_mfa`, `enrollment_required`, `mfa_token`), as a password sign-in
+  does. The global `mandatory` policy does not block sign-up: it answers tokens with `mfa_prompt: true`.
 - `/authorize` refuses `prompt=none` (`interaction_required`), `prompt=select_account` (`account_selection_required`) and
   a signed `request` object (`request_not_supported`) as a redirect to the app.
 - A client that asks for the terms gets no authorization code until the person accepted them (`403 terms_required` on

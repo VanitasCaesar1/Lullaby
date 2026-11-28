@@ -39,10 +39,12 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
 Changes to how a flow behaves, with no switch (before 1.0 they ship without one; see
 [the compatibility promise](docs/src/reference/compatibility.md)).
 
-- **Security:** `POST /register/email/complete` no longer issues tokens while the MFA policy requires a second factor
-  (`mandatory`, or an organization that owns the address's domain and requires MFA). It answers the enrolment
-  challenge instead (`requires_mfa`, `enrollment_required`, `mfa_token`), as a password sign-in does; the hosted
-  sign-up goes on to the enrolment step.
+- **Security:** `POST /register/email/complete` no longer issues tokens to an account an organization requires to use
+  MFA: when an organization that owns the address's domain requires MFA, it answers the enrolment challenge instead
+  (`requires_mfa`, `enrollment_required`, `mfa_token`), as a password sign-in does, and the hosted sign-up goes on to
+  the enrolment step. The global `mandatory` policy does not block sign-up: the answer carries tokens and
+  `mfa_prompt: true` (as the `prompt_*` policies do; `no_prompt` adds nothing), and the app or site decides whether to
+  ask for a passkey. The hosted sign-up shows its skippable passkey step then.
 - `/authorize` refuses what it cannot honour, as a redirect to the app: `prompt=none` with `interaction_required`,
   `prompt=select_account` with `account_selection_required`, a signed `request` object with `request_not_supported`
   (PAR refuses a pushed one with `400 request_not_supported`).
@@ -101,6 +103,11 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
 
 ### Fixed
 
+- An administrator who adds a passkey or an authenticator app in a browser session is no longer signed out of the
+  console (`403 admin_mfa_sign_in_required`) on the next request. The factor was just proven (a user-verified passkey
+  registration, or a verified code from the new app), so that session, and no other, records it in its `amr`
+  (`passkey` + `uv`, or `totp`). The same goes for `POST /switch-org` into an organization that requires MFA. An
+  organization-bound (SSO) session and an enrolment-only token are never raised.
 - `lullaby_info{version}` carries the server's version instead of `1.0.0`.
 
 ### Added
