@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": true,
-  "description": "The body of a delivery of this event. Receivers must ignore fields they do not know. metadata is free-form. Written from WebhookPayload (crates/common/src/webhook.rs) by UPDATE_CONTRACTS=1.",
+  "description": "The body of a delivery of this event. Receivers must ignore fields they do not know. metadata is typed where the event has a metadata struct (HookEvent::metadata_schema) and free-form otherwise. Written from WebhookPayload (crates/common/src/webhook.rs) by UPDATE_CONTRACTS=1.",
   "properties": {
     "actor": {
       "additionalProperties": true,

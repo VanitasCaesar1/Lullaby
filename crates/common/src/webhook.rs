@@ -640,6 +640,74 @@ impl WebhookPayload {
 /// What an organization's `Security.Alert` payload keeps of its metadata without `include_pii`.
 pub const ORGANIZATION_ALERT_METADATA_KEYS: &[&str] = &["alert", "user_id", "method"];
 
+/// The `metadata` of a `Security.Alert` delivery: the part every alert carries
+/// (`docs/src/advanced/webhooks.md`). The two places that raise alerts
+/// (`handlers/security_alert.rs`) build their metadata from this struct, and
+/// `contracts/webhooks/Security.Alert.v1.json` is its schema, so the wire shape and the contract
+/// cannot drift apart.
+///
+/// An alert may add keys beside these (an organization alert: a domain, a version, a webhook id;
+/// an account or operator alert: `signal`), which is why the schema allows additional properties.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, utoipa::ToSchema)]
+pub struct SecurityAlertMetadata {
+    /// The kind of alert (`account_locked`, `sso_key_changed`, `setup_link_issued`, ...).
+    pub alert: String,
+    /// The account the alert is about, when it is about one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(format = "uuid")]
+    pub user_id: Option<String>,
+    /// How the person proved themselves, for the alerts that follow a proof (`passkey`, `totp`,
+    /// `email_code`, `idp_reauth`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub method: Option<String>,
+    /// The request's country (ISO 3166-1 alpha-2), for an organization's alert. Dropped from an
+    /// organization's own webhook unless it has `include_pii`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ip_country: Option<String>,
+}
+
+impl SecurityAlertMetadata {
+    /// The metadata as the JSON object the audit event carries; the raiser may add keys to it.
+    pub fn into_map(self) -> serde_json::Map<String, serde_json::Value> {
+        match serde_json::to_value(self) {
+            Ok(serde_json::Value::Object(map)) => map,
+            _ => serde_json::Map::new(),
+        }
+    }
+}
+
+impl HookEvent {
+    /// The JSON Schema (2020-12) of this event's `metadata`, or `None` while it is free-form
+    /// (`contracts/README.md`, "Not yet listed"). A typed event lists its struct here.
+    pub fn metadata_schema(self) -> Option<serde_json::Value> {
+        use utoipa::PartialSchema;
+        match self {
+            HookEvent::SecurityAlert => {
+                let mut schema = serde_json::to_value(SecurityAlertMetadata::schema()).ok()?;
+                schema["description"] = serde_json::json!(
+                    "What every Security.Alert carries in metadata. An alert may add keys beside \
+                     these (a domain, a version, a webhook id, signal), so receivers must ignore \
+                     keys they do not know."
+                );
+                schema["additionalProperties"] = serde_json::json!(true);
+                // An absent optional key is left out of the body, never sent as null.
+                if let Some(properties) = schema["properties"].as_object_mut() {
+                    for property in properties.values_mut() {
+                        if let Some(types) = property["type"].as_array() {
+                            let kept: Vec<_> = types.iter().filter(|t| *t != "null").collect();
+                            if let [only] = kept.as_slice() {
+                                property["type"] = (*only).clone();
+                            }
+                        }
+                    }
+                }
+                Some(schema)
+            }
+            _ => None,
+        }
+    }
+}
+
 /// One event ready to be queued for one hook: its wire name and the body to deliver.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WebhookEvent {

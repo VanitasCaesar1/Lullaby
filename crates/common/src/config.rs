@@ -123,6 +123,7 @@ mod ldap_config {
     }
 }
 
+#[cfg_attr(test, derive(serde::Serialize))]
 #[derive(Debug, Deserialize)]
 pub struct Config {
     pub server: ServerConfig,
@@ -188,6 +189,7 @@ pub struct Config {
 
 /// What the server counts about sign-ins (`[telemetry]`, docs/src/advanced/telemetry.md).
 /// Counts stay in this deployment: they are read from `/metrics` and go nowhere else.
+#[cfg_attr(test, derive(serde::Serialize))]
 #[derive(Debug, Clone, Deserialize)]
 pub struct TelemetryConfig {
     /// Count requests on the sign-in routes and completed sign-ins by route, outcome and client
@@ -219,6 +221,7 @@ impl TelemetryConfig {
 /// email or SMS code for signing in and signing up, and no email or SMS is sent (no provider is asked
 /// to send or check it). Each use is audited (`TestMode.CodeUsed`).
 /// Boot refuses it on the production deployment.
+#[cfg_attr(test, derive(serde::Serialize))]
 #[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct TestModeConfig {
@@ -514,6 +517,7 @@ fn is_https_url(raw: &str) -> bool {
 /// Google and Sign in with Apple settings: which client ids a provider's ID tokens may be
 /// issued to. Client secrets and the Apple signing key are not here; they stay in the
 /// environment (see `handlers/social.rs`).
+#[cfg_attr(test, derive(serde::Serialize))]
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct SocialConfig {
     #[serde(default)]
@@ -524,6 +528,7 @@ pub struct SocialConfig {
 
 /// One social provider. Off unless configured: with `enabled` unset, a provider is offered
 /// exactly when it has a client id.
+#[cfg_attr(test, derive(serde::Serialize))]
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct SocialProviderConfig {
     /// `Some(true)` offers the provider, `Some(false)` switches it off, unset (the default)
@@ -659,6 +664,7 @@ pub const DEFAULT_WEBAUTHN_ORIGIN: &str = "http://localhost:3005";
 /// The TXT record and the well-known file need no setting. The CNAME method points
 /// `_lullaby-verification.{domain}` at `{token}.{cname_zone}`, a zone the operator runs; with no
 /// zone set the server refuses that method.
+#[cfg_attr(test, derive(serde::Serialize))]
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct DomainVerificationConfig {
     /// Zone of the CNAME targets, e.g. `verify.example.com` (env
@@ -690,6 +696,7 @@ impl DomainVerificationConfig {
 /// `https://...` origin; Android native sends
 /// `android:apk-key-hash:<base64url(sha256(signing cert))>`, built by the
 /// service from `android_apk_key_hashes`.
+#[cfg_attr(test, derive(serde::Serialize))]
 #[derive(Debug, Clone, Deserialize)]
 pub struct WebauthnConfig {
     /// Relying-party ID: the registrable domain shared by every client (e.g. `example.com`).
@@ -776,12 +783,14 @@ impl WebauthnConfig {
     }
 }
 
+#[cfg_attr(test, derive(serde::Serialize))]
 #[derive(Debug, Deserialize)]
 pub struct ServerConfig {
     pub host: String,
     pub port: u16,
 }
 
+#[cfg_attr(test, derive(serde::Serialize))]
 #[derive(Debug, Deserialize)]
 pub struct JwtConfig {
     pub access_token_ttl_secs: u64,
@@ -792,6 +801,7 @@ pub struct JwtConfig {
     pub mobile_refresh_token_ttl_secs: u64,
 }
 
+#[cfg_attr(test, derive(serde::Serialize))]
 #[derive(Debug, Deserialize)]
 pub struct StorageConfig {
     /// PostgreSQL connection URL (e.g. postgres://user:pass@host/db)
@@ -802,6 +812,7 @@ pub struct StorageConfig {
     pub path: String,
 }
 
+#[cfg_attr(test, derive(serde::Serialize))]
 #[derive(Debug, Deserialize)]
 pub struct SecurityConfig {
     pub password_min_length: usize,
@@ -880,6 +891,7 @@ pub struct SecurityConfig {
 /// Key persistence configuration — fixes the ephemeral key problem.
 /// When paths are set, keys are loaded from disk (or generated and saved on first run).
 /// When paths are empty, keys are generated in-memory (legacy behavior).
+#[cfg_attr(test, derive(serde::Serialize))]
 #[derive(Debug, Clone, Deserialize, Default)]
 pub struct KeyConfig {
     /// Path to the HS256 secret file for access tokens (e.g., "keys/hs256.key")
@@ -1311,6 +1323,7 @@ fn allow_insecure(env: &dyn Fn(&str) -> Option<String>) -> bool {
 
 /// PostgreSQL pool settings. Each field can be overridden by `DATABASE_<FIELD>`
 /// in upper case, e.g. `DATABASE_MAX_CONNECTIONS`.
+#[cfg_attr(test, derive(serde::Serialize))]
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct DatabaseConfig {
     /// Upper bound on open connections.
@@ -1416,6 +1429,7 @@ impl DatabaseConfig {
 }
 
 /// CORS configuration — controls which origins can call Lullaby APIs
+#[cfg_attr(test, derive(serde::Serialize))]
 #[derive(Debug, Clone, Deserialize)]
 pub struct CorsConfig {
     /// Allowed origins. Empty = allow all. Use ["*"] for wildcard.
@@ -1450,6 +1464,7 @@ fn default_cors_max_age() -> u64 {
 /// counted from `detected_at`. Set them to the deadlines that apply to you; the defaults follow
 /// common rules (24 hours: an early warning to the national security authority, as under NIS2;
 /// 72 hours: a personal-data breach to the data-protection regulator, as under the GDPR).
+#[cfg_attr(test, derive(serde::Serialize))]
 #[derive(Debug, Clone, Deserialize)]
 pub struct IncidentsConfig {
     /// Hours from detection to the report to the security authority (1 to 720).
@@ -1500,6 +1515,7 @@ impl IncidentsConfig {
 }
 
 /// Data retention configuration — how long to keep various data types
+#[cfg_attr(test, derive(serde::Serialize))]
 #[derive(Debug, Clone, Deserialize)]
 pub struct RetentionConfig {
     /// Days to keep login history entries (0 = forever)
@@ -1555,6 +1571,7 @@ fn default_webhook_delivery_days() -> u32 {
 }
 
 /// Cache configuration (Dragonfly/Redis)
+#[cfg_attr(test, derive(serde::Serialize))]
 #[derive(Debug, Clone, Deserialize)]
 pub struct CacheConfig {
     /// Enable Dragonfly/Redis cache layer

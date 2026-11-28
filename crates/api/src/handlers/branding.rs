@@ -160,10 +160,15 @@ fn stylesheet(css: Option<String>, uri: &Uri) -> Response {
 
 /// GET /branding/custom.css
 pub async fn deployment_css(State(state): State<AppState>, uri: Uri) -> Response {
-    stylesheet(
-        state.brand.deployment().settings.look.custom_css.clone(),
-        &uri,
-    )
+    let css = state.brand.deployment().settings.look.custom_css.clone();
+    if let Some(css) = &css {
+        crate::deprecation::note_css_served(
+            lullaby_common::deprecation::Registry::embedded(),
+            css,
+            "deployment",
+        );
+    }
+    stylesheet(css, &uri)
 }
 
 /// GET /branding/apps/:client_id/custom.css
@@ -173,10 +178,16 @@ pub async fn app_css(
     uri: Uri,
 ) -> Result<Response, ApiError> {
     let row = state.storage.branding().client(&client_id).await?;
-    Ok(stylesheet(
-        row.and_then(|r| r.settings.look.custom_css),
-        &uri,
-    ))
+    let css = row.and_then(|r| r.settings.look.custom_css);
+    if let Some(css) = &css {
+        // The row exists, so `client_id` is a registered app: a bounded label.
+        crate::deprecation::note_css_served(
+            lullaby_common::deprecation::Registry::embedded(),
+            css,
+            &client_id,
+        );
+    }
+    Ok(stylesheet(css, &uri))
 }
 
 /// GET /branding/assets/:file

@@ -47,6 +47,7 @@ const MAX_CLIENT_ID_LEN: usize = 128;
 /// restart. Every other column (branding, description, creation time, JWT template, consent) is
 /// the console's and is never touched. Unknown keys are refused, which also refuses a literal
 /// `secret = "..."`: a secret is only ever named through `secret_env`.
+#[cfg_attr(test, derive(serde::Serialize))]
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BootstrapClient {

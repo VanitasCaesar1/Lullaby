@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": true,
-  "description": "The body of a delivery of this event. Receivers must ignore fields they do not know. metadata is free-form. Written from WebhookPayload (crates/common/src/webhook.rs) by UPDATE_CONTRACTS=1.",
+  "description": "The body of a delivery of this event. Receivers must ignore fields they do not know. metadata is typed where the event has a metadata struct (HookEvent::metadata_schema) and free-form otherwise. Written from WebhookPayload (crates/common/src/webhook.rs) by UPDATE_CONTRACTS=1.",
   "properties": {
     "actor": {
       "additionalProperties": true,
@@ -67,10 +67,30 @@
     },
     "metadata": {
       "additionalProperties": true,
-      "type": [
-        "object",
-        "null"
-      ]
+      "description": "What every Security.Alert carries in metadata. An alert may add keys beside these (a domain, a version, a webhook id, signal), so receivers must ignore keys they do not know.",
+      "properties": {
+        "alert": {
+          "description": "The kind of alert (`account_locked`, `sso_key_changed`, `setup_link_issued`, ...).",
+          "type": "string"
+        },
+        "ip_country": {
+          "description": "The request's country (ISO 3166-1 alpha-2), for an organization's alert. Dropped from an\norganization's own webhook unless it has `include_pii`.",
+          "type": "string"
+        },
+        "method": {
+          "description": "How the person proved themselves, for the alerts that follow a proof (`passkey`, `totp`,\n`email_code`, `idp_reauth`).",
+          "type": "string"
+        },
+        "user_id": {
+          "description": "The account the alert is about, when it is about one.",
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "alert"
+      ],
+      "type": "object"
     },
     "organization_id": {
       "format": "uuid",

@@ -29,9 +29,9 @@ Done for 1.0 (28 Nov 2026), from `docs/designs/flows-and-contracts.md`:
   guarded by a Playwright suite against a real server.
 - **Sign-in counters** in `/metrics`, and the sign-up and magic-link MFA step.
 
-Still open from that design before the freeze: `config.txt` (config keys and environment variables) and `branding.txt`,
-which need a typed key list first; typed per-event webhook `metadata`; the server code that emits deprecation warnings
-(built with the first real entry); the legacy webhook headers through a deprecation.
+Still open from that design before the freeze: typed `metadata` for the 21 webhook events other than `Security.Alert`
+(it is built at about a hundred audit call sites; `contracts/README.md`, "Not yet listed"); the environment variables read
+outside configuration loading in `config.txt`; the legacy webhook headers through a deprecation.
 
 Done for 1.0 (27 Nov 2026):
 

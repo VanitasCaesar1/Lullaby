@@ -1,0 +1,198 @@
+# Every config.toml key (section.key) and environment variable of the server, with its type,
+# the variable that overrides it and its default (`env:NAME` is a variable with no key).
+# Exported from CONFIG_KEYS in crates/common/src/config_keys.rs.
+# One entry per line: name<TAB>attributes, sorted. Written by `UPDATE_CONTRACTS=1`; see README.md.
+branding.accent_color	type=string default=unset
+branding.background_color	type=string env=BRAND_BACKGROUND_COLOR default=unset
+branding.background_color_dark	type=string default=unset
+branding.background_image_url	type=string default=unset
+branding.button_style	type=enum default=unset
+branding.color_scheme	type=enum default=unset
+branding.corners	type=enum default=unset
+branding.custom_css	type=string default=unset
+branding.custom_font_url	type=string default=unset
+branding.default_locale	type=string env=DEFAULT_LOCALE default="en"
+branding.density	type=enum default=unset
+branding.elevation	type=enum default=unset
+branding.font	type=enum default=unset
+branding.gray_tint	type=string default=unset
+branding.icon_url	type=string env=BRAND_ICON_URL default=unset
+branding.layout	type=enum default=unset
+branding.login_message	type=string default=unset
+branding.logo_dark_url	type=string env=BRAND_LOGO_DARK_URL default=unset
+branding.logo_url	type=string env=BRAND_LOGO_URL default=unset
+branding.motion	type=enum default=unset
+branding.primary_color	type=string env=BRAND_PRIMARY_COLOR default=unset
+branding.primary_color_dark	type=string env=BRAND_PRIMARY_COLOR_DARK default=unset
+branding.privacy_url	type=string env=BRAND_PRIVACY_URL default=unset
+branding.product_name	type=string env=PRODUCT_NAME default="Lullaby"
+branding.show_powered_by	type=bool default=unset
+branding.support_url	type=string env=BRAND_SUPPORT_URL default=unset
+branding.terms_url	type=string env=BRAND_TERMS_URL default=unset
+cache.default_ttl_secs	type=int default=300
+cache.enabled	type=bool default=false
+cache.pool_size	type=int default=10
+cache.url	type=string env=DRAGONFLY_URL,REDIS_URL default=""
+clients[].access_token_ttl_secs	type=int default=unset
+clients[].allowed_origins	type=list default=[]
+clients[].first_party	type=bool default=false
+clients[].id	type=string default=-
+clients[].max_sessions_per_user	type=int default=5
+clients[].name	type=string default=-
+clients[].native	type=bool default=false
+clients[].passwordless_sign_up	type=bool default=false
+clients[].post_logout_redirect_uris	type=list default=[]
+clients[].redirect_uris	type=list default=[]
+clients[].refresh_absolute_ttl_secs	type=int default=unset
+clients[].refresh_inactivity_ttl_secs	type=int default=unset
+clients[].require_pkce	type=bool default=true
+clients[].rotate_refresh_tokens	type=bool default=true
+clients[].scopes	type=list default=[]
+clients[].secret_env	type=string default=unset
+clients[].type	type=enum:public|confidential default=-
+conditional_access.allowed_countries	type=list default=[]
+conditional_access.allowed_ips	type=list default=[]
+conditional_access.ip_allowlist_enabled	type=bool default=false
+conditional_access.require_mfa_untrusted	type=bool default=false
+conditional_access.trusted_ips	type=list default=[]
+cors.allowed_origins	type=list env=CORS_ALLOWED_ORIGINS default=[]
+cors.max_age_secs	type=int default=3600
+database.acquire_timeout_secs	type=int env=DATABASE_ACQUIRE_TIMEOUT_SECS default=5
+database.idle_timeout_secs	type=int env=DATABASE_IDLE_TIMEOUT_SECS default=600
+database.max_connections	type=int env=DATABASE_MAX_CONNECTIONS default=20
+database.max_lifetime_secs	type=int env=DATABASE_MAX_LIFETIME_SECS default=1800
+database.min_connections	type=int env=DATABASE_MIN_CONNECTIONS default=1
+domain_verification.cname_zone	type=string env=DOMAIN_VERIFICATION_CNAME_ZONE default=unset
+email.api_base	type=string env=RESEND_API_BASE default="https://api.resend.com"
+email.api_key	type=secret env=RESEND_API_KEY,RESEND_API default=-
+email.base_url	type=string env=BASE_URL default="http://localhost:3005"
+email.from_email	type=string env=EMAIL_FROM default=""
+email.from_name	type=string env=EMAIL_FROM_NAME default=unset
+email.provider	type=enum:smtp|resend|webhook|log env=EMAIL_PROVIDER default=unset
+email.smtp.host	type=string env=SMTP_HOST default=""
+email.smtp.password	type=secret env=SMTP_PASSWORD default=-
+email.smtp.port	type=int env=SMTP_PORT default=unset
+email.smtp.security	type=enum:starttls|tls|none env=SMTP_SECURITY default="starttls"
+email.smtp.username	type=string env=SMTP_USERNAME default=""
+email.webhook.secret	type=secret env=EMAIL_WEBHOOK_SECRET default=-
+email.webhook.url	type=string env=EMAIL_WEBHOOK_URL default=""
+env:DEPLOYMENT_NAME	type=enum:development|production default=unset
+env:LULLABY_ALLOW_INSECURE	type=bool default=false
+env:LULLABY_CONFIG,CONFIG_PATH	type=string default=-
+env:PEER_CONSOLE_URL	type=string default=unset
+env:PROTECTION_KEY	type=secret default=-
+env:SIGNING_KEY_REVOKE_ENABLED	type=bool default=false
+env:TURNSTILE_SECRET	type=secret default=-
+incidents.authority_report_hours	type=int default=24
+incidents.regulator_report_hours	type=int default=72
+jwt.access_token_ttl_secs	type=int default=-
+jwt.issuer	type=string env=JWT_ISSUER default=-
+jwt.mobile_refresh_token_ttl_secs	type=int default=7776000
+jwt.refresh_token_ttl_secs	type=int default=-
+keys.hs256_secret_path	type=string default=""
+keys.rsa_private_key_path	type=string default=""
+keys.rsa_public_key_path	type=string default=""
+ldap.attr_display_name	type=string default="displayName"
+ldap.attr_email	type=string default="mail"
+ldap.attr_employee_id	type=string default="employeeID"
+ldap.attr_first_name	type=string default="givenName"
+ldap.attr_group_name	type=string default="cn"
+ldap.attr_last_name	type=string default="sn"
+ldap.base_dn	type=string default=""
+ldap.bind_dn	type=string default=""
+ldap.bind_password	type=string env=LDAP_BIND_PASSWORD default=""
+ldap.enabled	type=bool default=false
+ldap.group_search_base	type=string default=""
+ldap.group_search_filter	type=string default="(member={user_dn})"
+ldap.pool.connection_timeout_secs	type=int default=5
+ldap.pool.idle_timeout_secs	type=int default=300
+ldap.pool.max_connections	type=int default=10
+ldap.pool.min_connections	type=int default=1
+ldap.role_mappings	type=table default={}
+ldap.tls.ca_cert_path	type=string default=""
+ldap.tls.danger_accept_invalid_certs	type=bool default=false
+ldap.url	type=string default=""
+ldap.user_search_base	type=string default=""
+ldap.user_search_filter	type=string default="(|(sAMAccountName={login})(userPrincipalName={login}))"
+openfga.api_url	type=string default=-
+openfga.model_id	type=string default=-
+openfga.reconcile_apply	type=bool default=false
+openfga.store_id	type=string default=-
+openfga.token_env	type=string default=unset
+openfga.types.organization	type=string default="organization"
+openfga.types.role	type=string default="role"
+openfga.types.user	type=string default="user"
+openfga.write	type=bool default=false
+password_policy.breach_check_mode	type=enum:enforce|warn|off env=PASSWORD_BREACH_CHECK_MODE default="enforce"
+password_policy.expiry_warning_days	type=int default=14
+password_policy.max_age_days	type=int default=0
+password_policy.max_length	type=int default=128
+password_policy.min_length	type=int default=8
+password_policy.password_history_count	type=int default=5
+password_policy.reject_breached	type=bool default=true
+password_policy.require_digit	type=bool default=true
+password_policy.require_lowercase	type=bool default=true
+password_policy.require_special	type=bool default=false
+password_policy.require_uppercase	type=bool default=true
+retention.audit_log_days	type=int default=365
+retention.cleanup_interval_hours	type=int default=24
+retention.expired_session_days	type=int default=30
+retention.login_history_days	type=int default=90
+retention.temp_data_days	type=int default=1
+retention.webhook_delivery_days	type=int default=30
+security.admin_mfa_required	type=bool env=ADMIN_MFA_REQUIRED default=true
+security.allow_admin_impersonation	type=bool default=true
+security.console_step_up_required	type=bool env=CONSOLE_STEP_UP_REQUIRED default=true
+security.detect_suspicious_logins	type=bool default=false
+security.enforce_session_binding	type=bool default=false
+security.enterprise_sso_enabled	type=bool env=ENTERPRISE_SSO_ENABLED default=false
+security.impersonation_ttl_secs	type=int default=900
+security.lockout_duration_secs	type=int default=-
+security.max_login_attempts	type=int default=-
+security.mfa_challenge_ttl_secs	type=int default=300
+security.otp_ttl_secs	type=int default=300
+security.password_min_length	type=int default=-
+security.platform_alert_email	type=string env=PLATFORM_ALERT_EMAIL default=""
+security.progressive_lockout	type=bool default=true
+security.refresh_token_rotation	type=bool default=true
+security.require_email_verification	type=bool default=false
+security.require_reverify_new_ip	type=bool default=false
+security.scim_enabled	type=bool env=SCIM_ENABLED default=false
+security.test_account_register	type=bool env=AUTH_ENABLE_UNVERIFIED_REGISTER default=false
+server.host	type=string env=HOST default=-
+server.port	type=int env=PORT default=-
+sms.enabled	type=bool env=SMS_ENABLED default=false
+sms.message	type=string default="{code} is your {product} verification code. It expires in {minutes} minutes."
+sms.message_central.account_country	type=string env=MESSAGE_CENTRAL_COUNTRY default=""
+sms.message_central.api_base	type=string default="https://cpaas.messagecentral.com"
+sms.message_central.customer_id	type=string env=MESSAGE_CENTRAL_CUSTOMER_ID default=""
+sms.message_central.password	type=secret env=MESSAGE_CENTRAL_PASSWORD default=-
+sms.otp_expiry_secs	type=int default=300
+sms.otp_length	type=int default=6
+sms.provider	type=enum:message_central|twilio|webhook|log env=SMS_PROVIDER default=unset
+sms.twilio.account_sid	type=string env=TWILIO_ACCOUNT_SID default=""
+sms.twilio.api_base	type=string default="https://api.twilio.com"
+sms.twilio.auth_token	type=secret env=TWILIO_AUTH_TOKEN default=-
+sms.twilio.from	type=string env=TWILIO_FROM default=""
+sms.twilio.messaging_service_sid	type=string env=TWILIO_MESSAGING_SERVICE_SID default=""
+sms.webhook.secret	type=secret env=SMS_WEBHOOK_SECRET default=-
+sms.webhook.url	type=string env=SMS_WEBHOOK_URL default=""
+social.apple.enabled	type=bool env=SOCIAL_APPLE_ENABLED default=unset
+social.apple.native_client_ids	type=list env=APPLE_BUNDLE_ID default=[]
+social.apple.web_client_id	type=string env=APPLE_CLIENT_ID default=unset
+social.google.enabled	type=bool env=SOCIAL_GOOGLE_ENABLED default=unset
+social.google.native_client_ids	type=list env=GOOGLE_IOS_CLIENT_ID,GOOGLE_ANDROID_CLIENT_ID default=[]
+social.google.web_client_id	type=string env=GOOGLE_CLIENT_ID default=unset
+step_up.app_purposes	type=list default=[]
+storage.database_url	type=string env=DATABASE_URL default=""
+storage.path	type=string default=""
+telemetry.sign_in_counters	type=bool env=TELEMETRY_SIGN_IN_COUNTERS default=true
+test_mode.allow_loopback_http_issuer	type=bool env=TEST_MODE_ALLOW_LOOPBACK_HTTP_ISSUER default=false
+test_mode.code	type=string env=TEST_MODE_CODE default=unset
+test_mode.identifiers	type=list env=TEST_MODE_IDENTIFIERS default=[]
+webauthn.allow_subdomains	type=bool env=WEBAUTHN_ALLOW_SUBDOMAINS default=true
+webauthn.android_apk_key_hashes	type=list env=WEBAUTHN_ANDROID_APK_KEY_HASHES default=[]
+webauthn.origins	type=list env=WEBAUTHN_RP_ORIGINS default=["http://localhost:3005"]
+webauthn.require_user_verification	type=bool default=true
+webauthn.rp_id	type=string env=WEBAUTHN_RP_ID default="localhost"
+webauthn.rp_name	type=string env=WEBAUTHN_RP_NAME default=unset

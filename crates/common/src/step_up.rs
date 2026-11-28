@@ -62,6 +62,7 @@ pub const ANCHORED_STEP_UP_PURPOSES: &[&str] = &[
 ];
 
 /// `[step_up]`: what an operator's apps add to the step-up purposes.
+#[cfg_attr(test, derive(serde::Serialize))]
 #[derive(Debug, Clone, Default, serde::Deserialize)]
 pub struct StepUpConfig {
     /// Purposes an app defines for its own sensitive actions (`app_purposes = ["payout_approve"]`):
