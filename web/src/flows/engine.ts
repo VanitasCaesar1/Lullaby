@@ -10,6 +10,9 @@ export const HISTORY_VERSION = 1
 /** The notice every non-resumable step shows when its state is gone (an existing key; no new words). */
 export const LOST_STATE_NOTICE = 'ul.too_long_sign_in_again'
 
+/** The notice a recovery step shows when its state is gone (a recovery has no sign-in to go back to). */
+export const RECOVERY_LOST_NOTICE = 'recover.too_long_start_again'
+
 export interface Located {
   flow: FlowDefinition
   step: StepDefinition

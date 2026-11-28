@@ -78,3 +78,14 @@ export function useClearOnRefusal(status: StepStatus, clear: () => void): void {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status.failures])
 }
+
+/** What each scope lets the app do, in the page's language (the consent and device pages). */
+export function scopeDescriptions(): Record<string, string> {
+  return {
+    openid: tr('scope.openid', "Verify your identity"),
+    profile: tr('scope.profile', "View your name and profile picture"),
+    email: tr('scope.email', "View your email address"),
+    phone: tr('scope.phone', "View your phone number"),
+    offline_access: tr('scope.offline_access', "Stay signed in"),
+  }
+}

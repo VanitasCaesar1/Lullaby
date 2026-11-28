@@ -13,7 +13,7 @@ export function FlowFrame({ handle }: { handle: FlowHandle }) {
   if (handle.step.component) last.current = handle.step.component
   const Screen = handle.step.component ?? last.current
   return (
-    <SignInFrame page={handle.page} step={handle.step.id}>
+    <SignInFrame page={handle.page} step={handle.step.id} size={handle.step.wide ? 'wide' : 'default'}>
       {Screen ? <Screen {...handle.props} /> : null}
     </SignInFrame>
   )

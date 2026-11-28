@@ -13,7 +13,7 @@ const CODES = new Set(
   (JSON.parse(readFileSync(resolve(__dirname, '..', '..', '..', 'contracts', 'errors.json'), 'utf8')) as { code: string }[]).map((c) => c.code),
 )
 
-const DEFINITION_FILES = ['identify', 'signIn', 'signUp', 'mfa', 'magicLink', 'ssoReturn', 'invitation', 'finishSignIn']
+const DEFINITION_FILES = ['identify', 'signIn', 'signUp', 'mfa', 'magicLink', 'ssoReturn', 'invitation', 'finishSignIn', 'recovery', 'consent', 'device', 'orgSetup']
 
 describe('the definition files', () => {
   it('are found (a wrong glob in vitest.config.ts would find none, and fail here)', () => {
@@ -22,7 +22,7 @@ describe('the definition files', () => {
       .filter((n) => DEFINITION_FILES.includes(n))
       .sort()
     expect(found).toEqual([...DEFINITION_FILES].sort())
-    expect(FLOW_LIST.map((f) => f.id)).toEqual(['identify', 'sign-in', 'sign-up', 'mfa', 'magic-link', 'sso-return', 'invitation', 'finish'])
+    expect(FLOW_LIST.map((f) => f.id)).toEqual(['identify', 'sign-in', 'sign-up', 'mfa', 'magic-link', 'sso-return', 'invitation', 'finish', 'recovery', 'consent', 'device', 'org-setup'])
   })
 })
 
@@ -66,8 +66,9 @@ describe('every outcome leads to a declared step or ending', () => {
   it('a step with a call or an enter names the routes it uses', () => {
     for (const { step } of allSteps) {
       if (step.call || step.enter) {
-        // A step that only routes (the magic-link waiting step, the portal confirm) calls nothing.
-        if (step.routes.length === 0) expect(['sign-in/magic-link-sent', 'sso-return/confirm'], step.id).toContain(step.id)
+        // A step that only routes (the magic-link waiting step, the portal confirm, the texted reset's code, which travels
+        // with the new password) calls nothing.
+        if (step.routes.length === 0) expect(['sign-in/magic-link-sent', 'sso-return/confirm', 'recovery/phone-code'], step.id).toContain(step.id)
         for (const route of step.routes) expect(route, step.id).toMatch(/^(GET|POST|PUT|DELETE) \/\S+$/)
       }
     }
@@ -83,8 +84,10 @@ describe('every outcome leads to a declared step or ending', () => {
 
 describe('no step is unreachable', () => {
   it('every step can be reached from a page that starts a flow, by outcomes and endings', () => {
-    // Where a page starts one: identify (UniversalLogin), the emailed link, the SSO return, the invitation.
-    const roots = ['identify', 'magic-link', 'sso-return', 'invitation'].map((id) => FLOWS[id].start)
+    // Where a page starts one: identify (UniversalLogin), the emailed link, the SSO return, the invitation, the consent,
+    // device and setup pages, and each of the five recovery pages (a flow's `entries`).
+    const roots = ['identify', 'magic-link', 'sso-return', 'invitation', 'consent', 'device', 'org-setup', 'recovery']
+      .flatMap((id) => [FLOWS[id].start, ...(FLOWS[id].entries ?? [])])
     const seen = new Set<string>()
     const walk = (stepId: string) => {
       if (seen.has(stepId)) return
@@ -135,17 +138,25 @@ describe('finishSignIn', () => {
 })
 
 describe('what survives a refresh', () => {
-  it('only identify and the waiting steps are resumable', () => {
+  it('only identify, the waiting steps and the first step of a page that needs nothing but what the person types are resumable', () => {
     const resumable = allSteps.filter((s) => s.step.resumable).map((s) => s.step.id).sort()
-    expect(resumable).toEqual(['identify/identifier', 'invitation/accept', 'sign-in/magic-link-sent'])
+    expect(resumable).toEqual([
+      'device/code', 'identify/identifier', 'invitation/accept', 'recovery/email-password', 'recovery/email-request',
+      'recovery/identify', 'recovery/phone-number', 'sign-in/magic-link-sent',
+    ])
   })
 
   it('every other step\'s lost state is a step that needs nothing the page lost', () => {
     for (const { step } of allSteps) {
       if (step.resumable) continue
       const target = findStep(FLOWS, step.lostState.goTo)!.step
-      // Identify, or the step that starts again from what the address still holds (the link, the handoff).
-      expect(['identify/identifier', 'magic-link/verify', 'sso-return/finish', 'invitation/accept'], step.id).toContain(target.id)
+      // Identify, or the step that starts again from what the address still holds (the link, the handoff, the code, the
+      // reset link's token, the app's request) or from nothing (the setup portal reads its cookie).
+      expect([
+        'identify/identifier', 'magic-link/verify', 'sso-return/finish', 'invitation/accept', 'recovery/email-request',
+        'recovery/email-password', 'recovery/phone-number', 'recovery/identify', 'recovery/cancel', 'consent/load',
+        'device/code', 'org-setup/open',
+      ], step.id).toContain(target.id)
     }
   })
 
@@ -162,7 +173,8 @@ describe('captcha', () => {
   it('is set on the steps the server gates (CAPTCHA_STEPS before the flows)', () => {
     const gated = allSteps.filter((s) => s.step.captcha).map((s) => s.step.id).sort()
     expect(gated).toEqual([
-      'identify/identifier', 'sign-in/change-password', 'sign-in/email-code', 'sign-in/password', 'sign-in/phone-password',
+      'identify/identifier', 'recovery/choose', 'recovery/code', 'recovery/email-request', 'recovery/identify',
+      'recovery/phone-number', 'sign-in/change-password', 'sign-in/email-code', 'sign-in/password', 'sign-in/phone-password',
       'sign-in/sms-code', 'sign-up/email-code', 'sign-up/password',
     ])
   })

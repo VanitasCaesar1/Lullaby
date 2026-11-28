@@ -81,7 +81,8 @@ const yesNo = (value) => (value ? 'yes' : 'no')
 function flowSection(flow, pageOf) {
   const out = []
   out.push(`## ${flow.id}`, '')
-  out.push(`**Page id:** ${flow.page ? code(flow.page) : `none of its own; it takes the calling page's (${pageOf})`}. **Starts at:** ${code(flow.start)}.`)
+  const entries = flow.entries?.length ? `, or, for another page, ${flow.entries.map(code).join(', ')}` : ''
+  out.push(`**Page id:** ${flow.page ? code(flow.page) : `none of its own; it takes the calling page's (${pageOf})`}. **Starts at:** ${code(flow.start)}${entries}.`)
   if (flow.needsToken) out.push('It refuses to start without an access token.')
   out.push('', '```text', diagram(flow), '```', '')
 
@@ -171,7 +172,7 @@ function render({ flows, pageIds }) {
     '',
     '| Case | What happens |',
     '|---|---|',
-    '| Refresh | Only `identify/identifier` and the waiting steps (a sign-in link was sent; an invitation) survive. Every other step needs the address, a code request or a short-lived token that the page no longer has, so it goes back to the sign-in start with "That took too long. Sign in again." |',
+    '| Refresh | Only `identify/identifier`, the waiting steps (a sign-in link was sent; an invitation) and the first step of a page that needs nothing but what the person types or the address still holds (the recovery pages\' first steps, the device code) survive. Every other step needs the address, a code request or a short-lived token that the page no longer has, so it goes back to the sign-in start with "That took too long. Sign in again." A recovery step goes back to its page\'s first step with "That took too long. Start again."; the consent, device and setup pages start again from what their address or cookie still holds. |',
     '| Back and Forward | Move between steps. A step that cannot be restored goes to its lost-state target by replacing the entry, so Back never returns to it. Leaving a flow\'s first step (identify, the page an emailed link opens) replaces its entry instead of adding one, so Back from the sign-in\'s first entry leaves the sign-in. |',
     '| Back after the server accepted a step | Goes to the earlier step\'s lost-state target (for example, Back from the authenticator code does not return to the password). |',
     '| A second tab | Each tab is independent. |',
@@ -196,8 +197,7 @@ function render({ flows, pageIds }) {
     '|---|---|',
     ...pageIds.map((id) => `| ${code(id)} | ${pageFlows(id)} |`),
     '',
-    'The `mfa` page id is set while the `mfa` flow runs, on whichever page hosts it. `recovery`, `consent`, `device`',
-    'and `org-setup` are carried by pages that do not run from definitions yet. `signed-out` is reserved.',
+    'The `mfa` page id is set while the `mfa` flow runs, on whichever page hosts it. `signed-out` is reserved.',
     '',
   )
 

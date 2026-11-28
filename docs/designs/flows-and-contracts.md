@@ -1940,7 +1940,8 @@ routes from `/identify`'s answer.
 | | `finish/consent` | `POST /authorize/consent` | allow or deny → the return | no | `identify/identifier` |
 | | `finish/return` | `POST /authorize` or `POST /web/session` | `ok` → `location.replace` | none | none |
 
-Recovery, consent (as its own flow), device and organization setup are mapped in Phase 5. The unused
+Recovery, consent (as its own flow), device and organization setup are mapped in Phase 5 (`web/src/flows/`: `recovery`,
+`consent`, `device`, `org-setup`; `docs/src/reference/flows.md` lists their steps). The unused
 `POST /register/email/resume` (which resumes a sign-up from a `signup_token`) is not used for refresh, for the same
 reason as Alternative J: it would keep a token the pages deliberately keep out of storage.
 

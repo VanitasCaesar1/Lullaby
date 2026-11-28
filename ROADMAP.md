@@ -31,8 +31,7 @@ Done for 1.0 (28 Nov 2026), from `docs/designs/flows-and-contracts.md`:
 
 Still open from that design before the freeze: `config.txt` (config keys and environment variables) and `branding.txt`,
 which need a typed key list first; typed per-event webhook `metadata`; the server code that emits deprecation warnings
-(built with the first real entry); the legacy webhook headers through a deprecation; the recovery, device and
-organization-setup flows on definitions (the last item of the design).
+(built with the first real entry); the legacy webhook headers through a deprecation.
 
 Done for 1.0 (27 Nov 2026):
 

@@ -30,7 +30,7 @@ These are the defaults. A step lists only its exceptions.
 
 | Case | What happens |
 |---|---|
-| Refresh | Only `identify/identifier` and the waiting steps (a sign-in link was sent; an invitation) survive. Every other step needs the address, a code request or a short-lived token that the page no longer has, so it goes back to the sign-in start with "That took too long. Sign in again." |
+| Refresh | Only `identify/identifier`, the waiting steps (a sign-in link was sent; an invitation) and the first step of a page that needs nothing but what the person types or the address still holds (the recovery pages' first steps, the device code) survive. Every other step needs the address, a code request or a short-lived token that the page no longer has, so it goes back to the sign-in start with "That took too long. Sign in again." A recovery step goes back to its page's first step with "That took too long. Start again."; the consent, device and setup pages start again from what their address or cookie still holds. |
 | Back and Forward | Move between steps. A step that cannot be restored goes to its lost-state target by replacing the entry, so Back never returns to it. Leaving a flow's first step (identify, the page an emailed link opens) replaces its entry instead of adding one, so Back from the sign-in's first entry leaves the sign-in. |
 | Back after the server accepted a step | Goes to the earlier step's lost-state target (for example, Back from the authenticator code does not return to the password). |
 | A second tab | Each tab is independent. |
@@ -53,17 +53,16 @@ The step id is internal (`data-lx-step` on the card, for the browser suite) and 
 |---|---|
 | `sign-in` | `identify`, `sign-in`, `sso-return` |
 | `sign-up` | `sign-up` |
-| `recovery` | none yet |
+| `recovery` | `recovery` |
 | `mfa` | `mfa` |
-| `device` | none yet |
-| `consent` | none yet |
-| `org-setup` | none yet |
+| `device` | `device` |
+| `consent` | `consent` |
+| `org-setup` | `org-setup` |
 | `invitation` | `invitation` |
 | `magic-link` | `magic-link` |
 | `signed-out` | none yet |
 
-The `mfa` page id is set while the `mfa` flow runs, on whichever page hosts it. `recovery`, `consent`, `device`
-and `org-setup` are carried by pages that do not run from definitions yet. `signed-out` is reserved.
+The `mfa` page id is set while the `mfa` flow runs, on whichever page hosts it. `signed-out` is reserved.
 
 ## identify
 
@@ -487,21 +486,342 @@ Where a step differs from the defaults above:
 | `finish/terms` | Reached | Only from a `terms_required` refusal of `POST /authorize`; accepting runs `finish/return` again. |
 | `finish/consent` | The call | Made by the consent page this step opens (it moves onto definitions in Phase 5). |
 
+## recovery
+
+**Page id:** `recovery`. **Starts at:** `recovery/identify`, or, for another page, `recovery/email-request`, `recovery/email-password`, `recovery/phone-number`, `recovery/cancel`.
+
+```text
++------------------------+
+| recovery/email-request |
++------------------------+
+    ok  -->  [recovery/email-sent]
+
++---------------------+
+| recovery/email-sent |
++---------------------+
+    (the flow's defaults only)
+
++-------------------------+
+| recovery/email-password |
++-------------------------+
+    ok  -->  [recovery/email-done]
+
++---------------------+
+| recovery/email-done |
++---------------------+
+    (the flow's defaults only)
+
++-----------------------+
+| recovery/phone-number |
++-----------------------+
+    ok  -->  [recovery/phone-code]
+
++---------------------+
+| recovery/phone-code |
++---------------------+
+    ok  -->  [recovery/phone-password]
+
++-------------------------+
+| recovery/phone-password |
++-------------------------+
+    ok  -->  [recovery/phone-done]
+
++---------------------+
+| recovery/phone-done |
++---------------------+
+    (the flow's defaults only)
+
++-------------------+
+| recovery/identify |
++-------------------+
+    ok  -->  [recovery/choose]
+
++-----------------+
+| recovery/choose |
++-----------------+
+    ok  -->  [recovery/code]
+
++---------------+
+| recovery/code |
++---------------+
+    ok          -->  [recovery/password]
+    view:more   -->  [recovery/choose]
+    view:other  -->  [recovery/choose]
+
++-------------------+
+| recovery/password |
++-------------------+
+    ok  -->  [recovery/done]
+
++---------------+
+| recovery/done |
++---------------+
+    (the flow's defaults only)
+
++-----------------+
+| recovery/cancel |
++-----------------+
+    ok  -->  [recovery/cancelled]
+
++--------------------+
+| recovery/cancelled |
++--------------------+
+    (the flow's defaults only)
+```
+
+| Step | Screen | Server calls | Survives a refresh | After a refresh, Back or Forward it cannot restore |
+|---|---|---|---|---|
+| `recovery/email-request` | yes | `POST /password/reset/request` | yes | none |
+| `recovery/email-sent` | yes | none | no | `recovery/email-request`, with the notice |
+| `recovery/email-password` | yes | `POST /password/reset/:token` | yes | none |
+| `recovery/email-done` | yes | none | no | `recovery/email-password` |
+| `recovery/phone-number` | yes | `POST /reset-password/initiate` | yes | none |
+| `recovery/phone-code` | yes | none | no | `recovery/phone-number`, with the notice |
+| `recovery/phone-password` | yes | `POST /reset-password/complete` | no | `recovery/phone-number`, with the notice |
+| `recovery/phone-done` | yes | none | no | `recovery/phone-number` |
+| `recovery/identify` | yes | `POST /recovery/initiate` | yes | none |
+| `recovery/choose` | yes | `POST /recovery/send` | no | `recovery/identify`, with the notice |
+| `recovery/code` | yes | `POST /recovery/send`<br>`POST /recovery/verify` | no | `recovery/identify`, with the notice |
+| `recovery/password` | yes | `POST /recovery/complete` | no | `recovery/identify`, with the notice |
+| `recovery/done` | yes | none | no | `recovery/identify` |
+| `recovery/cancel` | yes | `POST /recovery/hold/cancel` | no | `recovery/cancel` |
+| `recovery/cancelled` | yes | none | no | `recovery/cancel` |
+
+When the server asks for the security check (`captcha_required`), these steps run their call once more with the widget's token: `recovery/email-request`, `recovery/phone-number`, `recovery/identify`, `recovery/choose`, `recovery/code`.
+
+Where a step differs from the defaults above:
+
+| Step | Case | What happens |
+|---|---|---|
+| `recovery/email-request` | The answer | The same whether or not the address has an account: "Check your email". |
+| `recovery/email-password` | The link | Its token is in the address, so a refresh shows the form again; a spent or wrong one is refused with its words. |
+| `recovery/phone-code` | The code | Not checked here: it travels with the new password, so a wrong one is refused at the next step. |
+| `recovery/identify` | The security check | The call goes without a token first; the server asks for one only once this client has asked about many identifiers. |
+| `recovery/choose` | A backup code | Sends nothing: goes straight to the code. |
+| `recovery/code` | invalid_code | Stay, with the words that say to check the code or try another way. |
+| `recovery/code` | invalid_token | Stay, with "This recovery has expired. Start again." |
+| `recovery/code` | Other ways | Goes to `recovery/choose` with the attempt kept (the way chosen sent its code, so that step is not one Back can return to). |
+| `recovery/code` | A second way is needed | An account with an authenticator app or a passkey needs two different ways: the first goes back to `recovery/choose` without the way it proved. |
+| `recovery/cancel` | No token | The token leaves the address as soon as it is read, so a refresh finds none and says the link is incomplete. |
+
+## consent
+
+**Page id:** `consent`. **Starts at:** `consent/load`.
+
+```text
++--------------+
+| consent/load |
++--------------+
+    ok          -->  [consent/ask]
+    view:error  -->  [consent/error]
+
++-------------+
+| consent/ask |
++-------------+
+    ok  -->  redirected
+
++---------------+
+| consent/error |
++---------------+
+    (the flow's defaults only)
+```
+
+| Step | Screen | Server calls | Survives a refresh | After a refresh, Back or Forward it cannot restore |
+|---|---|---|---|---|
+| `consent/load` | yes | `GET /branding` | no | `consent/load` |
+| `consent/ask` | yes | `POST /authorize/consent` | no | `consent/load` |
+| `consent/error` | yes | none | no | `consent/load` |
+
+Where a step differs from the defaults above:
+
+| Step | Case | What happens |
+|---|---|---|
+| `consent/ask` | Refused (401) | Leaves to sign in again with this request: to the app's sign-in when it held the token, else the hosted sign-in with a way back here. |
+| `consent/ask` | Any other refusal | Stay; the server's words, or "Couldn't send your answer to the app". |
+
+## device
+
+**Page id:** `device`. **Starts at:** `device/code`.
+
+```text
++-------------+
+| device/code |
++-------------+
+    ok  -->  [device/approve]
+
++----------------+
+| device/approve |
++----------------+
+    ok           -->  [device/connected]
+    view:denied  -->  [device/denied]
+
++------------------+
+| device/connected |
++------------------+
+    (the flow's defaults only)
+
++---------------+
+| device/denied |
++---------------+
+    (the flow's defaults only)
+```
+
+| Step | Screen | Server calls | Survives a refresh | After a refresh, Back or Forward it cannot restore |
+|---|---|---|---|---|
+| `device/code` | yes | `GET /device/status` | yes | none |
+| `device/approve` | yes | `POST /device/authorize` | no | `device/code` |
+| `device/connected` | yes | none | no | `device/code` |
+| `device/denied` | yes | none | no | `device/code` |
+
+Where a step differs from the defaults above:
+
+| Step | Case | What happens |
+|---|---|---|
+| `device/code` | A code the server does not know | Stay; the server's words, or "Couldn't find that code", and the code stays in the field. |
+| `device/approve` | Refused (401) | Leaves to sign in, and comes back to `/device?code=` with the code. |
+
+## org-setup
+
+**Page id:** `org-setup`. **Starts at:** `org-setup/open`.
+
+```text
++----------------+
+| org-setup/open |
++----------------+
+    view:domain      -->  [org-setup/domain]
+    view:connection  -->  [org-setup/connection]
+    view:test        -->  [org-setup/test]
+    view:submit      -->  [org-setup/submit]
+    view:directory   -->  [org-setup/directory]
+    view:finish      -->  [org-setup/finish]
+    view:code        -->  [org-setup/code]
+    view:gone        -->  [org-setup/gone]
+
++----------------+
+| org-setup/code |
++----------------+
+    view:domain      -->  [org-setup/domain]
+    view:connection  -->  [org-setup/connection]
+    view:test        -->  [org-setup/test]
+    view:submit      -->  [org-setup/submit]
+    view:directory   -->  [org-setup/directory]
+    view:finish      -->  [org-setup/finish]
+
++------------------+
+| org-setup/domain |
++------------------+
+    view:domain      -->  [org-setup/domain]
+    view:connection  -->  [org-setup/connection]
+    view:test        -->  [org-setup/test]
+    view:submit      -->  [org-setup/submit]
+    view:directory   -->  [org-setup/directory]
+    view:finish      -->  [org-setup/finish]
+
++----------------------+
+| org-setup/connection |
++----------------------+
+    view:domain      -->  [org-setup/domain]
+    view:connection  -->  [org-setup/connection]
+    view:test        -->  [org-setup/test]
+    view:submit      -->  [org-setup/submit]
+    view:directory   -->  [org-setup/directory]
+    view:finish      -->  [org-setup/finish]
+
++----------------+
+| org-setup/test |
++----------------+
+    view:domain      -->  [org-setup/domain]
+    view:connection  -->  [org-setup/connection]
+    view:test        -->  [org-setup/test]
+    view:submit      -->  [org-setup/submit]
+    view:directory   -->  [org-setup/directory]
+    view:finish      -->  [org-setup/finish]
+
++------------------+
+| org-setup/submit |
++------------------+
+    view:domain      -->  [org-setup/domain]
+    view:connection  -->  [org-setup/connection]
+    view:test        -->  [org-setup/test]
+    view:submit      -->  [org-setup/submit]
+    view:directory   -->  [org-setup/directory]
+    view:finish      -->  [org-setup/finish]
+
++---------------------+
+| org-setup/directory |
++---------------------+
+    view:domain      -->  [org-setup/domain]
+    view:connection  -->  [org-setup/connection]
+    view:test        -->  [org-setup/test]
+    view:submit      -->  [org-setup/submit]
+    view:directory   -->  [org-setup/directory]
+    view:finish      -->  [org-setup/finish]
+
++------------------+
+| org-setup/finish |
++------------------+
+    view:domain      -->  [org-setup/domain]
+    view:connection  -->  [org-setup/connection]
+    view:test        -->  [org-setup/test]
+    view:submit      -->  [org-setup/submit]
+    view:directory   -->  [org-setup/directory]
+    view:finish      -->  [org-setup/finish]
+    ok               -->  [org-setup/done]
+
++----------------+
+| org-setup/done |
++----------------+
+    (the flow's defaults only)
+
++----------------+
+| org-setup/gone |
++----------------+
+    (the flow's defaults only)
+```
+
+| Step | Screen | Server calls | Survives a refresh | After a refresh, Back or Forward it cannot restore |
+|---|---|---|---|---|
+| `org-setup/open` | yes | `GET /setup/state` | no | `org-setup/open` |
+| `org-setup/code` | yes | `POST /setup/open`<br>`POST /setup/verify`<br>`GET /setup/state` | no | `org-setup/open` |
+| `org-setup/domain` | yes | `POST /setup/domains`<br>`POST /setup/domains/:id/verify`<br>`DELETE /setup/domains/:id`<br>`GET /setup/state` | no | `org-setup/open` |
+| `org-setup/connection` | yes | `POST /setup/sso/saml`<br>`POST /setup/sso/oidc`<br>`POST /setup/sso/saml/prepare`<br>`GET /setup/state` | no | `org-setup/open` |
+| `org-setup/test` | yes | `POST /setup/sso/tests`<br>`GET /setup/state` | no | `org-setup/open` |
+| `org-setup/submit` | yes | `POST /setup/sso/draft/submit`<br>`DELETE /setup/sso/draft`<br>`GET /setup/state` | no | `org-setup/open` |
+| `org-setup/directory` | yes | `POST /setup/scim/directory`<br>`POST /setup/scim/tokens`<br>`DELETE /setup/scim/tokens/:id`<br>`POST /setup/fresh-code`<br>`POST /setup/fresh-code/verify`<br>`GET /setup/state` | no | `org-setup/open` |
+| `org-setup/finish` | yes | `POST /setup/complete`<br>`GET /setup/state` | no | `org-setup/open` |
+| `org-setup/done` | yes | none | no | `org-setup/open` |
+| `org-setup/gone` | yes | none | no | `org-setup/open` |
+
+Where a step differs from the defaults above:
+
+| Step | Case | What happens |
+|---|---|---|
+| `org-setup/open` | A refresh | The cookie is the session, so the portal opens again at its first step; the token is gone from the address, so without a session the link "doesn't work". |
+| `org-setup/code` | A wrong code | Stay; the portal's words for it, and the field is emptied. |
+| `org-setup/test` | Start the test | Leaves for the identity provider and returns to `/org-setup/test`, which opens this step. |
+
 ## Routes by flow
 
 Every server route the flows call, from the steps' definitions.
 
 | Route | Flows |
 |---|---|
+| `DELETE /setup/domains/:id` | `org-setup` |
+| `DELETE /setup/scim/tokens/:id` | `org-setup` |
+| `DELETE /setup/sso/draft` | `org-setup` |
 | `GET /2fa/passkeys` | `finish` |
 | `GET /account/legal/pending` | `finish` |
+| `GET /branding` | `consent` |
+| `GET /device/status` | `device` |
+| `GET /setup/state` | `org-setup` |
 | `POST /2fa/passkey/register/finish` | `mfa`, `finish` |
 | `POST /2fa/passkey/register/start` | `mfa`, `finish` |
 | `POST /2fa/totp/enable` | `mfa` |
 | `POST /2fa/totp/setup` | `mfa` |
 | `POST /account/consents` | `finish` |
 | `POST /authorize` | `finish` |
-| `POST /authorize/consent` | `finish` |
+| `POST /authorize/consent` | `finish`, `consent` |
+| `POST /device/authorize` | `device` |
 | `POST /email/otp/send` | `sign-in`, `sign-up` |
 | `POST /email/otp/verify` | `sign-in`, `sign-up` |
 | `POST /identify` | `identify` |
@@ -518,11 +838,34 @@ Every server route the flows call, from the steps' definitions.
 | `POST /magic-link/verify` | `magic-link` |
 | `POST /organizations/invitations/:token/accept` | `invitation` |
 | `POST /otp/send` | `sign-in` |
+| `POST /password/reset/:token` | `recovery` |
+| `POST /password/reset/request` | `recovery` |
 | `POST /phone/otp/verify` | `sign-in` |
+| `POST /recovery/complete` | `recovery` |
+| `POST /recovery/hold/cancel` | `recovery` |
+| `POST /recovery/initiate` | `recovery` |
+| `POST /recovery/send` | `recovery` |
+| `POST /recovery/verify` | `recovery` |
 | `POST /register/email/complete` | `sign-up` |
 | `POST /register/email/password` | `sign-up` |
 | `POST /register/email/start` | `sign-up` |
 | `POST /register/email/verify` | `sign-up` |
+| `POST /reset-password/complete` | `recovery` |
+| `POST /reset-password/initiate` | `recovery` |
+| `POST /setup/complete` | `org-setup` |
+| `POST /setup/domains` | `org-setup` |
+| `POST /setup/domains/:id/verify` | `org-setup` |
+| `POST /setup/fresh-code` | `org-setup` |
+| `POST /setup/fresh-code/verify` | `org-setup` |
+| `POST /setup/open` | `org-setup` |
+| `POST /setup/scim/directory` | `org-setup` |
+| `POST /setup/scim/tokens` | `org-setup` |
+| `POST /setup/sso/draft/submit` | `org-setup` |
+| `POST /setup/sso/oidc` | `org-setup` |
+| `POST /setup/sso/saml` | `org-setup` |
+| `POST /setup/sso/saml/prepare` | `org-setup` |
+| `POST /setup/sso/tests` | `org-setup` |
+| `POST /setup/verify` | `org-setup` |
 | `POST /sso/:org_slug/start` | `identify`, `sign-in`, `mfa` |
 | `POST /sso/handoff` | `sso-return` |
 | `POST /switch-org` | `invitation` |

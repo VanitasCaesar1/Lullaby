@@ -28,7 +28,7 @@ import { readReturnTo } from '@/lib/returnTo'
 import { DEFAULT_SIGN_IN_OPTIONS, type SignInOptions } from '@/lib/sign-in-options'
 import {
   applyResult, continueTarget, findStep, historyState, newContext, nextFor, readHistoryState, restoreFrom, signedInTarget,
-  LOST_STATE_NOTICE, type Located,
+  LOST_STATE_NOTICE, RECOVERY_LOST_NOTICE, type Located,
 } from './engine'
 import { FLOWS } from './index'
 import type {
@@ -73,9 +73,10 @@ const CAPTCHA_WAIT_MS = 250
 
 interface View { flowId: string; stepId: string; direction: 'forward' | 'backward' }
 
-/** The words of a lost-state notice key. Only the existing key exists; the literal keeps it in the catalogue check. */
+/** The words of a lost-state notice key: the sign-in's, and the recovery's. The literals keep them in the catalogue check. */
 const noticeText = (key: string | null | undefined): string =>
-  key === LOST_STATE_NOTICE ? tr('ul.too_long_sign_in_again', "That took too long. Sign in again.") : ''
+  key === LOST_STATE_NOTICE ? tr('ul.too_long_sign_in_again', "That took too long. Sign in again.")
+    : key === RECOVERY_LOST_NOTICE ? tr('recover.too_long_start_again', "That took too long. Start again.") : ''
 
 const currentUrl = () => `${window.location.pathname}${window.location.search}${window.location.hash}`
 const routerIdx = () => (typeof window.history.state?.idx === 'number' ? (window.history.state.idx as number) : 0)

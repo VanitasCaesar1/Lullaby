@@ -55,7 +55,10 @@ Changes to how a flow behaves, with no switch (before 1.0 they ship without one;
   focus moves to the new step's heading. Differences from the old pages: SSO and magic-link sign-ins end with the
   passkey nudge too; a failed finish returns to the identify step with the error; the invitation page sends a refresh or
   Back to `/account/organizations`; a magic-link token leaves the address after it is verified, and a link of an app
-  client opened in another browser tells the person to go back to their device.
+  client opened in another browser tells the person to go back to their device. The recovery, consent, device and
+  organization-setup pages run on flows too: a refresh or Back in the middle of a recovery starts it again with a
+  notice (nothing typed stays in the history), the ladder's captcha shows up front, and a refused consent or device
+  session leaves with `location.replace`.
 
 ### Deprecated
 

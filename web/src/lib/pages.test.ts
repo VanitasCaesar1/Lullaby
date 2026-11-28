@@ -17,7 +17,10 @@ function list(file: string): Map<string, string> {
 }
 
 /** The page components that run `useFlow` and draw the running flow's step in `FlowFrame` (item 37). */
-const FLOW_HOSTS: string[] = ['UniversalLogin', 'SsoFinish', 'Invite', 'MagicLink']
+const FLOW_HOSTS: string[] = [
+  'UniversalLogin', 'SsoFinish', 'Invite', 'MagicLink', 'PasswordReset', 'PhonePasswordReset', 'PasswordResetComplete',
+  'RecoverAccount', 'RecoverCancel', 'DevicePage', 'ConsentPage', 'OrgSetup',
+]
 
 describe('hosted pages', () => {
   it('pageLabelOf answers for every path in contracts/hosted-pages.txt, with the words the server writes', () => {

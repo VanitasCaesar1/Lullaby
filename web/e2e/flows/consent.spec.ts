@@ -23,6 +23,21 @@ test.describe('consent', () => {
     expect((await app.exchange(req, back.code!, THIRD_PARTY_CLIENT_ID)).access_token).toBeTruthy()
   })
 
+  test('a refresh of the consent page loses the app\'s held token and signs in again with the same request', async ({ page, app, account }) => {
+    const a = await account()
+    const hosted = new Hosted(page)
+    const req = app.request({}, THIRD_PARTY_CLIENT_ID)
+    await hosted.open(req.url)
+    await hosted.identify(a.email)
+    await hosted.signInWithPassword(a.password)
+    await expect(page).toHaveURL(/\/authorize\/consent/)
+    await hosted.expectAt('consent', 'consent/ask')
+    await page.reload()
+    // The token is in memory only, and there is no cookie session: the person signs in, and comes back to this request.
+    await expect(page).toHaveURL(/\/universal-login\?.*return_to=/)
+    expect(decodeURIComponent(page.url())).toContain(`state=${req.state}`)
+  })
+
   test('Deny returns the person to the app with access_denied', async ({ page, app, account }) => {
     const a = await account()
     const hosted = new Hosted(page)

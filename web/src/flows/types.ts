@@ -20,6 +20,7 @@ import type { CaptchaConfig, IdentifyResponse, PendingTerms } from '@/lib/api-he
 import type { OAuthParams } from '@/lib/oauth'
 import type { PageId } from '@/lib/pages'
 import type { SignInOptions } from '@/lib/sign-in-options'
+import type { SetupState } from '@/lib/api/setup'
 
 /** A code from `contracts/errors.json`. The tests check that every error outcome a step maps is one of them. */
 export type ErrorCodeString = string
@@ -117,6 +118,8 @@ export interface StepDefinition {
   /** Where a refresh, Back or Forward onto a step that cannot be restored goes, with the notice key. */
   lostState: { goTo: string; notice?: string }
   timers?: { resend?: number; lockout?: boolean }
+  /** The page's wide card (consent, the setup portal). */
+  wide?: boolean
   /** Where this step differs from §1.5's defaults, in words, for the generated reference. */
   exceptions?: Record<string, string>
 }
@@ -128,6 +131,8 @@ export interface FlowDefinition {
   page?: PageId
   /** The step a flow starts at. */
   start: string
+  /** The other steps pages start it at (`recovery` has five pages); they pass one as `useFlow`'s `start`. */
+  entries?: string[]
   steps: StepDefinition[]
   /** The flow's answer for an outcome a step does not map. */
   defaults: Partial<Record<Outcome, Next>>
@@ -182,6 +187,23 @@ export interface FlowData {
   returnTo: string
   /** An SSO sign-in that the organization's portal started, waiting for the person to confirm it. */
   portal: { email: string; org: string; replacesOther: boolean; access: string; refresh: string }
+  /** Recovery in progress: what one step hands the next (the attempt, the way chosen, the code, the reset token). */
+  recovery: {
+    attemptId?: string
+    rung?: 'phone_code' | 'email_code' | 'backup_code'
+    proven?: string[]
+    requestId?: string
+    code?: string
+    resetToken?: string
+    cancelToken?: string
+    removal?: { authenticator: boolean; passkeys: boolean; at: string }
+  }
+  /** The consent page: the token the app's sign-in holds, and the app and scopes it asks about (or why it can't). */
+  consentApp: { bearer?: string; name?: string; scopes?: string[]; error?: string }
+  /** The device page: the app the code belongs to. */
+  deviceApp: { client_name: string; client_description?: string; client_logo?: string; scopes: string[] }
+  /** The setup portal: the token from the link (memory only), what the server holds, and the code just sent. */
+  setup: { token?: string; state?: SetupState; sent?: { requestId: string; masked: string } }
   /** The invitation's token and what accepting it answered. */
   invitation: {
     token: string

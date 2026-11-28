@@ -24,9 +24,13 @@ import { build } from 'vite'
  * move into definitions", to be replaced by the real figure from the first Phase 3 build. That build measured 11.9 KB:
  * the eight definitions carry the English of every refusal and notice they raise (the catalogues keep their own copy)
  * and the routes the reference lists, and the hook is 6 KB minified. `exceptions` (text for the reference) is already
- * dropped from the build. The limit is that figure with about 10% room; raising it again is a reviewed edit.
+ * dropped from the build. The limit was that figure with about 10% room (13 KB).
+ *
+ * Phase 5 (item 47) added the recovery, consent, device and org-setup flows: 15.6 KB. Each of those flows runs only
+ * on its own page, but this check measures all of src/flows together, so the limit moves with them, reviewed in the
+ * commit that added them: 17 KB, about 10% room again. Raising it again is a reviewed edit.
  */
-const LIMIT_BYTES = 13 * 1024
+const LIMIT_BYTES = 17 * 1024
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const flowsDir = path.join(webRoot, 'src', 'flows')
