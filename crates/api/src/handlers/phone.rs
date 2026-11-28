@@ -100,6 +100,7 @@ pub async fn request_otp(
     headers: HeaderMap,
     Json(mut req): Json<RequestOtpRequest>,
 ) -> Result<Json<RequestOtpResponse>, ApiError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     req.phone = super::otp::phone_input(&req.phone);
     super::sign_in_experience::require_captcha(
         &state,
@@ -405,6 +406,7 @@ pub async fn verify_otp(
     headers: HeaderMap,
     Json(mut req): Json<VerifyOtpRequest>,
 ) -> Result<Json<SignInOutcome<VerifyOtpResponse>>, SignInError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     req.phone = super::otp::phone_input(&req.phone);
     // Verify OTP via webhook
     let ctx = Ctx::new(&state, &headers, None);
@@ -633,6 +635,7 @@ pub async fn login_phone_password(
     headers: HeaderMap,
     Json(mut req): Json<PhonePasswordLoginRequest>,
 ) -> Result<Json<PhonePasswordLoginResponse>, SignInError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     req.phone = super::otp::phone_input(&req.phone);
     super::sign_in_experience::require_captcha(
         &state,

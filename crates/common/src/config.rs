@@ -177,10 +177,41 @@ pub struct Config {
     /// See [`TestModeConfig`].
     #[serde(default)]
     pub test_mode: TestModeConfig,
+    /// What the server counts about sign-ins (`[telemetry]`).
+    #[serde(default)]
+    pub telemetry: TelemetryConfig,
     /// Which deployment this process is (`DEPLOYMENT_NAME`, `PEER_CONSOLE_URL`). Environment
     /// only; `config.toml` cannot set it.
     #[serde(skip)]
     pub deployment: DeploymentConfig,
+}
+
+/// What the server counts about sign-ins (`[telemetry]`, docs/src/advanced/telemetry.md).
+/// Counts stay in this deployment: they are read from `/metrics` and go nowhere else.
+#[derive(Debug, Clone, Deserialize)]
+pub struct TelemetryConfig {
+    /// Count requests on the sign-in routes and completed sign-ins by route, outcome and client
+    /// (`lullaby_auth_requests_total`, `lullaby_sign_ins_total`). On by default.
+    /// Env: `TELEMETRY_SIGN_IN_COUNTERS`.
+    #[serde(default = "default_true")]
+    pub sign_in_counters: bool,
+}
+
+impl Default for TelemetryConfig {
+    fn default() -> Self {
+        Self {
+            sign_in_counters: true,
+        }
+    }
+}
+
+impl TelemetryConfig {
+    /// Apply `TELEMETRY_SIGN_IN_COUNTERS` (unset or not a boolean leaves the file's value).
+    pub fn apply_env(&mut self, env: &dyn Fn(&str) -> Option<String>) {
+        if let Some(v) = env_flag(env, "TELEMETRY_SIGN_IN_COUNTERS") {
+            self.sign_in_counters = v;
+        }
+    }
 }
 
 /// Test mode (`[test_mode]`, docs/src/advanced/test-mode.md): on a deployment that is not
@@ -1029,6 +1060,7 @@ impl Config {
         config.sms.apply_env(&|k| std::env::var(k).ok());
         config.email.apply_env(&|k| std::env::var(k).ok());
         config.test_mode.apply_env(&|k| std::env::var(k).ok());
+        config.telemetry.apply_env(&|k| std::env::var(k).ok());
         config.apply_branding_defaults();
 
         Ok(config)
@@ -1726,6 +1758,36 @@ lockout_duration_secs = 900
         c.social
             .apply_env(&env_of(&[("APPLE_BUNDLE_ID", "app.example")]));
         assert!(c.social.apple.is_enabled() && !c.social.google.is_enabled());
+    }
+
+    #[test]
+    fn sign_in_counters_are_on_by_default_and_the_file_and_env_turn_them_off() {
+        let c: Config = toml::from_str(BASE).expect("base config parses");
+        assert!(c.telemetry.sign_in_counters, "on by default");
+
+        let off: Config =
+            toml::from_str(&format!("{BASE}\n[telemetry]\nsign_in_counters = false\n"))
+                .expect("parses");
+        assert!(!off.telemetry.sign_in_counters, "the file turns them off");
+        let empty: Config = toml::from_str(&format!("{BASE}\n[telemetry]\n")).expect("parses");
+        assert!(
+            empty.telemetry.sign_in_counters,
+            "an empty table keeps the default"
+        );
+
+        // The environment wins over the file, in both directions; a typo changes nothing.
+        let mut t = off.telemetry.clone();
+        t.apply_env(&env_of(&[("TELEMETRY_SIGN_IN_COUNTERS", "on")]));
+        assert!(t.sign_in_counters);
+        let mut t = c.telemetry.clone();
+        t.apply_env(&env_of(&[("TELEMETRY_SIGN_IN_COUNTERS", "off")]));
+        assert!(!t.sign_in_counters);
+        let mut t = c.telemetry.clone();
+        t.apply_env(&env_of(&[("TELEMETRY_SIGN_IN_COUNTERS", "maybe")]));
+        assert!(
+            t.sign_in_counters,
+            "a value that is not a boolean is ignored"
+        );
     }
 
     #[test]

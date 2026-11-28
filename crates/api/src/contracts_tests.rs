@@ -512,6 +512,9 @@ async fn metrics_match_their_file() {
     }
     // A capped SSO start makes its (process-local) counter appear in the render.
     crate::handlers::metrics::count_sso_start_capped(uuid::Uuid::new_v4());
+    // So do the sign-in counters, once something was counted.
+    crate::sign_in_counters::count_request("/login", "ok", "none");
+    crate::sign_in_counters::count_sign_in("/login", "none");
     let state = test_state().await;
     let app = app_for(state.clone()).await;
     let (admin, token) = user_with_token(&state, UserRole::SuperAdmin).await;

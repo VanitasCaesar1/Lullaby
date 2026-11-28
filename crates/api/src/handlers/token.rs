@@ -78,6 +78,11 @@ pub async fn token(
     headers: HeaderMap,
     axum::Form(req): axum::Form<TokenRequest>,
 ) -> Result<Json<TokenResponse>, (StatusCode, Json<TokenErrorResponse>)> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
+    // Only the authorization-code grant is a sign-in; a refresh or a machine grant is not.
+    if req.grant_type != "authorization_code" {
+        crate::sign_in_counters::note_not_a_sign_in();
+    }
     match req.grant_type.as_str() {
         "authorization_code" => handle_authorization_code(&state, &headers, &req).await,
         "refresh_token" => handle_refresh_token(&state, &headers, &req).await,
@@ -181,6 +186,8 @@ async fn handle_authorization_code(
 
     // Validate client
     let (client_id, client_secret) = extract_client_credentials(headers, req)?;
+    // A client that sent its id in the Basic header is the one that signed in.
+    crate::sign_in_counters::note_client(Some(&client_id));
 
     if client_id != auth_code.client_id {
         return Err(token_error(

@@ -1747,8 +1747,17 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
         .merge(api_key_routes)
         .merge(events_routes)
         .merge(developer_routes)
-        .merge(userinfo_route)
-        .with_state(state);
+        .merge(userinfo_route);
+    // The sign-in counters (`sign_in_counters.rs`): a layer over the routes `recorded` lists, and
+    // none at all when `[telemetry] sign_in_counters` is off.
+    let router = match crate::sign_in_counters::plan(&state, &recorded) {
+        Some(plan) => router.layer(middleware::from_fn_with_state(
+            plan,
+            crate::sign_in_counters::layer,
+        )),
+        None => router,
+    }
+    .with_state(state);
     (router, recorded)
 }
 

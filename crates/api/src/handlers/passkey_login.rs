@@ -484,6 +484,7 @@ pub async fn passkey_login_finish(
     headers: HeaderMap,
     Json(req): Json<PasskeyLoginFinishRequest>,
 ) -> Result<Json<SignInOutcome<PasskeyLoginResponse>>, SignInError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     // Load the authentication state
     let session_key = format!("{}{}", WEBAUTHN_LOGIN_PREFIX, req.session_id);
     let state_json = state

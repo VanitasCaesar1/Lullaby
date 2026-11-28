@@ -50,6 +50,7 @@
 - [Languages](./advanced/languages.md)
 - [SMS and email delivery](./advanced/messaging.md)
 - [Test mode](./advanced/test-mode.md)
+- [Sign-in counters](./advanced/telemetry.md)
 - [OpenFGA mirror](./advanced/openfga.md)
 - [Abuse protection](./advanced/protection.md)
 - [Rate limiting](./advanced/rate-limiting.md)

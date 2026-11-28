@@ -70,6 +70,7 @@ pub async fn email_otp_send(
     headers: HeaderMap,
     Json(req): Json<EmailOtpSendRequest>,
 ) -> Result<Json<EmailOtpSendResponse>, ApiError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     super::sign_in_experience::require_captcha(
         &state,
         &headers,
@@ -360,6 +361,7 @@ pub async fn email_otp_verify(
     headers: HeaderMap,
     Json(req): Json<EmailOtpVerifyRequest>,
 ) -> Result<Json<SignInOutcome<EmailOtpVerifyResponse>>, SignInError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     let email = req.email.trim().to_lowercase();
 
     if !is_valid_email(&email) {

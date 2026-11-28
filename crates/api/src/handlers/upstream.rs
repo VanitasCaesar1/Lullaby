@@ -868,6 +868,7 @@ pub async fn upstream_token(
     headers: HeaderMap,
     Json(req): Json<UpstreamTokenRequest>,
 ) -> Result<Json<SignInOutcome<SocialTokenResponse>>, SignInError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     let provider = load_provider(&state, &provider_id).await?;
     require_method(&state, Method::Social(&provider.id)).await?;
 

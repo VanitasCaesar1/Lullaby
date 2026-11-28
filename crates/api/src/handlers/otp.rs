@@ -76,6 +76,7 @@ pub async fn otp_send(
     headers: HeaderMap,
     Json(mut req): Json<OtpSendRequest>,
 ) -> Result<Json<OtpSendResponse>, ApiError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     req.identifier = phone_input(&req.identifier);
     super::sign_in_experience::require_captcha(
         &state,
@@ -255,6 +256,7 @@ pub async fn otp_verify(
     headers: HeaderMap,
     Json(mut req): Json<OtpVerifyRequest>,
 ) -> Result<Json<SignInOutcome<OtpVerifyResponse>>, SignInError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     req.identifier = phone_input(&req.identifier);
     let phone = req.identifier.trim().to_string();
 

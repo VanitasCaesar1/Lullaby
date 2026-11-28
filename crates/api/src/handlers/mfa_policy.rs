@@ -136,6 +136,7 @@ pub(crate) async fn create_enrollment_challenge(
     }
     remember_first_factor(state, &token, first_factor).await?;
     tracing::info!(user_id = %user.id, "MFA enrollment required before tokens are issued");
+    crate::sign_in_counters::note_mfa_required();
     Ok(LoginResponse {
         requires_mfa: Some(true),
         mfa_token: Some(token),

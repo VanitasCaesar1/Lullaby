@@ -154,6 +154,7 @@ pub async fn register_email_start(
     headers: axum::http::HeaderMap,
     Json(req): Json<RegisterEmailStartRequest>,
 ) -> Result<Json<RegisterEmailStartResponse>, ApiError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     super::sign_in_experience::require_captcha(
         &state,
         &headers,
@@ -507,6 +508,7 @@ pub async fn register_email_complete(
     headers: HeaderMap,
     Json(req): Json<RegisterEmailCompleteRequest>,
 ) -> Result<Json<SignInOutcome<RegisterEmailCompleteResponse>>, SignInError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     let pending = load_pending(&state, &req.signup_token)
         .await
         .ok_or_else(expired_token)?;

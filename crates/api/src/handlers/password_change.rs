@@ -109,6 +109,7 @@ async fn issue(state: &AppState, user: &User, scope: Scope) -> Result<LoginRespo
             )
         })?;
     tracing::info!(user_id = %user.id, scope = ?scope, "Password change token issued");
+    crate::sign_in_counters::note_password_change_required();
     Ok(LoginResponse {
         password_change_required: Some(true),
         password_change_token: Some(token),

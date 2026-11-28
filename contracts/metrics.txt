@@ -1,6 +1,7 @@
 # Prometheus metric names, their type and label names, read from a rendered /metrics
 # (crates/api/src/handlers/metrics.rs, crates/api/src/scim/metrics.rs).
 # One entry per line: name<TAB>attributes, sorted. Written by `UPDATE_CONTRACTS=1`; see README.md.
+lullaby_auth_requests_total	type=counter labels=client,outcome,route
 lullaby_cache_available	type=gauge
 lullaby_info	type=gauge labels=version
 lullaby_login_failures_by_reason_24h	type=gauge labels=reason
@@ -17,6 +18,7 @@ lullaby_scim_queue_oldest_pending_seconds	type=gauge
 lullaby_scim_queue_pending	type=gauge
 lullaby_scim_requests_total	type=counter labels=outcome
 lullaby_sessions_active	type=gauge
+lullaby_sign_ins_total	type=counter labels=client,route
 lullaby_sso_start_capped_total	type=counter labels=org
 lullaby_up	type=gauge
 lullaby_users	type=gauge labels=status

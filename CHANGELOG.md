@@ -54,6 +54,10 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
 
 ### Added
 
+- Sign-in counters in `/metrics`: `lullaby_auth_requests_total{route,outcome,client}` and
+  `lullaby_sign_ins_total{route,client}` (`docs/src/advanced/telemetry.md`). Labels are the route pattern, the outcome
+  or error code, and a registered client id or a bucket; never a person, an address or a URL. On by default;
+  `[telemetry] sign_in_counters = false` (or `TELEMETRY_SIGN_IN_COUNTERS=false`) turns them off.
 - The contract registry (`contracts/`, `docs/designs/flows-and-contracts.md` §4): committed lists of what Lullaby
   promises (error codes, authorize parameters, hook events, the custom CSS parts, states, variants and page ids,
   design tokens, metrics, hosted pages, `@lullaby/auth-client`'s exports), each generated from its source and

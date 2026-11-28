@@ -53,6 +53,7 @@ mod scim_worker;
 #[cfg(test)]
 mod security_flow_tests;
 mod security_headers;
+mod sign_in_counters;
 #[cfg(test)]
 mod signing_keys_routes_tests;
 #[cfg(test)]

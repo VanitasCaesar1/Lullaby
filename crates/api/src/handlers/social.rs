@@ -149,6 +149,7 @@ pub async fn social_token(
     headers: HeaderMap,
     Json(req): Json<SocialTokenRequest>,
 ) -> Result<Json<SignInOutcome<SocialTokenResponse>>, SignInError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     let provider: SocialProvider = req.provider.parse().map_err(|()| unsupported_provider())?;
     super::sign_in_experience::require_method(
         &state,

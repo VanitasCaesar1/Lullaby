@@ -259,6 +259,7 @@ pub(crate) async fn create_mfa_challenge_with(
         methods.push("backup".to_string());
     }
 
+    crate::sign_in_counters::note_mfa_required();
     Ok(LoginResponse {
         access_token: None,
         refresh_token: None,
@@ -543,6 +544,7 @@ pub async fn login(
     headers: HeaderMap,
     Json(req): Json<LoginRequest>,
 ) -> Result<Json<LoginResponse>, SignInError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     super::sign_in_experience::require_captcha(
         &state,
         &headers,
@@ -985,6 +987,7 @@ pub async fn login_mfa(
     headers: HeaderMap,
     Json(req): Json<MfaVerifyRequest>,
 ) -> Result<Json<LoginResponse>, SignInError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     let client_ip = extract_ip(&headers);
     let user_agent = extract_ua(&headers);
     let device_name_hdr = extract_device_name(&headers);
@@ -1741,6 +1744,7 @@ pub async fn login_mfa_passkey_finish(
     headers: HeaderMap,
     Json(req): Json<PasskeyMfaFinishRequest>,
 ) -> Result<Json<LoginResponse>, SignInError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     let client_ip = extract_ip(&headers);
     let user_agent = extract_ua(&headers);
     let device_name_hdr = extract_device_name(&headers);
@@ -2286,6 +2290,7 @@ pub async fn login_ldap(
     headers: HeaderMap,
     Json(req): Json<LdapLoginRequest>,
 ) -> Result<Json<LoginResponse>, SignInError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     use lullaby_core::{LdapConfig, LdapPoolConfig, LdapService, LdapTlsConfig};
 
     // Check LDAP is configured and enabled

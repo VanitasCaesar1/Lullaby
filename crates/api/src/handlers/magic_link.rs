@@ -355,6 +355,7 @@ pub async fn magic_link_send(
     headers: HeaderMap,
     Json(req): Json<MagicLinkSendRequest>,
 ) -> Result<Json<MagicLinkSendResponse>, HandlerError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     super::sign_in_experience::require_captcha(
         &state,
         &headers,
@@ -539,6 +540,7 @@ pub async fn magic_link_verify(
     headers: HeaderMap,
     Json(req): Json<MagicLinkVerifyRequest>,
 ) -> Result<Json<SignInOutcome<EmailOtpVerifyResponse>>, SignInError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     let exp = load_experience(&state).await?;
     require_enabled(&exp)?;
 

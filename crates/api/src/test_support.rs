@@ -119,6 +119,7 @@ pub fn test_config() -> Config {
         incidents: Default::default(),
         deployment: Default::default(),
         test_mode: Default::default(),
+        telemetry: Default::default(),
     }
 }
 
