@@ -11,6 +11,10 @@
 //! | `prompt_only_at_sign_in`, `prompt_at_sign_in_and_sign_up` | tokens, plus `mfa_prompt: true`    |
 //! | `no_prompt`                                         | tokens, nothing added                   |
 //!
+//! Sign-up (`POST /register/email/complete`) differs: an organization that requires MFA and owns the
+//! domain still gets the enrolment challenge, but the global `mandatory` policy returns tokens with
+//! `mfa_prompt: true` ([`sign_up_policy`]).
+//!
 //! # Passwordless first factors
 //!
 //! SMS and email codes (`/otp/verify`, `/phone/otp/verify`, `/email/otp/verify`), magic links,
@@ -101,6 +105,38 @@ pub(crate) async fn first_factor_policy(
         MfaPolicy::PromptOnlyAtSignIn | MfaPolicy::PromptAtSignInAndSignUp => {
             FirstFactorMfa::Prompt
         }
+        MfaPolicy::NoPrompt => FirstFactorMfa::None,
+    })
+}
+
+/// What the MFA policy asks of a brand-new account (`POST /register/email/complete`).
+///
+/// The founder's decision (28 Nov 2026): the organization that owns the address's domain and
+/// requires MFA keeps its enrolment challenge before tokens (its admin chose that), but the
+/// global `mandatory` policy does not block sign-up. A new person gets tokens and `mfa_prompt:
+/// true`, and the app or site decides whether to ask for a passkey. The `prompt_*` policies
+/// also say `mfa_prompt: true`; `no_prompt` adds nothing. Fails closed like
+/// [`first_factor_policy`].
+pub(crate) async fn sign_up_policy(
+    state: &AppState,
+    user: &lullaby_common::User,
+) -> Result<FirstFactorMfa, ApiError> {
+    if super::org_sign_in::org_requires_mfa(state, user).await? {
+        return Ok(FirstFactorMfa::EnrollmentRequired);
+    }
+    let exp = state
+        .storage
+        .sign_in_experience()
+        .get()
+        .await
+        .map_err(|e| {
+            tracing::error!(error = %e, "sign_in_experience unavailable; refusing sign-up");
+            ApiError::unavailable("sign_in_experience_unavailable", "Service unavailable")
+        })?;
+    Ok(match exp.mfa.policy {
+        MfaPolicy::Mandatory
+        | MfaPolicy::PromptOnlyAtSignIn
+        | MfaPolicy::PromptAtSignInAndSignUp => FirstFactorMfa::Prompt,
         MfaPolicy::NoPrompt => FirstFactorMfa::None,
     })
 }
@@ -788,6 +824,162 @@ mod tests {
             .unwrap();
         state.storage.users().delete(user.id).await.unwrap();
         state.storage.users().delete(admin.id).await.unwrap();
+    }
+
+    /// Sign up a new password account through the four `/register/email/*` steps.
+    async fn sign_up(
+        app: &Router,
+        mail: &crate::handlers::reauth::test_helpers::MailStub,
+        email: &str,
+    ) -> (StatusCode, Value) {
+        let post = |uri: &'static str, body: Value| async move {
+            let n = Uuid::new_v4().as_u128();
+            let ip = format!("198.18.{}.{}", (n >> 8) as u8, n as u8);
+            let res = crate::test_support::request_json_with(
+                app,
+                axum::http::Method::POST,
+                uri,
+                &body,
+                &[("x-real-ip", ip.as_str())],
+            )
+            .await;
+            (res.status, res.json())
+        };
+        let (status, started) = post("/register/email/start", json!({"email": email})).await;
+        assert_eq!(status, StatusCode::OK, "{started}");
+        let signup = started["signup_token"].clone();
+        let code = mail.last_code().expect("a mailed code");
+        let (status, body) = post(
+            "/register/email/verify",
+            json!({"signup_token": signup, "code": code}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        let (status, body) = post(
+            "/register/email/password",
+            json!({"signup_token": signup, "password": PASSWORD}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        post("/register/email/complete", json!({"signup_token": signup})).await
+    }
+
+    /// Sign-up and the MFA policy (founder, 28 Nov 2026): an organization that requires MFA and
+    /// owns the address's domain keeps its enrolment challenge before tokens; the global
+    /// `mandatory` and `prompt_*` policies return tokens with `mfa_prompt: true`; `no_prompt`
+    /// adds nothing.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn register_email_complete_follows_the_sign_up_rule() {
+        if test_database_url().is_none() {
+            return;
+        }
+        let Some(redis) = crate::test_support::test_redis().await else {
+            return;
+        };
+        let mail = crate::handlers::reauth::test_helpers::MailStub::start().await;
+        let state = crate::handlers::reauth::test_helpers::mail_state(&mail, &redis).await;
+        let app = app_for(state.clone()).await;
+        let _row = ROW_LOCK.lock().await;
+        let original: SignInExperience = state.storage.sign_in_experience().get().await.unwrap();
+        let set_policy = |policy: MfaPolicy| {
+            let mut exp = original.clone();
+            exp.mfa.policy = policy;
+            let state = state.clone();
+            async move {
+                state
+                    .storage
+                    .sign_in_experience()
+                    .update(&exp, None)
+                    .await
+                    .unwrap();
+            }
+        };
+        let mut emails = Vec::new();
+        let mut address = |domain: &str| {
+            let email = format!("signup-{}@{domain}", Uuid::new_v4().simple());
+            emails.push(email.clone());
+            email
+        };
+
+        // Policy cases, no organization involved.
+        for (policy, prompt) in [
+            (MfaPolicy::Mandatory, true),
+            (MfaPolicy::PromptOnlyAtSignIn, true),
+            (MfaPolicy::PromptAtSignInAndSignUp, true),
+            (MfaPolicy::NoPrompt, false),
+        ] {
+            set_policy(policy).await;
+            let (status, body) = sign_up(&app, &mail, &address("example.invalid")).await;
+            assert_eq!(status, StatusCode::OK, "{policy:?}: {body}");
+            assert!(body["access_token"].is_string(), "{policy:?}: {body}");
+            assert!(body.get("requires_mfa").is_none(), "{policy:?}: {body}");
+            if prompt {
+                assert_eq!(body["mfa_prompt"], json!(true), "{policy:?}: {body}");
+            } else {
+                assert!(body.get("mfa_prompt").is_none(), "{policy:?}: {body}");
+            }
+        }
+
+        // An organization that requires MFA owns the domain: enrolment before tokens, even
+        // when the global policy would only prompt or say nothing.
+        let (owner, _) = user_with_token(&state, UserRole::Admin).await;
+        let tag = Uuid::new_v4().simple().to_string();
+        let org = Organization::new(format!("Signup {tag}"), format!("signup-{tag}"), owner.id);
+        let orgs = state.storage.organizations();
+        orgs.create_organization(&org).await.unwrap();
+        assert!(orgs.set_mfa_required(org.id, true).await.unwrap());
+        let domain = format!("signup-{tag}.example.invalid");
+        let row = lullaby_common::DomainVerification {
+            id: Uuid::new_v4(),
+            organization_id: org.id,
+            domain: domain.clone(),
+            verification_method: lullaby_common::VerificationMethod::DnsText,
+            verification_token: "t".to_string(),
+            verified: false,
+            verified_at: None,
+            created_at: chrono::Utc::now(),
+        };
+        orgs.create_domain_verification(&row).await.unwrap();
+        orgs.mark_domain_verified(row.id).await.unwrap();
+        crate::test_support::govern_domain(&state, org.id, row.id, owner.id).await;
+        let outcome = async {
+            for policy in [MfaPolicy::NoPrompt, MfaPolicy::Mandatory] {
+                set_policy(policy).await;
+                let (status, body) = sign_up(&app, &mail, &address(&domain)).await;
+                assert_owes_enrolment(policy, status, &body);
+            }
+        }
+        .await;
+
+        state
+            .storage
+            .sign_in_experience()
+            .update(&original, None)
+            .await
+            .unwrap();
+        let _ = orgs.delete_organization(org.id).await;
+        let _ = state.storage.users().delete(owner.id).await;
+        for email in &emails {
+            if let Ok(Some(u)) = state.storage.users().get_by_email(email).await {
+                let _ = state.storage.users().delete(u.id).await;
+            }
+        }
+        outcome
+    }
+
+    fn assert_owes_enrolment(policy: MfaPolicy, status: StatusCode, body: &Value) {
+        assert_eq!(status, StatusCode::OK, "{policy:?}: {body}");
+        assert!(
+            body.get("access_token").is_none() && body.get("refresh_token").is_none(),
+            "SECURITY: sign-up issued tokens under organization MFA ({policy:?}): {body}"
+        );
+        assert_eq!(
+            body["enrollment_required"],
+            json!(true),
+            "{policy:?}: {body}"
+        );
+        assert!(body["mfa_token"].is_string(), "{policy:?}: {body}");
+        assert!(body.get("mfa_prompt").is_none(), "{policy:?}: {body}");
     }
 
     #[tokio::test(flavor = "multi_thread")]

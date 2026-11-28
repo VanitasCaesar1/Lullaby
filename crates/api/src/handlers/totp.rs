@@ -465,6 +465,15 @@ pub(super) async fn enable_for(
     }
 
     tracing::info!(user_id = %user_id, "TOTP enabled");
+    // The code of the new app was verified above: this session proved it just now.
+    super::passkey::record_enrolment_assurance(
+        state,
+        user_id,
+        claims.map(|Extension(c)| c),
+        scope.is_some(),
+        &[lullaby_common::amr::method::TOTP],
+    )
+    .await;
     record_enrolment(
         state,
         user_id,

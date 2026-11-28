@@ -73,6 +73,12 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
 
 ### Changed
 
+- **Security:** `POST /register/email/complete` no longer issues tokens to an account an organization requires to use
+  MFA: when an organization that owns the address's domain requires MFA, it answers the enrolment challenge instead
+  (`requires_mfa`, `enrollment_required`, `mfa_token`), as a password sign-in does, and the hosted sign-up goes on to
+  the enrolment step. The global `mandatory` policy does not block sign-up: the answer carries tokens and
+  `mfa_prompt: true` (as the `prompt_*` policies do; `no_prompt` adds nothing), and the app or site decides whether to
+  ask for a passkey.
 - `GET /oauth/authorize` sends a signed-in person who has to consent to the hosted page `/authorize/consent` (with the
   same request) instead of rendering its own HTML, and `GET /oauth/end-session` with no registered redirect sends
   them to `/signed-out`; the inline pages, their Inter font and the gradient background are gone.
@@ -102,6 +108,14 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
   "Create account" for a client with `passwordless_sign_up`.
 - `APPLE_BUNDLE_ID`, `GOOGLE_IOS_CLIENT_ID` and `GOOGLE_ANDROID_CLIENT_ID` take comma-separated lists (an app ships
   several bundle ids).
+
+### Fixed
+
+- **Security:** an administrator who adds a passkey or an authenticator app in a browser session is no longer signed
+  out of the console (`403 admin_mfa_sign_in_required`) on the next request. The factor was just proven (a
+  user-verified passkey registration, or a verified code from the new app), so that session, and no other, records it
+  in its `amr` (`passkey` + `uv`, or `totp`). The same goes for `POST /switch-org` into an organization that requires
+  MFA. An organization-bound (SSO) session and an enrolment-only token are never raised.
 
 ## 0.1.0 (27 November 2026)
 

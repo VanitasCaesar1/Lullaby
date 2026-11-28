@@ -4908,7 +4908,7 @@
         "tags": [
           "Sign up"
         ],
-        "summary": "Create the real account from a fully-populated pending registration and\nissue tokens. Consumes (deletes) the pending record on success.",
+        "summary": "Create the real account from a fully-populated pending registration and\nissue tokens, or, when an organization that owns the address's domain requires MFA, the\nenrolment challenge instead. The global `mandatory` policy returns tokens with `mfa_prompt`.\nConsumes (deletes) the pending record on success.",
         "description": "# Errors\n- `400` expired token / signup not finished (email unverified or no password)\n- `409` email became a real account meanwhile (sign in)",
         "operationId": "register_email_complete",
         "requestBody": {
@@ -4923,11 +4923,11 @@
         },
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "Tokens (with `mfa_prompt` when the MFA policy asks for a passkey), or the enrolment challenge when the domain's organization requires MFA",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RegisterEmailCompleteResponse"
+                  "$ref": "#/components/schemas/SignInOutcome_RegisterEmailCompleteResponse"
                 }
               }
             }
@@ -9029,6 +9029,13 @@
           "is_new_user": {
             "type": "boolean"
           },
+          "mfa_prompt": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "The account has no second factor and the MFA policy asks clients to offer one\n(`mandatory`, `prompt_only_at_sign_in`, `prompt_at_sign_in_and_sign_up`). Sign-up is not\nblocked by it; the app or site decides whether to show a passkey step."
+          },
           "refresh_token": {
             "type": "string"
           },
@@ -9991,6 +9998,58 @@
                 "type": "string"
               },
               "token_type": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "$ref": "#/components/schemas/LoginResponse"
+          }
+        ],
+        "description": "A passwordless sign-in's answer: tokens in the route's own shape, or the `POST /login`\nchallenge (`requires_mfa`, `mfa_token`, `mfa_methods`, maybe `enrollment_required`) when a\nsecond factor is owed. Both are 200, as `POST /login/phone` already answers; a client that\ndoes not know the challenge finds no tokens and stops. `/login/mfa` finishes the sign-in."
+      },
+      "SignInOutcome_RegisterEmailCompleteResponse": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "user_id",
+              "access_token",
+              "refresh_token",
+              "token_type",
+              "expires_in",
+              "is_new_user",
+              "session_id"
+            ],
+            "properties": {
+              "access_token": {
+                "type": "string"
+              },
+              "expires_in": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "is_new_user": {
+                "type": "boolean"
+              },
+              "mfa_prompt": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "The account has no second factor and the MFA policy asks clients to offer one\n(`mandatory`, `prompt_only_at_sign_in`, `prompt_at_sign_in_and_sign_up`). Sign-up is not\nblocked by it; the app or site decides whether to show a passkey step."
+              },
+              "refresh_token": {
+                "type": "string"
+              },
+              "session_id": {
+                "type": "string"
+              },
+              "token_type": {
+                "type": "string"
+              },
+              "user_id": {
                 "type": "string"
               }
             }

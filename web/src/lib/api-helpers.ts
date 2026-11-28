@@ -534,17 +534,21 @@ export async function startEmailSignup(email: string, captchaToken?: string, cli
   })
 }
 
-/** Enter the code, set the password, create the account: the tokens of the new account. */
+/**
+ * Enter the code, set the password, create the account: the tokens of the new account (with `mfa_prompt` when the
+ * global policy asks for a second factor), or, when the address's organization requires MFA, the enrolment challenge,
+ * `requires_mfa` with `enrollment_required`.
+ */
 export async function finishEmailSignup(
   signupToken: string,
   code: string,
   password: string,
   name?: string,
   clientId?: string,
-): Promise<{ access_token: string; refresh_token: string }> {
+): Promise<LoginResponse> {
   await apiPost('/register/email/verify', { signup_token: signupToken, code })
   await apiPost('/register/email/password', { signup_token: signupToken, password })
-  return apiPost<{ access_token: string; refresh_token: string }>('/register/email/complete', {
+  return apiPost<LoginResponse>('/register/email/complete', {
     signup_token: signupToken,
     name: name || undefined,
     client_id: clientId || undefined,
