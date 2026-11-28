@@ -191,8 +191,9 @@ disco="$(curl -fsS "$base/.well-known/openid-configuration")"
 check "discovery names the issuer" test "$(jq -r .issuer <<< "$disco")" = "$base"
 check "discovery lists S256 PKCE" jqt '.code_challenge_methods_supported | index("S256")' <<< "$disco"
 check "discovery names the end_session_endpoint" test "$(jq -r .end_session_endpoint <<< "$disco")" = "$base/oauth/end-session"
-eso="$(curl -sS -o /dev/null -w '%{http_code}' "$base/oauth/end-session")"
-check "GET /oauth/end-session with nothing shows the signed-out page" test "$eso" = 200
+eso="$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "$base/oauth/end-session")"
+check "GET /oauth/end-session with nothing sends the browser to the hosted signed-out page" test "$eso" = "303 $base/signed-out"
+check "the signed-out page is served" test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/signed-out")" = 200
 jwks="$(curl -fsS "$base/.well-known/jwks.json")"
 check "JWKS has an RSA signing key" jqt '[.keys[] | select(.kty == "RSA")] | length > 0' <<< "$jwks"
 
@@ -447,7 +448,7 @@ PY
   check "the page title follows at once" test "$(title_of /universal-login)" = "Sign in · Acme"
   page="$(curl -sS "$base/universal-login")"
   check "the page's icon is the uploaded file" grep -q "rel=\"icon\" type=\"image/png\" href=\"$icon_url\"" <<< "$page"
-  check "the brand's colour is in the page before any script runs" grep -q -- "--primary-fill:#0b1f4d" <<< "$page"
+  check "the brand's colour is in the page before any script runs" grep -q -- "--b-accent-9:#0b1f4d;" <<< "$page"
   check "GET /branding answers the brand" jqt '.display_name == "Acme" and .layout == "split"' <<< "$(curl -sS "$base/branding")"
   proof="$(step_up_proof log console_branding_change)"
   console -o /dev/null -X DELETE "$base/admin/branding" -H "x-lullaby-step-up: $proof"
