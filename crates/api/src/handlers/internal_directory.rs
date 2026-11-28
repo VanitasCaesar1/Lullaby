@@ -51,6 +51,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+use crate::error::{ApiError, ErrorCode};
 use crate::middleware::ServiceClient;
 use crate::AppState;
 
@@ -93,39 +94,27 @@ pub struct GlobalRolesRequest {
 pub enum DirectoryError {
     InvalidRequest(&'static str),
     UnknownRole(String),
-    NotFound(&'static str, &'static str),
-    Conflict(&'static str, &'static str),
+    NotFound(ErrorCode, &'static str),
+    Conflict(ErrorCode, &'static str),
     Internal,
 }
 
 impl IntoResponse for DirectoryError {
     fn into_response(self) -> Response {
-        let (status, body) = match self {
-            Self::InvalidRequest(message) => (
-                StatusCode::BAD_REQUEST,
-                json!({"error": "invalid_request", "message": message}),
-            ),
+        match self {
+            Self::InvalidRequest(message) => {
+                ApiError::from_code(ErrorCode::InvalidRequest, message)
+            }
             Self::UnknownRole(role) => {
                 tracing::info!(role = %role, "Directory call named an unknown role");
-                (
-                    StatusCode::BAD_REQUEST,
-                    json!({"error": "unknown_role", "message": "No such role"}),
-                )
+                ApiError::from_code(ErrorCode::UnknownRole, "No such role")
             }
-            Self::NotFound(code, message) => (
-                StatusCode::NOT_FOUND,
-                json!({"error": code, "message": message}),
-            ),
-            Self::Conflict(code, message) => (
-                StatusCode::CONFLICT,
-                json!({"error": code, "message": message}),
-            ),
-            Self::Internal => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                json!({"error": "internal_error", "message": "Internal error"}),
-            ),
-        };
-        (status, Json(body)).into_response()
+            Self::NotFound(code, message) | Self::Conflict(code, message) => {
+                ApiError::from_code(code, message)
+            }
+            Self::Internal => ApiError::internal(),
+        }
+        .into_response()
     }
 }
 
@@ -198,12 +187,12 @@ fn existing_answer(
         Ok((StatusCode::OK, Json(json!({"id": org.id}))).into_response())
     } else if by_id {
         Err(DirectoryError::Conflict(
-            "organization_conflict",
+            ErrorCode::OrganizationConflict,
             "An organization with this id exists with another name or parent",
         ))
     } else {
         Err(DirectoryError::Conflict(
-            "slug_already_taken",
+            ErrorCode::SlugAlreadyTaken,
             "Slug already taken",
         ))
     }
@@ -263,13 +252,13 @@ pub async fn create_organization(
         {
             None => {
                 return Err(DirectoryError::NotFound(
-                    "parent_not_found",
+                    ErrorCode::ParentNotFound,
                     "No such parent organization",
                 ))
             }
             Some(parent) if parent.status != OrganizationStatus::Active => {
                 return Err(DirectoryError::Conflict(
-                    "parent_not_active",
+                    ErrorCode::ParentNotActive,
                     "The parent organization is not active",
                 ))
             }
@@ -301,12 +290,12 @@ pub async fn create_organization(
             if req.parent_id.is_some() && !message.to_ascii_lowercase().contains("slug") {
                 tracing::info!(client_id = %client.0, reason = %message, "Child organization refused");
                 return Err(DirectoryError::Conflict(
-                    "parent_not_active",
+                    ErrorCode::ParentNotActive,
                     "The parent organization cannot take this organization",
                 ));
             }
             return Err(DirectoryError::Conflict(
-                "slug_already_taken",
+                ErrorCode::SlugAlreadyTaken,
                 "Slug already taken",
             ));
         }
@@ -389,16 +378,16 @@ pub async fn put_membership(
             ))
         }
         SeatPut::NoSuchOrganization => Err(DirectoryError::NotFound(
-            "organization_not_found",
+            ErrorCode::OrganizationNotFound,
             "No such organization",
         )),
         SeatPut::NoSuchUser => Err(DirectoryError::NotFound(
-            "user_not_found",
+            ErrorCode::UserNotFound,
             "No such identity",
         )),
         SeatPut::UnknownTemplateRole(name) => Err(DirectoryError::UnknownRole(name)),
         SeatPut::DirectoryAuthoritativeOwner => Err(DirectoryError::Conflict(
-            "directory_authoritative_owner",
+            ErrorCode::DirectoryAuthoritativeOwner,
             "The organization's identity provider decides its members: an owner is made from the console",
         )),
     }
@@ -481,7 +470,7 @@ async fn apply_global_roles(
             Ok((roles, authz_version(state, user_id).await?))
         }
         GlobalRolesChange::NoSuchUser => Err(DirectoryError::NotFound(
-            "user_not_found",
+            ErrorCode::UserNotFound,
             "No such identity",
         )),
         GlobalRolesChange::UnknownRole(name) => Err(DirectoryError::UnknownRole(name)),
@@ -668,7 +657,7 @@ pub async fn get_memberships(
     let user_id = parse_id(&user_id, "user_id must be a UUID")?;
     let Some((orgs, global_roles)) = memberships_of(&state, user_id).await? else {
         return Err(DirectoryError::NotFound(
-            "user_not_found",
+            ErrorCode::UserNotFound,
             "No such identity",
         ));
     };

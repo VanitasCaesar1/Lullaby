@@ -488,8 +488,7 @@ pub async fn spend_account_proof_in(
     session_id: Uuid,
     purpose: &str,
 ) -> Result<lullaby_storage::SpentStepUpProof, ApiError> {
-    let required =
-        || ApiError::forbidden("step_up_required", super::console_guard::STEP_UP_REQUIRED);
+    let required = super::console_guard::step_up_required;
     let proof = headers
         .get(super::console_guard::STEP_UP_HEADER)
         .and_then(|v| v.to_str().ok())
@@ -536,10 +535,7 @@ pub async fn spend_account_proof_for_org_in(
     let spent = spend_account_proof_in(state, conn, headers, user_id, session_id, purpose).await?;
     if spent.anchor_org_id != Some(org_id) {
         tracing::warn!(user_id = %user_id, purpose, "step-up proof anchored for another organization refused");
-        return Err(ApiError::forbidden(
-            "step_up_required",
-            super::console_guard::STEP_UP_REQUIRED,
-        ));
+        return Err(super::console_guard::step_up_required());
     }
     Ok(spent)
 }
@@ -557,8 +553,7 @@ pub async fn check_account_proof_for_org(
     purpose: &str,
     org_id: Uuid,
 ) -> Result<(), ApiError> {
-    let required =
-        || ApiError::forbidden("step_up_required", super::console_guard::STEP_UP_REQUIRED);
+    let required = super::console_guard::step_up_required;
     let proof = headers
         .get(super::console_guard::STEP_UP_HEADER)
         .and_then(|v| v.to_str().ok())
@@ -602,16 +597,10 @@ pub async fn spend_account_proof(
 }
 
 /// `403 step_up_required` that names the purpose the caller must step up for:
-/// `{"error": "step_up_required", "message": "step_up_required", "purpose": "<purpose>"}`.
-/// `error` is the value every client already matches; `purpose` tells it which proof to mint
-/// with `POST /account/step-up` before it retries.
+/// `{"error": "step_up_required", "message": "...", "purpose": "<purpose>"}`. `purpose` tells the
+/// client which proof to mint with `POST /account/step-up` before it retries.
 pub(crate) fn step_up_required_for(purpose: &'static str) -> ApiError {
-    ApiError::coded(
-        StatusCode::FORBIDDEN,
-        super::console_guard::STEP_UP_REQUIRED,
-        super::console_guard::STEP_UP_REQUIRED,
-    )
-    .with_field("purpose", purpose)
+    super::console_guard::step_up_required().with_field("purpose", purpose)
 }
 
 /// Whether the request carries a step-up proof header, however stale it may be. A request that

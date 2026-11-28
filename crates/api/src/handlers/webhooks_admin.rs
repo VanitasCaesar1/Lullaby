@@ -31,7 +31,7 @@ use lullaby_storage::webhooks::{NewWebhook, Webhook, WebhookDelivery, WebhookUpd
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// Shortest secret an admin may choose for themselves.
@@ -149,17 +149,13 @@ async fn may_read_webhook_urls(state: &AppState, admin: Uuid) -> Result<bool, Ap
 }
 
 fn not_found() -> ApiError {
-    ApiError::not_found("webhook_not_found", "Webhook not found")
+    ApiError::from_code(ErrorCode::WebhookNotFound, "Webhook not found")
 }
 
 /// An organization's webhook is the organization's: a platform administrator lists, suspends,
 /// lifts and deletes it, and changes, tests, replays or reads the secret of nothing else.
 fn org_hook_is_read_only() -> ApiError {
-    ApiError::coded(
-        StatusCode::FORBIDDEN,
-        "org_webhook_read_only",
-        "This webhook belongs to an organization. You can suspend, lift or delete it, not change it",
-    )
+    ApiError::from_code(ErrorCode::OrgWebhookReadOnly, "This webhook belongs to an organization. You can suspend, lift or delete it, not change it")
 }
 
 /// The webhook, or `404`.
@@ -186,8 +182,8 @@ fn parse_events(names: &[String]) -> Result<Vec<HookEvent>, ApiError> {
     let mut events = Vec::with_capacity(names.len());
     for name in names {
         let event = HookEvent::parse(name).ok_or_else(|| {
-            ApiError::bad_request(
-                "unknown_hook_event",
+            ApiError::from_code(
+                ErrorCode::UnknownHookEvent,
                 "events must be names from the hook event catalogue",
             )
         })?;
@@ -201,13 +197,13 @@ fn parse_events(names: &[String]) -> Result<Vec<HookEvent>, ApiError> {
 /// Production refuses a URL that names this machine (the sender refuses it too).
 fn check_url(state: &AppState, url: &str) -> Result<(), ApiError> {
     validate_webhook_url_in(url, !state.config.deployment.is_production())
-        .map_err(|why| ApiError::bad_request("invalid_webhook_url", why))
+        .map_err(|why| ApiError::from_code(ErrorCode::InvalidWebhookUrl, why))
 }
 
 fn check_description(description: Option<&str>) -> Result<(), ApiError> {
     match description {
-        Some(d) if d.chars().count() > MAX_DESCRIPTION_LEN => Err(ApiError::bad_request(
-            "invalid_description",
+        Some(d) if d.chars().count() > MAX_DESCRIPTION_LEN => Err(ApiError::from_code(
+            ErrorCode::InvalidDescription,
             "description is too long",
         )),
         _ => Ok(()),
@@ -252,8 +248,8 @@ pub async fn create_webhook(
     let secret = match req.secret {
         Some(s) if (MIN_SECRET_LEN..=MAX_SECRET_LEN).contains(&s.len()) => s,
         Some(_) => {
-            return Err(ApiError::bad_request(
-                "invalid_webhook_secret",
+            return Err(ApiError::from_code(
+                ErrorCode::InvalidWebhookSecret,
                 "secret must be 16 to 256 characters; omit it to have one generated",
             ))
         }
@@ -385,9 +381,8 @@ pub async fn update_webhook(
         .await;
     }
     if req.suspended.is_some() {
-        return Err(ApiError::coded(
-            StatusCode::BAD_REQUEST,
-            "not_an_organization_webhook",
+        return Err(ApiError::from_code(
+            ErrorCode::NotAnOrganizationWebhook,
             "suspended is for an organization's webhook; turn a platform webhook off with enabled",
         ));
     }
@@ -415,8 +410,8 @@ pub async fn update_webhook(
         }
     }
     if changed.is_empty() {
-        return Err(ApiError::bad_request(
-            "nothing_to_update",
+        return Err(ApiError::from_code(
+            ErrorCode::NothingToUpdate,
             "send at least one of url, events, enabled, include_pii, description",
         ));
     }
@@ -469,9 +464,8 @@ async fn suspend_or_lift(
         return Err(org_hook_is_read_only());
     }
     let Some(suspend) = req.suspended else {
-        return Err(ApiError::coded(
-            StatusCode::BAD_REQUEST,
-            "nothing_to_update",
+        return Err(ApiError::from_code(
+            ErrorCode::NothingToUpdate,
             "send suspended: true or false",
         ));
     };
@@ -622,7 +616,7 @@ pub async fn replay_webhook_delivery(
         .webhooks()
         .replay_delivery(id, delivery_id)
         .await?
-        .ok_or_else(|| ApiError::not_found("delivery_not_found", "Delivery not found"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::DeliveryNotFound, "Delivery not found"))?;
     audit_change(
         &state,
         &headers,

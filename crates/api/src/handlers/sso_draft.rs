@@ -36,7 +36,7 @@ use lullaby_common::crypto::SSO_SECRET_KEYS;
 use lullaby_common::{MemberRole, MemberStatus, SsoConfig};
 use lullaby_storage::{DiscardOutcome, SaveOutcome, SsoDraft, SubmitOutcome};
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// Who does a draft operation. A setup-link actor is the link, not a person: it has no
@@ -165,35 +165,28 @@ impl IfMatch {
 }
 
 pub(super) fn version_required() -> ApiError {
-    ApiError::coded(
-        StatusCode::PRECONDITION_REQUIRED,
-        "draft_version_required",
+    ApiError::from_code(
+        ErrorCode::DraftVersionRequired,
         "Send the draft's version in If-Match",
     )
 }
 
 pub(super) fn version_mismatch() -> ApiError {
-    ApiError::coded(
-        StatusCode::PRECONDITION_FAILED,
-        "draft_version_mismatch",
+    ApiError::from_code(
+        ErrorCode::DraftVersionMismatch,
         "The draft changed. Reload it and try again",
     )
 }
 
 pub(super) fn draft_changed() -> ApiError {
-    ApiError::coded(
-        StatusCode::CONFLICT,
-        "draft_changed",
+    ApiError::from_code(
+        ErrorCode::DraftChanged,
         "The draft changed. Reload it and try again",
     )
 }
 
 pub(super) fn draft_not_found() -> ApiError {
-    ApiError::coded(
-        StatusCode::NOT_FOUND,
-        "draft_not_found",
-        "There is no pending draft",
-    )
+    ApiError::from_code(ErrorCode::DraftNotFound, "There is no pending draft")
 }
 
 /// The version a draft write is based on: `current` is the stored draft's version. With no draft
@@ -267,8 +260,8 @@ pub async fn save_draft(
     {
         SaveOutcome::Saved(version) => Ok(version),
         SaveOutcome::Stale => Err(version_mismatch()),
-        SaveOutcome::NoOrganization => Err(ApiError::not_found(
-            "organization_not_found",
+        SaveOutcome::NoOrganization => Err(ApiError::from_code(
+            ErrorCode::OrganizationNotFound,
             "Organization not found",
         )),
     }
@@ -307,9 +300,8 @@ pub async fn discard(
         }
         DiscardOutcome::Stale => Err(version_mismatch()),
         DiscardOutcome::NoDraft => Err(draft_not_found()),
-        DiscardOutcome::NotEditing => Err(ApiError::coded(
-            StatusCode::CONFLICT,
-            "draft_not_editing",
+        DiscardOutcome::NotEditing => Err(ApiError::from_code(
+            ErrorCode::DraftNotEditing,
             "The draft was already sent to the owners. Only an owner can discard it",
         )),
     }

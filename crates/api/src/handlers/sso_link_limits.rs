@@ -18,7 +18,7 @@ use std::sync::LazyLock;
 
 use uuid::Uuid;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::ratelimit::AdminRateLimiter;
 use crate::AppState;
 
@@ -48,21 +48,17 @@ pub(super) enum Refused {
 
 impl From<Refused> for ApiError {
     fn from(r: Refused) -> Self {
-        use axum::http::StatusCode;
         match r {
-            Refused::TooMany => ApiError::coded(
-                StatusCode::TOO_MANY_REQUESTS,
-                "proof_attempts_exceeded",
+            Refused::TooMany => ApiError::from_code(
+                ErrorCode::ProofAttemptsExceeded,
                 "Too many attempts. Try again later.",
             ),
-            Refused::Paused => ApiError::coded(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "sso_link_paused",
+            Refused::Paused => ApiError::from_code(
+                ErrorCode::SsoLinkPaused,
                 "Linking accounts to your organization's sign-in is paused for now.",
             ),
-            Refused::Unavailable => ApiError::coded(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "service_unavailable",
+            Refused::Unavailable => ApiError::from_code(
+                ErrorCode::TemporarilyUnavailable,
                 "Sign-in is temporarily unavailable",
             ),
         }

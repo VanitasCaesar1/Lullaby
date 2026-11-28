@@ -14,7 +14,7 @@ use lullaby_core::JwtService;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use super::console_guard::{ConsolePurpose, STEP_UP_HEADER, STEP_UP_REQUIRED};
+use super::console_guard::{ConsolePurpose, STEP_UP_HEADER, STEP_UP_MESSAGE, STEP_UP_REQUIRED};
 use crate::middleware::suspension_tests::{make_user, session_token};
 use crate::test_support::{app_for, send, test_database_url, test_state_with, TestResponse};
 use crate::AppState;
@@ -102,7 +102,10 @@ async fn one_proof_suspends_many_and_each_account_is_checked_and_audited() {
     )
     .await;
     assert_eq!(res.status, StatusCode::FORBIDDEN);
-    assert_eq!(res.json(), json!({ "error": STEP_UP_REQUIRED }));
+    assert_eq!(
+        res.json(),
+        json!({ "error": STEP_UP_REQUIRED, "message": STEP_UP_MESSAGE })
+    );
     assert_eq!(status_of(&state, users[0].id).await, UserStatus::Active);
 
     let proof = mint(&state, &admin, session, ConsolePurpose::UserBan).await;

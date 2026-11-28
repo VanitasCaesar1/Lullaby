@@ -16,7 +16,6 @@
 
 use axum::{
     extract::{rejection::QueryRejection, Query, State},
-    http::StatusCode,
     Extension, Json,
 };
 use chrono::{DateTime, SecondsFormat, Utc};
@@ -27,7 +26,7 @@ use serde::Deserialize;
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::middleware::DeveloperCaller;
 use crate::AppState;
 
@@ -89,7 +88,7 @@ enum Audience {
 }
 
 fn invalid(message: &str) -> ApiError {
-    ApiError::coded(StatusCode::BAD_REQUEST, "invalid_request", message)
+    ApiError::from_code(ErrorCode::InvalidRequest, message)
 }
 
 type Query_ = Result<Query<FeedQuery>, QueryRejection>;
@@ -106,9 +105,9 @@ type Query_ = Result<Query<FeedQuery>, QueryRejection>;
         (status = 400, description = "Bad query", body = crate::openapi::ErrorBody),
         (status = 410, description = "The cursor is older than the audit log is kept (`cursor_expired`, with `oldest_available`)", body = crate::openapi::ErrorBody),
         (status = 503, description = "Unavailable", body = crate::openapi::ErrorBody),
-        (status = 401, response = crate::openapi::EmptyRefusal),
-        (status = 403, response = crate::openapi::EmptyRefusal),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 401, body = crate::openapi::ErrorBody),
+        (status = 403, body = crate::openapi::ErrorBody),
+        (status = 429, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -131,9 +130,9 @@ pub async fn internal_events(
         (status = 400, description = "Bad query", body = crate::openapi::ErrorBody),
         (status = 410, description = "The cursor is older than the audit log is kept (`cursor_expired`, with `oldest_available`)", body = crate::openapi::ErrorBody),
         (status = 503, description = "Unavailable", body = crate::openapi::ErrorBody),
-        (status = 401, response = crate::openapi::EmptyRefusal),
-        (status = 403, response = crate::openapi::EmptyRefusal),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 401, body = crate::openapi::ErrorBody),
+        (status = 403, body = crate::openapi::ErrorBody),
+        (status = 429, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -234,9 +233,8 @@ async fn feed(
             .await
             .map_err(|e| unavailable("retention floor", e))?;
         if let Some(floor) = floor.filter(|f| at < *f) {
-            return Err(ApiError::coded(
-                StatusCode::GONE,
-                "cursor_expired",
+            return Err(ApiError::from_code(
+                ErrorCode::CursorExpired,
                 "The cursor is older than the audit log is kept; restart with range_start",
             )
             .with_field(
@@ -301,9 +299,5 @@ async fn feed(
 
 fn unavailable(what: &str, e: impl std::fmt::Display) -> ApiError {
     tracing::error!(error = %e, step = what, "Event feed failed");
-    ApiError::coded(
-        StatusCode::SERVICE_UNAVAILABLE,
-        "service_unavailable",
-        "Temporarily unavailable",
-    )
+    ApiError::from_code(ErrorCode::TemporarilyUnavailable, "Temporarily unavailable")
 }

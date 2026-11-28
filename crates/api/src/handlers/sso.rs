@@ -273,7 +273,7 @@ pub(super) async fn is_platform_admin(state: &AppState, user_id: Uuid) -> Result
         .users()
         .get(user_id)
         .await?
-        .ok_or_else(|| ApiError::unauthorized("user_not_found", "Unauthorized"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::SessionUserNotFound, "Unauthorized"))?;
     Ok(super::console_guard::console_power(state, &user))
 }
 
@@ -309,8 +309,8 @@ pub async fn create_organization(
         .await?
         .is_some()
     {
-        return Err(ApiError::conflict(
-            "slug_already_taken",
+        return Err(ApiError::from_code(
+            ErrorCode::SlugAlreadyTaken,
             "Slug already taken",
         ));
     }
@@ -338,8 +338,8 @@ pub async fn get_organization(
         .organizations()
         .get_organization(org_id)
         .await?
-        .ok_or(ApiError::not_found(
-            "organization_not_found",
+        .ok_or(ApiError::from_code(
+            ErrorCode::OrganizationNotFound,
             "Organization not found",
         ))?;
 
@@ -347,8 +347,8 @@ pub async fn get_organization(
 }
 
 fn slug_locked() -> ApiError {
-    ApiError::conflict(
-        "slug_locked_by_sso",
+    ApiError::from_code(
+        ErrorCode::SlugLockedBySso,
         "Remove single sign-on before changing the slug: your identity provider holds links built from it",
     )
 }
@@ -377,13 +377,13 @@ pub async fn update_organization(
         let member = org_store
             .get_member(org_id, user_id)
             .await?
-            .ok_or(ApiError::forbidden(
-                "not_a_member_of_this",
+            .ok_or(ApiError::from_code(
+                ErrorCode::NotAnOrganizationMember,
                 "Not a member of this organization",
             ))?;
         if !matches!(member.role, MemberRole::Owner | MemberRole::Admin) {
-            return Err(ApiError::forbidden(
-                "only_owners_and_admins_can",
+            return Err(ApiError::from_code(
+                ErrorCode::OwnerOrAdminRequired,
                 "Only owners and admins can update the organization",
             ));
         }
@@ -413,8 +413,8 @@ pub async fn update_organization(
     let mut fields: Vec<&str> = Vec::new();
     if let Some(name) = req.name {
         if !super::organizations::valid_name(&name) {
-            return Err(ApiError::bad_request(
-                "invalid_name",
+            return Err(ApiError::from_code(
+                ErrorCode::InvalidName,
                 "Name must be 1 to 120 characters",
             ));
         }
@@ -424,8 +424,8 @@ pub async fn update_organization(
     if let Some(slug) = req.slug {
         if slug != org.slug {
             if !super::organizations::valid_slug(&slug) {
-                return Err(ApiError::bad_request(
-                    "invalid_slug",
+                return Err(ApiError::from_code(
+                    ErrorCode::InvalidSlug,
                     "Slug must be 3 to 63 lowercase letters, digits or dashes",
                 ));
             }
@@ -435,8 +435,8 @@ pub async fn update_organization(
                 return Err(slug_locked());
             }
             if org_store.get_organization_by_slug(&slug).await?.is_some() {
-                return Err(ApiError::conflict(
-                    "slug_already_taken",
+                return Err(ApiError::from_code(
+                    ErrorCode::SlugAlreadyTaken,
                     "Slug already taken",
                 ));
             }
@@ -474,17 +474,16 @@ pub async fn update_organization(
     if let Some(change) = &change {
         // The policy the checks read must still be the stored one.
         let Some((settings, mfa)) = org_store.lock_policy_in(&mut tx, org_id).await? else {
-            return Err(ApiError::not_found(
-                "organization_not_found",
+            return Err(ApiError::from_code(
+                ErrorCode::OrganizationNotFound,
                 "Organization not found",
             ));
         };
         if serde_json::to_value(&settings).ok() != serde_json::to_value(change.old.settings()).ok()
             || mfa != change.old.mfa_required
         {
-            return Err(ApiError::coded(
-                axum::http::StatusCode::CONFLICT,
-                "policy_changed",
+            return Err(ApiError::from_code(
+                ErrorCode::PolicyChanged,
                 "The policy changed. Reload it and try again",
             ));
         }
@@ -524,8 +523,8 @@ pub async fn update_organization(
         ProfileUpdate::Updated => {}
         ProfileUpdate::SlugLocked => return Err(slug_locked()),
         ProfileUpdate::NotFound => {
-            return Err(ApiError::not_found(
-                "organization_not_found",
+            return Err(ApiError::from_code(
+                ErrorCode::OrganizationNotFound,
                 "Organization not found",
             ))
         }
@@ -573,35 +572,36 @@ pub async fn archive_organization(
     }
     if !platform_admin && !is_owner {
         return Err(match org_store.get_member(org_id, user_id).await? {
-            Some(_) => ApiError::forbidden(
-                "only_the_owner_can_delete",
+            Some(_) => ApiError::from_code(
+                ErrorCode::OwnerRequired,
                 "Only the owner can archive the organization",
             ),
-            None => {
-                ApiError::forbidden("not_a_member_of_this", "Not a member of this organization")
-            }
+            None => ApiError::from_code(
+                ErrorCode::NotAnOrganizationMember,
+                "Not a member of this organization",
+            ),
         });
     }
     let org = org_store
         .get_organization(org_id)
         .await?
-        .ok_or(ApiError::not_found(
-            "organization_not_found",
+        .ok_or(ApiError::from_code(
+            ErrorCode::OrganizationNotFound,
             "Organization not found",
         ))?;
     match org_store.archive_organization(org_id, user_id).await? {
         ArchiveOutcome::Archived => {}
         ArchiveOutcome::AlreadyArchived => return Ok(StatusCode::NO_CONTENT),
         ArchiveOutcome::NotFound => {
-            return Err(ApiError::not_found(
-                "organization_not_found",
+            return Err(ApiError::from_code(
+                ErrorCode::OrganizationNotFound,
                 "Organization not found",
             ))
         }
         // A child that is not archived yet would keep working under an archived parent.
         ArchiveOutcome::HasLiveChildren => {
-            return Err(ApiError::conflict(
-                "organization_has_children",
+            return Err(ApiError::from_code(
+                ErrorCode::OrganizationHasChildren,
                 "Archive the child organizations first",
             ))
         }
@@ -664,16 +664,15 @@ pub async fn remove_sso(
     let org = org_store
         .get_organization(org_id)
         .await?
-        .ok_or(ApiError::not_found(
-            "organization_not_found",
+        .ok_or(ApiError::from_code(
+            ErrorCode::OrganizationNotFound,
             "Organization not found",
         ))?;
     super::sso_approval::require_owner(&state, user_id, &org).await?;
     let session_id = super::sso_approval::session_of(&claims)?;
     if super::org_sign_in::enforcement_active_now(&state, &org).await? {
-        return Err(ApiError::coded(
-            StatusCode::CONFLICT,
-            "sso_enforced",
+        return Err(ApiError::from_code(
+            ErrorCode::SsoEnforced,
             "Single sign-on is required for this organization. Turn enforcement off before \
              removing the connection",
         ));
@@ -726,8 +725,8 @@ pub async fn get_sso_config(
     let org = org_store
         .get_organization(org_id)
         .await?
-        .ok_or(ApiError::not_found(
-            "organization_not_found",
+        .ok_or(ApiError::from_code(
+            ErrorCode::OrganizationNotFound,
             "Organization not found",
         ))?;
 
@@ -735,8 +734,8 @@ pub async fn get_sso_config(
         Some(SsoConfig::Saml(config)) => super::sso_saml::config_json(&state, &org, config),
         Some(SsoConfig::Oidc(config)) => super::sso_oidc::config_json(&state, &org, config),
         None => {
-            return Err(ApiError::not_found(
-                "sso_not_configured",
+            return Err(ApiError::from_code(
+                ErrorCode::SsoConfigNotFound,
                 "SSO not configured",
             ))
         }
@@ -823,15 +822,15 @@ pub(super) async fn require_domain_admin(
         .organizations()
         .get_member(org_id, user_id)
         .await?
-        .ok_or(ApiError::forbidden(
-            "not_a_member_of_this",
+        .ok_or(ApiError::from_code(
+            ErrorCode::NotAnOrganizationMember,
             "Not a member of this organization",
         ))?;
     if member.status != MemberStatus::Active
         || !matches!(member.role, MemberRole::Owner | MemberRole::Admin)
     {
-        return Err(ApiError::forbidden(
-            "only_owners_and_admins_can",
+        return Err(ApiError::from_code(
+            ErrorCode::OwnerOrAdminRequired,
             "Only owners and admins can manage domains",
         ));
     }
@@ -840,23 +839,24 @@ pub(super) async fn require_domain_admin(
 
 fn domain_error(e: DomainError) -> ApiError {
     match e {
-        DomainError::Invalid => {
-            ApiError::bad_request("invalid_domain", "Enter a domain name such as example.com")
-        }
-        DomainError::NotRegistrable => ApiError::bad_request(
-            "domain_not_registrable",
+        DomainError::Invalid => ApiError::from_code(
+            ErrorCode::InvalidDomain,
+            "Enter a domain name such as example.com",
+        ),
+        DomainError::NotRegistrable => ApiError::from_code(
+            ErrorCode::DomainNotRegistrable,
             "This is a public suffix or a single label; enter a domain your organization owns",
         ),
-        DomainError::MailboxProvider => ApiError::bad_request(
-            "domain_is_mailbox_provider",
+        DomainError::MailboxProvider => ApiError::from_code(
+            ErrorCode::DomainIsMailboxProvider,
             "This is a shared mailbox provider; enter a domain your organization owns",
         ),
     }
 }
 
 fn claimed_elsewhere() -> ApiError {
-    ApiError::conflict(
-        "domain_claimed_elsewhere",
+    ApiError::from_code(
+        ErrorCode::DomainClaimedElsewhere,
         "This domain is already verified by another organization",
     )
 }
@@ -902,8 +902,8 @@ pub(super) async fn add_domain_core(
         if matches!(actor, super::sso_draft::Actor::SetupLink(_)) {
             return Err(claimed_elsewhere());
         }
-        return Err(ApiError::conflict(
-            "domain_already_claimed",
+        return Err(ApiError::from_code(
+            ErrorCode::DomainAlreadyClaimed,
             "Domain already claimed",
         ));
     }
@@ -912,8 +912,8 @@ pub(super) async fn add_domain_core(
         .await?
         .is_some()
     {
-        return Err(ApiError::conflict(
-            "domain_already_added",
+        return Err(ApiError::from_code(
+            ErrorCode::DomainAlreadyAdded,
             "This domain is already on your organization",
         ));
     }
@@ -921,9 +921,8 @@ pub(super) async fn add_domain_core(
     let method = method.unwrap_or(VerificationMethod::DnsText);
     let cname_zone = state.config.domain_verification.zone();
     if matches!(method, VerificationMethod::DnsCname) && cname_zone.is_none() {
-        return Err(ApiError::coded(
-            StatusCode::BAD_REQUEST,
-            "cname_verification_unavailable",
+        return Err(ApiError::from_code(
+            ErrorCode::CnameVerificationUnavailable,
             "CNAME verification is not available on this server: use a TXT record or a file",
         ));
     }
@@ -956,9 +955,8 @@ pub(super) async fn add_domain_core(
                 )
                 .await?
             {
-                return Err(ApiError::coded(
-                    StatusCode::CONFLICT,
-                    "setup_domain_limit",
+                return Err(ApiError::from_code(
+                    ErrorCode::SetupDomainLimit,
                     "A setup link can add up to 10 domains",
                 ));
             }
@@ -1032,7 +1030,10 @@ async fn claim_link_fetch(
 ) -> Result<(), ApiError> {
     let unavailable = |e: lullaby_common::Error| {
         tracing::error!(link_id = %link_id, kind, error = %e, "Setup link fetch budget unavailable");
-        ApiError::unavailable("refresh_unavailable", "Fetching is temporarily unavailable")
+        ApiError::from_code(
+            ErrorCode::RefreshUnavailable,
+            "Fetching is temporarily unavailable",
+        )
     };
     let claimed = state
         .cache
@@ -1044,11 +1045,11 @@ async fn claim_link_fetch(
         .await
         .map_err(unavailable)?;
     if !claimed {
-        return Err(ApiError::new(
-            StatusCode::TOO_MANY_REQUESTS,
-            "refresh_rate_limited",
+        return Err(ApiError::from_code(
+            ErrorCode::RateLimited,
             "This was fetched a moment ago; wait 30 seconds and try again",
-        ));
+        )
+        .with_retry_after(REFRESH_COOLDOWN_SECS));
     }
     let count = state
         .cache
@@ -1056,14 +1057,17 @@ async fn claim_link_fetch(
         .await
         .map_err(unavailable)?
         .ok_or_else(|| {
-            ApiError::unavailable("refresh_unavailable", "Fetching is temporarily unavailable")
+            ApiError::from_code(
+                ErrorCode::RefreshUnavailable,
+                "Fetching is temporarily unavailable",
+            )
         })?;
     if count > LINK_FETCHES_PER_DAY {
-        return Err(ApiError::coded(
-            StatusCode::TOO_MANY_REQUESTS,
-            "setup_fetch_daily_limit",
+        return Err(ApiError::from_code(
+            ErrorCode::RateLimited,
             "This setup link has fetched its limit for today. Try again tomorrow",
-        ));
+        )
+        .with_retry_after(86_400));
     }
     Ok(())
 }
@@ -1103,19 +1107,19 @@ pub(super) async fn claim_refresh(
         .await
         .map_err(|e| {
             tracing::error!(org_id = %org_id, kind, error = %e, "SSO refresh rate limit unavailable");
-            ApiError::unavailable(
-                "refresh_unavailable",
+            ApiError::from_code(
+                ErrorCode::RefreshUnavailable,
                 "Refreshing is temporarily unavailable",
             )
         })?;
     if claimed {
         Ok(())
     } else {
-        Err(ApiError::new(
-            StatusCode::TOO_MANY_REQUESTS,
-            "refresh_rate_limited",
+        Err(ApiError::from_code(
+            ErrorCode::RateLimited,
             "This was refreshed a moment ago; wait 30 seconds and try again",
-        ))
+        )
+        .with_retry_after(REFRESH_COOLDOWN_SECS))
     }
 }
 
@@ -1169,8 +1173,8 @@ pub(super) async fn verify_domain_core(
     // A row of another organization is "not found", not "forbidden": the caller is an admin of
     // `org_id` only, and must not learn which ids exist elsewhere.
     let not_found = || {
-        ApiError::not_found(
-            "domain_verification_not_found",
+        ApiError::from_code(
+            ErrorCode::DomainVerificationNotFound,
             "Domain verification not found",
         )
     };
@@ -1196,17 +1200,17 @@ pub(super) async fn verify_domain_core(
         .await
         .map_err(|e| {
             tracing::error!(error = %e, "domain verification rate limit unavailable");
-            ApiError::unavailable(
-                "verification_unavailable",
+            ApiError::from_code(
+                ErrorCode::VerificationUnavailable,
                 "Domain verification is temporarily unavailable",
             )
         })?;
     if !claimed {
-        return Err(ApiError::new(
-            StatusCode::TOO_MANY_REQUESTS,
-            "verification_rate_limited",
+        return Err(ApiError::from_code(
+            ErrorCode::RateLimited,
             "This domain was checked a moment ago; wait 30 seconds and try again",
-        ));
+        )
+        .with_retry_after(VERIFY_COOLDOWN_SECS));
     }
 
     let cname_zone = state.config.domain_verification.zone();
@@ -1334,8 +1338,8 @@ impl AddMemberRequest {
             (Some(id), None, None) => Ok(MemberTarget::UserId(*id)),
             (None, Some(e), None) => Ok(MemberTarget::Email(e.clone())),
             (None, None, Some(p)) => Ok(MemberTarget::Phone(p.clone())),
-            _ => Err(ApiError::bad_request(
-                "member_target_required",
+            _ => Err(ApiError::from_code(
+                ErrorCode::MemberTargetRequired,
                 "Send exactly one of user_id, email or phone",
             )),
         }
@@ -1375,13 +1379,13 @@ pub async fn add_member(
             org_store
                 .get_member(org_id, caller_id)
                 .await?
-                .ok_or(ApiError::forbidden(
-                    "not_a_member_of_this",
+                .ok_or(ApiError::from_code(
+                    ErrorCode::NotAnOrganizationMember,
                     "Not a member of this organization",
                 ))?;
         if !matches!(caller_member.role, MemberRole::Owner | MemberRole::Admin) {
-            return Err(ApiError::forbidden(
-                "only_owners_and_admins_can",
+            return Err(ApiError::from_code(
+                ErrorCode::OwnerOrAdminRequired,
                 "Only owners and admins can add members",
             ));
         }
@@ -1410,15 +1414,18 @@ pub async fn add_member(
                 .users()
                 .get(id)
                 .await?
-                .ok_or(ApiError::not_found("user_not_found", "User not found"))?;
+                .ok_or(ApiError::from_code(
+                    ErrorCode::UserNotFound,
+                    "User not found",
+                ))?;
             return add_user(&state, caller_id, org_id, user.id, &req).await;
         }
         MemberTarget::Email(raw) => (InviteeKind::Email, raw),
         MemberTarget::Phone(raw) => (InviteeKind::Phone, raw),
     };
     let identifier = super::organizations::normalize_identifier(kind, &raw).ok_or_else(|| {
-        ApiError::bad_request(
-            "invalid_identifier",
+        ApiError::from_code(
+            ErrorCode::InvalidIdentifier,
             "Invalid email address or phone number",
         )
     })?;
@@ -1429,8 +1436,8 @@ pub async fn add_member(
         InviteeKind::Email => state.storage.users().get_by_email(&identifier).await?,
         InviteeKind::Phone => state.storage.users().get_by_phone(&identifier).await?,
     };
-    let user = found.ok_or(ApiError::not_found(
-        "user_not_found",
+    let user = found.ok_or(ApiError::from_code(
+        ErrorCode::UserNotFound,
         "No account has that email address or phone number",
     ))?;
     add_user(&state, caller_id, org_id, user.id, &req).await
@@ -1447,8 +1454,8 @@ async fn add_user(
     refuse_owner_role(req)?;
     let org_store = state.storage.organizations();
     if org_store.get_member(org_id, user_id).await?.is_some() {
-        return Err(ApiError::conflict(
-            "user_is_already_a_member",
+        return Err(ApiError::from_code(
+            ErrorCode::UserIsAlreadyAMember,
             "User is already a member",
         ));
     }
@@ -1484,8 +1491,8 @@ async fn add_user(
 /// refused.
 fn refuse_owner_role(req: &AddMemberRequest) -> Result<(), ApiError> {
     if matches!(req.role, Some(MemberRole::Owner)) {
-        return Err(ApiError::bad_request(
-            "use_transfer_ownership",
+        return Err(ApiError::from_code(
+            ErrorCode::UseTransferOwnership,
             "Ownership moves with transfer-ownership, not an invitation",
         ));
     }
@@ -1651,19 +1658,20 @@ pub async fn update_member_role(
     .await?;
     if org.owner_id != caller_id && !is_platform_admin(&state, caller_id).await? {
         return Err(match org_store.get_member(org_id, caller_id).await? {
-            Some(_) => ApiError::forbidden(
-                "only_the_owner_can_change",
+            Some(_) => ApiError::from_code(
+                ErrorCode::OwnerRequired,
                 "Only the owner can change member roles",
             ),
-            None => {
-                ApiError::forbidden("not_a_member_of_this", "Not a member of this organization")
-            }
+            None => ApiError::from_code(
+                ErrorCode::NotAnOrganizationMember,
+                "Not a member of this organization",
+            ),
         });
     }
     // Ownership moves only with transfer-ownership: nobody is made an `owner` member here.
     if matches!(role, MemberRole::Owner) {
-        return Err(ApiError::bad_request(
-            "use_transfer_ownership",
+        return Err(ApiError::from_code(
+            ErrorCode::UseTransferOwnership,
             "Ownership moves with transfer-ownership, not a role change",
         ));
     }
@@ -1676,11 +1684,14 @@ pub async fn update_member_role(
     let mut member = org_store
         .get_member(org_id, user_id)
         .await?
-        .ok_or(ApiError::not_found("member_not_found", "Member not found"))?;
+        .ok_or(ApiError::from_code(
+            ErrorCode::MemberNotFound,
+            "Member not found",
+        ))?;
     // The owner keeps the owner role until ownership is transferred.
     if org.owner_id == user_id {
-        return Err(ApiError::conflict(
-            "owner_must_keep_owner_role",
+        return Err(ApiError::from_code(
+            ErrorCode::OwnerMustKeepOwnerRole,
             "The organization owner must keep the owner role. Transfer ownership first.",
         ));
     }
@@ -1696,12 +1707,11 @@ pub async fn update_member_role(
             .holds_administrative(org_id, user_id)
             .await?
     {
-        return Err(ApiError::conflict(
-            "admin_custom_roles_held",
+        return Err(ApiError::from_code(
+            ErrorCode::AdminCustomRolesHeld,
             "This person holds a custom role that manages the organization. Change their roles in \
              the member roles editor first",
-        )
-        .into_coded());
+        ));
     }
 
     member.role = role;
@@ -1734,13 +1744,13 @@ pub async fn remove_member(
             org_store
                 .get_member(org_id, caller_id)
                 .await?
-                .ok_or(ApiError::forbidden(
-                    "not_a_member_of_this",
+                .ok_or(ApiError::from_code(
+                    ErrorCode::NotAnOrganizationMember,
                     "Not a member of this organization",
                 ))?;
         if !matches!(caller_member.role, MemberRole::Owner | MemberRole::Admin) {
-            return Err(ApiError::forbidden(
-                "only_owners_and_admins_can",
+            return Err(ApiError::from_code(
+                ErrorCode::OwnerOrAdminRequired,
                 "Only owners and admins can remove members",
             ));
         }
@@ -1772,13 +1782,16 @@ pub async fn remove_member(
     {
         RemoveOutcome::Removed => {}
         RemoveOutcome::IsOwner => {
-            return Err(ApiError::forbidden(
-                "cannot_remove_the_organization_owner",
+            return Err(ApiError::from_code(
+                ErrorCode::CannotRemoveTheOrganizationOwner,
                 "Cannot remove the organization owner",
             ))
         }
         RemoveOutcome::NotMember => {
-            return Err(ApiError::not_found("member_not_found", "Member not found"))
+            return Err(ApiError::from_code(
+                ErrorCode::MemberNotFound,
+                "Member not found",
+            ))
         }
     }
     audit_org_change(
@@ -1867,9 +1880,7 @@ pub async fn sso_start(
         reauth: None,
         test: None,
     };
-    let started = begin(&state, &org_slug, start)
-        .await
-        .map_err(ApiError::into_coded)?;
+    let started = begin(&state, &org_slug, start).await?;
     started_response(started)
 }
 
@@ -2057,28 +2068,41 @@ pub(super) fn clear_bind_cookie(
 const REFUSAL_PAGE: &str = "/sign-in/sso";
 
 /// Public codes this design adds; each is its own public code.
-const NEW_PUBLIC_CODES: &[&str] = &[
-    "sso_unavailable",
-    "sso_not_provisioned",
-    "sso_deprovisioned",
-    "sso_link_unverified",
-    "sso_link_ambiguous",
-    "sso_link_paused",
-    "sso_busy",
-    "idp_mfa_required",
-    "sso_session_org_bound",
-    "invalid_handoff",
-    "invalid_proof",
-    "proof_attempts_exceeded",
-    "proof_pending_expired",
-    "sso_required",
-    "sso_failed",
-    "idp_reauth_not_fresh",
+/// The public codes of the design's first list, which other internal codes map to.
+const DESIGN_PUBLIC_CODES: &[ErrorCode] = &[
+    ErrorCode::SsoInvalidState,
+    ErrorCode::SsoProviderError,
+    ErrorCode::SsoNotConfigured,
+    ErrorCode::SsoEmailMissing,
+    ErrorCode::SsoDomainNotAllowed,
+    ErrorCode::SsoEmailUnverified,
+    ErrorCode::SsoMembershipSuspended,
+    ErrorCode::SsoAccountInactive,
+    ErrorCode::SsoNotMember,
+];
+
+const NEW_PUBLIC_CODES: &[ErrorCode] = &[
+    ErrorCode::SsoUnavailable,
+    ErrorCode::SsoNotProvisioned,
+    ErrorCode::SsoDeprovisioned,
+    ErrorCode::SsoLinkUnverified,
+    ErrorCode::SsoLinkAmbiguous,
+    ErrorCode::SsoLinkPaused,
+    ErrorCode::SsoBusy,
+    ErrorCode::IdpMfaRequired,
+    ErrorCode::SsoSessionOrgBound,
+    ErrorCode::InvalidHandoff,
+    ErrorCode::InvalidProof,
+    ErrorCode::ProofAttemptsExceeded,
+    ErrorCode::ProofPendingExpired,
+    ErrorCode::SsoRequired,
+    ErrorCode::SsoFailed,
+    ErrorCode::IdpReauthNotFresh,
 ];
 
 /// The public code a browser is shown for an internal SSO error code. The
 /// internal code, and the audit reason [`reject`] records, never leave the server.
-pub(super) fn public_sso_code(internal: &str) -> &'static str {
+pub(super) fn public_sso_code(internal: &str) -> ErrorCode {
     match internal {
         "invalid_or_expired_state"
         | "state_unknown"
@@ -2088,7 +2112,7 @@ pub(super) fn public_sso_code(internal: &str) -> &'static str {
         | "state_unknown_idp_initiated_disabled"
         | "browser_mismatch"
         | "code_missing"
-        | "missing_authorization_code" => "sso_invalid_state",
+        | "missing_authorization_code" => ErrorCode::SsoInvalidState,
         "idp_error"
         | "oidc_provider_error"
         | "exchange_failed"
@@ -2101,11 +2125,12 @@ pub(super) fn public_sso_code(internal: &str) -> &'static str {
         | "response_too_large"
         | "unsolicited_with_request_id"
         | "assertion_replayed"
-        | "saml_assertion_replayed" => "sso_provider_error",
+        | "saml_assertion_replayed" => ErrorCode::SsoProviderError,
         "oidc_provider_unavailable"
         | "replay_guard_unavailable"
         | "service_unavailable"
-        | "storage_error" => "sso_unavailable",
+        | "temporarily_unavailable"
+        | "storage_error" => ErrorCode::SsoUnavailable,
         // `invalid_redirect_uri` is the code of the error whose audit reason is
         // `redirect_uri_invalid` (`check_login_target`).
         "saml_not_configured"
@@ -2119,29 +2144,37 @@ pub(super) fn public_sso_code(internal: &str) -> &'static str {
         | "idp_initiated_disabled"
         | "saml_idp_initiated_unavailable"
         | "idp_initiated_client_unavailable"
-        | "organization_not_found" => "sso_not_configured",
+        | "organization_not_found"
+        | "invalid_organization"
+        | "sso_config_not_found" => ErrorCode::SsoNotConfigured,
         "email_missing" | "saml_email_missing" | "oidc_email_missing" | "sso_subject_missing" => {
-            "sso_email_missing"
+            ErrorCode::SsoEmailMissing
         }
         "sso_domain_not_allowed" | "domain_not_allowed" | "no_verified_domains" => {
-            "sso_domain_not_allowed"
+            ErrorCode::SsoDomainNotAllowed
         }
-        "sso_email_unverified" | "email_unverified" => "sso_email_unverified",
-        "membership_suspended" => "sso_membership_suspended",
-        "account_not_active" => "sso_account_inactive",
-        "user_is_not_a_member" | "user_not_found_and_auto" => "sso_not_member",
+        "sso_email_unverified" | "email_unverified" => ErrorCode::SsoEmailUnverified,
+        "membership_suspended" => ErrorCode::SsoMembershipSuspended,
+        "account_not_active" => ErrorCode::SsoAccountInactive,
+        "user_is_not_a_member"
+        | "user_not_found_and_auto"
+        | "target_not_a_member"
+        | "auto_provisioning_disabled" => ErrorCode::SsoNotMember,
+        // A public code maps to itself, so a refusal that already carries one (`From<Refusal>`)
+        // keeps it.
         other => NEW_PUBLIC_CODES
             .iter()
-            .find(|code| **code == other)
+            .chain(DESIGN_PUBLIC_CODES)
+            .find(|code| code.as_str() == other)
             .copied()
-            .unwrap_or("sso_failed"),
+            .unwrap_or(ErrorCode::SsoFailed),
     }
 }
 
 /// A refused SSO navigation: `303 /sign-in/sso#e=<public code>`. The code is in the fragment,
 /// so it never reaches an access log; the body is empty.
 pub(super) fn refusal_redirect(err: &ApiError) -> Response {
-    let code = public_sso_code(err.code());
+    let code = public_sso_code(err.code()).as_str();
     Redirect::to(&format!("{REFUSAL_PAGE}#e={code}")).into_response()
 }
 
@@ -2334,13 +2367,13 @@ pub(super) async fn require_org_admin(
         let member = org_store
             .get_member(org_id, user_id)
             .await?
-            .ok_or(ApiError::forbidden(
-                "not_a_member_of_this",
+            .ok_or(ApiError::from_code(
+                ErrorCode::NotAnOrganizationMember,
                 "Not a member of this organization",
             ))?;
         if !matches!(member.role, MemberRole::Owner | MemberRole::Admin) {
-            return Err(ApiError::forbidden(
-                "only_owners_and_admins_can",
+            return Err(ApiError::from_code(
+                ErrorCode::OwnerOrAdminRequired,
                 "Only owners and admins can configure SSO",
             ));
         }
@@ -2348,8 +2381,8 @@ pub(super) async fn require_org_admin(
     org_store
         .get_organization(org_id)
         .await?
-        .ok_or(ApiError::not_found(
-            "organization_not_found",
+        .ok_or(ApiError::from_code(
+            ErrorCode::OrganizationNotFound,
             "Organization not found",
         ))
 }
@@ -2443,7 +2476,7 @@ mod refusal_tests {
     use axum::http::{header, StatusCode};
 
     use super::{public_sso_code, refusal_redirect, NEW_PUBLIC_CODES};
-    use crate::error::ApiError;
+    use crate::error::{ApiError, ErrorCode};
 
     #[test]
     fn internal_codes_map_to_the_public_codes_of_the_design() {
@@ -2457,6 +2490,8 @@ mod refusal_tests {
             ("oidc_provider_error", "sso_provider_error"),
             ("oidc_provider_unavailable", "sso_unavailable"),
             ("service_unavailable", "sso_unavailable"),
+            ("temporarily_unavailable", "sso_unavailable"),
+            ("sso_config_not_found", "sso_not_configured"),
             ("organization_not_found", "sso_not_configured"),
             ("sso_not_configured", "sso_not_configured"),
             ("saml_idp_initiated_disabled", "sso_not_configured"),
@@ -2471,24 +2506,28 @@ mod refusal_tests {
             ("user_is_not_a_member", "sso_not_member"),
             ("user_not_found_and_auto", "sso_not_member"),
         ] {
-            assert_eq!(public_sso_code(internal), public, "{internal}");
+            assert_eq!(public_sso_code(internal).as_str(), public, "{internal}");
         }
     }
 
     #[test]
     fn new_codes_are_their_own_public_code_and_anything_else_is_sso_failed() {
-        for code in NEW_PUBLIC_CODES {
-            assert_eq!(public_sso_code(code), *code);
+        for code in NEW_PUBLIC_CODES.iter().chain(super::DESIGN_PUBLIC_CODES) {
+            assert_eq!(public_sso_code(code.as_str()), *code);
         }
         for internal in ["internal_error", "validation_failed", "", "SSO_BUSY"] {
-            assert_eq!(public_sso_code(internal), "sso_failed", "{internal:?}");
+            assert_eq!(
+                public_sso_code(internal),
+                ErrorCode::SsoFailed,
+                "{internal:?}"
+            );
         }
     }
 
     #[tokio::test]
     async fn a_refusal_is_a_303_to_the_hosted_page_with_an_empty_body() {
-        let res = refusal_redirect(&ApiError::forbidden(
-            "sso_domain_not_allowed",
+        let res = refusal_redirect(&ApiError::from_code(
+            ErrorCode::SsoDomainNotAllowed,
             "This e-mail domain is not allowed for this organization",
         ));
         assert_eq!(res.status(), StatusCode::SEE_OTHER);

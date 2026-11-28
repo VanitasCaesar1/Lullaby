@@ -49,7 +49,7 @@ use uuid::Uuid;
 
 use super::console_audit;
 use super::organizations::{load_active_org, load_org, require_credential_admin, CredentialAccess};
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// The step-up purpose of creating a key, an app or a credential.
@@ -66,16 +66,8 @@ const CREATION_WINDOW_SECS: u64 = 3600;
 /// Characters of the lookup id a display shows.
 const DISPLAY_ID_CHARS: usize = 6;
 
-fn coded(status: StatusCode, code: &'static str, message: &str) -> ApiError {
-    ApiError::coded(status, code, message)
-}
-
 fn invalid_request() -> ApiError {
-    coded(
-        StatusCode::BAD_REQUEST,
-        "invalid_request",
-        "The request body is not valid",
-    )
+    ApiError::from_code(ErrorCode::InvalidRequest, "The request body is not valid")
 }
 
 fn body<T>(parsed: Result<Json<T>, JsonRejection>) -> Result<T, ApiError> {
@@ -88,27 +80,20 @@ fn body<T>(parsed: Result<Json<T>, JsonRejection>) -> Result<T, ApiError> {
 
 /// The organization, whatever its status; `404 organization_not_found` (coded).
 async fn existing_org(state: &AppState, org_id: Uuid) -> Result<(), ApiError> {
-    load_org(state, org_id)
-        .await
-        .map(|_| ())
-        .map_err(ApiError::into_coded)
+    load_org(state, org_id).await.map(|_| ())
 }
 
 /// An active organization: `409 organization_archived` or `organization_not_active` (coded).
 async fn active_org(state: &AppState, org_id: Uuid) -> Result<(), ApiError> {
-    load_active_org(state, org_id)
-        .await
-        .map(|_| ())
-        .map_err(ApiError::into_coded)
+    load_active_org(state, org_id).await.map(|_| ())
 }
 
 /// Only a seat creates; a platform administrator is refused.
 fn require_seat(access: CredentialAccess) -> Result<(), ApiError> {
     match access {
         CredentialAccess::Seat => Ok(()),
-        CredentialAccess::Platform => Err(coded(
-            StatusCode::FORBIDDEN,
-            "seat_required",
+        CredentialAccess::Platform => Err(ApiError::from_code(
+            ErrorCode::SeatRequired,
             "Only a seat holder of the organization can create credentials",
         )),
     }
@@ -120,9 +105,8 @@ fn valid_name(raw: &str) -> Result<String, ApiError> {
         || name.chars().count() > MAX_NAME_CHARS
         || name.chars().any(char::is_control)
     {
-        return Err(coded(
-            StatusCode::BAD_REQUEST,
-            "invalid_name",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidName,
             "The name must be 1 to 100 characters",
         ));
     }
@@ -144,9 +128,8 @@ fn valid_scopes(raw: &[String]) -> Result<Vec<String>, ApiError> {
             .iter()
             .all(|s| lullaby_storage::developer_scopes::is_valid_name(s))
     {
-        return Err(coded(
-            StatusCode::BAD_REQUEST,
-            "invalid_scopes",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidScopes,
             "Give 1 to 20 scopes",
         ));
     }
@@ -154,9 +137,8 @@ fn valid_scopes(raw: &[String]) -> Result<Vec<String>, ApiError> {
 }
 
 fn unknown_scopes(names: Vec<String>) -> ApiError {
-    coded(
-        StatusCode::BAD_REQUEST,
-        "unknown_scope",
+    ApiError::from_code(
+        ErrorCode::UnknownScope,
         "A scope is not registered or has been retired",
     )
     .with_field("scopes", names)
@@ -165,12 +147,10 @@ fn unknown_scopes(names: Vec<String>) -> ApiError {
 fn expiry(days: Option<i64>, default: i64, max: i64) -> Result<DateTime<Utc>, ApiError> {
     let days = days.unwrap_or(default);
     if !(1..=max).contains(&days) {
-        return Err(coded(
-            StatusCode::BAD_REQUEST,
-            "invalid_expiry",
-            "The expiry is out of range",
-        )
-        .with_field("max_days", max));
+        return Err(
+            ApiError::from_code(ErrorCode::InvalidExpiry, "The expiry is out of range")
+                .with_field("max_days", max),
+        );
     }
     Ok(Utc::now() + Duration::days(days))
 }
@@ -196,25 +176,22 @@ async fn check_registry(state: &AppState, scopes: &[String]) -> Result<(), ApiEr
 }
 
 fn key_limit() -> ApiError {
-    coded(
-        StatusCode::CONFLICT,
-        "api_key_limit_reached",
+    ApiError::from_code(
+        ErrorCode::ApiKeyLimitReached,
         "This organization already has the most live API keys. Revoke one first.",
     )
 }
 
 fn app_limit() -> ApiError {
-    coded(
-        StatusCode::CONFLICT,
-        "machine_app_limit_reached",
+    ApiError::from_code(
+        ErrorCode::MachineAppLimitReached,
         "This organization already has the most machine apps. Disable one first.",
     )
 }
 
 fn credential_limit() -> ApiError {
-    coded(
-        StatusCode::CONFLICT,
-        "credential_limit_reached",
+    ApiError::from_code(
+        ErrorCode::CredentialLimitReached,
         "This app already has two live credentials. Revoke one first.",
     )
 }
@@ -244,11 +221,11 @@ async fn take_creation_budget(state: &AppState, org_id: Uuid) -> Result<(), ApiE
     if allowed {
         Ok(())
     } else {
-        Err(coded(
-            StatusCode::TOO_MANY_REQUESTS,
-            "rate_limited",
+        Err(ApiError::from_code(
+            ErrorCode::RateLimited,
             "Too many credentials were created for this organization. Try again later.",
-        ))
+        )
+        .with_retry_after(CREATION_WINDOW_SECS))
     }
 }
 
@@ -469,7 +446,7 @@ pub async fn create_api_key(
             CreateKeyError::LimitReached => key_limit(),
             CreateKeyError::UnknownScopes(names) => unknown_scopes(names),
             CreateKeyError::OrganizationNotFound => {
-                ApiError::not_found("organization_not_found", "Organization not found").into_coded()
+                ApiError::from_code(ErrorCode::OrganizationNotFound, "Organization not found")
             }
             CreateKeyError::Duplicate => internal("API key id collision"),
             CreateKeyError::Storage(e) => internal(e),
@@ -529,9 +506,8 @@ pub async fn revoke_api_key(
             Ok(StatusCode::NO_CONTENT)
         }
         RevokeOutcome::AlreadyRevoked => Ok(StatusCode::NO_CONTENT),
-        RevokeOutcome::NotFound => Err(coded(
-            StatusCode::NOT_FOUND,
-            "api_key_not_found",
+        RevokeOutcome::NotFound => Err(ApiError::from_code(
+            ErrorCode::ApiKeyNotFound,
             "No such API key",
         )),
     }
@@ -558,11 +534,7 @@ pub async fn list_developer_scopes(
 // ---------------------------------------------------------------------------------------------
 
 fn app_not_found() -> ApiError {
-    coded(
-        StatusCode::NOT_FOUND,
-        "machine_app_not_found",
-        "No such machine app",
-    )
+    ApiError::from_code(ErrorCode::MachineAppNotFound, "No such machine app")
 }
 
 /// `GET /organizations/:org_id/machine-apps`
@@ -628,7 +600,7 @@ pub async fn create_machine_app(
             CreateAppError::LimitReached => app_limit(),
             CreateAppError::UnknownScopes(names) => unknown_scopes(names),
             CreateAppError::OrganizationNotFound => {
-                ApiError::not_found("organization_not_found", "Organization not found").into_coded()
+                ApiError::from_code(ErrorCode::OrganizationNotFound, "Organization not found")
             }
             CreateAppError::Duplicate => internal("machine app id collision"),
             CreateAppError::Storage(e) => internal(e),
@@ -859,9 +831,8 @@ pub async fn create_machine_credential(
         .await?
         .ok_or_else(app_not_found)?;
     if app.disabled_at.is_some() {
-        return Err(coded(
-            StatusCode::CONFLICT,
-            "machine_app_disabled",
+        return Err(ApiError::from_code(
+            ErrorCode::MachineAppDisabled,
             "This machine app is disabled",
         ));
     }
@@ -892,9 +863,8 @@ pub async fn create_machine_credential(
         .await
         .map_err(|e| match e {
             AddCredentialError::AppNotFound => app_not_found(),
-            AddCredentialError::AppDisabled => coded(
-                StatusCode::CONFLICT,
-                "machine_app_disabled",
+            AddCredentialError::AppDisabled => ApiError::from_code(
+                ErrorCode::MachineAppDisabled,
                 "This machine app is disabled",
             ),
             AddCredentialError::LimitReached => credential_limit(),
@@ -936,9 +906,8 @@ pub async fn revoke_machine_credential(
         .revoke_credential(org_id, &client_id, &credential_id)
         .await?
     {
-        return Err(coded(
-            StatusCode::NOT_FOUND,
-            "credential_not_found",
+        return Err(ApiError::from_code(
+            ErrorCode::CredentialNotFound,
             "No such live credential",
         ));
     }

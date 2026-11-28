@@ -33,13 +33,12 @@ use uuid::Uuid;
 
 use super::scim_admin;
 use super::setup_portal::{with_no_store, SetupContext};
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 fn fresh_code_required() -> ApiError {
-    ApiError::coded(
-        StatusCode::FORBIDDEN,
-        "fresh_code_required",
+    ApiError::from_code(
+        ErrorCode::FreshCodeRequired,
         "Enter a new code from your email first",
     )
 }

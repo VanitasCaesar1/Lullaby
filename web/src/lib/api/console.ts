@@ -9,6 +9,7 @@
  * `X-Lullaby-Step-Up` (`stepUpHeaders(proof)`). A proof serves one action, for one purpose, for five minutes.
  */
 import { authedFetch, errorFromResponse } from '@/lib/api'
+import { errorCode } from '@/lib/errors'
 import { parsePublicKeyOptions, serializeAssertionForServer } from '@/lib/webauthn'
 
 /** The destructive console actions a proof is minted for (`ConsolePurpose` on the server). */
@@ -154,12 +155,13 @@ export const ADMIN_MFA_SIGN_IN_REQUIRED = 'admin_mfa_sign_in_required'
 /** A console route was called without the hosted sign-in's browser session. */
 export const CONSOLE_SESSION_REQUIRED = 'console_session_required'
 
-/** Text for the console refusals; everything else is `undefined` so the caller shows the server's own text. */
-export function consoleErrorText(message: string | undefined): string | undefined {
-  if (message === STEP_UP_REQUIRED) return 'Confirm it is you again to continue.'
-  if (message === ADMIN_MFA_REQUIRED) return 'Set up two-step verification to use the console.'
-  if (message === ADMIN_MFA_SIGN_IN_REQUIRED) return 'Sign in again with your second factor to use the console.'
-  if (message === CONSOLE_SESSION_REQUIRED) return 'Sign in again on this site to use the console.'
+/** Text for the console refusals, from the error's code (or a bare code); everything else is `undefined`. */
+export function consoleErrorText(err: unknown): string | undefined {
+  const code = typeof err === 'string' ? err : errorCode(err)
+  if (code === STEP_UP_REQUIRED) return 'Confirm it is you again to continue.'
+  if (code === ADMIN_MFA_REQUIRED) return 'Set up two-step verification to use the console.'
+  if (code === ADMIN_MFA_SIGN_IN_REQUIRED) return 'Sign in again with your second factor to use the console.'
+  if (code === CONSOLE_SESSION_REQUIRED) return 'Sign in again on this site to use the console.'
   return undefined
 }
 

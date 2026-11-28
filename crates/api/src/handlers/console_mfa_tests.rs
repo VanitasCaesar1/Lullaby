@@ -118,8 +118,7 @@ async fn console(app: &Router, secret: &str) -> TestResponse {
 }
 
 fn is_sign_in_again(res: &TestResponse) -> bool {
-    res.status == StatusCode::FORBIDDEN
-        && res.json() == json!({ "error": ADMIN_MFA_SIGN_IN_REQUIRED })
+    res.status == StatusCode::FORBIDDEN && res.json()["error"] == ADMIN_MFA_SIGN_IN_REQUIRED
 }
 
 /// A session with no recorded sign-in (what `migrate` stored, and what a code, link, SSO or

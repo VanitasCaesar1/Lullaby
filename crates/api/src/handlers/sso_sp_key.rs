@@ -28,7 +28,7 @@
 
 use axum::{
     extract::{Path, State},
-    http::{HeaderMap, StatusCode},
+    http::HeaderMap,
     response::{IntoResponse, Response},
     Extension, Json,
 };
@@ -43,7 +43,7 @@ use uuid::Uuid;
 use super::security_alert::{Alert, AlertKind, Scope};
 use super::sso_approval::{require_owner, session_of};
 use super::sso_draft::{Actor, MemberActor};
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// The anchored proof purpose of every step of this module.
@@ -75,7 +75,9 @@ async fn check(
         .organizations()
         .get_organization(org_id)
         .await?
-        .ok_or_else(|| ApiError::not_found("organization_not_found", "Organization not found"))?;
+        .ok_or_else(|| {
+            ApiError::from_code(ErrorCode::OrganizationNotFound, "Organization not found")
+        })?;
     let member = require_owner(state, user_id, &org).await?;
     Ok((org, member))
 }
@@ -147,29 +149,29 @@ enum Change {
 
 fn sp_key_missing() -> ApiError {
     conflict(
-        "sp_key_missing",
+        ErrorCode::SpKeyMissing,
         "This connection has no SP key yet: prepare it first",
     )
 }
 
 fn next_key_exists() -> ApiError {
     conflict(
-        "next_key_exists",
+        ErrorCode::NextKeyExists,
         "A next key is already published: promote or cancel it first",
     )
 }
 
 fn no_next_to_promote() -> ApiError {
-    conflict("no_next_key", "There is no next key to promote")
+    conflict(ErrorCode::NoNextKey, "There is no next key to promote")
 }
 
 fn no_next_to_cancel() -> ApiError {
-    conflict("no_next_key", "There is no next key to cancel")
+    conflict(ErrorCode::NoNextKey, "There is no next key to cancel")
 }
 
 fn retired_key_pending() -> ApiError {
     conflict(
-        "retired_key_pending",
+        ErrorCode::RetiredKeyPending,
         "The previous key is still kept for decryption. Wait for it to be wiped, or revoke the keys",
     )
 }
@@ -220,6 +222,9 @@ async fn check_state(state: &AppState, org_id: Uuid, change: Change) -> Result<(
     }
 }
 
+/// The window of the SP key generation budget (`ratelimit.rs`).
+const HOUR_SECS: u64 = 3600;
+
 /// An organization's owners may make a few keys an hour (`429 sp_key_rate_limited`), counted only
 /// once the caller's proof is known to be good, so the budget is not spent by callers who have
 /// none. Generation costs CPU on a blocking thread and one of two slots that a first save and
@@ -234,11 +239,11 @@ async fn within_generation_budget(state: &AppState, org_id: Uuid) -> Result<(), 
         return Ok(());
     }
     tracing::warn!(org_id = %org_id, "SP key generations of an organization exceeded");
-    Err(ApiError::coded(
-        StatusCode::TOO_MANY_REQUESTS,
-        "sp_key_rate_limited",
+    Err(ApiError::from_code(
+        ErrorCode::SpKeyRateLimited,
         "Too many SP key changes for this organization. Try again later",
-    ))
+    )
+    .with_retry_after(HOUR_SECS))
 }
 
 fn creator(member: MemberActor) -> Option<Uuid> {
@@ -247,9 +252,8 @@ fn creator(member: MemberActor) -> Option<Uuid> {
 
 fn key_error(org_id: Uuid, err: SpKeyError) -> ApiError {
     match err {
-        SpKeyError::Unavailable => ApiError::coded(
-            StatusCode::CONFLICT,
-            "secrets_master_key_required",
+        SpKeyError::Unavailable => ApiError::from_code(
+            ErrorCode::SecretsMasterKeyRequired,
             "This server cannot hold a signing key: SECRETS_MASTER_KEYS is not set",
         ),
         SpKeyError::Unusable | SpKeyError::Generation => {
@@ -260,8 +264,8 @@ fn key_error(org_id: Uuid, err: SpKeyError) -> ApiError {
     }
 }
 
-fn conflict(code: &'static str, message: &'static str) -> ApiError {
-    ApiError::coded(StatusCode::CONFLICT, code, message)
+fn conflict(code: ErrorCode, message: &'static str) -> ApiError {
+    ApiError::from_code(code, message)
 }
 
 /// The audit row of a step (never a key) and, for the steps that warrant one, the owners' alert.

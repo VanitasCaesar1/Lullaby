@@ -1004,7 +1004,7 @@ struct PutProvider {
 }
 
 fn invalid(msg: &'static str) -> ApiError {
-    ApiError::bad_request("invalid_provider", msg)
+    ApiError::from_code(ErrorCode::InvalidProvider, msg)
 }
 
 fn valid_scope(s: &str) -> bool {
@@ -1156,8 +1156,8 @@ pub async fn put_upstream_provider(
         .await
         .map_err(|e| {
             tracing::warn!(provider = %id, error = %e, "Discovery failed while saving provider");
-            ApiError::bad_request(
-                "discovery_failed",
+            ApiError::from_code(
+                ErrorCode::DiscoveryFailed,
                 "Could not read the provider's OpenID configuration",
             )
         })?;
@@ -1196,7 +1196,10 @@ pub async fn delete_upstream_provider(
     Path(id): Path<String>,
 ) -> Result<axum::http::StatusCode, ApiError> {
     if !state.storage.upstream_providers().delete(&id).await? {
-        return Err(ApiError::not_found("unknown_provider", "Unknown provider"));
+        return Err(ApiError::from_code(
+            ErrorCode::UnknownProvider,
+            "Unknown provider",
+        ));
     }
     admin_audit(
         &state,
@@ -2583,10 +2586,11 @@ mod tests {
         let res = authed(&app, Method::PUT, &uri, &admin_token, Some(&body)).await;
         assert_eq!(
             (res.status, res.json()["error"].clone()),
-            (
-                StatusCode::BAD_REQUEST,
-                json!("Could not read the provider's OpenID configuration")
-            )
+            (StatusCode::BAD_REQUEST, json!("discovery_failed"))
+        );
+        assert_eq!(
+            res.json()["message"],
+            "Could not read the provider's OpenID configuration"
         );
         assert!(state
             .storage

@@ -128,11 +128,7 @@ pub struct MergeConfirmedResponse {
 
 /// `403 step_up_required` naming the purpose to mint a proof for.
 fn step_up_required() -> ApiError {
-    ApiError::from_code(
-        ErrorCode::StepUpRequired,
-        "Confirm it is you with a passkey or authenticator code to do this",
-    )
-    .with_field("purpose", PURPOSE)
+    super::step_up::step_up_required_for(PURPOSE)
 }
 
 /// The session id of the caller's token; none (an impersonation or setup token) cannot step up.

@@ -119,7 +119,7 @@ fn fill(path: &str) -> String {
 }
 
 fn refused_by_role(res: &TestResponse) -> bool {
-    res.status == StatusCode::FORBIDDEN && res.json() == json!({ "error": "console_role_required" })
+    res.status == StatusCode::FORBIDDEN && res.json()["error"] == "console_role_required"
 }
 
 /// One request as `token`'s holder. A body (`{}`) goes with every method but GET.
@@ -336,12 +336,16 @@ async fn support_cannot_reach_metadata_export_impersonate_status_or_any_organiza
     delete_users(&state, &[user.id]).await;
 }
 
-/// What `check_target` answers (an uncoded body: `{"error": "<message>"}`).
+/// What `check_target` answers: the English in `message` (the codes are `super_admin_required`
+/// and the like).
 const SUPER_ADMIN_REQUIRED: &str = "Only a super admin can change another administrator";
 const ACCOUNT_ERASED: &str = "This account was erased";
 
 fn error_text(res: &TestResponse) -> String {
-    res.json()["error"].as_str().unwrap_or_default().to_string()
+    res.json()["message"]
+        .as_str()
+        .unwrap_or_default()
+        .to_string()
 }
 
 /// A user, with a lockout on record so an unlock is visible.

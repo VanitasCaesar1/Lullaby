@@ -171,7 +171,7 @@ describe('the SP key steps', () => {
 
   it('revoke has its own words, and a refused switch reads in plain text', async () => {
     const { ApiError } = await import('@/lib/api')
-    api.promoteSpKey.mockRejectedValue(new ApiError(409, 'retired_key_pending'))
+    api.promoteSpKey.mockRejectedValue(new ApiError(409, 'The previous key is still pending.', { error: 'retired_key_pending', message: 'The previous key is still pending.' }))
     show(config({ sp_key: { ...ready, next: { certificate_sha256: 'cd'.repeat(32) } } }))
     fireEvent.click(screen.getByRole('button', { name: 'Revoke keys' }))
     expect(await screen.findByText('Revoke the SP keys?')).toBeTruthy()

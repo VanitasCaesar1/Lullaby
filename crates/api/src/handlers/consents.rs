@@ -525,16 +525,16 @@ pub async fn admin_publish_notice(
     check_purpose(&req.purpose)?;
     let language = language_or_default(req.language.as_deref())?;
     if !valid_body_url(&req.body_url) {
-        return Err(ApiError::bad_request(
-            "invalid_body_url",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidBodyUrl,
             "body_url must be a path starting with / or an https:// URL",
         ));
     }
     let body_hash = decode_hex(&req.body_sha256)
         .filter(|h| h.len() == BODY_HASH_LEN)
         .ok_or_else(|| {
-            ApiError::bad_request(
-                "invalid_body_sha256",
+            ApiError::from_code(
+                ErrorCode::InvalidBodyHash,
                 "body_sha256 must be 64 hex characters",
             )
         })?;
@@ -547,7 +547,10 @@ pub async fn admin_publish_notice(
         .as_ref()
         .is_some_and(|t| t.chars().count() > MAX_TITLE_CHARS)
     {
-        return Err(ApiError::bad_request("invalid_title", "title is too long"));
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidTitle,
+            "title is too long",
+        ));
     }
 
     let notice = state
@@ -563,7 +566,7 @@ pub async fn admin_publish_notice(
         })
         .await
         .map_err(|e| match e {
-            CommonError::Validation(m) => ApiError::conflict("notice_conflict", m),
+            CommonError::Validation(m) => ApiError::from_code(ErrorCode::NoticeConflict, m),
             other => ApiError::from(other),
         })?;
 

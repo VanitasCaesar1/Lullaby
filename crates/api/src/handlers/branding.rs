@@ -19,8 +19,7 @@ use axum::{
 use lullaby_common::branding::{css_version, ResolvedBrand};
 use serde::{Deserialize, Serialize};
 
-use crate::error::ApiError;
-use crate::error::LegacyErrorResponse as ErrorResponse;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// The older answer of `GET /clients/:client_id/branding`.
@@ -91,15 +90,8 @@ pub async fn get_client_branding(
     Path(client_id): Path<String>,
     uri: Uri,
     headers: HeaderMap,
-) -> Result<Json<ClientBranding>, (StatusCode, Json<ErrorResponse>)> {
-    let internal = || {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "Internal error".into(),
-            }),
-        )
-    };
+) -> Result<Json<ClientBranding>, ApiError> {
+    let internal = || ApiError::internal();
     let exists = state
         .storage
         .clients()
@@ -108,11 +100,9 @@ pub async fn get_client_branding(
         .map_err(|_| internal())?
         .is_some();
     if !exists {
-        return Err((
-            StatusCode::NOT_FOUND,
-            Json(ErrorResponse {
-                error: "Client not found".into(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::ClientNotFound,
+            "Client not found",
         ));
     }
     let wanted = crate::brand_page::wanted_of(&uri, &headers);
@@ -194,7 +184,7 @@ pub async fn asset(
     State(state): State<AppState>,
     Path(file): Path<String>,
 ) -> Result<Response, ApiError> {
-    let not_found = || ApiError::not_found("asset_not_found", "No such file");
+    let not_found = || ApiError::from_code(ErrorCode::AssetNotFound, "No such file");
     let path = format!("/branding/assets/{file}");
     if !lullaby_common::branding::css::is_asset_path(&path) {
         return Err(not_found());

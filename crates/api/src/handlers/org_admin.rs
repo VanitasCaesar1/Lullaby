@@ -25,7 +25,7 @@ use uuid::Uuid;
 
 use super::organizations::{json_object_ok, load_active_org, load_org};
 use super::sso::is_platform_admin;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// Record an organization event with the request context, and the actor as `admin` when the
@@ -165,8 +165,8 @@ pub async fn admin_set_organization_metadata(
     Json(req): Json<SetMetadataRequest>,
 ) -> Result<Json<MetadataResponse>, ApiError> {
     if req.public_metadata.is_none() && req.private_metadata.is_none() {
-        return Err(ApiError::bad_request(
-            "metadata_required",
+        return Err(ApiError::from_code(
+            ErrorCode::MetadataRequired,
             "Send public_metadata, private_metadata or both",
         ));
     }
@@ -175,8 +175,8 @@ pub async fn admin_set_organization_metadata(
         .flatten()
     {
         if !json_object_ok(value) {
-            return Err(ApiError::bad_request(
-                "invalid_metadata",
+            return Err(ApiError::from_code(
+                ErrorCode::InvalidMetadata,
                 "Metadata must be a JSON object of at most 16 KiB",
             ));
         }
@@ -190,8 +190,8 @@ pub async fn admin_set_organization_metadata(
         )
         .await?
     {
-        return Err(ApiError::not_found(
-            "organization_not_found",
+        return Err(ApiError::from_code(
+            ErrorCode::OrganizationNotFound,
             "Organization not found",
         ));
     }
@@ -257,20 +257,20 @@ pub async fn admin_restore_organization(
             }))
         }
         RestoreOutcome::NotFound => {
-            return Err(ApiError::not_found(
-                "organization_not_found",
+            return Err(ApiError::from_code(
+                ErrorCode::OrganizationNotFound,
                 "Organization not found",
             ))
         }
         RestoreOutcome::NotArchived => {
-            return Err(ApiError::conflict(
-                "organization_not_archived",
+            return Err(ApiError::from_code(
+                ErrorCode::OrganizationNotArchived,
                 "Only an archived organization can be restored",
             ))
         }
         RestoreOutcome::ParentArchived => {
-            return Err(ApiError::conflict(
-                "parent_archived",
+            return Err(ApiError::from_code(
+                ErrorCode::ParentArchived,
                 "Restore the parent organization first",
             ))
         }
@@ -292,8 +292,8 @@ pub async fn admin_restore_organization(
 // ============================================================================
 
 fn owner_must_transfer() -> ApiError {
-    ApiError::conflict(
-        "owner_must_transfer",
+    ApiError::from_code(
+        ErrorCode::OwnerMustTransfer,
         "The owner cannot leave. Transfer ownership to another member first.",
     )
 }
@@ -318,8 +318,8 @@ pub async fn leave_organization(
         RemoveOutcome::Removed => {}
         RemoveOutcome::IsOwner => return Err(owner_must_transfer()),
         RemoveOutcome::NotMember => {
-            return Err(ApiError::not_found(
-                "not_a_member",
+            return Err(ApiError::from_code(
+                ErrorCode::MembershipNotFound,
                 "You are not a member of this organization",
             ))
         }
@@ -361,8 +361,8 @@ pub async fn transfer_organization_ownership(
 ) -> Result<Json<TransferOwnershipResponse>, ApiError> {
     let org = load_active_org(&state, org_id).await?;
     if org.owner_id != caller && !is_platform_admin(&state, caller).await? {
-        return Err(ApiError::forbidden(
-            "only_the_owner_can_transfer",
+        return Err(ApiError::from_code(
+            ErrorCode::OwnerRequired,
             "Only the owner can transfer ownership",
         ));
     }
@@ -372,8 +372,8 @@ pub async fn transfer_organization_ownership(
         .require(&state, super::console_guard::ConsolePurpose::OrgTransfer)
         .await?;
     if req.user_id == org.owner_id {
-        return Err(ApiError::bad_request(
-            "already_the_owner",
+        return Err(ApiError::from_code(
+            ErrorCode::AlreadyTheOwner,
             "That member already owns the organization",
         ));
     }
@@ -385,20 +385,20 @@ pub async fn transfer_organization_ownership(
     {
         TransferOutcome::Transferred => {}
         TransferOutcome::NotFound => {
-            return Err(ApiError::not_found(
-                "organization_not_found",
+            return Err(ApiError::from_code(
+                ErrorCode::OrganizationNotFound,
                 "Organization not found",
             ))
         }
         TransferOutcome::NotOwner => {
-            return Err(ApiError::conflict(
-                "ownership_changed",
+            return Err(ApiError::from_code(
+                ErrorCode::OwnershipChanged,
                 "Ownership changed while this request ran. Reload and try again.",
             ))
         }
         TransferOutcome::TargetNotActiveMember => {
-            return Err(ApiError::conflict(
-                "target_not_active_member",
+            return Err(ApiError::from_code(
+                ErrorCode::TargetNotActiveMember,
                 "The new owner must be an active member of the organization",
             ))
         }

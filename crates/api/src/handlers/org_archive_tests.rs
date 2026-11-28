@@ -141,8 +141,12 @@ impl Fx {
     }
 }
 
+/// The wire error is `{"error": "<code>", "message": "<English>"}`.
 fn assert_error(res: &TestResponse, contains: &str) {
-    let msg = res.json()["error"].as_str().unwrap_or_default().to_string();
+    let msg = res.json()["message"]
+        .as_str()
+        .unwrap_or_default()
+        .to_string();
     assert!(
         msg.contains(contains),
         "{msg:?} should contain {contains:?}"
@@ -597,7 +601,13 @@ async fn restore_needs_a_step_up_proof() {
         )
         .await;
     assert_eq!(res.status, StatusCode::FORBIDDEN, "{}", res.text());
-    assert_eq!(res.json(), json!({"error": "step_up_required"}));
+    assert_eq!(
+        res.json(),
+        json!({
+            "error": "step_up_required",
+            "message": crate::handlers::console_guard::STEP_UP_MESSAGE,
+        })
+    );
     f.cleanup().await;
 }
 

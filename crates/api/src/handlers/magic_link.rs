@@ -429,7 +429,7 @@ async fn verified_email_of(state: &AppState, user: &User) -> Result<Option<Strin
 ///
 /// # Errors
 /// - `403 method_disabled`: magic link is off in the sign-in experience
-/// - `409 account_not_active`: suspended, merged or deleted
+/// - `403 account_not_active`: suspended, merged or deleted
 /// - `409 no_verified_email`: the account has no verified address that opens it
 /// - `503 email_not_configured`, `429 rate_limited` (the public per-address limit), `502 send_failed`
 pub(crate) async fn send_sign_in_link(
@@ -1165,9 +1165,9 @@ mod tests {
 
         let (m2, st, uid, sid) = (mails.clone(), state.clone(), user.id, support.id);
         let refused = [
-            (unverified.id, "no_verified_email"),
-            (suspended.id, "account_not_active"),
-            (merged.id, "account_not_active"),
+            (unverified.id, StatusCode::CONFLICT, "no_verified_email"),
+            (suspended.id, StatusCode::FORBIDDEN, "account_not_active"),
+            (merged.id, StatusCode::FORBIDDEN, "account_not_active"),
         ];
         let email2 = email.clone();
         with_row(&state, true, false, |_| async move {
@@ -1207,9 +1207,9 @@ mod tests {
             assert!(!row.contains(&token), "no token in the audit row: {row}");
 
             // Refused, with a code each, and no further mail or audit row.
-            for (id, code) in refused {
+            for (id, status, code) in refused {
                 let res = console_send(&app, &support_token, id).await;
-                assert_eq!(res.status, StatusCode::CONFLICT, "{code}: {}", res.text());
+                assert_eq!(res.status, status, "{code}: {}", res.text());
                 assert_eq!(res.json()["error"], code, "{}", res.text());
                 assert!(sent_events(&st, id).await.is_empty());
             }

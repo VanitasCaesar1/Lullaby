@@ -41,7 +41,7 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 use super::console_audit;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// The longest key or token a stream may hold.
@@ -51,12 +51,12 @@ const MAX_SETTING_CHARS: usize = 100;
 /// How long the `test` route waits for a receiver.
 const TEST_DEADLINE: std::time::Duration = std::time::Duration::from_secs(15);
 
-fn invalid(code: &'static str, message: &str) -> ApiError {
-    ApiError::bad_request(code, message).into_coded()
+fn invalid(code: ErrorCode, message: &str) -> ApiError {
+    ApiError::from_code(code, message)
 }
 
 fn not_found() -> ApiError {
-    ApiError::not_found("log_stream_not_found", "Log stream not found").into_coded()
+    ApiError::from_code(ErrorCode::LogStreamNotFound, "Log stream not found")
 }
 
 /// One stream as the console sees it: no secret, and an endpoint without its query.
@@ -178,7 +178,7 @@ pub struct PatchBody {
 
 fn json_body<T>(body: Result<Json<T>, JsonRejection>) -> Result<T, ApiError> {
     body.map(|Json(b)| b)
-        .map_err(|_| invalid("invalid_request", "The request body is not valid"))
+        .map_err(|_| invalid(ErrorCode::InvalidRequest, "The request body is not valid"))
 }
 
 /// The endpoint must be a site from the allowlist (Datadog) or a safe URL.
@@ -188,12 +188,12 @@ fn check_endpoint(kind: &str, endpoint: &str) -> Result<(), ApiError> {
             Ok(())
         } else {
             Err(invalid(
-                "invalid_endpoint",
+                ErrorCode::InvalidEndpoint,
                 "endpoint must be one of the Datadog sites",
             ))
         }
     } else {
-        validate_stream_url(endpoint).map_err(|why| invalid("invalid_endpoint", why))
+        validate_stream_url(endpoint).map_err(|why| invalid(ErrorCode::InvalidEndpoint, why))
     }
 }
 
@@ -201,18 +201,21 @@ fn check_endpoint(kind: &str, endpoint: &str) -> Result<(), ApiError> {
 fn check_settings(kind: &str, settings: &Value) -> Result<(), ApiError> {
     let object = settings
         .as_object()
-        .ok_or_else(|| invalid("invalid_settings", "settings must be an object"))?;
+        .ok_or_else(|| invalid(ErrorCode::InvalidSettings, "settings must be an object"))?;
     if kind != "splunk_hec" {
         return if object.is_empty() {
             Ok(())
         } else {
-            Err(invalid("invalid_settings", "this kind takes no settings"))
+            Err(invalid(
+                ErrorCode::InvalidSettings,
+                "this kind takes no settings",
+            ))
         };
     }
     for (name, value) in object {
         if name != "index" && name != "sourcetype" {
             return Err(invalid(
-                "invalid_settings",
+                ErrorCode::InvalidSettings,
                 "settings are index and sourcetype",
             ));
         }
@@ -225,7 +228,7 @@ fn check_settings(kind: &str, settings: &Value) -> Result<(), ApiError> {
             });
         if text.is_none() {
             return Err(invalid(
-                "invalid_settings",
+                ErrorCode::InvalidSettings,
                 "index and sourcetype are 1 to 100 letters, digits, and _ : . -",
             ));
         }
@@ -240,7 +243,7 @@ fn check_secret(secret: &str) -> Result<(), ApiError> {
         || !secret.chars().all(|c| c.is_ascii_graphic())
     {
         return Err(invalid(
-            "invalid_secret",
+            ErrorCode::InvalidSecret,
             "The key is 1 to 512 visible characters",
         ));
     }
@@ -249,7 +252,7 @@ fn check_secret(secret: &str) -> Result<(), ApiError> {
 
 fn store_error(e: lullaby_common::Error) -> ApiError {
     match e {
-        lullaby_common::Error::Validation(message) => invalid("invalid_request", &message),
+        lullaby_common::Error::Validation(message) => invalid(ErrorCode::InvalidRequest, &message),
         other => ApiError::from(other),
     }
 }
@@ -282,7 +285,7 @@ pub async fn create_log_stream(
         ("https", None) => (generate_secret(), true),
         ("https", Some(_)) => {
             return Err(invalid(
-                "invalid_secret",
+                ErrorCode::InvalidSecret,
                 "An HTTPS stream's key is made by Lullaby; do not send one",
             ))
         }
@@ -291,7 +294,10 @@ pub async fn create_log_stream(
             (secret, false)
         }
         ("datadog" | "splunk_hec", None) => {
-            return Err(invalid("invalid_secret", "This kind needs a key or token"))
+            return Err(invalid(
+                ErrorCode::InvalidSecret,
+                "This kind needs a key or token",
+            ))
         }
         // An unknown kind is refused by the store's validation below, after the checks above.
         (_, secret) => (secret.unwrap_or_default(), false),
@@ -357,20 +363,20 @@ pub async fn update_log_stream(
     let (new_secret, shown_once) = match (kind, body.secret.as_deref(), rotate) {
         (_, Some(_), true) => {
             return Err(invalid(
-                "invalid_secret",
+                ErrorCode::InvalidSecret,
                 "Send a key or rotate_secret, not both",
             ))
         }
         ("https", Some(_), _) => {
             return Err(invalid(
-                "invalid_secret",
+                ErrorCode::InvalidSecret,
                 "An HTTPS stream's key is made by Lullaby; use rotate_secret",
             ))
         }
         ("https", None, true) => (Some(generate_secret()), true),
         (_, None, true) => {
             return Err(invalid(
-                "invalid_secret",
+                ErrorCode::InvalidSecret,
                 "rotate_secret is for HTTPS streams",
             ))
         }
@@ -382,7 +388,10 @@ pub async fn update_log_stream(
     };
     if let Some(status) = body.status.as_deref() {
         if status != "active" && status != "disabled" {
-            return Err(invalid("invalid_status", "status is active or disabled"));
+            return Err(invalid(
+                ErrorCode::InvalidStatus,
+                "status is active or disabled",
+            ));
         }
     }
     // The saved key would go to the new host, so a stream that moves needs a key of its own:
@@ -394,7 +403,7 @@ pub async fn update_log_stream(
         && new_secret.is_none()
     {
         return Err(invalid(
-            "secret_required_for_new_endpoint",
+            ErrorCode::SecretRequiredForNewEndpoint,
             if kind == "https" {
                 "Changing the endpoint needs rotate_secret: the saved key is not sent to a new address"
             } else {

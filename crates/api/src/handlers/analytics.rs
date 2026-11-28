@@ -21,7 +21,10 @@ use lullaby_storage::analytics::{month_start, next_month, Bucket, Granularity};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::{error::ApiError, AppState};
+use crate::{
+    error::{ApiError, ErrorCode},
+    AppState,
+};
 
 /// Longest range of daily buckets: a year and a day (a leap year, both ends inclusive).
 pub const MAX_DAYS: i64 = 366;
@@ -40,7 +43,7 @@ pub struct RangeQuery {
 }
 
 fn bad_range(message: &'static str) -> ApiError {
-    ApiError::bad_request("invalid_range", message)
+    ApiError::from_code(ErrorCode::InvalidRange, message)
 }
 
 fn parse_day(value: &str) -> Result<NaiveDate, ApiError> {
@@ -83,8 +86,8 @@ fn granularity(query: &RangeQuery) -> Result<Granularity, ApiError> {
     {
         None | Some("day") => Ok(Granularity::Day),
         Some("month") => Ok(Granularity::Month),
-        Some(_) => Err(ApiError::bad_request(
-            "invalid_granularity",
+        Some(_) => Err(ApiError::from_code(
+            ErrorCode::InvalidGranularity,
             "granularity is day or month",
         )),
     }

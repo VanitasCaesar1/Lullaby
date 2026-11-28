@@ -23,7 +23,7 @@
 
 use axum::{
     extract::{rejection::JsonRejection, Path, State},
-    http::{HeaderMap, StatusCode},
+    http::HeaderMap,
     Extension, Json,
 };
 use chrono::{DateTime, Utc};
@@ -43,7 +43,7 @@ use serde_json::{json, Map, Value};
 use uuid::Uuid;
 
 use super::console_audit;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::messaging_settings;
 use crate::AppState;
 
@@ -53,19 +53,19 @@ const TEST_WINDOW_SECS: u64 = 3600;
 /// How long a test send may take.
 const TEST_DEADLINE: std::time::Duration = std::time::Duration::from_secs(20);
 
-fn invalid(code: &'static str, message: impl Into<String>) -> ApiError {
-    ApiError::bad_request(code, message).into_coded()
+fn invalid(code: ErrorCode, message: impl Into<String>) -> ApiError {
+    ApiError::from_code(code, message)
 }
 
 fn parse_channel(raw: &str) -> Result<Channel, ApiError> {
     Channel::parse(raw).ok_or_else(|| {
-        ApiError::not_found("unknown_channel", "The channel is email or sms").into_coded()
+        ApiError::from_code(ErrorCode::UnknownChannel, "The channel is email or sms")
     })
 }
 
 fn json_body<T>(body: Result<Json<T>, JsonRejection>) -> Result<T, ApiError> {
     body.map(|Json(b)| b)
-        .map_err(|_| invalid("invalid_request", "The request body is not valid"))
+        .map_err(|_| invalid(ErrorCode::InvalidRequest, "The request body is not valid"))
 }
 
 // ---- views ----
@@ -308,7 +308,7 @@ fn problems_error(problems: Vec<FieldProblem>) -> ApiError {
         .map(|p| p.message.clone())
         .unwrap_or_default();
     let field = problems.first().map(|p| p.field).unwrap_or_default();
-    invalid("invalid_messaging_settings", first)
+    invalid(ErrorCode::InvalidMessagingSettings, first)
         .with_field("field", field)
         .with_field("problems", json!(problems))
 }
@@ -353,7 +353,7 @@ fn merge_secrets(
         .find(|k| !specs.iter().any(|s| s.name == k.as_str()))
     {
         return Err(invalid(
-            "unknown_secret",
+            ErrorCode::UnknownSecret,
             format!("This provider takes no secret named {unknown}"),
         ));
     }
@@ -440,13 +440,13 @@ pub async fn save_messaging(
         Channel::Email => {
             let kind = EmailProviderKind::parse(&body.provider).ok_or_else(|| {
                 invalid(
-                    "unknown_provider",
+                    ErrorCode::UnknownMessagingProvider,
                     "The email provider is resend, smtp, webhook or log",
                 )
             })?;
             let parsed: EmailSettings = serde_json::from_value(raw_settings).map_err(|_| {
                 invalid(
-                    "invalid_settings",
+                    ErrorCode::InvalidSettings,
                     "settings has a field this channel does not take",
                 )
             })?;
@@ -473,10 +473,10 @@ pub async fn save_messaging(
             let config = email_config(&state.config.email, kind, &settings, &secrets);
             let boot = config.problems(production);
             if let Some(first) = boot.first() {
-                return Err(invalid("invalid_messaging_settings", first.clone()));
+                return Err(invalid(ErrorCode::InvalidMessagingSettings, first.clone()));
             }
             if let Some(why) = lullaby_core::EmailService::setup_error_of(&config) {
-                return Err(invalid("invalid_messaging_settings", why));
+                return Err(invalid(ErrorCode::InvalidMessagingSettings, why));
             }
             let settings = serde_json::to_value(&settings)
                 .map_err(|_| ApiError::internal_from("could not encode the settings"))?;
@@ -485,13 +485,13 @@ pub async fn save_messaging(
         Channel::Sms => {
             let kind = SmsProviderKind::parse(&body.provider).ok_or_else(|| {
                 invalid(
-                    "unknown_provider",
+                    ErrorCode::UnknownMessagingProvider,
                     "The SMS provider is twilio, webhook, message_central or log",
                 )
             })?;
             let parsed: SmsSettings = serde_json::from_value(raw_settings).map_err(|_| {
                 invalid(
-                    "invalid_settings",
+                    ErrorCode::InvalidSettings,
                     "settings has a field this channel does not take",
                 )
             })?;
@@ -514,7 +514,7 @@ pub async fn save_messaging(
             }
             let config = sms_config(&state.config.sms, kind, &settings, &secrets);
             if let Some(first) = config.problems(production).first() {
-                return Err(invalid("invalid_messaging_settings", first.clone()));
+                return Err(invalid(ErrorCode::InvalidMessagingSettings, first.clone()));
             }
             let settings = serde_json::to_value(&settings)
                 .map_err(|_| ApiError::internal_from("could not encode the settings"))?;
@@ -567,11 +567,10 @@ pub async fn reset_messaging(
     let store = state.storage.messaging();
     let current = store.get(channel, SLOT_DEFAULT).await?;
     let Some(current) = current else {
-        return Err(ApiError::not_found(
-            "nothing_saved",
+        return Err(ApiError::from_code(
+            ErrorCode::NothingSaved,
             "No provider is saved for this channel; it already runs from the environment",
-        )
-        .into_coded());
+        ));
     };
     store.delete(channel, SLOT_DEFAULT).await?;
     messaging_settings::apply(&state.messaging_targets()).await?;
@@ -618,13 +617,13 @@ pub async fn test_messaging(
     match channel {
         Channel::Email if to.chars().count() > 254 || !is_plain_address(&to) => {
             return Err(invalid(
-                "invalid_to",
+                ErrorCode::InvalidTestRecipient,
                 "Enter an email address to send the test to",
             ))
         }
         Channel::Sms if !is_e164(&to) => {
             return Err(invalid(
-                "invalid_to",
+                ErrorCode::InvalidTestRecipient,
                 "Enter a phone number in E.164 form, such as +14155550100",
             ))
         }
@@ -640,12 +639,11 @@ pub async fn test_messaging(
         )
         .await?;
     if !allowed {
-        return Err(ApiError::new(
-            StatusCode::TOO_MANY_REQUESTS,
-            "rate_limited",
+        return Err(ApiError::from_code(
+            ErrorCode::RateLimited,
             "Too many test messages. Try again later.",
         )
-        .into_coded());
+        .with_retry_after(TEST_WINDOW_SECS));
     }
     let sent = match channel {
         Channel::Email => {

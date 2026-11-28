@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use axum::{
     body::Body,
-    http::{header, HeaderMap, HeaderName, HeaderValue, Method, Request, StatusCode, Uri},
+    http::{header, HeaderMap, HeaderName, HeaderValue, Method, Request, Uri},
     middleware,
     response::{Html, IntoResponse, Response},
     routing::MethodRouter,
@@ -1918,15 +1918,15 @@ async fn method_not_allowed(
     if (method == Method::GET || method == Method::HEAD) && accepts_html(&headers) {
         return crate::brand_page::serve(state, &index, &method, &uri, &headers).await;
     }
-    (
-        StatusCode::METHOD_NOT_ALLOWED,
-        [
-            (header::CONTENT_TYPE, "application/json"),
-            (header::VARY, "Accept"),
-        ],
-        r#"{"error":"method_not_allowed"}"#,
+    let mut response = crate::error::ApiError::from_code(
+        crate::error::ErrorCode::MethodNotAllowed,
+        "This method is not allowed here",
     )
-        .into_response()
+    .into_response();
+    response
+        .headers_mut()
+        .insert(header::VARY, axum::http::HeaderValue::from_static("Accept"));
+    response
 }
 
 async fn health_check() -> &'static str {

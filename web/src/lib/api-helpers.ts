@@ -746,9 +746,9 @@ export function forgetOAuthState(): void {
  * Error from an admin call. `message` is the server's text, `status` the HTTP status, `body` the parsed JSON body (a
  * coded refusal's `error` code and its extra fields, such as the contrast gate's `problems`).
  */
-export class AdminApiError extends Error {
-  constructor(public status: number, message: string, public body?: unknown) {
-    super(message)
+export class AdminApiError extends ApiError {
+  constructor(status: number, message: string, body?: unknown) {
+    super(status, message, body)
   }
 
   /** The code of a coded refusal (`{"error": "<code>", "message": …}`), else null. */
@@ -791,9 +791,10 @@ function qs(params: Record<string, string | number | undefined | null>): string 
 /** Server error codes that read badly as they are. Everything else is shown as sent. */
 export function adminErrorText(err: unknown): string {
   const msg = err instanceof Error ? err.message : 'Something went wrong. Try again.'
-  const refusal = consoleErrorText(msg) ?? serverText(msg)
+  const code = errorCode(err)
+  const refusal = consoleErrorText(err) ?? serverText(code)
   if (refusal) return refusal
-  switch (msg) {
+  switch (code) {
     case 'captcha_not_configured':
       return 'Cannot turn on Turnstile: TURNSTILE_SECRET is not set on the server.'
     case 'invalid_sign_in_experience':
@@ -912,24 +913,12 @@ export const deleteUpstreamProvider = (id: string, proof?: string) =>
 
 // ── Admin: webhooks v2 ──────────────────────────────────────────────
 
-/** The hook event catalogue (`lullaby_common::webhook::HookEvent::ALL`); the server has no endpoint for it. */
-export const HOOK_EVENTS = [
-  'PostRegister', 'PostSignIn', 'PostResetPassword',
-  'User.Created', 'User.Deleted', 'User.Data.Updated', 'User.SuspensionStatus.Updated',
-  'User.Mfa.Updated', 'User.Passkey.Added', 'User.Passkey.Removed',
-  'Session.Revoked',
-  'Organization.Created', 'Organization.Data.Updated', 'Organization.Membership.Updated',
-  'Organization.Invitation.Created', 'Organization.Invitation.Accepted',
-  'Application.Created', 'Application.Secret.Rotated',
-  'SignInExperience.Updated', 'Identifier.Lockout', 'Message.RateLimited',
-] as const
-
 export interface HookEventInfo {
   event: string
   description: string
 }
 
-/** The server's event catalogue with a line each. Callers fall back to `HOOK_EVENTS` on failure. */
+/** The server's event catalogue with a line each. */
 export const listHookEvents = () => adminJson<HookEventInfo[]>('GET', '/admin/webhooks/events')
 
 export interface HookSubscription {

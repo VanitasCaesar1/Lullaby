@@ -11,7 +11,7 @@
 use chrono::{Duration, Utc};
 use lullaby_common::{Organization, SamlConfig, SsoConfig};
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// How long a test sign-in that showed `idp_mfa` proves the IdP asks for more than one factor.
@@ -54,8 +54,8 @@ pub(super) fn context_classes(raw: &[String]) -> Result<Vec<String>, ApiError> {
 }
 
 fn invalid_classes() -> ApiError {
-    ApiError::bad_request(
-        "invalid_mfa_context_classes",
+    ApiError::from_code(
+        ErrorCode::InvalidMfaContextClasses,
         "List at most 16 authentication context classes of at most 256 characters each",
     )
 }

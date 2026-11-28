@@ -20,7 +20,7 @@ use lullaby_storage::secrets::{RotationReport, SecretsStatus};
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// Audit key of a rotation run (a settings write: `key::CONFIGURATION`).
@@ -53,8 +53,8 @@ pub async fn rotate_secrets(
     headers: HeaderMap,
 ) -> Result<Json<RotateResponse>, ApiError> {
     if !state.storage.secret_box().is_enabled() {
-        return Err(ApiError::conflict(
-            "secrets_not_configured",
+        return Err(ApiError::from_code(
+            ErrorCode::SecretsNotConfigured,
             "SECRETS_MASTER_KEYS is not set; there is no key to rotate to",
         ));
     }

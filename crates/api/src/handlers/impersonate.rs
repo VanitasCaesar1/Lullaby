@@ -13,7 +13,7 @@
 
 use axum::{
     extract::{Path, State},
-    http::{HeaderMap, StatusCode},
+    http::HeaderMap,
     Extension, Json,
 };
 use chrono::Utc;
@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::login::{extract_ip, extract_ua};
-use crate::error::LegacyErrorResponse as ErrorResponse;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 // ── Request / Response types ────────────────────────────────────
@@ -103,13 +103,8 @@ pub struct RevokeResponse {
 /// Global roles that make a user admin-class (never impersonated).
 const ADMIN_ROLES: [&str; 2] = ["admin", "super_admin"];
 
-fn role_lookup_unavailable() -> (StatusCode, Json<ErrorResponse>) {
-    (
-        StatusCode::SERVICE_UNAVAILABLE,
-        Json(ErrorResponse {
-            error: "Service unavailable".to_string(),
-        }),
-    )
+fn role_lookup_unavailable() -> ApiError {
+    ApiError::from_code(ErrorCode::TemporarilyUnavailable, "Service unavailable")
 }
 
 /// Refuse to impersonate an admin-class user: `users.role` admin or super_admin, or any global
@@ -119,13 +114,11 @@ fn role_lookup_unavailable() -> (StatusCode, Json<ErrorResponse>) {
 pub(crate) fn refuse_admin_class_target(
     target: &lullaby_common::User,
     roles: lullaby_common::Result<Vec<String>>,
-) -> Result<Vec<String>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Vec<String>, ApiError> {
     if target.console_role().is_some() {
-        return Err((
-            StatusCode::FORBIDDEN,
-            Json(ErrorResponse {
-                error: "Cannot impersonate admin users".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::ImpersonationTargetIsAdmin,
+            "Cannot impersonate admin users",
         ));
     }
     let roles = roles.map_err(|e| {
@@ -133,11 +126,9 @@ pub(crate) fn refuse_admin_class_target(
         role_lookup_unavailable()
     })?;
     if roles.iter().any(|r| ADMIN_ROLES.contains(&r.as_str())) {
-        return Err((
-            StatusCode::FORBIDDEN,
-            Json(ErrorResponse {
-                error: "Cannot impersonate users with admin roles".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::ImpersonationTargetIsAdmin,
+            "Cannot impersonate users with admin roles",
         ));
     }
     Ok(roles)
@@ -197,34 +188,24 @@ pub async fn impersonate_user(
     headers: HeaderMap,
     Path(user_id): Path<String>,
     Json(req): Json<ImpersonateRequest>,
-) -> Result<Json<ImpersonateResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<ImpersonateResponse>, ApiError> {
     // Check if impersonation is enabled
     if !state.config.security.allow_admin_impersonation {
-        return Err((
-            StatusCode::FORBIDDEN,
-            Json(ErrorResponse {
-                error: "Admin impersonation is disabled".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::ImpersonationDisabled,
+            "Admin impersonation is disabled",
         ));
     }
 
-    let target_id = Uuid::parse_str(&user_id).map_err(|_| {
-        (
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Invalid user ID".to_string(),
-            }),
-        )
-    })?;
+    let target_id = Uuid::parse_str(&user_id)
+        .map_err(|_| ApiError::from_code(ErrorCode::InvalidId, "Invalid user ID"))?;
 
     // Validate reason (HIPAA requirement: ≥10 chars)
     let reason = req.reason.as_deref().unwrap_or("");
     if reason.len() < 10 {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Reason must be at least 10 characters (HIPAA requirement)".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidReason,
+            "Reason must be at least 10 characters (HIPAA requirement)",
         ));
     }
 
@@ -234,11 +215,9 @@ pub async fn impersonate_user(
 
     // Can't impersonate yourself
     if target_id == admin_id {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Cannot impersonate yourself".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::CannotImpersonateSelf,
+            "Cannot impersonate yourself",
         ));
     }
 
@@ -250,26 +229,12 @@ pub async fn impersonate_user(
         .users()
         .get(admin_id)
         .await
-        .map_err(|_| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
-        })?
-        .ok_or((
-            StatusCode::UNAUTHORIZED,
-            Json(ErrorResponse {
-                error: "Admin not found".to_string(),
-            }),
-        ))?;
+        .map_err(|_| ApiError::internal())?
+        .ok_or_else(|| ApiError::from_code(ErrorCode::SessionUserNotFound, "Admin not found"))?;
     if admin_user.console_role() < Some(lullaby_common::ConsoleRole::Owner) {
-        return Err((
-            StatusCode::FORBIDDEN,
-            Json(ErrorResponse {
-                error: "Requires admin role for impersonation".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::ConsoleRoleRequired,
+            "Requires admin role for impersonation",
         ));
     }
 
@@ -281,12 +246,11 @@ pub async fn impersonate_user(
         .await
         .unwrap_or(0);
     if recent_count >= 10 {
-        return Err((
-            StatusCode::TOO_MANY_REQUESTS,
-            Json(ErrorResponse {
-                error: "Rate limit exceeded: max 10 impersonation sessions per hour".to_string(),
-            }),
-        ));
+        return Err(ApiError::from_code(
+            ErrorCode::RateLimited,
+            "Rate limit exceeded: max 10 impersonation sessions per hour",
+        )
+        .with_retry_after(3600));
     }
 
     // Get target user
@@ -295,20 +259,8 @@ pub async fn impersonate_user(
         .users()
         .get(target_id)
         .await
-        .map_err(|_| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
-        })?
-        .ok_or((
-            StatusCode::NOT_FOUND,
-            Json(ErrorResponse {
-                error: "User not found".to_string(),
-            }),
-        ))?;
+        .map_err(|_| ApiError::internal())?
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
 
     // Can't impersonate admins (privilege escalation prevention).
     //
@@ -351,12 +303,7 @@ pub async fn impersonate_user(
         )
         .map_err(|e| {
             tracing::error!("Failed to create impersonation token: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to create token".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     // Log impersonation session (with JTI for blocklist)
@@ -382,11 +329,9 @@ pub async fn impersonate_user(
         .await
     {
         tracing::error!(admin_id = %admin_id, error = %e, "Failed to store impersonation session");
-        return Err((
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(ErrorResponse {
-                error: "Service unavailable".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::TemporarilyUnavailable,
+            "Service unavailable",
         ));
     }
 
@@ -451,13 +396,13 @@ pub struct ImpersonationLogView {
 pub async fn get_impersonation_logs(
     State(state): State<AppState>,
     Extension(_admin_id): Extension<Uuid>,
-) -> Result<Json<Vec<ImpersonationLogView>>, StatusCode> {
+) -> Result<Json<Vec<ImpersonationLogView>>, ApiError> {
     let logs = state
         .storage
         .lockout()
         .get_impersonation_logs_with_emails(100)
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(|_| ApiError::internal())?;
     Ok(Json(
         logs.into_iter()
             .map(|l| ImpersonationLogView {
@@ -485,15 +430,9 @@ pub async fn end_impersonation(
     Extension(admin_id): Extension<Uuid>,
     headers: HeaderMap,
     Path(session_id): Path<String>,
-) -> Result<Json<EndImpersonationResponse>, (StatusCode, Json<ErrorResponse>)> {
-    let session_uuid = Uuid::parse_str(&session_id).map_err(|_| {
-        (
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Invalid session ID".to_string(),
-            }),
-        )
-    })?;
+) -> Result<Json<EndImpersonationResponse>, ApiError> {
+    let session_uuid = Uuid::parse_str(&session_id)
+        .map_err(|_| ApiError::from_code(ErrorCode::InvalidSessionId, "Invalid session ID"))?;
 
     // End the session in DB
     let session = state
@@ -503,19 +442,14 @@ pub async fn end_impersonation(
         .await
         .map_err(|e| {
             tracing::error!("Failed to end impersonation session: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?
-        .ok_or((
-            StatusCode::NOT_FOUND,
-            Json(ErrorResponse {
-                error: "Session not found or already ended".to_string(),
-            }),
-        ))?;
+        .ok_or_else(|| {
+            ApiError::from_code(
+                ErrorCode::ImpersonationSessionNotFound,
+                "Session not found or already ended",
+            )
+        })?;
 
     // Add JTI to Redis blocklist so the token is immediately rejected
     if let Some(jti) = session.access_token_jti {
@@ -565,7 +499,7 @@ pub async fn end_impersonation(
 pub async fn list_active_sessions(
     State(state): State<AppState>,
     Extension(_admin_id): Extension<Uuid>,
-) -> Result<Json<ActiveSessionsResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<ActiveSessionsResponse>, ApiError> {
     let sessions = state
         .storage
         .lockout()
@@ -573,12 +507,7 @@ pub async fn list_active_sessions(
         .await
         .map_err(|e| {
             tracing::error!("Failed to list active sessions: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     // Enrich with user info
@@ -629,15 +558,9 @@ pub async fn revoke_impersonation(
     headers: HeaderMap,
     Path(session_id): Path<String>,
     Json(req): Json<RevokeRequest>,
-) -> Result<Json<RevokeResponse>, (StatusCode, Json<ErrorResponse>)> {
-    let session_uuid = Uuid::parse_str(&session_id).map_err(|_| {
-        (
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Invalid session ID".to_string(),
-            }),
-        )
-    })?;
+) -> Result<Json<RevokeResponse>, ApiError> {
+    let session_uuid = Uuid::parse_str(&session_id)
+        .map_err(|_| ApiError::from_code(ErrorCode::InvalidSessionId, "Invalid session ID"))?;
 
     // End the session with revoke reason
     let session = state
@@ -647,19 +570,14 @@ pub async fn revoke_impersonation(
         .await
         .map_err(|e| {
             tracing::error!("Failed to revoke impersonation session: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?
-        .ok_or((
-            StatusCode::NOT_FOUND,
-            Json(ErrorResponse {
-                error: "Session not found or already ended".to_string(),
-            }),
-        ))?;
+        .ok_or_else(|| {
+            ApiError::from_code(
+                ErrorCode::ImpersonationSessionNotFound,
+                "Session not found or already ended",
+            )
+        })?;
 
     // Add JTI to Redis blocklist
     if let Some(jti) = session.access_token_jti {
@@ -766,7 +684,7 @@ pub(crate) mod tests {
     fn admin_class_targets_are_refused_and_a_failed_lookup_fails_closed() {
         for role in [UserRole::Admin, UserRole::SuperAdmin] {
             let err = refuse_admin_class_target(&user_with_role(role), Ok(Vec::new())).unwrap_err();
-            assert_eq!(err.0, StatusCode::FORBIDDEN, "{role:?}");
+            assert_eq!(err.status(), StatusCode::FORBIDDEN, "{role:?}");
         }
         for role in ADMIN_ROLES {
             let err = refuse_admin_class_target(
@@ -774,7 +692,7 @@ pub(crate) mod tests {
                 Ok(vec!["editor".to_string(), role.to_string()]),
             )
             .unwrap_err();
-            assert_eq!(err.0, StatusCode::FORBIDDEN, "{role}");
+            assert_eq!(err.status(), StatusCode::FORBIDDEN, "{role}");
         }
         // The lookup failing is not "no roles".
         let err = refuse_admin_class_target(
@@ -782,7 +700,7 @@ pub(crate) mod tests {
             Err(lullaby_common::Error::Storage("down".to_string())),
         )
         .unwrap_err();
-        assert_eq!(err.0, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(err.status(), StatusCode::SERVICE_UNAVAILABLE);
 
         let roles = refuse_admin_class_target(
             &user_with_role(UserRole::User),

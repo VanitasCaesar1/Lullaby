@@ -10,19 +10,23 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
 
 ### Breaking
 
-- The hosted sign-in routes and the account routes (`/account/*`, `/profile`, `/sessions`, `/2fa/*`, `/credentials`,
-  `/merge`, `/phone/*`) answer every error in one shape, `{"error": "<code>", "message": "<text>",
+- Every route answers every error in one shape, `{"error": "<code>", "message": "<text>",
   "retry_after"?: <seconds>}` (`docs/designs/flows-and-contracts.md` §3). `error` is a stable code from the error-code
   list (`crates/api/src/error_code.rs`); `message` is English for logs and developers, and nothing should branch on it.
-  The console follows in a later batch; OAuth, SCIM and `/v1/security/*` keep their own shapes. Some account codes
-  that were sent before are renamed: `reauth_rate_limited` is `rate_limited`, a malformed `org_id` is
-  `invalid_organization` (`organization_not_found` is the 404).
+  OAuth (`{error, error_description}`), SCIM and `/v1/security/*` keep their own shapes. A refusal whose body used to
+  be only its code (`step_up_required`, `admin_mfa_required`, `admin_mfa_sign_in_required`,
+  `console_session_required`, `console_role_required`) now carries an English `message` too.
+- Codes that were sent before and are renamed: `reauth_rate_limited` is `rate_limited`; a malformed `org_id` is
+  `invalid_organization` (`organization_not_found` is the 404); role-slug errors are `role_slug_taken` and
+  `invalid_role_slug`; console throttles without a code of their own are `rate_limited`. `sso_busy` is always 503,
+  `setup_link_unavailable` always 410, and a console refusal for an account that is not active is
+  `403 account_not_active` (it was 409).
 - A server error is `{"error": "internal_error", "message": "Internal error"}` on every route, and a refusal that left
   without a body (a missing bearer, a rate limit) now carries its code: `{"error": "unauthorized", "message":
   "Unauthorized"}`, `forbidden`, `not_found`, `rate_limited` with `retry_after`, and so on.
 - A lockout is `403 account_locked` on password sign-in and `429 rate_limited` on `/login/phone`, each with
-  `retry_after` in the body and `Retry-After`; the sentence "Try again in N seconds" is gone. Every 429 carries
-  `retry_after`.
+  `retry_after` in the body and `Retry-After`; the sentence "Try again in N seconds" is gone. Every throttle
+  (`rate_limited`, and the setup-link and SSO-test limits) carries `retry_after`.
 - A wrong or expired one-time or authenticator code answers `400` (`invalid_code`, `code_expired`,
   `code_attempts_exceeded`) where it answered `401`. A second-factor challenge burned by wrong answers is
   `429 mfa_attempts_exceeded`.

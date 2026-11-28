@@ -402,7 +402,7 @@ async fn an_owner_pauses_without_a_proof_an_admin_cannot_and_it_goes_back_to_wha
         .await;
     assert_eq!(
         (res.status, error(&res)),
-        (StatusCode::CONFLICT, json!("resume_to_previous_state"))
+        (StatusCode::CONFLICT, json!("invalid_resume_state"))
     );
     let person = a.person("p", "unlinked").await;
     let res = a

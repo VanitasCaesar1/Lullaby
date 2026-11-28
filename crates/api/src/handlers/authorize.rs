@@ -78,9 +78,9 @@ fn must_show_login(prompt: Option<&str>) -> bool {
     params(AuthorizeRequest),
     responses(
         (status = 303, description = "Redirect to the client with a code, to the hosted sign-in page, to the hosted consent page (/authorize/consent), or back to the client with an error"),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 429, body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn authorize(
@@ -119,16 +119,16 @@ pub async fn authorize(
                 params.code_challenge_method = Some(v.to_string());
             }
         } else {
-            return Err(ApiError::bad_request(
-                "invalid_or_expired_request_uri",
+            return Err(ApiError::from_code(
+                ErrorCode::InvalidOrExpiredRequestUri,
                 "Invalid or expired request_uri",
             ));
         }
     }
 
     if params.response_type != "code" {
-        return Err(ApiError::bad_request(
-            "unsupported_response_type",
+        return Err(ApiError::from_code(
+            ErrorCode::UnsupportedResponseType,
             format!("Unsupported response_type: {}", params.response_type),
         ));
     }
@@ -138,11 +138,11 @@ pub async fn authorize(
         .clients()
         .get(&params.client_id)
         .await?
-        .ok_or_else(|| ApiError::bad_request("invalid_client_id", "Invalid client_id"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::InvalidClientId, "Invalid client_id"))?;
 
     if !client.is_redirect_uri_valid(&params.redirect_uri) {
-        return Err(ApiError::bad_request(
-            "invalid_redirect_uri",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidRedirectUri,
             "Invalid redirect_uri",
         ));
     }

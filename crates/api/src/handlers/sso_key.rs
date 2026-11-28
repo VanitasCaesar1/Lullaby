@@ -17,7 +17,7 @@
 
 use axum::{
     extract::{Path, State},
-    http::{HeaderMap, StatusCode},
+    http::HeaderMap,
     Extension, Json,
 };
 use lullaby_common::{SamlConfig, SsoConfig};
@@ -29,7 +29,7 @@ use uuid::Uuid;
 
 use super::sso_approval::{require_owner, session_of};
 use super::sso_flow::LinkKey;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// The proof purpose of carrying links over.
@@ -147,7 +147,9 @@ pub async fn carry_over(
         .organizations()
         .get_organization(org_id)
         .await?
-        .ok_or_else(|| ApiError::not_found("organization_not_found", "Organization not found"))?;
+        .ok_or_else(|| {
+            ApiError::from_code(ErrorCode::OrganizationNotFound, "Organization not found")
+        })?;
     let actor = require_owner(&state, user_id, &org).await?;
     let session_id = session_of(&claims)?;
     let mut classes: Vec<LinkClass> = Vec::new();
@@ -162,7 +164,10 @@ pub async fn carry_over(
     }
     let store = state.storage.sso_key_changes();
     let change = store.latest(org_id).await?.ok_or_else(|| {
-        ApiError::not_found("no_key_change", "There is no change of identity provider")
+        ApiError::from_code(
+            ErrorCode::NoKeyChange,
+            "There is no change of identity provider",
+        )
     })?;
     refuse_closed(&change)?;
 
@@ -219,17 +224,15 @@ pub async fn carry_over(
 }
 
 fn invalid_classes() -> ApiError {
-    ApiError::coded(
-        StatusCode::BAD_REQUEST,
-        "invalid_classes",
+    ApiError::from_code(
+        ErrorCode::InvalidClasses,
         "Name at least one of owner, admin, privileged, migrated, other",
     )
 }
 
 fn already_carried() -> ApiError {
-    ApiError::coded(
-        StatusCode::CONFLICT,
-        "already_carried",
+    ApiError::from_code(
+        ErrorCode::AlreadyCarried,
         "The links of this change were already carried over",
     )
 }
@@ -243,9 +246,8 @@ fn refuse_closed(change: &SsoKeyChange) -> Result<(), ApiError> {
     Err(if change.carried_classes().is_some() {
         already_carried()
     } else {
-        ApiError::coded(
-            StatusCode::CONFLICT,
-            "key_change_closed",
+        ApiError::from_code(
+            ErrorCode::KeyChangeClosed,
             "This change was superseded or the connection was removed; its links can no longer be carried over",
         )
     })

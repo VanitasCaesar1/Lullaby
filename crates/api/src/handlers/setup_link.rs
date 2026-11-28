@@ -33,7 +33,7 @@ use uuid::Uuid;
 use super::security_alert::{Alert, AlertKind, Scope};
 use super::sso_approval::{require_owner, session_of};
 use super::sso_draft::MemberActor;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// The proof purpose of issuing or revoking a setup link.
@@ -70,9 +70,8 @@ pub struct IssueRequest {
 }
 
 fn intent_unavailable() -> ApiError {
-    ApiError::coded(
-        StatusCode::BAD_REQUEST,
-        "intent_unavailable",
+    ApiError::from_code(
+        ErrorCode::IntentUnavailable,
         "That step is not available yet",
     )
 }
@@ -85,9 +84,8 @@ fn clean_intents(state: &AppState, raw: &[String]) -> Result<Vec<String>, ApiErr
     for intent in raw {
         let intent = intent.trim();
         if !KNOWN_INTENTS.contains(&intent) {
-            return Err(ApiError::coded(
-                StatusCode::BAD_REQUEST,
-                "invalid_intent",
+            return Err(ApiError::from_code(
+                ErrorCode::InvalidIntent,
                 "Choose from domain, sso and scim",
             ));
         }
@@ -100,9 +98,8 @@ fn clean_intents(state: &AppState, raw: &[String]) -> Result<Vec<String>, ApiErr
     }
     intents.sort();
     if intents.is_empty() || intents.len() > 3 {
-        return Err(ApiError::coded(
-            StatusCode::BAD_REQUEST,
-            "invalid_intent",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidIntent,
             "Choose one to three steps for the link",
         ));
     }
@@ -132,13 +129,13 @@ async fn count_issue(state: &AppState, kind: &str, id: Uuid, limit: u64) -> Resu
     let key = format!("setup_issue_{kind}:{id}:{day}");
     match state.cache.incr_with_ttl(&key, DAY_SECS).await {
         Ok(Some(count)) if count <= limit => Ok(()),
-        Ok(Some(_)) => Err(ApiError::coded(
-            StatusCode::TOO_MANY_REQUESTS,
-            "setup_link_issue_limit",
+        Ok(Some(_)) => Err(ApiError::from_code(
+            ErrorCode::SetupLinkIssueLimit,
             "Too many setup links issued today. Try again tomorrow",
-        )),
-        Ok(None) | Err(_) => Err(ApiError::unavailable(
-            "service_unavailable",
+        )
+        .with_retry_after(DAY_SECS)),
+        Ok(None) | Err(_) => Err(ApiError::from_code(
+            ErrorCode::TemporarilyUnavailable,
             "Setup links are temporarily unavailable",
         )),
     }
@@ -150,7 +147,9 @@ async fn org_of(state: &AppState, org_id: Uuid) -> Result<lullaby_common::Organi
         .organizations()
         .get_organization(org_id)
         .await?
-        .ok_or_else(|| ApiError::not_found("organization_not_found", "Organization not found"))
+        .ok_or_else(|| {
+            ApiError::from_code(ErrorCode::OrganizationNotFound, "Organization not found")
+        })
 }
 
 fn actor_audit(member: MemberActor) -> lullaby_common::audit::AuditActor {
@@ -177,9 +176,8 @@ pub async fn issue_setup_link(
     let intents = clean_intents(&state, &req.intents)?;
     let days = req.days.unwrap_or(DEFAULT_DAYS);
     if !(1..=MAX_DAYS).contains(&days) {
-        return Err(ApiError::coded(
-            StatusCode::BAD_REQUEST,
-            "invalid_days",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidDays,
             "A setup link lasts 1 to 30 days",
         ));
     }
@@ -223,15 +221,14 @@ pub async fn issue_setup_link(
         Ok(link) => link,
         // Dropping the transaction leaves the proof unspent.
         Err(IssueError::Conflict) => {
-            return Err(ApiError::coded(
-                StatusCode::CONFLICT,
-                "setup_link_conflict",
+            return Err(ApiError::from_code(
+                ErrorCode::SetupLinkConflict,
                 "A setup link was just issued for this organization. Reload and try again",
             ))
         }
         Err(IssueError::OrganizationNotFound) => {
-            return Err(ApiError::not_found(
-                "organization_not_found",
+            return Err(ApiError::from_code(
+                ErrorCode::OrganizationNotFound,
                 "Organization not found",
             ))
         }
@@ -402,9 +399,8 @@ pub async fn revoke_setup_link(
         .await?
     else {
         // Nothing to revoke: dropping the transaction leaves the proof unspent.
-        return Err(ApiError::coded(
-            StatusCode::NOT_FOUND,
-            "no_setup_link",
+        return Err(ApiError::from_code(
+            ErrorCode::NoSetupLink,
             "There is no setup link to revoke",
         ));
     };

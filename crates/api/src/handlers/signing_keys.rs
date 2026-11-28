@@ -21,7 +21,7 @@
 
 use axum::{
     extract::{Path, State},
-    http::{HeaderMap, StatusCode},
+    http::HeaderMap,
     Extension, Json,
 };
 use chrono::{DateTime, Utc};
@@ -35,14 +35,14 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::console_audit;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// The console warns when the active key is older than this (Q6: rotation is manual).
 const AGE_WARNING_DAYS: i64 = 180;
 
-fn coded(status: StatusCode, code: &'static str, message: &str) -> ApiError {
-    ApiError::coded(status, code, message)
+fn coded(code: ErrorCode, message: &str) -> ApiError {
+    ApiError::from_code(code, message)
 }
 
 /// One key as the console sees it. No key material, sealed or not.
@@ -118,8 +118,7 @@ fn require_master_key(state: &AppState) -> Result<(), ApiError> {
         Ok(())
     } else {
         Err(coded(
-            StatusCode::CONFLICT,
-            "secrets_master_key_required",
+            ErrorCode::SecretsMasterKeyRequired,
             "SECRETS_MASTER_KEYS is not set: signing keys are stored only when they can be sealed",
         ))
     }
@@ -127,8 +126,7 @@ fn require_master_key(state: &AppState) -> Result<(), ApiError> {
 
 fn in_progress() -> ApiError {
     coded(
-        StatusCode::CONFLICT,
-        "rotation_in_progress",
+        ErrorCode::RotationInProgress,
         "A new signing key is already waiting to become active",
     )
 }
@@ -238,21 +236,22 @@ pub async fn revoke_signing_key(
     // and not be.
     if !state.config.deployment.revoke_allowed() {
         return Err(coded(
-            StatusCode::CONFLICT,
-            "revocation_not_enabled",
+            ErrorCode::RevocationNotEnabled,
             "Revoking a signing key is not enabled on production yet",
         ));
     }
     let reason = body.reason.trim();
     if !valid_kid(&kid) {
-        return Err(ApiError::bad_request("invalid_kid", "Not a signing key id").into_coded());
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidKid,
+            "Not a signing key id",
+        ));
     }
     if reason.is_empty() || reason.chars().count() > MAX_REVOKE_REASON_CHARS {
-        return Err(ApiError::bad_request(
-            "invalid_reason",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidReason,
             "Give a reason of 1 to 500 characters",
-        )
-        .into_coded());
+        ));
     }
     require_master_key(&state)?;
 
@@ -283,29 +282,27 @@ pub async fn revoke_signing_key(
     let done = match store.revoke(&request).await {
         Ok(done) => done,
         Err(RevokeError::NotFound) => {
-            return Err(
-                ApiError::not_found("signing_key_not_found", "No such signing key").into_coded(),
-            )
+            return Err(ApiError::from_code(
+                ErrorCode::SigningKeyNotFound,
+                "No such signing key",
+            ))
         }
         Err(RevokeError::NotRevocable) => {
             return Err(coded(
-                StatusCode::CONFLICT,
-                "signing_key_not_revocable",
+                ErrorCode::SigningKeyNotRevocable,
                 "That key is already expired or revoked",
             ))
         }
         Err(RevokeError::LastActiveKey) => {
             return Err(coded(
-                StatusCode::CONFLICT,
-                "no_signing_key_left",
+                ErrorCode::NoSigningKeyLeft,
                 "Revoking the active key needs a replacement: ask for one with replace",
             ))
         }
         Err(RevokeError::ReplacementMissing) => {
             // The pending key disappeared between the read and the lock: nothing changed.
             return Err(coded(
-                StatusCode::CONFLICT,
-                "signing_key_state_changed",
+                ErrorCode::SigningKeyStateChanged,
                 "The signing keys changed while this ran; read them again and retry",
             ));
         }

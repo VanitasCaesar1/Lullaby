@@ -143,7 +143,7 @@ async fn a_bearer_token_is_refused_on_every_console_route() {
         assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{method} {uri}");
         assert_eq!(
             res.json(),
-            json!({ "error": "console_session_required" }),
+            json!({ "error": "console_session_required", "message": "A console session is required" }),
             "{method} {uri}"
         );
     }
@@ -245,7 +245,10 @@ async fn the_cookie_opens_console_and_account_routes() {
     let (user_secret, _) = browser_session(&state, &user).await;
     let res = cookie_request(&app, Method::GET, "/admin/users", &user_secret, None, None).await;
     assert_eq!(res.status, StatusCode::FORBIDDEN);
-    assert_eq!(res.json(), json!({ "error": "console_role_required" }));
+    assert_eq!(
+        res.json(),
+        json!({ "error": "console_role_required", "message": "Your console role is not enough for this" })
+    );
     for bad in ["nope", ""] {
         let res = cookie_request(&app, Method::GET, "/admin/users", bad, None, None).await;
         assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{bad:?}");
@@ -740,7 +743,13 @@ async fn the_console_role_and_step_up_and_mfa_hold_under_the_cookie() {
     // Admin MFA: no second factor, no console. Once one is enabled, a cookie whose sign-in did
     // not use it is told to sign in again; one whose sign-in used it opens the console.
     let res = cookie_request(&app, Method::GET, "/admin/stats", &secret, None, None).await;
-    assert_eq!(res.json(), json!({ "error": "admin_mfa_required" }));
+    assert_eq!(
+        res.json(),
+        json!({
+            "error": "admin_mfa_required",
+            "message": "Your administrator account needs a second factor to use the console",
+        })
+    );
     admin.totp_secret = Some(lullaby_core::TotpService::generate_secret().unwrap());
     admin.totp_enabled = true;
     state.storage.users().update(&admin).await.unwrap();
@@ -756,7 +765,13 @@ async fn the_console_role_and_step_up_and_mfa_hold_under_the_cookie() {
         .await
         .unwrap();
     let res = cookie_request(&app, Method::GET, "/admin/stats", &secret, None, None).await;
-    assert_eq!(res.json(), json!({ "error": "admin_mfa_sign_in_required" }));
+    assert_eq!(
+        res.json(),
+        json!({
+            "error": "admin_mfa_sign_in_required",
+            "message": "Sign in again with your second factor to use the console",
+        })
+    );
     let (secret, session) = browser_session_signed_in_with(&state, &admin, AMR_PASSWORD_TOTP).await;
     let res = cookie_request(&app, Method::GET, "/admin/stats", &secret, None, None).await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
@@ -795,7 +810,10 @@ async fn the_console_role_and_step_up_and_mfa_hold_under_the_cookie() {
     };
     let res = put(&secret, &proof).await;
     assert_eq!(res.status, StatusCode::FORBIDDEN);
-    assert_eq!(res.json(), json!({ "error": "console_role_required" }));
+    assert_eq!(
+        res.json(),
+        json!({ "error": "console_role_required", "message": "Your console role is not enough for this" })
+    );
     let delete = cookie_request(
         &app,
         Method::DELETE,
@@ -805,7 +823,10 @@ async fn the_console_role_and_step_up_and_mfa_hold_under_the_cookie() {
         None,
     )
     .await;
-    assert_eq!(delete.json(), json!({ "error": "console_role_required" }));
+    assert_eq!(
+        delete.json(),
+        json!({ "error": "console_role_required", "message": "Your console role is not enough for this" })
+    );
     // The proof is still there: an Owner on a second session spends one made for that session
     // only. Another session's proof is not accepted.
     let owner = make_user(&state, UserStatus::Active, UserRole::SuperAdmin).await;
@@ -851,13 +872,13 @@ async fn the_console_role_and_step_up_and_mfa_hold_under_the_cookie() {
     let res = put(&o_secret, &foreign).await;
     assert_eq!(
         res.json(),
-        json!({ "error": "step_up_required" }),
+        json!({ "error": "step_up_required", "message": crate::handlers::console_guard::STEP_UP_MESSAGE }),
         "another session's proof"
     );
     let res = put(&o_secret, "").await;
     assert_eq!(
         res.json(),
-        json!({ "error": "step_up_required" }),
+        json!({ "error": "step_up_required", "message": crate::handlers::console_guard::STEP_UP_MESSAGE }),
         "no proof"
     );
     let mine = mint(o_session).await;
@@ -866,7 +887,7 @@ async fn the_console_role_and_step_up_and_mfa_hold_under_the_cookie() {
     let res = put(&o_secret, &mine).await;
     assert_eq!(
         res.json(),
-        json!({ "error": "step_up_required" }),
+        json!({ "error": "step_up_required", "message": crate::handlers::console_guard::STEP_UP_MESSAGE }),
         "spent once"
     );
 }

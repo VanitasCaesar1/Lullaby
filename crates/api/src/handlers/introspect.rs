@@ -239,8 +239,9 @@ async fn person_token_standing(
             }
             match token_standing(state, &claims, token_info.user_id).await {
                 Ok(TokenStanding::Live(user, _)) => Ok(Some(*user)),
-                Ok(TokenStanding::Suspended) | Err(StatusCode::UNAUTHORIZED) => Ok(None),
-                Err(status) => Err(status),
+                Ok(TokenStanding::Suspended) => Ok(None),
+                Err(e) if e.status() == StatusCode::UNAUTHORIZED => Ok(None),
+                Err(e) => Err(e.status()),
             }
         }
         lullaby_common::TokenType::Refresh => {

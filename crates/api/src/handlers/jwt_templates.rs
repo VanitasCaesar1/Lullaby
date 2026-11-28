@@ -21,7 +21,7 @@
 
 use axum::{
     extract::{Path, Query, State},
-    http::{HeaderMap, StatusCode},
+    http::HeaderMap,
     Extension, Json,
 };
 use chrono::{DateTime, Utc};
@@ -37,17 +37,16 @@ use uuid::Uuid;
 
 use super::claims::preview_template;
 use super::console_audit;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
-fn coded(status: StatusCode, code: &'static str, message: &str) -> ApiError {
-    ApiError::coded(status, code, message)
+fn coded(code: ErrorCode, message: &str) -> ApiError {
+    ApiError::from_code(code, message)
 }
 
 fn mismatch(current: Option<i32>) -> ApiError {
     coded(
-        StatusCode::CONFLICT,
-        "template_version_mismatch",
+        ErrorCode::TemplateVersionMismatch,
         "The template changed since you read it; read it again and retry",
     )
     .with_field("current_version", current.unwrap_or(0))
@@ -55,19 +54,15 @@ fn mismatch(current: Option<i32>) -> ApiError {
 
 fn invalid(error: TemplateError) -> ApiError {
     match error {
-        TemplateError::TooLarge { .. } => coded(
-            StatusCode::BAD_REQUEST,
-            "template_too_large",
-            "The template is over 4 KiB",
-        )
-        .with_field("max_bytes", MAX_DOCUMENT_BYTES),
-        TemplateError::Invalid { field, reason } => coded(
-            StatusCode::BAD_REQUEST,
-            "template_invalid",
-            "The template is not valid",
-        )
-        .with_field("field", field)
-        .with_field("reason", reason),
+        TemplateError::TooLarge { .. } => {
+            coded(ErrorCode::TemplateTooLarge, "The template is over 4 KiB")
+                .with_field("max_bytes", MAX_DOCUMENT_BYTES)
+        }
+        TemplateError::Invalid { field, reason } => {
+            coded(ErrorCode::TemplateInvalid, "The template is not valid")
+                .with_field("field", field)
+                .with_field("reason", reason)
+        }
     }
 }
 
@@ -75,9 +70,10 @@ fn invalid(error: TemplateError) -> ApiError {
 async fn require_client(state: &AppState, client_id: &str) -> Result<(), ApiError> {
     match state.storage.clients().get(client_id).await {
         Ok(Some(_)) => Ok(()),
-        Ok(None) => {
-            Err(ApiError::not_found("client_not_found", "No such application").into_coded())
-        }
+        Ok(None) => Err(ApiError::from_code(
+            ErrorCode::ClientNotFound,
+            "No such application",
+        )),
         Err(e) => Err(ApiError::internal_from(e)),
     }
 }
@@ -171,8 +167,7 @@ pub async fn put_template(
     require_client(&state, &client_id).await?;
     if body.expected_version < 0 {
         return Err(coded(
-            StatusCode::BAD_REQUEST,
-            "template_invalid",
+            ErrorCode::TemplateInvalid,
             "expected_version is 0 or the version that was read",
         )
         .with_field("field", "expected_version")
@@ -194,7 +189,10 @@ pub async fn put_template(
         Ok(saved) => saved,
         Err(SaveError::VersionMismatch { current }) => return Err(mismatch(current)),
         Err(SaveError::ClientNotFound) => {
-            return Err(ApiError::not_found("client_not_found", "No such application").into_coded())
+            return Err(ApiError::from_code(
+                ErrorCode::ClientNotFound,
+                "No such application",
+            ))
         }
         Err(SaveError::TooLarge) => return Err(invalid(TemplateError::TooLarge { bytes: 0 })),
         Err(SaveError::Storage(e)) => return Err(ApiError::internal_from(e)),
@@ -237,8 +235,7 @@ pub async fn delete_template(
         DeleteOutcome::Deleted => {}
         DeleteOutcome::NotFound => {
             return Err(coded(
-                StatusCode::NOT_FOUND,
-                "template_not_found",
+                ErrorCode::TemplateNotFound,
                 "This application has no template",
             ))
         }
@@ -304,8 +301,7 @@ pub async fn preview(
                 .await?
                 .ok_or_else(|| {
                     coded(
-                        StatusCode::NOT_FOUND,
-                        "template_not_found",
+                        ErrorCode::TemplateNotFound,
                         "This application has no template and no draft was sent",
                     )
                 })?;
@@ -315,7 +311,7 @@ pub async fn preview(
         }
     };
     if state.storage.users().get(body.user_id).await?.is_none() {
-        return Err(ApiError::not_found("user_not_found", "No such user").into_coded());
+        return Err(ApiError::from_code(ErrorCode::UserNotFound, "No such user"));
     }
     let shown = preview_template(&state, body.user_id, body.org_id, &template).await;
     console_audit::record(

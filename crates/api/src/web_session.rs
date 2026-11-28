@@ -38,8 +38,6 @@ const MAX_SECRET_LEN: usize = 200;
 /// A real refresh token is far shorter than this.
 const MAX_TOKEN_LEN: usize = 4096;
 
-pub const ORIGIN_REFUSED: &str = "origin_refused";
-
 // ---------------------------------------------------------------------------------------------
 // The issuer origin and the same-origin check
 // ---------------------------------------------------------------------------------------------

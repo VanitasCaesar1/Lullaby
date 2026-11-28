@@ -57,7 +57,7 @@ fn render_sso_start_capped(out: &mut String) {
 /// GET /metrics — Prometheus metrics endpoint
 pub async fn prometheus_metrics(
     State(state): State<AppState>,
-) -> Result<impl IntoResponse, StatusCode> {
+) -> Result<impl IntoResponse, crate::error::ApiError> {
     let mut output = String::with_capacity(4096);
 
     // ── User metrics ──────────────────────────────────────────────────────
@@ -167,7 +167,7 @@ pub async fn prometheus_metrics(
     // ── Session metrics ───────────────────────────────────────────────────
     let active_sessions = state.storage.sessions().count_active().await.map_err(|e| {
         tracing::error!(error = %e, "Failed to count active sessions for metrics");
-        StatusCode::INTERNAL_SERVER_ERROR
+        crate::error::ApiError::internal()
     })?;
     prom_gauge(
         &mut output,

@@ -40,7 +40,7 @@
 
 use axum::{
     extract::{FromRequestParts, Request, State},
-    http::{request::Parts, HeaderMap, StatusCode},
+    http::{request::Parts, HeaderMap},
     middleware::Next,
     response::{IntoResponse, Response},
 };
@@ -48,19 +48,25 @@ use lullaby_common::{ConsoleRole, User};
 use lullaby_core::{Claims, JwtService};
 use uuid::Uuid;
 
-use crate::{error::ApiError, AppState};
+use crate::{
+    error::{ApiError, ErrorCode},
+    AppState,
+};
 
 /// The header that carries the proof.
 pub const STEP_UP_HEADER: &str = "x-lullaby-step-up";
-/// Body text of the `403` for an administrator with no second factor.
+/// The code of the `403` for an administrator with no second factor (read by the tests).
+#[cfg(test)]
 pub const ADMIN_MFA_REQUIRED: &str = "admin_mfa_required";
-/// Body text of the `403` for a missing or unusable proof.
+/// The code of the `403` for a missing or unusable proof.
 pub const STEP_UP_REQUIRED: &str = "step_up_required";
 /// A real proof is `spt_` plus 43 characters; anything longer is not one.
 const MAX_PROOF_LEN: usize = 200;
 
-/// Body text of the `403` for an administrator whose session was not signed in with a second
-/// factor: the console signs the person out and asks them to sign in again with it.
+/// The code of the `403` for an administrator whose session was not signed in with a second
+/// factor: the console signs the person out and asks them to sign in again with it (read by the
+/// tests).
+#[cfg(test)]
 pub const ADMIN_MFA_SIGN_IN_REQUIRED: &str = "admin_mfa_sign_in_required";
 
 /// Whether `user` has a second factor an administrator may rely on: a confirmed TOTP app or a
@@ -433,21 +439,21 @@ pub fn required_console_role(
 
 /// The `403` the admin routes send an administrator who has no second factor.
 pub fn admin_mfa_required_response() -> Response {
-    (
-        StatusCode::FORBIDDEN,
-        axum::Json(serde_json::json!({ "error": ADMIN_MFA_REQUIRED })),
+    ApiError::from_code(
+        ErrorCode::AdminMfaRequired,
+        "Your administrator account needs a second factor to use the console",
     )
-        .into_response()
+    .into_response()
 }
 
 /// The `403` the admin routes send an administrator whose session was not signed in with a
 /// second factor.
 pub fn admin_mfa_sign_in_required_response() -> Response {
-    (
-        StatusCode::FORBIDDEN,
-        axum::Json(serde_json::json!({ "error": ADMIN_MFA_SIGN_IN_REQUIRED })),
+    ApiError::from_code(
+        ErrorCode::AdminMfaSignInRequired,
+        "Sign in again with your second factor to use the console",
     )
-        .into_response()
+    .into_response()
 }
 
 /// The destructive console actions that need a proof. Each is one step-up purpose
@@ -628,8 +634,13 @@ impl ConsolePurpose {
     }
 }
 
-fn step_up_required() -> ApiError {
-    ApiError::forbidden("step_up_required", STEP_UP_REQUIRED)
+/// The message of every `403 step_up_required`.
+pub(crate) const STEP_UP_MESSAGE: &str =
+    "Confirm it is you with a passkey or authenticator code to do this";
+
+/// `403 step_up_required`: the caller must prove it is them again (`POST /account/step-up`).
+pub(crate) fn step_up_required() -> ApiError {
+    ApiError::from_code(ErrorCode::StepUpRequired, STEP_UP_MESSAGE)
 }
 
 /// Spend the proof in `headers` for `purpose`, or refuse. A no-op when the guard is off
@@ -833,7 +844,10 @@ impl<S: Send + Sync> FromRequestParts<S> for StepUp {
                 claims,
                 headers: parts.headers.clone(),
             }),
-            _ => Err(ApiError::unauthorized("unauthorized", "Unauthorized")),
+            _ => Err(ApiError::from_code(
+                ErrorCode::ConsoleSessionRequired,
+                "A console session is required",
+            )),
         }
     }
 }
@@ -864,7 +878,11 @@ pub async fn step_up_gate(
     let claims = request.extensions().get::<Claims>().cloned();
     let headers = request.headers().clone();
     let (Some(admin_id), Some(claims)) = (admin_id, claims) else {
-        return StatusCode::UNAUTHORIZED.into_response();
+        return ApiError::from_code(
+            ErrorCode::ConsoleSessionRequired,
+            "A console session is required",
+        )
+        .into_response();
     };
     match spend_proof(&gate.state, &headers, admin_id, &claims, gate.purpose).await {
         Ok(()) => next.run(request).await,
@@ -891,7 +909,7 @@ mod tests {
 
     use axum::{
         body::Body,
-        http::{header, Method, Request},
+        http::{header, Method, Request, StatusCode},
         Router,
     };
     use chrono::{Duration, Utc};
@@ -978,7 +996,7 @@ mod tests {
     }
 
     fn is_step_up_refusal(res: &TestResponse) -> bool {
-        res.status == StatusCode::FORBIDDEN && res.json() == json!({ "error": STEP_UP_REQUIRED })
+        res.status == StatusCode::FORBIDDEN && res.json()["error"] == STEP_UP_REQUIRED
     }
 
     // A passkey the summary query reads (credential bytes are not checked here).
@@ -998,13 +1016,13 @@ mod tests {
         for uri in ["/admin/users", "/admin/stats/enhanced", "/admin/stats"] {
             let res = call(&app, Method::GET, uri, &token, None).await;
             assert_eq!(res.status, StatusCode::FORBIDDEN, "{uri}");
-            assert_eq!(res.json(), json!({ "error": ADMIN_MFA_REQUIRED }), "{uri}");
+            assert_eq!(res.json()["error"], ADMIN_MFA_REQUIRED, "{uri}");
         }
         let user = make_user(&state, UserStatus::Active, UserRole::User).await;
         let (user_token, _) = session_token(&state, &user).await;
         let res = call(&app, Method::GET, "/admin/users", &user_token, None).await;
         assert_eq!(res.status, StatusCode::FORBIDDEN);
-        assert_ne!(res.json(), json!({ "error": ADMIN_MFA_REQUIRED }));
+        assert_ne!(res.json()["error"], ADMIN_MFA_REQUIRED);
 
         // The way out stays open: the account and the enrolment routes are not admin routes.
         let res = call(&app, Method::GET, "/profile", &token, None).await;
@@ -1042,7 +1060,7 @@ mod tests {
             .unwrap();
         let res = call(&app, Method::GET, "/admin/users", &token, None).await;
         assert_eq!(res.status, StatusCode::FORBIDDEN);
-        assert_eq!(res.json(), json!({ "error": ADMIN_MFA_SIGN_IN_REQUIRED }));
+        assert_eq!(res.json()["error"], ADMIN_MFA_SIGN_IN_REQUIRED);
         let (mfa_token, _) = mfa_session_token(&state, &admin).await;
         let res = call(&app, Method::GET, "/admin/users", &mfa_token, None).await;
         assert_eq!(res.status, StatusCode::OK, "{}", res.text());
@@ -1051,7 +1069,7 @@ mod tests {
         let other = make_user(&state, UserStatus::Active, UserRole::SuperAdmin).await;
         let (other_token, _) = mfa_session_token(&state, &other).await;
         let res = call(&app, Method::GET, "/admin/users", &other_token, None).await;
-        assert_eq!(res.json(), json!({ "error": ADMIN_MFA_REQUIRED }));
+        assert_eq!(res.json()["error"], ADMIN_MFA_REQUIRED);
         state
             .storage
             .passkeys()

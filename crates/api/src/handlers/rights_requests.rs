@@ -284,8 +284,8 @@ pub async fn admin_list_rights_requests(
     let status = match query.status.as_deref() {
         None | Some("") => None,
         Some(s) => Some(RightsStatus::parse(s).ok_or_else(|| {
-            ApiError::bad_request(
-                "invalid_status",
+            ApiError::from_code(
+                ErrorCode::InvalidStatus,
                 "status must be received, in_progress, fulfilled or rejected",
             )
         })?),
@@ -319,8 +319,8 @@ pub async fn admin_update_rights_request(
     let status = RightsStatus::parse(&req.status)
         .filter(|s| *s != RightsStatus::Received)
         .ok_or_else(|| {
-            ApiError::bad_request(
-                "invalid_status",
+            ApiError::from_code(
+                ErrorCode::InvalidStatus,
                 "status must be in_progress, fulfilled or rejected",
             )
         })?;
@@ -333,14 +333,14 @@ pub async fn admin_update_rights_request(
         .as_ref()
         .is_some_and(|r| r.chars().count() > MAX_RESPONSE_CHARS)
     {
-        return Err(ApiError::bad_request(
-            "invalid_response",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidResponse,
             "response is too long",
         ));
     }
     if status == RightsStatus::Rejected && response.is_none() {
-        return Err(ApiError::bad_request(
-            "response_required",
+        return Err(ApiError::from_code(
+            ErrorCode::ResponseRequired,
             "a rejection needs a response that says why",
         ));
     }
@@ -353,14 +353,14 @@ pub async fn admin_update_rights_request(
     let request = match outcome {
         TransitionOutcome::Updated(r) => r,
         TransitionOutcome::NotFound => {
-            return Err(ApiError::not_found(
-                "rights_request_not_found",
+            return Err(ApiError::from_code(
+                ErrorCode::RightsRequestNotFound,
                 "Rights request not found",
             ))
         }
         TransitionOutcome::AlreadyClosed(_) => {
-            return Err(ApiError::conflict(
-                "rights_request_closed",
+            return Err(ApiError::from_code(
+                ErrorCode::RightsRequestClosed,
                 "The request is already closed",
             ))
         }

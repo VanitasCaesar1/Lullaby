@@ -27,7 +27,7 @@ use std::collections::BTreeSet;
 
 use axum::{
     extract::{Path, State},
-    http::{HeaderMap, StatusCode},
+    http::HeaderMap,
     Extension, Json,
 };
 use chrono::{Duration, Utc};
@@ -41,7 +41,7 @@ use uuid::Uuid;
 use super::factor_anchor::{anchor_context, load_user_factors};
 use super::org_owner_guard::can_break_glass;
 use super::sso_approval::{require_owner, session_of};
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// The proof purpose of changing a security field.
@@ -187,9 +187,8 @@ impl PolicyRequest {
                 for domain in list {
                     let domain = domain.trim().to_lowercase();
                     if !approved.contains(&domain) {
-                        return Err(ApiError::coded(
-                            StatusCode::BAD_REQUEST,
-                            "domain_not_approved",
+                        return Err(ApiError::from_code(
+                            ErrorCode::DomainNotApproved,
                             "Only an approved domain of the organization can be enforced",
                         ));
                     }
@@ -205,9 +204,8 @@ impl PolicyRequest {
         if !(session_cap_hours == 0 || (1..=720).contains(&session_cap_hours))
             || !(session_idle_minutes == 0 || (5..=1440).contains(&session_idle_minutes))
         {
-            return Err(ApiError::coded(
-                StatusCode::BAD_REQUEST,
-                "invalid_session_cap",
+            return Err(ApiError::from_code(
+                ErrorCode::InvalidSessionCap,
                 "The session cap is 1 to 720 hours and the idle limit 5 to 1440 minutes, or 0 for none",
             ));
         }
@@ -257,9 +255,8 @@ pub(crate) async fn check_policy_change(
     if new.default_role != old.default_role
         && matches!(new.default_role, MemberRole::Owner | MemberRole::Admin)
     {
-        report.blockers.push(ApiError::coded(
-            StatusCode::BAD_REQUEST,
-            "invalid_default_role",
+        report.blockers.push(ApiError::from_code(
+            ErrorCode::InvalidDefaultRole,
             "The default role of a new member can only be member",
         ));
     }
@@ -294,9 +291,8 @@ pub(crate) async fn check_policy_change(
             if confirm.iter().any(|c| c == CONFIRM_STAFF) {
                 report.warnings.push(CONFIRM_STAFF);
             } else {
-                report.blockers.push(ApiError::coded(
-                    StatusCode::CONFLICT,
-                    CONFIRM_STAFF,
+                report.blockers.push(ApiError::from_code(
+                    ErrorCode::PlatformStaffOnDomain,
                     "A platform staff account has an address on an enforced domain and would have \
                      to sign in through your identity provider. Confirm to go on",
                 ));
@@ -308,9 +304,8 @@ pub(crate) async fn check_policy_change(
         && org.has_sso()
         && !super::sso_mfa::idp_mfa_proven(state, org).await?
     {
-        report.blockers.push(ApiError::coded(
-            StatusCode::CONFLICT,
-            "idp_mfa_unproven",
+        report.blockers.push(ApiError::from_code(
+            ErrorCode::IdpMfaUnproven,
             "Nothing shows your identity provider asks for a second factor. Run a test sign-in \
              that uses one, or attest it on the connection, before requiring MFA",
         ));
@@ -330,9 +325,8 @@ async fn enforcement_checks(
     report: &mut Report,
 ) -> Result<(), ApiError> {
     let Some(live) = org.sso_config.as_ref() else {
-        report.blockers.push(ApiError::coded(
-            StatusCode::CONFLICT,
-            "sso_not_live",
+        report.blockers.push(ApiError::from_code(
+            ErrorCode::SsoNotLive,
             "Set up and approve a single sign-on connection first",
         ));
         return Ok(());
@@ -351,9 +345,8 @@ async fn enforcement_checks(
         .await?
         .is_some_and(|at| at > Utc::now() - Duration::days(TESTED_WITHIN_DAYS));
     if !tested {
-        report.blockers.push(ApiError::coded(
-            StatusCode::CONFLICT,
-            "sso_not_tested",
+        report.blockers.push(ApiError::from_code(
+            ErrorCode::SsoNotTested,
             "Run a test sign-in of the live connection first (one in the last 30 days counts)",
         ));
     }
@@ -369,18 +362,16 @@ async fn enforcement_checks(
             None => false,
         };
         if !linked {
-            report.blockers.push(ApiError::coded(
-                StatusCode::CONFLICT,
-                "no_live_link",
+            report.blockers.push(ApiError::from_code(
+                ErrorCode::NoLiveLink,
                 "Sign in once through your identity provider before requiring it",
             ));
         }
     }
     if report.stranded_owners > 0 {
         report.blockers.push(
-            ApiError::coded(
-                StatusCode::CONFLICT,
-                "owner_stranded",
+            ApiError::from_code(
+                ErrorCode::OwnerStranded,
                 "An owner has no passkey, or no password with an authenticator app, to sign in \
                  with if single sign-on is down. Add one first.",
             )
@@ -439,7 +430,7 @@ async fn stranded_staff(
 }
 
 fn organization_not_found() -> ApiError {
-    ApiError::not_found("organization_not_found", "Organization not found")
+    ApiError::from_code(ErrorCode::OrganizationNotFound, "Organization not found")
 }
 
 /// `GET /organizations/:org_id/policy` (owner, admin or platform admin).
@@ -532,9 +523,8 @@ pub async fn put_policy(
         || mfa != old.mfa_required
     {
         // Dropping the transaction leaves the proof unspent.
-        return Err(ApiError::coded(
-            StatusCode::CONFLICT,
-            "policy_changed",
+        return Err(ApiError::from_code(
+            ErrorCode::PolicyChanged,
             "The policy changed. Reload it and try again",
         ));
     }

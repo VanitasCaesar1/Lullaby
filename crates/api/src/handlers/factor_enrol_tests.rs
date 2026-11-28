@@ -15,7 +15,7 @@ use lullaby_core::JwtService;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use super::console_guard::{STEP_UP_HEADER, STEP_UP_REQUIRED};
+use super::console_guard::{STEP_UP_HEADER, STEP_UP_MESSAGE, STEP_UP_REQUIRED};
 use super::passkey::FACTOR_ENROL;
 use crate::middleware::suspension_tests::{make_user, session_token};
 use crate::test_support::{app_for, send, test_database_url, test_state_with, TestResponse};
@@ -73,7 +73,7 @@ fn refused(res: &TestResponse) -> bool {
         && res.json()
             == json!({
                 "error": STEP_UP_REQUIRED,
-                "message": STEP_UP_REQUIRED,
+                "message": STEP_UP_MESSAGE,
                 "purpose": FACTOR_ENROL,
             })
 }

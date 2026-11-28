@@ -376,7 +376,7 @@ async fn totp_setup_refusals_are_coded() {
         res.json(),
         json!({
             "error": "step_up_required",
-            "message": "step_up_required",
+            "message": crate::handlers::console_guard::STEP_UP_MESSAGE,
             "purpose": "factor_enrol",
         })
     );

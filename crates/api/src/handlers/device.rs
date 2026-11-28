@@ -7,6 +7,7 @@ use chrono::{Duration, Utc};
 use lullaby_common::oauth::DeviceCodeStatus;
 use serde::{Deserialize, Serialize};
 
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 // --- POST /device/code ---
@@ -473,7 +474,7 @@ pub async fn device_authorize(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(req): Json<DeviceAuthorizeRequest>,
-) -> Result<Json<DeviceAuthorizeResponse>, (StatusCode, Json<DeviceErrorResponse>)> {
+) -> Result<Json<DeviceAuthorizeResponse>, ApiError> {
     // Extract user from auth token
     let user_id = extract_user_from_headers(&state, &headers).await?;
 
@@ -484,14 +485,8 @@ pub async fn device_authorize(
         .device_codes()
         .get_by_user_code(&user_code)
         .await
-        .map_err(|_| device_error(StatusCode::INTERNAL_SERVER_ERROR, "server_error", None))?
-        .ok_or_else(|| {
-            device_error(
-                StatusCode::BAD_REQUEST,
-                "invalid_grant",
-                Some("Invalid or expired code"),
-            )
-        })?;
+        .map_err(|_| ApiError::internal())?
+        .ok_or_else(|| ApiError::from_code(ErrorCode::InvalidGrant, "Invalid or expired code"))?;
 
     if code.is_expired() {
         let _ = state
@@ -499,18 +494,16 @@ pub async fn device_authorize(
             .device_codes()
             .delete_by_hash(&code.device_code)
             .await;
-        return Err(device_error(
-            StatusCode::BAD_REQUEST,
-            "expired_token",
-            Some("This code has expired"),
+        return Err(ApiError::from_code(
+            ErrorCode::DeviceCodeExpired,
+            "This code has expired",
         ));
     }
 
     if code.status != DeviceCodeStatus::Pending {
-        return Err(device_error(
-            StatusCode::BAD_REQUEST,
-            "invalid_grant",
-            Some("This code has already been used"),
+        return Err(ApiError::from_code(
+            ErrorCode::DeviceCodeUsed,
+            "This code has already been used",
         ));
     }
 
@@ -522,7 +515,7 @@ pub async fn device_authorize(
             .device_codes()
             .update_by_hash(&code.device_code, code.status, code.user_id)
             .await
-            .map_err(|_| device_error(StatusCode::INTERNAL_SERVER_ERROR, "server_error", None))?;
+            .map_err(|_| ApiError::internal())?;
 
         tracing::info!(
             user_id = %user_id,
@@ -550,7 +543,7 @@ pub async fn device_authorize(
             .device_codes()
             .update_by_hash(&code.device_code, code.status, code.user_id)
             .await
-            .map_err(|_| device_error(StatusCode::INTERNAL_SERVER_ERROR, "server_error", None))?;
+            .map_err(|_| ApiError::internal())?;
 
         tracing::info!(
             user_id = %user_id,
@@ -586,7 +579,7 @@ pub struct DeviceStatusResponse {
 pub async fn device_status(
     State(state): State<AppState>,
     Query(query): Query<DeviceStatusQuery>,
-) -> Result<Json<DeviceStatusResponse>, (StatusCode, Json<DeviceErrorResponse>)> {
+) -> Result<Json<DeviceStatusResponse>, ApiError> {
     let user_code = query.user_code.trim().to_uppercase().replace('-', "");
 
     let code = state
@@ -594,20 +587,13 @@ pub async fn device_status(
         .device_codes()
         .get_by_user_code(&user_code)
         .await
-        .map_err(|_| device_error(StatusCode::INTERNAL_SERVER_ERROR, "server_error", None))?
-        .ok_or_else(|| {
-            device_error(
-                StatusCode::BAD_REQUEST,
-                "invalid_grant",
-                Some("Invalid or expired code"),
-            )
-        })?;
+        .map_err(|_| ApiError::internal())?
+        .ok_or_else(|| ApiError::from_code(ErrorCode::InvalidGrant, "Invalid or expired code"))?;
 
     if code.is_expired() || code.status != DeviceCodeStatus::Pending {
-        return Err(device_error(
-            StatusCode::BAD_REQUEST,
-            "expired_token",
-            Some("This code has expired or already been used"),
+        return Err(ApiError::from_code(
+            ErrorCode::DeviceCodeExpired,
+            "This code has expired or already been used",
         ));
     }
 
@@ -616,8 +602,8 @@ pub async fn device_status(
         .clients()
         .get(&code.client_id)
         .await
-        .map_err(|_| device_error(StatusCode::INTERNAL_SERVER_ERROR, "server_error", None))?
-        .ok_or_else(|| device_error(StatusCode::INTERNAL_SERVER_ERROR, "server_error", None))?;
+        .map_err(|_| ApiError::internal())?
+        .ok_or_else(ApiError::internal)?;
 
     Ok(Json(DeviceStatusResponse {
         client_name: client.name,
@@ -648,12 +634,11 @@ pub async fn device_status(
 async fn extract_user_from_headers(
     state: &AppState,
     headers: &HeaderMap,
-) -> std::result::Result<uuid::Uuid, (StatusCode, Json<DeviceErrorResponse>)> {
+) -> std::result::Result<uuid::Uuid, ApiError> {
     let unauthorized = || {
-        device_error(
-            StatusCode::UNAUTHORIZED,
-            "unauthorized",
-            Some("You must be logged in to authorize a device"),
+        ApiError::from_code(
+            ErrorCode::DeviceSignInRequired,
+            "You must be logged in to authorize a device",
         )
     };
 
@@ -687,23 +672,21 @@ async fn extract_user_from_headers(
                         // device.
                         Ok(auth) if auth.sso_org_id.is_some() => Err(bound_refusal()),
                         Ok(auth) => Ok(auth.user.id),
-                        Err(crate::web_session::BrowserAuthError::Suspended) => Err(device_error(
-                            StatusCode::FORBIDDEN,
-                            super::ACCOUNT_SUSPENDED,
-                            None,
-                        )),
-                        Err(crate::web_session::BrowserAuthError::OriginRefused) => {
-                            Err(device_error(
-                                StatusCode::FORBIDDEN,
-                                crate::web_session::ORIGIN_REFUSED,
-                                None,
+                        Err(crate::web_session::BrowserAuthError::Suspended) => {
+                            Err(ApiError::from_code(
+                                ErrorCode::AccountSuspended,
+                                "This account is suspended",
                             ))
                         }
-                        Err(crate::web_session::BrowserAuthError::Internal) => Err(device_error(
-                            StatusCode::INTERNAL_SERVER_ERROR,
-                            "server_error",
-                            None,
-                        )),
+                        Err(crate::web_session::BrowserAuthError::OriginRefused) => {
+                            Err(ApiError::from_code(
+                                ErrorCode::OriginRefused,
+                                "The request came from an origin that is not allowed",
+                            ))
+                        }
+                        Err(crate::web_session::BrowserAuthError::Internal) => {
+                            Err(ApiError::internal())
+                        }
                         Err(_) => Err(unauthorized()),
                     };
                 }
@@ -721,10 +704,10 @@ async fn extract_user_from_headers(
         .await
         .map_err(|e| match e.status() {
             StatusCode::FORBIDDEN => {
-                device_error(StatusCode::FORBIDDEN, super::ACCOUNT_SUSPENDED, None)
+                ApiError::from_code(ErrorCode::AccountSuspended, "This account is suspended")
             }
             StatusCode::UNAUTHORIZED => unauthorized(),
-            _ => device_error(StatusCode::INTERNAL_SERVER_ERROR, "server_error", None),
+            _ => ApiError::internal(),
         })?;
     if binding.is_bound() {
         return Err(bound_refusal());
@@ -733,11 +716,10 @@ async fn extract_user_from_headers(
 }
 
 /// `403 sso_session_org_bound`: a bound session cannot approve a device code.
-fn bound_refusal() -> (StatusCode, Json<DeviceErrorResponse>) {
-    device_error(
-        StatusCode::FORBIDDEN,
-        crate::sso_binding::SSO_SESSION_ORG_BOUND,
-        None,
+fn bound_refusal() -> ApiError {
+    ApiError::from_code(
+        ErrorCode::SsoSessionOrgBound,
+        "This session is signed in through your organization's identity provider and cannot do this",
     )
 }
 

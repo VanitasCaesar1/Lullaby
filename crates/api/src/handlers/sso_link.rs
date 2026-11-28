@@ -421,8 +421,7 @@ async fn verify(
             if seat.is_none() && facts.as_ref().is_some_and(|f| f.awaiting_seat()) {
                 link_only(state, &org, &pending, &user, method, &identity).await?;
             }
-            return Err(ApiError::coded(
-                StatusCode::FORBIDDEN,
+            return Err(ApiError::from_code(
                 public_sso_code(refusal.code),
                 refusal.message,
             ));

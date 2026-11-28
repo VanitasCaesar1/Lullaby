@@ -73,7 +73,7 @@ use super::sso::{
 use super::sso_draft::{actor_for, precondition, save_draft, with_etag, Actor, IfMatch};
 use super::sso_flow::{sign_in, Attempt, LinkKey, Outcome};
 use super::sso_test::TestState;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// How long a sign-in may take between the redirect and the callback.
@@ -117,8 +117,8 @@ pub struct ConfigureOidcRequest {
     pub idp_enforces_mfa: Option<bool>,
 }
 
-fn invalid(code: &'static str, message: &'static str) -> ApiError {
-    ApiError::bad_request(code, message)
+fn invalid(code: ErrorCode, message: &'static str) -> ApiError {
+    ApiError::from_code(code, message)
 }
 
 fn clean(value: &Option<String>) -> Option<&str> {
@@ -151,13 +151,13 @@ fn validate_issuer(raw: &str, allow_http: bool) -> Result<String, ApiError> {
                 && is_https_issuer(&issuer.replacen("http://", "https://", 1))));
     if !shape_ok {
         return Err(invalid(
-            "invalid_oidc_issuer",
+            ErrorCode::InvalidOidcIssuer,
             "The issuer must be an https URL without a query or fragment",
         ));
     }
     if is_microsoft_multi_tenant(issuer) {
         return Err(invalid(
-            "oidc_multi_tenant_issuer",
+            ErrorCode::OidcMultiTenantIssuer,
             "Use your tenant's own issuer; the common, organizations and consumers endpoints admit every tenant",
         ));
     }
@@ -168,7 +168,7 @@ fn validate_scopes(scopes: Option<Vec<String>>) -> Result<Vec<String>, ApiError>
     let given = scopes.unwrap_or_else(|| DEFAULT_SCOPES.map(String::from).to_vec());
     let bad = || {
         invalid(
-            "invalid_oidc_scopes",
+            ErrorCode::InvalidOidcScopes,
             "Scopes must be 1 to 128 characters without spaces, and at most 50",
         )
     };
@@ -198,7 +198,7 @@ fn validate_scopes(scopes: Option<Vec<String>>) -> Result<Vec<String>, ApiError>
 fn validate_mapping(mapping: OidcClaimMapping) -> Result<OidcClaimMapping, ApiError> {
     let bad = || {
         invalid(
-            "invalid_claim_mapping",
+            ErrorCode::InvalidClaimMapping,
             "Claim names must be 1 to 128 characters",
         )
     };
@@ -237,7 +237,7 @@ fn validate_endpoints(
     }
     if given.iter().flatten().any(|u| !is_url(u, allow_http)) {
         return Err(invalid(
-            "invalid_oidc_endpoint",
+            ErrorCode::InvalidOidcEndpoint,
             "Endpoints must be https URLs",
         ));
     }
@@ -249,7 +249,7 @@ fn validate_endpoints(
             jwks_uri: jwks_uri.to_string(),
         })),
         _ => Err(invalid(
-            "invalid_oidc_endpoint",
+            ErrorCode::InvalidOidcEndpoint,
             "Without discovery, give the authorization endpoint, token endpoint and JWKS URI",
         )),
     }
@@ -307,7 +307,7 @@ async fn connect(
 
 fn discovery_failed(org: &Organization, e: &UpstreamError) -> ApiError {
     tracing::warn!(org_id = %org.id, error = %e, "OIDC discovery failed");
-    invalid("oidc_discovery_failed", MSG_DISCOVERY)
+    invalid(ErrorCode::OidcDiscoveryFailed, MSG_DISCOVERY)
 }
 
 pub(super) fn callback_url(state: &AppState, org: &Organization) -> String {
@@ -433,7 +433,7 @@ pub(super) async fn configure_oidc_core(
         || client_id.chars().any(char::is_control)
     {
         return Err(invalid(
-            "invalid_oidc_client_id",
+            ErrorCode::InvalidOidcClientId,
             "The client id must be 1 to 512 characters",
         ));
     }
@@ -446,7 +446,7 @@ pub(super) async fn configure_oidc_core(
         Some(secret) if secret.len() <= MAX_SECRET_LEN => secret.to_string(),
         Some(_) => {
             return Err(invalid(
-                "invalid_oidc_secret",
+                ErrorCode::InvalidOidcSecret,
                 "The client secret is too long",
             ))
         }
@@ -461,7 +461,7 @@ pub(super) async fn configure_oidc_core(
             }
             _ => {
                 return Err(invalid(
-                    "invalid_oidc_secret",
+                    ErrorCode::InvalidOidcSecret,
                     "The client secret is required",
                 ))
             }
@@ -516,7 +516,7 @@ pub(super) async fn configure_oidc_core(
     if let Some(p) = reused_from {
         if config.token_endpoint != p.token_endpoint {
             return Err(invalid(
-                "invalid_oidc_secret",
+                ErrorCode::InvalidOidcSecret,
                 "The client secret is required when the token endpoint changes",
             ));
         }
@@ -578,7 +578,10 @@ pub(super) async fn refresh_oidc_discovery_core(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let draft = state.storage.sso_drafts().get(org.id).await?;
     let Some(config) = oidc_base(org, draft.as_ref()) else {
-        return Err(invalid("oidc_not_configured", "OIDC is not configured"));
+        return Err(invalid(
+            ErrorCode::OidcNotConfigured,
+            "OIDC is not configured",
+        ));
     };
     claim_fetch(state, "oidc", org.id, fetch).await?;
     let oidc = connect(org, &config, true)
@@ -673,8 +676,8 @@ pub(super) async fn login(
 }
 
 fn provider_unavailable() -> ApiError {
-    ApiError::bad_gateway(
-        "oidc_provider_unavailable",
+    ApiError::from_code(
+        ErrorCode::OidcProviderUnavailable,
         "The identity provider is unavailable",
     )
 }
@@ -692,7 +695,7 @@ pub struct OidcCallbackQuery {
 }
 
 fn invalid_state() -> ApiError {
-    ApiError::bad_request("invalid_or_expired_state", "Invalid or expired state")
+    ApiError::from_code(ErrorCode::InvalidOrExpiredState, "Invalid or expired state")
 }
 
 async fn refuse(
@@ -865,8 +868,8 @@ async fn callback(
     let org = org_store
         .get_organization_by_slug(org_slug)
         .await?
-        .ok_or(ApiError::not_found(
-            "organization_not_found",
+        .ok_or(ApiError::from_code(
+            ErrorCode::OrganizationNotFound,
             "Organization not found",
         ))?;
     super::organizations::require_active_for_sign_in(&org)?;
@@ -875,8 +878,8 @@ async fn callback(
         _ => None,
     };
     if !is_test && live.is_none() {
-        return Err(ApiError::bad_request(
-            "oidc_not_configured",
+        return Err(ApiError::from_code(
+            ErrorCode::OidcNotConfigured,
             "OIDC not configured",
         ));
     }
@@ -899,8 +902,8 @@ async fn callback(
             headers,
             &org,
             "idp_error",
-            ApiError::bad_request(
-                "oidc_provider_error",
+            ApiError::from_code(
+                ErrorCode::OidcProviderError,
                 "The identity provider did not complete the sign-in",
             ),
         )
@@ -953,8 +956,8 @@ async fn callback(
             };
             &under_test
         }
-        None => live.ok_or(ApiError::bad_request(
-            "oidc_not_configured",
+        None => live.ok_or(ApiError::from_code(
+            ErrorCode::OidcNotConfigured,
             "OIDC not configured",
         ))?,
     };
@@ -969,7 +972,10 @@ async fn callback(
             &org,
             test.as_ref(),
             "code_missing",
-            ApiError::bad_request("missing_authorization_code", "Missing authorization code"),
+            ApiError::from_code(
+                ErrorCode::MissingAuthorizationCode,
+                "Missing authorization code",
+            ),
         )
         .await;
     };
@@ -1004,15 +1010,15 @@ async fn callback(
             let (reason, err) = match e {
                 UpstreamError::NonceMismatch => (
                     "nonce_mismatch",
-                    ApiError::bad_request(
-                        "id_token_validation_failed",
+                    ApiError::from_code(
+                        ErrorCode::IdTokenValidationFailed,
                         "ID token validation failed",
                     ),
                 ),
                 UpstreamError::IdToken(_) | UpstreamError::NoIdToken => (
                     "id_token_invalid",
-                    ApiError::bad_request(
-                        "id_token_validation_failed",
+                    ApiError::from_code(
+                        ErrorCode::IdTokenValidationFailed,
                         "ID token validation failed",
                     ),
                 ),
@@ -1020,7 +1026,7 @@ async fn callback(
                 | UpstreamError::Config(_)
                 | UpstreamError::Discovery(_) => (
                     "exchange_failed",
-                    ApiError::bad_gateway("token_exchange_failed", "Token exchange failed"),
+                    ApiError::from_code(ErrorCode::TokenExchangeFailed, "Token exchange failed"),
                 ),
             };
             return refuse_or_fail(state, headers, &org, test.as_ref(), reason, err).await;
@@ -1035,8 +1041,8 @@ async fn callback(
             &org,
             test.as_ref(),
             "email_missing",
-            ApiError::bad_request(
-                "oidc_email_missing",
+            ApiError::from_code(
+                ErrorCode::OidcEmailMissing,
                 "The identity provider did not send a usable e-mail address",
             ),
         )
@@ -1053,7 +1059,10 @@ async fn callback(
             &org,
             test.as_ref(),
             "idp_key_invalid",
-            ApiError::bad_request("oidc_not_configured", "OIDC is not configured correctly"),
+            ApiError::from_code(
+                ErrorCode::OidcNotConfigured,
+                "OIDC is not configured correctly",
+            ),
         )
         .await;
     };

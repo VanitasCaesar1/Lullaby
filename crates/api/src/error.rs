@@ -243,15 +243,17 @@ impl From<lullaby_common::Error> for ApiError {
     fn from(err: lullaby_common::Error) -> Self {
         use lullaby_common::Error;
         match err {
-            Error::Validation(msg) => Self::bad_request("validation_failed", msg),
-            Error::UserNotFound => Self::not_found("user_not_found", "User not found"),
-            Error::SessionNotFound => Self::not_found("session_not_found", "Session not found"),
+            Error::Validation(msg) => Self::from_code(ErrorCode::ValidationFailed, msg),
+            Error::UserNotFound => Self::from_code(ErrorCode::UserNotFound, "User not found"),
+            Error::SessionNotFound => {
+                Self::from_code(ErrorCode::SessionNotFound, "Session not found")
+            }
             // The key ring has no active signer (a revoked key nothing replaced): no token can
             // be minted until an operator rotates. Not the caller's fault and not a bug.
             Error::NoSigner => {
                 tracing::error!("no active signing key: cannot mint a token");
-                Self::unavailable(
-                    "signing_unavailable",
+                Self::from_code(
+                    ErrorCode::SigningUnavailable,
                     "Sign-in is temporarily unavailable. Try again shortly.",
                 )
             }
@@ -268,68 +270,62 @@ impl From<lullaby_common::Error> for ApiError {
 impl From<lullaby_storage::org_custom_roles::RoleError> for ApiError {
     fn from(err: lullaby_storage::org_custom_roles::RoleError) -> Self {
         use lullaby_storage::org_custom_roles::RoleError as E;
-        let bad = |code: &'static str, msg: &str| Self::coded(StatusCode::BAD_REQUEST, code, msg);
         match err {
-            E::InvalidSlug => bad(
-                "invalid_slug",
+            E::InvalidSlug => Self::from_code(
+                ErrorCode::InvalidRoleSlug,
                 "A role slug is 2 to 40 lower-case letters, digits and single hyphens",
             ),
-            E::ReservedSlug => bad(
-                "reserved_slug",
+            E::ReservedSlug => Self::from_code(
+                ErrorCode::ReservedSlug,
                 "That slug is reserved: it names a template role or starts with `custom`",
             ),
-            E::InvalidName => bad(
-                "invalid_role_name",
+            E::InvalidName => Self::from_code(
+                ErrorCode::InvalidRoleName,
                 "A role name is 1 to 60 characters and a description at most 300",
             ),
-            E::InvalidScope(name) => bad(
-                "invalid_scope",
-                &format!("{name} is not a scope this organization's roles may carry"),
+            E::InvalidScope(name) => Self::from_code(
+                ErrorCode::InvalidRoleScope,
+                format!("{name} is not a scope this organization's roles may carry"),
             ),
-            E::NoScopes => bad("invalid_scope", "A role needs at least one scope"),
-            E::TooManyScopes => bad("invalid_scope", "A role may carry at most 12 scopes"),
-            E::SlugTaken => Self::coded(
-                StatusCode::CONFLICT,
-                "slug_taken",
+            E::NoScopes => Self::from_code(
+                ErrorCode::InvalidRoleScope,
+                "A role needs at least one scope",
+            ),
+            E::TooManyScopes => Self::from_code(
+                ErrorCode::InvalidRoleScope,
+                "A role may carry at most 12 scopes",
+            ),
+            E::SlugTaken => Self::from_code(
+                ErrorCode::RoleSlugTaken,
                 "This organization already has a role with that slug",
             ),
-            E::RoleLimit => Self::coded(
-                StatusCode::CONFLICT,
-                "role_limit",
+            E::RoleLimit => Self::from_code(
+                ErrorCode::RoleLimit,
                 "An organization may have at most 20 custom roles",
             ),
-            E::OrganizationNotFound => Self::coded(
-                StatusCode::NOT_FOUND,
-                "organization_not_found",
-                "Organization not found",
-            ),
-            E::NotFound => Self::coded(StatusCode::NOT_FOUND, "role_not_found", "Role not found"),
-            E::NotAMember => Self::coded(
-                StatusCode::NOT_FOUND,
-                "member_not_found",
-                "Member not found",
-            ),
-            E::RolesRequired => bad("roles_required", "At least one role is required"),
-            E::VersionMismatch { .. } => Self::coded(
-                StatusCode::PRECONDITION_FAILED,
-                "role_changed",
-                "The role changed since it was read",
-            ),
-            E::InUse { count } => Self::coded(
-                StatusCode::CONFLICT,
-                "role_in_use",
+            E::OrganizationNotFound => {
+                Self::from_code(ErrorCode::OrganizationNotFound, "Organization not found")
+            }
+            E::NotFound => Self::from_code(ErrorCode::RoleNotFound, "Role not found"),
+            E::NotAMember => Self::from_code(ErrorCode::MemberNotFound, "Member not found"),
+            E::RolesRequired => {
+                Self::from_code(ErrorCode::RolesRequired, "At least one role is required")
+            }
+            E::VersionMismatch { .. } => {
+                Self::from_code(ErrorCode::RoleChanged, "The role changed since it was read")
+            }
+            E::InUse { count } => Self::from_code(
+                ErrorCode::RoleInUse,
                 "Members hold this role; remove it from them first",
             )
             .with_field("count", count),
-            E::AdministrativeRole => Self::coded(
-                StatusCode::FORBIDDEN,
-                "owner_required",
+            E::AdministrativeRole => Self::from_code(
+                ErrorCode::OwnerRequired,
                 "Only an owner of the organization can write a role with these permissions",
             ),
-            E::StepUpRequired => Self::coded(
-                StatusCode::FORBIDDEN,
-                "step_up_required",
-                "step_up_required",
+            E::StepUpRequired => Self::from_code(
+                ErrorCode::StepUpRequired,
+                "Confirm it is you with a passkey or authenticator code to do this",
             ),
             E::Storage(e) => e.into(),
         }
@@ -484,11 +480,21 @@ mod tests {
         let (status, body) =
             body_of(lullaby_common::Error::Validation("bad slug".into()).into()).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
-        assert_eq!(body["error"], "bad slug");
+        assert_eq!(body["error"], "validation_failed");
+        assert_eq!(body["message"], "bad slug");
 
         let (status, body) = body_of(lullaby_common::Error::UserNotFound.into()).await;
         assert_eq!(status, StatusCode::NOT_FOUND);
-        assert_eq!(body["error"], "User not found");
+        assert_eq!(body["error"], "user_not_found");
+        assert_eq!(body["message"], "User not found");
+
+        let (status, body) = body_of(lullaby_common::Error::SessionNotFound.into()).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(body["error"], "session_not_found");
+
+        let (status, body) = body_of(lullaby_common::Error::NoSigner.into()).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(body["error"], "signing_unavailable");
 
         let (status, body) = body_of(lullaby_common::Error::Config("db url".into()).into()).await;
         assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);

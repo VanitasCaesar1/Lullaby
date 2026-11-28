@@ -443,8 +443,8 @@ pub async fn admin_put_sign_in_experience(
     Json(body): Json<serde_json::Value>,
 ) -> Result<Json<SignInExperience>, ApiError> {
     let exp: SignInExperience = serde_json::from_value(body).map_err(|_| {
-        ApiError::bad_request(
-            "invalid_sign_in_experience",
+        ApiError::from_code(
+            ErrorCode::InvalidSignInExperience,
             "Body is not a valid sign-in experience",
         )
     })?;
@@ -452,9 +452,9 @@ pub async fn admin_put_sign_in_experience(
     // Turning bot protection on without the secret would lock every web sign-in out.
     if exp.captcha.is_enforced() && state.captcha_verifier.is_none() {
         tracing::warn!("Refusing captcha provider turnstile: TURNSTILE_SECRET is not set");
-        return Err(ApiError::bad_request(
-            "captcha_not_configured",
-            "captcha_not_configured",
+        return Err(ApiError::from_code(
+            ErrorCode::CaptchaNotConfigured,
+            "Captcha cannot be enabled without a configured provider",
         ));
     }
 
@@ -495,12 +495,11 @@ pub async fn admin_set_org_mfa_required(
             .get_organization(org_id)
             .await?
             .ok_or_else(|| {
-                ApiError::not_found("organization_not_found", "Organization not found")
+                ApiError::from_code(ErrorCode::OrganizationNotFound, "Organization not found")
             })?;
         if !org.is_mfa_required && !super::sso_mfa::idp_mfa_proven(&state, &org).await? {
-            return Err(ApiError::coded(
-                axum::http::StatusCode::CONFLICT,
-                "idp_mfa_unproven",
+            return Err(ApiError::from_code(
+                ErrorCode::IdpMfaUnproven,
                 "Nothing shows the organization's identity provider asks for a second factor. \
                  Run a test sign-in that uses one, have an owner attest it on the connection, or \
                  send confirm_lockout to turn the requirement on anyway",
@@ -513,8 +512,8 @@ pub async fn admin_set_org_mfa_required(
         .set_mfa_required(org_id, req.required)
         .await?;
     if !found {
-        return Err(ApiError::not_found(
-            "organization_not_found",
+        return Err(ApiError::from_code(
+            ErrorCode::OrganizationNotFound,
             "Organization not found",
         ));
     }

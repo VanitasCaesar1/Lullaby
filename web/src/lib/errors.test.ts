@@ -69,8 +69,8 @@ describe('describeError', () => {
     // catalogue wins over the message
     expect(describeError(new ApiError(400, 'English words', { error: 'invalid_code', message: 'English words' }))).toBe("That code isn't right. Try again.")
     // a code the catalogue lacks: the console's text, then SERVER_TEXT, then the message
-    expect(describeError(new ApiError(404, 'Session not found'))).toBe('That session has already ended.')
-    expect(serverText('Session not found')).toBe('That session has already ended.')
+    expect(describeError(new ApiError(404, 'Session not found', { error: 'session_not_found', message: 'Session not found' }))).toBe('That session has already ended.')
+    expect(serverText('session_not_found')).toBe('That session has already ended.')
     expect(describeError(new ApiError(400, 'Enter a valid email address'))).toBe('Enter a valid email address')
     expect(describeError(new ApiError(400, 'words', { error: 'unlisted_code', message: 'Words only the server has' }))).toBe('words')
     // nothing at all: the fallback

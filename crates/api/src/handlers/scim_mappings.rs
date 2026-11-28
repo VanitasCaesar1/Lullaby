@@ -36,7 +36,7 @@ use super::organizations::ADMIN_SCOPES;
 use super::security_alert::{Alert, AlertKind, Scope};
 use super::sso_approval::{require_owner, session_of};
 use super::sso_draft::{Actor, MemberActor};
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// The proof purpose of making or deleting a mapping.
@@ -51,8 +51,8 @@ pub struct MappingRequest {
     pub grants_admin: bool,
 }
 
-fn refuse(code: &'static str, message: &'static str) -> ApiError {
-    ApiError::coded(StatusCode::BAD_REQUEST, code, message)
+fn refuse(code: ErrorCode, message: &'static str) -> ApiError {
+    ApiError::from_code(code, message)
 }
 
 /// The rules of what may be mapped, over the role as read.
@@ -62,13 +62,13 @@ pub(crate) fn check_role(
 ) -> Result<(), ApiError> {
     if role.name == "owner" {
         return Err(refuse(
-            "owner_mapping_not_allowed",
+            ErrorCode::OwnerMappingNotAllowed,
             "A directory group can never make someone an owner",
         ));
     }
     if !role.in_template {
         return Err(refuse(
-            "invalid_role",
+            ErrorCode::InvalidRole,
             "That role does not belong to this organization's roles",
         ));
     }
@@ -78,13 +78,13 @@ pub(crate) fn check_role(
         .any(|s| ADMIN_SCOPES.contains(&s.as_str()));
     if administrative && !grants_admin {
         return Err(refuse(
-            "administrative_role_not_allowed",
+            ErrorCode::AdministrativeRoleNotAllowed,
             "A group can give an administrative role only when it is marked as granting administration",
         ));
     }
     if grants_admin && role.name != "admin" {
         return Err(refuse(
-            "invalid_grants_admin",
+            ErrorCode::InvalidGrantsAdmin,
             "Only the administrator role can be given through a group that grants administration",
         ));
     }
@@ -113,16 +113,12 @@ pub(crate) async fn create_mapping(
         .await?
         .filter(|g| g.deleted_at.is_none())
         .ok_or_else(|| {
-            ApiError::coded(
-                StatusCode::NOT_FOUND,
-                "group_not_found",
-                "No such group in this directory",
-            )
+            ApiError::from_code(ErrorCode::GroupNotFound, "No such group in this directory")
         })?;
     let role = scim
         .role_for_mapping(org.id, request.role_id)
         .await?
-        .ok_or_else(|| refuse("invalid_role", "Unknown role"))?;
+        .ok_or_else(|| refuse(ErrorCode::InvalidRole, "Unknown role"))?;
     check_role(&role, request.grants_admin)?;
     let key = group
         .external_id
@@ -167,13 +163,7 @@ pub(crate) async fn delete_mapping(
     let (key, grants_admin) = scim
         .delete_mapping_in(conn, org.id, mapping_id)
         .await?
-        .ok_or_else(|| {
-            ApiError::coded(
-                StatusCode::NOT_FOUND,
-                "mapping_not_found",
-                "No such mapping",
-            )
-        })?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::MappingNotFound, "No such mapping"))?;
     scim.clear_dry_run_in(conn, directory.id).await?;
     for user in scim
         .users_in_groups_keyed_in(conn, directory.id, &key)
@@ -229,9 +219,8 @@ async fn directory_of(state: &AppState, org_id: Uuid) -> Result<ScimDirectory, A
         .directory_for_org(org_id)
         .await?
         .ok_or_else(|| {
-            ApiError::coded(
-                StatusCode::NOT_FOUND,
-                "directory_not_found",
+            ApiError::from_code(
+                ErrorCode::DirectoryNotFound,
                 "This organization has no directory",
             )
         })

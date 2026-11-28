@@ -58,23 +58,22 @@ export function codeText(code: string | undefined, err?: unknown): string | unde
 }
 
 /**
- * Older console texts (the wire shape `{"error": "<text>"}` of routes not yet on codes) that need rewording or a
+ * Console texts, keyed by the error code, that need rewording or a
  * next step. Most handler texts are written for people and are shown as sent.
  */
 const SERVER_TEXT: Record<string, string> = {
-  // Organizations (server 1cd372d): ownership moves only with a transfer.
-  'Ownership moves with transfer-ownership, not an invitation': 'Owner cannot be given when adding or inviting someone. Add them first, then use Make owner.',
-  'Ownership moves with transfer-ownership, not a role change': 'Owner cannot be set as a role. Use Make owner to transfer ownership.',
-  // Console session revoke (server 433ed74): an unknown or already ended session is 404.
-  'Session not found': 'That session has already ended.',
-  // Bulk status (server 75ba999), before anything is changed.
-  'A suspension needs a reason of at most 500 characters': 'Give a reason for the suspension, at most 500 characters.',
-  'At most 100 users at a time': 'Select at most 100 users at a time.',
+  // Organizations: ownership moves only with a transfer (adding, inviting or a role change).
+  use_transfer_ownership: 'Owner cannot be given when adding or inviting someone, or as a role. Add them first, then use Make owner to transfer ownership.',
+  // Console session revoke: an unknown or already ended session is 404.
+  session_not_found: 'That session has already ended.',
+  // Bulk status, before anything is changed.
+  invalid_reason: 'Give a reason for the suspension, at most 500 characters.',
+  too_many_users: 'Select at most 100 users at a time.',
 }
 
-/** The readable text for a server text in `SERVER_TEXT`, else `undefined`. */
-export function serverText(message: string | undefined): string | undefined {
-  return message ? SERVER_TEXT[message] : undefined
+/** The readable text for an error code in `SERVER_TEXT`, else `undefined`. */
+export function serverText(code: string | undefined): string | undefined {
+  return code ? SERVER_TEXT[code] : undefined
 }
 
 /**
@@ -88,7 +87,7 @@ export function describeError(err: unknown, fallback?: string): string {
     if (text) return text
     if (err.status === 429) return codeText('rate_limited', err) ?? otherwise
     if (err.status >= 500 && /^HTTP \d+$/.test(err.message)) return otherwise
-    return consoleErrorText(err.message) ?? serverText(err.message) ?? (err.message || otherwise)
+    return consoleErrorText(err) ?? serverText(errorCode(err)) ?? (err.message || otherwise)
   }
   if (err instanceof TypeError) return catalogue('error.network') ?? 'Could not reach the server. Check your connection and try again.'
   return err instanceof Error && err.message ? err.message : otherwise

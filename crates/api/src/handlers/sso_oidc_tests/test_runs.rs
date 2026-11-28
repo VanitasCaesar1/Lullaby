@@ -580,7 +580,7 @@ async fn the_eleventh_admin_start_in_an_hour_is_refused_an_owner_is_not_and_an_a
     // The address limit covers owners as well.
     let res = start_test_as(&env, &fx, &fx.owner_token, &addr, body.clone()).await;
     assert_eq!(res.status, StatusCode::TOO_MANY_REQUESTS, "{}", res.text());
-    assert_eq!(res.json()["error"], "sso_test_rate_limited");
+    assert_eq!(res.json()["error"], "rate_limited");
     // Another address is not affected.
     let res = start_test_as(&env, &fx, &fx.owner_token, &ip(), body).await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());

@@ -6,7 +6,7 @@
 
 use uuid::Uuid;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 const SENDS_PER_LINK_HOUR: u64 = 5;
@@ -24,19 +24,15 @@ fn window_key(kind: &str, id: &str, window_secs: u64) -> String {
 }
 
 pub(super) fn cache_unavailable() -> ApiError {
-    ApiError::coded(
-        axum::http::StatusCode::SERVICE_UNAVAILABLE,
-        "service_unavailable",
+    ApiError::from_code(
+        ErrorCode::TemporarilyUnavailable,
         "The setup page is temporarily unavailable",
     )
 }
 
-fn rate_limited() -> ApiError {
-    ApiError::coded(
-        axum::http::StatusCode::TOO_MANY_REQUESTS,
-        "setup_rate_limited",
-        "Too many requests. Try again later",
-    )
+fn rate_limited(window_secs: u64) -> ApiError {
+    ApiError::from_code(ErrorCode::RateLimited, "Too many requests. Try again later")
+        .with_retry_after(window_secs)
 }
 
 /// Count one use of `key` and say whether it is within `limit`.
@@ -58,7 +54,7 @@ pub(super) async fn client_budget(state: &AppState, ip: &str) -> Result<(), ApiE
     if within(state, &key, ADDRESS_WINDOW_SECS, REQUESTS_PER_ADDRESS).await? {
         Ok(())
     } else {
-        Err(rate_limited())
+        Err(rate_limited(ADDRESS_WINDOW_SECS))
     }
 }
 
@@ -68,7 +64,7 @@ pub(super) async fn send_budget(state: &AppState, link_id: Uuid) -> Result<(), A
     if within(state, &key, HOUR_SECS, SENDS_PER_LINK_HOUR).await? {
         Ok(())
     } else {
-        Err(rate_limited())
+        Err(rate_limited(HOUR_SECS))
     }
 }
 

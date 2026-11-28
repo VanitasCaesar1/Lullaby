@@ -402,7 +402,14 @@ async fn callback_with_code(env: &Env, slug: &str, state_id: &str) -> TestRespon
 
 fn assert_error(res: &TestResponse, status: StatusCode, message: &str) {
     assert_eq!(res.status, status, "{}", res.text());
-    assert_eq!(res.json()["error"], message, "{}", res.text());
+    // The wire body is `{"error": "<code>", "message": "<English>"}`.
+    assert_eq!(res.json()["message"], message, "{}", res.text());
+    let code = res.json()["error"].as_str().unwrap_or_default().to_string();
+    assert!(
+        !code.is_empty() && !code.contains(' '),
+        "error should be a code: {}",
+        res.text()
+    );
 }
 
 /// A refused browser navigation: a 303 to the hosted page with the public code in the fragment
@@ -683,7 +690,10 @@ async fn configure_refuses_what_it_must_and_the_http_issuer_in_particular() {
             res.text()
         );
         assert!(
-            res.json()["error"].as_str().unwrap().contains("https URL"),
+            res.json()["message"]
+                .as_str()
+                .unwrap()
+                .contains("https URL"),
             "{issuer}"
         );
     }

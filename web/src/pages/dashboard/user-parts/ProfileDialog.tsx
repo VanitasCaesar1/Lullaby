@@ -3,7 +3,7 @@ import { usersApi, type ProfilePatch, type UserDetailData } from '@/lib/api/user
 import { Input } from '@/components/shadcn/input'
 import { Notice } from '@/components/soft/soft-kit'
 import { FormDialog, Field, ToggleRow, type MintProof } from '@/components/dashboard/shared'
-import { describeError } from '@/lib/errors'
+import { describeError, errorCode } from '@/lib/errors'
 
 /**
  * PATCH /admin/users/:id: name, email, phone. A changed email or phone starts unverified and signs the person out, and
@@ -48,7 +48,7 @@ export function ProfileDialog({
     } catch (err: any) {
       // 403 carries the rule (own account, another administrator, step-up); 409 is a taken address unless the
       // account was erased.
-      setError(err?.status === 409 && err?.message !== 'This account was erased'
+      setError(err?.status === 409 && errorCode(err) !== 'account_erased'
         ? 'That email or phone number already belongs to another account.'
         : describeError(err, 'Could not save the profile.'))
     } finally {

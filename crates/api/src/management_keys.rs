@@ -26,7 +26,7 @@
 
 use axum::{
     extract::Request,
-    http::{Method, StatusCode},
+    http::Method,
     middleware::Next,
     response::{IntoResponse, Response},
 };
@@ -203,18 +203,31 @@ pub fn step_up_decision(purpose: &str) -> Option<Result<(), crate::error::ApiErr
 
 /// `403 {"error": "management_key_not_allowed"}`.
 pub fn not_allowed() -> crate::error::ApiError {
-    crate::error::ApiError::forbidden("management_key_not_allowed", "management_key_not_allowed")
+    crate::error::ApiError::from_code(
+        crate::error::ErrorCode::ManagementKeyNotAllowed,
+        "A management key cannot do this",
+    )
 }
 
 /// The longest string worth parsing as a key (`lsa_live_` + 22 + `.` + 43).
 const MAX_KEY_CHARS: usize = 80;
 
-fn refuse(status: StatusCode, error: &'static str) -> Response {
-    (status, axum::Json(serde_json::json!({ "error": error }))).into_response()
+fn refuse(code: crate::error::ErrorCode, message: &'static str) -> Response {
+    crate::error::ApiError::from_code(code, message).into_response()
 }
 
 fn unauthorized() -> Response {
-    refuse(StatusCode::UNAUTHORIZED, "invalid_management_key")
+    refuse(
+        crate::error::ErrorCode::InvalidManagementKey,
+        "The management key is missing, invalid, expired or revoked",
+    )
+}
+
+fn unavailable() -> Response {
+    refuse(
+        crate::error::ErrorCode::TemporarilyUnavailable,
+        "Temporarily unavailable",
+    )
 }
 
 /// Whether `token` is shaped like a management key (by its prefix alone).
@@ -256,7 +269,7 @@ pub async fn serve(state: AppState, token: String, mut request: Request, next: N
         Ok(found) => found,
         Err(e) => {
             tracing::error!(error = %e, "Management key lookup failed closed");
-            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+            return unavailable();
         }
     };
     let stored: &[u8] = found
@@ -274,7 +287,7 @@ pub async fn serve(state: AppState, token: String, mut request: Request, next: N
         Ok(None) => return unauthorized(),
         Err(e) => {
             tracing::error!(error = %e, "Management key creator lookup failed closed");
-            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+            return unavailable();
         }
     };
     let creator_role = creator.console_role().map(|r| r.min(ConsoleRole::Admin));
@@ -300,10 +313,16 @@ pub async fn serve(state: AppState, token: String, mut request: Request, next: N
     };
     if !route_allowed(&key.scopes, &method, &path, needed) {
         tracing::warn!(key_id = %key.id, route = %path, "Management key lacks the route's scope");
-        return refuse(StatusCode::FORBIDDEN, "insufficient_scope");
+        return refuse(
+            crate::error::ErrorCode::InsufficientScope,
+            "The management key does not hold the scope this route needs",
+        );
     }
     if creator_role < Some(needed) {
-        return refuse(StatusCode::FORBIDDEN, "console_role_required");
+        return refuse(
+            crate::error::ErrorCode::ConsoleRoleRequired,
+            "The management key's console role is not enough for this",
+        );
     }
 
     if let Err(e) = state.storage.management_keys().touch(&key.id).await {

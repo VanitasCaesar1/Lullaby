@@ -48,13 +48,34 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "403": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "503": {
             "description": "Unavailable (never `valid: false`)",
@@ -150,10 +171,24 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "403": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "410": {
             "description": "The cursor is older than the audit log is kept (`cursor_expired`, with `oldest_available`)",
@@ -166,7 +201,14 @@
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "503": {
             "description": "Unavailable",
@@ -657,8 +699,10 @@
               "session_user_not_found",
               "setup_code_invalid",
               "setup_domain_limit",
+              "setup_fresh_locked",
               "setup_link_conflict",
-              "setup_link_gone",
+              "setup_link_issue_limit",
+              "setup_link_locked",
               "setup_link_test_draft_only",
               "setup_link_tokens_live",
               "setup_link_unavailable",
@@ -681,25 +725,33 @@
               "social_provider_not_configured",
               "social_token_invalid",
               "sp_key_missing",
+              "sp_key_rate_limited",
               "sp_key_unusable",
+              "sso_account_inactive",
               "sso_busy",
               "sso_config_not_found",
               "sso_deprovisioned",
               "sso_domain_not_allowed",
+              "sso_email_missing",
               "sso_email_unverified",
               "sso_enforced",
               "sso_failed",
+              "sso_invalid_state",
               "sso_link_ambiguous",
               "sso_link_not_found",
               "sso_link_paused",
               "sso_link_unverified",
+              "sso_membership_suspended",
               "sso_not_configured",
               "sso_not_live",
+              "sso_not_member",
               "sso_not_provisioned",
               "sso_not_tested",
+              "sso_provider_error",
               "sso_required",
               "sso_session_org_bound",
               "sso_subject_missing",
+              "sso_test_budget",
               "sso_unavailable",
               "state_changed",
               "state_missing_redirect_uri",
@@ -752,7 +804,6 @@
               "use_transfer_ownership",
               "user_is_already_a_member",
               "user_mismatch",
-              "user_not_active",
               "user_not_found",
               "validation_failed",
               "verification_link_not_found",

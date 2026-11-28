@@ -35,7 +35,7 @@ use uuid::Uuid;
 
 use super::admin::{user_to_view, AdminUserView, ListUsersQuery};
 use super::consents::record_event;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// Audit keys of this module. Recorded as events only; they fire no webhook.
@@ -140,19 +140,19 @@ pub struct UserWithDelivery {
 
 // ── Shared checks ────────────────────────────────────────────────────────────
 
-fn bad(code: &'static str, message: &'static str) -> ApiError {
-    ApiError::bad_request(code, message)
+fn bad(code: ErrorCode, message: &'static str) -> ApiError {
+    ApiError::from_code(code, message)
 }
 
 /// The acting admin. A request made with a management key acts as the key's creator capped at
 /// the Admin console role (`management_keys.rs`): an Owner's key never has an Owner's power.
 pub(super) async fn acting_admin(state: &AppState, admin_id: Uuid) -> Result<User, ApiError> {
-    let mut admin = state
-        .storage
-        .users()
-        .get(admin_id)
-        .await?
-        .ok_or_else(|| ApiError::unauthorized("unauthorized", "Unauthorized"))?;
+    let mut admin = state.storage.users().get(admin_id).await?.ok_or_else(|| {
+        ApiError::from_code(
+            ErrorCode::ConsoleSessionRequired,
+            "A console session is required",
+        )
+    })?;
     if crate::management_keys::current().is_some()
         && admin.console_role() == Some(lullaby_common::ConsoleRole::Owner)
     {
@@ -167,29 +167,29 @@ async fn load_target(state: &AppState, user_id: Uuid) -> Result<User, ApiError> 
         .users()
         .get(user_id)
         .await?
-        .ok_or_else(|| ApiError::not_found("user_not_found", "User not found"))
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))
 }
 
 /// The privilege ceiling. `sensitive` is for changes to how the account is secured.
 pub(super) fn check_target(admin: &User, target: &User, sensitive: bool) -> Result<(), ApiError> {
     if target.status == UserStatus::Deleted {
-        return Err(ApiError::conflict(
-            "account_erased",
+        return Err(ApiError::from_code(
+            ErrorCode::AccountErased,
             "This account was erased",
         ));
     }
     // The donor of a completed merge: its sign-in methods belong to the survivor now, so no
     // console write (reactivation above all) may bring it back.
     if target.status == UserStatus::Merged {
-        return Err(ApiError::conflict(
-            "account_merged",
+        return Err(ApiError::from_code(
+            ErrorCode::AccountMerged,
             "This account was merged into another account",
         ));
     }
     if admin.id == target.id {
         return if sensitive {
-            Err(ApiError::forbidden(
-                "own_account",
+            Err(ApiError::from_code(
+                ErrorCode::OwnAccount,
                 "Use your account pages to change your own sign-in details",
             ))
         } else {
@@ -200,8 +200,8 @@ pub(super) fn check_target(admin: &User, target: &User, sensitive: bool) -> Resu
     let acting_owner = admin.console_role() == Some(ConsoleRole::Owner)
         && crate::management_keys::current().is_none();
     if target.console_role().is_some() && !acting_owner {
-        return Err(ApiError::forbidden(
-            "super_admin_required",
+        return Err(ApiError::from_code(
+            ErrorCode::SuperAdminRequired,
             "Only a super admin can change another administrator",
         ));
     }
@@ -275,10 +275,10 @@ async fn end_all_sessions(state: &AppState, user_id: Uuid) -> Result<u64, ApiErr
 fn clean_name(raw: &str) -> Result<Option<String>, ApiError> {
     let name = raw.trim();
     if name.chars().count() > MAX_NAME_CHARS {
-        return Err(bad("name_too_long", "Name is too long"));
+        return Err(bad(ErrorCode::NameTooLong, "Name is too long"));
     }
     if name.chars().any(char::is_control) {
-        return Err(bad("invalid_name", "Name has invalid characters"));
+        return Err(bad(ErrorCode::InvalidName, "Name has invalid characters"));
     }
     Ok((!name.is_empty()).then(|| name.to_string()))
 }
@@ -299,7 +299,7 @@ pub(crate) fn clean_email(raw: &str) -> Result<String, ApiError> {
     if valid {
         Ok(email)
     } else {
-        Err(bad("invalid_email", "Enter a valid email address"))
+        Err(bad(ErrorCode::InvalidEmail, "Enter a valid email address"))
     }
 }
 
@@ -309,7 +309,7 @@ fn clean_phone(raw: &str) -> Result<String, ApiError> {
         Ok(phone)
     } else {
         Err(bad(
-            "invalid_phone",
+            ErrorCode::InvalidPhoneNumber,
             "Enter a phone number with its country code, such as +14155552671",
         ))
     }
@@ -349,8 +349,8 @@ async fn contact_taken(
 }
 
 fn taken() -> ApiError {
-    ApiError::conflict(
-        "contact_taken",
+    ApiError::from_code(
+        ErrorCode::ContactTaken,
         "That email or phone number already belongs to another account",
     )
 }
@@ -366,20 +366,21 @@ fn json_depth(v: &Value) -> usize {
 /// `v` must be a JSON object within `max_bytes` (compact text) and a sane depth. Returns its
 /// size. Error text never echoes the value.
 pub fn check_metadata(
-    code: &'static str,
+    invalid: ErrorCode,
+    too_large: ErrorCode,
     what: &'static str,
     v: &Value,
     max_bytes: usize,
 ) -> Result<usize, ApiError> {
     if !v.is_object() {
-        return Err(ApiError::bad_request(
-            code,
+        return Err(ApiError::from_code(
+            invalid,
             format!("{what} must be a JSON object"),
         ));
     }
     if json_depth(v) > MAX_METADATA_DEPTH {
-        return Err(ApiError::bad_request(
-            code,
+        return Err(ApiError::from_code(
+            invalid,
             format!("{what} is nested too deeply"),
         ));
     }
@@ -387,9 +388,8 @@ pub fn check_metadata(
         .map(|s| s.len())
         .unwrap_or(usize::MAX);
     if size > max_bytes {
-        return Err(ApiError::new(
-            StatusCode::PAYLOAD_TOO_LARGE,
-            code,
+        return Err(ApiError::from_code(
+            too_large,
             format!("{what} is over {max_bytes} bytes"),
         ));
     }
@@ -398,7 +398,8 @@ pub fn check_metadata(
 
 fn check_public(v: &Value) -> Result<usize, ApiError> {
     check_metadata(
-        "invalid_public_metadata",
+        ErrorCode::InvalidPublicMetadata,
+        ErrorCode::PublicMetadataTooLarge,
         "public_metadata",
         v,
         MAX_PUBLIC_METADATA_BYTES,
@@ -407,7 +408,8 @@ fn check_public(v: &Value) -> Result<usize, ApiError> {
 
 fn check_private(v: &Value) -> Result<usize, ApiError> {
     check_metadata(
-        "invalid_private_metadata",
+        ErrorCode::InvalidPrivateMetadata,
+        ErrorCode::PrivateMetadataTooLarge,
         "private_metadata",
         v,
         MAX_PRIVATE_METADATA_BYTES,
@@ -456,7 +458,7 @@ pub async fn create_user(
     let phone = req.phone.as_deref().filter(|p| !p.trim().is_empty());
     if email.is_none() && phone.is_none() {
         return Err(bad(
-            "contact_required",
+            ErrorCode::ContactRequired,
             "Give an email, a phone number, or both",
         ));
     }
@@ -465,21 +467,27 @@ pub async fn create_user(
     let name = req.name.as_deref().map(clean_name).transpose()?.flatten();
     if req.password.is_some() && req.invite {
         return Err(bad(
-            "password_and_invite",
+            ErrorCode::PasswordAndInvite,
             "Set a password or send an invitation, not both",
         ));
     }
     if req.invite && email.is_none() && phone.is_none() {
         return Err(bad(
-            "contact_required",
+            ErrorCode::ContactRequired,
             "An invitation needs an email or a phone",
         ));
     }
     if req.email_verified && email.is_none() {
-        return Err(bad("no_email", "There is no email to mark verified"));
+        return Err(bad(
+            ErrorCode::NoEmail,
+            "There is no email to mark verified",
+        ));
     }
     if req.phone_verified && phone.is_none() {
-        return Err(bad("no_phone", "There is no phone to mark verified"));
+        return Err(bad(
+            ErrorCode::NoPhone,
+            "There is no phone to mark verified",
+        ));
     }
     let public = req.public_metadata.as_ref().map(check_public).transpose()?;
     let private = req
@@ -490,7 +498,10 @@ pub async fn create_user(
 
     let admin = acting_admin(&state, admin_id).await?;
     if admin.console_role() < Some(ConsoleRole::Admin) {
-        return Err(ApiError::forbidden("forbidden", "Forbidden"));
+        return Err(ApiError::from_code(
+            ErrorCode::ConsoleRoleRequired,
+            "Your console role is not enough for this",
+        ));
     }
 
     if let Some(e) = &email {
@@ -510,7 +521,7 @@ pub async fn create_user(
                 .await
                 .validate(&pw)
                 .map_err(|violations| {
-                    ApiError::bad_request("weak_password", violations.join("; "))
+                    ApiError::from_code(ErrorCode::PasswordPolicy, violations.join("; "))
                 })?;
             super::check_breach(&state, &pw).await?;
             PasswordService::hash_async(pw)
@@ -523,7 +534,7 @@ pub async fn create_user(
     let mut user = match (&email, &phone) {
         (Some(e), _) => User::new(e.clone(), password_hash.clone()),
         (None, Some(p)) => User::new_with_phone(p.clone()),
-        (None, None) => return Err(bad("contact_required", "Give an email or a phone")),
+        (None, None) => return Err(bad(ErrorCode::ContactRequired, "Give an email or a phone")),
     };
     user.password_hash = password_hash;
     if user.has_password() {
@@ -657,7 +668,10 @@ async fn send_invitation(
             reason: Some("sms_not_sent"),
         }
     } else {
-        return Err(bad("contact_required", "The account has no email or phone"));
+        return Err(bad(
+            ErrorCode::ContactRequired,
+            "The account has no email or phone",
+        ));
     };
     store
         .record_invitation(user.id, delivery.channel, admin_id, delivery.sent)
@@ -718,14 +732,14 @@ pub async fn invite_user(
 ) -> Result<Json<UserWithDelivery>, ApiError> {
     let user = authorize(&state, admin_id, user_id, true).await?;
     if user.status != UserStatus::Active {
-        return Err(ApiError::conflict(
-            "not_active",
+        return Err(ApiError::from_code(
+            ErrorCode::AccountNotActive,
             "Only an active account can be invited",
         ));
     }
     if user.last_login.is_some() {
-        return Err(ApiError::conflict(
-            "already_signed_in",
+        return Err(ApiError::from_code(
+            ErrorCode::AlreadySignedIn,
             "This person has already signed in",
         ));
     }
@@ -781,7 +795,7 @@ pub async fn update_profile(
     };
     if matches!(new_phone, Some(None)) && user.is_phone_only() {
         return Err(bad(
-            "phone_required",
+            ErrorCode::PhoneRequired,
             "This account has no email, so its phone cannot be removed",
         ));
     }
@@ -944,16 +958,16 @@ pub async fn set_verification(
 ) -> Result<Json<UserDetail>, ApiError> {
     if req.email_verified.is_none() && req.phone_verified.is_none() {
         return Err(bad(
-            "nothing_to_change",
+            ErrorCode::NothingToChange,
             "Send email_verified, phone_verified, or both",
         ));
     }
     let mut user = authorize(&state, admin_id, user_id, true).await?;
     if req.email_verified.is_some() && user.is_phone_only() {
-        return Err(bad("no_email", "This account has no email"));
+        return Err(bad(ErrorCode::NoEmail, "This account has no email"));
     }
     if req.phone_verified.is_some() && user.phone.is_none() {
-        return Err(bad("no_phone", "This account has no phone"));
+        return Err(bad(ErrorCode::NoPhone, "This account has no phone"));
     }
     let store = state.storage.user_admin();
     if let Some(v) = req.email_verified {
@@ -991,23 +1005,23 @@ pub async fn send_verification(
 ) -> Result<Json<Value>, ApiError> {
     let user = authorize(&state, admin_id, user_id, true).await?;
     if user.is_phone_only() {
-        return Err(bad("no_email", "This account has no email"));
+        return Err(bad(ErrorCode::NoEmail, "This account has no email"));
     }
     if user.email_verified {
-        return Err(ApiError::conflict(
-            "already_verified",
+        return Err(ApiError::from_code(
+            ErrorCode::AlreadyVerified,
             "This email address is already verified",
         ));
     }
     if !state.email_service.is_enabled() {
-        return Err(ApiError::unavailable(
-            "email_not_configured",
+        return Err(ApiError::from_code(
+            ErrorCode::EmailNotConfigured,
             "Email sending is not configured",
         ));
     }
     if !send_verification_email(&state, &user).await? {
-        return Err(ApiError::bad_gateway(
-            "send_failed",
+        return Err(ApiError::from_code(
+            ErrorCode::SendFailed,
             "The email could not be sent",
         ));
     }
@@ -1039,9 +1053,8 @@ pub async fn send_sign_in_link(
     // Before `check_target`, so a merged or erased account answers with the code a caller of
     // either sign-in-link route expects.
     if user.status != UserStatus::Active {
-        return Err(ApiError::coded(
-            axum::http::StatusCode::CONFLICT,
-            "account_not_active",
+        return Err(ApiError::from_code(
+            ErrorCode::AccountNotActive,
             "This account is not active",
         ));
     }
@@ -1071,20 +1084,20 @@ pub async fn send_password_reset(
 ) -> Result<Json<Value>, ApiError> {
     let user = authorize(&state, admin_id, user_id, true).await?;
     if user.status != UserStatus::Active {
-        return Err(ApiError::conflict(
-            "not_active",
+        return Err(ApiError::from_code(
+            ErrorCode::AccountNotActive,
             "Only an active account can get a reset link",
         ));
     }
     if user.is_phone_only() {
         return Err(bad(
-            "no_email",
+            ErrorCode::NoEmail,
             "This account has no email. The person can reset with a code sent to their phone",
         ));
     }
     if !state.email_service.is_enabled() {
-        return Err(ApiError::unavailable(
-            "email_not_configured",
+        return Err(ApiError::from_code(
+            ErrorCode::EmailNotConfigured,
             "Email sending is not configured",
         ));
     }
@@ -1098,7 +1111,7 @@ pub async fn send_password_reset(
         .await
         .map_err(|e| {
             tracing::error!(user_id = %user.id, error = %e, "Password reset email failed");
-            ApiError::bad_gateway("send_failed", "The email could not be sent")
+            ApiError::from_code(ErrorCode::SendFailed, "The email could not be sent")
         })?;
     audit(
         &state,
@@ -1166,7 +1179,7 @@ pub async fn set_metadata(
 ) -> Result<Json<MetadataView>, ApiError> {
     if req.public_metadata.is_none() && req.private_metadata.is_none() {
         return Err(bad(
-            "nothing_to_change",
+            ErrorCode::NothingToChange,
             "Send public_metadata, private_metadata, or both",
         ));
     }
@@ -1252,8 +1265,8 @@ pub async fn remove_totp(
 ) -> Result<Json<Value>, ApiError> {
     let user = authorize(&state, admin_id, user_id, true).await?;
     if !state.storage.user_admin().clear_totp(user_id).await? {
-        return Err(ApiError::not_found(
-            "no_totp",
+        return Err(ApiError::from_code(
+            ErrorCode::TotpNotFound,
             "This account has no authenticator app",
         ));
     }
@@ -1286,7 +1299,10 @@ pub async fn remove_passkey(
 ) -> Result<Json<Value>, ApiError> {
     authorize(&state, admin_id, user_id, true).await?;
     if !state.storage.passkeys().delete(user_id, passkey_id).await? {
-        return Err(ApiError::not_found("no_passkey", "Passkey not found"));
+        return Err(ApiError::from_code(
+            ErrorCode::PasskeyNotFound,
+            "Passkey not found",
+        ));
     }
     audit(
         &state,

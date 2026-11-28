@@ -35,7 +35,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 const DEFAULT_PAGE: i64 = 50;
@@ -98,8 +98,8 @@ pub async fn set_retention(
     Json(req): Json<SetRetentionRequest>,
 ) -> Result<Json<PolicyView>, ApiError> {
     if !class::ALL.contains(&data_class.as_str()) {
-        return Err(ApiError::not_found(
-            "unknown_data_class",
+        return Err(ApiError::from_code(
+            ErrorCode::UnknownDataClass,
             "No such data class",
         ));
     }
@@ -109,8 +109,8 @@ pub async fn set_retention(
         (Some(basis), _) => basis.to_string(),
         (None, Some(existing)) => existing.legal_basis.clone(),
         (None, None) => {
-            return Err(ApiError::bad_request(
-                "validation_failed",
+            return Err(ApiError::from_code(
+                ErrorCode::LegalBasisRequired,
                 "legal_basis is required for a class with no policy yet",
             ))
         }
@@ -179,8 +179,8 @@ pub async fn list_erasure_jobs(
     let status = match q.status.as_deref() {
         None | Some("") => None,
         Some(s) => Some(JobStatus::parse(s).ok_or_else(|| {
-            ApiError::bad_request(
-                "validation_failed",
+            ApiError::from_code(
+                ErrorCode::InvalidStatus,
                 "status must be pending, executed or cancelled",
             )
         })?),
@@ -214,8 +214,8 @@ pub async fn cancel_erasure_job(
         .map(|r| r.trim().to_string())
         .filter(|r| !r.is_empty());
     if reason.as_ref().is_some_and(|r| r.len() > MAX_REASON_LEN) {
-        return Err(ApiError::bad_request(
-            "validation_failed",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidReason,
             format!("reason is at most {MAX_REASON_LEN} characters"),
         ));
     }
@@ -223,10 +223,10 @@ pub async fn cancel_erasure_job(
     let existing = store
         .get(id)
         .await?
-        .ok_or_else(|| ApiError::not_found("job_not_found", "No such erasure job"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::JobNotFound, "No such erasure job"))?;
     if existing.status() != JobStatus::Pending {
-        return Err(ApiError::conflict(
-            "job_not_pending",
+        return Err(ApiError::from_code(
+            ErrorCode::JobNotPending,
             "The erasure job is already executed or cancelled",
         ));
     }
@@ -236,8 +236,8 @@ pub async fn cancel_erasure_job(
         .await?
         // Executed or cancelled between the read and the update.
         .ok_or_else(|| {
-            ApiError::conflict(
-                "job_not_pending",
+            ApiError::from_code(
+                ErrorCode::JobNotPending,
                 "The erasure job is already executed or cancelled",
             )
         })?;

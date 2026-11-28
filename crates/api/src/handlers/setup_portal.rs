@@ -41,7 +41,7 @@ use super::setup_limits as limits;
 use super::sso::FetchBudget;
 use super::sso_draft::{draft_body, precondition, with_etag, Actor, IfMatch};
 use super::sso_test::TestTarget;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// Seconds a fresh code keeps a session fresh.
@@ -80,55 +80,43 @@ pub fn required_intent(path: &str) -> Option<&'static str> {
 }
 
 pub(crate) fn link_unavailable() -> ApiError {
-    ApiError::coded(
-        StatusCode::GONE,
-        "setup_link_unavailable",
+    ApiError::from_code(
+        ErrorCode::SetupLinkUnavailable,
         "This setup link is no longer available",
     )
 }
 
 fn invalid_code() -> ApiError {
-    ApiError::coded(
-        StatusCode::UNAUTHORIZED,
-        "setup_code_invalid",
-        "That code is not right",
-    )
+    ApiError::from_code(ErrorCode::SetupCodeInvalid, "That code is not right")
 }
 
 fn fresh_locked() -> ApiError {
-    ApiError::coded(
-        StatusCode::TOO_MANY_REQUESTS,
-        "setup_fresh_locked",
+    ApiError::from_code(
+        ErrorCode::SetupFreshLocked,
         "Too many wrong codes. Try again in an hour",
     )
+    .with_retry_after(3600)
 }
 
 fn mail_unavailable() -> ApiError {
-    ApiError::coded(
-        StatusCode::SERVICE_UNAVAILABLE,
-        "setup_mail_unavailable",
+    ApiError::from_code(
+        ErrorCode::SetupMailUnavailable,
         "The code could not be sent. Try again later",
     )
 }
 
-/// `429 setup_link_locked`, with `Retry-After` the seconds the lock has left.
+/// `429 setup_link_locked`, with `retry_after` the seconds the lock has left.
 fn locked_response(link: &SetupLink) -> Response {
     let secs = link
         .locked_until
         .map(|until| (until - Utc::now()).num_seconds().max(1))
         .unwrap_or(60);
-    let mut response = (
-        StatusCode::TOO_MANY_REQUESTS,
-        Json(json!({
-            "error": "setup_link_locked",
-            "message": "Too many wrong codes. This link is locked for a while",
-        })),
+    ApiError::from_code(
+        ErrorCode::SetupLinkLocked,
+        "Too many wrong codes. This link is locked for a while",
     )
-        .into_response();
-    if let Ok(value) = HeaderValue::from_str(&secs.to_string()) {
-        response.headers_mut().insert(header::RETRY_AFTER, value);
-    }
-    response
+    .with_retry_after(u64::try_from(secs).unwrap_or(60))
+    .into_response()
 }
 
 /// An audit event whose actor is the link, never a name. The request's address and agent come
@@ -704,8 +692,8 @@ pub async fn setup_delete_domain(
         .iter()
         .any(|r| r.verification.id == domain_id);
     if !exists {
-        return Err(ApiError::not_found(
-            "domain_verification_not_found",
+        return Err(ApiError::from_code(
+            ErrorCode::DomainVerificationNotFound,
             "Domain verification not found",
         ));
     }
@@ -714,9 +702,8 @@ pub async fn setup_delete_domain(
         .delete_unverified_domain_in(&mut tx, ctx.org_id, domain_id, ctx.link_id)
         .await?;
     let Some(domain) = removed else {
-        return Err(ApiError::coded(
-            StatusCode::CONFLICT,
-            "domain_not_removable",
+        return Err(ApiError::from_code(
+            ErrorCode::DomainNotRemovable,
             "Only an unverified domain that this link added can be removed",
         ));
     };
@@ -927,11 +914,7 @@ pub async fn setup_start_test(
     let target = match req.target.as_deref() {
         None => TestTarget::Draft,
         Some(label) => TestTarget::parse(label).ok_or_else(|| {
-            ApiError::coded(
-                StatusCode::BAD_REQUEST,
-                "invalid_test_target",
-                "target must be draft",
-            )
+            ApiError::from_code(ErrorCode::InvalidTestTarget, "target must be draft")
         })?,
     };
     // The budgets of a test start fall back to this process's memory without a cache; a link's
