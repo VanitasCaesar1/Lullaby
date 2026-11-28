@@ -8,14 +8,14 @@ use lullaby_common::RecoveryContact;
 
 // ── Request/Response types ──
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
 pub struct AddRecoveryContactRequest {
     pub contact_phone: String,
     pub contact_name: String,
     pub relationship: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, utoipa::ToSchema)]
 pub struct RecoveryContactResponse {
     pub id: String,
     pub contact_phone: String,
@@ -46,6 +46,18 @@ pub struct ErrorResponse {
 // ── Handlers ──
 
 /// List recovery contacts for the authenticated user (max 3).
+#[utoipa::path(
+    get,
+    path = "/recovery/contacts",
+    tag = "Recovery",
+    operation_id = "list_recovery_contacts",
+    responses(
+        (status = 200, description = "Up to three contacts", body = Vec<RecoveryContactResponse>),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain)
+    ),
+    security(("bearer" = []))
+)]
 pub async fn list_recovery_contacts(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
@@ -74,6 +86,21 @@ pub async fn list_recovery_contacts(
 }
 
 /// Add a recovery contact (max 3 per user).
+#[utoipa::path(
+    post,
+    path = "/recovery/contacts",
+    tag = "Recovery",
+    operation_id = "add_recovery_contact",
+    request_body = AddRecoveryContactRequest,
+    responses(
+        (status = 201, description = "Created", body = RecoveryContactResponse),
+        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody),
+        (status = 409, description = "Conflict", body = crate::openapi::ApiErrorPlain),
+        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain)
+    ),
+    security(("bearer" = []))
+)]
 pub async fn add_recovery_contact(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
@@ -160,6 +187,20 @@ pub async fn add_recovery_contact(
 }
 
 /// Remove (deactivate) a recovery contact.
+#[utoipa::path(
+    delete,
+    path = "/recovery/contacts/{id}",
+    tag = "Recovery",
+    params(("id" = uuid::Uuid, Path, description = "The contact id")),
+    operation_id = "remove_recovery_contact",
+    responses(
+        (status = 204, description = "Removed", body = ()),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
+        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain)
+    ),
+    security(("bearer" = []))
+)]
 pub async fn remove_recovery_contact(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,

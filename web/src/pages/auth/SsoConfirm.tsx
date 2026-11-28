@@ -9,12 +9,13 @@ import { Button } from '@/components/shadcn/button'
 import { TextAction } from '@/components/soft/soft-kit'
 import { BackButton, OtherWays, OtpField, StepHeader, SubmitButton } from '@/pages/auth/signin-parts'
 import { ApiError } from '@/lib/api'
-import { codeOf, friendlyError, linkEmailCode, linkPasskeyOptions, linkVerify } from '@/lib/api-helpers'
+import { linkEmailCode, linkPasskeyOptions, linkVerify } from '@/lib/api-helpers'
 import { readSsoFlow } from '@/lib/oauth'
 import { ssoRestartPath } from '@/lib/returnTo'
 import { parseSsoHash, ssoErrorText, ssoNotFinished } from '@/lib/ssoErrors'
 import { tr } from '@/lib/i18n'
 import { parsePublicKeyOptions, serializeAssertionForServer } from '@/lib/webauthn'
+import { describeError, errorCode } from '@/lib/errors'
 
 /**
  * `/sign-in/sso-confirm#p=<secret>`: the first-link proof. The organization's sign-in
@@ -32,8 +33,8 @@ type View = 'menu' | 'totp' | 'email'
 const TERMINAL = new Set(['proof_pending_expired', 'proof_attempts_exceeded', 'sso_link_paused', 'invalid_handoff'])
 
 function proofErrorCode(err: unknown): string | null {
-  const code = codeOf(err)
-  if (err instanceof ApiError && (code === 'invalid_proof' || TERMINAL.has(code))) return code
+  const code = errorCode(err)
+  if (code && (code === 'invalid_proof' || TERMINAL.has(code))) return code
   return null
 }
 
@@ -78,7 +79,7 @@ export function SsoConfirm() {
       setEnded(known)
       return
     }
-    setError(known ? ssoErrorText(known) : friendlyError(err))
+    setError(known ? ssoErrorText(known) : describeError(err))
     setPending(false)
   }
 

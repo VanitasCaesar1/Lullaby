@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
-const api = vi.hoisted(() => ({ apiPost: vi.fn(), friendlyError: (e: unknown) => String((e as Error).message ?? e) }))
+const api = vi.hoisted(() => ({ apiPost: vi.fn() }))
 vi.mock('@/lib/api-helpers', () => api)
 vi.mock('@/components/auth/SignInFrame', () => ({ SignInFrame: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }))
 

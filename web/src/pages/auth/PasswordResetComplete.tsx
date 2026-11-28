@@ -4,9 +4,10 @@ import { CheckCircle } from 'lucide-react'
 import { SignInFrame } from '@/components/auth/SignInFrame'
 import { Input } from '@/components/shadcn/input'
 import { SoftField } from '@/components/soft/soft-kit'
-import { apiPost, friendlyError } from '@/lib/api-helpers'
+import { apiPost } from '@/lib/api-helpers'
 import { IconBadge, PasswordField, StepHeader, SubmitButton, TextLink } from '@/pages/auth/signin-parts'
 import { tr } from '@/lib/i18n'
+import { describeError } from '@/lib/errors'
 
 interface PasswordResetCompleteProps {
   token: string
@@ -28,7 +29,7 @@ export function PasswordResetComplete({ token }: PasswordResetCompleteProps) {
     try {
       await apiPost(`/password/reset/${token}`, { new_password: password })
       setDone(true)
-    } catch (err) { setError(friendlyError(err)) }
+    } catch (err) { setError(describeError(err)) }
     finally { setLoading(false) }
   }
 

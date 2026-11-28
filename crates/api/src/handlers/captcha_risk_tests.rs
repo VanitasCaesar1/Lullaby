@@ -173,11 +173,11 @@ where
 }
 
 fn required() -> Value {
-    json!({"error": "captcha_required"})
+    json!({"error": "captcha_required", "message": "A captcha token is required"})
 }
 
 fn failed() -> Value {
-    json!({"error": "captcha_failed"})
+    json!({"error": "captcha_failed", "message": "The captcha check failed"})
 }
 
 fn email() -> String {

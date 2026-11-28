@@ -41,7 +41,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::login::{extract_ip, extract_ua};
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::sanitize;
 use crate::AppState;
 
@@ -109,8 +109,8 @@ fn check_purpose(purpose: &str) -> Result<(), ApiError> {
     if is_valid_purpose(purpose) {
         Ok(())
     } else {
-        Err(ApiError::bad_request(
-            "invalid_purpose",
+        Err(ApiError::from_code(
+            ErrorCode::InvalidPurpose,
             "purpose must be lower-case letters, digits and underscores",
         ))
     }
@@ -120,8 +120,8 @@ fn language_or_default(language: Option<&str>) -> Result<String, ApiError> {
     match language {
         None | Some("") => Ok(DEFAULT_LANGUAGE.to_string()),
         Some(l) if is_valid_language(l) => Ok(l.to_string()),
-        Some(_) => Err(ApiError::bad_request(
-            "invalid_language",
+        Some(_) => Err(ApiError::from_code(
+            ErrorCode::InvalidLanguage,
             "language must be a short tag such as en or hi",
         )),
     }
@@ -129,18 +129,31 @@ fn language_or_default(language: Option<&str>) -> Result<String, ApiError> {
 
 // ── Public ──────────────────────────────────────────────────────────────
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
 pub struct NoticesQuery {
     pub language: Option<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct NoticesResponse {
     pub language: String,
     pub notices: Vec<ConsentNotice>,
 }
 
 /// GET /legal/notices
+#[utoipa::path(
+    get,
+    path = "/legal/notices",
+    tag = "Account",
+    params(NoticesQuery),
+    operation_id = "list_public_notices",
+    responses(
+        (status = 200, description = "The current notices in the language", body = NoticesResponse),
+        (status = 400, description = "Unsupported language", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
+    )
+)]
 pub async fn list_public_notices(
     State(state): State<AppState>,
     Query(query): Query<NoticesQuery>,
@@ -169,7 +182,7 @@ pub struct ConsentsResponse {
     operation_id = "list_consents",
     responses(
         (status = 200, description = "Success", body = ConsentsResponse),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -209,11 +222,11 @@ pub struct GrantConsentResponse {
     responses(
         (status = 200, description = "Success", body = GrantConsentResponse),
         (status = 201, description = "Success", body = GrantConsentResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 401, description = "Unauthorized", body = crate::openapi::ApiErrorPlain),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 409, description = "Conflict", body = crate::openapi::ApiErrorPlain),
-        (status = 422, description = "Unprocessable", body = crate::openapi::ApiErrorPlain)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 409, description = "Conflict", body = crate::openapi::ErrorBody),
+        (status = 422, description = "Unprocessable", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -232,21 +245,26 @@ pub async fn grant_consent(
     let language = language_or_default(req.language.as_deref())?;
     let channel = ConsentChannel::parse(&req.channel)
         .filter(|c| c.is_self_service())
-        .ok_or_else(|| ApiError::bad_request("invalid_channel", "channel must be web or mobile"))?;
+        .ok_or_else(|| {
+            ApiError::from_code(ErrorCode::InvalidChannel, "channel must be web or mobile")
+        })?;
 
     let user = state
         .storage
         .users()
         .get(user_id)
         .await?
-        .ok_or(ApiError::unauthorized("user_not_found", "User not found"))?;
+        .ok_or(ApiError::from_code(
+            ErrorCode::SessionUserNotFound,
+            "The account for this session no longer exists",
+        ))?;
     let store = state.storage.privacy_consents();
     let notice =
         store
             .current_notice(&req.purpose, &language)
             .await?
-            .ok_or(ApiError::not_found(
-                "consent_notice_not_found",
+            .ok_or(ApiError::from_code(
+                ErrorCode::ConsentNoticeNotFound,
                 "There is no notice for this purpose",
             ))?;
 
@@ -265,13 +283,12 @@ pub async fn grant_consent(
         })
         .await
         .map_err(|e| match e {
-            CommonError::Validation(m) if m == GUARDIAN_REQUIRED => ApiError::new(
-                StatusCode::UNPROCESSABLE_ENTITY,
-                "guardian_required",
+            CommonError::Validation(m) if m == GUARDIAN_REQUIRED => ApiError::from_code(
+                ErrorCode::GuardianRequired,
                 "A parent or guardian must be linked to this account before it can consent",
             ),
-            CommonError::Validation(m) if m == NOTICE_NOT_CURRENT => ApiError::conflict(
-                "consent_notice_changed",
+            CommonError::Validation(m) if m == NOTICE_NOT_CURRENT => ApiError::from_code(
+                ErrorCode::ConsentNoticeChanged,
                 "The notice was replaced; read the current one and try again",
             ),
             other => ApiError::from(other),
@@ -357,7 +374,7 @@ pub struct PendingResponse {
     params(PendingQuery),
     responses(
         (status = 200, description = "Success", body = PendingResponse),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -413,8 +430,8 @@ pub struct WithdrawConsentResponse {
     params(("purpose" = String, Path)),
     responses(
         (status = 200, description = "Success", body = WithdrawConsentResponse),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -432,8 +449,8 @@ pub async fn withdraw_consent(
         .withdraw(user_id, &purpose)
         .await?;
     if withdrawn.is_empty() {
-        return Err(ApiError::not_found(
-            "consent_not_found",
+        return Err(ApiError::from_code(
+            ErrorCode::ConsentNotFound,
             "There is no active consent for this purpose",
         ));
     }

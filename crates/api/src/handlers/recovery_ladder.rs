@@ -37,6 +37,7 @@ use lullaby_core::{verify_backup_code, PasswordService};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::error::{ApiError, ErrorCode};
 use crate::protection::{self, Ctx, Who};
 use crate::AppState;
 
@@ -54,10 +55,8 @@ const TRIES_PER_HOUR: u64 = 5;
 /// Recovery information this recent does not count.
 const RECENT_DAYS: i64 = 7;
 
-const INVALID_CODE: &str = "invalid_code";
-const INVALID_TOKEN: &str = "invalid_token";
-
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = RecoveryInitiateRequest)]
 pub struct InitiateRequest {
     /// Phone (E.164) or email of the account.
     pub identifier: String,
@@ -70,13 +69,15 @@ pub struct InitiateRequest {
     pub client_id: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, utoipa::ToSchema)]
+#[schema(as = RecoveryInitiateResponse)]
 pub struct InitiateResponse {
     pub attempt_id: String,
     pub rungs: [&'static str; 3],
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = RecoverySendRequest)]
 pub struct SendRequest {
     pub attempt_id: String,
     pub rung: String,
@@ -89,14 +90,16 @@ pub struct SendRequest {
     pub client_id: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = RecoveryVerifyRequest)]
 pub struct VerifyRequest {
     pub attempt_id: String,
     pub rung: String,
     pub code: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, utoipa::ToSchema)]
+#[schema(as = RecoveryVerifyResponse)]
 pub struct VerifyResponse {
     /// `"another_rung"`: one more different rung is needed.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -106,13 +109,15 @@ pub struct VerifyResponse {
     pub reset_token: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = RecoveryCompleteRequest)]
 pub struct CompleteRequest {
     pub reset_token: String,
     pub new_password: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, utoipa::ToSchema)]
+#[schema(as = RecoveryCompleteResponse)]
 pub struct CompleteResponse {
     pub message: &'static str,
     /// The authenticator app was turned off and has to be set up again.
@@ -131,24 +136,15 @@ pub struct CompleteResponse {
     pub warnings: Vec<&'static str>,
 }
 
-#[derive(Serialize)]
-pub struct ErrorResponse {
-    pub error: String,
+fn invalid_code() -> ApiError {
+    ApiError::from_code(ErrorCode::InvalidCode, "The code is invalid")
 }
 
-type Refusal = (StatusCode, Json<ErrorResponse>);
-
-fn refuse(status: StatusCode, error: &str) -> Refusal {
-    (
-        status,
-        Json(ErrorResponse {
-            error: error.to_string(),
-        }),
+fn invalid_token() -> ApiError {
+    ApiError::from_code(
+        ErrorCode::InvalidToken,
+        "This link is invalid or has expired",
     )
-}
-
-fn invalid_code() -> Refusal {
-    refuse(StatusCode::BAD_REQUEST, INVALID_CODE)
 }
 
 /// Tell the owner of an account with a passkey or the app that a recovery is under way
@@ -162,11 +158,13 @@ fn notify_in_background(state: &AppState, user: &User, stage: super::recovery_ho
     tokio::spawn(async move { super::recovery_hold::notify(&state, &user, stage).await });
 }
 
-fn sent() -> (StatusCode, Json<serde_json::Value>) {
+fn sent() -> axum::response::Response {
+    use axum::response::IntoResponse;
     (
         StatusCode::ACCEPTED,
         Json(serde_json::json!({ "status": "sent" })),
     )
+        .into_response()
 }
 
 /// Where each rung of an account leads, when it counts.
@@ -322,11 +320,24 @@ async fn open_attempt(
 }
 
 /// POST /recovery/initiate — start proving who you are.
+#[utoipa::path(
+    post,
+    path = "/recovery/initiate",
+    tag = "Recovery",
+    operation_id = "initiate_recovery",
+    request_body = InitiateRequest,
+    responses(
+        (status = 202, description = "Accepted: the same answer whether or not the account exists", body = InitiateResponse),
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody),
+        (status = 403, description = "Captcha required or failed", body = crate::openapi::ErrorBody)
+    )
+)]
 pub async fn initiate_recovery(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(req): Json<InitiateRequest>,
-) -> Result<(StatusCode, Json<InitiateResponse>), Refusal> {
+) -> Result<(StatusCode, Json<InitiateResponse>), ApiError> {
     // S6, as at `/identify`: below the level this asks for nothing.
     let ctx = Ctx::new(&state, &headers, None);
     let capable = super::sign_in_experience::widget_capable(&state, req.client_id.as_deref()).await;
@@ -338,8 +349,7 @@ pub async fn initiate_recovery(
         req.captcha_token.as_deref(),
         pre.decision(),
     )
-    .await
-    .map_err(|e| refuse(e.status(), e.message()))?;
+    .await?;
 
     let mut attempt_id = Uuid::new_v4();
     if let Some(user) = find_account(&state, &req.identifier).await {
@@ -374,12 +384,25 @@ pub async fn initiate_recovery(
 }
 
 /// POST /recovery/send — send a code for `phone_code` or `email_code`.
+#[utoipa::path(
+    post,
+    path = "/recovery/send",
+    tag = "Recovery",
+    operation_id = "send_recovery_code",
+    request_body = SendRequest,
+    responses(
+        (status = 202, description = "Accepted: a code is sent if the rung is available", body = crate::openapi::SentStatusResponse),
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody),
+        (status = 403, description = "Captcha required or failed", body = crate::openapi::ErrorBody),
+        (status = 503, description = "Unavailable", body = crate::openapi::ErrorBody)
+    )
+)]
 pub async fn send_recovery_code(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(req): Json<SendRequest>,
 ) -> axum::response::Response {
-    use axum::response::IntoResponse;
     // The SMS rung stops at the platform's hourly ceiling (429 with `Retry-After`, whatever the
     // attempt id says, so it tells nothing about any account); the e-mail rung is untouched.
     if req.rung == PHONE_CODE {
@@ -387,16 +410,15 @@ pub async fn send_recovery_code(
             return protection::ceiling_refusal(wait);
         }
     }
-    send_recovery_code_checked(state, headers, req)
-        .await
-        .into_response()
+    send_recovery_code_checked(state, headers, req).await
 }
 
 async fn send_recovery_code_checked(
     state: AppState,
     headers: HeaderMap,
     req: SendRequest,
-) -> (StatusCode, Json<serde_json::Value>) {
+) -> axum::response::Response {
+    use axum::response::IntoResponse;
     // Before the attempt is opened, so a bot learns nothing and costs nothing; the refusal is the
     // same whatever the attempt id.
     if let Err(e) = super::sign_in_experience::require_captcha_always(
@@ -407,10 +429,7 @@ async fn send_recovery_code_checked(
     )
     .await
     {
-        return (
-            e.status(),
-            Json(serde_json::json!({ "error": e.message() })),
-        );
+        return e.into_response();
     }
     let Some((attempt, user)) = open_attempt(&state, &req.attempt_id).await else {
         return sent();
@@ -481,11 +500,23 @@ async fn send_recovery_code_checked(
 }
 
 /// POST /recovery/verify — prove one rung.
+#[utoipa::path(
+    post,
+    path = "/recovery/verify",
+    tag = "Recovery",
+    operation_id = "verify_recovery",
+    request_body = VerifyRequest,
+    responses(
+        (status = 200, description = "The rung is proven", body = VerifyResponse),
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
+    )
+)]
 pub async fn verify_recovery(
     State(state): State<AppState>,
     headers: axum::http::HeaderMap,
     Json(req): Json<VerifyRequest>,
-) -> Result<Json<VerifyResponse>, Refusal> {
+) -> Result<Json<VerifyResponse>, ApiError> {
     let (attempt, mut user) = open_attempt(&state, &req.attempt_id)
         .await
         .ok_or_else(invalid_code)?;
@@ -580,23 +611,35 @@ pub async fn verify_recovery(
         Ok(false) => Err(invalid_code()),
         Err(e) => {
             tracing::error!("Recovery reset not issued: {e}");
-            Err(refuse(StatusCode::INTERNAL_SERVER_ERROR, "Internal error"))
+            Err(ApiError::internal())
         }
     }
 }
 
 /// POST /recovery/complete — set the new password. Signs out every session; an account that
 /// had an authenticator app has it turned off, and one with passkeys has them removed.
+#[utoipa::path(
+    post,
+    path = "/recovery/complete",
+    tag = "Recovery",
+    operation_id = "complete_recovery",
+    request_body = CompleteRequest,
+    responses(
+        (status = 200, description = "The password is set and every session is signed out", body = CompleteResponse),
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
+    )
+)]
 pub async fn complete_recovery(
     State(state): State<AppState>,
     Json(req): Json<CompleteRequest>,
-) -> Result<Json<CompleteResponse>, Refusal> {
+) -> Result<Json<CompleteResponse>, ApiError> {
     if let Err(violations) = super::sign_in_experience::password_policy(&state)
         .await
         .validate(&req.new_password)
     {
-        return Err(refuse(
-            StatusCode::BAD_REQUEST,
+        return Err(ApiError::from_code(
+            ErrorCode::PasswordPolicy,
             violations
                 .first()
                 .map(String::as_str)
@@ -605,7 +648,7 @@ pub async fn complete_recovery(
     }
     let breach_warning = super::check_breach(&state, &req.new_password)
         .await
-        .map_err(|e| refuse(StatusCode::BAD_REQUEST, &e.into_message()))?;
+        .map_err(|e| ApiError::from_code(ErrorCode::PasswordPolicy, e.into_message()))?;
 
     let (user_id, proofs) = state
         .storage
@@ -614,9 +657,9 @@ pub async fn complete_recovery(
         .await
         .map_err(|e| {
             tracing::error!("Recovery reset not read: {e}");
-            refuse(StatusCode::INTERNAL_SERVER_ERROR, "Internal error")
+            ApiError::internal()
         })?
-        .ok_or_else(|| refuse(StatusCode::BAD_REQUEST, INVALID_TOKEN))?;
+        .ok_or_else(invalid_token)?;
     let user = state
         .storage
         .users()
@@ -624,19 +667,18 @@ pub async fn complete_recovery(
         .await
         .ok()
         .flatten()
-        .ok_or_else(|| refuse(StatusCode::BAD_REQUEST, INVALID_TOKEN))?;
-    let mut user = super::ensure_user_active(user)
-        .map_err(|_| refuse(StatusCode::BAD_REQUEST, INVALID_TOKEN))?;
+        .ok_or_else(invalid_token)?;
+    let mut user = super::ensure_user_active(user).map_err(|_| invalid_token())?;
     // The rungs were counted when the token was issued, against the account as it was. A passkey
     // or the app added since asks for more, so count them again against the account as it is.
     if proofs.len() < proofs_needed(&user) {
         tracing::warn!(user_id = %user.id, "Recovery token refused: the account gained a factor after the rungs were proven");
-        return Err(refuse(StatusCode::BAD_REQUEST, INVALID_TOKEN));
+        return Err(invalid_token());
     }
 
     let new_hash = PasswordService::hash_async(req.new_password.clone())
         .await
-        .map_err(|_| refuse(StatusCode::INTERNAL_SERVER_ERROR, "Internal error"))?;
+        .map_err(|_| ApiError::internal())?;
     // A password the person chose themself: a console starting password is no longer owed a change.
     user.must_reset_password = false;
     // Without a backup code among the proofs the factors are held, not removed: see the module docs.
@@ -661,7 +703,7 @@ pub async fn complete_recovery(
     }
     .map_err(|e| {
         tracing::error!("Recovered account not saved: {e}");
-        refuse(StatusCode::INTERNAL_SERVER_ERROR, "Internal error")
+        ApiError::internal()
     })?;
     // What the delete removed, not what was read before it.
     let passkeys_removed = passkeys_removed > 0;
@@ -895,10 +937,9 @@ mod tests {
 
         let attempt = initiate(&h, &user.email.to_uppercase()).await;
         email_code_sent(&h, &attempt, &user.email, "424242").await;
-        assert_eq!(
-            verify(&h, &attempt, EMAIL_CODE, "000000").await,
-            (StatusCode::BAD_REQUEST, json!({ "error": "invalid_code" }))
-        );
+        let (status, body) = verify(&h, &attempt, EMAIL_CODE, "000000").await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(body["error"], "invalid_code");
         let (status, body) = verify(&h, &attempt, EMAIL_CODE, "424242").await;
         assert_eq!(status, StatusCode::OK, "{body}");
         let token = body["reset_token"]
@@ -934,10 +975,8 @@ mod tests {
             json!({ "reset_token": token, "new_password": NEW_PASSWORD }),
         )
         .await;
-        assert_eq!(
-            (status, body),
-            (StatusCode::BAD_REQUEST, json!({ "error": "invalid_token" }))
-        );
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(body["error"], "invalid_token");
         let _ = h.state.storage.users().delete(user.id).await;
     }
 
@@ -1189,10 +1228,9 @@ mod tests {
             (status, body),
             (StatusCode::ACCEPTED, json!({ "status": "sent" }))
         );
-        assert_eq!(
-            verify(&h, &attempt, EMAIL_CODE, "123456").await,
-            (StatusCode::BAD_REQUEST, json!({ "error": "invalid_code" }))
-        );
+        let (status, body) = verify(&h, &attempt, EMAIL_CODE, "123456").await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(body["error"], "invalid_code");
     }
 
     #[tokio::test(flavor = "multi_thread")]

@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::AppState;
 
-use super::register::ErrorResponse;
+use crate::error::LegacyErrorResponse as ErrorResponse;
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct CreateClientRequest {
@@ -176,7 +176,14 @@ pub async fn create_client(
         step_up
             .require(&state, super::console_guard::ConsolePurpose::ClientChange)
             .await
-            .map_err(super::sign_in_experience::plain_error)?;
+            .map_err(|e| {
+                (
+                    e.status(),
+                    Json(ErrorResponse {
+                        error: e.message().to_string(),
+                    }),
+                )
+            })?;
     }
     // `m2m_` ids and `lullaby-api` belong to organizations' machine apps and their tokens.
     if lullaby_common::oauth::is_reserved_client_id(&req.client_id) {

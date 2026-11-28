@@ -10,7 +10,7 @@ import { Notice } from '@/components/soft/soft-kit'
 import { IconBadge, NoticeLink, SecurityNotice, StepHeader, SubmitButton, TextLink } from '@/pages/auth/signin-parts'
 import { startWebSession } from '@/lib/api'
 import {
-  acceptTerms, codeOf, consumeSsoHandoff, fetchRequiredTerms, friendlyError, type PendingTerms, type SsoHandoff,
+  acceptTerms, consumeSsoHandoff, fetchRequiredTerms, type PendingTerms, type SsoHandoff,
 } from '@/lib/api-helpers'
 import {
   completeOAuthFlow, endSsoFlow, followOAuthResult, readSsoFlow, type SsoFlow,
@@ -18,6 +18,7 @@ import {
 import { postSignInPath, safeReturnTo, signInPath, ssoRestartPath } from '@/lib/returnTo'
 import { parseSsoHash, ssoErrorText, ssoNotFinished } from '@/lib/ssoErrors'
 import { tr, trNodes } from '@/lib/i18n'
+import { describeError, errorCode } from '@/lib/errors'
 
 /**
  * `/sign-in/sso`: where an organization sign-in comes back to. The fragment says what
@@ -98,7 +99,7 @@ export function SsoFinish() {
       handoff = await consumeSsoHandoff(secret, 'auto', flow?.oauth ? flow.flowId : undefined)
     } catch (err) {
       endSsoFlow()
-      const code = codeOf(err)
+      const code = errorCode(err) ?? ''
       if (code === 'handoff_other_tab') {
         setView({ kind: 'error', ...anotherTab(), flow })
         return
@@ -136,7 +137,7 @@ export function SsoFinish() {
       openAccount(flow)
     } catch (err) {
       endSsoFlow()
-      setView({ kind: 'error', title: ssoNotFinished(), message: friendlyError(err), flow })
+      setView({ kind: 'error', title: ssoNotFinished(), message: describeError(err), flow })
     }
   }
 
@@ -158,7 +159,7 @@ export function SsoFinish() {
       followOAuthResult(redirectUrl, accessToken, navigate)
     } catch (err) {
       endSsoFlow()
-      setView({ kind: 'error', title: ssoNotFinished(), message: friendlyError(err), flow })
+      setView({ kind: 'error', title: ssoNotFinished(), message: describeError(err), flow })
     }
   }
 
@@ -186,7 +187,7 @@ export function SsoFinish() {
         await acceptTerms(token)
         await completeApp(token, flow)
       } catch (err) {
-        setError(friendlyError(err))
+        setError(describeError(err))
         setPending(false)
       }
     }

@@ -29,8 +29,8 @@ use uuid::Uuid;
 use crate::AppState;
 
 use super::reauth::{self, ReauthChannel, ReauthProof};
-use super::register::ErrorResponse;
 use crate::error::ApiError;
+use crate::error::LegacyErrorResponse as ErrorResponse;
 
 const EMAIL_CHANGE_PREFIX: &str = "email_change:";
 const EMAIL_CHANGE_TTL: u64 = 3600; // 1 hour

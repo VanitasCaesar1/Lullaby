@@ -8,7 +8,7 @@ use crate::middleware::Credential;
 use crate::sso_binding::SessionBinding;
 use crate::AppState;
 
-use super::register::ErrorResponse;
+use crate::error::LegacyErrorResponse as ErrorResponse;
 
 #[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct LinkedSocialSummary {

@@ -11,7 +11,7 @@ use lullaby_storage::{NewPasskey, StoredPasskeyRow};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 #[derive(Debug, Serialize, utoipa::ToSchema)]
@@ -203,9 +203,8 @@ pub(crate) const FACTOR_ENROL: &str = "factor_enrol";
 /// `403 existing_factor_sign_in_required`: a factor cannot be added beside one on the strength of
 /// an enrolment token, or of a start that spent no proof.
 pub(crate) fn existing_factor_sign_in_required() -> ApiError {
-    ApiError::coded(
-        StatusCode::FORBIDDEN,
-        "existing_factor_sign_in_required",
+    ApiError::from_code(
+        ErrorCode::ExistingFactorSignInRequired,
         "This account already has a passkey or an authenticator app. Sign in with it to add another.",
     )
 }
@@ -262,8 +261,8 @@ pub(crate) async fn require_enrol_proof(
     operation_id = "passkey_register_start",
     responses(
         (status = 200, description = "Success", body = PasskeyStartResponse),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -283,7 +282,10 @@ pub async fn passkey_register_start(
         .users()
         .get(user_uuid)
         .await?
-        .ok_or(ApiError::not_found("user_not_found", "User not found"))?;
+        .ok_or(ApiError::from_code(
+            ErrorCode::UserNotFound,
+            "User not found",
+        ))?;
     let proof_spent = require_enrol_proof(
         &state,
         &headers,
@@ -344,10 +346,10 @@ pub async fn passkey_register_start(
     request_body = PasskeyFinishRequest,
     responses(
         (status = 200, description = "Success", body = PasskeyInfo),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 403, description = "A factor appeared after a start that spent no proof (`existing_factor_sign_in_required`), or a user mismatch", body = crate::openapi::ApiErrorCoded),
-        (status = 409, description = "Conflict", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 403, description = "A factor appeared after a start that spent no proof (`existing_factor_sign_in_required`), or a user mismatch", body = crate::openapi::ErrorBody),
+        (status = 409, description = "Conflict", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -367,8 +369,8 @@ pub async fn passkey_register_finish(
         .sessions()
         .get_temp(&session_key)
         .await?
-        .ok_or(ApiError::bad_request(
-            "invalid_or_expired_session",
+        .ok_or(ApiError::from_code(
+            ErrorCode::InvalidOrExpiredSession,
             "Invalid or expired session",
         ))?;
 
@@ -377,19 +379,25 @@ pub async fn passkey_register_finish(
 
     // Verify user matches
     if reg_state.user_id != user_id {
-        return Err(ApiError::forbidden("user_mismatch", "User mismatch"));
+        return Err(ApiError::from_code(
+            ErrorCode::UserMismatch,
+            "User mismatch",
+        ));
     }
 
     // Check expiry
     if reg_state.expires_at < Utc::now().timestamp() {
-        return Err(ApiError::bad_request("session_expired", "Session expired"));
+        return Err(ApiError::from_code(
+            ErrorCode::SessionExpired,
+            "Session expired",
+        ));
     }
 
     // Parse the credential from JSON
     let credential: webauthn_rs::prelude::RegisterPublicKeyCredential =
         serde_json::from_value(req.credential).map_err(|e| {
             tracing::warn!(user_id = %user_uuid, error = %e, "Passkey credential did not parse");
-            ApiError::bad_request("invalid_credential", "Invalid credential")
+            ApiError::from_code(ErrorCode::InvalidCredential, "Invalid credential")
         })?;
 
     // Complete registration
@@ -398,7 +406,7 @@ pub async fn passkey_register_finish(
         .finish_registration(&reg_state, &credential, &req.name)
         .map_err(|e| {
             tracing::warn!(user_id = %user_uuid, error = %e, "Passkey registration failed");
-            ApiError::bad_request("registration_failed", "Registration failed")
+            ApiError::from_code(ErrorCode::RegistrationFailed, "Registration failed")
         })?;
 
     let mut new_passkey =
@@ -435,8 +443,8 @@ pub async fn passkey_register_finish(
     {
         lullaby_storage::PasskeyInsert::Added => {}
         lullaby_storage::PasskeyInsert::Duplicate => {
-            return Err(ApiError::conflict(
-                "passkey_already_registered",
+            return Err(ApiError::from_code(
+                ErrorCode::PasskeyAlreadyRegistered,
                 "This passkey is already registered",
             ));
         }
@@ -489,7 +497,7 @@ pub(crate) async fn audit_passkey(
     operation_id = "passkey_list",
     responses(
         (status = 200, description = "Success", body = PasskeyListResponse),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -517,9 +525,9 @@ pub async fn passkey_list(
     params(("id" = String, Path)),
     responses(
         (status = 204, description = "Success"),
-        (status = 403, description = "No `passkey_change` step-up proof in `X-Lullaby-Step-Up` (`error: step_up_required`, `purpose: passkey_change`)", body = crate::openapi::ApiErrorPlain),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 403, description = "No `passkey_change` step-up proof in `X-Lullaby-Step-Up` (`error: step_up_required`, `purpose: passkey_change`)", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -531,7 +539,7 @@ pub async fn passkey_delete(
     Path(passkey_id): Path<String>,
 ) -> Result<StatusCode, ApiError> {
     // An id that is not a UUID cannot name a passkey.
-    let not_found = || ApiError::not_found("passkey_not_found", "Passkey not found");
+    let not_found = || ApiError::from_code(ErrorCode::PasskeyNotFound, "Passkey not found");
     let passkey_id = Uuid::parse_str(&passkey_id).map_err(|_| not_found())?;
 
     // One of the caller's own passkeys, before a proof is spent on it.
@@ -559,8 +567,8 @@ async fn remove_passkey(
     passkey_id: Uuid,
 ) -> Result<StatusCode, ApiError> {
     if !state.storage.passkeys().delete(user_id, passkey_id).await? {
-        return Err(ApiError::not_found(
-            "passkey_not_found",
+        return Err(ApiError::from_code(
+            ErrorCode::PasskeyNotFound,
             "Passkey not found",
         ));
     }

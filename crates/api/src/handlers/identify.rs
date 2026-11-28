@@ -13,11 +13,11 @@
 //! `status: "sso"`, and the same body whether or not the address has an account. Callers that
 //! do not send it (the native apps) see nothing change.
 
-use axum::{extract::State, http::HeaderMap, http::StatusCode, Json};
+use axum::{extract::State, http::HeaderMap, Json};
 use lullaby_common::SignInExperience;
 use serde::{Deserialize, Serialize};
 
-use super::register::ErrorResponse;
+use crate::error::{ApiError, ErrorCode};
 use crate::protection::{self, Ctx};
 use crate::AppState;
 
@@ -194,24 +194,22 @@ fn sso_answer(
     request_body = IdentifyRequest,
     responses(
         (status = 200, description = "Success", body = IdentifyResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn identify(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(req): Json<IdentifyRequest>,
-) -> Result<Json<IdentifyResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<IdentifyResponse>, ApiError> {
     let identifier = req.identifier.trim();
 
     if identifier.is_empty() {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Identifier is required".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::IdentifierRequired,
+            "Identifier is required",
         ));
     }
 
@@ -228,8 +226,7 @@ pub async fn identify(
         req.captcha_token.as_deref(),
         pre.decision(),
     )
-    .await
-    .map_err(super::sign_in_experience::plain_error)?;
+    .await?;
 
     // Determine if identifier is phone or email
     let is_email = identifier.contains('@') && !identifier.starts_with('+');
@@ -237,9 +234,7 @@ pub async fn identify(
     // Home-realm discovery, before any account lookup so both answers cost the same: only for a
     // caller that asked, only for an email, and phone numbers are never routed.
     if is_email && req.supports.iter().any(|s| s == "sso") {
-        let governing = super::org_sign_in::sso_org_for_address(&state, identifier)
-            .await
-            .map_err(super::sign_in_experience::plain_error)?;
+        let governing = super::org_sign_in::sso_org_for_address(&state, identifier).await?;
         if let Some(governing) = governing {
             let experience = state
                 .storage
@@ -248,7 +243,7 @@ pub async fn identify(
                 .await
                 .map_err(|e| {
                     tracing::error!("Sign-in experience unavailable during identify: {}", e);
-                    super::sign_in_experience::plain_error(crate::error::ApiError::internal())
+                    ApiError::internal()
                 })?;
             return Ok(Json(sso_answer(&experience, &governing)));
         }
@@ -263,12 +258,7 @@ pub async fn identify(
             .await
             .map_err(|e| {
                 tracing::error!("Database error during identify: {}", e);
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse {
-                        error: "Internal error".to_string(),
-                    }),
-                )
+                ApiError::internal()
             })?
     } else if identifier.contains('@') {
         // Email lookup
@@ -279,20 +269,13 @@ pub async fn identify(
             .await
             .map_err(|e| {
                 tracing::error!("Database error during identify: {}", e);
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse {
-                        error: "Internal error".to_string(),
-                    }),
-                )
+                ApiError::internal()
             })?
     } else {
         // Invalid identifier format
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Identifier must be a phone number (+...) or email address".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidIdentifier,
+            "Identifier must be a phone number (+...) or email address",
         ));
     };
 
@@ -303,12 +286,7 @@ pub async fn identify(
         .await
         .map_err(|e| {
             tracing::error!("Sign-in experience unavailable during identify: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     let channel = if is_email { "email" } else { "sms" };

@@ -30,7 +30,7 @@ use uuid::Uuid;
 use crate::cookies::{
     clear_session_cookie, cookie_value, session_cookie, with_cookie, SESSION_COOKIE,
 };
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// A real cookie secret is 43 characters; anything longer is not one.
@@ -39,7 +39,6 @@ const MAX_SECRET_LEN: usize = 200;
 const MAX_TOKEN_LEN: usize = 4096;
 
 pub const ORIGIN_REFUSED: &str = "origin_refused";
-pub const INVALID_SESSION: &str = "invalid_session";
 
 // ---------------------------------------------------------------------------------------------
 // The issuer origin and the same-origin check
@@ -150,11 +149,17 @@ pub fn origin_allows(method: &Method, headers: &HeaderMap, issuer_origin: &str) 
 }
 
 fn origin_refused() -> ApiError {
-    ApiError::forbidden(ORIGIN_REFUSED, ORIGIN_REFUSED)
+    ApiError::from_code(
+        ErrorCode::OriginRefused,
+        "The request came from an origin that is not allowed",
+    )
 }
 
 fn invalid_session() -> ApiError {
-    ApiError::unauthorized(INVALID_SESSION, INVALID_SESSION)
+    ApiError::from_code(
+        ErrorCode::InvalidSession,
+        "The session is missing or no longer valid",
+    )
 }
 
 // ---------------------------------------------------------------------------------------------

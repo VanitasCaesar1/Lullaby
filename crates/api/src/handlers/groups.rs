@@ -7,7 +7,7 @@ use lullaby_common::{Group, GroupMember, GroupRole};
 use serde::Deserialize;
 use uuid::Uuid;
 
-use super::register::ErrorResponse;
+use crate::error::LegacyErrorResponse as ErrorResponse;
 use crate::AppState;
 
 #[derive(Deserialize)]

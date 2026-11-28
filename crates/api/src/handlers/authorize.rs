@@ -9,7 +9,7 @@ use lullaby_common::{AuthorizationCode, SessionAssurance, UserConsent};
 use serde::Deserialize;
 use uuid::Uuid;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -311,11 +311,11 @@ pub struct AuthorizeLoginRequest {
     request_body(content = AuthorizeLoginRequest, content_type = "application/x-www-form-urlencoded"),
     responses(
         (status = 200, description = "The code is issued: where to send the browser", body = crate::openapi::RedirectUriResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 401, description = "Invalid or expired token", body = crate::openapi::ApiErrorPlain),
-        (status = 403, description = "Consent is required (`consent_required`)", body = crate::openapi::ApiErrorCoded),
-        (status = 503, description = "Unavailable", body = crate::openapi::ApiErrorPlain),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Invalid or expired token", body = crate::openapi::ErrorBody),
+        (status = 403, description = "Consent is required (`consent_required`)", body = crate::openapi::ErrorBody),
+        (status = 503, description = "Unavailable", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn authorize_login(
@@ -337,9 +337,17 @@ pub async fn authorize_login(
     // the password only (no MFA, lockout, captcha, suspension or organization policy), and no
     // client uses it: the hosted sign-in always sends the bearer, and the apps reach the hosted
     // sign-in through `GET /authorize`. A request without a bearer is refused.
+    Err(authorize_error(
+        ErrorCode::InvalidAccessToken,
+        "Invalid or expired token",
+    ))
+}
+
+/// A hosted-sign-in refusal in the one error shape, as the pair `authorize_login` returns.
+fn authorize_error(code: ErrorCode, message: &str) -> (StatusCode, axum::response::Response) {
     use axum::response::IntoResponse;
-    let body = serde_json::json!({ "error": "Invalid or expired token" });
-    Err((StatusCode::UNAUTHORIZED, axum::Json(body).into_response()))
+    let err = ApiError::from_code(code, message);
+    (err.status(), err.into_response())
 }
 
 /// New flow: validate Bearer token from Universal Login and issue auth code
@@ -351,10 +359,10 @@ async fn authorize_with_token(
     use axum::response::IntoResponse;
 
     // Validate the access token
-    let claims = state.verify_bearer(token).await.map_err(|_| {
-        let body = serde_json::json!({ "error": "Invalid or expired token" });
-        (StatusCode::UNAUTHORIZED, axum::Json(body).into_response())
-    })?;
+    let claims = state
+        .verify_bearer(token)
+        .await
+        .map_err(|_| authorize_error(ErrorCode::InvalidAccessToken, "Invalid or expired token"))?;
 
     // The signature only proves we minted the token. A machine token (nil `sub`), a token with no
     // live session or a token of a suspended or deleted account must not get an authorization
@@ -376,20 +384,21 @@ async fn authorize_with_token(
         .get(&form.client_id)
         .await
         .map_err(login_server_error)?
-        .ok_or_else(|| {
-            let body = serde_json::json!({ "error": "Invalid client_id" });
-            (StatusCode::BAD_REQUEST, axum::Json(body).into_response())
-        })?;
+        .ok_or_else(|| authorize_error(ErrorCode::InvalidClientId, "Invalid client_id"))?;
 
     if !client.is_redirect_uri_valid(&form.redirect_uri) {
-        let body = serde_json::json!({ "error": "Invalid redirect_uri" });
-        return Err((StatusCode::BAD_REQUEST, axum::Json(body).into_response()));
+        return Err(authorize_error(
+            ErrorCode::InvalidRedirectUri,
+            "Invalid redirect_uri",
+        ));
     }
 
     let scopes: Vec<String> = form.scope.split_whitespace().map(String::from).collect();
     if !client.are_scopes_valid(&scopes) {
-        let body = serde_json::json!({ "error": "invalid_scope" });
-        return Err((StatusCode::BAD_REQUEST, axum::Json(body).into_response()));
+        return Err(authorize_error(
+            ErrorCode::InvalidScope,
+            "The requested scope is not allowed for this client",
+        ));
     }
 
     // First-party apps skip consent
@@ -480,9 +489,10 @@ async fn authorize_with_token(
     }
 
     // Consent needed — return error so SPA can handle
-    let body =
-        serde_json::json!({ "error": "consent_required", "message": "User consent is required" });
-    Err((StatusCode::FORBIDDEN, axum::Json(body).into_response()))
+    Err(authorize_error(
+        ErrorCode::ConsentRequired,
+        "User consent is required",
+    ))
 }
 
 /// POST /authorize/consent request body (the SPA sends JSON; a form-encoded

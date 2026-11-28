@@ -3,11 +3,7 @@ use super::org_sign_in::{
     SignInError, SignInMethod,
 };
 use crate::protection::{self, Ctx, Pre, Who};
-use axum::{
-    extract::State,
-    http::{HeaderMap, StatusCode},
-    Json,
-};
+use axum::{extract::State, http::HeaderMap, Json};
 use chrono::Utc;
 use lullaby_common::protection::Surface;
 use lullaby_common::Session;
@@ -15,11 +11,10 @@ use lullaby_core::{verify_backup_code, AuthenticationState, JwtService, Password
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 use super::adaptive_mfa::AdaptiveReason;
-use super::register::ErrorResponse;
 
 /// The client address resolved once per request by
 /// [`crate::client_ip::client_ip_middleware`] (Cloudflare, proxy chain and BFF
@@ -143,7 +138,7 @@ async fn mark_break_glass(
     state: &AppState,
     mfa_token: &str,
     grant: BreakGlass,
-) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
+) -> Result<(), ApiError> {
     state
         .storage
         .sessions()
@@ -156,15 +151,12 @@ async fn mark_break_glass(
         .map_err(|e| {
             // Without the mark a backup code could finish the sign-in: refuse, fail closed.
             tracing::error!("Failed to mark a break-glass MFA challenge: {}", e);
-            super::sign_in_experience::plain_error(ApiError::internal())
+            ApiError::internal()
         })
 }
 
 /// The break-glass mark of a challenge. A failed read refuses the request.
-async fn break_glass_of(
-    state: &AppState,
-    mfa_token: &str,
-) -> Result<Option<BreakGlass>, (StatusCode, Json<ErrorResponse>)> {
+async fn break_glass_of(state: &AppState, mfa_token: &str) -> Result<Option<BreakGlass>, ApiError> {
     let mark = state
         .storage
         .sessions()
@@ -172,7 +164,7 @@ async fn break_glass_of(
         .await
         .map_err(|e| {
             tracing::error!("Failed to read a break-glass mark: {}", e);
-            super::sign_in_experience::plain_error(ApiError::internal())
+            ApiError::internal()
         })?;
     Ok(mark
         .and_then(|org| Uuid::parse_str(&org).ok())
@@ -180,12 +172,10 @@ async fn break_glass_of(
 }
 
 /// `403 {"error":"sso_required"}`: the second factor offered cannot finish a break-glass sign-in.
-fn break_glass_needs_the_app() -> (StatusCode, Json<ErrorResponse>) {
-    (
-        StatusCode::FORBIDDEN,
-        Json(ErrorResponse {
-            error: super::org_sign_in::SSO_REQUIRED.to_string(),
-        }),
+fn break_glass_needs_the_app() -> ApiError {
+    ApiError::from_code(
+        ErrorCode::SsoRequired,
+        "This organization requires single sign-on",
     )
 }
 
@@ -222,7 +212,7 @@ pub(crate) async fn create_mfa_challenge(
     user: &lullaby_common::User,
     reason: Option<AdaptiveReason>,
     first_factor: &str,
-) -> Result<LoginResponse, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<LoginResponse, ApiError> {
     create_mfa_challenge_with(state, user, reason, reason, first_factor).await
 }
 
@@ -235,7 +225,7 @@ pub(crate) async fn create_mfa_challenge_with(
     shown: Option<AdaptiveReason>,
     remembered: Option<AdaptiveReason>,
     first_factor: &str,
-) -> Result<LoginResponse, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<LoginResponse, ApiError> {
     let reason = shown;
     let mfa_id = Uuid::new_v4().to_string();
     let challenge_key = format!("{}{}", MFA_CHALLENGE_PREFIX, mfa_id);
@@ -247,12 +237,7 @@ pub(crate) async fn create_mfa_challenge_with(
         .await
         .map_err(|e| {
             tracing::error!("Failed to store MFA challenge: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     super::mfa_policy::remember_first_factor(state, &mfa_id, first_factor).await?;
@@ -291,7 +276,7 @@ pub(crate) async fn create_mfa_challenge_with(
 
 // ── Lockout gate ────────────────────────────────────────────────────
 
-/// Which route asks the lockout gate; each keeps the status and wording apps already parse.
+/// Which route asks the lockout gate; each keeps the status it always had.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum GateRoute {
     /// `/login`, `/login/ldap` and a password-first `/login/mfa`: 403, 503 when unreadable.
@@ -300,24 +285,34 @@ pub(super) enum GateRoute {
     Phone,
 }
 
-/// Why the gate refused: the status, the unchanged `{"error"}` text and, for a lock, the
-/// seconds until it ends (sent as `Retry-After`).
+/// Why the gate refused: the code, its message and, for a lock, the seconds until it ends
+/// (sent as `retry_after` and `Retry-After`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct GateRefusal {
-    pub status: StatusCode,
-    pub error: String,
+    pub code: ErrorCode,
+    pub message: &'static str,
     pub retry_after: Option<u64>,
+}
+
+impl From<GateRefusal> for ApiError {
+    fn from(r: GateRefusal) -> Self {
+        let err = ApiError::from_code(r.code, r.message);
+        match r.retry_after {
+            Some(seconds) => err.with_retry_after(seconds),
+            None => err,
+        }
+    }
 }
 
 impl From<GateRefusal> for SignInError {
     fn from(r: GateRefusal) -> Self {
-        let body = ErrorResponse { error: r.error };
-        match r.retry_after {
-            Some(seconds) => SignInError::RetryAfter(r.status, body, seconds),
-            None => SignInError::Plain(r.status, body),
-        }
+        SignInError::Api(r.into())
     }
 }
+
+/// The message of a lockout refusal. The wait is in `retry_after`, so the sentence has no count.
+pub(super) const LOCKED_MESSAGE: &str =
+    "This account is temporarily locked after too many failed attempts.";
 
 /// The decision of the lockout gate from what the book said. Pure, so it is tested without a
 /// database: a read error fails closed, a locked row refuses with `Retry-After`, and with
@@ -335,32 +330,28 @@ pub(super) fn gate_from(
             tracing::error!("Failed to check lockout: {}", e);
             Err(match route {
                 GateRoute::Password => GateRefusal {
-                    status: StatusCode::SERVICE_UNAVAILABLE,
-                    error: "Service unavailable".to_string(),
+                    code: ErrorCode::ProtectionUnavailable,
+                    message: "Sign-in is temporarily unavailable. Try again shortly.",
                     retry_after: None,
                 },
                 GateRoute::Phone => GateRefusal {
-                    status: StatusCode::INTERNAL_SERVER_ERROR,
-                    error: "Internal error".to_string(),
+                    code: ErrorCode::InternalError,
+                    message: crate::error::INTERNAL_MESSAGE,
                     retry_after: None,
                 },
             })
         }
         Ok(Some(lockout)) if lockout.is_locked() => {
             let remaining = lockout.seconds_until_unlock();
-            let (status, error) = match route {
-                GateRoute::Password => (
-                    StatusCode::FORBIDDEN,
-                    format!("Account is temporarily locked. Try again in {remaining} seconds."),
-                ),
-                GateRoute::Phone => (
-                    StatusCode::TOO_MANY_REQUESTS,
-                    format!("Account temporarily locked. Try again in {remaining} seconds."),
-                ),
+            // A password sign-in answers `account_locked` (403); the phone route keeps the 429 it
+            // always sent, as `rate_limited`.
+            let code = match route {
+                GateRoute::Password => ErrorCode::AccountLocked,
+                GateRoute::Phone => ErrorCode::RateLimited,
             };
             Err(GateRefusal {
-                status,
-                error,
+                code,
+                message: LOCKED_MESSAGE,
                 retry_after: Some(remaining.max(1)),
             })
         }
@@ -382,7 +373,7 @@ pub(super) async fn lockout_gate(
     if let Err(refusal) = &gate {
         tracing::warn!(
             user_id = %user_id,
-            status = refusal.status.as_u16(),
+            code = refusal.code.as_str(),
             retry_after_secs = refusal.retry_after,
             "Sign-in refused by the lockout gate"
         );
@@ -429,12 +420,7 @@ pub(super) async fn spend_a_verify(password: &str) {
 /// credentials" as a wrong password, after the same hashing work.
 pub(super) async fn unknown_identifier(password: &str) -> SignInError {
     spend_a_verify(password).await;
-    SignInError::from((
-        StatusCode::UNAUTHORIZED,
-        Json(ErrorResponse {
-            error: "Invalid credentials".to_string(),
-        }),
-    ))
+    ApiError::from_code(ErrorCode::InvalidCredentials, "Invalid credentials").into()
 }
 
 /// Records one failed password (or second-factor) check in the lockout book and, when that
@@ -490,13 +476,12 @@ pub(crate) async fn reset_lockout(state: &AppState, user_id: Uuid) {
 /// The refusal of a failing credential check at the hard level of a protection signal: 429 with
 /// `Retry-After` (the seconds left in the window). Only ever sent in place of a failure body.
 pub(super) fn throttled(wait: u64) -> SignInError {
-    SignInError::RetryAfter(
-        StatusCode::TOO_MANY_REQUESTS,
-        ErrorResponse {
-            error: "Too many attempts. Try again later.".to_string(),
-        },
-        wait,
+    ApiError::from_code(
+        ErrorCode::RateLimited,
+        "Too many attempts. Try again later.",
     )
+    .with_retry_after(wait)
+    .into()
 }
 
 /// The refusal for an identifier no live account answers to (see [`unknown_identifier`]), after
@@ -544,11 +529,11 @@ pub(super) async fn second_factor_failed(
     request_body = LoginRequest,
     responses(
         (status = 200, description = "Success", body = LoginResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 401, description = "Unauthorized", body = crate::openapi::ApiErrorPlain),
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody),
         (status = 403, description = "Refused", body = crate::handlers::org_sign_in::OrgSignInRefusal),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn login(
@@ -562,14 +547,12 @@ pub async fn login(
         req.client_id.as_deref(),
         req.captcha_token.as_deref(),
     )
-    .await
-    .map_err(super::sign_in_experience::plain_error)?;
+    .await?;
     super::sign_in_experience::require_method(
         &state,
         super::sign_in_experience::Method::Password(super::sign_in_experience::Identifier::Email),
     )
-    .await
-    .map_err(super::sign_in_experience::plain_error)?;
+    .await?;
     let client_ip = extract_ip(&headers);
     let user_agent = extract_ua(&headers);
     let device_name_hdr = extract_device_name(&headers);
@@ -595,12 +578,7 @@ pub async fn login(
         Ok(Some(cred)) if cred.is_verified => {
             let found = state.storage.users().get(cred.user_id).await.map_err(|e| {
                 tracing::error!("Database error: {}", e);
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse {
-                        error: "Internal error".to_string(),
-                    }),
-                )
+                ApiError::internal()
             })?;
             match found {
                 Some(user) => user,
@@ -625,12 +603,7 @@ pub async fn login(
                 .await
                 .map_err(|e| {
                     tracing::error!("Database error: {}", e);
-                    (
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        Json(ErrorResponse {
-                            error: "Internal error".to_string(),
-                        }),
-                    )
+                    ApiError::internal()
                 })?;
             let Some(found) = found else {
                 return Err(unknown_identifier_counted(
@@ -696,11 +669,9 @@ pub async fn login(
 
     // Check if user has a password (email users must have password)
     if !user.has_password() {
-        return Err(SignInError::from((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "This account does not have a password set".to_string(),
-            }),
+        return Err(SignInError::from(ApiError::from_code(
+            ErrorCode::NoPassword,
+            "This account does not have a password set",
         )));
     }
 
@@ -709,12 +680,7 @@ pub async fn login(
         .await
         .map_err(|e| {
             tracing::error!("Password verification error: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     if !valid {
@@ -742,11 +708,9 @@ pub async fn login(
         if let Some(wait) = pre.refusal(false) {
             return Err(throttled(wait));
         }
-        return Err(SignInError::from((
-            StatusCode::UNAUTHORIZED,
-            Json(ErrorResponse {
-                error: "Invalid credentials".to_string(),
-            }),
+        return Err(SignInError::from(ApiError::from_code(
+            ErrorCode::InvalidCredentials,
+            "Invalid credentials",
         )));
     }
     // A correct password: the success the hard level's failure-to-success ratio counts.
@@ -756,11 +720,9 @@ pub async fn login(
     // that checks tokens against the JWKS alone until it expires. Checked after the password, so
     // the status tells nothing to someone without it.
     if user.status == lullaby_common::UserStatus::Suspended {
-        return Err(SignInError::from((
-            StatusCode::FORBIDDEN,
-            Json(ErrorResponse {
-                error: super::ACCOUNT_SUSPENDED.to_string(),
-            }),
+        return Err(SignInError::from(ApiError::from_code(
+            ErrorCode::AccountSuspended,
+            "This account is suspended",
         )));
     }
 
@@ -768,11 +730,9 @@ pub async fn login(
     // tells nothing to someone without it; the person signs in with an email code instead, which
     // proves the address.
     if !email_proven {
-        return Err(SignInError::from((
-            StatusCode::FORBIDDEN,
-            Json(ErrorResponse {
-                error: "email_not_verified".to_string(),
-            }),
+        return Err(SignInError::from(ApiError::from_code(
+            ErrorCode::EmailNotVerified,
+            "Verify your email address before signing in",
         )));
     }
 
@@ -788,11 +748,9 @@ pub async fn login(
             .await
             .is_expired(changed_at)
         {
-            return Err(SignInError::from((
-                StatusCode::FORBIDDEN,
-                Json(ErrorResponse {
-                    error: "Password has expired. Please reset your password.".to_string(),
-                }),
+            return Err(SignInError::from(ApiError::from_code(
+                ErrorCode::PasswordExpired,
+                "Password has expired. Please reset your password.",
             )));
         }
     }
@@ -932,9 +890,7 @@ pub async fn login(
     }
 
     // ── No second factor — the MFA policy decides ───────────────────
-    let mfa_gate = super::mfa_policy::first_factor_policy(&state, &user)
-        .await
-        .map_err(super::sign_in_experience::plain_error)?;
+    let mfa_gate = super::mfa_policy::first_factor_policy(&state, &user).await?;
     if mfa_gate == super::mfa_policy::FirstFactorMfa::EnrollmentRequired {
         // Like the challenge above: no tokens, and last_login waits for the finished login.
         let _ = state.storage.users().update(&user).await;
@@ -1014,11 +970,11 @@ pub async fn login(
     request_body = MfaVerifyRequest,
     responses(
         (status = 200, description = "Success", body = LoginResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 401, description = "Unauthorized", body = crate::openapi::ApiErrorPlain),
-        (status = 429, description = "Too many requests", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
-        (status = 503, description = "Unavailable", body = crate::openapi::ApiErrorPlain),
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 503, description = "Unavailable", body = crate::openapi::ErrorBody),
         (status = 403, description = "Refused", body = crate::handlers::org_sign_in::OrgSignInRefusal)
     )
 )]
@@ -1041,30 +997,13 @@ pub async fn login_mfa(
         .await
         .map_err(|e| {
             tracing::error!("Failed to read MFA challenge: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?
         .ok_or_else(|| {
-            (
-                StatusCode::UNAUTHORIZED,
-                Json(ErrorResponse {
-                    error: "Invalid or expired MFA token".to_string(),
-                }),
-            )
+            ApiError::from_code(ErrorCode::MfaExpired, "Invalid or expired MFA token")
         })?;
 
-    let user_id = Uuid::parse_str(&user_id_str).map_err(|_| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "Internal error".to_string(),
-            }),
-        )
-    })?;
+    let user_id = Uuid::parse_str(&user_id_str).map_err(|_| ApiError::internal())?;
 
     // A challenge that began with a password refuses while the account is locked (as `/login`
     // does) and counts its wrong codes toward the lock.
@@ -1096,11 +1035,9 @@ pub async fn login_mfa(
         Ok(Some(count)) => count,
         Ok(None) | Err(_) => {
             tracing::error!("MFA attempt counter unavailable; refusing the second factor");
-            return Err(SignInError::from((
-                StatusCode::SERVICE_UNAVAILABLE,
-                Json(ErrorResponse {
-                    error: "Service unavailable".to_string(),
-                }),
+            return Err(SignInError::from(ApiError::from_code(
+                ErrorCode::ProtectionUnavailable,
+                "Service unavailable",
             )));
         }
     };
@@ -1108,11 +1045,9 @@ pub async fn login_mfa(
         // Burn the challenge: too many attempts
         let _ = state.storage.sessions().delete_temp(&challenge_key).await;
         tracing::warn!(user_id = %user_id, attempts = attempt_count, "MFA challenge burned — too many failed attempts");
-        return Err(SignInError::from((
-            StatusCode::TOO_MANY_REQUESTS,
-            Json(ErrorResponse {
-                error: "Too many MFA attempts. Please log in again.".to_string(),
-            }),
+        return Err(SignInError::from(ApiError::from_code(
+            ErrorCode::MfaAttemptsExceeded,
+            "Too many attempts. Sign in again.",
         )));
     }
 
@@ -1123,21 +1058,9 @@ pub async fn login_mfa(
         .await
         .map_err(|e| {
             tracing::error!("Failed to get user: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?
-        .ok_or_else(|| {
-            (
-                StatusCode::UNAUTHORIZED,
-                Json(ErrorResponse {
-                    error: "User not found".to_string(),
-                }),
-            )
-        })?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::SessionUserNotFound, "User not found"))?;
 
     // A break-glass sign-in is finished by the authenticator app and nothing else.
     let break_glass = break_glass_of(&state, &req.mfa_token).await?;
@@ -1156,24 +1079,14 @@ pub async fn login_mfa(
                 .as_ref()
                 .filter(|_| user.totp_enabled)
                 .ok_or_else(|| {
-                    (
-                        StatusCode::BAD_REQUEST,
-                        Json(ErrorResponse {
-                            error: "TOTP not configured".to_string(),
-                        }),
-                    )
+                    ApiError::from_code(ErrorCode::TotpNotEnabled, "TOTP not configured")
                 })?;
 
             let valid = super::totp::accept_totp_code(&state, &user, secret, &req.code)
                 .await
                 .map_err(|e| {
                     tracing::error!("TOTP verification error: {}", e);
-                    (
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        Json(ErrorResponse {
-                            error: "Verification failed".to_string(),
-                        }),
-                    )
+                    ApiError::internal()
                 })?;
 
             if !valid {
@@ -1200,11 +1113,9 @@ pub async fn login_mfa(
                     ctx.device_key(),
                 )
                 .await;
-                return Err(SignInError::from((
-                    StatusCode::UNAUTHORIZED,
-                    Json(ErrorResponse {
-                        error: "Invalid TOTP code".to_string(),
-                    }),
+                return Err(SignInError::from(ApiError::from_code(
+                    ErrorCode::InvalidCode,
+                    "Invalid TOTP code",
                 )));
             }
         }
@@ -1221,12 +1132,7 @@ pub async fn login_mfa(
                         .await
                         .map_err(|e| {
                             tracing::error!(user_id = %user.id, error = %e, "Backup code not spent");
-                            (
-                                StatusCode::INTERNAL_SERVER_ERROR,
-                                Json(ErrorResponse {
-                                    error: "Internal error".to_string(),
-                                }),
-                            )
+                            ApiError::internal()
                         })?
                 }
                 None => false,
@@ -1256,20 +1162,16 @@ pub async fn login_mfa(
                     ctx.device_key(),
                 )
                 .await;
-                return Err(SignInError::from((
-                    StatusCode::UNAUTHORIZED,
-                    Json(ErrorResponse {
-                        error: "Invalid backup code".to_string(),
-                    }),
+                return Err(SignInError::from(ApiError::from_code(
+                    ErrorCode::InvalidCode,
+                    "Invalid backup code",
                 )));
             }
         }
         _ => {
-            return Err(SignInError::from((
-                StatusCode::BAD_REQUEST,
-                Json(ErrorResponse {
-                    error: "Unsupported MFA method. Use \"totp\" or \"backup\".".to_string(),
-                }),
+            return Err(SignInError::from(ApiError::from_code(
+                ErrorCode::UnsupportedMfaMethod,
+                "Unsupported MFA method. Use \"totp\" or \"backup\".",
             )));
         }
     }
@@ -1565,7 +1467,7 @@ async fn issue_tokens_with_app(
     device_os_header: Option<&str>,
     strong_methods: Option<Vec<String>>,
     auth_factor: Option<lullaby_common::factor::FactorRef>,
-) -> Result<(String, String, u64, String), (StatusCode, Json<ErrorResponse>)> {
+) -> Result<(String, String, u64, String), ApiError> {
     // Only this argument, the methods a ceremony verified, can establish assurance; `mfa` is
     // added only when they are two factor classes (lullaby_common::amr). The session and the
     // token record the same assurance from one clock read, so a code minted from the session
@@ -1611,12 +1513,7 @@ async fn issue_tokens_with_app(
         )
         .map_err(|e| {
             tracing::error!("Failed to create access token: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to create session".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     let refresh_token = state.jwt_service.create_refresh_token();
@@ -1676,12 +1573,7 @@ async fn issue_tokens_with_app(
         .await
         .map_err(|e| {
             tracing::error!("Failed to create session: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to create session".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     Ok((
@@ -1730,16 +1622,16 @@ pub struct PasskeyMfaFinishRequest {
     request_body = PasskeyMfaStartRequest,
     responses(
         (status = 200, description = "Success", body = PasskeyMfaStartResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 401, description = "Unauthorized", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn login_mfa_passkey_start(
     State(state): State<AppState>,
     Json(req): Json<PasskeyMfaStartRequest>,
-) -> Result<Json<PasskeyMfaStartResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<PasskeyMfaStartResponse>, ApiError> {
     // Look up the MFA challenge to get user ID
     let challenge_key = format!("{}{}", MFA_CHALLENGE_PREFIX, req.mfa_token);
     let user_id_str = state
@@ -1749,30 +1641,13 @@ pub async fn login_mfa_passkey_start(
         .await
         .map_err(|e| {
             tracing::error!("Failed to read MFA challenge: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?
         .ok_or_else(|| {
-            (
-                StatusCode::UNAUTHORIZED,
-                Json(ErrorResponse {
-                    error: "Invalid or expired MFA token".to_string(),
-                }),
-            )
+            ApiError::from_code(ErrorCode::MfaExpired, "Invalid or expired MFA token")
         })?;
 
-    let user_id = Uuid::parse_str(&user_id_str).map_err(|_| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "Internal error".to_string(),
-            }),
-        )
-    })?;
+    let user_id = Uuid::parse_str(&user_id_str).map_err(|_| ApiError::internal())?;
 
     let user = state
         .storage
@@ -1781,40 +1656,21 @@ pub async fn login_mfa_passkey_start(
         .await
         .map_err(|e| {
             tracing::error!("Failed to get user: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?
-        .ok_or_else(|| {
-            (
-                StatusCode::UNAUTHORIZED,
-                Json(ErrorResponse {
-                    error: "User not found".to_string(),
-                }),
-            )
-        })?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::SessionUserNotFound, "User not found"))?;
 
     let credentials = super::passkey::load_stored_passkeys(&state, user.id)
         .await
         .map_err(|e| {
             tracing::error!("Failed to load passkeys: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     if credentials.is_empty() {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "No passkeys registered".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::NoPasskeys,
+            "No passkeys registered",
         ));
     }
 
@@ -1824,24 +1680,14 @@ pub async fn login_mfa_passkey_start(
         .start_authentication(&user_id_str, &credentials)
         .map_err(|e| {
             tracing::error!("WebAuthn start_authentication failed: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to start passkey authentication".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     // Store authentication state temporarily
     let session_id = Uuid::new_v4().to_string();
     let state_json = serde_json::to_string(&auth_state).map_err(|e| {
         tracing::error!("Failed to serialize auth state: {}", e);
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "Internal error".to_string(),
-            }),
-        )
+        ApiError::internal()
     })?;
 
     let session_key = format!("{}{}", WEBAUTHN_AUTH_PREFIX, session_id);
@@ -1852,22 +1698,12 @@ pub async fn login_mfa_passkey_start(
         .await
         .map_err(|e| {
             tracing::error!("Failed to store auth state: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     let challenge_json = serde_json::to_value(&challenge).map_err(|e| {
         tracing::error!("Failed to serialize challenge: {}", e);
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "Internal error".to_string(),
-            }),
-        )
+        ApiError::internal()
     })?;
 
     tracing::info!(user_id = %user_id, "Passkey MFA challenge issued");
@@ -1888,11 +1724,11 @@ pub async fn login_mfa_passkey_start(
     request_body = PasskeyMfaFinishRequest,
     responses(
         (status = 200, description = "Success", body = LoginResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 401, description = "Unauthorized", body = crate::openapi::ApiErrorPlain),
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody),
         (status = 403, description = "Refused", body = crate::handlers::org_sign_in::OrgSignInRefusal),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn login_mfa_passkey_finish(
@@ -1914,30 +1750,13 @@ pub async fn login_mfa_passkey_finish(
         .await
         .map_err(|e| {
             tracing::error!("Failed to read MFA challenge: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?
         .ok_or_else(|| {
-            (
-                StatusCode::UNAUTHORIZED,
-                Json(ErrorResponse {
-                    error: "Invalid or expired MFA token".to_string(),
-                }),
-            )
+            ApiError::from_code(ErrorCode::MfaExpired, "Invalid or expired MFA token")
         })?;
 
-    let user_id = Uuid::parse_str(&user_id_str).map_err(|_| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "Internal error".to_string(),
-            }),
-        )
-    })?;
+    let user_id = Uuid::parse_str(&user_id_str).map_err(|_| ApiError::internal())?;
 
     // A break-glass sign-in is finished by the authenticator app and nothing else.
     if break_glass_of(&state, &req.mfa_token).await?.is_some() {
@@ -1963,49 +1782,33 @@ pub async fn login_mfa_passkey_finish(
         .await
         .map_err(|e| {
             tracing::error!("Failed to read auth state: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?
         .ok_or_else(|| {
-            (
-                StatusCode::UNAUTHORIZED,
-                Json(ErrorResponse {
-                    error: "Invalid or expired session".to_string(),
-                }),
+            ApiError::from_code(
+                ErrorCode::InvalidPasskeySession,
+                "Invalid or expired session",
             )
         })?;
 
     let auth_state: AuthenticationState = serde_json::from_str(&state_json).map_err(|e| {
         tracing::error!("Failed to parse auth state: {}", e);
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "Internal error".to_string(),
-            }),
-        )
+        ApiError::internal()
     })?;
 
     // Verify user matches
     if auth_state.user_id != user_id_str {
-        return Err(SignInError::from((
-            StatusCode::FORBIDDEN,
-            Json(ErrorResponse {
-                error: "User mismatch".to_string(),
-            }),
+        return Err(SignInError::from(ApiError::from_code(
+            ErrorCode::UserMismatch,
+            "User mismatch",
         )));
     }
 
     // Check expiry
     if auth_state.expires_at < Utc::now().timestamp() {
-        return Err(SignInError::from((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Session expired".to_string(),
-            }),
+        return Err(SignInError::from(ApiError::from_code(
+            ErrorCode::SessionExpired,
+            "Session expired",
         )));
     }
 
@@ -2013,12 +1816,7 @@ pub async fn login_mfa_passkey_finish(
     let credential: webauthn_rs::prelude::PublicKeyCredential =
         serde_json::from_value(req.credential).map_err(|e| {
             tracing::warn!("Failed to parse credential: {}", e);
-            (
-                StatusCode::BAD_REQUEST,
-                Json(ErrorResponse {
-                    error: "Invalid credential".to_string(),
-                }),
-            )
+            ApiError::from_code(ErrorCode::InvalidCredential, "Invalid credential")
         })?;
 
     // Load user and their passkeys
@@ -2029,32 +1827,15 @@ pub async fn login_mfa_passkey_finish(
         .await
         .map_err(|e| {
             tracing::error!("Failed to get user: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?
-        .ok_or_else(|| {
-            (
-                StatusCode::UNAUTHORIZED,
-                Json(ErrorResponse {
-                    error: "User not found".to_string(),
-                }),
-            )
-        })?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::SessionUserNotFound, "User not found"))?;
 
     let mut credentials = super::passkey::load_stored_passkeys(&state, user.id)
         .await
         .map_err(|e| {
             tracing::error!("Failed to load passkeys: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     // Finish authentication (verifies signature, updates counter)
@@ -2075,11 +1856,9 @@ pub async fn login_mfa_passkey_finish(
                 &user_agent,
             )
             .await;
-            return Err(SignInError::from((
-                StatusCode::UNAUTHORIZED,
-                Json(ErrorResponse {
-                    error: "Passkey verification failed".to_string(),
-                }),
+            return Err(SignInError::from(ApiError::from_code(
+                ErrorCode::PasskeyVerificationFailed,
+                "Passkey verification failed",
             )));
         }
     };
@@ -2102,12 +1881,7 @@ pub async fn login_mfa_passkey_finish(
             .await
             .map_err(|e| {
                 tracing::error!("Failed to save passkey after sign-in: {}", e);
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse {
-                        error: "Internal error".to_string(),
-                    }),
-                )
+                ApiError::internal()
             })?;
     }
 
@@ -2495,11 +2269,11 @@ pub struct LdapLoginRequest {
     request_body = LdapLoginRequest,
     responses(
         (status = 200, description = "Success", body = LoginResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 401, description = "Unauthorized", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
         (status = 403, description = "Refused", body = crate::handlers::org_sign_in::OrgSignInRefusal),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn login_ldap(
@@ -2511,20 +2285,16 @@ pub async fn login_ldap(
 
     // Check LDAP is configured and enabled
     let ldap_cfg_embed = state.config.ldap.as_ref().ok_or_else(|| {
-        (
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "LDAP authentication is not configured".to_string(),
-            }),
+        ApiError::from_code(
+            ErrorCode::LdapNotConfigured,
+            "LDAP authentication is not configured",
         )
     })?;
 
     if !ldap_cfg_embed.enabled {
-        return Err(SignInError::from((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "LDAP authentication is disabled".to_string(),
-            }),
+        return Err(SignInError::from(ApiError::from_code(
+            ErrorCode::LdapNotConfigured,
+            "LDAP authentication is disabled",
         )));
     }
 
@@ -2569,12 +2339,7 @@ pub async fn login_ldap(
 
     let ldap_service = LdapService::new(ldap_config).map_err(|e| {
         tracing::error!("LDAP service init failed: {}", e);
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "LDAP service unavailable".to_string(),
-            }),
-        )
+        ApiError::internal()
     })?;
 
     // A login that is an email address names the account before the bind, so the lockout gate
@@ -2623,11 +2388,9 @@ pub async fn login_ldap(
             if let Some(wait) = pre.refusal(false) {
                 return Err(throttled(wait));
             }
-            return Err(SignInError::from((
-                StatusCode::UNAUTHORIZED,
-                Json(ErrorResponse {
-                    error: "Invalid credentials".to_string(),
-                }),
+            return Err(SignInError::from(ApiError::from_code(
+                ErrorCode::InvalidCredentials,
+                "Invalid credentials",
             )));
         }
         Err(lullaby_core::LdapError::UserNotFound) => {
@@ -2635,21 +2398,14 @@ pub async fn login_ldap(
             if let Some(wait) = pre.refusal(false) {
                 return Err(throttled(wait));
             }
-            return Err(SignInError::from((
-                StatusCode::UNAUTHORIZED,
-                Json(ErrorResponse {
-                    error: "Invalid credentials".to_string(),
-                }),
+            return Err(SignInError::from(ApiError::from_code(
+                ErrorCode::InvalidCredentials,
+                "Invalid credentials",
             )));
         }
         Err(other) => {
             tracing::error!("LDAP auth error: {}", other);
-            return Err(SignInError::from((
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Authentication service error".to_string(),
-                }),
-            )));
+            return Err(SignInError::from(ApiError::internal()));
         }
     };
     protection::password_correct(&state, &ctx).await;
@@ -2663,12 +2419,7 @@ pub async fn login_ldap(
 
             state.storage.users().create(&new_user).await.map_err(|e| {
                 tracing::error!("Failed to provision LDAP user: {}", e);
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse {
-                        error: "Failed to create user account".to_string(),
-                    }),
-                )
+                ApiError::internal()
             })?;
 
             tracing::info!(user_id = %new_user.id, "Auto-provisioned LDAP user");
@@ -2677,12 +2428,7 @@ pub async fn login_ldap(
         }
         Err(e) => {
             tracing::error!("DB error looking up LDAP user: {}", e);
-            return Err(SignInError::from((
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )));
+            return Err(SignInError::from(ApiError::internal()));
         }
     };
 

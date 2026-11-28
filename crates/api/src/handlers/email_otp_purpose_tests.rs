@@ -112,7 +112,7 @@ async fn an_sso_link_code_fails_at_email_otp_verify() {
             json!({ "email": address, "code": code }),
         )
         .await;
-        assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
+        assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
         assert!(res.json().get("access_token").is_none());
     }
     // Not the lookup by address and not the request id either: the other sign-in-shaped
@@ -265,7 +265,7 @@ async fn a_code_from_one_sender_does_not_verify_at_another() {
         json!({ "email": address, "code": code }),
     )
     .await;
-    assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
+    assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
 
     // A sign-in code where a recovery code is expected: the provider check fails.
     let id = h
@@ -311,7 +311,7 @@ async fn a_setup_link_code_fails_at_email_otp_verify_and_every_other_purpose() {
             json!({ "email": address, "code": code }),
         )
         .await;
-        assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
+        assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
         assert!(res.json().get("access_token").is_none());
     }
     let service = &h.state.email_otp_service;

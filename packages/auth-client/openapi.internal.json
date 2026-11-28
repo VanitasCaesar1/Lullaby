@@ -42,7 +42,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorCoded"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -61,7 +61,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorCoded"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -144,7 +144,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorCoded"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -160,7 +160,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorCoded"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -173,7 +173,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorCoded"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -189,9 +189,8 @@
   },
   "components": {
     "schemas": {
-      "ApiErrorCoded": {
+      "ErrorBody": {
         "type": "object",
-        "description": "`{\"error\": \"<code>\", \"message\": \"<text>\"}`, with more fields on some routes (a count, a\nretry time): `ApiError::coded`. Clients branch on `error`.",
         "required": [
           "error",
           "message"
@@ -199,14 +198,233 @@
         "properties": {
           "error": {
             "type": "string",
-            "description": "Stable machine-readable code."
+            "description": "Stable machine-readable code; its meaning never changes.",
+            "enum": [
+              "account_inactive",
+              "account_locked",
+              "account_not_active",
+              "account_not_linked",
+              "account_selection_required",
+              "account_suspended",
+              "account_unavailable",
+              "admin_custom_roles_held",
+              "administrative_role_not_allowed",
+              "administrative_role_not_invitable",
+              "already_linked",
+              "bearer_token_required_for_mode",
+              "cannot_grant_unheld_scope",
+              "cannot_remove_the_organization_owner",
+              "captcha_failed",
+              "captcha_not_configured",
+              "captcha_required",
+              "cname_verification_unavailable",
+              "code_attempts_exceeded",
+              "code_expired",
+              "code_send_failed",
+              "consent_not_found",
+              "consent_notice_changed",
+              "consent_notice_not_found",
+              "consent_required",
+              "console_role_required",
+              "console_session_required",
+              "csrf_mismatch",
+              "custom_role_not_allowed",
+              "developer_api_unavailable",
+              "discovery_failed",
+              "domain_already_added",
+              "domain_already_claimed",
+              "domain_claimed_elsewhere",
+              "domain_is_mailbox_provider",
+              "domain_not_allowed",
+              "domain_not_registrable",
+              "domain_verification_not_found",
+              "email_already_registered",
+              "email_not_configured",
+              "email_not_verified",
+              "email_required",
+              "email_verification_required",
+              "existing_factor_sign_in_required",
+              "forbidden",
+              "guardian_required",
+              "handoff_other_tab",
+              "id_token_missing",
+              "id_token_validation_failed",
+              "identifier_required",
+              "idp_mfa_unproven",
+              "insufficient_organization_scope",
+              "insufficient_scope",
+              "intent_not_allowed",
+              "interaction_required",
+              "internal_error",
+              "invalid_access_token",
+              "invalid_api_credential",
+              "invalid_body_hash",
+              "invalid_body_url",
+              "invalid_channel",
+              "invalid_client",
+              "invalid_client_id",
+              "invalid_code",
+              "invalid_credential",
+              "invalid_credentials",
+              "invalid_current_code",
+              "invalid_domain",
+              "invalid_email",
+              "invalid_expiry",
+              "invalid_grant",
+              "invalid_handoff",
+              "invalid_identifier",
+              "invalid_identifiers",
+              "invalid_json",
+              "invalid_language",
+              "invalid_mode",
+              "invalid_name",
+              "invalid_or_expired_link",
+              "invalid_or_expired_request_uri",
+              "invalid_or_expired_session",
+              "invalid_or_expired_state",
+              "invalid_passkey_session",
+              "invalid_phone_number",
+              "invalid_proof",
+              "invalid_provider",
+              "invalid_purpose",
+              "invalid_redirect_uri",
+              "invalid_refresh_token",
+              "invalid_registration",
+              "invalid_request",
+              "invalid_reset_token",
+              "invalid_scope",
+              "invalid_session",
+              "invalid_sign_in_experience",
+              "invalid_slug",
+              "invalid_title",
+              "invalid_token",
+              "invitation_already_pending",
+              "invitation_for_another_account",
+              "invitation_not_found",
+              "last_sign_in_method",
+              "ldap_not_configured",
+              "link_state_missing_user",
+              "member_not_found",
+              "member_target_required",
+              "membership_suspended",
+              "method_disabled",
+              "method_not_allowed",
+              "mfa_attempts_exceeded",
+              "mfa_expired",
+              "mfa_required_for_organization",
+              "missing_authorization_code",
+              "missing_state",
+              "no_account",
+              "no_backup_codes",
+              "no_passkeys",
+              "no_password",
+              "no_verified_email",
+              "not_an_organization_member",
+              "not_found",
+              "notice_conflict",
+              "org_policy_unavailable",
+              "organization_archived",
+              "organization_has_children",
+              "organization_not_active",
+              "organization_not_found",
+              "origin_refused",
+              "otp_unavailable",
+              "owner_must_keep_owner_role",
+              "owner_or_admin_required",
+              "owner_required",
+              "passkey_already_registered",
+              "passkey_not_found",
+              "passkey_verification_failed",
+              "password_already_set",
+              "password_change_expired",
+              "password_change_unavailable",
+              "password_expired",
+              "password_login_disabled",
+              "password_policy",
+              "password_required",
+              "password_reused",
+              "phone_mismatch",
+              "phone_not_configured",
+              "phone_number_rejected",
+              "policy_changed",
+              "proof_pending_expired",
+              "protection_unavailable",
+              "provider_already_linked",
+              "provider_error",
+              "provider_not_configured",
+              "provider_unavailable",
+              "public_mail_domain",
+              "rate_limited",
+              "refresh_session_expired",
+              "refresh_unavailable",
+              "registration_disabled",
+              "registration_failed",
+              "request_not_supported",
+              "reset_link_expired",
+              "roles_required",
+              "send_failed",
+              "service_unavailable",
+              "session_expired",
+              "session_required",
+              "session_revoked",
+              "session_user_not_found",
+              "setup_domain_limit",
+              "setup_link_unavailable",
+              "setup_session_required",
+              "sign_in_experience_unavailable",
+              "sign_in_link_account_inactive",
+              "signup_session_expired",
+              "slug_already_taken",
+              "slug_locked_by_sso",
+              "social_account_in_use",
+              "social_account_not_linked",
+              "social_email_in_use",
+              "social_email_missing",
+              "social_provider_not_configured",
+              "social_token_invalid",
+              "sso_config_not_found",
+              "sso_enforced",
+              "sso_link_not_found",
+              "sso_not_configured",
+              "sso_required",
+              "sso_unavailable",
+              "state_missing_redirect_uri",
+              "state_provider_mismatch",
+              "terms_required",
+              "test_address_required",
+              "token_exchange_failed",
+              "too_many_domains",
+              "too_many_roles",
+              "totp_code_required",
+              "totp_not_enabled",
+              "totp_not_set_up",
+              "totp_setup_changed",
+              "totp_setup_expired",
+              "two_factor_not_enabled",
+              "unauthorized",
+              "unknown_provider",
+              "unknown_role",
+              "unsupported_mfa_method",
+              "unsupported_provider",
+              "unsupported_response_type",
+              "use_custom_role_ids",
+              "use_transfer_ownership",
+              "user_is_already_a_member",
+              "user_mismatch",
+              "user_not_found",
+              "verification_unavailable"
+            ]
           },
           "message": {
-            "type": "string"
+            "type": "string",
+            "description": "English text for logs and developers; never branch on it."
+          },
+          "retry_after": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds to wait; on 429 responses and lockouts, with the `Retry-After` header.",
+            "minimum": 0
           }
-        },
-        "additionalProperties": {
-          "description": "Further fields of some codes."
         }
       },
       "FeedItem": {

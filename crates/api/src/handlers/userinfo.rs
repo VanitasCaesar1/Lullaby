@@ -4,7 +4,7 @@ use uuid::Uuid;
 
 use crate::AppState;
 
-use super::register::ErrorResponse;
+use crate::error::LegacyErrorResponse as ErrorResponse;
 
 /// GET /userinfo - OIDC UserInfo endpoint
 pub async fn userinfo(

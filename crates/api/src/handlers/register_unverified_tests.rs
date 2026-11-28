@@ -78,7 +78,7 @@ async fn a_password_never_signs_in_by_an_unproven_address() {
     )
     .await;
     assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
-    assert_eq!(res.json()["error"], "Invalid credentials");
+    assert_eq!(res.json()["error"], "invalid_credentials");
 
     // The right password on an address the account never proved: no tokens.
     let res = request_json(

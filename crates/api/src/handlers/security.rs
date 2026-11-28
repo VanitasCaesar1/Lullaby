@@ -236,7 +236,7 @@ pub async fn get_sessions(
     responses(
         (status = 204, description = "Success"),
         (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 403, description = "Not your session, or another session while a recovery hold is active and no `session_revoke_held` proof (made with a passkey or the authenticator app) was sent (`error: step_up_required`, `purpose: session_revoke_held`)", body = crate::openapi::ApiErrorCoded),
+        (status = 403, description = "Not your session, or another session while a recovery hold is active and no `session_revoke_held` proof (made with a passkey or the authenticator app) was sent (`error: step_up_required`, `purpose: session_revoke_held`)", body = crate::openapi::ErrorBody),
         (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
         (status = 401, response = crate::openapi::EmptyRefusal)
     ),
@@ -306,7 +306,7 @@ pub async fn revoke_session(
     operation_id = "revoke_all_sessions",
     responses(
         (status = 200, description = "How many sessions were ended", body = crate::openapi::RevokedCountResponse),
-        (status = 403, description = "A recovery hold is active and no `session_revoke_held` proof (made with a passkey or the authenticator app) was sent (`error: step_up_required`, `purpose: session_revoke_held`)", body = crate::openapi::ApiErrorCoded),
+        (status = 403, description = "A recovery hold is active and no `session_revoke_held` proof (made with a passkey or the authenticator app) was sent (`error: step_up_required`, `purpose: session_revoke_held`)", body = crate::openapi::ErrorBody),
         (status = 401, response = crate::openapi::EmptyRefusal)
     ),
     security(("bearer" = []))

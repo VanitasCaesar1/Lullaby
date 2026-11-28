@@ -51,17 +51,22 @@ export class AuthApiError extends Error {
   /**
    * Whether a 401 refuses the access token itself (refresh once and retry), rather than answering
    * the request (a wrong password or code). Lullaby's middleware sends a bare 401, which its
-   * outermost layer (`json_for_bare_errors`) fills with exactly `{"error":"Unauthorized"}`; an
-   * empty body (a proxy) and `token_stale` count too. Any other body is an answer.
+   * outermost layer (`json_for_bare_errors`) fills with exactly
+   * `{"error":"unauthorized","message":"Unauthorized"}` (before the one error shape, exactly
+   * `{"error":"Unauthorized"}`, still accepted until 0.6.0); an empty body (a proxy) and
+   * `token_stale` count too. Any other body, such as a 401 with another code, is an answer.
    */
   get isTokenRefusal(): boolean {
     if (this.status !== 401) return false;
     if (this.kind === 'empty' || this.isTokenStale) return true;
     const body = this.body;
-    return (
-      typeof body === 'object' && body !== null && !Array.isArray(body) &&
-      Object.keys(body).length === 1 && (body as Record<string, unknown>).error === 'Unauthorized'
-    );
+    if (typeof body !== 'object' || body === null || Array.isArray(body)) return false;
+    const record = body as Record<string, unknown>;
+    const keys = Object.keys(record).sort().join(',');
+    // The one error shape (Lullaby 0.x with the error contract).
+    if (keys === 'error,message' && record.error === 'unauthorized') return true;
+    // The older filler. Removed in 0.6.0.
+    return keys === 'error' && record.error === 'Unauthorized';
   }
 
   /** Whether this is the `token_stale` refusal (in any of the shapes that can carry it). */

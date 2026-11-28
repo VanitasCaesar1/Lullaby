@@ -19,8 +19,8 @@ use axum::{
 use lullaby_common::branding::{css_version, ResolvedBrand};
 use serde::{Deserialize, Serialize};
 
-use super::register::ErrorResponse;
 use crate::error::ApiError;
+use crate::error::LegacyErrorResponse as ErrorResponse;
 use crate::AppState;
 
 /// The older answer of `GET /clients/:client_id/branding`.

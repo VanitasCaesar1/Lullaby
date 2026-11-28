@@ -1,8 +1,5 @@
-use axum::{
-    extract::State,
-    http::{HeaderMap, StatusCode},
-    Json,
-};
+use crate::error::{ApiError, ErrorCode};
+use axum::{extract::State, http::HeaderMap, Json};
 use lullaby_common::User;
 use lullaby_core::PasswordService;
 use serde::{Deserialize, Serialize};
@@ -38,11 +35,6 @@ pub struct RegisterResponse {
     pub warnings: Vec<&'static str>,
 }
 
-#[derive(Debug, Serialize)]
-pub struct ErrorResponse {
-    pub error: String,
-}
-
 /// Whether `email` is a test address this route may create: one on a reserved `.invalid` domain
 /// (RFC 2606), which no mailbox can ever have. So the route can never take a real person's
 /// address, even on a server where it is open by mistake.
@@ -67,22 +59,17 @@ pub async fn register(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(req): Json<RegisterRequest>,
-) -> Result<Json<RegisterResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<RegisterResponse>, ApiError> {
     if !state.config.security.test_account_register {
-        return Err((
-            StatusCode::NOT_FOUND,
-            Json(ErrorResponse {
-                error: "Sign up with a code sent to your email: POST /register/email/start"
-                    .to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::RegistrationDisabled,
+            "Sign up with a code sent to your email: POST /register/email/start",
         ));
     }
     if !is_test_address(&req.email) {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "This route creates test accounts on a .invalid domain only".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::TestAddressRequired,
+            "This route creates test accounts on a .invalid domain only",
         ));
     }
     super::sign_in_experience::require_captcha(
@@ -91,52 +78,35 @@ pub async fn register(
         req.client_id.as_deref(),
         req.captcha_token.as_deref(),
     )
-    .await
-    .map_err(super::sign_in_experience::plain_error)?;
+    .await?;
     // Validate request
     if let Err(e) = req.validate() {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: e.to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidRegistration,
+            e.to_string(),
         ));
     }
 
     // Enforce password policy
     let policy = super::sign_in_experience::password_policy(&state).await;
     if let Err(violations) = policy.validate(&req.password) {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: violations.join("; "),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::PasswordPolicy,
+            violations.join("; "),
         ));
     }
 
     // Known-breach check (after the policy, before hashing)
     let breach_warning = super::check_breach(&state, &req.password)
         .await
-        .map_err(|e| {
-            (
-                StatusCode::BAD_REQUEST,
-                Json(ErrorResponse {
-                    error: e.into_message(),
-                }),
-            )
-        })?;
+        .map_err(|e| ApiError::from_code(ErrorCode::PasswordPolicy, e.into_message()))?;
 
     // Hash password
     let password_hash = PasswordService::hash_async(req.password.clone())
         .await
         .map_err(|e| {
             tracing::error!("Failed to hash password: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to process registration".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     // Create user — sanitize user-provided fields
@@ -159,12 +129,7 @@ pub async fn register(
         }
         Err(e) => {
             tracing::error!("Failed to create user: {}", e);
-            return Err((
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to create account".to_string(),
-                }),
-            ));
+            return Err(ApiError::internal());
         }
     };
 

@@ -463,7 +463,7 @@ async fn a_spray_over_login_is_answered_429_only_at_hard_and_only_when_failing()
             "request {n}: {}",
             res.text()
         );
-        assert_eq!(res.json()["error"], "Invalid credentials");
+        assert_eq!(res.json()["error"], "invalid_credentials");
     }
     // Hard now: a failing request is answered 429 with Retry-After, known account or not.
     let res = login(&app, net, 16, &ident(16), "wrong-password-1").await;
@@ -543,7 +543,7 @@ async fn a_wrong_code_at_a_verify_route_counts_to_s4_and_s2_and_never_to_s1() {
             &[("x-real-ip", v6(net, n).as_str())],
         )
         .await;
-        assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
+        assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
     }
     let w = protection::window_index();
     let acct = state.protection_key.account_key(&phone);

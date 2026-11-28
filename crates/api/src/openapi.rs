@@ -13,8 +13,6 @@
 //! body (`middleware.rs`: 401, 403 and 429 with no JSON). Each operation lists the ones its
 //! route can send.
 
-use std::collections::HashMap;
-
 use axum::{
     http::header,
     response::{IntoResponse, Response},
@@ -33,18 +31,52 @@ pub struct ApiErrorPlain {
     pub error: String,
 }
 
-/// `{"error": "<code>", "message": "<text>"}`, with more fields on some routes (a count, a
-/// retry time): `ApiError::coded`. Clients branch on `error`.
-#[derive(serde::Serialize, ToSchema)]
-#[allow(dead_code)]
-pub struct ApiErrorCoded {
-    /// Stable machine-readable code.
-    pub error: String,
-    pub message: String,
-    /// Further fields of some codes.
-    #[serde(flatten)]
-    pub extra: HashMap<String, serde_json::Value>,
+/// The one error shape (`ApiError`): `{"error": "<code>", "message": "<text>", "retry_after": n}`.
+/// `error` is a code of `ErrorCode`, and its meaning never changes. `message` is English, for
+/// logs and developers; nothing may branch on it. `retry_after` appears on 429 responses and
+/// lockouts, alongside the `Retry-After` header. Some routes add fields of their own.
+///
+/// Written by hand because the `error` enum is read from `ErrorCode::ALL`.
+pub struct ErrorBody;
+
+impl utoipa::PartialSchema for ErrorBody {
+    fn schema() -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema> {
+        use utoipa::openapi::schema::{KnownFormat, ObjectBuilder, SchemaFormat, Type};
+        let codes: Vec<&str> = crate::error_code::ErrorCode::ALL
+            .iter()
+            .map(|c| c.as_str())
+            .collect();
+        ObjectBuilder::new()
+            .property(
+                "error",
+                ObjectBuilder::new()
+                    .schema_type(Type::String)
+                    .enum_values(Some(codes))
+                    .description(Some("Stable machine-readable code; its meaning never changes.")),
+            )
+            .required("error")
+            .property(
+                "message",
+                ObjectBuilder::new()
+                    .schema_type(Type::String)
+                    .description(Some("English text for logs and developers; never branch on it.")),
+            )
+            .required("message")
+            .property(
+                "retry_after",
+                ObjectBuilder::new()
+                    .schema_type(Type::Integer)
+                    .format(Some(SchemaFormat::KnownFormat(KnownFormat::Int64)))
+                    .minimum(Some(0))
+                    .description(Some(
+                        "Seconds to wait; on 429 responses and lockouts, with the `Retry-After` header.",
+                    )),
+            )
+            .into()
+    }
 }
+
+impl ToSchema for ErrorBody {}
 
 /// `{"error": {"code": "<code>", "message": "<text>"}}`: the account-deletion routes
 /// (`/v1/security/*`).
@@ -132,6 +164,20 @@ pub struct RevokedCountResponse {
 #[allow(dead_code)]
 pub struct RedirectUriResponse {
     pub redirect_uri: String,
+}
+
+/// `{"redirect": "..."}`: the identity provider URL a single sign-on start sends the browser to.
+#[derive(ToSchema)]
+#[allow(dead_code)]
+pub struct RedirectResponse {
+    pub redirect: String,
+}
+
+/// `{"status": "sent"}`.
+#[derive(ToSchema)]
+#[allow(dead_code)]
+pub struct SentStatusResponse {
+    pub status: String,
 }
 
 /// `{}`: the answer of `POST /oauth/revoke`.
@@ -222,6 +268,12 @@ pub const APP_CALLED_PREFIXES: &[&str] = &[
     "/account/",
     "/2fa/",
     "/v1/security/",
+    "/magic-link/",
+    "/sso/handoff",
+    "/sso/:org_slug/start",
+    "/recovery/",
+    "/legal/notices",
+    "/organizations/invitations/",
 ];
 
 #[derive(OpenApi)]
@@ -241,6 +293,20 @@ pub const APP_CALLED_PREFIXES: &[&str] = &[
         crate::handlers::otp::otp_verify,
         crate::handlers::email_otp::email_otp_send,
         crate::handlers::email_otp::email_otp_verify,
+        crate::handlers::magic_link::magic_link_send,
+        crate::handlers::magic_link::magic_link_verify,
+        crate::handlers::sso::sso_start,
+        crate::handlers::sso_handoff::sso_handoff,
+        crate::handlers::recovery_ladder::initiate_recovery,
+        crate::handlers::recovery_ladder::send_recovery_code,
+        crate::handlers::recovery_ladder::verify_recovery,
+        crate::handlers::recovery_ladder::complete_recovery,
+        crate::handlers::recovery_hold::cancel_by_link,
+        crate::handlers::recovery_contacts::list_recovery_contacts,
+        crate::handlers::recovery_contacts::add_recovery_contact,
+        crate::handlers::recovery_contacts::remove_recovery_contact,
+        crate::handlers::organizations::accept_invitation,
+        crate::handlers::consents::list_public_notices,
         crate::handlers::social::social_token,
         crate::handlers::register_email::register_email_start,
         crate::handlers::register_email::register_email_verify,
@@ -340,7 +406,7 @@ pub const APP_CALLED_PREFIXES: &[&str] = &[
         license(name = "Proprietary")
     ),
     components(
-        schemas(ApiErrorPlain, ApiErrorCoded, CodedError, CodedErrorBody, OAuthError),
+        schemas(ApiErrorPlain, ErrorBody, CodedError, CodedErrorBody, OAuthError),
         responses(EmptyRefusal)
     ),
     modifiers(&BearerScheme)
@@ -393,11 +459,11 @@ pub fn oauth_authorize() {}
     request_body(content = crate::handlers::authorize::AuthorizeLoginRequest, content_type = "application/x-www-form-urlencoded"),
     responses(
         (status = 200, description = "The code is issued: where to send the browser", body = RedirectUriResponse),
-        (status = 400, description = "Bad request", body = ApiErrorPlain),
-        (status = 401, description = "Invalid or expired token", body = ApiErrorPlain),
-        (status = 403, description = "Consent is required (`consent_required`)", body = ApiErrorCoded),
-        (status = 503, description = "Unavailable", body = ApiErrorPlain),
-        (status = 429, response = EmptyRefusal)
+        (status = 400, description = "Bad request", body = ErrorBody),
+        (status = 401, description = "Invalid or expired token", body = ErrorBody),
+        (status = 403, description = "Consent is required (`consent_required`)", body = ErrorBody),
+        (status = 503, description = "Unavailable", body = ErrorBody),
+        (status = 429, description = "Too many requests", body = ErrorBody)
     )
 )]
 #[allow(dead_code)]
@@ -419,7 +485,7 @@ pub fn oauth_authorize_login() {}
         license(name = "Proprietary")
     ),
     components(
-        schemas(ApiErrorCoded),
+        schemas(ErrorBody),
         responses(EmptyRefusal)
     ),
     modifiers(&BearerScheme)
@@ -574,13 +640,26 @@ mod tests {
     }
 
     #[test]
-    fn openapi_has_the_four_error_schemas() {
+    fn openapi_has_the_error_schemas() {
         let doc = serde_json::to_value(ApiDoc::openapi()).unwrap();
         let schemas = &doc["components"]["schemas"];
-        for name in ["ApiErrorPlain", "ApiErrorCoded", "CodedError", "OAuthError"] {
+        for name in ["ErrorBody", "CodedError", "OAuthError"] {
             assert!(schemas.get(name).is_some(), "{name} missing");
         }
-        assert!(doc["components"]["responses"].get("EmptyRefusal").is_some());
+        let listed: BTreeSet<&str> = schemas["ErrorBody"]["properties"]["error"]["enum"]
+            .as_array()
+            .expect("ErrorBody.error has an enum")
+            .iter()
+            .map(|v| v.as_str().unwrap())
+            .collect();
+        for code in crate::error_code::ErrorCode::ALL {
+            assert!(
+                listed.contains(code.as_str()),
+                "ErrorBody.error lacks {}",
+                code.as_str()
+            );
+        }
+        assert!(schemas["ErrorBody"]["properties"]["retry_after"].is_object());
     }
 
     /// The `(method, path)` pairs `doc` documents, with `{x}` written as the router's `:x`.
@@ -666,8 +745,11 @@ mod tests {
                 "/organizations",
                 "/_test",
             ] {
+                // The one organization route the hosted pages call.
+                let hosted_invitation =
+                    method == "POST" && path == "/organizations/invitations/:token/accept";
                 assert!(
-                    !path.starts_with(banned),
+                    hosted_invitation || !path.starts_with(banned),
                     "{method} {path} must not be in the public document"
                 );
             }
@@ -694,6 +776,28 @@ mod tests {
             assert_eq!(class, Some(RouteClass::Service), "{method} {path}");
             assert!(path.starts_with("/internal/"), "{path}");
             assert!(!docs.contains(&(method.clone(), path.clone())));
+        }
+    }
+
+    /// Neither the public nor the internal document names a console route: `RouteClass::Admin` is the declaration that `/admin/*`
+    /// stays undocumented.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn no_document_names_an_admin_route() {
+        let recorded = recorded().await;
+        // `ManagementApiDoc` is left out on purpose: it documents the management-key and client
+        // routes, which are `Admin` routes a management key may call.
+        for doc in [ApiDoc::openapi(), InternalApiDoc::openapi()] {
+            for (method, path) in documented(&doc) {
+                let class = recorded
+                    .iter()
+                    .find(|r| r.method == method && r.path == path)
+                    .map(|r| r.class);
+                assert_ne!(
+                    class,
+                    Some(RouteClass::Admin),
+                    "{method} {path} is an Admin route"
+                );
+            }
         }
     }
 

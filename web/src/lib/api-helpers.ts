@@ -3,7 +3,7 @@
  */
 
 import { beginSsoFlow, type OAuthParams } from '@/lib/oauth'
-import { serverText } from '@/lib/errors'
+import { errorCode, serverText } from '@/lib/errors'
 import { ApiError, authApi, authedFetch, errorFromResponse } from '@/lib/api'
 import type {
   AppBrandingView, BrandAsset, BrandPreviewAnswer, BrandSettings, DeploymentBrandingView, Texts,
@@ -19,7 +19,7 @@ import type { OutboxStatus, ReconcileReport } from '@/lib/permissionsSync'
 import type { RevokeBody, SigningKeyRow, SigningKeysResponse } from '@/lib/signingKeys'
 import type { CreateBody, CreatedManagementKey, ManagementKeyList } from '@/lib/managementKeys'
 import type { OrgBrandingView, OrgBrandSettings } from '@/lib/orgBranding'
-import { getLocale, tr } from '@/lib/i18n'
+import { getLocale } from '@/lib/i18n'
 import type { CreateBody as LogStreamCreate, ListAnswer as LogStreamList, UpdateBody as LogStreamUpdate, WriteAnswer as LogStreamWrite } from '@/lib/logStreams'
 import type {
   Channel as MessagingChannel, ChannelView as MessagingChannelView, MessagingView, SaveBody as MessagingSaveBody,
@@ -232,7 +232,7 @@ export async function identifyAccount<T>(
 
 /** Whether the server asked for the security check (`403 captcha_required`). */
 export function isCaptchaRequired(err: unknown): boolean {
-  return err instanceof ApiError && err.status === 403 && codeOf(err) === 'captcha_required'
+  return err instanceof ApiError && err.status === 403 && errorCode(err) === 'captcha_required'
 }
 
 // ── OTP Helpers ─────────────────────────────────────────────────────
@@ -367,7 +367,7 @@ export async function completePasswordChange(
 
 /** The change token is gone (spent, expired after 5 minutes, or the account changed): sign in again from the start. */
 export function isPasswordChangeTokenExpired(err: unknown): boolean {
-  return err instanceof ApiError && err.status === 400 && /expired\. Sign in again/i.test(err.message)
+  return errorCode(err) === 'password_change_expired'
 }
 
 /** Verify MFA (TOTP or backup code) */
@@ -553,18 +553,6 @@ export async function finishEmailSignup(
 
 // ── Error Helpers ───────────────────────────────────────────────────
 
-/** The `error` code of a server answer (`{"error":"sso_required"}`), or the message when it has none. */
-export function codeOf(err: unknown): string {
-  if (!(err instanceof ApiError)) return err instanceof Error ? err.message : ''
-  const b = err.body && typeof err.body === 'object' ? (err.body as Record<string, unknown>) : {}
-  return typeof b.error === 'string' ? b.error : err.message
-}
-
-/** Seconds a 429 asks the caller to wait (`Retry-After`), or null. */
-export function retryAfterSeconds(err: unknown): number | null {
-  return err instanceof ApiError && err.status === 429 && err.retryAfter ? err.retryAfter : null
-}
-
 /** What a slug must look like to be put in a path: the same shape the server's organization slugs have. */
 const SLUG_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/
 
@@ -574,7 +562,7 @@ const SLUG_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/
  * is never followed, so a crafted one cannot send the browser anywhere but this service's own `/sso/<slug>/...`.
  */
 export function ssoRequiredSlug(err: unknown): string | null {
-  if (!(err instanceof ApiError) || err.status !== 403 || codeOf(err) !== 'sso_required') return null
+  if (!(err instanceof ApiError) || err.status !== 403 || errorCode(err) !== 'sso_required') return null
   const b = (err.body && typeof err.body === 'object' ? err.body : {}) as Record<string, unknown>
   const slug = typeof b.org_slug === 'string' ? b.org_slug : ''
   return SLUG_PATTERN.test(slug) ? slug : null
@@ -675,101 +663,13 @@ export async function linkVerify(pending: string, method: 'passkey' | 'totp' | '
   return res.handoff
 }
 
-/** Parse a user-friendly error message from a caught error */
-export function friendlyError(err: unknown): string {
-  // The hosted pages' words, in the page's language (lib/i18n.ts); the console reads them in English.
-  if (err instanceof Error) {
-    const msg = err.message
-    const code = codeOf(err)
-    const wait = retryAfterSeconds(err)
-    if (wait) return tooManyWait(wait)
-    if (err instanceof ApiError && err.status === 429) return tr('err.too_many_wait_minutes', "Too many attempts. Wait a few minutes and try again.")
-    if (code === 'account_suspended') return tr('err.account_suspended', "This account is suspended. Contact support if you think this is a mistake.")
-    if (code === 'account_inactive' || code === 'account_unavailable') return tr('err.account_inactive', "This account can't sign in. Contact support.")
-    if (code === 'invalid_session') return tr('err.invalid_session', "Couldn't finish signing in. Sign in again.")
-    if (code === 'origin_refused') return tr('err.origin_refused', "Couldn't send that from this page. Reload the page and try again.")
-    if (code === 'sso_required') return tr('err.sso_required', "Your organization requires single sign-on. Taking you there…")
-    // Right password, but nobody confirmed this address: a code sent to it confirms it.
-    if (code === 'email_not_verified') return tr('err.email_not_verified', "This email isn't confirmed yet. Sign in with a code sent to it instead.")
-    if (code === 'password_login_disabled') return tr('err.password_disabled', "Your organization doesn't allow password sign-in. Use a code or your organization's single sign-on.")
-    if (code === 'sign_in_experience_unavailable' || code === 'org_policy_unavailable' || (err instanceof ApiError && err.status === 503)) {
-      return tr('err.unavailable', "Sign-in is temporarily unavailable. Try again shortly.")
-    }
-    // Map backend errors to user-friendly messages
-    if (msg.includes('temporarily locked')) return msg // Already user-friendly with seconds
-    if (msg.includes('Password has expired')) return tr('err.password_expired', "Your password has expired. Reset it to sign in.")
-    if (msg.includes('Password reset required')) return tr('err.password_reset_required', "Reset your password before you sign in.")
-    if (msg.includes('does not have a password') || msg.includes('OTP login only')) return tr('ul.this_account_uses_otp_login_only', "This account signs in with a code only.")
-    if (msg.includes('No account is linked')) return tr('err.no_account', "No account uses this email address.")
-    if (msg.includes('No pending OTP')) return tr('err.code_expired', "This code has expired. Ask for a new one.")
-    if (code === 'captcha_required') return tr('err.captcha_required', "Complete the security check to continue.")
-    if (code === 'captcha_failed') return tr('err.captcha_failed', "Couldn't pass the security check. Try again.")
-    if (code === 'invalid_or_expired_link') return tr('err.link_expired', "This sign-in link has expired or was already used. Ask for a new one.")
-    if (code === 'method_disabled') return tr('err.method_disabled', "This way of signing in is turned off. Try another way.")
-    if (msg.includes('not configured')) return tr('err.method_unavailable', "This way of signing in is temporarily unavailable.")
-    if (msg.includes('Invalid credentials')) return tr('err.wrong_password', "Wrong password. Try again.")
-    if (msg.includes('Invalid OTP') || msg.includes('Invalid verification')) return tr('err.wrong_code', "That code isn't right. Try again.")
-    if (msg.includes('Invalid or expired MFA')) return tr('ul.session_expired_please_sign_in_again', "Your session ended. Sign in again.")
-    if (msg.includes('Too many MFA attempts')) return tr('err.too_many_sign_in_again', "Too many attempts. Sign in again.")
-    if (msg.includes('Too many OTP')) return tr('err.too_many_codes', "Too many codes sent. Wait a few minutes and try again.")
-    if (msg.includes('Too many new accounts')) return tr('err.too_many_accounts', "Too many accounts created. Try again later.")
-    if (err instanceof TypeError) return tr('common.network_error', "Couldn't reach the server. Check your connection and try again.")
-    return msg
-  }
-  return tr('err.unknown', "Something went wrong. Try again.")
-}
-
-/** "Too many attempts. Try again in …" in the page's language, rounded as `waitText` rounds. */
-function tooManyWait(seconds: number): string {
-  if (seconds < 90) return tr('err.wait_seconds', "Too many attempts. Try again in {n} seconds.", { n: Math.max(1, Math.round(seconds)) })
-  const mins = Math.round(seconds / 60)
-  if (mins < 90) return tr('err.wait_minutes', "Too many attempts. Try again in {n} minutes.", { n: mins })
-  return tr('err.wait_hours', "Too many attempts. Try again in {n} hours.", { n: Math.round(mins / 60) })
-}
-
-/** Check if error indicates user needs to reset password */
-export function isPasswordResetRequired(err: unknown): boolean {
-  if (err instanceof Error) {
-    return err.message.includes('Password has expired') ||
-           err.message.includes('Password reset required')
-  }
-  return false
-}
-
-/** Check if error indicates account is locked, extract seconds if available */
-export function parseLockoutSeconds(err: unknown): number | null {
-  if (err instanceof Error) {
-    const match = err.message.match(/Try again in (\d+) seconds/)
-    if (match) return parseInt(match[1], 10)
-  }
-  return null
-}
-
-/** Check if error means "no password set" */
-export function isNoPasswordError(err: unknown): boolean {
-  if (err instanceof Error) {
-    return err.message.includes('does not have a password') ||
-           err.message.includes('OTP login only')
-  }
-  return false
-}
-
-/** Check if error means MFA session expired/burned */
 /**
  * A sign-in's forced-enrolment token on an account that already has a passkey or an authenticator app (server 39550c8:
  * `403 {"error":"existing_factor_sign_in_required","message":…}`). The person signs in with that factor and adds the
  * new one from Security, with a step-up proof.
  */
 export function isExistingFactorRefusal(err: unknown): boolean {
-  return err instanceof ApiError && err.status === 403 && codeOf(err) === 'existing_factor_sign_in_required'
-}
-
-export function isMfaExpired(err: unknown): boolean {
-  if (err instanceof Error) {
-    return err.message.includes('Invalid or expired MFA') ||
-           err.message.includes('Too many MFA attempts')
-  }
-  return false
+  return err instanceof ApiError && err.status === 403 && errorCode(err) === 'existing_factor_sign_in_required'
 }
 
 // ── Magic link ──────────────────────────────────────────────────────

@@ -22,10 +22,11 @@ import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { SoftField } from '@/components/soft/soft-kit'
 import { CaptchaWidget, useCaptchaGate } from '@/components/CaptchaWidget'
-import { apiPost, friendlyError, isCaptchaRequired, sendRecoveryCode, startRecovery } from '@/lib/api-helpers'
+import { apiPost, isCaptchaRequired, sendRecoveryCode, startRecovery } from '@/lib/api-helpers'
 import { getOAuthParams } from '@/lib/oauth'
 import { BackButton, IconBadge, OtpField, StepHeader, SubmitButton, TextLink } from '@/pages/auth/signin-parts'
 import { getLocale, tr } from '@/lib/i18n'
+import { describeError } from '@/lib/errors'
 
 type Rung = 'phone_code' | 'email_code' | 'backup_code'
 type Step = 'identify' | 'choose' | 'code' | 'new_password' | 'done'
@@ -44,7 +45,7 @@ function recoveryError(err: unknown): string {
   if (msg === 'invalid_code')
     return tr('recover.invalid_code', "That didn't work. Check the code, or try another way. After 5 tries, wait an hour.")
   if (msg === 'invalid_token') return tr('recover.expired', "This recovery has expired. Start again.")
-  return friendlyError(err)
+  return describeError(err)
 }
 
 export function RecoverAccount() {
@@ -83,7 +84,7 @@ export function RecoverAccount() {
       } catch (err) {
         // Asked about many identifiers: show the widget and send its token with the next try.
         if (!isCaptchaRequired(err) || !gate.captcha) throw err
-        if (!challenged) { setChallenged(true); setError(friendlyError(err)); return }
+        if (!challenged) { setChallenged(true); setError(describeError(err)); return }
         res = await gate.run((token) => startRecovery(id, token, clientId))
       }
       setAttemptId(res.attempt_id)

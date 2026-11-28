@@ -74,6 +74,18 @@ describe('isTokenRefusal', () => {
   test('an empty 401, the bare-error filler {"error":"Unauthorized"} and token_stale are token refusals', () => {
     expect(new AuthApiError({ status: 401 }).isTokenRefusal).toBe(true);
     expect(new AuthApiError({ status: 401, body: { error: 'Unauthorized' } }).isTokenRefusal).toBe(true);
+    expect(
+      new AuthApiError({ status: 401, body: { error: 'unauthorized', message: 'Unauthorized' } }).isTokenRefusal,
+    ).toBe(true);
+    // A 401 with its own code answers the request: a wrong password is not a stale token.
+    expect(
+      new AuthApiError({ status: 401, body: { error: 'invalid_credentials', message: 'Invalid credentials' } })
+        .isTokenRefusal,
+    ).toBe(false);
+    expect(
+      new AuthApiError({ status: 401, body: { error: 'unauthorized', message: 'Unauthorized', detail: 'x' } })
+        .isTokenRefusal,
+    ).toBe(false);
     expect(new AuthApiError({ status: 401, body: { error: 'token_stale', message: 'stale' } }).isTokenRefusal).toBe(true);
   });
   test('a 401 with an answer, or another status, is not', () => {

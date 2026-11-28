@@ -46,12 +46,9 @@ use uuid::Uuid;
 
 use super::mfa_policy::SignInOutcome;
 use super::org_sign_in::{require_org_sign_in, SignInError, SignInMethod};
-use super::register::ErrorResponse;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
-/// Wire code of a provider that is switched on but has no client id to verify tokens for.
-const NOT_CONFIGURED_CODE: &str = "social_provider_not_configured";
 /// The fixed message that goes with it; the same for every provider and every endpoint.
 const NOT_CONFIGURED_MESSAGE: &str = "This sign-in provider is not configured";
 /// An ID token may not have been issued longer ago than this.
@@ -138,13 +135,13 @@ struct VerifiedIdentity {
     request_body = SocialTokenRequest,
     responses(
         (status = 200, description = "Success", body = SignInOutcome<SocialTokenResponse>),
-        (status = 401, description = "Unauthorized", body = crate::openapi::ApiErrorPlain),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody),
         (status = 403, description = "Refused", body = crate::handlers::org_sign_in::OrgSignInRefusal),
-        (status = 429, response = crate::openapi::EmptyRefusal),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 409, description = "Conflict", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain)
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody),
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 409, description = "Conflict", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn social_token(
@@ -152,16 +149,12 @@ pub async fn social_token(
     headers: HeaderMap,
     Json(req): Json<SocialTokenRequest>,
 ) -> Result<Json<SignInOutcome<SocialTokenResponse>>, SignInError> {
-    let provider: SocialProvider = req
-        .provider
-        .parse()
-        .map_err(|()| bad_request("Unsupported provider (expected 'google' or 'apple')"))?;
+    let provider: SocialProvider = req.provider.parse().map_err(|()| unsupported_provider())?;
     super::sign_in_experience::require_method(
         &state,
         super::sign_in_experience::Method::Social(provider.as_str()),
     )
-    .await
-    .map_err(super::sign_in_experience::plain_error)?;
+    .await?;
 
     // 1. Verify the ID token (signature + iss/aud/exp/iat/nonce). Fail-closed.
     let mut identity =
@@ -191,12 +184,9 @@ pub async fn social_token(
     let (user, is_new) = find_or_create_social_user(&state, provider, &identity, &headers).await?;
 
     if user.status.is_retired() {
-        return Err(SignInError::from((
-            StatusCode::UNAUTHORIZED,
-            Json(ErrorResponse {
-                error: "Account is unavailable".to_string(),
-            }),
-        )));
+        return Err(
+            ApiError::from_code(ErrorCode::AccountUnavailable, "Account is unavailable").into(),
+        );
     }
 
     // 3. The organization that owns the account's email domain may require its own SSO.
@@ -267,7 +257,7 @@ pub(crate) async fn issue_social_session(
     client_id: Option<&str>,
     app_source: Option<&str>,
     is_new: bool,
-) -> Result<IssuedSocialSession, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<IssuedSocialSession, ApiError> {
     let lullaby_claims = super::claims::build_lullaby_claims_for_session(
         state,
         &crate::handlers::claims::ClaimsRequest::new(
@@ -293,7 +283,7 @@ pub(crate) async fn issue_social_session(
         )
         .map_err(|e| {
             tracing::error!("Failed to create access token: {}", e);
-            internal("Failed to create session")
+            ApiError::internal()
         })?;
 
     let refresh_token = state.jwt_service.create_refresh_token();
@@ -336,7 +326,7 @@ pub(crate) async fn issue_social_session(
         .await
         .map_err(|e| {
             tracing::error!("Failed to create session: {}", e);
-            internal("Failed to create session")
+            ApiError::internal()
         })?;
 
     Ok(IssuedSocialSession {
@@ -364,7 +354,7 @@ async fn find_or_create_social_user(
     provider: SocialProvider,
     identity: &VerifiedIdentity,
     headers: &HeaderMap,
-) -> Result<(User, bool), (StatusCode, Json<ErrorResponse>)> {
+) -> Result<(User, bool), ApiError> {
     let social = state.storage.social();
     let users = state.storage.users();
 
@@ -390,17 +380,17 @@ async fn find_or_create_social_user(
             }
             Ok(None) => {
                 tracing::error!(user_id = %acct.user_id, "social link points to a missing user");
-                return Err(internal("Internal error"));
+                return Err(ApiError::internal());
             }
             Err(e) => {
                 tracing::error!("Failed to load linked user: {}", e);
-                return Err(internal("Internal error"));
+                return Err(ApiError::internal());
             }
         },
         Ok(None) => {}
         Err(e) => {
             tracing::error!("social account lookup failed: {}", e);
-            return Err(internal("Internal error"));
+            return Err(ApiError::internal());
         }
     }
 
@@ -421,7 +411,7 @@ async fn find_or_create_social_user(
             .await
             .map_err(|e| {
                 tracing::error!("settle proven email failed: {}", e);
-                internal("Internal error")
+                ApiError::internal()
             })?;
             match users.get_by_email(&normalized).await {
                 Ok(Some(mut user)) => {
@@ -430,7 +420,7 @@ async fn find_or_create_social_user(
                     // provider (a recycled mailbox has a new `sub`).
                     let linked = social.list_by_user(user.id).await.map_err(|e| {
                         tracing::error!("Failed to list social accounts: {}", e);
-                        internal("Internal error")
+                        ApiError::internal()
                     })?;
                     if linked.iter().any(|a| a.provider == provider) {
                         return Err(provider_already_linked(provider));
@@ -443,7 +433,7 @@ async fn find_or_create_social_user(
                 Ok(None) => {}
                 Err(e) => {
                     tracing::error!("email lookup failed: {}", e);
-                    return Err(internal("Internal error"));
+                    return Err(ApiError::internal());
                 }
             }
         }
@@ -455,7 +445,12 @@ async fn find_or_create_social_user(
         .as_deref()
         .map(|e| e.trim().to_lowercase())
         .filter(|e| !e.is_empty())
-        .ok_or_else(|| bad_request("Provider did not return an email address"))?;
+        .ok_or_else(|| {
+            ApiError::from_code(
+                ErrorCode::SocialEmailMissing,
+                "Provider did not return an email address",
+            )
+        })?;
 
     // Rate-limit account creation per IP (mirrors otp.rs).
     let client_ip = super::login::extract_ip(headers);
@@ -467,15 +462,14 @@ async fn find_or_create_social_user(
         .await
         .map_err(|e| {
             tracing::error!("Account creation rate limit check failed: {}", e);
-            internal("Internal error")
+            ApiError::internal()
         })?;
     if !allowed {
-        return Err((
-            StatusCode::TOO_MANY_REQUESTS,
-            Json(ErrorResponse {
-                error: "Too many new accounts created. Please try again later.".to_string(),
-            }),
-        ));
+        return Err(ApiError::from_code(
+            ErrorCode::RateLimited,
+            "Too many new accounts created. Please try again later.",
+        )
+        .with_retry_after(3600));
     }
 
     let mut user = User::new(email, String::new());
@@ -486,7 +480,7 @@ async fn find_or_create_social_user(
 
     users.create(&user).await.map_err(|e| {
         tracing::error!("Failed to create user: {}", e);
-        internal("Failed to create account")
+        ApiError::internal()
     })?;
 
     link_account(state, provider, identity, user.id).await?;
@@ -502,7 +496,7 @@ async fn link_account(
     provider: SocialProvider,
     identity: &VerifiedIdentity,
     user_id: Uuid,
-) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
+) -> Result<(), ApiError> {
     let now = Utc::now();
     let account = SocialAccount {
         id: Uuid::new_v4(),
@@ -523,11 +517,11 @@ async fn link_account(
         Ok(CreateLink::ProviderAlreadyLinked) => Err(provider_already_linked(provider)),
         Ok(CreateLink::IdentityTaken) => {
             tracing::error!("Failed to link social account: identity already linked");
-            Err(internal("Failed to link account"))
+            Err(ApiError::internal())
         }
         Err(e) => {
             tracing::error!("Failed to link social account: {}", e);
-            Err(internal("Failed to link account"))
+            Err(ApiError::internal())
         }
     }
 }
@@ -575,7 +569,10 @@ impl SocialVerifyError {
 
 /// `400 social_provider_not_configured` with its fixed message.
 fn not_configured() -> ApiError {
-    ApiError::bad_request(NOT_CONFIGURED_CODE, NOT_CONFIGURED_MESSAGE)
+    ApiError::from_code(
+        ErrorCode::SocialProviderNotConfigured,
+        NOT_CONFIGURED_MESSAGE,
+    )
 }
 
 /// The client ids a provider's tokens may be issued to; empty when the provider is switched off
@@ -609,9 +606,9 @@ fn native_verify_error(
     provider: SocialProvider,
     e: &SocialVerifyError,
     id_token: &str,
-) -> (StatusCode, Json<ErrorResponse>) {
+) -> ApiError {
     if matches!(e, SocialVerifyError::NotConfigured) {
-        return super::sign_in_experience::plain_error(not_configured());
+        return not_configured();
     }
     let malformed = matches!(e, SocialVerifyError::Upstream(UpstreamError::IdToken(m)) if m == MALFORMED_ID_TOKEN);
     if provider == SocialProvider::Google && malformed && is_bare_google_issuer(id_token) {
@@ -619,12 +616,7 @@ fn native_verify_error(
     } else {
         tracing::warn!(provider = %provider, "Social ID token verification failed: {}", e);
     }
-    (
-        StatusCode::UNAUTHORIZED,
-        Json(ErrorResponse {
-            error: "Invalid social login token".to_string(),
-        }),
-    )
+    ApiError::from_code(ErrorCode::SocialTokenInvalid, "Invalid social login token")
 }
 
 /// Whether the (unverified) payload of `id_token` names exactly `accounts.google.com` as its
@@ -807,8 +799,8 @@ pub struct SocialAuthorizeQuery {
     params(SocialAuthorizeQuery),
     responses(
         (status = 307, description = "Redirect to Google"),
-        (status = 400, description = "`social_provider_not_configured`, an unknown client or a redirect_uri the client has not registered", body = crate::openapi::ApiErrorPlain),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "`social_provider_not_configured`, an unknown client or a redirect_uri the client has not registered", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn google_authorize(
@@ -832,8 +824,8 @@ pub async fn google_authorize(
     params(SocialAuthorizeQuery),
     responses(
         (status = 307, description = "Redirect to Apple"),
-        (status = 400, description = "`social_provider_not_configured`, an unknown client or a redirect_uri the client has not registered", body = crate::openapi::ApiErrorPlain),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "`social_provider_not_configured`, an unknown client or a redirect_uri the client has not registered", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn apple_authorize(
@@ -881,14 +873,13 @@ async fn social_authorize(
             .get("Authorization")
             .and_then(|h| h.to_str().ok())
             .and_then(|h| h.strip_prefix("Bearer "))
-            .ok_or(ApiError::unauthorized(
-                "bearer_token_required_for_mode",
+            .ok_or(ApiError::from_code(
+                ErrorCode::BearerTokenRequiredForMode,
                 "Bearer token required for mode=link",
             ))?;
-        let claims = state
-            .verify_bearer(token)
-            .await
-            .map_err(|_| ApiError::unauthorized("invalid_access_token", "Invalid access token"))?;
+        let claims = state.verify_bearer(token).await.map_err(|_| {
+            ApiError::from_code(ErrorCode::InvalidAccessToken, "Invalid access token")
+        })?;
         // A session signed in through an organization's IdP cannot link a provider.
         let (user, binding) = super::require_user_subject(state, &claims).await?;
         crate::sso_binding::refuse_if_bound(&binding)?;
@@ -961,9 +952,9 @@ pub struct SocialCallbackQuery {
     params(SocialCallbackQuery),
     responses(
         (status = 303, description = "Redirect to the client with a code, or back to it with an error"),
-        (status = 400, description = "Invalid state or provider error", body = crate::openapi::ApiErrorPlain),
-        (status = 502, description = "Token exchange with the provider failed", body = crate::openapi::ApiErrorPlain),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "Invalid state or provider error", body = crate::openapi::ErrorBody),
+        (status = 502, description = "Token exchange with the provider failed", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn google_callback(
@@ -1008,9 +999,9 @@ pub struct AppleCallbackForm {
     request_body(content = AppleCallbackForm, content_type = "application/x-www-form-urlencoded"),
     responses(
         (status = 303, description = "Redirect to the client with a code, or back to it with an error"),
-        (status = 400, description = "Invalid state or provider error", body = crate::openapi::ApiErrorPlain),
-        (status = 502, description = "Token exchange with the provider failed", body = crate::openapi::ApiErrorPlain),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "Invalid state or provider error", body = crate::openapi::ErrorBody),
+        (status = 502, description = "Token exchange with the provider failed", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn apple_callback(
@@ -1043,16 +1034,19 @@ async fn social_callback(
 ) -> Result<Response, ApiError> {
     if let Some(err) = error {
         tracing::warn!(provider = %provider, error = %err, "Social provider returned an error");
-        return Err(ApiError::bad_request(
-            "provider_error",
+        return Err(ApiError::from_code(
+            ErrorCode::ProviderError,
             format!("{} sign-in error", provider),
         ));
     }
-    let code = code.ok_or(ApiError::bad_request(
-        "missing_authorization_code",
+    let code = code.ok_or(ApiError::from_code(
+        ErrorCode::MissingAuthorizationCode,
         "Missing authorization code",
     ))?;
-    let state_id = state_id.ok_or(ApiError::bad_request("missing_state", "Missing state"))?;
+    let state_id = state_id.ok_or(ApiError::from_code(
+        ErrorCode::MissingState,
+        "Missing state",
+    ))?;
 
     // Consume the one-time CSRF state.
     let login_state = state
@@ -1060,13 +1054,13 @@ async fn social_callback(
         .social()
         .consume_state(&state_id)
         .await?
-        .ok_or(ApiError::bad_request(
-            "invalid_or_expired_state",
+        .ok_or(ApiError::from_code(
+            ErrorCode::InvalidOrExpiredState,
             "Invalid or expired state",
         ))?;
     if login_state.provider != provider {
-        return Err(ApiError::bad_request(
-            "state_provider_mismatch",
+        return Err(ApiError::from_code(
+            ErrorCode::StateProviderMismatch,
             "State/provider mismatch",
         ));
     }
@@ -1075,8 +1069,8 @@ async fn social_callback(
         .oauth_params
         .get("redirect_uri")
         .and_then(|v| v.as_str())
-        .ok_or(ApiError::bad_request(
-            "state_missing_redirect_uri",
+        .ok_or(ApiError::from_code(
+            ErrorCode::StateMissingRedirectUri,
             "State missing redirect_uri",
         ))?
         .to_string();
@@ -1098,8 +1092,8 @@ async fn social_callback(
         provider
     );
     // Every state the authorize step saves carries a nonce; one without is not ours.
-    let nonce = login_state.nonce.as_deref().ok_or(ApiError::bad_request(
-        "invalid_or_expired_state",
+    let nonce = login_state.nonce.as_deref().ok_or(ApiError::from_code(
+        ErrorCode::InvalidOrExpiredState,
         "Invalid or expired state",
     ))?;
     let mut identity = exchange_and_verify(state, provider, &code, &callback, nonce)
@@ -1109,10 +1103,10 @@ async fn social_callback(
             match e {
                 SocialVerifyError::NotConfigured => not_configured(),
                 e if e.is_exchange() => {
-                    ApiError::bad_gateway("token_exchange_failed", "Token exchange failed")
+                    ApiError::from_code(ErrorCode::TokenExchangeFailed, "Token exchange failed")
                 }
-                _ => ApiError::bad_request(
-                    "id_token_validation_failed",
+                _ => ApiError::from_code(
+                    ErrorCode::IdTokenValidationFailed,
                     "ID token validation failed",
                 ),
             }
@@ -1136,8 +1130,8 @@ async fn social_callback(
             .get("link_user_id")
             .and_then(|v| v.as_str())
             .and_then(|s| Uuid::parse_str(s).ok())
-            .ok_or(ApiError::bad_request(
-                "link_state_missing_user",
+            .ok_or(ApiError::from_code(
+                ErrorCode::LinkStateMissingUser,
                 "Link state missing user",
             ))?;
 
@@ -1169,9 +1163,7 @@ async fn social_callback(
     }
 
     // Find or create the account (shared with the native flow).
-    let (user, _is_new) = find_or_create_social_user(state, provider, &identity, headers)
-        .await
-        .map_err(api_error)?;
+    let (user, _is_new) = find_or_create_social_user(state, provider, &identity, headers).await?;
 
     // Issue a one-time auth code + redirect back to the client (no tokens in
     // the URL — the client exchanges the code via POST /token, like SSO).
@@ -1192,8 +1184,8 @@ async fn complete_web_social_link(
         .await
     {
         Ok(Some(existing)) if existing.user_id != user_id => {
-            return Err(ApiError::conflict(
-                "this_social_account_is_already",
+            return Err(ApiError::from_code(
+                ErrorCode::SocialAccountInUse,
                 "This social account is already linked to another user",
             ));
         }
@@ -1208,9 +1200,7 @@ async fn complete_web_social_link(
                     identity.avatar_url.as_deref(),
                 )
                 .await;
-            return apply_social_email_rules(state, user_id, identity)
-                .await
-                .map_err(api_error);
+            return apply_social_email_rules(state, user_id, identity).await;
         }
         Ok(None) => {}
         Err(e) => {
@@ -1229,8 +1219,8 @@ async fn complete_web_social_link(
             ApiError::internal()
         })?;
     if existing_for_user.iter().any(|a| a.provider == provider) {
-        return Err(ApiError::conflict(
-            "provider_already_linked",
+        return Err(ApiError::from_code(
+            ErrorCode::ProviderAlreadyLinked,
             format!(
                 "{} is already linked. Unlink it before linking a different account.",
                 provider
@@ -1238,12 +1228,8 @@ async fn complete_web_social_link(
         ));
     }
 
-    link_account(state, provider, identity, user_id)
-        .await
-        .map_err(api_error)?;
-    apply_social_email_rules(state, user_id, identity)
-        .await
-        .map_err(api_error)
+    link_account(state, provider, identity, user_id).await?;
+    apply_social_email_rules(state, user_id, identity).await
 }
 
 /// Issue a one-time authorization code for `user` and redirect the browser back to the
@@ -1276,9 +1262,7 @@ pub(crate) async fn complete_social_web_login(
             tracing::info!(user_id = %user.id, "Social web login refused by organization policy");
             return Ok(Redirect::to(&url).into_response());
         }
-        Err(SignInError::Plain(status, body) | SignInError::RetryAfter(status, body, _)) => {
-            return Err(ApiError::new(status, "org_policy_unavailable", body.error));
-        }
+        Err(SignInError::Api(e)) => return Err(e),
     }
 
     // No page on this path can ask for a second factor. An account that owes one goes back
@@ -1388,40 +1372,21 @@ fn apple_client_secret(client_id: &str) -> Result<String, String> {
 // Helpers
 // ============================================================================
 
-/// Fold the native flow's `(status, {"error"})` helper errors into `ApiError`
-/// for the web redirect flow. 500s are redacted again by `ApiError`.
-fn api_error((status, body): (StatusCode, Json<ErrorResponse>)) -> ApiError {
-    ApiError::new(status, "social_error", body.0.error)
-}
-
-fn bad_request(msg: &str) -> (StatusCode, Json<ErrorResponse>) {
-    (
-        StatusCode::BAD_REQUEST,
-        Json(ErrorResponse {
-            error: msg.to_string(),
-        }),
+fn unsupported_provider() -> ApiError {
+    ApiError::from_code(
+        ErrorCode::UnsupportedProvider,
+        "Unsupported provider (expected 'google' or 'apple')",
     )
 }
 
 /// 409 for an account that already has an identity for `provider`.
-fn provider_already_linked(provider: SocialProvider) -> (StatusCode, Json<ErrorResponse>) {
-    (
-        StatusCode::CONFLICT,
-        Json(ErrorResponse {
-            error: format!(
-                "{} is already linked. Unlink it before linking a different account.",
-                provider
-            ),
-        }),
-    )
-}
-
-fn internal(msg: &str) -> (StatusCode, Json<ErrorResponse>) {
-    (
-        StatusCode::INTERNAL_SERVER_ERROR,
-        Json(ErrorResponse {
-            error: msg.to_string(),
-        }),
+fn provider_already_linked(provider: SocialProvider) -> ApiError {
+    ApiError::from_code(
+        ErrorCode::ProviderAlreadyLinked,
+        format!(
+            "{} is already linked. Unlink it before linking a different account.",
+            provider
+        ),
     )
 }
 
@@ -1504,14 +1469,14 @@ pub struct SocialLinkResponse {
     operation_id = "list_social_accounts",
     responses(
         (status = 200, description = "Success", body = SocialAccountsListResponse),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
 pub async fn list_social_accounts(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
-) -> Result<Json<SocialAccountsListResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<SocialAccountsListResponse>, ApiError> {
     let accounts = state
         .storage
         .social()
@@ -1519,7 +1484,7 @@ pub async fn list_social_accounts(
         .await
         .map_err(|e| {
             tracing::error!("Failed to list social accounts: {}", e);
-            internal("Internal error")
+            ApiError::internal()
         })?;
 
     Ok(Json(SocialAccountsListResponse {
@@ -1548,8 +1513,8 @@ pub async fn list_social_accounts(
     request_body = SocialTokenRequest,
     responses(
         (status = 200, description = "Success", body = SocialLinkResponse),
-        (status = 409, description = "Conflict", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 409, description = "Conflict", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -1557,11 +1522,8 @@ pub async fn link_social_account(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
     Json(req): Json<SocialTokenRequest>,
-) -> Result<Json<SocialLinkResponse>, (StatusCode, Json<ErrorResponse>)> {
-    let provider: SocialProvider = req
-        .provider
-        .parse()
-        .map_err(|()| bad_request("Unsupported provider (expected 'google' or 'apple')"))?;
+) -> Result<Json<SocialLinkResponse>, ApiError> {
+    let provider: SocialProvider = req.provider.parse().map_err(|()| unsupported_provider())?;
 
     let mut identity =
         verify_provider_id_token(&state, provider, &req.id_token, req.nonce.as_deref())
@@ -1593,11 +1555,9 @@ pub async fn link_social_account(
         .await
     {
         Ok(Some(existing)) if existing.user_id != user_id => {
-            return Err((
-                StatusCode::CONFLICT,
-                Json(ErrorResponse {
-                    error: "This social account is already linked to another user".to_string(),
-                }),
+            return Err(ApiError::from_code(
+                ErrorCode::SocialAccountInUse,
+                "This social account is already linked to another user",
             ));
         }
         Ok(Some(existing)) => {
@@ -1622,7 +1582,7 @@ pub async fn link_social_account(
         Ok(None) => {}
         Err(e) => {
             tracing::error!("social account lookup failed: {}", e);
-            return Err(internal("Internal error"));
+            return Err(ApiError::internal());
         }
     }
 
@@ -1634,7 +1594,7 @@ pub async fn link_social_account(
         .await
         .map_err(|e| {
             tracing::error!("Failed to list social accounts: {}", e);
-            internal("Internal error")
+            ApiError::internal()
         })?;
     if existing_for_user.iter().any(|a| a.provider == provider) {
         return Err(provider_already_linked(provider));
@@ -1663,9 +1623,9 @@ pub async fn link_social_account(
     params(("provider" = String, Path)),
     responses(
         (status = 204, description = "Success"),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -1673,10 +1633,8 @@ pub async fn unlink_social_account(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
     Path(provider_str): Path<String>,
-) -> Result<StatusCode, (StatusCode, Json<ErrorResponse>)> {
-    let provider: SocialProvider = provider_str
-        .parse()
-        .map_err(|()| bad_request("Unsupported provider (expected 'google' or 'apple')"))?;
+) -> Result<StatusCode, ApiError> {
+    let provider: SocialProvider = provider_str.parse().map_err(|()| unsupported_provider())?;
 
     let user = state
         .storage
@@ -1685,16 +1643,9 @@ pub async fn unlink_social_account(
         .await
         .map_err(|e| {
             tracing::error!("Failed to get user: {}", e);
-            internal("Internal error")
+            ApiError::internal()
         })?
-        .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(ErrorResponse {
-                    error: "User not found".to_string(),
-                }),
-            )
-        })?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
 
     let accounts = state
         .storage
@@ -1703,26 +1654,19 @@ pub async fn unlink_social_account(
         .await
         .map_err(|e| {
             tracing::error!("Failed to list social accounts: {}", e);
-            internal("Internal error")
+            ApiError::internal()
         })?;
 
     if !accounts.iter().any(|a| a.provider == provider) {
-        return Err((
-            StatusCode::NOT_FOUND,
-            Json(ErrorResponse {
-                error: format!("{} is not linked to this account", provider),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::SocialAccountNotLinked,
+            format!("{} is not linked to this account", provider),
         ));
     }
 
     let remaining_social = accounts.iter().filter(|a| a.provider != provider).count();
     if !has_login_method_after_unlink(&user, remaining_social) {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Cannot unlink the only sign-in method. Add a phone, password, passkey, or another social account first.".to_string(),
-            }),
-        ));
+        return Err(ApiError::from_code(ErrorCode::LastSignInMethod, "Cannot unlink the only sign-in method. Add a phone, password, passkey, or another social account first."));
     }
 
     let deleted = state
@@ -1732,15 +1676,13 @@ pub async fn unlink_social_account(
         .await
         .map_err(|e| {
             tracing::error!("Failed to unlink social account: {}", e);
-            internal("Internal error")
+            ApiError::internal()
         })?;
 
     if !deleted {
-        return Err((
-            StatusCode::NOT_FOUND,
-            Json(ErrorResponse {
-                error: format!("{} is not linked to this account", provider),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::SocialAccountNotLinked,
+            format!("{} is not linked to this account", provider),
         ));
     }
 
@@ -1754,7 +1696,7 @@ async fn apply_social_email_rules(
     state: &AppState,
     user_id: Uuid,
     identity: &VerifiedIdentity,
-) -> Result<bool, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<bool, ApiError> {
     let mut user = state
         .storage
         .users()
@@ -1762,16 +1704,9 @@ async fn apply_social_email_rules(
         .await
         .map_err(|e| {
             tracing::error!("Failed to get user: {}", e);
-            internal("Internal error")
+            ApiError::internal()
         })?
-        .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(ErrorResponse {
-                    error: "User not found".to_string(),
-                }),
-            )
-        })?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
 
     // Verified real email — never change.
     if !user.is_phone_only() && !user.email.is_empty() && user.email_verified {
@@ -1797,11 +1732,9 @@ async fn apply_social_email_rules(
         // Adopt provider email for phone-only / empty-email users.
         if let Ok(Some(other)) = state.storage.users().get_by_email(&provider_email).await {
             if other.id != user_id {
-                return Err((
-                    StatusCode::CONFLICT,
-                    Json(ErrorResponse {
-                        error: "Provider email is already used by another account".to_string(),
-                    }),
+                return Err(ApiError::from_code(
+                    ErrorCode::SocialEmailInUse,
+                    "Provider email is already used by another account",
                 ));
             }
         }
@@ -1819,7 +1752,7 @@ async fn apply_social_email_rules(
         user.updated_at = Utc::now();
         state.storage.users().update(&user).await.map_err(|e| {
             tracing::error!("Failed to update user email from social link: {}", e);
-            internal("Internal error")
+            ApiError::internal()
         })?;
     }
 

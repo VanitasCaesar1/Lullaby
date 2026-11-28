@@ -76,8 +76,8 @@ fn unavailable(what: &str, e: impl std::fmt::Display) -> ApiError {
     request_body = VerifyRequest,
     responses(
         (status = 200, description = "`valid: true` with the key's facts, or `valid: false`", body = VerifyResponse),
-        (status = 400, description = "Bad body", body = crate::openapi::ApiErrorCoded),
-        (status = 503, description = "Unavailable (never `valid: false`)", body = crate::openapi::ApiErrorCoded),
+        (status = 400, description = "Bad body", body = crate::openapi::ErrorBody),
+        (status = 503, description = "Unavailable (never `valid: false`)", body = crate::openapi::ErrorBody),
         (status = 401, response = crate::openapi::EmptyRefusal),
         (status = 403, response = crate::openapi::EmptyRefusal),
         (status = 429, response = crate::openapi::EmptyRefusal)

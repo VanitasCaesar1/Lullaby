@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from 'react'
-import { apiPost, friendlyError } from '@/lib/api-helpers'
+import { apiPost } from '@/lib/api-helpers'
 import { useAuth } from '@/lib/auth'
 import { tr } from '@/lib/i18n'
 import { StatusCard, StatusLink } from '@/components/StatusCard'
+import { describeError } from '@/lib/errors'
 
 interface EmailVerifyProps {
   token: string
@@ -27,7 +28,7 @@ export function EmailVerify({ token }: EmailVerifyProps) {
       })
       .catch((err) => {
         setStatus('error')
-        setMessage(friendlyError(err))
+        setMessage(describeError(err))
       })
   }, [token])
 

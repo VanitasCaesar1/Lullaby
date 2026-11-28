@@ -4,6 +4,7 @@
  */
 
 import { holdHandoff, shouldHandOff } from './app-handoff'
+import { errorFromResponse } from './api'
 
 export interface OAuthParams {
   clientId: string
@@ -218,7 +219,7 @@ export function isOAuthFlow(oauth: OAuthParams): boolean {
 
 /**
  * Complete the OAuth flow by exchanging the access token for an auth code.
- * Returns the redirect URL on success, or throws with an error message.
+ * Returns the redirect URL on success, or throws an `ApiError` (read it with `describeError`).
  */
 export async function completeOAuthFlow(accessToken: string, oauth: OAuthParams): Promise<string> {
   const params = new URLSearchParams()
@@ -240,7 +241,8 @@ export async function completeOAuthFlow(accessToken: string, oauth: OAuthParams)
     body: params.toString(),
   })
 
-  const data = await res.json().catch(() => null)
+  // Read a copy: a refusal's body is read again by `errorFromResponse`.
+  const data = await res.clone().json().catch(() => null)
 
   if (res.ok && data?.redirect_uri) {
     return data.redirect_uri
@@ -251,5 +253,6 @@ export async function completeOAuthFlow(accessToken: string, oauth: OAuthParams)
     return `/authorize/consent?${params.toString()}`
   }
 
-  throw new Error(data?.error || data?.message || 'Failed to complete sign-in. Please try again.')
+  // An `ApiError` keeps the code, so `describeError` can say it in the page's language.
+  throw await errorFromResponse(res)
 }

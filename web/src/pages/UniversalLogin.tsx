@@ -35,6 +35,7 @@ import { DEFAULT_SIGN_IN_OPTIONS, identifierCopy, normalizePhone, signInOptions 
 import { brandText, setBrandOrganization, useBrand, useClientBranding } from '@/lib/branding'
 import { cleanIdentifier, suggestIdentifier } from '@/lib/identifier-hint'
 import { useProductName } from '@/lib/product'
+import { describeError, errorCode, retryAfterSeconds } from '@/lib/errors'
 import { beginSsoFlow, endSsoFlow, getOAuthParams, isOAuthFlow, completeOAuthFlow, followOAuthResult, type OAuthParams } from '@/lib/oauth'
 import { SSO_ERROR_CODES, ssoErrorText } from '@/lib/ssoErrors'
 import {
@@ -47,7 +48,7 @@ import {
   fetchMfaFactors, fetchCaptchaConfig, identifyAccount, isCaptchaRequired, fetchMagicLinkEnabled, type CaptchaConfig,
   sendMagicLink, rememberOAuthState, saveProfileName, newEmailNext,
   fetchRequiredTerms, acceptTerms, loadPublicSignInExperience, type PendingTerms,
-  friendlyError, redirectIfSsoRequired, ssoRequiredSlug, startSso, codeOf, retryAfterSeconds, isPasswordResetRequired, parseLockoutSeconds, isNoPasswordError, isMfaExpired, isExistingFactorRefusal,
+  redirectIfSsoRequired, ssoRequiredSlug, startSso, isExistingFactorRefusal,
   completePasswordChange, isPasswordChangeTokenExpired,
   type IdentifyResponse, type LoginResponse, type PasskeyLoginResponse,
 } from '@/lib/api-helpers'
@@ -81,10 +82,22 @@ function ssoEnrolToken(err: unknown): string | null {
   return typeof token === 'string' && /^sso_enroll:[A-Za-z0-9_-]{16,128}$/.test(token) ? token : null
 }
 
+/** The second-factor challenge is expired or burned by wrong answers: sign in again from the start. */
+function isMfaChallengeGone(err: unknown): boolean {
+  const code = errorCode(err)
+  return code === 'mfa_expired' || code === 'mfa_attempts_exceeded'
+}
+
 /** What to tell the person when an SSO start was refused: the page's words for a public code, else the usual text. */
 function ssoStartError(err: unknown): string {
-  const code = codeOf(err)
-  return err instanceof ApiError && SSO_ERROR_CODES.includes(code) ? ssoErrorText(code) : friendlyError(err)
+  const code = errorCode(err)
+  return code && SSO_ERROR_CODES.includes(code) ? ssoErrorText(code) : describeError(err)
+}
+
+/** The password policy's refusal, one rule per line (the server joins the rules with ';'), or null for any other error. */
+function passwordPolicyText(err: unknown): string | null {
+  if (errorCode(err) !== 'password_policy' || !(err instanceof Error)) return null
+  return err.message.split(';').map((s) => s.trim()).filter(Boolean).join('\n')
 }
 
 // ── Component ───────────────────────────────────────────────────────
@@ -206,7 +219,7 @@ export function UniversalLogin() {
       void beginEnrollment(enrolToken)
       return
     }
-    setError(friendlyError(err))
+    setError(describeError(err))
     redirectIfSsoRequired(err, oauth, readReturnTo())
   }
 
@@ -617,13 +630,13 @@ export function UniversalLogin() {
         await completeLogin(res.access_token, 'password', res.refresh_token)
       }
     } catch (err) {
-      const lockout = parseLockoutSeconds(err) ?? retryAfterSeconds(err)
+      const lockout = retryAfterSeconds(err)
       if (lockout !== null) {
-        const locked = parseLockoutSeconds(err) !== null
+        const locked = errorCode(err) === 'account_locked'
         setLockoutIsRateLimit(!locked)
         startLockoutTimer(lockout)
         setError('')
-      } else if (isPasswordResetRequired(err)) {
+      } else if (errorCode(err) === 'password_expired') {
         const id = identifier.trim()
         if (isEmail) {
           window.location.href = `/password/reset?email=${encodeURIComponent(id)}`
@@ -631,7 +644,7 @@ export function UniversalLogin() {
           window.location.href = `/reset-password?phone=${encodeURIComponent(id)}`
         }
         return
-      } else if (isNoPasswordError(err)) {
+      } else if (errorCode(err) === 'no_password') {
         setError(t('ul.this_account_uses_otp_login_only', "This account signs in with a code only."))
       } else {
         fail(err)
@@ -664,9 +677,8 @@ export function UniversalLogin() {
           ? t('ul.too_long_sign_in_again', "That took too long. Sign in again.")
           : t('ul.too_long_sign_in_with_given', "That took too long. Sign in again with the password you were given."))
       } else {
-        const msg = err instanceof Error ? err.message : ''
         // The policy's rules come joined with ';': one per line.
-        setError(msg.includes(';') ? msg.split(';').map((s) => s.trim()).filter(Boolean).join('\n') : friendlyError(err))
+        setError(passwordPolicyText(err) ?? describeError(err))
       }
       setLoading(false)
       return
@@ -695,7 +707,7 @@ export function UniversalLogin() {
       // The change stands; only the sign-in after it failed.
       setPassword('')
       goBack('password')
-      setError(`${tr('ul.password_changed', "Your password is changed.")} ${friendlyError(err)}`)
+      setError(`${tr('ul.password_changed', "Your password is changed.")} ${describeError(err)}`)
     } finally {
       setLoading(false)
     }
@@ -782,9 +794,9 @@ export function UniversalLogin() {
       startResendTimer()
       goForward('otp')
     } catch (err) {
-      const msg = err instanceof Error ? err.message : ''
-      if (msg.includes(';')) {
-        setError(msg.split(';').map(s => s.trim()).filter(Boolean).join('\n'))
+      const policy = passwordPolicyText(err)
+      if (policy) {
+        setError(policy)
       } else {
         fail(err)
       }
@@ -809,7 +821,7 @@ export function UniversalLogin() {
       if (openBreachChangeStep(res)) return
       if (res.access_token) await completeLogin(res.access_token, 'password', res.refresh_token)
     } catch (err) {
-      if (isMfaExpired(err)) {
+      if (isMfaChallengeGone(err)) {
         fail(err)
         setTimeout(() => goBack('identify'), 2000)
       } else {
@@ -832,7 +844,7 @@ export function UniversalLogin() {
       if (openBreachChangeStep(res)) return
       if (res.access_token) await completeLogin(res.access_token, 'password', res.refresh_token)
     } catch (err) {
-      if (isMfaExpired(err)) {
+      if (isMfaChallengeGone(err)) {
         fail(err)
         setTimeout(() => goBack('identify'), 2000)
       } else {
@@ -993,7 +1005,7 @@ export function UniversalLogin() {
         setMfaCode('')
       }
     } catch (err) {
-      if (isMfaExpired(err)) enrollmentExpired()
+      if (isMfaChallengeGone(err)) enrollmentExpired()
       else { fail(err); setMfaCode('') }
     } finally {
       setLoading(false)
@@ -1059,7 +1071,7 @@ export function UniversalLogin() {
       return
     }
     await triggerPasskeyMfa(mfaToken, (err) => {
-      if (isMfaExpired(err) || isUnauthorized(err)) enrollmentExpired()
+      if (isMfaChallengeGone(err) || isUnauthorized(err)) enrollmentExpired()
       else setError(t('ul.passkey_saved_but_sign_in_did', "Passkey saved, but couldn't finish signing in. Try again."))
     })
   }

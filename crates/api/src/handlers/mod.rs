@@ -601,14 +601,17 @@ pub(crate) async fn require_active_user(
 pub(crate) fn ensure_user_active(
     user: lullaby_common::User,
 ) -> Result<lullaby_common::User, crate::error::ApiError> {
-    use crate::error::ApiError;
+    use crate::error::{ApiError, ErrorCode};
     use lullaby_common::UserStatus;
 
     match user.status {
         UserStatus::Active => Ok(user),
-        UserStatus::Suspended => Err(ApiError::forbidden("account_suspended", ACCOUNT_SUSPENDED)),
-        UserStatus::Deleted | UserStatus::Merged => Err(ApiError::unauthorized(
-            "account_inactive",
+        UserStatus::Suspended => Err(ApiError::from_code(
+            ErrorCode::AccountSuspended,
+            "This account is suspended",
+        )),
+        UserStatus::Deleted | UserStatus::Merged => Err(ApiError::from_code(
+            ErrorCode::AccountInactive,
             "Account is not active",
         )),
     }
@@ -927,7 +930,10 @@ pub(crate) mod breach_tests {
 
         let res = register(&app, BREACHED).await;
         assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
-        assert_eq!(res.json(), json!({ "error": BREACHED_PASSWORD_MESSAGE }));
+        assert_eq!(
+            res.json(),
+            json!({ "error": "password_policy", "message": BREACHED_PASSWORD_MESSAGE })
+        );
         assert_eq!(stub.hits.load(Ordering::SeqCst), 1);
     }
 
@@ -1007,7 +1013,10 @@ pub(crate) mod breach_tests {
         )
         .await;
         assert_eq!(res.status, StatusCode::BAD_REQUEST);
-        assert_eq!(res.json(), json!({ "error": BREACHED_PASSWORD_MESSAGE }));
+        assert_eq!(
+            res.json(),
+            json!({ "error": "password_policy", "message": BREACHED_PASSWORD_MESSAGE })
+        );
     }
 }
 

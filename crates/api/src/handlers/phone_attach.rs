@@ -397,7 +397,10 @@ pub async fn phone_attach_verify(
         .await
         .map_err(|e| {
             tracing::warn!(user_id = %user_id, error = %e, "OTP verification failed during phone attach");
-            ApiError::unauthorized("otp_invalid", super::otp::client_safe_verify_error(&e))
+            ApiError::unauthorized(
+                "otp_invalid",
+                super::otp::client_safe_verify_error(&e).message().to_string(),
+            )
         })?;
     if !verified {
         return Err(ApiError::unauthorized("otp_invalid", "Invalid OTP code"));

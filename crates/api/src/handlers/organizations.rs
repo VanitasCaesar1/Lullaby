@@ -43,7 +43,7 @@ use lullaby_storage::organizations::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 const MANAGE_SCOPES: [&str; 2] = ["org:members:write", "org:settings:write"];
@@ -541,7 +541,7 @@ pub struct TreeResponse {
     pub tree: TreeNode,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct RoleResponse {
     pub id: Uuid,
     pub name: String,
@@ -1850,7 +1850,7 @@ pub async fn revoke_invitation(
     Ok(StatusCode::NO_CONTENT)
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct AcceptInvitationResponse {
     pub organization_id: Uuid,
     pub roles: Vec<RoleResponse>,
@@ -1860,6 +1860,20 @@ pub struct AcceptInvitationResponse {
 ///
 /// Signed-in user only. The invited email or phone must be the caller's own, and verified.
 /// A token that is unknown, spent, expired or revoked gets one and the same 404.
+#[utoipa::path(
+    post,
+    path = "/organizations/invitations/{token}/accept",
+    tag = "Organizations",
+    params(("token" = String, Path, description = "The 64-character invitation token")),
+    operation_id = "accept_invitation",
+    responses(
+        (status = 200, description = "The invitation is accepted", body = AcceptInvitationResponse),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody),
+        (status = 403, description = "The account is not active, or the invitation is for another account", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Unknown, spent, expired or revoked invitation", body = crate::openapi::ErrorBody)
+    ),
+    security(("bearer" = []))
+)]
 pub async fn accept_invitation(
     State(state): State<AppState>,
     Extension(caller): Extension<Uuid>,
@@ -1867,20 +1881,20 @@ pub async fn accept_invitation(
 ) -> Result<Json<AcceptInvitationResponse>, ApiError> {
     // Tokens are 64 hex characters; anything else cannot match and is not worth a query.
     if token.len() != 64 || !token.chars().all(|c| c.is_ascii_hexdigit()) {
-        return Err(ApiError::not_found(
-            "invitation_not_found",
+        return Err(ApiError::from_code(
+            ErrorCode::InvitationNotFound,
             INVITATION_NOT_FOUND,
         ));
     }
-    let user = state
-        .storage
-        .users()
-        .get(caller)
-        .await?
-        .ok_or_else(|| ApiError::unauthorized("user_not_found", "Unauthorized"))?;
+    let user = state.storage.users().get(caller).await?.ok_or_else(|| {
+        ApiError::from_code(
+            ErrorCode::SessionUserNotFound,
+            "The account for this session no longer exists",
+        )
+    })?;
     if user.status != UserStatus::Active {
-        return Err(ApiError::forbidden(
-            "account_not_active",
+        return Err(ApiError::from_code(
+            ErrorCode::AccountNotActive,
             "Account is not active",
         ));
     }
@@ -1891,7 +1905,7 @@ pub async fn accept_invitation(
         .get_by_token_hash(&token_hash)
         .await?
         .filter(|i| i.status == InvitationStatus::Pending)
-        .ok_or_else(|| ApiError::not_found("invitation_not_found", INVITATION_NOT_FOUND))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::InvitationNotFound, INVITATION_NOT_FOUND))?;
 
     // The invitation belongs to whoever owns the invited address; having the token is not enough.
     let matches = match invitation.invitee_kind {
@@ -1906,8 +1920,8 @@ pub async fn accept_invitation(
     };
     if !matches {
         tracing::warn!(user_id = %caller, invitation_id = %invitation.id, "Invitation accept by a different account");
-        return Err(ApiError::forbidden(
-            "invitation_for_another_account",
+        return Err(ApiError::from_code(
+            ErrorCode::InvitationForAnotherAccount,
             "This invitation was sent to a different account",
         ));
     }
@@ -1918,14 +1932,14 @@ pub async fn accept_invitation(
     let accepted = match outcome {
         AcceptOutcome::Accepted(inv) => inv,
         AcceptOutcome::Unavailable => {
-            return Err(ApiError::not_found(
-                "invitation_not_found",
+            return Err(ApiError::from_code(
+                ErrorCode::InvitationNotFound,
                 INVITATION_NOT_FOUND,
             ))
         }
         AcceptOutcome::MemberSuspended => {
-            return Err(ApiError::forbidden(
-                "membership_suspended",
+            return Err(ApiError::from_code(
+                ErrorCode::MembershipSuspended,
                 "Your membership of this organization is suspended",
             ))
         }

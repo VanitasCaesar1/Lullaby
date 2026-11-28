@@ -32,7 +32,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -42,7 +42,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -95,20 +95,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "403": {
             "description": "No code and no `mfa_change` step-up proof (`error: step_up_required`, `purpose: mfa_change`)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -118,7 +125,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -128,7 +135,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -138,7 +145,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -184,7 +191,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -194,7 +201,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -204,7 +211,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -214,7 +221,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -260,20 +267,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "403": {
             "description": "A factor appeared after a start that spent no proof (`existing_factor_sign_in_required`), or a user mismatch",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorCoded"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -283,7 +297,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -315,14 +329,21 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "404": {
             "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -354,7 +375,14 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -387,14 +415,21 @@
             "description": "Success"
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "403": {
             "description": "No `passkey_change` step-up proof in `X-Lullaby-Step-Up` (`error: step_up_required`, `purpose: passkey_change`)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -404,7 +439,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -457,7 +492,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -467,7 +502,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -477,7 +512,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -487,7 +522,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -497,7 +532,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -507,7 +542,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -553,20 +588,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "403": {
             "description": "The account has a passkey and no `factor_enrol` proof was spent for this secret (`error: step_up_required`, `purpose: factor_enrol`)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorCoded"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -576,7 +618,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -586,7 +628,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -596,7 +638,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -645,14 +687,21 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "403": {
             "description": "The account has a factor and no `factor_enrol` proof was sent (`error: step_up_required`, `purpose: factor_enrol`), or an enrolment token met an existing factor (`existing_factor_sign_in_required`)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorCoded"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -662,7 +711,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -672,7 +721,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -682,7 +731,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -692,7 +741,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -724,14 +773,21 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "404": {
             "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -741,7 +797,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -787,7 +843,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -797,7 +853,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -807,7 +863,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -817,7 +873,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1105,7 +1161,14 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1156,7 +1219,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1166,7 +1229,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1176,7 +1239,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1186,7 +1249,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1196,7 +1259,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1238,14 +1301,21 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "404": {
             "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1679,7 +1749,14 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1758,14 +1835,21 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1797,14 +1881,21 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1922,7 +2013,14 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1948,7 +2046,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1989,7 +2087,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorCoded"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1999,7 +2097,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorCoded"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -2358,7 +2456,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -2368,7 +2466,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -2378,20 +2476,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorCoded"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "503": {
             "description": "Unavailable",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -2597,7 +2702,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorCoded"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -2613,7 +2718,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorCoded"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -2626,7 +2731,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorCoded"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -2673,7 +2778,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -2683,7 +2788,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -2693,7 +2798,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -2703,7 +2808,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -2713,7 +2818,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -2755,7 +2860,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -2765,7 +2870,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -2785,20 +2890,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -2985,20 +3097,78 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/legal/notices": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "GET /legal/notices",
+        "operationId": "list_public_notices",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The current notices in the language",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unsupported language",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3038,7 +3208,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3048,7 +3218,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3064,14 +3234,21 @@
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3113,7 +3290,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3123,7 +3300,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3139,14 +3316,21 @@
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3186,7 +3370,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3196,7 +3380,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3216,7 +3400,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3226,7 +3410,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3236,7 +3420,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3276,7 +3460,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3286,7 +3470,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3302,14 +3486,21 @@
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3349,7 +3540,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3359,20 +3550,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3413,7 +3611,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3423,7 +3621,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3439,7 +3637,14 @@
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -3477,20 +3682,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3532,13 +3744,20 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -3576,7 +3795,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3586,7 +3805,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3602,14 +3821,21 @@
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3645,14 +3871,165 @@
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/magic-link/send": {
+      "post": {
+        "tags": [
+          "Sign in"
+        ],
+        "summary": "Send a sign-in link to an email address.",
+        "description": "POST /magic-link/send\n\n# Errors\n- `403` `captcha_required` / `captcha_failed` / `method_disabled`\n- `400` malformed address\n- `429` more than 5 sends for this address in an hour\n- `503` email delivery is not configured",
+        "operationId": "magic_link_send",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MagicLinkSendRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success (the same answer whether or not the address is registered)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MagicLinkSendResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Captcha required or failed, or the method is disabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/magic-link/verify": {
+      "post": {
+        "tags": [
+          "Sign in"
+        ],
+        "summary": "Exchange a magic-link token for a session.",
+        "description": "POST /magic-link/verify\n\n# Errors\n- `401` `invalid_or_expired_link`: unknown, replayed or expired token\n- `403` `method_disabled`: magic link (or, for a sign-up link, email sign-up) is off\n- `403` `account_unavailable`: the account is suspended or deleted",
+        "operationId": "magic_link_verify",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MagicLinkVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInOutcome_EmailOtpVerifyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unknown, replayed or expired link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgSignInRefusal"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3839,7 +4216,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3849,7 +4226,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3859,20 +4236,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorCoded"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "503": {
             "description": "Unavailable",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4022,6 +4406,74 @@
         }
       }
     },
+    "/organizations/invitations/{token}/accept": {
+      "post": {
+        "tags": [
+          "Organizations"
+        ],
+        "summary": "POST /organizations/invitations/:token/accept",
+        "description": "Signed-in user only. The invited email or phone must be the caller's own, and verified.\nA token that is unknown, spent, expired or revoked gets one and the same 404.",
+        "operationId": "accept_invitation",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "description": "The 64-character invitation token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The invitation is accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptInvitationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account is not active, or the invitation is for another account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown, spent, expired or revoked invitation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/otp/send": {
       "post": {
         "tags": [
@@ -4054,7 +4506,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4064,7 +4516,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4074,7 +4526,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4084,7 +4536,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4126,7 +4578,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4136,7 +4588,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4152,14 +4604,21 @@
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4273,7 +4732,14 @@
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -4307,10 +4773,24 @@
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -4354,16 +4834,44 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "404": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -4397,16 +4905,44 @@
             }
           },
           "404": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "410": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Gone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -4561,7 +5097,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4571,7 +5107,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4581,7 +5117,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4591,7 +5127,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4632,7 +5168,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4648,14 +5184,21 @@
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4693,14 +5236,21 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "403": {
             "description": "An `X-Lullaby-Step-Up` proof was sent but cannot be spent: wrong, stale, spent or for another purpose (`error: step_up_required`, `purpose: password_change`)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4710,7 +5260,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4720,7 +5270,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4838,6 +5388,482 @@
         ]
       }
     },
+    "/recovery/complete": {
+      "post": {
+        "tags": [
+          "Recovery"
+        ],
+        "summary": "POST /recovery/complete — set the new password. Signs out every session; an account that\nhad an authenticator app has it turned off, and one with passkeys has them removed.",
+        "operationId": "complete_recovery",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryCompleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The password is set and every session is signed out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCompleteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/recovery/contacts": {
+      "get": {
+        "tags": [
+          "Recovery"
+        ],
+        "summary": "List recovery contacts for the authenticated user (max 3).",
+        "operationId": "list_recovery_contacts",
+        "responses": {
+          "200": {
+            "description": "Up to three contacts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecoveryContactResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorPlain"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Recovery"
+        ],
+        "summary": "Add a recovery contact (max 3 per user).",
+        "operationId": "add_recovery_contact",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddRecoveryContactRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryContactResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorPlain"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorPlain"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorPlain"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/recovery/contacts/{id}": {
+      "delete": {
+        "tags": [
+          "Recovery"
+        ],
+        "summary": "Remove (deactivate) a recovery contact.",
+        "operationId": "remove_recovery_contact",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The contact id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "default": null
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorPlain"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorPlain"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/recovery/hold/cancel": {
+      "post": {
+        "tags": [
+          "Recovery"
+        ],
+        "summary": "POST /recovery/hold/cancel: \"this was not me\", from the link in a recovery notice. Public (the\nowner may be signed in nowhere); the token is 256 random bits that only the e-mail carries.\nCancels the account's hold and every open recovery attempt.",
+        "operationId": "recovery_hold_cancel_by_link",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryHoldCancelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The hold and every open recovery attempt are cancelled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelledResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The link is invalid or has expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/recovery/initiate": {
+      "post": {
+        "tags": [
+          "Recovery"
+        ],
+        "summary": "POST /recovery/initiate — start proving who you are.",
+        "operationId": "initiate_recovery",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryInitiateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted: the same answer whether or not the account exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryInitiateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Captcha required or failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/recovery/send": {
+      "post": {
+        "tags": [
+          "Recovery"
+        ],
+        "summary": "POST /recovery/send — send a code for `phone_code` or `email_code`.",
+        "operationId": "send_recovery_code",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoverySendRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted: a code is sent if the rung is available",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentStatusResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Captcha required or failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/recovery/verify": {
+      "post": {
+        "tags": [
+          "Recovery"
+        ],
+        "summary": "POST /recovery/verify — prove one rung.",
+        "operationId": "verify_recovery",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The rung is proven",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryVerifyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/refresh": {
       "post": {
         "tags": [
@@ -4872,7 +5898,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4882,20 +5908,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4937,7 +5970,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4947,7 +5980,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4967,20 +6000,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4990,7 +6030,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5032,20 +6072,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5082,7 +6129,14 @@
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -5121,7 +6175,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5131,7 +6185,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5141,7 +6195,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5151,7 +6205,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5161,7 +6215,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5203,7 +6257,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5213,20 +6267,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5328,7 +6389,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorCoded"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5380,7 +6441,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorCoded"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5422,7 +6483,14 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -5459,20 +6527,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "404": {
             "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5531,13 +6606,20 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -5569,20 +6651,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "502": {
             "description": "Token exchange with the provider failed",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5636,13 +6725,20 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -5690,20 +6786,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "502": {
             "description": "Token exchange with the provider failed",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5741,14 +6844,21 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "409": {
             "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5795,7 +6905,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5805,7 +6915,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5825,7 +6935,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5835,20 +6945,180 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sso/handoff": {
+      "post": {
+        "tags": [
+          "Sign in"
+        ],
+        "summary": "`POST /sso/handoff`. The answer, whatever it was, clears the handoff cookie.",
+        "operationId": "sso_handoff",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandoffRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The sign-in the identity provider completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoffResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The handoff is invalid, spent or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The sign-in belongs to another tab",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sso/{org_slug}/start": {
+      "post": {
+        "tags": [
+          "Sign in"
+        ],
+        "summary": "`POST /sso/:org_slug/start {flow_id, login_hint}`: the hosted page starts a sign-in (design\n§A.1 step 1). The address is in a JSON body, so it never enters an access log. `200\n{\"redirect\": \"<IdP URL>\"}` and the binding cookie; every refusal is a coded JSON error\n(`503 sso_unavailable` with the launch gate off). A `flow_id` that does not match\n`^[A-Za-z0-9_-]{16,64}$` or a `login_hint` that is not an address is ignored.",
+        "operationId": "sso_start",
+        "parameters": [
+          {
+            "name": "org_slug",
+            "in": "path",
+            "description": "The organization's slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SsoStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The identity provider URL to send the browser to (and the binding cookie)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedirectResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such organization",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Single sign-on is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -6275,6 +7545,25 @@
   },
   "components": {
     "schemas": {
+      "AcceptInvitationResponse": {
+        "type": "object",
+        "required": [
+          "organization_id",
+          "roles"
+        ],
+        "properties": {
+          "organization_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoleResponse"
+            }
+          }
+        }
+      },
       "AccountActivityResponse": {
         "type": "object",
         "required": [
@@ -6363,24 +7652,23 @@
           }
         }
       },
-      "ApiErrorCoded": {
+      "AddRecoveryContactRequest": {
         "type": "object",
-        "description": "`{\"error\": \"<code>\", \"message\": \"<text>\"}`, with more fields on some routes (a count, a\nretry time): `ApiError::coded`. Clients branch on `error`.",
         "required": [
-          "error",
-          "message"
+          "contact_phone",
+          "contact_name",
+          "relationship"
         ],
         "properties": {
-          "error": {
-            "type": "string",
-            "description": "Stable machine-readable code."
+          "contact_name": {
+            "type": "string"
           },
-          "message": {
+          "contact_phone": {
+            "type": "string"
+          },
+          "relationship": {
             "type": "string"
           }
-        },
-        "additionalProperties": {
-          "description": "Further fields of some codes."
         }
       },
       "ApiErrorPlain": {
@@ -6908,6 +8196,59 @@
           "import"
         ]
       },
+      "ConsentNotice": {
+        "type": "object",
+        "description": "A published notice (`consent_notices`).",
+        "required": [
+          "id",
+          "purpose",
+          "version",
+          "language",
+          "body_url",
+          "body_hash",
+          "published_at"
+        ],
+        "properties": {
+          "body_hash": {
+            "type": "string",
+            "description": "SHA-256 of the notice text as published, hex on the wire."
+          },
+          "body_url": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "language": {
+            "type": "string"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "retired_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "ConsentsResponse": {
         "type": "object",
         "required": [
@@ -7368,6 +8709,244 @@
         "type": "object",
         "description": "`{}`: the answer of `POST /oauth/revoke`."
       },
+      "ErrorBody": {
+        "type": "object",
+        "required": [
+          "error",
+          "message"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Stable machine-readable code; its meaning never changes.",
+            "enum": [
+              "account_inactive",
+              "account_locked",
+              "account_not_active",
+              "account_not_linked",
+              "account_selection_required",
+              "account_suspended",
+              "account_unavailable",
+              "admin_custom_roles_held",
+              "administrative_role_not_allowed",
+              "administrative_role_not_invitable",
+              "already_linked",
+              "bearer_token_required_for_mode",
+              "cannot_grant_unheld_scope",
+              "cannot_remove_the_organization_owner",
+              "captcha_failed",
+              "captcha_not_configured",
+              "captcha_required",
+              "cname_verification_unavailable",
+              "code_attempts_exceeded",
+              "code_expired",
+              "code_send_failed",
+              "consent_not_found",
+              "consent_notice_changed",
+              "consent_notice_not_found",
+              "consent_required",
+              "console_role_required",
+              "console_session_required",
+              "csrf_mismatch",
+              "custom_role_not_allowed",
+              "developer_api_unavailable",
+              "discovery_failed",
+              "domain_already_added",
+              "domain_already_claimed",
+              "domain_claimed_elsewhere",
+              "domain_is_mailbox_provider",
+              "domain_not_allowed",
+              "domain_not_registrable",
+              "domain_verification_not_found",
+              "email_already_registered",
+              "email_not_configured",
+              "email_not_verified",
+              "email_required",
+              "email_verification_required",
+              "existing_factor_sign_in_required",
+              "forbidden",
+              "guardian_required",
+              "handoff_other_tab",
+              "id_token_missing",
+              "id_token_validation_failed",
+              "identifier_required",
+              "idp_mfa_unproven",
+              "insufficient_organization_scope",
+              "insufficient_scope",
+              "intent_not_allowed",
+              "interaction_required",
+              "internal_error",
+              "invalid_access_token",
+              "invalid_api_credential",
+              "invalid_body_hash",
+              "invalid_body_url",
+              "invalid_channel",
+              "invalid_client",
+              "invalid_client_id",
+              "invalid_code",
+              "invalid_credential",
+              "invalid_credentials",
+              "invalid_current_code",
+              "invalid_domain",
+              "invalid_email",
+              "invalid_expiry",
+              "invalid_grant",
+              "invalid_handoff",
+              "invalid_identifier",
+              "invalid_identifiers",
+              "invalid_json",
+              "invalid_language",
+              "invalid_mode",
+              "invalid_name",
+              "invalid_or_expired_link",
+              "invalid_or_expired_request_uri",
+              "invalid_or_expired_session",
+              "invalid_or_expired_state",
+              "invalid_passkey_session",
+              "invalid_phone_number",
+              "invalid_proof",
+              "invalid_provider",
+              "invalid_purpose",
+              "invalid_redirect_uri",
+              "invalid_refresh_token",
+              "invalid_registration",
+              "invalid_request",
+              "invalid_reset_token",
+              "invalid_scope",
+              "invalid_session",
+              "invalid_sign_in_experience",
+              "invalid_slug",
+              "invalid_title",
+              "invalid_token",
+              "invitation_already_pending",
+              "invitation_for_another_account",
+              "invitation_not_found",
+              "last_sign_in_method",
+              "ldap_not_configured",
+              "link_state_missing_user",
+              "member_not_found",
+              "member_target_required",
+              "membership_suspended",
+              "method_disabled",
+              "method_not_allowed",
+              "mfa_attempts_exceeded",
+              "mfa_expired",
+              "mfa_required_for_organization",
+              "missing_authorization_code",
+              "missing_state",
+              "no_account",
+              "no_backup_codes",
+              "no_passkeys",
+              "no_password",
+              "no_verified_email",
+              "not_an_organization_member",
+              "not_found",
+              "notice_conflict",
+              "org_policy_unavailable",
+              "organization_archived",
+              "organization_has_children",
+              "organization_not_active",
+              "organization_not_found",
+              "origin_refused",
+              "otp_unavailable",
+              "owner_must_keep_owner_role",
+              "owner_or_admin_required",
+              "owner_required",
+              "passkey_already_registered",
+              "passkey_not_found",
+              "passkey_verification_failed",
+              "password_already_set",
+              "password_change_expired",
+              "password_change_unavailable",
+              "password_expired",
+              "password_login_disabled",
+              "password_policy",
+              "password_required",
+              "password_reused",
+              "phone_mismatch",
+              "phone_not_configured",
+              "phone_number_rejected",
+              "policy_changed",
+              "proof_pending_expired",
+              "protection_unavailable",
+              "provider_already_linked",
+              "provider_error",
+              "provider_not_configured",
+              "provider_unavailable",
+              "public_mail_domain",
+              "rate_limited",
+              "refresh_session_expired",
+              "refresh_unavailable",
+              "registration_disabled",
+              "registration_failed",
+              "request_not_supported",
+              "reset_link_expired",
+              "roles_required",
+              "send_failed",
+              "service_unavailable",
+              "session_expired",
+              "session_required",
+              "session_revoked",
+              "session_user_not_found",
+              "setup_domain_limit",
+              "setup_link_unavailable",
+              "setup_session_required",
+              "sign_in_experience_unavailable",
+              "sign_in_link_account_inactive",
+              "signup_session_expired",
+              "slug_already_taken",
+              "slug_locked_by_sso",
+              "social_account_in_use",
+              "social_account_not_linked",
+              "social_email_in_use",
+              "social_email_missing",
+              "social_provider_not_configured",
+              "social_token_invalid",
+              "sso_config_not_found",
+              "sso_enforced",
+              "sso_link_not_found",
+              "sso_not_configured",
+              "sso_required",
+              "sso_unavailable",
+              "state_missing_redirect_uri",
+              "state_provider_mismatch",
+              "terms_required",
+              "test_address_required",
+              "token_exchange_failed",
+              "too_many_domains",
+              "too_many_roles",
+              "totp_code_required",
+              "totp_not_enabled",
+              "totp_not_set_up",
+              "totp_setup_changed",
+              "totp_setup_expired",
+              "two_factor_not_enabled",
+              "unauthorized",
+              "unknown_provider",
+              "unknown_role",
+              "unsupported_mfa_method",
+              "unsupported_provider",
+              "unsupported_response_type",
+              "use_custom_role_ids",
+              "use_transfer_ownership",
+              "user_is_already_a_member",
+              "user_mismatch",
+              "user_not_found",
+              "verification_unavailable"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "English text for logs and developers; never branch on it."
+          },
+          "retry_after": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds to wait; on 429 responses and lockouts, with the `Retry-After` header.",
+            "minimum": 0
+          }
+        }
+      },
       "FeedItem": {
         "type": "object",
         "description": "One event of the feed: the body a webhook gets, in a wrapper.",
@@ -7460,6 +9039,94 @@
           "created": {
             "type": "boolean",
             "description": "False when the same notice was already granted and nothing was written."
+          }
+        }
+      },
+      "HandoffAccount": {
+        "type": "object",
+        "required": [
+          "email_masked",
+          "org_name"
+        ],
+        "properties": {
+          "email_masked": {
+            "type": "string",
+            "description": "`a***@acme.example`: enough to recognise, not enough to learn an address."
+          },
+          "org_name": {
+            "type": "string"
+          }
+        }
+      },
+      "HandoffRequest": {
+        "type": "object",
+        "required": [
+          "handoff",
+          "use"
+        ],
+        "properties": {
+          "flow_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The tab's parked OAuth request, for `use = \"auto\"` only; ignored for the other two."
+          },
+          "handoff": {
+            "type": "string"
+          },
+          "use": {
+            "type": "string"
+          }
+        }
+      },
+      "HandoffResponse": {
+        "type": "object",
+        "required": [
+          "access_token",
+          "token_type",
+          "expires_in",
+          "initiated",
+          "account",
+          "replaces_other_account"
+        ],
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "account": {
+            "$ref": "#/components/schemas/HandoffAccount",
+            "description": "Who signed in, for \"Continue as ...\"."
+          },
+          "expires_in": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "flow_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The hosted page's id of the sign-in it started; `null` when the IdP started it."
+          },
+          "initiated": {
+            "type": "string",
+            "description": "`\"sp\"` or `\"idp\"`."
+          },
+          "refresh_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only for `use = \"web_session\"`."
+          },
+          "replaces_other_account": {
+            "type": "boolean",
+            "description": "The browser holds a live session of another account, which continuing replaces."
+          },
+          "token_type": {
+            "type": "string"
           }
         }
       },
@@ -8042,6 +9709,75 @@
           }
         }
       },
+      "MagicLinkSendRequest": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "app_source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "App source for per-app session limits; carried to `verify`."
+          },
+          "captcha_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Turnstile token; required when the sign-in experience enables captcha."
+          },
+          "client_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Registered client the sign-in is for; carried to `verify` and lets native apps skip the captcha."
+          },
+          "email": {
+            "type": "string"
+          }
+        }
+      },
+      "MagicLinkSendResponse": {
+        "type": "object",
+        "required": [
+          "sent"
+        ],
+        "properties": {
+          "sent": {
+            "type": "boolean"
+          }
+        }
+      },
+      "MagicLinkVerifyRequest": {
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "app_source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "App source for per-app session limits; defaults to the one the link was requested for."
+          },
+          "client_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "OAuth client id; defaults to the one the link was requested for."
+          },
+          "token": {
+            "type": "string",
+            "description": "The token from the emailed link."
+          }
+        }
+      },
       "MessageResponse": {
         "type": "object",
         "description": "`{\"message\": \"...\", \"warnings\": [...]}` after a password change.",
@@ -8105,6 +9841,24 @@
           "trust_device": {
             "type": "boolean",
             "description": "If true, trust this device for 30 days (skip MFA next time)"
+          }
+        }
+      },
+      "NoticesResponse": {
+        "type": "object",
+        "required": [
+          "language",
+          "notices"
+        ],
+        "properties": {
+          "language": {
+            "type": "string"
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsentNotice"
+            }
           }
         }
       },
@@ -8925,6 +10679,224 @@
           }
         }
       },
+      "RecoveryCompleteRequest": {
+        "type": "object",
+        "required": [
+          "reset_token",
+          "new_password"
+        ],
+        "properties": {
+          "new_password": {
+            "type": "string"
+          },
+          "reset_token": {
+            "type": "string"
+          }
+        }
+      },
+      "RecoveryCompleteResponse": {
+        "type": "object",
+        "required": [
+          "message",
+          "authenticator_removed"
+        ],
+        "properties": {
+          "authenticator_removed": {
+            "type": "boolean",
+            "description": "The authenticator app was turned off and has to be set up again."
+          },
+          "factor_removal_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "factor_removal_held": {
+            "type": "boolean",
+            "description": "The account's passkeys, app and backup codes are not removed yet: a recovery without a\nbackup code holds their removal (see the module docs). They stay usable until\n`factor_removal_at`, and signing in with one cancels the removal."
+          },
+          "message": {
+            "type": "string"
+          },
+          "passkeys_removed": {
+            "type": "boolean",
+            "description": "Every passkey was removed and has to be set up again."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "RecoveryContactResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "contact_phone",
+          "contact_name",
+          "relationship",
+          "is_active",
+          "created_at"
+        ],
+        "properties": {
+          "contact_name": {
+            "type": "string"
+          },
+          "contact_phone": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "relationship": {
+            "type": "string"
+          }
+        }
+      },
+      "RecoveryHoldCancelRequest": {
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The token of the link in a recovery notice."
+          }
+        }
+      },
+      "RecoveryInitiateRequest": {
+        "type": "object",
+        "required": [
+          "identifier"
+        ],
+        "properties": {
+          "captcha_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Turnstile token, asked for only when this client has asked about many identifiers\n(`protection` S6) and can show the widget."
+          },
+          "client_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "OAuth `client_id`: a registered native first-party client is never asked for a token."
+          },
+          "identifier": {
+            "type": "string",
+            "description": "Phone (E.164) or email of the account."
+          }
+        }
+      },
+      "RecoveryInitiateResponse": {
+        "type": "object",
+        "required": [
+          "attempt_id",
+          "rungs"
+        ],
+        "properties": {
+          "attempt_id": {
+            "type": "string"
+          },
+          "rungs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "RecoverySendRequest": {
+        "type": "object",
+        "required": [
+          "attempt_id",
+          "rung"
+        ],
+        "properties": {
+          "attempt_id": {
+            "type": "string"
+          },
+          "captcha_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Turnstile token: a code costs a message, so every caller that can show the widget must\nsend one while Turnstile is on."
+          },
+          "client_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "OAuth `client_id`: a registered native first-party client is never asked for a token."
+          },
+          "rung": {
+            "type": "string"
+          }
+        }
+      },
+      "RecoveryVerifyRequest": {
+        "type": "object",
+        "required": [
+          "attempt_id",
+          "rung",
+          "code"
+        ],
+        "properties": {
+          "attempt_id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "rung": {
+            "type": "string"
+          }
+        }
+      },
+      "RecoveryVerifyResponse": {
+        "type": "object",
+        "properties": {
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`\"another_rung\"`: one more different rung is needed."
+          },
+          "reset_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Enough is proven: send this to `/recovery/complete` with the new password."
+          }
+        }
+      },
+      "RedirectResponse": {
+        "type": "object",
+        "description": "`{\"redirect\": \"...\"}`: the identity provider URL a single sign-on start sends the browser to.",
+        "required": [
+          "redirect"
+        ],
+        "properties": {
+          "redirect": {
+            "type": "string"
+          }
+        }
+      },
       "RedirectUriResponse": {
         "type": "object",
         "description": "`{\"redirect_uri\": \"...\"}`: where to send the browser once an authorization code is issued.",
@@ -9592,6 +11564,26 @@
           "rejected"
         ]
       },
+      "RoleResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "display_name"
+        ],
+        "properties": {
+          "display_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "SecurityAlertsResponse": {
         "type": "object",
         "required": [
@@ -9693,6 +11685,18 @@
             "minimum": 0
           },
           "message": {
+            "type": "string"
+          }
+        }
+      },
+      "SentStatusResponse": {
+        "type": "object",
+        "description": "`{\"status\": \"sent\"}`.",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
             "type": "string"
           }
         }
@@ -10320,6 +12324,23 @@
             "items": {
               "$ref": "#/components/schemas/SsoLinkView"
             }
+          }
+        }
+      },
+      "SsoStartRequest": {
+        "type": "object",
+        "properties": {
+          "flow_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "login_hint": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },

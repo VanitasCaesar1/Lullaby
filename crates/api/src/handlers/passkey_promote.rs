@@ -7,7 +7,7 @@ use axum::{extract::State, http::StatusCode, Extension, Json};
 use serde::Serialize;
 use uuid::Uuid;
 
-use super::register::ErrorResponse;
+use crate::error::LegacyErrorResponse as ErrorResponse;
 use crate::AppState;
 
 #[derive(Debug, Serialize)]

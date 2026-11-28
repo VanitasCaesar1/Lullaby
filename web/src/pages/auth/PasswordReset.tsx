@@ -5,10 +5,11 @@ import { SignInFrame } from '@/components/auth/SignInFrame'
 import { Input } from '@/components/shadcn/input'
 import { SoftField } from '@/components/soft/soft-kit'
 import { CaptchaWidget, useCaptchaGate } from '@/components/CaptchaWidget'
-import { friendlyError, requestPasswordReset } from '@/lib/api-helpers'
+import { requestPasswordReset } from '@/lib/api-helpers'
 import { getOAuthParams } from '@/lib/oauth'
 import { IconBadge, StepHeader, SubmitButton, TextLink } from '@/pages/auth/signin-parts'
 import { tr, trNodes } from '@/lib/i18n'
+import { describeError } from '@/lib/errors'
 
 export function PasswordReset() {
   const params = new URLSearchParams(window.location.search)
@@ -27,7 +28,7 @@ export function PasswordReset() {
       const clientId = getOAuthParams().clientId || undefined
       await gate.run((token) => requestPasswordReset(email, token, clientId))
       setStep('sent')
-    } catch (err) { setError(friendlyError(err)) }
+    } catch (err) { setError(describeError(err)) }
     finally { setLoading(false) }
   }
 

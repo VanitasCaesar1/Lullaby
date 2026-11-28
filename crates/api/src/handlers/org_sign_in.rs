@@ -45,7 +45,6 @@
 //! SSO sign-in itself is not gated here.
 
 use axum::{
-    http::StatusCode,
     response::{IntoResponse, Response},
     Json,
 };
@@ -54,8 +53,7 @@ use lullaby_core::domain_verification::normalize_domain;
 use lullaby_storage::organizations::DomainRow;
 use serde::Serialize;
 
-use super::register::ErrorResponse;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// Error body `error` when the organization requires its SSO connection.
@@ -97,40 +95,34 @@ pub struct OrgSignInRefusal {
     pub enroll_token: Option<String>,
 }
 
-/// The error type of the sign-in routes the organization policy gates: their existing
-/// `{"error": "..."}` bodies, or the policy refusal with its slug.
+/// The error type of the sign-in routes the organization policy gates: an [`ApiError`] in the
+/// one error shape, or the policy refusal, whose body is that shape plus the organization's slug.
 #[derive(Debug)]
 pub enum SignInError {
-    Plain(StatusCode, ErrorResponse),
+    Api(ApiError),
     OrgPolicy(OrgSignInRefusal),
-    /// A refusal that tells the caller when to come back: the same `{"error": "..."}` body and
-    /// a `Retry-After` of this many seconds (the lockout gate, `super::login::gate_from`).
-    RetryAfter(StatusCode, ErrorResponse, u64),
-}
-
-impl From<(StatusCode, Json<ErrorResponse>)> for SignInError {
-    fn from((status, Json(body)): (StatusCode, Json<ErrorResponse>)) -> Self {
-        Self::Plain(status, body)
-    }
 }
 
 impl From<ApiError> for SignInError {
     fn from(e: ApiError) -> Self {
-        super::sign_in_experience::plain_error(e).into()
+        Self::Api(e)
     }
 }
 
 impl IntoResponse for SignInError {
     fn into_response(self) -> Response {
         match self {
-            Self::Plain(status, body) => (status, Json(body)).into_response(),
-            Self::OrgPolicy(refusal) => (StatusCode::FORBIDDEN, Json(refusal)).into_response(),
-            Self::RetryAfter(status, body, seconds) => (
-                status,
-                [(axum::http::header::RETRY_AFTER, seconds.to_string())],
-                Json(body),
-            )
-                .into_response(),
+            Self::Api(e) => e.into_response(),
+            Self::OrgPolicy(refusal) => {
+                let code = if refusal.error == SSO_REQUIRED {
+                    ErrorCode::SsoRequired
+                } else {
+                    ErrorCode::PasswordLoginDisabled
+                };
+                let mut response = (code.status(), Json(refusal)).into_response();
+                response.extensions_mut().insert(code);
+                response
+            }
         }
     }
 }
@@ -284,7 +276,7 @@ async fn governing_for_domain(
 ) -> Result<Option<Governing>, ApiError> {
     let unavailable = |e: lullaby_common::Error| {
         tracing::error!(error = %e, "Organization sign-in policy lookup failed");
-        ApiError::unavailable("org_policy_unavailable", "Service unavailable")
+        ApiError::from_code(ErrorCode::OrgPolicyUnavailable, "Service unavailable")
     };
     let store = state.storage.organizations();
     // A verified domain governs only once an owner approved it.
@@ -516,6 +508,7 @@ async fn refuse_by_policy(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use axum::http::StatusCode;
     use lullaby_common::OrganizationSettings;
 
     fn org(enforce_sso: bool, allow_password_login: bool, sso: bool) -> Organization {

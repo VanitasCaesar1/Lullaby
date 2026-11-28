@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+Lullaby answers every error in one shape, `{"error": "<code>", "message": "<text>", "retry_after"?: <seconds>}`.
+
+- `AuthApiError.isTokenRefusal` accepts the new bare 401 body, exactly `{"error":"unauthorized","message":"Unauthorized"}`,
+  as well as the old `{"error":"Unauthorized"}`. A 401 with any other code (a wrong password, a wrong code) is an answer,
+  not a token refusal. The old-body fallback is removed in 0.6.0.
+
 ## 0.4.0
 
 Lullaby is product-neutral: the parts of the native adapter written for one app's private contract are gone.

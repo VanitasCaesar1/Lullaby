@@ -49,7 +49,7 @@ use super::sso::{handoff_cookie, public_sso_code, record_sso_sign_in};
 use super::sso_flow::{decide_after_proof, handoff_hash, Decision, HANDOFF_TTL_SECS};
 use super::sso_link_limits::{self as limits, FailureOutcome, Refused};
 use crate::cookies::cookie_value;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::protection::{self, Ctx, Who};
 use crate::AppState;
 
@@ -65,17 +65,15 @@ const SENDS_PER_PENDING: u64 = 3;
 const SENDS_PER_ACCOUNT_HOUR: u64 = 10;
 
 fn pending_expired() -> ApiError {
-    ApiError::coded(
-        StatusCode::GONE,
-        "proof_pending_expired",
+    ApiError::from_code(
+        ErrorCode::ProofPendingExpired,
         "This sign-in took too long. Sign in again.",
     )
 }
 
 fn invalid_proof() -> ApiError {
-    ApiError::coded(
-        StatusCode::BAD_REQUEST,
-        "invalid_proof",
+    ApiError::from_code(
+        ErrorCode::InvalidProof,
         "That did not confirm your account.",
     )
 }
@@ -880,7 +878,7 @@ pub async fn get_link_status(
     operation_id = "allow_sso_linking",
     responses(
         (status = 204, description = "Success"),
-        (status = 401, description = "Unauthorized", body = crate::openapi::ApiErrorPlain)
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -897,7 +895,9 @@ pub async fn allow_sso_linking(
         .sid
         .as_deref()
         .and_then(|sid| Uuid::parse_str(sid).ok())
-        .ok_or_else(|| ApiError::unauthorized("session_required", "Sign in again to continue."))?;
+        .ok_or_else(|| {
+            ApiError::from_code(ErrorCode::SessionRequired, "Sign in again to continue.")
+        })?;
     super::step_up::spend_account_proof(&state, &headers, user_id, session_id, "sso_link_allow")
         .await?;
     limits::lift_account_stop(&state, user_id).await?;
@@ -917,7 +917,7 @@ pub async fn allow_sso_linking(
     operation_id = "list_sso_links",
     responses(
         (status = 200, description = "Success", body = crate::openapi::SsoLinksResponse),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -961,8 +961,8 @@ pub async fn list_sso_links(
     params(("org_id" = uuid::Uuid, Path)),
     responses(
         (status = 204, description = "Success"),
-        (status = 401, description = "Unauthorized", body = crate::openapi::ApiErrorCoded),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorCoded)
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -980,7 +980,9 @@ pub async fn remove_sso_link(
         .sid
         .as_deref()
         .and_then(|sid| Uuid::parse_str(sid).ok())
-        .ok_or_else(|| ApiError::unauthorized("session_required", "Sign in again to continue."))?;
+        .ok_or_else(|| {
+            ApiError::from_code(ErrorCode::SessionRequired, "Sign in again to continue.")
+        })?;
 
     let mut tx = state.storage.begin().await?;
     let spent = super::step_up::spend_account_proof_for_org_in(
@@ -1000,9 +1002,8 @@ pub async fn remove_sso_link(
         .await?;
     if removed == 0 {
         // Dropping the transaction leaves the proof unspent.
-        return Err(ApiError::coded(
-            StatusCode::NOT_FOUND,
-            "sso_link_not_found",
+        return Err(ApiError::from_code(
+            ErrorCode::SsoLinkNotFound,
             "Your account is not linked to that organization's sign-in.",
         ));
     }

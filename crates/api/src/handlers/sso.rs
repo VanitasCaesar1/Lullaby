@@ -24,7 +24,7 @@ use lullaby_storage::organizations::{
 };
 
 use crate::cookies::with_cookie;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 // ============================================================================
@@ -1841,6 +1841,21 @@ pub async fn sso_login(
 /// {"redirect": "<IdP URL>"}` and the binding cookie; every refusal is a coded JSON error
 /// (`503 sso_unavailable` with the launch gate off). A `flow_id` that does not match
 /// `^[A-Za-z0-9_-]{16,64}$` or a `login_hint` that is not an address is ignored.
+#[utoipa::path(
+    post,
+    path = "/sso/{org_slug}/start",
+    tag = "Sign in",
+    params(("org_slug" = String, Path, description = "The organization's slug")),
+    operation_id = "sso_start",
+    request_body = StartRequest,
+    responses(
+        (status = 200, description = "The identity provider URL to send the browser to (and the binding cookie)", body = crate::openapi::RedirectResponse),
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 404, description = "No such organization", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody),
+        (status = 503, description = "Single sign-on is unavailable", body = crate::openapi::ErrorBody)
+    )
+)]
 pub async fn sso_start(
     State(state): State<AppState>,
     Path(org_slug): Path<String>,
@@ -1867,7 +1882,8 @@ pub(super) fn started_response(started: Started) -> Result<Response, ApiError> {
     )
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
+#[schema(as = SsoStartRequest)]
 pub struct StartRequest {
     #[serde(default)]
     pub flow_id: Option<String>,
@@ -1904,9 +1920,8 @@ pub(super) fn require_enabled(state: &AppState) -> Result<(), ApiError> {
     if state.config.security.enterprise_sso_enabled {
         Ok(())
     } else {
-        Err(ApiError::coded(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "sso_unavailable",
+        Err(ApiError::from_code(
+            ErrorCode::SsoUnavailable,
             "Single sign-on is not available",
         ))
     }
@@ -1919,8 +1934,8 @@ async fn begin(state: &AppState, org_slug: &str, start: Start) -> Result<Started
         .organizations()
         .get_organization_by_slug(org_slug)
         .await?
-        .ok_or(ApiError::not_found(
-            "organization_not_found",
+        .ok_or(ApiError::from_code(
+            ErrorCode::OrganizationNotFound,
             "Organization not found",
         ))?;
     // An anonymous start: it counts against the organization's rate and pending cap (the
@@ -1938,8 +1953,8 @@ pub(super) async fn begin_in_org(
     require_enabled(state)?;
     super::organizations::require_active_for_sign_in(&org)?;
 
-    let sso_config = org.sso_config.as_ref().ok_or(ApiError::bad_request(
-        "sso_not_configured",
+    let sso_config = org.sso_config.as_ref().ok_or(ApiError::from_code(
+        ErrorCode::SsoNotConfigured,
         "SSO not configured",
     ))?;
     begin_with(state, &org, sso_config, start).await
@@ -2346,8 +2361,12 @@ pub(super) async fn check_login_target(
     client_id: Option<&str>,
     redirect_uri: Option<&str>,
 ) -> Result<(), ApiError> {
-    let invalid =
-        || ApiError::bad_request("invalid_redirect_uri", "Invalid client or redirect_uri");
+    let invalid = || {
+        ApiError::from_code(
+            ErrorCode::InvalidRedirectUri,
+            "Invalid client or redirect_uri",
+        )
+    };
     let (client_id, redirect_uri) = match (client_id, redirect_uri) {
         (None, None) => return Ok(()),
         (Some(c), r) => (c, r),

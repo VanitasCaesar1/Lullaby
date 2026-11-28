@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::login::{extract_ip, extract_ua};
-use super::register::ErrorResponse;
+use crate::error::LegacyErrorResponse as ErrorResponse;
 use crate::AppState;
 
 // ── Request / Response types ────────────────────────────────────

@@ -8,7 +8,8 @@ import { startWebSession } from '@/lib/api'
 import { tr } from '@/lib/i18n'
 import { postSignInPath } from '@/lib/returnTo'
 import { completeOAuthFlow, followOAuthResult, isOAuthFlow } from '@/lib/oauth'
-import { forgetOAuthState, friendlyError, redirectIfSsoRequired, recallOAuthState, verifyMagicLink, type MagicLinkVerifyResponse } from '@/lib/api-helpers'
+import { forgetOAuthState, redirectIfSsoRequired, recallOAuthState, verifyMagicLink, type MagicLinkVerifyResponse } from '@/lib/api-helpers'
+import { describeError } from '@/lib/errors'
 
 interface MagicLinkProps {
   token: string
@@ -51,7 +52,7 @@ export function MagicLink({ token }: MagicLinkProps) {
     }
 
     run().catch((err) => {
-      setError(friendlyError(err))
+      setError(describeError(err))
       redirectIfSsoRequired(err, recallOAuthState() ?? undefined)
     })
   }, [token, navigate])

@@ -73,7 +73,8 @@ describe('catalogues', () => {
 
   it('the catalogues hold only the keys the hosted pages use', () => {
     const used = usedKeys()
-    expect(Object.keys(CATALOGUES.en).filter((k) => !used.has(k))).toEqual([])
+    // `error.<code>` keys are looked up by the server's code (lib/errors.ts), not by a `tr()` call.
+    expect(Object.keys(CATALOGUES.en).filter((k) => !k.startsWith('error.') && !used.has(k))).toEqual([])
   })
 
   it('every catalogue has the same keys and the same placeholders', () => {

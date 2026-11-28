@@ -268,7 +268,11 @@ async fn a_foreign_or_missing_origin_cannot_use_the_cookie() {
 
     let refused = |res: &TestResponse, what: &str| {
         assert_eq!(res.status, StatusCode::FORBIDDEN, "{what}: {}", res.text());
-        assert_eq!(res.json(), json!({ "error": "origin_refused" }), "{what}");
+        assert_eq!(
+            res.json(),
+            json!({ "error": "origin_refused", "message": "The request came from an origin that is not allowed" }),
+            "{what}"
+        );
     };
     for origin in [
         "https://lullaby.test",
@@ -421,7 +425,10 @@ async fn the_exchange_sets_the_cookie_once_and_a_replay_revokes_the_session() {
     // (here to the exchange) revokes the session and the cookie with it.
     let res = exchange(&app, Some(ORIGIN), body).await;
     assert_eq!(res.status, StatusCode::UNAUTHORIZED);
-    assert_eq!(res.json(), json!({ "error": "invalid_session" }));
+    assert_eq!(
+        res.json(),
+        json!({ "error": "invalid_session", "message": "The session is missing or no longer valid" })
+    );
     let res = cookie_request(&app, Method::GET, "/admin/stats", &secret, None, None).await;
     assert_eq!(
         res.status,
@@ -485,7 +492,10 @@ async fn the_exchange_refuses_what_it_must() {
     for origin in [Some("https://lullaby.test"), None] {
         let res = exchange(&app, origin, body.clone()).await;
         assert_eq!(res.status, StatusCode::FORBIDDEN, "{origin:?}");
-        assert_eq!(res.json(), json!({ "error": "origin_refused" }));
+        assert_eq!(
+            res.json(),
+            json!({ "error": "origin_refused", "message": "The request came from an origin that is not allowed" })
+        );
     }
     assert!(
         !state
@@ -538,7 +548,10 @@ async fn the_exchange_refuses_what_it_must() {
     )
     .await;
     assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
-    assert_eq!(res.json(), json!({ "error": "invalid_session" }));
+    assert_eq!(
+        res.json(),
+        json!({ "error": "invalid_session", "message": "The session is missing or no longer valid" })
+    );
     assert!(set_cookie(&res).is_empty());
 }
 
@@ -568,7 +581,7 @@ async fn only_a_hosted_sign_in_session_becomes_a_cookie() {
         assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{client}");
         assert_eq!(
             res.json(),
-            json!({ "error": "invalid_session" }),
+            json!({ "error": "invalid_session", "message": "The session is missing or no longer valid" }),
             "{client}"
         );
         assert!(set_cookie(&res).is_empty(), "{client}");
@@ -686,9 +699,15 @@ async fn signing_out_and_revocation_end_the_cookie() {
         .unwrap();
     let res = cookie_request(&app, Method::GET, "/admin/stats", &s_secret, None, None).await;
     assert_eq!(res.status, StatusCode::FORBIDDEN);
-    assert_eq!(res.json(), json!({ "error": "account_suspended" }));
+    assert_eq!(
+        res.json(),
+        json!({ "error": "account_suspended", "message": "This account is suspended" })
+    );
     let res = cookie_request(&app, Method::GET, "/profile", &s_secret, None, None).await;
-    assert_eq!(res.json(), json!({ "error": "account_suspended" }));
+    assert_eq!(
+        res.json(),
+        json!({ "error": "account_suspended", "message": "This account is suspended" })
+    );
 
     let (e_secret, e_session) = browser_session(&state, &admin).await;
     let mut ended = state

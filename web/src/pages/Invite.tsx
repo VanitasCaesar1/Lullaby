@@ -7,6 +7,7 @@ import { Spinner } from '@/components/shadcn/spinner'
 import { TintTag } from '@/components/soft/soft-kit'
 import { IconBadge, StepHeader, SubmitButton, TextLink } from '@/pages/auth/signin-parts'
 import { ApiError } from '@/lib/api'
+import { describeError as errorText, errorCode } from '@/lib/errors'
 import { useAuth } from '@/lib/auth'
 import { accountOrgs, forgetPendingInvite, rememberPendingInvite } from '@/lib/api-helpers'
 import { tr } from '@/lib/i18n'
@@ -17,7 +18,7 @@ type Outcome =
 
 function describeError(err: unknown, email?: string): Outcome {
   const status = err instanceof ApiError ? err.status : 0
-  const message = err instanceof Error ? err.message : ''
+  const message = err instanceof Error ? errorText(err) : ''
   if (status === 404) {
     return {
       kind: 'error',
@@ -25,7 +26,7 @@ function describeError(err: unknown, email?: string): Outcome {
       message: tr('invite.not_valid_body', "It has expired, was withdrawn or was already used. Ask the organization to send a new one."),
     }
   }
-  if (status === 403 && /different account/i.test(message)) {
+  if (errorCode(err) === 'invitation_for_another_account') {
     return {
       kind: 'error',
       title: tr('invite.wrong_account', "Wrong account"),

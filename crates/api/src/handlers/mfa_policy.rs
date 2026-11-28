@@ -40,24 +40,20 @@
 //! session's `amr` shows no second factor, the switch is refused with
 //! `403 {"error":"mfa_required_for_organization"}`. The base login is never blocked.
 
-use axum::{http::Method, http::StatusCode, Json};
+use axum::http::Method;
 use lullaby_common::MfaPolicy;
 use serde::Serialize;
 use uuid::Uuid;
 
 use super::adaptive_mfa::{AdaptiveReason, SignInContext};
 use super::login::{LoginResponse, MFA_CHALLENGE_PREFIX};
-use super::register::ErrorResponse;
-use super::sign_in_experience::plain_error;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// Cache key prefix marking a `mfa_challenge:` id as an enrollment-scoped token.
 pub(crate) const ENROLL_PREFIX: &str = "mfa_enroll:";
 /// Enrollment takes longer than typing a code: 10 minutes.
 const ENROLL_TTL_SECS: u64 = 600;
-/// Error body for `/switch-org` on an organization that requires MFA.
-pub(crate) const ORG_MFA_REQUIRED: &str = "mfa_required_for_organization";
 
 /// What the MFA policy asks of a first-factor login.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,7 +90,10 @@ pub(crate) async fn first_factor_policy(
         .await
         .map_err(|e| {
             tracing::error!(error = %e, "sign_in_experience unavailable; refusing login");
-            ApiError::unavailable("sign_in_experience_unavailable", "Service unavailable")
+            ApiError::from_code(
+                ErrorCode::SignInExperienceUnavailable,
+                "Service unavailable",
+            )
         })?;
     Ok(match exp.mfa.policy {
         MfaPolicy::Mandatory => FirstFactorMfa::EnrollmentRequired,
@@ -110,7 +109,7 @@ pub(crate) async fn create_enrollment_challenge(
     state: &AppState,
     user: &lullaby_common::User,
     first_factor: &str,
-) -> Result<LoginResponse, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<LoginResponse, ApiError> {
     let token = Uuid::new_v4().to_string();
     let sessions = state.storage.sessions();
     // The challenge entry is what `/login/mfa` redeems; the enrollment entry only marks the scope.
@@ -133,7 +132,7 @@ pub(crate) async fn create_enrollment_challenge(
     .await;
     if let Err(e) = stored {
         tracing::error!(error = %e, "Failed to store MFA enrollment challenge");
-        return Err(plain_error(ApiError::internal()));
+        return Err(ApiError::internal());
     }
     remember_first_factor(state, &token, first_factor).await?;
     tracing::info!(user_id = %user.id, "MFA enrollment required before tokens are issued");
@@ -185,12 +184,9 @@ pub(crate) async fn passwordless_second_factor(
     state: &AppState,
     user: &lullaby_common::User,
     ctx: &SignInContext<'_>,
-) -> Result<SecondFactorStep, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<SecondFactorStep, ApiError> {
     let adaptive = super::adaptive_mfa::adaptive_reason(state, user, ctx).await;
-    let challenge = match owed_after_passwordless(state, user)
-        .await
-        .map_err(plain_error)?
-    {
+    let challenge = match owed_after_passwordless(state, user).await? {
         Some(Owed::Code) => {
             tracing::info!(
                 user_id = %user.id,
@@ -389,7 +385,7 @@ pub(crate) async fn remember_first_factor(
     state: &AppState,
     mfa_id: &str,
     first_factor: &str,
-) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
+) -> Result<(), ApiError> {
     state
         .storage
         .sessions()
@@ -401,7 +397,7 @@ pub(crate) async fn remember_first_factor(
         .await
         .map_err(|e| {
             tracing::error!(error = %e, "Failed to store the first factor of an MFA challenge");
-            plain_error(ApiError::internal())
+            ApiError::internal()
         })
 }
 
@@ -460,7 +456,7 @@ pub(crate) async fn require_org_mfa(
     org_id: Uuid,
     amr: &[String],
     sso_org_id: Option<Uuid>,
-) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
+) -> Result<(), ApiError> {
     let org = state
         .storage
         .organizations()
@@ -468,17 +464,15 @@ pub(crate) async fn require_org_mfa(
         .await
         .map_err(|e| {
             tracing::error!(error = %e, "Failed to read organization for MFA check");
-            plain_error(ApiError::internal())
+            ApiError::internal()
         })?;
     // A missing organization has no membership either; the caller has already rejected that.
     let Some(org) = org else { return Ok(()) };
     if !org_mfa_satisfied(&org, amr, sso_org_id) {
         tracing::info!(org_id = %org_id, "Organization requires MFA; session has no second factor");
-        return Err((
-            StatusCode::FORBIDDEN,
-            Json(ErrorResponse {
-                error: ORG_MFA_REQUIRED.to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::MfaRequiredForOrganization,
+            "This organization requires a second factor",
         ));
     }
     Ok(())
@@ -1054,10 +1048,7 @@ mod tests {
 
         let res = authed(&app, Method::POST, "/switch-org", &plain_token, Some(&body)).await;
         assert_eq!(res.status, StatusCode::FORBIDDEN);
-        assert_eq!(
-            res.json(),
-            json!({"error": "mfa_required_for_organization"})
-        );
+        assert_eq!(res.json()["error"], "mfa_required_for_organization");
 
         // With a second factor in amr it goes through, and the base login was never blocked.
         let res = authed(&app, Method::POST, "/switch-org", &mfa_token, Some(&body)).await;

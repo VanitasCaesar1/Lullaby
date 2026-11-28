@@ -2,7 +2,6 @@
 
 use axum::{
     extract::{Path, State},
-    http::StatusCode,
     response::{IntoResponse, Response},
     Json,
 };
@@ -11,6 +10,7 @@ use lullaby_common::{AuditAction, AuditLog, PasswordResetToken};
 use lullaby_core::PasswordService;
 use serde::{Deserialize, Serialize};
 
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
@@ -45,30 +45,19 @@ pub struct CompleteResetResponse {
     pub warnings: Vec<&'static str>,
 }
 
-/// Error of [`complete_reset`]: a bare status, as before, except for a breached password,
-/// which is `400 {"error": "<message>"}`.
+/// Error of [`complete_reset`]: the one error shape, carried as an [`ApiError`].
 #[derive(Debug)]
-pub enum CompleteResetError {
-    Status(StatusCode),
-    Breached(String),
-}
+pub struct CompleteResetError(pub ApiError);
 
-impl From<StatusCode> for CompleteResetError {
-    fn from(status: StatusCode) -> Self {
-        Self::Status(status)
+impl From<ApiError> for CompleteResetError {
+    fn from(error: ApiError) -> Self {
+        Self(error)
     }
 }
 
 impl IntoResponse for CompleteResetError {
     fn into_response(self) -> Response {
-        match self {
-            Self::Status(status) => status.into_response(),
-            Self::Breached(message) => (
-                StatusCode::BAD_REQUEST,
-                Json(serde_json::json!({ "error": message })),
-            )
-                .into_response(),
-        }
+        self.0.into_response()
     }
 }
 
@@ -88,15 +77,15 @@ pub struct ValidateTokenResponse {
     request_body = RequestResetRequest,
     responses(
         (status = 200, description = "Always the same answer, whether or not the account exists", body = RequestResetResponse),
-        (status = 429, response = crate::openapi::EmptyRefusal),
-        (status = 500, response = crate::openapi::EmptyRefusal)
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn request_reset(
     State(state): State<AppState>,
     headers: axum::http::HeaderMap,
     Json(req): Json<RequestResetRequest>,
-) -> Result<Json<RequestResetResponse>, Response> {
+) -> Result<Json<RequestResetResponse>, ApiError> {
     // First, before any lookup or budget, so a bot learns nothing and costs nothing.
     super::sign_in_experience::require_captcha_always(
         &state,
@@ -104,8 +93,7 @@ pub async fn request_reset(
         req.client_id.as_deref(),
         req.captcha_token.as_deref(),
     )
-    .await
-    .map_err(|e| super::sign_in_experience::plain_error(e).into_response())?;
+    .await?;
 
     // One limit per address however it is cased or padded.
     let email = req.email.trim().to_lowercase();
@@ -114,10 +102,14 @@ pub async fn request_reset(
         .audit()
         .check_email_rate_limit(&format!("reset:{email}"), 3600, 5)
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())?;
+        .map_err(|_| ApiError::internal())?;
 
     if !allowed {
-        return Err(StatusCode::TOO_MANY_REQUESTS.into_response());
+        return Err(ApiError::from_code(
+            ErrorCode::RateLimited,
+            "Too many requests. Try again later.",
+        )
+        .with_retry_after(3600));
     }
 
     // Always the same answer, and the same time: the token, audit and email work for a real
@@ -189,10 +181,10 @@ async fn send_reset_if_active(state: AppState, email: String) {
     params(("token" = String, Path)),
     responses(
         (status = 200, description = "Success", body = CompleteResetResponse),
-        (status = 400, response = crate::openapi::EmptyRefusal),
-        (status = 404, response = crate::openapi::EmptyRefusal),
-        (status = 500, response = crate::openapi::EmptyRefusal),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn complete_reset(
@@ -201,7 +193,9 @@ pub async fn complete_reset(
     Json(req): Json<CompleteResetRequest>,
 ) -> Result<Json<CompleteResetResponse>, CompleteResetError> {
     if req.new_password.len() < 8 {
-        return Err(StatusCode::BAD_REQUEST.into());
+        return Err(
+            ApiError::from_code(ErrorCode::PasswordPolicy, "The password is too short").into(),
+        );
     }
 
     // H4: Enforce password policy on new password
@@ -210,21 +204,30 @@ pub async fn complete_reset(
         .validate(&req.new_password)
         .is_err()
     {
-        return Err(StatusCode::BAD_REQUEST.into());
+        return Err(ApiError::from_code(
+            ErrorCode::PasswordPolicy,
+            "The password breaks the password policy",
+        )
+        .into());
     }
 
     // Known-breach check (after the policy, before the token is consumed and before hashing)
     let breach_warning = super::check_breach(&state, &req.new_password)
         .await
-        .map_err(|e| CompleteResetError::Breached(e.into_message()))?;
+        .map_err(|e| ApiError::from_code(ErrorCode::PasswordPolicy, e.into_message()))?;
 
     let reset = state
         .storage
         .verification()
         .use_password_reset(&token)
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-        .ok_or(StatusCode::NOT_FOUND)?;
+        .map_err(|_| ApiError::internal())?
+        .ok_or_else(|| {
+            ApiError::from_code(
+                ErrorCode::InvalidResetToken,
+                "This password-reset link is invalid or has already been used",
+            )
+        })?;
     // `use_password_reset` claims the token atomically and only returns a token
     // that was unused and unexpired, so no further validity check here (the
     // returned row is already marked `used`).
@@ -234,13 +237,13 @@ pub async fn complete_reset(
         .users()
         .get(reset.user_id)
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-        .ok_or(StatusCode::NOT_FOUND)?;
+        .map_err(|_| ApiError::internal())?
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
 
     // H3: Use async password hashing to avoid blocking the tokio runtime
     let password_hash = PasswordService::hash_async(req.new_password.clone())
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(|_| ApiError::internal())?;
 
     // A password the person chose themself: a console starting password is no longer owed a change.
     user.must_reset_password = false;
@@ -253,7 +256,7 @@ pub async fn complete_reset(
         .users()
         .update_and_set_password(&user, &password_hash, None, None)
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(|_| ApiError::internal())?;
 
     // The secret changed: the lockout book starts over
     super::login::reset_lockout(&state, user.id).await;
@@ -291,28 +294,36 @@ pub async fn complete_reset(
     params(("token" = String, Path)),
     responses(
         (status = 200, description = "Success", body = ValidateTokenResponse),
-        (status = 404, response = crate::openapi::EmptyRefusal),
-        (status = 410, response = crate::openapi::EmptyRefusal),
-        (status = 500, response = crate::openapi::EmptyRefusal),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 410, description = "Gone", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn validate_reset_token(
     State(state): State<AppState>,
     Path(token): Path<String>,
-) -> Result<Json<ValidateTokenResponse>, StatusCode> {
+) -> Result<Json<ValidateTokenResponse>, ApiError> {
     let reset = state
         .storage
         .verification()
         .get_password_reset(&token)
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-        .ok_or(StatusCode::NOT_FOUND)?;
+        .map_err(|_| ApiError::internal())?
+        .ok_or_else(|| {
+            ApiError::from_code(
+                ErrorCode::InvalidResetToken,
+                "This password-reset link is invalid",
+            )
+        })?;
 
     // This is a read, not a claim: the token is only consumed by
     // `complete_reset`, so validity must be checked here.
     if !reset.is_valid() {
-        return Err(StatusCode::GONE);
+        return Err(ApiError::from_code(
+            ErrorCode::ResetLinkExpired,
+            "This password-reset link has expired",
+        ));
     }
 
     Ok(Json(ValidateTokenResponse {
@@ -377,7 +388,7 @@ pub struct PasswordPolicyResponse {
     operation_id = "get_password_policy",
     responses(
         (status = 200, description = "Success", body = PasswordPolicyResponse),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn get_password_policy(State(state): State<AppState>) -> Json<PasswordPolicyResponse> {

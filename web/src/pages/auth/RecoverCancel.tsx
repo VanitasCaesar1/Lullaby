@@ -3,9 +3,10 @@ import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { StatusCard, StatusLink } from '@/components/StatusCard'
 import { SignInFrame } from '@/components/auth/SignInFrame'
-import { apiPost, friendlyError } from '@/lib/api-helpers'
+import { apiPost } from '@/lib/api-helpers'
 import { StepHeader } from '@/pages/auth/signin-parts'
 import { tr } from '@/lib/i18n'
+import { describeError } from '@/lib/errors'
 
 /**
  * "This was not me": the link in the notices of an account recovery (`/recover/cancel?token=`).
@@ -47,7 +48,7 @@ export function RecoverCancel({ token }: { token: string }) {
       await apiPost('/recovery/hold/cancel', { token })
       setState('done')
     } catch (err) {
-      setError(friendlyError(err))
+      setError(describeError(err))
     } finally {
       setPending(false)
     }

@@ -2,7 +2,6 @@
 
 use axum::{
     extract::{Request, State},
-    http::StatusCode,
     middleware::Next,
     response::Response,
 };
@@ -256,14 +255,16 @@ pub fn spawn_fallback_cleanup(
     });
 }
 
-/// `429` with `Retry-After` (RFC 6585): the seconds until the current window ends.
+/// `429 rate_limited` with `retry_after` and `Retry-After` (RFC 6585): the seconds until the
+/// current window ends.
 pub(crate) fn too_many(retry_after: u64) -> Response {
     use axum::response::IntoResponse;
-    (
-        StatusCode::TOO_MANY_REQUESTS,
-        [(axum::http::header::RETRY_AFTER, retry_after.to_string())],
+    crate::error::ApiError::from_code(
+        crate::error::ErrorCode::RateLimited,
+        "Too many requests. Try again later.",
     )
-        .into_response()
+    .with_retry_after(retry_after)
+    .into_response()
 }
 
 /// One rate-limit tier: `max_requests` per `window_secs` per key.

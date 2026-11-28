@@ -70,7 +70,8 @@ async fn an_account_with_a_password_gets_409_and_keeps_it() {
     .await;
 
     assert_eq!(res.status, StatusCode::CONFLICT, "{}", res.text());
-    assert_eq!(res.json()["error"], PASSWORD_ALREADY_SET);
+    assert_eq!(res.json()["error"], "password_already_set");
+    assert_eq!(res.json()["message"], PASSWORD_ALREADY_SET);
     assert_eq!(stored(&state, user.id).await.password_hash, before);
     state.storage.users().delete(user.id).await.unwrap();
 }

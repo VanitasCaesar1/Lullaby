@@ -275,7 +275,7 @@ mod tests {
             Some(&json!({ "code": backup[0] })),
         )
         .await;
-        assert_eq!(res.status, StatusCode::UNAUTHORIZED);
+        assert_eq!(res.status, StatusCode::BAD_REQUEST);
     }
 
     /// A row written before secrets at rest (plaintext) verifies, and the admin rotation then

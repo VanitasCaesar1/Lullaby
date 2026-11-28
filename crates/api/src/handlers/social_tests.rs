@@ -12,7 +12,7 @@
 //! `*@example.invalid` addresses and removed at the end of the test. The new-account rate limit
 //! is keyed by IP, so every request carries its own random `X-Real-IP`.
 //!
-//! Errors reach a client as `{"error": "<message>"}`, so the assertions compare messages.
+//! Errors reach a client as `{"error": "<code>", "message": "<English>"}`; the assertions compare both.
 
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, OnceLock};
@@ -37,9 +37,14 @@ use crate::AppState;
 
 const MSG_INVALID: &str = "Invalid social login token";
 const MSG_NOT_CONFIGURED: &str = "This sign-in provider is not configured";
-const MSG_NO_ACCOUNT: &str = "Failed to create account";
-const MSG_DISABLED: &str = "method_disabled";
 const MSG_TARGET: &str = "Invalid client or redirect_uri";
+const MSG_LINKED: &str = "google is already linked. Unlink it before linking a different account.";
+
+/// The one error body: `{"error": code, "message": message}`.
+fn err(code: &str, message: &str) -> Value {
+    json!({ "error": code, "message": message })
+}
+
 /// The redirect URI the test client registers.
 const REDIRECT: &str = "https://app.example.invalid/cb";
 const GOOGLE_SECRET: &str = "google-secret-for-tests";
@@ -298,7 +303,11 @@ fn assert_refused(what: &str, res: &TestResponse) {
         "{what}: {}",
         res.text()
     );
-    assert_eq!(res.json(), json!({ "error": MSG_INVALID }), "{what}");
+    assert_eq!(
+        res.json(),
+        err("social_token_invalid", MSG_INVALID),
+        "{what}"
+    );
 }
 
 /// The recorded shape: the keys in order, every value as recorded, dynamic ones by marker.
@@ -776,7 +785,7 @@ async fn a_verified_email_links_to_an_account_with_no_identity_for_the_provider(
 #[tokio::test(flavor = "multi_thread")]
 async fn an_unverified_email_never_links_to_an_existing_account() {
     // Before the move this fell through to "create an account" and failed on the e-mail's
-    // unique index: a 500 with a fixed message. Either way, never a link.
+    // unique index: a 500 with the fixed `internal_error` body. Either way, never a link.
     let Some(mut env) = env(SocialProvider::Google).await else {
         return;
     };
@@ -787,7 +796,7 @@ async fn an_unverified_email_never_links_to_an_existing_account() {
     let res = env.sign_in(&token, json!({})).await;
     assert_ne!(res.status, StatusCode::OK, "{}", res.text());
     assert_eq!(res.status, StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(res.json(), json!({ "error": MSG_NO_ACCOUNT }));
+    assert_eq!(res.json(), err("internal_error", "Internal error"));
     assert!(res.json().get("access_token").is_none());
     assert_eq!(env.identity_owner(&sub).await, None);
     assert_eq!(env.identities_of(victim.id).await, 0);
@@ -840,10 +849,7 @@ async fn a_second_identity_is_not_linked_by_email_to_an_account_that_has_one() {
     let token = env.token(env.google_claims(&second, &mail, true), &env.native_id);
     let res = env.sign_in(&token, json!({})).await;
     assert_eq!(res.status, StatusCode::CONFLICT, "{}", res.text());
-    assert_eq!(
-        res.json(),
-        json!({"error": "google is already linked. Unlink it before linking a different account."})
-    );
+    assert_eq!(res.json(), err("provider_already_linked", MSG_LINKED));
     assert_eq!(env.identity_owner(&second).await, None);
     assert_eq!(env.identities_of(owner.id).await, 1);
 
@@ -905,7 +911,10 @@ async fn linking_through_the_authenticated_route_keeps_its_rules() {
     assert_eq!(res.status, StatusCode::CONFLICT);
     assert_eq!(
         res.json(),
-        json!({"error": "This social account is already linked to another user"})
+        err(
+            "social_account_in_use",
+            "This social account is already linked to another user"
+        )
     );
     let second = env.token(
         env.google_claims(&unique("g-sub"), &email(), true),
@@ -947,7 +956,10 @@ async fn a_provider_the_sign_in_experience_turns_off_is_refused() {
         .expect("restore row");
 
     assert_eq!(res.status, StatusCode::FORBIDDEN, "{}", res.text());
-    assert_eq!(res.json(), json!({ "error": MSG_DISABLED }));
+    assert_eq!(
+        res.json(),
+        err("method_disabled", "This sign-in method is turned off")
+    );
     assert_eq!(env.discovery_calls(), 0, "the provider was never asked");
 }
 
@@ -962,7 +974,10 @@ async fn a_provider_switched_off_in_the_config_answers_400_and_is_never_asked() 
     );
     let res = env.sign_in(&token, json!({})).await;
     assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
-    assert_eq!(res.json(), json!({ "error": MSG_NOT_CONFIGURED }));
+    assert_eq!(
+        res.json(),
+        err("social_provider_not_configured", MSG_NOT_CONFIGURED)
+    );
     assert_eq!(env.discovery_calls(), 0);
 }
 
@@ -978,7 +993,7 @@ async fn an_enabled_provider_without_client_ids_fails_closed_everywhere() {
         else {
             return;
         };
-        let fixed = json!({ "error": MSG_NOT_CONFIGURED });
+        let fixed = err("social_provider_not_configured", MSG_NOT_CONFIGURED);
         let claims = match provider {
             SocialProvider::Google => env.google_claims(&unique("s"), &email(), true),
             SocialProvider::Apple => env.apple_claims(&unique("s"), &email(), false),
@@ -1039,7 +1054,10 @@ async fn a_native_id_alone_is_enough_to_verify_but_not_to_start_the_browser_flow
     )
     .await;
     assert_eq!(res.status, StatusCode::BAD_REQUEST);
-    assert_eq!(res.json(), json!({ "error": MSG_NOT_CONFIGURED }));
+    assert_eq!(
+        res.json(),
+        err("social_provider_not_configured", MSG_NOT_CONFIGURED)
+    );
     env.cleanup().await;
 }
 
@@ -1161,22 +1179,34 @@ async fn google_code_exchange_runs_through_the_crate_with_basic_auth() {
     // The state is single use.
     let again = callback(&env, "good-code", &state).await;
     assert_eq!(again.status, StatusCode::BAD_REQUEST);
-    assert_eq!(again.json(), json!({"error": "Invalid or expired state"}));
+    assert_eq!(
+        again.json(),
+        err("invalid_or_expired_state", "Invalid or expired state")
+    );
 
     // A rejected code is a bad gateway; an ID token with another nonce is a bad request.
     let state = saved_state(&env, Some(&nonce)).await;
     let res = callback(&env, "bad-code", &state).await;
     assert_eq!(res.status, StatusCode::BAD_GATEWAY, "{}", res.text());
-    assert_eq!(res.json(), json!({"error": "Token exchange failed"}));
+    assert_eq!(
+        res.json(),
+        err("token_exchange_failed", "Token exchange failed")
+    );
     let state = saved_state(&env, Some("a-different-nonce")).await;
     let res = callback(&env, "good-code", &state).await;
     assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
-    assert_eq!(res.json(), json!({"error": "ID token validation failed"}));
+    assert_eq!(
+        res.json(),
+        err("id_token_validation_failed", "ID token validation failed")
+    );
     // A state without a nonce is not one the authorize step made.
     let state = saved_state(&env, None).await;
     let res = callback(&env, "good-code", &state).await;
     assert_eq!(res.status, StatusCode::BAD_REQUEST);
-    assert_eq!(res.json(), json!({"error": "Invalid or expired state"}));
+    assert_eq!(
+        res.json(),
+        err("invalid_or_expired_state", "Invalid or expired state")
+    );
     env.cleanup().await;
 }
 
@@ -1292,7 +1322,7 @@ async fn the_browser_flow_only_starts_for_a_registered_client_and_redirect() {
                 "{provider} {client:?} {redirect:?}: {}",
                 res.text()
             );
-            assert_eq!(res.json(), json!({ "error": MSG_TARGET }));
+            assert_eq!(res.json(), err("invalid_redirect_uri", MSG_TARGET));
             assert!(res.headers.get(header::LOCATION).is_none());
         }
         env.cleanup().await;
@@ -1325,7 +1355,7 @@ async fn a_state_with_an_unregistered_redirect_gets_no_code_at_the_callback() {
             "{redirect}: {}",
             res.text()
         );
-        assert_eq!(res.json(), json!({ "error": MSG_TARGET }));
+        assert_eq!(res.json(), err("invalid_redirect_uri", MSG_TARGET));
         assert!(res.headers.get(header::LOCATION).is_none(), "{redirect}");
     }
     // A client that has since been removed is refused the same way.
@@ -1338,7 +1368,7 @@ async fn a_state_with_an_unregistered_redirect_gets_no_code_at_the_callback() {
         .expect("remove client");
     let res = callback(&env, "good-code", &state).await;
     assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
-    assert_eq!(res.json(), json!({ "error": MSG_TARGET }));
+    assert_eq!(res.json(), err("invalid_redirect_uri", MSG_TARGET));
 
     // The provider was never asked and nobody was signed in or created.
     assert_eq!(env.stub.token_calls.load(Ordering::SeqCst), 0);
@@ -1405,10 +1435,7 @@ async fn links_racing_for_one_account_leave_exactly_one_identity() {
     for t in tasks {
         let res = t.await.expect("task");
         if res.status == StatusCode::CONFLICT {
-            assert_eq!(
-                res.json(),
-                json!({"error": "google is already linked. Unlink it before linking a different account."})
-            );
+            assert_eq!(res.json(), err("provider_already_linked", MSG_LINKED));
         }
         statuses.push(res.status);
     }

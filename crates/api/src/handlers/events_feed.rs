@@ -103,9 +103,9 @@ type Query_ = Result<Query<FeedQuery>, QueryRejection>;
     params(FeedQuery),
     responses(
         (status = 200, description = "A page of events", body = FeedPage),
-        (status = 400, description = "Bad query", body = crate::openapi::ApiErrorCoded),
-        (status = 410, description = "The cursor is older than the audit log is kept (`cursor_expired`, with `oldest_available`)", body = crate::openapi::ApiErrorCoded),
-        (status = 503, description = "Unavailable", body = crate::openapi::ApiErrorCoded),
+        (status = 400, description = "Bad query", body = crate::openapi::ErrorBody),
+        (status = 410, description = "The cursor is older than the audit log is kept (`cursor_expired`, with `oldest_available`)", body = crate::openapi::ErrorBody),
+        (status = 503, description = "Unavailable", body = crate::openapi::ErrorBody),
         (status = 401, response = crate::openapi::EmptyRefusal),
         (status = 403, response = crate::openapi::EmptyRefusal),
         (status = 429, response = crate::openapi::EmptyRefusal)
@@ -128,9 +128,9 @@ pub async fn internal_events(
     params(FeedQuery),
     responses(
         (status = 200, description = "A page of events", body = FeedPage),
-        (status = 400, description = "Bad query", body = crate::openapi::ApiErrorCoded),
-        (status = 410, description = "The cursor is older than the audit log is kept (`cursor_expired`, with `oldest_available`)", body = crate::openapi::ApiErrorCoded),
-        (status = 503, description = "Unavailable", body = crate::openapi::ApiErrorCoded),
+        (status = 400, description = "Bad query", body = crate::openapi::ErrorBody),
+        (status = 410, description = "The cursor is older than the audit log is kept (`cursor_expired`, with `oldest_available`)", body = crate::openapi::ErrorBody),
+        (status = 503, description = "Unavailable", body = crate::openapi::ErrorBody),
         (status = 401, response = crate::openapi::EmptyRefusal),
         (status = 403, response = crate::openapi::EmptyRefusal),
         (status = 429, response = crate::openapi::EmptyRefusal)

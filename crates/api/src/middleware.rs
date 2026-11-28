@@ -13,11 +13,11 @@ use crate::AppState;
 /// The `403` every token-authenticated route sends for a suspended account.
 fn account_suspended() -> Response {
     use axum::response::IntoResponse;
-    (
-        StatusCode::FORBIDDEN,
-        axum::Json(serde_json::json!({ "error": crate::handlers::ACCOUNT_SUSPENDED })),
+    crate::error::ApiError::from_code(
+        crate::error::ErrorCode::AccountSuspended,
+        "This account is suspended",
     )
-        .into_response()
+    .into_response()
 }
 
 /// What [`bearer_checks`] needs from the request, taken before any `await` (a `&Request` is not
@@ -149,7 +149,7 @@ enum BearerGate {
 /// treated the same on every bearer route.
 ///
 /// - `401`: as [`token_standing`].
-/// - `403 {"error":"account_suspended"}` (as `Respond`): the account is suspended.
+/// - `403 {"error":"account_suspended","message":...}` (as `Respond`): the account is suspended.
 /// - `403`: an impersonation token on a write.
 /// - `500`: a lookup failed (nothing is let through).
 async fn bearer_checks(
@@ -218,11 +218,11 @@ fn browser_refusal(error: crate::web_session::BrowserAuthError) -> Result<Respon
     use axum::response::IntoResponse;
     match error {
         E::NoCookie | E::Unauthorized => Err(StatusCode::UNAUTHORIZED),
-        E::OriginRefused => Ok((
-            StatusCode::FORBIDDEN,
-            axum::Json(serde_json::json!({ "error": crate::web_session::ORIGIN_REFUSED })),
+        E::OriginRefused => Ok(crate::error::ApiError::from_code(
+            crate::error::ErrorCode::OriginRefused,
+            "The request came from an origin that is not allowed",
         )
-            .into_response()),
+        .into_response()),
         E::Suspended => Ok(account_suspended()),
         E::Internal => Err(StatusCode::INTERNAL_SERVER_ERROR),
     }
@@ -1344,7 +1344,10 @@ pub(crate) mod suspension_tests {
 
     fn assert_suspended(res: &TestResponse) {
         assert_eq!(res.status, StatusCode::FORBIDDEN, "{}", res.text());
-        assert_eq!(res.json(), json!({ "error": "account_suspended" }));
+        assert_eq!(
+            res.json(),
+            json!({ "error": "account_suspended", "message": "This account is suspended" })
+        );
     }
 
     #[tokio::test(flavor = "multi_thread")]

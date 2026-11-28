@@ -13,6 +13,7 @@ mod developer_tests;
 #[cfg(test)]
 mod docs_tests;
 mod error;
+mod error_code;
 mod handlers;
 #[cfg(test)]
 mod jwt_template_routes_tests;

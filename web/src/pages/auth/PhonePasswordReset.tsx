@@ -14,10 +14,11 @@ import { SignInFrame } from '@/components/auth/SignInFrame'
 import { Input } from '@/components/shadcn/input'
 import { SoftField } from '@/components/soft/soft-kit'
 import { CaptchaWidget, useCaptchaGate } from '@/components/CaptchaWidget'
-import { apiPost, friendlyError, initiatePhoneReset } from '@/lib/api-helpers'
+import { apiPost, initiatePhoneReset } from '@/lib/api-helpers'
 import { getOAuthParams } from '@/lib/oauth'
 import { BackButton, IconBadge, OtpField, StepHeader, SubmitButton, TextLink } from '@/pages/auth/signin-parts'
 import { tr } from '@/lib/i18n'
+import { describeError } from '@/lib/errors'
 
 type Step = 'phone' | 'otp' | 'new_password' | 'done'
 
@@ -45,7 +46,7 @@ export function PhonePasswordReset() {
       setRequestId(result.request_id)
       setStep('otp')
     } catch (err) {
-      setError(friendlyError(err))
+      setError(describeError(err))
     } finally {
       setLoading(false)
     }
@@ -74,7 +75,7 @@ export function PhonePasswordReset() {
       })
       setStep('done')
     } catch (err) {
-      setError(friendlyError(err))
+      setError(describeError(err))
     } finally {
       setLoading(false)
     }

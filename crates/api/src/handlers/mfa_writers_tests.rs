@@ -55,13 +55,13 @@ async fn two_concurrent_uses_of_one_backup_code_succeed_once() {
         }
         let accepted = statuses.iter().filter(|s| **s == StatusCode::OK).count();
         assert_eq!(accepted, 1, "round {round}: {statuses:?}");
-        // A loser that reads the account after the last code is spent finds none left and gets
-        // 400 "No backup codes available"; that can only happen in the last round.
-        let last = round == codes.len() - 1;
+        // A loser gets 400 `invalid_code`; one that reads the account after the last code is
+        // spent finds none left and gets 400 `no_backup_codes`, which can only happen in the
+        // last round.
         assert!(
-            statuses.iter().all(|s| *s == StatusCode::OK
-                || *s == StatusCode::UNAUTHORIZED
-                || (last && *s == StatusCode::BAD_REQUEST)),
+            statuses
+                .iter()
+                .all(|s| *s == StatusCode::OK || *s == StatusCode::BAD_REQUEST),
             "round {round}: {statuses:?}"
         );
         let stored = state.storage.users().get(user.id).await.unwrap().unwrap();

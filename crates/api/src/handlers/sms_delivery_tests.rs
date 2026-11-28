@@ -112,7 +112,7 @@ async fn a_code_the_gateway_delivered_signs_in_once() {
         &verify(wrong.into()),
     )
     .await;
-    assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
+    assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
 
     let res = request_json(
         &app,
@@ -126,7 +126,7 @@ async fn a_code_the_gateway_delivered_signs_in_once() {
 
     // Used up.
     let res = request_json(&app, Method::POST, "/phone/otp/verify", &verify(code)).await;
-    assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
+    assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
 
     if let Ok(Some(user)) = state.storage.users().get_by_phone(&phone).await {
         let _ = state.storage.users().delete(user.id).await;

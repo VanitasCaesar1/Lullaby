@@ -7,13 +7,13 @@
 //! 1. POST /reset-password/initiate — sends OTP to phone
 //! 2. POST /reset-password/complete — verifies OTP + sets new password
 
-use axum::{extract::State, http::StatusCode, Json};
+use axum::{extract::State, Json};
 use chrono::Utc;
 use lullaby_common::{AuditAction, AuditLog, OtpAction};
 use lullaby_core::PasswordService;
 use serde::{Deserialize, Serialize};
 
-use super::register::ErrorResponse;
+use crate::error::{ApiError, ErrorCode};
 use crate::protection::{self, Ctx, Who};
 use crate::AppState;
 
@@ -67,7 +67,7 @@ async fn initiate_password_reset_checked(
     state: AppState,
     headers: axum::http::HeaderMap,
     mut req: InitiateResetRequest,
-) -> Result<Json<InitiateResetResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<InitiateResetResponse>, ApiError> {
     // First, before any lookup, so a bot learns nothing and costs nothing.
     super::sign_in_experience::require_captcha_always(
         &state,
@@ -75,16 +75,13 @@ async fn initiate_password_reset_checked(
         req.client_id.as_deref(),
         req.captcha_token.as_deref(),
     )
-    .await
-    .map_err(super::sign_in_experience::plain_error)?;
+    .await?;
     req.phone = super::otp::phone_input(&req.phone);
     let phone = req.phone.trim();
     if !phone.starts_with('+') || !super::otp::is_valid_phone(phone) {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Invalid phone number format".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidPhoneNumber,
+            "Invalid phone number format",
         ));
     }
 
@@ -104,30 +101,22 @@ async fn initiate_password_reset_checked(
         .await
         .map_err(|e| {
             tracing::error!(error = %e, "Reset OTP rate limit check failed");
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
     if !allowed {
         super::phone::audit_message_rate_limited(&state, "sms").await;
-        return Err((
-            StatusCode::TOO_MANY_REQUESTS,
-            Json(ErrorResponse {
-                error: "Too many OTP requests. Please wait a few minutes.".to_string(),
-            }),
-        ));
+        return Err(ApiError::from_code(
+            ErrorCode::RateLimited,
+            "Too many OTP requests. Please wait a few minutes.",
+        )
+        .with_retry_after(super::otp::SMS_BUDGET_WINDOW_SECS));
     }
 
     // Check if SMS is enabled
     if !state.sms_service.is_enabled() {
-        return Err((
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(ErrorResponse {
-                error: "Phone authentication is not configured".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::PhoneNotConfigured,
+            "Phone authentication is not configured",
         ));
     }
 
@@ -158,12 +147,7 @@ async fn initiate_password_reset_checked(
         .await
         .map_err(|e| {
             tracing::error!("Failed to send OTP for password reset: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to send verification code".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     Ok(Json(InitiateResetResponse {
@@ -203,43 +187,32 @@ pub async fn complete_password_reset(
     State(state): State<AppState>,
     headers: axum::http::HeaderMap,
     Json(mut req): Json<CompleteResetRequest>,
-) -> Result<Json<CompleteResetResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<CompleteResetResponse>, ApiError> {
     req.phone = super::otp::phone_input(&req.phone);
     // Validate password length
     if req.new_password.len() < state.config.security.password_min_length {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: format!(
-                    "Password must be at least {} characters",
-                    state.config.security.password_min_length
-                ),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::PasswordPolicy,
+            format!(
+                "Password must be at least {} characters",
+                state.config.security.password_min_length
+            ),
         ));
     }
 
     // H4: Enforce password policy on new password
     let policy = super::sign_in_experience::password_policy(&state).await;
     if let Err(violations) = policy.validate(&req.new_password) {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: violations.join("; "),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::PasswordPolicy,
+            violations.join("; "),
         ));
     }
 
     // Known-breach check (after the policy, before the OTP is spent and before hashing)
     let breach_warning = super::check_breach(&state, &req.new_password)
         .await
-        .map_err(|e| {
-            (
-                StatusCode::BAD_REQUEST,
-                Json(ErrorResponse {
-                    error: e.into_message(),
-                }),
-            )
-        })?;
+        .map_err(|e| ApiError::from_code(ErrorCode::PasswordPolicy, e.into_message()))?;
 
     // Verify OTP
     let ctx = Ctx::new(&state, &headers, None);
@@ -259,22 +232,15 @@ pub async fn complete_password_reset(
             if super::otp::is_wrong_code(&e) {
                 protection::code_failed(&state, &ctx, Who::Identifier(&req.phone)).await;
             }
-            return Err((
-                StatusCode::UNAUTHORIZED,
-                Json(ErrorResponse {
-                    error: super::otp::client_safe_verify_error(&e).to_string(),
-                }),
-            ));
+            return Err(super::otp::client_safe_verify_error(&e));
         }
     };
 
     if !verified {
         protection::code_failed(&state, &ctx, Who::Identifier(&req.phone)).await;
-        return Err((
-            StatusCode::UNAUTHORIZED,
-            Json(ErrorResponse {
-                error: "Invalid verification code".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidCode,
+            "Invalid verification code",
         ));
     }
 
@@ -286,33 +252,16 @@ pub async fn complete_password_reset(
         .await
         .map_err(|e| {
             tracing::error!("Database error: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?
-        .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(ErrorResponse {
-                    error: "Account not found".to_string(),
-                }),
-            )
-        })?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::NoAccount, "Account not found"))?;
 
     // H3: Use async password hashing to avoid blocking the tokio runtime
     let password_hash = PasswordService::hash_async(req.new_password.clone())
         .await
         .map_err(|e| {
             tracing::error!("Failed to hash password: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to reset password".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     // Update user
@@ -329,12 +278,7 @@ pub async fn complete_password_reset(
         .await
         .map_err(|e| {
             tracing::error!("Failed to update user: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to reset password".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     // Reset lockout

@@ -1,11 +1,11 @@
-use axum::{extract::State, http::StatusCode, Json};
+use axum::{extract::State, Json};
 use lullaby_core::JwtService;
 use lullaby_storage::{RefreshRotation, RefreshRotationOutcome};
 use serde::{Deserialize, Serialize};
 
 use crate::AppState;
 
-use super::register::ErrorResponse;
+use crate::error::{ApiError, ErrorCode};
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct RefreshRequest {
@@ -19,24 +19,6 @@ pub struct RefreshResponse {
     pub token_type: String,
     pub expires_in: u64,
     pub session_id: String,
-}
-
-fn internal_error() -> (StatusCode, Json<ErrorResponse>) {
-    (
-        StatusCode::INTERNAL_SERVER_ERROR,
-        Json(ErrorResponse {
-            error: "Internal error".to_string(),
-        }),
-    )
-}
-
-fn unauthorized(msg: &str) -> (StatusCode, Json<ErrorResponse>) {
-    (
-        StatusCode::UNAUTHORIZED,
-        Json(ErrorResponse {
-            error: msg.to_string(),
-        }),
-    )
 }
 
 /// POST /refresh — Rotate refresh token and issue new access token.
@@ -63,16 +45,16 @@ fn unauthorized(msg: &str) -> (StatusCode, Json<ErrorResponse>) {
     request_body = RefreshRequest,
     responses(
         (status = 200, description = "Success", body = RefreshResponse),
-        (status = 403, description = "Forbidden", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
-        (status = 429, response = crate::openapi::EmptyRefusal),
-        (status = 401, description = "Unauthorized", body = crate::openapi::ApiErrorPlain)
+        (status = 403, description = "Forbidden", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn refresh(
     State(state): State<AppState>,
     Json(req): Json<RefreshRequest>,
-) -> Result<Json<RefreshResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<RefreshResponse>, ApiError> {
     let refresh_token_hash = JwtService::hash_refresh_token(&req.refresh_token);
 
     let new_refresh_token = state.jwt_service.create_refresh_token();
@@ -87,13 +69,18 @@ pub async fn refresh(
         .await
         .map_err(|e| {
             tracing::error!("Failed to rotate refresh token: {}", e);
-            internal_error()
+            ApiError::internal()
         })?;
 
     let (session, rotated) = match outcome {
         RefreshRotationOutcome::Rotated(session) => (session, true),
         RefreshRotationOutcome::Extended(session) => (session, false),
-        RefreshRotationOutcome::Invalid => return Err(unauthorized("Invalid refresh token")),
+        RefreshRotationOutcome::Invalid => {
+            return Err(ApiError::from_code(
+                ErrorCode::InvalidRefreshToken,
+                "Invalid refresh token",
+            ))
+        }
         RefreshRotationOutcome::ReuseDetected {
             session_id,
             family_id,
@@ -104,16 +91,27 @@ pub async fn refresh(
                 family_id = ?family_id,
                 "Spent refresh token replayed — token family revoked"
             );
-            return Err(unauthorized("Invalid refresh token"));
+            return Err(ApiError::from_code(
+                ErrorCode::InvalidRefreshToken,
+                "Invalid refresh token",
+            ));
         }
         RefreshRotationOutcome::Revoked { session_id } => {
             tracing::warn!(
                 session_id = %session_id,
                 "Revoked session used for refresh — possible token replay"
             );
-            return Err(unauthorized("Session has been revoked"));
+            return Err(ApiError::from_code(
+                ErrorCode::SessionRevoked,
+                "Session has been revoked",
+            ));
         }
-        RefreshRotationOutcome::Expired => return Err(unauthorized("Session expired")),
+        RefreshRotationOutcome::Expired => {
+            return Err(ApiError::from_code(
+                ErrorCode::RefreshSessionExpired,
+                "Session expired",
+            ))
+        }
     };
 
     // Get user
@@ -124,9 +122,9 @@ pub async fn refresh(
         .await
         .map_err(|e| {
             tracing::error!("Failed to get user: {}", e);
-            internal_error()
+            ApiError::internal()
         })?
-        .ok_or_else(|| unauthorized("User not found"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::SessionUserNotFound, "User not found"))?;
 
     // The canonical deletion worker retains a tombstone so a stale session
     // cannot turn into a newly minted JWT even if revocation was delayed or
@@ -137,17 +135,18 @@ pub async fn refresh(
         if let Err(e) = state.storage.sessions().update(&revoked).await {
             tracing::error!(session_id = %session.id, "Failed to revoke session of deleted user: {}", e);
         }
-        return Err(unauthorized("Account is unavailable"));
+        return Err(ApiError::from_code(
+            ErrorCode::AccountUnavailable,
+            "Account is unavailable",
+        ));
     }
 
     // A suspended account gets no new access token. Same refusal as the auth middleware
     // (`403 account_suspended`); the suspension itself revokes the sessions.
     if user.status == lullaby_common::UserStatus::Suspended {
-        return Err((
-            StatusCode::FORBIDDEN,
-            Json(ErrorResponse {
-                error: super::ACCOUNT_SUSPENDED.to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::AccountSuspended,
+            "This account is suspended",
         ));
     }
 
@@ -188,12 +187,7 @@ pub async fn refresh(
         )
         .map_err(|e| {
             tracing::error!("Failed to create access token: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to refresh session".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     let refresh_token = if rotated {

@@ -71,7 +71,7 @@ use super::org_sign_in::{require_org_sign_in, SignInError, SignInMethod};
 use super::sign_in_experience::{require_method, Method};
 use super::social::{complete_social_web_login, issue_social_session, SocialTokenResponse};
 use crate::cookies::{cookie_value, with_cookie};
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 const STATE_PREFIX: &str = "upstream_flow:";
@@ -119,17 +119,26 @@ pub(crate) enum Refusal {
 impl Refusal {
     fn into_error(self) -> ApiError {
         match self {
-            Self::DomainNotAllowed => {
-                ApiError::forbidden("domain_not_allowed", "domain_not_allowed")
-            }
-            Self::AccountNotLinked => {
-                ApiError::forbidden("account_not_linked", "account_not_linked")
-            }
-            Self::EmailRequired => ApiError::bad_request("email_required", "email_required"),
-            Self::EmailNotVerified => {
-                ApiError::forbidden("email_not_verified", "email_not_verified")
-            }
-            Self::AlreadyLinked => ApiError::conflict("already_linked", "already_linked"),
+            Self::DomainNotAllowed => ApiError::from_code(
+                ErrorCode::DomainNotAllowed,
+                "This email domain is not allowed to sign in with this provider",
+            ),
+            Self::AccountNotLinked => ApiError::from_code(
+                ErrorCode::AccountNotLinked,
+                "No account is linked to this provider identity",
+            ),
+            Self::EmailRequired => ApiError::from_code(
+                ErrorCode::EmailRequired,
+                "The provider did not return an email address",
+            ),
+            Self::EmailNotVerified => ApiError::from_code(
+                ErrorCode::EmailNotVerified,
+                "Verify your email address before signing in",
+            ),
+            Self::AlreadyLinked => ApiError::from_code(
+                ErrorCode::AlreadyLinked,
+                "This identity is already linked to another account",
+            ),
         }
     }
 }
@@ -206,7 +215,7 @@ fn generate_token() -> String {
 }
 
 async fn load_provider(state: &AppState, id: &str) -> Result<UpstreamProvider, ApiError> {
-    let unknown = || ApiError::not_found("unknown_provider", "Unknown provider");
+    let unknown = || ApiError::from_code(ErrorCode::UnknownProvider, "Unknown provider");
     if !is_valid_provider_id(id) {
         return Err(unknown());
     }
@@ -236,15 +245,15 @@ fn oidc_config(p: &UpstreamProvider) -> UpstreamConfig {
 async fn connect(p: &UpstreamProvider) -> Result<UpstreamOidc, ApiError> {
     if p.client_secret_ref.is_some() && p.client_secret().is_none() {
         tracing::error!(provider = %p.id, "client secret variable is not set");
-        return Err(ApiError::unavailable(
-            "provider_not_configured",
+        return Err(ApiError::from_code(
+            ErrorCode::ProviderNotConfigured,
             format!("{} login is not configured", p.display_name),
         ));
     }
     UpstreamOidc::discover(oidc_config(p)).await.map_err(|e| {
         tracing::warn!(provider = %p.id, error = %e, "Upstream discovery failed");
-        ApiError::bad_gateway(
-            "provider_unavailable",
+        ApiError::from_code(
+            ErrorCode::ProviderUnavailable,
             "The identity provider is unavailable",
         )
     })
@@ -276,15 +285,15 @@ async fn session_user_from_bearer(state: &AppState, headers: &HeaderMap) -> Resu
         .and_then(|h| h.to_str().ok())
         .and_then(|h| h.strip_prefix("Bearer "))
         .ok_or_else(|| {
-            ApiError::unauthorized(
-                "bearer_token_required_for_mode",
+            ApiError::from_code(
+                ErrorCode::BearerTokenRequiredForMode,
                 "Bearer token required for mode=link",
             )
         })?;
     let claims = state
         .verify_bearer(token)
         .await
-        .map_err(|_| ApiError::unauthorized("invalid_access_token", "Invalid access token"))?;
+        .map_err(|_| ApiError::from_code(ErrorCode::InvalidAccessToken, "Invalid access token"))?;
     // A session signed in through an organization's IdP cannot link a provider.
     let (user, binding) = super::require_user_subject(state, &claims).await?;
     crate::sso_binding::refuse_if_bound(&binding)?;
@@ -298,18 +307,21 @@ async fn check_client(
     redirect_uri: Option<&str>,
 ) -> Result<(), ApiError> {
     if client_id.is_empty() || client_id.len() > 128 {
-        return Err(ApiError::bad_request("invalid_client", "Unknown client"));
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidClient,
+            "Unknown client",
+        ));
     }
     let client = state
         .storage
         .clients()
         .get(client_id)
         .await?
-        .ok_or_else(|| ApiError::bad_request("invalid_client", "Unknown client"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::InvalidClient, "Unknown client"))?;
     if let Some(uri) = redirect_uri {
         if !client.is_redirect_uri_valid(uri) {
-            return Err(ApiError::bad_request(
-                "invalid_redirect_uri",
+            return Err(ApiError::from_code(
+                ErrorCode::InvalidRedirectUri,
                 "redirect_uri is not registered for this client",
             ));
         }
@@ -320,17 +332,19 @@ async fn check_client(
 fn upstream_error(e: &UpstreamError, provider: &str) -> ApiError {
     tracing::warn!(provider = %provider, error = %e, "Upstream sign-in failed");
     match e {
-        UpstreamError::IdToken(_) | UpstreamError::NonceMismatch => {
-            ApiError::bad_request("id_token_validation_failed", "ID token validation failed")
-        }
+        UpstreamError::IdToken(_) | UpstreamError::NonceMismatch => ApiError::from_code(
+            ErrorCode::IdTokenValidationFailed,
+            "ID token validation failed",
+        ),
         UpstreamError::Exchange(_) => {
-            ApiError::bad_gateway("token_exchange_failed", "Token exchange failed")
+            ApiError::from_code(ErrorCode::TokenExchangeFailed, "Token exchange failed")
         }
-        UpstreamError::NoIdToken => {
-            ApiError::bad_gateway("id_token_missing", "The provider returned no ID token")
-        }
-        UpstreamError::Config(_) | UpstreamError::Discovery(_) => ApiError::bad_gateway(
-            "provider_unavailable",
+        UpstreamError::NoIdToken => ApiError::from_code(
+            ErrorCode::IdTokenMissing,
+            "The provider returned no ID token",
+        ),
+        UpstreamError::Config(_) | UpstreamError::Discovery(_) => ApiError::from_code(
+            ErrorCode::ProviderUnavailable,
             "The identity provider is unavailable",
         ),
     }
@@ -421,8 +435,8 @@ async fn usable_user(state: &AppState, user_id: Uuid) -> Result<User, ApiError> 
         ApiError::internal()
     })?;
     if user.status != UserStatus::Active {
-        return Err(ApiError::unauthorized(
-            "account_unavailable",
+        return Err(ApiError::from_code(
+            ErrorCode::AccountUnavailable,
             "Account is unavailable",
         ));
     }
@@ -492,8 +506,8 @@ async fn resolve_and_apply(
                 }
             } else {
                 if session_user.is_some() && store.user_has_link(user_id, &provider.id).await? {
-                    return Err(ApiError::conflict(
-                        "provider_already_linked",
+                    return Err(ApiError::from_code(
+                        ErrorCode::ProviderAlreadyLinked,
                         "Another account from this provider is already linked. Unlink it first.",
                     ));
                 }
@@ -502,7 +516,10 @@ async fn resolve_and_apply(
                     .await?
                 {
                     // A concurrent sign-in linked the pair first.
-                    return Err(ApiError::conflict("already_linked", "already_linked"));
+                    return Err(ApiError::from_code(
+                        ErrorCode::AlreadyLinked,
+                        "This identity is already linked to another account",
+                    ));
                 }
             }
             if session_user.is_none() {
@@ -538,11 +555,11 @@ async fn create_user(
         .check_email_rate_limit(&creation_key, 3600, 5)
         .await?;
     if !allowed {
-        return Err(ApiError::new(
-            axum::http::StatusCode::TOO_MANY_REQUESTS,
-            "too_many_accounts",
+        return Err(ApiError::from_code(
+            ErrorCode::RateLimited,
             "Too many new accounts created. Please try again later.",
-        ));
+        )
+        .with_retry_after(3600));
     }
 
     let mut user = User::new(email.to_string(), String::new());
@@ -562,7 +579,10 @@ async fn create_user(
         if let Err(e) = state.storage.users().delete(user.id).await {
             tracing::error!(user_id = %user.id, error = %e, "Failed to remove orphan account");
         }
-        return Err(ApiError::conflict("already_linked", "already_linked"));
+        return Err(ApiError::from_code(
+            ErrorCode::AlreadyLinked,
+            "This identity is already linked to another account",
+        ));
     }
     audit_event(
         state,
@@ -623,8 +643,8 @@ pub async fn upstream_authorize(
     require_method(&state, Method::Social(&provider.id)).await?;
 
     if q.redirect_uri.len() > 2048 || q.state.as_deref().is_some_and(|s| s.len() > MAX_STATE_LEN) {
-        return Err(ApiError::bad_request(
-            "invalid_request",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidRequest,
             "Parameter too long",
         ));
     }
@@ -633,7 +653,7 @@ pub async fn upstream_authorize(
     let link_user_id = match q.mode.as_deref() {
         None => None,
         Some("link") => Some(session_user_from_bearer(&state, &headers).await?),
-        Some(_) => return Err(ApiError::bad_request("invalid_mode", "Unknown mode")),
+        Some(_) => return Err(ApiError::from_code(ErrorCode::InvalidMode, "Unknown mode")),
     };
 
     let oidc = connect(&provider).await?;
@@ -718,7 +738,7 @@ pub async fn upstream_callback(
     let state_id = q
         .state
         .filter(|s| !s.is_empty() && s.len() <= 128)
-        .ok_or_else(|| ApiError::bad_request("missing_state", "Missing state"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::MissingState, "Missing state"))?;
 
     // The state is spent here, whatever happens next.
     let raw = state
@@ -729,8 +749,8 @@ pub async fn upstream_callback(
         .ok_or_else(invalid_state)?;
     let flow: Flow = serde_json::from_str(&raw).map_err(|_| invalid_state())?;
     if flow.provider != provider_id {
-        return Err(ApiError::bad_request(
-            "state_provider_mismatch",
+        return Err(ApiError::from_code(
+            ErrorCode::StateProviderMismatch,
             "State/provider mismatch",
         ));
     }
@@ -738,8 +758,8 @@ pub async fn upstream_callback(
     let csrf_ok = cookie_value(&headers, &cookie_name)
         .is_some_and(|c| bool::from(c.as_bytes().ct_eq(flow.csrf.as_bytes())));
     if !csrf_ok {
-        return Err(ApiError::bad_request(
-            "csrf_mismatch",
+        return Err(ApiError::from_code(
+            ErrorCode::CsrfMismatch,
             "This sign-in was not started in this browser",
         ));
     }
@@ -747,8 +767,8 @@ pub async fn upstream_callback(
 
     if let Some(err) = q.error {
         tracing::warn!(provider = %provider_id, error = %err, "Upstream provider returned an error");
-        return Err(ApiError::bad_request(
-            "provider_error",
+        return Err(ApiError::from_code(
+            ErrorCode::ProviderError,
             "Sign-in was not completed",
         ));
     }
@@ -756,7 +776,10 @@ pub async fn upstream_callback(
         .code
         .filter(|c| !c.is_empty() && c.len() <= 4096)
         .ok_or_else(|| {
-            ApiError::bad_request("missing_authorization_code", "Missing authorization code")
+            ApiError::from_code(
+                ErrorCode::MissingAuthorizationCode,
+                "Missing authorization code",
+            )
         })?;
 
     let provider = load_provider(&state, &provider_id).await?;
@@ -814,7 +837,7 @@ pub async fn upstream_callback(
 }
 
 fn invalid_state() -> ApiError {
-    ApiError::bad_request("invalid_or_expired_state", "Invalid or expired state")
+    ApiError::from_code(ErrorCode::InvalidOrExpiredState, "Invalid or expired state")
 }
 
 // ============================================================================
@@ -849,10 +872,10 @@ pub async fn upstream_token(
     require_method(&state, Method::Social(&provider.id)).await?;
 
     if req.id_token.is_empty() || req.id_token.len() > MAX_ID_TOKEN_LEN {
-        return Err(ApiError::bad_request("invalid_request", "Invalid id_token").into());
+        return Err(ApiError::from_code(ErrorCode::InvalidRequest, "Invalid id_token").into());
     }
     if req.nonce.is_empty() || req.nonce.len() > 512 {
-        return Err(ApiError::bad_request("invalid_request", "nonce is required").into());
+        return Err(ApiError::from_code(ErrorCode::InvalidRequest, "nonce is required").into());
     }
     if let Some(client_id) = req.client_id.as_deref() {
         check_client(&state, client_id, None).await?;
@@ -872,8 +895,7 @@ pub async fn upstream_token(
         &outcome.user,
         &SignInContext::from_headers(&headers, lullaby_common::amr::method::FEDERATED),
     )
-    .await
-    .map_err(|(status, body)| ApiError::new(status, "session_error", body.0.error))?;
+    .await?;
     if let Some(challenge) = step.challenge {
         return Ok(Json(SignInOutcome::MfaRequired(Box::new(challenge))));
     }
@@ -885,8 +907,7 @@ pub async fn upstream_token(
         req.app_source.as_deref(),
         outcome.is_new,
     )
-    .await
-    .map_err(|(status, body)| ApiError::new(status, "session_error", body.0.error))?;
+    .await?;
     record_sign_in(
         &state,
         &outcome.user,
@@ -1348,7 +1369,7 @@ mod tests {
         assert_eq!(r, Resolution::Refuse(Refusal::AccountNotLinked));
         let err = Refusal::AccountNotLinked.into_error();
         assert_eq!(err.status(), StatusCode::FORBIDDEN);
-        assert_eq!(err.message(), "account_not_linked");
+        assert_eq!(err.code(), "account_not_linked");
     }
 
     #[test]
@@ -1484,7 +1505,7 @@ mod tests {
             assert_ne!(res.status, StatusCode::UNAUTHORIZED, "{uri}");
             // With a database the handler itself answers 404 for a provider that is not set up.
             assert!(
-                res.status != StatusCode::NOT_FOUND || res.json()["error"] == "Unknown provider",
+                res.status != StatusCode::NOT_FOUND || res.json()["error"] == "unknown_provider",
                 "{uri}"
             );
             assert_ne!(res.status, StatusCode::METHOD_NOT_ALLOWED, "{uri}");
@@ -1804,10 +1825,7 @@ mod tests {
             None,
         )
         .await;
-        assert_eq!(
-            res.json()["error"],
-            "redirect_uri is not registered for this client"
-        );
+        assert_eq!(res.json()["error"], "invalid_redirect_uri");
         let res = call(
             &app,
             &format!(
@@ -1861,10 +1879,7 @@ mod tests {
             None,
         )
         .await;
-        assert_eq!(
-            res.json()["error"],
-            "This sign-in was not started in this browser"
-        );
+        assert_eq!(res.json()["error"], "csrf_mismatch");
         let res = call(
             &app,
             &callback_uri(&s.state_id, "good-code"),
@@ -1873,7 +1888,7 @@ mod tests {
             None,
         )
         .await;
-        assert_eq!(res.json()["error"], "Invalid or expired state");
+        assert_eq!(res.json()["error"], "invalid_or_expired_state");
         assert_eq!(
             stub.token_calls.load(Ordering::SeqCst),
             0,
@@ -1979,7 +1994,7 @@ mod tests {
             None,
         )
         .await;
-        assert_eq!(res.json()["error"], "Invalid or expired state");
+        assert_eq!(res.json()["error"], "invalid_or_expired_state");
         assert_eq!(
             stub.token_calls.load(Ordering::SeqCst),
             calls,
@@ -2020,7 +2035,7 @@ mod tests {
             None,
         )
         .await;
-        assert_eq!(res.json()["error"], "ID token validation failed");
+        assert_eq!(res.json()["error"], "id_token_validation_failed");
         let s = start(&app, &client_id, &ip, "", None).await;
         let res = call(
             &app,
@@ -2043,7 +2058,7 @@ mod tests {
             None,
         )
         .await;
-        assert_eq!(res.json()["error"], "Sign-in was not completed");
+        assert_eq!(res.json()["error"], "provider_error");
 
         // --- callback: account rules ----------------------------------------------------------
         // A verified email that already has an account is refused without auto_link...

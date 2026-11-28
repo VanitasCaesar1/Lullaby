@@ -6,7 +6,7 @@
 
 use super::org_sign_in::{require_org_sign_in, SignInError, SignInMethod};
 use axum::http::HeaderMap;
-use axum::{extract::State, http::StatusCode, Json};
+use axum::{extract::State, Json};
 use chrono::Utc;
 use lullaby_common::{CredentialType, User};
 use lullaby_core::email_otp::OTP_STORAGE_UNAVAILABLE;
@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use super::adaptive_mfa::SignInContext;
 use super::mfa_policy::{passwordless_second_factor, SignInOutcome};
-use super::register::ErrorResponse;
+use crate::error::{ApiError, ErrorCode};
 use crate::protection::{self, Ctx, Who};
 use crate::AppState;
 
@@ -58,40 +58,36 @@ pub struct EmailOtpSendResponse {
     request_body = EmailOtpSendRequest,
     responses(
         (status = 200, description = "Success", body = EmailOtpSendResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 429, description = "Too many requests", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
-        (status = 503, description = "Unavailable", body = crate::openapi::ApiErrorPlain)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 503, description = "Unavailable", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn email_otp_send(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(req): Json<EmailOtpSendRequest>,
-) -> Result<Json<EmailOtpSendResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<EmailOtpSendResponse>, ApiError> {
     super::sign_in_experience::require_captcha(
         &state,
         &headers,
         req.client_id.as_deref(),
         req.captcha_token.as_deref(),
     )
-    .await
-    .map_err(super::sign_in_experience::plain_error)?;
+    .await?;
     super::sign_in_experience::require_method(
         &state,
         super::sign_in_experience::Method::Code(super::sign_in_experience::Identifier::Email),
     )
-    .await
-    .map_err(super::sign_in_experience::plain_error)?;
+    .await?;
     let email = req.email.trim().to_lowercase();
 
     if !is_valid_email(&email) {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Invalid email address".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidEmail,
+            "Invalid email address",
         ));
     }
 
@@ -102,11 +98,9 @@ pub async fn email_otp_send(
         .email_otp_service
         .test_mode_code(&email, EmailOtpPurpose::SignIn);
     if !state.email_otp_service.is_enabled() && test_code.is_none() {
-        return Err((
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(ErrorResponse {
-                error: "Email authentication is not configured".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::EmailNotConfigured,
+            "Email authentication is not configured",
         ));
     }
 
@@ -120,22 +114,16 @@ pub async fn email_otp_send(
             .await
             .map_err(|e| {
                 tracing::error!("Email rate limit check failed: {}", e);
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse {
-                        error: "Internal error".to_string(),
-                    }),
-                )
+                ApiError::internal()
             })?;
 
         if !allowed {
             super::phone::audit_message_rate_limited(&state, "email").await;
-            return Err((
-                StatusCode::TOO_MANY_REQUESTS,
-                Json(ErrorResponse {
-                    error: "Too many OTP requests. Please wait a few minutes.".to_string(),
-                }),
-            ));
+            return Err(ApiError::from_code(
+                ErrorCode::RateLimited,
+                "Too many OTP requests. Please wait a few minutes.",
+            )
+            .with_retry_after(300));
         }
     }
 
@@ -166,11 +154,9 @@ pub async fn email_otp_send(
     // No account with this email: refused, unless the client lets a code create the account.
     // Then the answer is the one a known address gets, so it says nothing about who exists.
     if user.is_none() && !passwordless_sign_up(&state, req.client_id.as_deref()).await {
-        return Err((
-            StatusCode::NOT_FOUND,
-            Json(ErrorResponse {
-                error: "No account is linked to this email address.".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::NoAccount,
+            "No account is linked to this email address.",
         ));
     }
     let name = user.as_ref().and_then(|u| u.name.clone());
@@ -205,8 +191,7 @@ pub async fn email_otp_send(
         }
         Err(e) => {
             tracing::error!("Failed to send email OTP: {}", e);
-            let (status, body) = map_send_error(&e);
-            Err((status, Json(body)))
+            Err(map_send_error(&e))
         }
     }
 }
@@ -231,16 +216,14 @@ pub(super) async fn passwordless_sign_up(state: &AppState, client_id: Option<&st
 
 /// The name a passwordless sign-up gives the new account: trimmed, 1 to 100 characters, no
 /// control characters or markup. `Ok(None)` when absent or blank.
-fn sign_up_name(raw: Option<&str>) -> Result<Option<String>, (StatusCode, Json<ErrorResponse>)> {
+fn sign_up_name(raw: Option<&str>) -> Result<Option<String>, ApiError> {
     let Some(name) = raw.map(str::trim).filter(|n| !n.is_empty()) else {
         return Ok(None);
     };
     if name.chars().count() > 100 || name.chars().any(|c| c.is_control() || c == '<' || c == '>') {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "name must be 1 to 100 characters of plain text".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidName,
+            "name must be 1 to 100 characters of plain text",
         ));
     }
     Ok(Some(name.to_string()))
@@ -253,15 +236,8 @@ async fn create_passwordless_account(
     state: &AppState,
     email: &str,
     name: Option<String>,
-) -> Result<(User, bool), (StatusCode, Json<ErrorResponse>)> {
-    let internal = || {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "Internal error".to_string(),
-            }),
-        )
-    };
+) -> Result<(User, bool), ApiError> {
+    let internal = || ApiError::internal();
     let mut user = User::new(email.to_string(), String::new());
     user.email_verified = true;
     user.name = name;
@@ -288,36 +264,41 @@ async fn create_passwordless_account(
     }
 }
 
-/// Map a `send_otp` error to an HTTP response. A pending-OTP storage outage is
+/// Map a `send_otp` error to an API error. A pending-OTP storage outage is
 /// a 503 `otp_unavailable` (retryable); anything else stays a generic 500.
-pub(super) fn map_send_error(e: &str) -> (StatusCode, ErrorResponse) {
+pub(super) fn map_send_error(e: &str) -> ApiError {
     if e == OTP_STORAGE_UNAVAILABLE {
-        (
-            StatusCode::SERVICE_UNAVAILABLE,
-            ErrorResponse {
-                error: "otp_unavailable".to_string(),
-            },
+        ApiError::from_code(
+            ErrorCode::OtpUnavailable,
+            "Verification codes are temporarily unavailable. Try again shortly.",
         )
     } else {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            ErrorResponse {
-                error: "Failed to send verification code".to_string(),
-            },
-        )
+        ApiError::internal()
     }
 }
 
-/// Map a `find_pending_by_email` / `verify_otp` error to an HTTP response. A
+/// Map a `find_pending_by_email` / `verify_otp` error to an API error. A
 /// pending-OTP storage outage is a 503 `otp_unavailable` so clients retry
-/// instead of telling the user the code was wrong; every other error stays 401
-/// with the service's message.
-pub(super) fn map_verify_error(e: String) -> (StatusCode, Json<ErrorResponse>) {
-    if e == OTP_STORAGE_UNAVAILABLE {
-        let (status, body) = map_send_error(&e);
-        (status, Json(body))
-    } else {
-        (StatusCode::UNAUTHORIZED, Json(ErrorResponse { error: e }))
+/// instead of telling the user the code was wrong; a wrong code is `invalid_code`,
+/// a missing or expired one `code_expired`, a burned one `code_attempts_exceeded`.
+pub(super) fn map_verify_error(e: String) -> ApiError {
+    match e.as_str() {
+        OTP_STORAGE_UNAVAILABLE => map_send_error(&e),
+        "Invalid OTP code" | "Email mismatch" => {
+            ApiError::from_code(ErrorCode::InvalidCode, "Invalid verification code")
+        }
+        "OTP request not found or expired" | "OTP has expired" => ApiError::from_code(
+            ErrorCode::CodeExpired,
+            "That code has expired. Request a new one.",
+        ),
+        "Too many attempts. Request a new code." => ApiError::from_code(
+            ErrorCode::CodeAttemptsExceeded,
+            "Too many attempts. Request a new code.",
+        ),
+        _ => ApiError::from_code(
+            ErrorCode::OtpUnavailable,
+            "Verification codes are temporarily unavailable. Try again shortly.",
+        ),
     }
 }
 
@@ -366,12 +347,12 @@ pub struct EmailOtpVerifyResponse {
     request_body = EmailOtpVerifyRequest,
     responses(
         (status = 200, description = "Success", body = SignInOutcome<EmailOtpVerifyResponse>),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 401, description = "Unauthorized", body = crate::openapi::ApiErrorPlain),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
         (status = 403, description = "Refused", body = crate::handlers::org_sign_in::OrgSignInRefusal),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn email_otp_verify(
@@ -382,11 +363,9 @@ pub async fn email_otp_verify(
     let email = req.email.trim().to_lowercase();
 
     if !is_valid_email(&email) {
-        return Err(SignInError::from((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Invalid email address".to_string(),
-            }),
+        return Err(SignInError::from(ApiError::from_code(
+            ErrorCode::InvalidEmail,
+            "Invalid email address",
         )));
     }
     let name = sign_up_name(req.name.as_deref())?;
@@ -403,11 +382,9 @@ pub async fn email_otp_verify(
     let request_id = match pending {
         Some(p) => p.request_id.to_string(),
         None => {
-            return Err(SignInError::from((
-                StatusCode::UNAUTHORIZED,
-                Json(ErrorResponse {
-                    error: "No pending OTP for this email. Request a new code.".to_string(),
-                }),
+            return Err(SignInError::from(ApiError::from_code(
+                ErrorCode::CodeExpired,
+                "No pending OTP for this email. Request a new code.",
             )));
         }
     };
@@ -442,11 +419,9 @@ pub async fn email_otp_verify(
         .with_login_method(lullaby_common::LoginMethod::EmailOtp);
         let _ = state.storage.audit().record_login(&attempt).await;
 
-        return Err(SignInError::from((
-            StatusCode::UNAUTHORIZED,
-            Json(ErrorResponse {
-                error: "Invalid verification code".to_string(),
-            }),
+        return Err(SignInError::from(ApiError::from_code(
+            ErrorCode::InvalidCode,
+            "Invalid verification code",
         )));
     }
 
@@ -470,12 +445,7 @@ pub async fn email_otp_verify(
     .await
     .map_err(|e| {
         tracing::error!("settle proven email failed: {}", e);
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "Internal error".to_string(),
-            }),
-        )
+        ApiError::internal()
     })?;
 
     // Resolve user by email: after settling, only a verified credential answers.
@@ -492,22 +462,10 @@ pub async fn email_otp_verify(
             .await
             .map_err(|e| {
                 tracing::error!("DB error: {}", e);
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse {
-                        error: "Internal error".to_string(),
-                    }),
-                )
+                ApiError::internal()
             })?
             .map(Some)
-            .ok_or_else(|| {
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse {
-                        error: "Internal error".to_string(),
-                    }),
-                )
-            })?,
+            .ok_or_else(ApiError::internal)?,
         _ => {
             // Fallback: legacy users.email.
             state
@@ -517,12 +475,7 @@ pub async fn email_otp_verify(
                 .await
                 .map_err(|e| {
                     tracing::error!("DB error: {}", e);
-                    (
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        Json(ErrorResponse {
-                            error: "Internal error".to_string(),
-                        }),
-                    )
+                    ApiError::internal()
                 })?
         }
     };
@@ -534,11 +487,9 @@ pub async fn email_otp_verify(
             create_passwordless_account(&state, &email, name).await?
         }
         None => {
-            return Err(SignInError::from((
-                StatusCode::NOT_FOUND,
-                Json(ErrorResponse {
-                    error: "No account linked to this email".to_string(),
-                }),
+            return Err(SignInError::from(ApiError::from_code(
+                ErrorCode::NoAccount,
+                "No account linked to this email",
             )))
         }
     };
@@ -686,12 +637,7 @@ pub(super) async fn complete_email_login(
         )
         .map_err(|e| {
             tracing::error!("Failed to create access token: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to create session".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     let refresh_token = state.jwt_service.create_refresh_token();
@@ -731,12 +677,7 @@ pub(super) async fn complete_email_login(
         .await
         .map_err(|e| {
             tracing::error!("Failed to create session: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to create session".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     tracing::info!(user_id = %user.id, session_id = %session.id, "User logged in via email");
@@ -796,23 +737,23 @@ mod tests {
     }
 
     #[test]
-    fn verify_storage_outage_maps_to_503_and_other_errors_stay_401() {
-        let (status, body) = map_verify_error(OTP_STORAGE_UNAVAILABLE.to_string());
-        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
-        assert_eq!(
-            serde_json::to_value(&body.0).unwrap(),
-            serde_json::json!({"error": "otp_unavailable"})
-        );
+    fn verify_storage_outage_maps_to_503_and_other_errors_map_to_codes() {
+        let e = map_verify_error(OTP_STORAGE_UNAVAILABLE.to_string());
+        assert_eq!(e.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(e.code(), "otp_unavailable");
 
         // The substring is not what matters: only the exact constant is an outage.
-        for other in [
-            "Too many attempts. Request a new code.",
-            "OTP has expired",
-            "OTP storage unavailable (retry)",
+        for (other, code) in [
+            (
+                "Too many attempts. Request a new code.",
+                "code_attempts_exceeded",
+            ),
+            ("OTP has expired", "code_expired"),
+            ("Invalid OTP code", "invalid_code"),
+            ("OTP storage unavailable (retry)", "otp_unavailable"),
         ] {
-            let (status, body) = map_verify_error(other.to_string());
-            assert_eq!(status, StatusCode::UNAUTHORIZED, "{other}");
-            assert_eq!(body.0.error, other);
+            let e = map_verify_error(other.to_string());
+            assert_eq!(e.code(), code, "{other}");
         }
     }
 
@@ -832,7 +773,7 @@ mod tests {
             "{}",
             resp.text()
         );
-        assert_eq!(resp.json(), serde_json::json!({"error": "otp_unavailable"}));
+        assert_eq!(resp.json()["error"], "otp_unavailable");
     }
 
     /// Skipped (returns early) unless `LULLABY_TEST_DATABASE_URL` is set: the
@@ -870,22 +811,19 @@ mod tests {
             "{}",
             resp.text()
         );
-        assert_eq!(resp.json(), serde_json::json!({"error": "otp_unavailable"}));
+        assert_eq!(resp.json()["error"], "otp_unavailable");
     }
 
     #[test]
     fn storage_outage_maps_to_503_otp_unavailable() {
-        let (status, body) = map_send_error(OTP_STORAGE_UNAVAILABLE);
-        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
-        assert_eq!(
-            serde_json::to_value(&body).unwrap(),
-            serde_json::json!({"error": "otp_unavailable"})
-        );
+        let e = map_send_error(OTP_STORAGE_UNAVAILABLE);
+        assert_eq!(e.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(e.code(), "otp_unavailable");
     }
 
     #[test]
     fn other_send_errors_stay_500() {
-        let (status, _) = map_send_error("Failed to send verification code");
-        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        let e = map_send_error("Failed to send verification code");
+        assert_eq!(e.status(), StatusCode::INTERNAL_SERVER_ERROR);
     }
 }

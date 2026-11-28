@@ -13,7 +13,7 @@ use lullaby_core::Claims;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::register::ErrorResponse;
+use crate::error::LegacyErrorResponse as ErrorResponse;
 use crate::AppState;
 
 #[derive(Debug, Deserialize)]
@@ -224,7 +224,18 @@ pub async fn switch_org(
 
     // An organization that requires MFA is only entered with a second factor in the session.
     // Checked after membership so non-members learn nothing about the organization.
-    super::mfa_policy::require_org_mfa(&state, org_id, &amr, bound_org).await?;
+    super::mfa_policy::require_org_mfa(&state, org_id, &amr, bound_org)
+        .await
+        // This route still answers the old `{"error"}` shape (batch 1b); the policy refusal's
+        // `error` has always been its code, `mfa_required_for_organization`.
+        .map_err(|e| {
+            (
+                e.status(),
+                Json(ErrorResponse {
+                    error: e.code().to_string(),
+                }),
+            )
+        })?;
 
     // Get user for token creation
     let user = state

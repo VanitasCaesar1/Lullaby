@@ -8,6 +8,25 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
 
 ## Unreleased
 
+### Breaking
+
+- The hosted sign-in routes answer every error in one shape, `{"error": "<code>", "message": "<text>",
+  "retry_after"?: <seconds>}` (`docs/designs/flows-and-contracts.md` §3). `error` is a stable code from the error-code
+  list (`crates/api/src/error_code.rs`); `message` is English for logs and developers, and nothing should branch on it.
+  The account routes and the console follow in later batches; OAuth, SCIM and `/v1/security/*` keep their own shapes.
+- A server error is `{"error": "internal_error", "message": "Internal error"}` on every route, and a refusal that left
+  without a body (a missing bearer, a rate limit) now carries its code: `{"error": "unauthorized", "message":
+  "Unauthorized"}`, `forbidden`, `not_found`, `rate_limited` with `retry_after`, and so on.
+- A lockout is `403 account_locked` on password sign-in and `429 rate_limited` on `/login/phone`, each with
+  `retry_after` in the body and `Retry-After`; the sentence "Try again in N seconds" is gone. Every 429 carries
+  `retry_after`.
+- A wrong or expired one-time or authenticator code answers `400` (`invalid_code`, `code_expired`,
+  `code_attempts_exceeded`) where it answered `401`. A second-factor challenge burned by wrong answers is
+  `429 mfa_attempts_exceeded`.
+- The hosted pages read the code and show text from their own catalogue (English and Hindi), with waits written in
+  the page's language. `@lullaby/auth-client` 0.5.0 recognises the new bare 401 as a token refusal and still accepts
+  the old one until 0.6.0.
+
 ### Added
 
 - Design system, phase 1 (`docs/designs/design-system.md`): the web's tokens in three layers, generated from one table
