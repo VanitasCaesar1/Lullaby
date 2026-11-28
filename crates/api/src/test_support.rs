@@ -365,7 +365,8 @@ async fn build_test_state(
         &config.branding.product_name,
     ));
     let sms_service = SmsService::new(config.sms.clone(), &config.branding.product_name)
-        .with_cache(Arc::clone(&cache));
+        .with_cache(Arc::clone(&cache))
+        .with_test_mode(config.test_mode.clone());
     let email_otp_service =
         EmailOtpService::new(Arc::clone(&email_service), config.sms.otp_expiry_secs)
             .with_cache(Arc::clone(&cache))

@@ -168,8 +168,9 @@ enabled = false
 # web_client_id = "com.example.web"
 # native_client_ids = ["com.example.app"]
 
-# Test mode (non-production deployments only; boot refuses it on production): matching addresses get the
-# fixed email code and no email. Env: TEST_MODE_IDENTIFIERS (comma-separated), TEST_MODE_CODE.
+# Test mode (non-production deployments only; boot refuses it on production): matching addresses and phone
+# numbers get the fixed sign-in code, and no email or SMS is sent. Email globs (*+test@example.com) and E.164
+# phone patterns (+9100000000*). Env: TEST_MODE_IDENTIFIERS (comma-separated), TEST_MODE_CODE.
 # [test_mode]
 # identifiers = ["*+test@example.com"]
 # code = "424242"

@@ -116,7 +116,8 @@ pub async fn otp_send(
     // Many wrong codes for this number make the next send wait (S4); a send is never refused.
     protection::precheck_send(&state, Who::Identifier(&phone)).await;
 
-    if !state.sms_service.is_enabled() {
+    // A number in test mode works with SMS off: its code is never sent.
+    if !state.sms_service.is_enabled() && !super::test_mode::phone_in_test_mode(&state, &phone) {
         return Err((
             StatusCode::SERVICE_UNAVAILABLE,
             Json(ErrorResponse {
@@ -168,10 +169,15 @@ pub async fn otp_send(
         .send_otp(&phone, action, state.config.security.otp_ttl_secs)
         .await
     {
-        Ok(pending) => Ok(Json(OtpSendResponse {
-            request_id: pending.request_id.to_string(),
-            message: "If this phone number is valid, an OTP has been sent.".to_string(),
-        })),
+        Ok(pending) => {
+            if pending.test_mode {
+                super::test_mode::audit_phone_use(&state, &headers, &phone, "send").await;
+            }
+            Ok(Json(OtpSendResponse {
+                request_id: pending.request_id.to_string(),
+                message: "If this phone number is valid, an OTP has been sent.".to_string(),
+            }))
+        }
         // Send failures don't depend on whether an account exists, so the
         // real outcome is safe to return. Pretending success strands the
         // user on a code screen with nothing to verify.
@@ -536,6 +542,9 @@ async fn check_code(
         )));
     }
 
+    if super::test_mode::phone_in_test_mode(state, phone) {
+        super::test_mode::audit_phone_use(state, headers, phone, "verify").await;
+    }
     Ok(())
 }
 

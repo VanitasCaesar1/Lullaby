@@ -184,14 +184,17 @@ pub struct Config {
 }
 
 /// Test mode (`[test_mode]`, docs/src/advanced/test-mode.md): on a deployment that is not
-/// production, an email address matching one of `identifiers` gets `code` as its email code for
-/// signing in and signing up, and no email is sent. Each use is audited (`TestMode.CodeUsed`).
+/// production, an email address or a phone number matching one of `identifiers` gets `code` as its
+/// email or SMS code for signing in and signing up, and no email or SMS is sent (no provider is asked
+/// to send or check it). Each use is audited (`TestMode.CodeUsed`).
 /// Boot refuses it on the production deployment.
 #[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct TestModeConfig {
-    /// Email globs, `*` matching any run of characters (`*+test@example.com`). Case-insensitive.
-    /// Env: `TEST_MODE_IDENTIFIERS` (comma-separated).
+    /// Email globs, `*` matching any run of characters (`*+test@example.com`), case-insensitive;
+    /// and phone patterns in E.164 with an optional trailing `*` (`+9100000000*`), matched against
+    /// the number as the SMS sign-in stores it (`+` and digits). Env: `TEST_MODE_IDENTIFIERS`
+    /// (comma-separated).
     #[serde(default)]
     pub identifiers: Vec<String>,
     /// The fixed code, six digits. Env: `TEST_MODE_CODE`.
@@ -219,13 +222,27 @@ impl TestModeConfig {
         }
     }
 
-    /// The fixed code for `email`, when test mode is on and the address matches.
+    /// The fixed code for `email`, when test mode is on and the address matches an email pattern.
     pub fn code_for(&self, email: &str) -> Option<&str> {
         let code = self.code.as_deref()?;
         let email = email.trim().to_ascii_lowercase();
         self.identifiers
             .iter()
+            .filter(|p| p.contains('@'))
             .any(|p| glob_match(&p.to_ascii_lowercase(), &email))
+            .then_some(code)
+    }
+
+    /// The fixed code for `phone`, when test mode is on and the number matches a phone pattern.
+    /// The number is normalised as the SMS sign-in stores it (`+` and digits: "+91 00000 00001"
+    /// is "+910000000001"); a value that is not a number matches nothing.
+    pub fn code_for_phone(&self, phone: &str) -> Option<&str> {
+        let code = self.code.as_deref()?;
+        let number = normalize_phone(phone)?;
+        self.identifiers
+            .iter()
+            .filter(|p| is_phone_pattern(p))
+            .any(|p| glob_match(p, &number))
             .then_some(code)
     }
 
@@ -252,6 +269,15 @@ impl TestModeConfig {
             _ => out.push("[test_mode] code must be six digits".to_string()),
         }
         for p in &self.identifiers {
+            if p.starts_with('+') {
+                if !is_phone_pattern(p) {
+                    out.push(format!(
+                        "[test_mode] identifier {p:?} must be a phone pattern such as +9100000000*: \
+                         + then at least {MIN_PHONE_PATTERN_DIGITS} digits, and an optional * at the end"
+                    ));
+                }
+                continue;
+            }
             let at = p.find('@');
             let ok = p.len() <= 254
                 && at.is_some_and(|i| i > 0 && i + 1 < p.len())
@@ -266,6 +292,35 @@ impl TestModeConfig {
         }
         out
     }
+}
+
+/// A phone pattern names at least this many digits, so one pattern can't catch a whole country's
+/// real numbers.
+const MIN_PHONE_PATTERN_DIGITS: usize = 6;
+
+/// `+`, at least [`MIN_PHONE_PATTERN_DIGITS`] digits (15 at most, E.164's limit), and an optional
+/// trailing `*`.
+fn is_phone_pattern(p: &str) -> bool {
+    let Some(rest) = p.strip_prefix('+') else {
+        return false;
+    };
+    let digits = rest.strip_suffix('*').unwrap_or(rest);
+    (MIN_PHONE_PATTERN_DIGITS..=15).contains(&digits.len())
+        && digits.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// A phone number as the SMS sign-in stores it: `+` and digits, with spaces, dashes, dots and
+/// brackets dropped (the same rule as `phone_input` in the API). `None` for anything else.
+pub fn normalize_phone(raw: &str) -> Option<String> {
+    let rest = raw.trim().strip_prefix('+')?;
+    if !rest
+        .chars()
+        .all(|c| c.is_ascii_digit() || matches!(c, ' ' | '-' | '.' | '(' | ')'))
+    {
+        return None;
+    }
+    let digits: String = rest.chars().filter(char::is_ascii_digit).collect();
+    (!digits.is_empty()).then(|| format!("+{digits}"))
 }
 
 /// `*` matches any run of characters (including none); everything else matches itself.
@@ -1699,6 +1754,92 @@ lockout_duration_secs = 900
         c.social
             .apply_env(&env_of(&[("APPLE_BUNDLE_ID", "app.example")]));
         assert!(c.social.apple.is_enabled() && !c.social.google.is_enabled());
+    }
+
+    #[test]
+    fn test_mode_phone_patterns_match_the_normalised_number() {
+        let mut t = TestModeConfig::default();
+        t.apply_env(&env_of(&[
+            (
+                "TEST_MODE_IDENTIFIERS",
+                "+9100000000*, *+test@borrro.com, +14155550100",
+            ),
+            ("TEST_MODE_CODE", "424242"),
+        ]));
+        assert!(t.problems(false).is_empty(), "{:?}", t.problems(false));
+        // The same number however it is typed.
+        for typed in [
+            "+910000000001",
+            "+91 00000 00001",
+            " +91-00000-00001 ",
+            "+91 (00000) 00001",
+            "+9100000000",
+        ] {
+            assert_eq!(t.code_for_phone(typed), Some("424242"), "{typed}");
+        }
+        assert_eq!(t.code_for_phone("+14155550100"), Some("424242"));
+        for other in [
+            "+910000100001",
+            "+14155550101",
+            "910000000001",
+            "+91000000000a",
+            "",
+            "+",
+        ] {
+            assert_eq!(t.code_for_phone(other), None, "{other}");
+        }
+        // Phone and email patterns never cross.
+        assert_eq!(t.code_for("+9100000000@borrro.com"), None);
+        assert_eq!(t.code_for_phone("rohan+test@borrro.com"), None);
+        assert_eq!(
+            normalize_phone("+91 98765-43210").as_deref(),
+            Some("+919876543210")
+        );
+        assert_eq!(normalize_phone("919876543210"), None);
+
+        // Production refuses it whatever the pattern.
+        let phones_only = TestModeConfig {
+            identifiers: vec!["+9100000000*".into()],
+            code: Some("424242".into()),
+        };
+        assert!(phones_only.problems(false).is_empty());
+        assert_eq!(phones_only.problems(true).len(), 1);
+        assert!(phones_only.problems(true)[0].contains("production"));
+
+        // A phone pattern is + and 6 to 15 digits with an optional trailing *; nothing else.
+        for bad in [
+            "+*",
+            "+91*",
+            "+9100*0000",
+            "+91 0000 0000*",
+            "+91-00000000*",
+            "+abc123456*",
+            "+1234567890123456",
+            "++91000000*",
+            "+91000000**",
+        ] {
+            let t = TestModeConfig {
+                identifiers: vec![bad.into()],
+                code: Some("424242".into()),
+            };
+            assert!(!t.problems(false).is_empty(), "{bad} must be refused");
+        }
+        for good in [
+            "+910000",
+            "+9100000000*",
+            "+123456789012345",
+            "+12345678901234*",
+        ] {
+            let t = TestModeConfig {
+                identifiers: vec![good.into()],
+                code: Some("424242".into()),
+            };
+            assert!(
+                t.problems(false).is_empty(),
+                "{good}: {:?}",
+                t.problems(false)
+            );
+        }
     }
 
     #[test]

@@ -10,6 +10,11 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
 
 ### Added
 
+- Test mode for phone numbers: `[test_mode] identifiers` (`TEST_MODE_IDENTIFIERS`) also takes E.164 patterns with an
+  optional trailing `*` (`+9100000000*`), matched on the number as the SMS sign-in stores it. A matching number gets
+  `TEST_MODE_CODE` as its sign-in and sign-up SMS code on `/otp/send`, `/otp/verify` and the older `/phone/otp/*`; no
+  SMS is sent and no provider (Message Central, the webhook) is asked to send or check it, so it works with SMS off.
+  Each use is audited as `TestMode.CodeUsed` with `channel: "sms"`. Production still refuses test mode.
 - Design system, phase 1 (`docs/designs/design-system.md`): the web's tokens in three layers, generated from one table
   (`web/scripts/gen-tokens.mjs`): 12-step accent, grey and status scales (`--lx-accent-1…12` …), the semantic tokens
   components read (`--lx-bg`, `--lx-fg`, `--lx-solid`, `--lx-danger-fg` …), a type scale (`text-caption` …

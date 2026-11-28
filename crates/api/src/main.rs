@@ -539,6 +539,7 @@ async fn main() -> anyhow::Result<()> {
     // Initialize SMS service (the configured provider) — OTP state stored in Redis
     let sms_service = SmsService::new(config.sms.clone(), &config.branding.product_name)
         .with_cache(Arc::clone(&cache_arc))
+        .with_test_mode(config.test_mode.clone())
         .with_observer(delivery_observer);
     if sms_service.is_enabled() {
         sms_service.warmup().await;
