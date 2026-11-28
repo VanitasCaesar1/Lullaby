@@ -4,7 +4,7 @@
  * authenticator and are not covered here (see the harness notes in docs/src/contributing/development.md).
  */
 import { MFA_CHALLENGE_TTL_SECS } from '../env'
-import { expect, test, waitsFor } from '../fixtures'
+import { expect, test } from '../fixtures'
 import { Hosted } from '../fixtures/hosted'
 
 test.describe('mfa', () => {
@@ -95,7 +95,6 @@ test.describe('mfa', () => {
   })
 
   test('the expired challenge says so with the existing notice', async ({ page, app, account }) => {
-    waitsFor('37', 'lost-state target: identify with "That took too long. Sign in again." (the page returns silently today)')
     const hosted = await expireChallenge({ page, app, account })
     await expect(hosted.identifier).toBeVisible()
     await expect(page.getByText('That took too long. Sign in again.')).toBeVisible()

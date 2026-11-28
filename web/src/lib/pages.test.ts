@@ -16,6 +16,9 @@ function list(file: string): Map<string, string> {
   return entries
 }
 
+/** The page components that run `useFlow` and draw the running flow's step in `FlowFrame` (item 37). */
+const FLOW_HOSTS: string[] = ['UniversalLogin', 'SsoFinish', 'Invite', 'MagicLink']
+
 describe('hosted pages', () => {
   it('pageLabelOf answers for every path in contracts/hosted-pages.txt, with the words the server writes', () => {
     const pages = list('hosted-pages.txt')
@@ -54,6 +57,14 @@ describe('hosted pages', () => {
         .find((f) => existsSync(f))
       expect(file, `${component}.tsx`).toBeDefined()
       const source = readFileSync(file!, 'utf8')
+      if (FLOW_HOSTS.includes(component)) {
+        // A page that runs flows hands its id to `useFlow` (the id of the flows that have none) and draws the frame with
+        // the id of the flow that is running (`FlowFrame`): its own, or `mfa` and `sign-up` where it hosts them.
+        expect(source, `${component} should run its flow with page: '${id}'`).toContain(`page: '${id}'`)
+        expect(source, `${component} should draw the running flow in FlowFrame`).toContain('<FlowFrame handle={handle} />')
+        for (const other of PAGE_IDS) if (other !== id) expect(source, `${component} has page: '${other}'`).not.toContain(`page: '${other}'`)
+        continue
+      }
       expect(source, `${component} should pass page="${id}"`).toContain(`page="${id}"`)
       // And no other id: a page has the one.
       for (const other of PAGE_IDS) if (other !== id) expect(source, `${component} has page="${other}"`).not.toContain(`page="${other}"`)

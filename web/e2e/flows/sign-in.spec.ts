@@ -3,7 +3,7 @@
  * behaviour of a wrong answer. Every test signs in through the real `/authorize` request and ends at the app.
  */
 import { MAX_LOGIN_ATTEMPTS, TEST_CODE } from '../env'
-import { expect, test, waitsFor } from '../fixtures'
+import { expect, test } from '../fixtures'
 import { Hosted } from '../fixtures/hosted'
 
 test.describe('sign-in', () => {
@@ -15,6 +15,7 @@ test.describe('sign-in', () => {
     await hosted.axe('identify')
     await hosted.identify(a.email)
     await expect(hosted.heading(/Welcome back/)).toBeVisible()
+    await hosted.expectAt('sign-in', 'sign-in/password')
     await hosted.axe('sign-in/password')
     await hosted.signInWithPassword(a.password)
     const back = await app.returned(page, req)
@@ -91,7 +92,6 @@ test.describe('sign-in', () => {
   })
 
   test('CUJ 2: refreshing on the email-code step returns to identify, and Back leaves the sign-in', async ({ page, app, account }) => {
-    waitsFor('37', 'the flow\'s lost-state target: identify, with "That took too long. Sign in again."')
     const a = await account()
     const hosted = new Hosted(page)
     await page.goto('about:blank')

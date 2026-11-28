@@ -382,7 +382,7 @@ describe('useFlow: a step\'s call', () => {
     expect(screen.getByTestId('error').textContent).toBe('Because.')
   })
 
-  it('a mapped error code leaves the step with the code\'s words', async () => {
+  it('a mapped error code that leaves for the lost-state target says so with that notice, any other with its own words', async () => {
     const { a, registry } = flows(async () => { throw new ApiError(401, 'x', { error: 'mfa_expired', message: 'x' }) })
     stepOf(a, 'a/two').on.mfa_expired = { step: 'a/one' }
     mount(a, registry)
@@ -390,11 +390,21 @@ describe('useFlow: a step\'s call', () => {
     await waitFor(() => expect(heading()).toBe('two'))
     await press('submit')
     await waitFor(() => expect(heading()).toBe('one'))
-    expect(screen.getByTestId('error').textContent).not.toBe('')
+    expect(screen.getByTestId('notice').textContent).toBe('That took too long. Sign in again.')
+    expect(screen.getByTestId('error').textContent).toBe('')
   })
 })
 
 describe('useFlow: a flow that starts with a call', () => {
+  it('starts that step again on a refresh onto it, where it is its own lost-state target', async () => {
+    const enter = vi.fn<StepCall>(async () => ({ outcome: 'view:waiting' }))
+    const { a, registry } = flows()
+    a.steps[0] = { ...a.steps[0], enter, resumable: false }
+    window.history.replaceState({ usr: { v: 1, flow: 'a', step: 'a/one' }, key: 'x', idx: 0 }, '', '/universal-login?client_id=app')
+    mount(a, registry)
+    await waitFor(() => expect(enter).toHaveBeenCalledTimes(1))
+  })
+
   it('runs the first step\'s enter once, even where effects run twice (a link\'s token is single use)', async () => {
     const enter = vi.fn<StepCall>(async () => ({ outcome: 'ok' }))
     const { a, registry } = flows()

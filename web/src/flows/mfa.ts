@@ -194,8 +194,8 @@ export const mfaFlow: FlowDefinition = {
       lostState: LOST,
       exceptions: import.meta.env.PROD ? undefined : {
         invalid_code: 'Stay; the code field is cleared and keeps focus.',
-        mfa_expired: 'Lost state: back to identify with the error\'s text.',
-        mfa_attempts_exceeded: 'Lost state: back to identify with the error\'s text.',
+        mfa_expired: 'Lost state: back to identify with "That took too long. Sign in again.".',
+        mfa_attempts_exceeded: 'Lost state: back to identify with "That took too long. Sign in again.".',
         'A passkey among the factors': 'Offered first, once; cancelling falls back to the code.',
         'Back': 'Goes to the earlier step\'s lost-state target (identify, with the notice): the server took that step.',
       },

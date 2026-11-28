@@ -1,7 +1,7 @@
 /**
- * The hosted sign-in page as a person uses it, in one place. Until `data-lx-step` exists (flows-and-contracts.md item 38) a
- * step is found by its accessible names in English; item 42 swaps these locators for `data-lx-step` and
- * `data-lx-page`, and only this file changes. Specs never write a CSS class.
+ * The hosted sign-in page as a person uses it, in one place. A step is found by its accessible names in English, and
+ * `expectAt` checks where the flow is by `data-lx-page` (public, on the root) and `data-lx-step` (internal, on the card;
+ * flows-and-contracts.md §1.4). Specs never write a CSS class.
  */
 import { expect, type Locator, type Page } from '@playwright/test'
 import { expectNoAxeViolations } from '../axe'
@@ -18,6 +18,12 @@ export class Hosted {
   button(name: string | RegExp): Locator { return this.page.getByRole('button', { name }) }
   /** The step's heading: what a person reads to know where they are. */
   heading(name: string | RegExp): Locator { return this.page.getByRole('heading', { name }) }
+
+  /** The page id (`data-lx-page`) and the step id (`data-lx-step`) the frame shows now. */
+  async expectAt(page: string, step: string): Promise<void> {
+    await expect(this.page.locator('[data-lx-part="root"]')).toHaveAttribute('data-lx-page', page)
+    await expect(this.page.locator('[data-lx-part="card"]')).toHaveAttribute('data-lx-step', step)
+  }
 
   // ── Steps ────────────────────────────────────────────────────────────────────────────────────────────────
 

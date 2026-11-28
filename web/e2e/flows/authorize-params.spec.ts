@@ -4,7 +4,7 @@
  * error. CUJ 1 is the first test group.
  */
 import { MAIN_ORIGIN } from '../env'
-import { expect, test, waitsFor } from '../fixtures'
+import { expect, test } from '../fixtures'
 import { Hosted } from '../fixtures/hosted'
 
 test.describe('authorize parameters', () => {
@@ -56,10 +56,17 @@ test.describe('authorize parameters', () => {
       await expect(hosted.passwordField.or(page.getByLabel('New password', { exact: true }))).toBeVisible()
     })
 
-    test('CUJ 1: the page opens as sign-up (data-lx-page) with the address filled', async ({ page, app, identity }) => {
-      waitsFor('38', 'SignInFrame sets data-lx-page on the root; identify carries "sign-in" whatever the hint')
+    // The identify step carries `sign-in` whatever the hint (§1.4): the hint changes its words, and the page becomes
+    // `sign-up` when the new address leads into the sign-up flow.
+    test('CUJ 1: the page opens as the identify step with the sign-up words, and becomes sign-up with a new address', async ({ page, app, identity }) => {
+      const hosted = new Hosted(page)
       await page.goto(app.request({ login_hint: identity, screen_hint: 'sign-up' }).url)
-      await expect(page.locator('[data-lx-part="root"]')).toHaveAttribute('data-lx-page', 'sign-up')
+      await expect(hosted.heading('Create your account')).toBeVisible()
+      await hosted.expectAt('sign-in', 'identify/identifier')
+      await expect(hosted.identifier).toHaveValue(identity)
+      await hosted.button('Continue').click()
+      await expect(hosted.heading('Create your account')).toBeVisible()
+      await hosted.expectAt('sign-up', 'sign-up/password')
     })
 
     for (const hint of ['sign-in', 'signup', 'anything-else']) {

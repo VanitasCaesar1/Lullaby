@@ -14,7 +14,14 @@ import type { FlowDefinition, StepCall } from './types'
 
 const verify: StepCall = async (ctx) => {
   const parked = recallOAuthState()
-  const answer = await verifyMagicLink(ctx.data.linkToken ?? '', parked?.clientId)
+  let answer
+  try {
+    answer = await verifyMagicLink(ctx.data.linkToken ?? '', parked?.clientId)
+  } finally {
+    // Verified or refused, the token is spent: out of the address bar, so a refresh never posts it again. The router
+    // keeps the page (`/magic/:token?`) and the entry's own state.
+    window.history.replaceState(window.history.state, '', `/magic/${window.location.search}`)
+  }
   const request = parked && isOAuthFlow(parked) ? { oauth: parked } : {}
   // An account with an authenticator app (or none under a mandatory policy) gets the challenge: the `mfa` flow asks.
   if ('requires_mfa' in answer && answer.requires_mfa) {
@@ -24,7 +31,9 @@ const verify: StepCall = async (ctx) => {
   const res = answer as MagicLinkVerifyResponse
   // Opened in a browser that did not ask for the link: signed in here, and told where to finish.
   if (!parked) {
-    await startWebSession(res.access_token, res.refresh_token)
+    // The link was made for an app, and the server gives only the hosted sign-in's own sessions a cookie
+    // (`invalid_session`): the notice is the point either way, so a refusal here does not hide it.
+    await startWebSession(res.access_token, res.refresh_token).catch(() => {})
     return { outcome: 'view:other-device', data: { otherDevice: true } }
   }
   return { ...afterFactor(answer as LoginResponse, 'otp'), ...request, data: { loginMethod: 'otp', parked: 'magic-link' } }

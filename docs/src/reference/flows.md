@@ -338,8 +338,8 @@ Where a step differs from the defaults above:
 | Step | Case | What happens |
 |---|---|---|
 | `mfa/challenge` | invalid_code | Stay; the code field is cleared and keeps focus. |
-| `mfa/challenge` | mfa_expired | Lost state: back to identify with the error's text. |
-| `mfa/challenge` | mfa_attempts_exceeded | Lost state: back to identify with the error's text. |
+| `mfa/challenge` | mfa_expired | Lost state: back to identify with "That took too long. Sign in again.". |
+| `mfa/challenge` | mfa_attempts_exceeded | Lost state: back to identify with "That took too long. Sign in again.". |
 | `mfa/challenge` | A passkey among the factors | Offered first, once; cancelling falls back to the code. |
 | `mfa/challenge` | Back | Goes to the earlier step's lost-state target (identify, with the notice): the server took that step. |
 | `mfa/backup-code` | invalid_code | Stay; the field keeps what was typed. |

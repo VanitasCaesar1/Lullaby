@@ -3,7 +3,7 @@
  * finishes the sign-in there; opened elsewhere it signs the person in there and tells them to go back.
  */
 import { TERMS_CLIENT_ID } from '../env'
-import { expect, test, waitsFor } from '../fixtures'
+import { expect, test } from '../fixtures'
 import { Hosted } from '../fixtures/hosted'
 
 /** Asks for a link from the sign-in of `req` and returns where it points. */
@@ -56,23 +56,21 @@ test.describe('magic link', () => {
     expect((await app.returned(page, req)).code).toBeTruthy()
   })
 
-  // CUJ 5, first outcome. Today the page refuses with "This account uses an authenticator app. Go back and sign in
-  // with a code or your password" instead of asking for the code.
+  // CUJ 5, first outcome: the link continues into the mfa flow (the page's id is then `mfa`).
   test('CUJ 5: an account with an authenticator is asked for the code, then returned to the app', async ({ page, app, account, mailbox }) => {
-    waitsFor('37', 'MagicLink continues into the mfa flow on requires_mfa (it refuses today)')
     const a = await account({ totp: true })
     const hosted = new Hosted(page)
     const req = app.request()
     const link = await requestLink(hosted, a.email, mailbox, req.url)
     await page.goto(link)
     await expect(hosted.heading('2-step verification')).toBeVisible()
+    await hosted.expectAt('mfa', 'mfa/challenge')
     await hosted.enterCode(await a.authenticator!.code())
     expect((await app.returned(page, req)).code).toBeTruthy()
   })
 
   // CUJ 5, second outcome: another browser has no parked request.
   test('CUJ 5: a link opened in another browser says to go back to the device where the sign-in started', async ({ page, browser, app, account, mailbox, ip }) => {
-    waitsFor('37', 'MagicLink shows the "go back to the device where you started" notice when no request is parked')
     const a = await account()
     const hosted = new Hosted(page)
     const link = await requestLink(hosted, a.email, mailbox, app.request().url)

@@ -3,7 +3,7 @@
  * show: the network, the rate limit, a second tab, and going Back after the server accepted a step. Wrong codes and
  * the account lock are in `sign-in.spec.ts`; refresh and the expired challenge are there and in `mfa.spec.ts`.
  */
-import { expect, test, waitsFor } from '../fixtures'
+import { expect, test } from '../fixtures'
 import { Hosted } from '../fixtures/hosted'
 
 test.describe('edge cases', () => {
@@ -23,7 +23,6 @@ test.describe('edge cases', () => {
 
   // §1.5: a network failure keeps the input. The password step clears the field today.
   test('a network failure keeps what was typed', async ({ page, app, account }) => {
-    waitsFor('37', 'the flow default for a network failure keeps the input (the password step clears it today)')
     const a = await account()
     const hosted = new Hosted(page)
     await hosted.open(app.request().url)
@@ -88,7 +87,6 @@ test.describe('edge cases', () => {
   // §1.5: after the server accepted the password, Back from the challenge goes to the earlier step's lost-state
   // target (identify, with the notice), not to a password step whose answer the server already took.
   test('Back from the authenticator step goes to identify with the notice', async ({ page, app, account }) => {
-    waitsFor('37', 'the mfa step\'s Back goes to the earlier step\'s lost-state target (the page goes back to the password step today)')
     const a = await account({ totp: true })
     const hosted = new Hosted(page)
     await hosted.open(app.request().url)
@@ -101,7 +99,6 @@ test.describe('edge cases', () => {
   })
 
   test('focus moves to the new step\'s heading on every step change', async ({ page, app, account }) => {
-    waitsFor('34', 'useFlow moves focus to the step heading')
     const a = await account()
     const hosted = new Hosted(page)
     await hosted.open(app.request().url)

@@ -125,6 +125,8 @@ export function useFlow(definition: FlowDefinition, options: UseFlowOptions): Fl
   const entryIdx = useRef(routerIdx())
   const lastKey = useRef<string | null>(null)
   const mounted = useRef(true)
+  /** The step's `enter` while it runs: a code typed meanwhile waits for it instead of being dropped. */
+  const enterRun = useRef<Promise<void> | null>(null)
 
   const commitCtx = (next: FlowContext) => { ctxRef.current = next; setCtxState(next) }
   const patchStatus = (patch: Partial<StepStatus>) => {
@@ -178,7 +180,7 @@ export function useFlow(definition: FlowDefinition, options: UseFlowOptions): Fl
     idxRef.current = how.history === 'push' ? idxRef.current + 1 : how.history === 'none' ? routerIdx() : idxRef.current
     // Arriving by a step change runs the step's `enter` (send the code; a step with no screen does only that). A
     // refresh or Back onto a waiting step restores it and sends nothing.
-    if (how.history !== 'none' && to.step.enter) void run('enter', undefined)
+    if (how.history !== 'none' && to.step.enter) enterRun.current = run('enter', undefined)
   }
 
   function finishWith(ending: Ending, forCtx: FlowContext) {
@@ -195,13 +197,13 @@ export function useFlow(definition: FlowDefinition, options: UseFlowOptions): Fl
    * lost-state target (identify, the emailed link's page, the SSO return): leaving it replaces its entry, so Back from
    * the sign-in's first entry leaves the sign-in, as it did before there was history (CUJ 2).
    */
-  function go(next: Next, forCtx: FlowContext, from: Located, error?: string) {
+  function go(next: Next, forCtx: FlowContext, from: Located, error?: string, notice?: string) {
     const root = from.step.lostState.goTo === from.step.id
     const entry = (to: Located): 'push' | 'replace' => (root || !to.step.component ? 'replace' : 'push')
     if (!('end' in next)) {
       const to = findStep(registry, next.step)
       if (!to) return finishWith({ end: 'failed', code: 'unknown_step' }, forCtx)
-      return show(to, { history: entry(to), direction: 'forward', error })
+      return show(to, { history: entry(to), direction: 'forward', error, notice })
     }
     if (next.end === 'signed_in') {
       const to = signedInTarget(registry, forCtx)
@@ -211,7 +213,7 @@ export function useFlow(definition: FlowDefinition, options: UseFlowOptions): Fl
     if (next.end === 'continue') {
       const to = continueTarget(registry, next)
       if (!to) return finishWith({ end: 'failed', code: 'unknown_step' }, forCtx)
-      return show(to, { history: entry(to), direction: 'forward', error })
+      return show(to, { history: entry(to), direction: 'forward', error, notice })
     }
     return finishWith(next, forCtx)
   }
@@ -293,6 +295,10 @@ export function useFlow(definition: FlowDefinition, options: UseFlowOptions): Fl
     const mapped = code ? nextFor(at.flow, at.step, code) : null
     if (mapped) {
       patchStatus({ pending: false })
+      // A refusal that sends the person to the step's lost-state target (an expired challenge) says so with that
+      // target's notice (§1.3); any other mapped code gives its own words.
+      const toLost = 'step' in mapped && mapped.step === at.step.lostState.goTo && at.step.lostState.notice
+      if (toLost) return go(mapped, ctxRef.current, at, undefined, noticeText(at.step.lostState.notice))
       return go(mapped, ctxRef.current, at, describeError(err))
     }
     const wait = at.step.timers?.lockout ? retryAfterSeconds(err) : null
@@ -316,14 +322,23 @@ export function useFlow(definition: FlowDefinition, options: UseFlowOptions): Fl
   // ── Back, Forward, refresh ──
   useEffect(() => {
     if (lastKey.current === location.key) return
+    const mounting = lastKey.current === null
     lastKey.current = location.key
     const cur = viewRef.current
     const at = readHistoryState(location.state, registry)
-    if (at && at.flow.id === cur.flowId && at.step.id === cur.stepId) return // the hook's own navigation, or the mount
+    // The hook's own navigation, or a refresh onto a step that can be shown. A refresh onto a step that cannot be
+    // restored and is its own lost-state target (the emailed link's page, the SSO return) starts it again: its `enter`
+    // runs, and finds the token or the fragment gone.
+    if (at && at.flow.id === cur.flowId && at.step.id === cur.stepId && !(mounting && !at.step.resumable)) return
     const r = restoreFrom(location.state, registry)
     const direction = routerIdx() < idxRef.current ? 'backward' : 'forward'
     if (r.kind === 'show') show(r.at, { history: 'none', direction })
     else if (r.kind === 'lost') {
+      // Back onto a dead step of an earlier load of the page (before a refresh): keep going back, out of the sign-in.
+      if (direction === 'backward' && routerIdx() < entryIdx.current) {
+        navigateRef.current(-1)
+        return
+      }
       show(r.to, {
         history: 'replace', direction: 'backward',
         notice: noticeText(r.notice),
@@ -350,11 +365,17 @@ export function useFlow(definition: FlowDefinition, options: UseFlowOptions): Fl
     const at = findStep(registry, viewRef.current.stepId)
     if (!at) return
     if (event.type === 'submit') {
-      if (statusRef.current.pending || statusRef.current.lockout) return
+      if (statusRef.current.lockout) return
+      if (statusRef.current.pending) {
+        const waiting = enterRun.current
+        const stepId = viewRef.current.stepId
+        if (waiting) void waiting.then(() => { if (viewRef.current.stepId === stepId && !statusRef.current.pending) void run('call', event.value) })
+        return
+      }
       void run('call', event.value)
     } else if (event.type === 'resend') {
       if (statusRef.current.pending || statusRef.current.resend > 0) return
-      void run('enter', { resend: true })
+      enterRun.current = run('enter', { resend: true })
     } else if (event.type === 'back') {
       if (routerIdx() > entryIdx.current) {
         navigateRef.current(-1)
