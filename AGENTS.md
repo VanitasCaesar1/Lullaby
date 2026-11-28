@@ -35,9 +35,11 @@ cargo clippy -p lullaby-api --all-targets --features openfga -- -D warnings
 LULLABY_TEST_DATABASE_URL=postgres://localhost/lullaby_test_lullaby LULLABY_REQUIRE_DB=1 \
   cargo test --workspace -- --test-threads=4          # DB-backed tests; the name must start with lullaby_test_
 UPDATE_OPENAPI=1 cargo test -p lullaby-api openapi    # after changing a documented route
+UPDATE_CONTRACTS=1 cargo test -p lullaby-api contracts_tests   # after adding to a public list (contracts/README.md)
+UPDATE_DOCS=1 cargo test -p lullaby-api docs_tests     # after changing ErrorCode (docs/src/reference/errors.md)
 LULLABY_SMOKE_DATABASE_URL=postgres://localhost/lullaby_test_smoke scripts/smoke.sh   # end to end
 cargo audit
-cd web && npm ci && npm run typecheck && npm test && npm run build
+cd web && npm ci && npm run typecheck && npm test && npm run check:design && npm run check:contracts && npm run build
 cd packages/auth-client && npm ci && npm run build && npm test
 mdbook build docs
 ```

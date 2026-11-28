@@ -1,0 +1,25 @@
+# The paths of the app that name their page in the tab title, how each is matched (exact, or
+# prefix: the path and everything under it) and the title's words.
+# Exported from HOSTED_PAGES in crates/api/src/brand_page.rs; web/src/lib/pages.test.ts checks
+# pageLabelOf against this file.
+# One entry per line: name<TAB>attributes, sorted. Written by `UPDATE_CONTRACTS=1`; see README.md.
+/account	match=prefix label=Your account
+/authorize/consent	match=exact label=Allow access
+/dashboard	match=prefix label=Admin console
+/device	match=exact label=Sign in to a device
+/email-change	match=exact label=Confirm your email
+/email/verify	match=prefix label=Verify your email
+/invite	match=prefix label=Invitation
+/login	match=exact label=Sign in
+/magic	match=prefix label=Signing in
+/org-setup	match=prefix label=Set up single sign-on
+/password/reset	match=prefix label=Reset your password
+/recover	match=prefix label=Recover your account
+/register	match=exact label=Sign in
+/reset-password	match=exact label=Reset your password
+/sign-in/sso	match=prefix label=Single sign-on
+/sign-in/sso-confirm	match=prefix label=Single sign-on
+/signed-in	match=exact label=Signed in
+/signed-out	match=exact label=Signed out
+/universal-login	match=exact label=Sign in
+/verify-email	match=exact label=Verify your email

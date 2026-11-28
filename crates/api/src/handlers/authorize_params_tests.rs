@@ -443,6 +443,33 @@ fn the_ignored_list_and_the_table_agree() {
     );
 }
 
+/// `contracts/authorize-params.txt` (the exported list, `contracts_tests.rs`) and `AUTHORIZE_PARAMS`
+/// name the same parameters with the same statuses: a parameter added to the table needs its
+/// check in `check_param` and its line in the file. No database.
+#[test]
+fn the_contract_file_and_the_table_agree() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../contracts/authorize-params.txt");
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let mut file: Vec<(String, String)> = text
+        .lines()
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|l| {
+            let (name, status) = l.split_once('\t').unwrap_or((l, ""));
+            (name.to_string(), status.to_string())
+        })
+        .collect();
+    file.sort();
+    let mut code: Vec<(String, String)> = AUTHORIZE_PARAMS
+        .iter()
+        .map(|(name, status)| (name.to_string(), status.as_str().to_string()))
+        .collect();
+    code.sort();
+    assert_eq!(
+        file, code,
+        "contracts/authorize-params.txt and AUTHORIZE_PARAMS differ (`UPDATE_CONTRACTS=1 cargo test -p lullaby-api contracts_tests`)"
+    );
+}
+
 // ── One test per `prompt` answer ────────────────────────────────────────────────
 
 #[tokio::test(flavor = "multi_thread")]

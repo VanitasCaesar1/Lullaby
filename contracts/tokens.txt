@@ -1,0 +1,207 @@
+# The public CSS tokens: every --lx-* token, and today's names kept as aliases (attribute alias).
+# Exported from web/scripts/gen-tokens.mjs.
+# One entry per line: name<TAB>attributes, sorted. Written by `UPDATE_CONTRACTS=1`; see README.md.
+--c-data	alias
+--c-data-secondary	alias
+--c-data-surface	alias
+--c-error	alias
+--c-error-surface	alias
+--c-positive	alias
+--c-positive-surface	alias
+--c-warning	alias
+--c-warning-surface	alias
+--control-compact	alias
+--control-default	alias
+--control-large	alias
+--destructive	alias
+--ease-out-fluid	alias
+--info	alias
+--line-default	alias
+--line-strong	alias
+--line-subtle	alias
+--lx-accent-1
+--lx-accent-10
+--lx-accent-11
+--lx-accent-12
+--lx-accent-2
+--lx-accent-3
+--lx-accent-4
+--lx-accent-5
+--lx-accent-6
+--lx-accent-7
+--lx-accent-8
+--lx-accent-9
+--lx-accent-fg
+--lx-accent-soft
+--lx-accent-soft-hover
+--lx-amber-1
+--lx-amber-10
+--lx-amber-11
+--lx-amber-12
+--lx-amber-2
+--lx-amber-3
+--lx-amber-4
+--lx-amber-5
+--lx-amber-6
+--lx-amber-7
+--lx-amber-8
+--lx-amber-9
+--lx-bg
+--lx-bg-subtle
+--lx-blue-1
+--lx-blue-10
+--lx-blue-11
+--lx-blue-12
+--lx-blue-2
+--lx-blue-3
+--lx-blue-4
+--lx-blue-5
+--lx-blue-6
+--lx-blue-7
+--lx-blue-8
+--lx-blue-9
+--lx-border
+--lx-border-interactive
+--lx-border-strong
+--lx-control-lg
+--lx-control-md
+--lx-control-sm
+--lx-danger-fg
+--lx-danger-on-solid
+--lx-danger-soft
+--lx-danger-solid
+--lx-density
+--lx-duration-base
+--lx-duration-exit
+--lx-duration-fast
+--lx-duration-slow
+--lx-ease-out
+--lx-ease-standard
+--lx-fg
+--lx-fg-muted
+--lx-fg-subtle
+--lx-fill
+--lx-fill-hover
+--lx-fill-pressed
+--lx-gray-1
+--lx-gray-10
+--lx-gray-11
+--lx-gray-12
+--lx-gray-2
+--lx-gray-3
+--lx-gray-4
+--lx-gray-5
+--lx-gray-6
+--lx-gray-7
+--lx-gray-8
+--lx-gray-9
+--lx-green-1
+--lx-green-10
+--lx-green-11
+--lx-green-12
+--lx-green-2
+--lx-green-3
+--lx-green-4
+--lx-green-5
+--lx-green-6
+--lx-green-7
+--lx-green-8
+--lx-green-9
+--lx-hover
+--lx-hover-strong
+--lx-info-fg
+--lx-info-on-solid
+--lx-info-soft
+--lx-info-solid
+--lx-input-bg
+--lx-on-solid
+--lx-overlay
+--lx-radius-1
+--lx-radius-2
+--lx-radius-3
+--lx-radius-4
+--lx-radius-5
+--lx-radius-6
+--lx-radius-button
+--lx-radius-control
+--lx-radius-factor
+--lx-radius-full
+--lx-radius-mark
+--lx-red-1
+--lx-red-10
+--lx-red-11
+--lx-red-12
+--lx-red-2
+--lx-red-3
+--lx-red-4
+--lx-red-5
+--lx-red-6
+--lx-red-7
+--lx-red-8
+--lx-red-9
+--lx-ring
+--lx-shadow-action
+--lx-shadow-dialog
+--lx-shadow-inset
+--lx-shadow-popover
+--lx-shadow-raised
+--lx-skeleton
+--lx-skeleton-strong
+--lx-solid
+--lx-solid-hover
+--lx-space-1
+--lx-space-2
+--lx-space-3
+--lx-space-4
+--lx-space-5
+--lx-space-6
+--lx-space-7
+--lx-space-8
+--lx-space-9
+--lx-success-fg
+--lx-success-on-solid
+--lx-success-soft
+--lx-success-solid
+--lx-surface
+--lx-surface-raised
+--lx-tray
+--lx-tray-strong
+--lx-warning-fg
+--lx-warning-on-solid
+--lx-warning-soft
+--lx-warning-solid
+--on-primary	alias
+--primary	alias
+--primary-fill	alias
+--primary-fill-pressed	alias
+--primary-foreground	alias
+--primary-text	alias
+--radius	alias
+--radius-control	alias
+--radius-element	alias
+--shadow-action	alias
+--shadow-raised	alias
+--shadow-recessed	alias
+--soft-card	alias
+--soft-ink	alias
+--soft-ink-2	alias
+--soft-line	alias
+--soft-muted	alias
+--soft-recessed	alias
+--soft-tray	alias
+--soft-tray-fill	alias
+--success	alias
+--surface-canvas	alias
+--surface-field	alias
+--surface-hover	alias
+--surface-hover-strong	alias
+--surface-inset	alias
+--surface-rail	alias
+--surface-raised	alias
+--surface-skeleton	alias
+--surface-skeleton-strong	alias
+--surface-subtle	alias
+--text-primary	alias
+--text-secondary	alias
+--text-tertiary	alias
+--warning	alias

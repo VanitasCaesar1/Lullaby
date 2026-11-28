@@ -12,8 +12,8 @@ use uuid::Uuid;
 use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
-// `ParamStatus`, `IGNORED_PARAMS` and `AUTHORIZE_PARAMS` are the list a later item exports to
-// `contracts/authorize-params.txt`; until then only the tests read them.
+// `ParamStatus`, `IGNORED_PARAMS` and `AUTHORIZE_PARAMS` are the list exported to
+// `contracts/authorize-params.txt` (`contracts_tests.rs`); only the tests read them.
 /// What `/authorize` does with a parameter that `docs/designs/flows-and-contracts.md` §2 lists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(dead_code)]

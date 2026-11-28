@@ -89,6 +89,27 @@ describe('catalogues', () => {
   })
 })
 
+describe('error codes', () => {
+  /** `contracts/errors.json`, written from `ErrorCode::ALL` by the docs test (docs/designs/flows-and-contracts.md, §3.2 and §4). */
+  const codes: { code: string; status: number; audience: string }[] = JSON.parse(
+    readFileSync(resolve(__dirname, '..', '..', '..', 'contracts', 'errors.json'), 'utf8'),
+  )
+
+  it('every code the hosted pages or the account pages show has text in every catalogue', () => {
+    expect(codes.length).toBeGreaterThan(0)
+    const shown = codes.filter((c) => c.audience === 'hosted' || c.audience === 'account')
+    expect(shown.length).toBeGreaterThan(0)
+    const missing: string[] = []
+    for (const { code } of shown) {
+      for (const l of LOCALES) {
+        const text = CATALOGUES[l][`error.${code}`]
+        if (typeof text !== 'string' || text.trim() === '') missing.push(`${l}: error.${code}`)
+      }
+    }
+    expect(missing).toEqual([])
+  })
+})
+
 describe('negotiation', () => {
   it('takes ui_locales, then the person\'s choice, then the server\'s, then English', () => {
     expect(pickLocale({ uiLocales: 'fr hi-IN', stored: 'en', server: 'en' })).toBe('hi')

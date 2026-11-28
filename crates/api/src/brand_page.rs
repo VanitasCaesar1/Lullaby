@@ -44,29 +44,65 @@ pub fn page_kind(path: &str) -> PageKind {
     }
 }
 
+/// How a [`HOSTED_PAGES`] path is matched.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PathMatch {
+    /// The path itself.
+    Exact,
+    /// The path itself and everything under it (`/recover` and `/recover/x`).
+    Prefix,
+}
+
+#[cfg(test)]
+impl PathMatch {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            PathMatch::Exact => "exact",
+            PathMatch::Prefix => "prefix",
+        }
+    }
+}
+
+/// Every path of the app that has words before the brand's name in the tab title, with how it is
+/// matched and the words. The one list of hosted page paths: `page_label` reads it, and
+/// `contracts/hosted-pages.txt` is written from it (`contracts_tests.rs`). The web app's
+/// `pageLabelOf` (`web/src/lib/document-title.ts`) is checked against that file, not against a
+/// third list. Exact paths are tried before prefixes.
+pub const HOSTED_PAGES: &[(&str, PathMatch, &str)] = &[
+    ("/login", PathMatch::Exact, "Sign in"),
+    ("/universal-login", PathMatch::Exact, "Sign in"),
+    ("/register", PathMatch::Exact, "Sign in"),
+    ("/signed-in", PathMatch::Exact, "Signed in"),
+    ("/signed-out", PathMatch::Exact, "Signed out"),
+    ("/device", PathMatch::Exact, "Sign in to a device"),
+    ("/authorize/consent", PathMatch::Exact, "Allow access"),
+    ("/reset-password", PathMatch::Exact, "Reset your password"),
+    ("/verify-email", PathMatch::Exact, "Verify your email"),
+    ("/email-change", PathMatch::Exact, "Confirm your email"),
+    ("/password/reset", PathMatch::Prefix, "Reset your password"),
+    ("/recover", PathMatch::Prefix, "Recover your account"),
+    ("/email/verify", PathMatch::Prefix, "Verify your email"),
+    ("/magic", PathMatch::Prefix, "Signing in"),
+    ("/sign-in/sso", PathMatch::Prefix, "Single sign-on"),
+    ("/sign-in/sso-confirm", PathMatch::Prefix, "Single sign-on"),
+    ("/invite", PathMatch::Prefix, "Invitation"),
+    ("/org-setup", PathMatch::Prefix, "Set up single sign-on"),
+    ("/dashboard", PathMatch::Prefix, "Admin console"),
+    ("/account", PathMatch::Prefix, "Your account"),
+];
+
 /// The words before the brand's name in the tab title, by path.
 pub fn page_label(path: &str) -> Option<&'static str> {
     let under = |p: &str| path == p || path.starts_with(&format!("{p}/"));
-    Some(match path {
-        "/login" | "/universal-login" | "/register" => "Sign in",
-        "/signed-in" => "Signed in",
-        "/signed-out" => "Signed out",
-        "/device" => "Sign in to a device",
-        "/authorize/consent" => "Allow access",
-        "/reset-password" => "Reset your password",
-        "/verify-email" => "Verify your email",
-        "/email-change" => "Confirm your email",
-        _ if under("/password/reset") => "Reset your password",
-        _ if under("/recover") => "Recover your account",
-        _ if under("/email/verify") => "Verify your email",
-        _ if under("/magic") => "Signing in",
-        _ if under("/sign-in/sso") || under("/sign-in/sso-confirm") => "Single sign-on",
-        _ if under("/invite") => "Invitation",
-        _ if under("/org-setup") => "Set up single sign-on",
-        _ if under("/dashboard") => "Admin console",
-        _ if under("/account") => "Your account",
-        _ => return None,
-    })
+    HOSTED_PAGES
+        .iter()
+        .find(|(p, how, _)| *how == PathMatch::Exact && path == *p)
+        .or_else(|| {
+            HOSTED_PAGES
+                .iter()
+                .find(|(p, how, _)| *how == PathMatch::Prefix && under(p))
+        })
+        .map(|(_, _, label)| *label)
 }
 
 /// `Label · Name`, or the name alone.

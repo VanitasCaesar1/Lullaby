@@ -182,3 +182,149 @@ fn the_release_version_is_the_same_everywhere() {
         "CHANGELOG.md has no '## {version}' heading"
     );
 }
+
+// ── The error reference ─────────────────────────────────────────────────────────
+
+use crate::error_code::{Audience, ErrorCode};
+
+fn audience_name(audience: Audience) -> &'static str {
+    match audience {
+        Audience::Hosted => "hosted",
+        Audience::Account => "account",
+        Audience::Admin => "admin",
+        Audience::Reserved => "reserved",
+    }
+}
+
+fn table_cell(text: &str) -> String {
+    text.replace('|', "\\|")
+}
+
+/// The codes in code order.
+fn sorted_codes() -> Vec<ErrorCode> {
+    let mut codes = ErrorCode::ALL.to_vec();
+    codes.sort_by_key(|c| c.as_str());
+    codes
+}
+
+/// `docs/src/reference/errors.md`, rendered from `ErrorCode::ALL` (`error_code.rs`): the shape,
+/// `retry_after`, the exceptions, then one row per code, with the reserved codes listed apart.
+fn render_errors_md() -> String {
+    let codes = sorted_codes();
+    let mut out = String::new();
+    out.push_str(
+        "# Error codes\n\n\
+         <!-- Generated from `ErrorCode` in crates/api/src/error_code.rs by the test \
+         `the_error_reference_is_generated` in crates/api/src/docs_tests.rs. Do not edit by \
+         hand: change the code list, then run `UPDATE_DOCS=1 cargo test -p lullaby-api \
+         the_error_reference_is_generated`. -->\n\n",
+    );
+    out.push_str(
+        "## The shape\n\n\
+         Every route answers every error in one shape:\n\n\
+         ```json\n\
+         { \"error\": \"account_locked\", \"message\": \"This account is locked for 120 seconds.\", \"retry_after\": 120 }\n\
+         ```\n\n\
+         - `error` is a stable code from the table below. Its meaning never changes, and its HTTP status is fixed by \
+         the code. Branch on it.\n\
+         - `message` is English, for logs and developers. Never branch on it, and don't show it to people.\n\
+         - `retry_after` appears only on the codes listed next.\n\n\
+         See [Response formats](responses.md) for what the shape covers.\n\n",
+    );
+    out.push_str(
+        "## `retry_after`\n\n\
+         These codes carry `retry_after` (seconds) in the body, together with the `Retry-After` header:\n\n",
+    );
+    for code in codes.iter().filter(|c| c.carries_retry_after()) {
+        out.push_str(&format!("- `{}`\n", code.as_str()));
+    }
+    out.push_str(
+        "\nThe throttles are described in [Rate limiting](../advanced/rate-limiting.md).\n\n\
+         ## Exceptions\n\n\
+         Three surfaces keep their own shape:\n\n\
+         - OAuth endpoints (`/token`, `/par`, introspection, revocation, dynamic registration) answer RFC 6749's \
+         `{\"error\": \"...\", \"error_description\": \"...\"}`.\n\
+         - SCIM (`/scim/v2/*`) answers RFC 7644's error shape.\n\
+         - `/v1/security/*` answers a nested `{\"error\": {\"code\": \"...\", \"message\": \"...\"}}`.\n\n\
+         ## Codes\n\n\
+         The audience says who reads the code: `hosted` is the sign-in pages and `account` the signed-in account \
+         pages (both have text in every language the web app ships), `admin` the console and the management API \
+         (English only).\n\n\
+         | Code | Status | Audience | Meaning |\n\
+         |---|---|---|---|\n",
+    );
+    for code in codes.iter().filter(|c| c.audience() != Audience::Reserved) {
+        out.push_str(&format!(
+            "| `{}` | {} | {} | {} |\n",
+            code.as_str(),
+            code.status().as_u16(),
+            audience_name(code.audience()),
+            table_cell(code.meaning()),
+        ));
+    }
+    out.push_str(
+        "\n## Reserved codes\n\n\
+         These are sent only by the layer that answers a request no handler took (a bodiless refusal), or only in \
+         an OAuth redirect to the app. A handler never sends them in a JSON body.\n\n\
+         | Code | Status | Meaning |\n\
+         |---|---|---|\n",
+    );
+    for code in codes.iter().filter(|c| c.audience() == Audience::Reserved) {
+        out.push_str(&format!(
+            "| `{}` | {} | {} |\n",
+            code.as_str(),
+            code.status().as_u16(),
+            table_cell(code.meaning()),
+        ));
+    }
+    out
+}
+
+/// `contracts/errors.json`: `code`, `status` and `audience` of every code, in code order, one
+/// code per line so that a change is a one-line diff.
+fn render_errors_json() -> String {
+    let rows: Vec<String> = sorted_codes()
+        .into_iter()
+        .map(|c| {
+            format!(
+                "  {{\"code\": \"{}\", \"status\": {}, \"audience\": \"{}\"}}",
+                c.as_str(),
+                c.status().as_u16(),
+                audience_name(c.audience()),
+            )
+        })
+        .collect();
+    format!("[\n{}\n]\n", rows.join(",\n"))
+}
+
+/// The committed error reference and `contracts/errors.json` are what `ErrorCode::ALL` renders
+/// (`UPDATE_DOCS=1` rewrites both). The JSON lives in `contracts/` because the Docker web stage
+/// copies that directory and not `docs/`.
+#[test]
+fn the_error_reference_is_generated() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let files = [
+        (
+            root.join("docs/src/reference/errors.md"),
+            render_errors_md(),
+        ),
+        (root.join("contracts/errors.json"), render_errors_json()),
+    ];
+    if std::env::var_os("UPDATE_DOCS").is_some() {
+        for (path, text) in &files {
+            std::fs::create_dir_all(path.parent().expect("parent")).expect("create the directory");
+            std::fs::write(path, text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        }
+        return;
+    }
+    for (path, text) in &files {
+        let committed = std::fs::read_to_string(path)
+            .unwrap_or_else(|e| panic!("{}: {e} (UPDATE_DOCS=1 writes it)", path.display()));
+        assert!(
+            committed == *text,
+            "{} is not what ErrorCode::ALL renders: run `UPDATE_DOCS=1 cargo test -p lullaby-api \
+             the_error_reference_is_generated` and review the diff",
+            path.display()
+        );
+    }
+}

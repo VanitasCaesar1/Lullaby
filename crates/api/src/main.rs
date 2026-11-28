@@ -7,6 +7,8 @@ mod branding_routes_tests;
 mod branding_runtime;
 mod client_bootstrap;
 mod client_ip;
+#[cfg(test)]
+mod contracts_tests;
 mod cookies;
 #[cfg(test)]
 mod developer_tests;

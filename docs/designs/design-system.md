@@ -347,11 +347,18 @@ lx-root
 ```
 
 - Every part carries `data-lx-part="…"`. State is shown as `data-lx-state="loading|error|disabled|success"`, and button
-  variants as `data-lx-variant="primary|secondary|ghost|link"`. These names, and the token names, are Lullaby's public
-  customisation API: listed in the docs and changed only with one major version of deprecation.
+  variants as `data-lx-variant="primary|secondary|ghost|link"`. The root also carries `data-lx-page="<id>"`, which hosted
+  page is shown: one of the ten ids in `PAGES` (`crates/common/src/branding/css.rs`: `sign-in`, `sign-up`, `recovery`,
+  `mfa`, `device`, `consent`, `org-setup`, `invitation`, `magic-link`, `signed-out`; the page map sits beside it).
+  These names, and the token names, are Lullaby's public customisation API: listed in the docs and in
+  `contracts/css.txt`, and changed only with one major version of deprecation.
 - **Custom CSS, decided as Clerk-style with guards:**
-  - Selectors may use only `[data-lx-part]`, `[data-lx-state]` and `[data-lx-variant]`, plus pseudo-classes. Any other
-    selector is refused when the CSS is saved; the existing `css.rs` validator is extended.
+  - Selectors may use only `[data-lx-part]`, `[data-lx-state]`, `[data-lx-variant]` and `[data-lx-page]`, plus
+    pseudo-classes. Any other selector is refused when the CSS is saved; the existing `css.rs` validator is extended.
+  - **`[data-lx-page="<id>"]` is an ancestor qualifier only.** It is accepted in front of a `[data-lx-part]` selector
+    (`[data-lx-page="sign-in"] [data-lx-part="card"]`) and refused as the last compound of a selector, so
+    `[data-lx-page="sign-in"] { display: none }` cannot hide the protected `security` part. An id that is not in `PAGES`
+    is refused.
   - Every property is allowed except a deny list: `display`, `visibility`, `opacity`, `position`, `clip-path`, `content`
     and `transform` on `lx-security` and `lx-legal`; `url()` to any host other than the deployment's own asset store;
     `@import`; and `expression`/`behavior`.

@@ -1,0 +1,47 @@
+# The names custom CSS may use: data-lx-part, data-lx-state, data-lx-variant and data-lx-page,
+# written part:<name>, state:<name>, variant:<name> and page:<id>.
+# Exported from PARTS, STATES, VARIANTS and PAGES in crates/common/src/branding/css.rs.
+# One entry per line: name<TAB>attributes, sorted. Written by `UPDATE_CONTRACTS=1`; see README.md.
+page:consent
+page:device
+page:invitation
+page:magic-link
+page:mfa
+page:org-setup
+page:recovery
+page:sign-in
+page:sign-up
+page:signed-out
+part:alt-methods
+part:button
+part:card
+part:card-body
+part:card-box
+part:card-footer
+part:card-header
+part:divider
+part:empty
+part:error
+part:field
+part:footer-link
+part:hint
+part:input
+part:label
+part:language-picker
+part:legal
+part:logo
+part:page
+part:panel
+part:root
+part:security
+part:skeleton
+part:subtitle
+part:title
+state:disabled
+state:error
+state:loading
+state:success
+variant:ghost
+variant:link
+variant:primary
+variant:secondary

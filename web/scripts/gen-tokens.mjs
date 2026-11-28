@@ -362,6 +362,17 @@ export function definedNames() {
   return names
 }
 
+/**
+ * The public tokens, for contracts/tokens.txt (npm run check:contracts): every `--lx-*` token the table defines, and
+ * today's names kept as aliases, marked `alias`. Name to attributes.
+ */
+export function publicTokens() {
+  const tokens = new Map()
+  for (const name of definedNames()) if (name.startsWith('lx-')) tokens.set(`--${name}`, '')
+  for (const name of Object.keys(aliases)) tokens.set(name, 'alias')
+  return tokens
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const css = build()
   if (process.argv.includes('--check')) {

@@ -1,0 +1,21 @@
+# Public names that are deprecated, and the history of those removed (docs/designs/flows-and-contracts.md §4.3).
+# Empty today. `contracts_tests` (Rust), `web/scripts/export-contracts.mjs` and
+# `packages/auth-client/scripts/check-dist.mjs` read it: a name may leave its list in contracts/ only
+# through an entry here, once the workspace version has reached `removed_in` and, from 1.0, 90 days have
+# passed since `deprecated_on`. An entry for surface "openapi" also writes target/oasdiff-ignore.txt, so
+# `oasdiff` lets the planned removal through.
+#
+# `surface` is a list's file name without `.txt` (authorize-params, hook-events, css, tokens, auth-client,
+# metrics, hosted-pages), or `openapi` (HTTP operations; the name is "METHOD /path"), `errors`, `webhooks`,
+# `config`, `headers`, `oidc` or `branding`. `name` is the line's name in the list (css names read
+# "part:card"). Versions are major.minor.patch; `removed_in` is a major release from 1.0, the next minor
+# before it.
+#
+# [[deprecation]]
+# surface = "css"
+# name = "part:card-box"
+# replacement = "part:card"
+# deprecated_in = "0.2.0"
+# deprecated_on = "2026-12-01"
+# removed_in = "0.3.0"
+# reason = "card-box and card were merged"

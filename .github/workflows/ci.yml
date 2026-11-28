@@ -177,12 +177,64 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+      - run: npm run typecheck
       # Vitest unit tests of src/lib (web/vitest.config.ts).
       - run: npm test
+      # The design rules (scripts/check-design.mjs) and the token table against tokens.css.
+      - run: npm run check:design
+      # contracts/tokens.txt against the token table (docs/designs/flows-and-contracts.md, section 4).
+      - run: npm run check:contracts
       - run: npm run build
 
+  # The public API must not shrink: each committed OpenAPI document is compared with the one on the
+  # pull request's base, and `oasdiff` fails on a removed operation, response field or enum value, a
+  # request field that became required, or a changed type. A planned removal passes through
+  # contracts/deprecations.toml (contracts_tests writes target/oasdiff-ignore.txt from it).
+  # A push has no base, so this runs on pull requests only.
+  oasdiff:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      # samael (SAML) links libxmlsec1 and generates its bindings with bindgen.
+      - name: Install SAML build libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libxml2-dev libxmlsec1-dev libclang-dev clang
+      - uses: Swatinem/rust-cache@v2
+      # Pinned release, checksum-checked (as OpenFGA is installed in the test job).
+      - name: Install oasdiff
+        run: |
+          v=1.41.0
+          curl -fsSLO "https://github.com/oasdiff/oasdiff/releases/download/v$v/oasdiff_${v}_linux_amd64.tar.gz"
+          curl -fsSLO "https://github.com/oasdiff/oasdiff/releases/download/v$v/checksums.txt"
+          grep " oasdiff_${v}_linux_amd64.tar.gz$" checksums.txt | sha256sum -c -
+          mkdir -p "$HOME/.local/bin" && tar -xzf "oasdiff_${v}_linux_amd64.tar.gz" -C "$HOME/.local/bin" oasdiff
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # Needs no database: it writes target/oasdiff-ignore.txt from contracts/deprecations.toml.
+      - name: Write the ignore file
+        run: cargo test -p lullaby-api contracts_tests
+      - name: Compare the OpenAPI documents with the base
+        run: |
+          status=0
+          for doc in openapi openapi.internal openapi.management; do
+            path="packages/auth-client/$doc.json"
+            if ! git cat-file -e "$BASE_SHA:$path" 2>/dev/null; then
+              echo "::notice::$path is new in this pull request: nothing to compare"
+              continue
+            fi
+            git show "$BASE_SHA:$path" > "$RUNNER_TEMP/base-$doc.json"
+            echo "== $path"
+            oasdiff breaking "$RUNNER_TEMP/base-$doc.json" "$path" --fail-on ERR --err-ignore target/oasdiff-ignore.txt || status=1
+          done
+          exit $status
+
   # The TypeScript client: regenerated from the committed openapi.json, type-checked, built and
-  # tested (the round trip against a running server is in scripts/e2e.sh).
+  # tested (the round trip against a running server is in scripts/e2e.sh). Its build also checks the
+  # exports of each entry point against contracts/auth-client.txt (scripts/check-dist.mjs).
   auth-client:
     runs-on: ubuntu-latest
     defaults:

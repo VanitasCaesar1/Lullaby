@@ -54,6 +54,15 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
 
 ### Added
 
+- The contract registry (`contracts/`, `docs/designs/flows-and-contracts.md` §4): committed lists of what Lullaby
+  promises (error codes, authorize parameters, hook events, the custom CSS parts, states, variants and page ids,
+  design tokens, metrics, hosted pages, `@lullaby/auth-client`'s exports), each generated from its source and
+  checked by `contracts_tests`, `npm run check:contracts` and the auth-client build. A removal needs an entry in
+  `contracts/deprecations.toml`. Pull requests compare the three OpenAPI documents with their base (`oasdiff`).
+  `docs/src/reference/errors.md` is generated from the error-code list, and a test fails when a hosted or account
+  code has no text in a catalogue.
+- Custom CSS can scope a part to one hosted page with `[data-lx-page="<id>"] [data-lx-part="…"]`; a page id alone,
+  or an unknown one, is refused.
 - `login_hint` and `screen_hint` on `/authorize` and PAR (`docs/src/api/oauth.md`). `login_hint` (up to 320
   characters) pre-fills the hosted sign-in, which removes it from its address and from every copy it parks;
   `/universal-login` and `/magic/*` send `Referrer-Policy: no-referrer`. `screen_hint=sign-up` opens the page as

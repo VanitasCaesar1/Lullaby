@@ -54,6 +54,8 @@ futures-util = { version = "0.3", default-features = false }
 scim_v2 = "=1.0.0"
 
 [dev-dependencies]
+# contracts_tests reads contracts/deprecations.toml.
+toml = { workspace = true }
 # FakeProbe in test_support implements the `DomainProbe` async trait.
 async-trait = { workspace = true }
 # SAML handler tests build an IdP in-process (key, certificate, signed responses).

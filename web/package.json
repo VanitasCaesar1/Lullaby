@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check:design": "node scripts/check-design.mjs",
+    "check:contracts": "node scripts/export-contracts.mjs",
     "tokens": "node scripts/gen-tokens.mjs"
   },
   "dependencies": {
