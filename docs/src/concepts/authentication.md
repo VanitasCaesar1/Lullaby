@@ -129,10 +129,14 @@ After 5 failed login attempts (configurable), the account is locked for 15 minut
 ```json
 {
   "error": "account_locked",
-  "message": "Account locked due to too many failed attempts",
-  "locked_until": "2024-01-15T10:30:00Z"
+  "message": "This account is locked for 900 seconds.",
+  "retry_after": 900
 }
 ```
+
+The status is `403`, and the `Retry-After` header carries the same number of seconds. Phone sign-in
+(`POST /login/phone`) answers a lockout as `429 rate_limited` with `retry_after`. Branch on `error`, never on
+`message`.
 
 ## Two-Factor Authentication
 

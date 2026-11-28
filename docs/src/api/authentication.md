@@ -79,7 +79,7 @@ Second factor needed:
 Finish with `POST /login/mfa` (`{mfa_token, code, method: "totp" | "backup", trust_device?}`) or the passkey routes `/login/mfa/passkey/start|finish`. With
 `enrollment_required: true` the account has no second factor and the policy requires one: the `mfa_token` then only
 opens the enrolment routes. A starting password set by an administrator answers a password-change token instead of
-tokens (`POST /login/password-change`). Wrong credentials are `401`; a locked account is `403` with the time to wait;
+tokens (`POST /login/password-change`). Wrong credentials are `401`; a locked account is `403 account_locked` with `retry_after` (seconds to wait) and a `Retry-After` header;
 a suspended one `403 account_suspended`.
 
 ## Passkey

@@ -110,7 +110,7 @@ registration) checks each redirect URI against the same rules, from OAuth 2.1, R
 | Web apps (confidential, not `native`) | `https` only. On a development deployment `http` on a loopback address (`localhost`, `127.0.0.1`, `[::1]`) is accepted too |
 | Native and public apps (`native: true`, or no secret) | `https` (for example a universal or app link), `http` on a loopback address with any port, and a private-use scheme named after a domain you own, reversed: `com.example.app:/callback`. A bare scheme like `myapp://` is refused (RFC 8252 §7.1) |
 
-The console API answers `400 {"error": "redirect_uris[1] has a fragment (#)"}` naming the first refused URI; dynamic
+The console API answers `400 {"error": "invalid_redirect_uris", "message": "redirect_uris[1] has a fragment (#)"}` naming the first refused URI; dynamic
 registration answers RFC 7591's `400 {"error": "invalid_redirect_uri", "error_description": ...}`, and also when a
 client using the `authorization_code` grant (the default) registers no redirect URI. Dynamic registration takes
 OpenID Connect's `application_type` (`web`, the default, or `native`); `native` sets the client's `native` flag.
