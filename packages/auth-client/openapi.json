@@ -2513,6 +2513,33 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "login_hint",
+            "in": "query",
+            "description": "Pre-fills the identifier on the hosted sign-in page (up to 320 characters; longer is ignored).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "screen_hint",
+            "in": "query",
+            "description": "`sign-in` or `sign-up`: which step the hosted page opens on. Any other value is ignored.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "request",
+            "in": "query",
+            "description": "OpenID Connect signed request object. Refused with `request_not_supported`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2598,7 +2625,7 @@
             }
           },
           "403": {
-            "description": "Consent is required (`consent_required`)",
+            "description": "Consent is required (`consent_required`), or the current terms must be accepted first (`terms_required`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2670,7 +2697,7 @@
             }
           },
           "403": {
-            "description": "Forbidden",
+            "description": "Forbidden; `terms_required` when the client asks for the terms and the person has not accepted the current ones",
             "content": {
               "application/json": {
                 "schema": {
@@ -4328,6 +4355,33 @@
             "name": "ui_locales",
             "in": "query",
             "description": "OpenID Connect `ui_locales`: the languages the hosted pages should use, best first.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "login_hint",
+            "in": "query",
+            "description": "Pre-fills the identifier on the hosted sign-in page (up to 320 characters; longer is ignored).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "screen_hint",
+            "in": "query",
+            "description": "`sign-in` or `sign-up`: which step the hosted page opens on. Any other value is ignored.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "request",
+            "in": "query",
+            "description": "OpenID Connect signed request object. Refused with `request_not_supported`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -8128,7 +8182,7 @@
       },
       "AuthorizeLoginRequest": {
         "type": "object",
-        "description": "POST /authorize — Complete OAuth flow after Universal Login authentication\n\nThe Universal Login page (SolidJS) authenticates the user via OTP/password/passkey,\nreceives an access_token, then POSTs here with:\n  - Authorization: Bearer <access_token>\n  - Body: OAuth params (client_id, redirect_uri, scope, state, code_challenge, etc.)\n\nThis handler validates the token, extracts the user, generates an auth code,\nand returns a JSON response with the redirect_uri (since the SPA uses fetch with\nredirect: 'manual', it cannot follow HTTP redirects).",
+        "description": "POST /authorize — Complete OAuth flow after Universal Login authentication\n\nThe hosted sign-in page authenticates the user via OTP/password/passkey,\nreceives an access_token, then POSTs here with:\n  - Authorization: Bearer <access_token>\n  - Body: OAuth params (client_id, redirect_uri, scope, state, code_challenge, etc.)\n\nThis handler validates the token, extracts the user, generates an auth code,\nand returns a JSON response with the redirect_uri (since the page uses fetch with\nredirect: 'manual', it cannot follow HTTP redirects).",
         "required": [
           "client_id",
           "redirect_uri",
@@ -9476,7 +9530,6 @@
               "setup_scim_token_limit",
               "setup_session_required",
               "sign_in_experience_unavailable",
-              "sign_in_link_account_inactive",
               "signing_key_not_found",
               "signing_key_not_revocable",
               "signing_key_state_changed",

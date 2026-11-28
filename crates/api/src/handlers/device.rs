@@ -453,7 +453,7 @@ pub(crate) async fn redeem_device_code(
 
 // --- GET /device — Verification page ---
 
-// GET /device is now handled by the SolidJS SPA (DevicePage component)
+// GET /device is now handled by the web app (DevicePage component)
 
 // --- POST /device/authorize — User authorizes or denies ---
 

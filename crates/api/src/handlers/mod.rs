@@ -192,6 +192,8 @@ mod admin_users_tests;
 #[cfg(test)]
 mod audit_context_tests;
 #[cfg(test)]
+mod authorize_params_tests;
+#[cfg(test)]
 mod authz_reconcile_tests;
 #[cfg(test)]
 mod client_url_tests;

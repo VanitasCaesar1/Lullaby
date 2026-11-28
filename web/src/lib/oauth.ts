@@ -15,6 +15,8 @@ export interface OAuthParams {
   scope: string
   responseType: string
   loginHint: string
+  /** `sign-up` opens the hosted page on sign-up when the app allows it; anything else is sign-in. */
+  screenHint: string
   prompt: string
   nonce: string
 }
@@ -31,12 +33,34 @@ export function getOAuthParams(search: string = window.location.search): OAuthPa
     scope: params.get('scope') || 'openid profile',
     responseType: params.get('response_type') || 'code',
     loginHint: params.get('login_hint') || '',
+    screenHint: params.get('screen_hint') === 'sign-up' ? 'sign-up' : '',
     prompt: params.get('prompt') || '',
     nonce: params.get('nonce') || '',
   }
 }
 
-/** The query string that [`getOAuthParams`] reads back into `oauth` (`?` not included). Empty fields are left out. */
+/**
+ * The same request without its `login_hint`. The hint is an address the person may not want in a browser history, a
+ * referrer or a stored copy: the page keeps it in state only, and what it parks or builds a link from carries none.
+ */
+export function withoutLoginHint(oauth: OAuthParams): OAuthParams {
+  return oauth.loginHint ? { ...oauth, loginHint: '' } : oauth
+}
+
+/** Replace the current address with one that has no `login_hint`, keeping the history entry's state. */
+export function scrubLoginHint(): void {
+  try {
+    const url = new URL(window.location.href)
+    if (!url.searchParams.has('login_hint')) return
+    url.searchParams.delete('login_hint')
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+  } catch { /* an address that cannot be rewritten stays as it is */ }
+}
+
+/**
+ * The query string that [`getOAuthParams`] reads back into `oauth` (`?` not included). Empty fields are left out.
+ * `login_hint` is never written: a link built from the request must not carry the address.
+ */
 export function oauthToSearch(oauth: OAuthParams): string {
   const params = new URLSearchParams()
   const set = (key: string, value: string) => { if (value) params.set(key, value) }
@@ -47,7 +71,7 @@ export function oauthToSearch(oauth: OAuthParams): string {
   set('code_challenge_method', oauth.codeChallengeMethod)
   set('scope', oauth.scope)
   set('response_type', oauth.responseType)
-  set('login_hint', oauth.loginHint)
+  set('screen_hint', oauth.screenHint)
   set('prompt', oauth.prompt)
   set('nonce', oauth.nonce)
   return params.toString()
@@ -106,7 +130,8 @@ export function beginSsoFlow(
   now: number = Date.now(),
 ): string {
   const flowId = newFlowId()
-  const parked = oauth && isOAuthFlow(oauth) ? oauth : null
+  // Parked without the login hint: no stored copy of the request carries the address.
+  const parked = oauth && isOAuthFlow(oauth) ? withoutLoginHint(oauth) : null
   try {
     store?.setItem(SSO_FLOW_KEY, JSON.stringify({ at: now, flowId, oauth: parked, returnTo }))
   } catch { /* the id still goes to the server; the page finishes without an OAuth request */ }

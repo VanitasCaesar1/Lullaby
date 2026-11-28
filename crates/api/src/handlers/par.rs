@@ -11,6 +11,7 @@ use chrono::{Duration, Utc};
 use lullaby_core::JwtService;
 use serde::{Deserialize, Serialize};
 
+use crate::error::ErrorCode;
 use crate::AppState;
 
 const PAR_PREFIX: &str = "par:";
@@ -28,6 +29,13 @@ pub struct PushedAuthRequest {
     pub nonce: Option<String>,
     pub code_challenge: Option<String>,
     pub code_challenge_method: Option<String>,
+    pub prompt: Option<String>,
+    pub organization: Option<String>,
+    pub ui_locales: Option<String>,
+    pub login_hint: Option<String>,
+    pub screen_hint: Option<String>,
+    /// A signed request object: refused, as on `/authorize`.
+    pub request: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -122,6 +130,15 @@ pub async fn pushed_authorization_request(
         ));
     }
 
+    // A request object is refused here as `/authorize` refuses it.
+    if req.request.is_some() {
+        return Err(par_error(
+            StatusCode::BAD_REQUEST,
+            ErrorCode::RequestNotSupported.as_str(),
+            Some("Signed request objects (the request parameter) are not supported"),
+        ));
+    }
+
     // Generate request_uri
     let request_id = generate_request_id();
     let request_uri = format!("{}{}", PAR_URN_PREFIX, request_id);
@@ -136,6 +153,11 @@ pub async fn pushed_authorization_request(
         "nonce": req.nonce,
         "code_challenge": req.code_challenge,
         "code_challenge_method": req.code_challenge_method,
+        "prompt": req.prompt,
+        "organization": req.organization,
+        "ui_locales": req.ui_locales,
+        "login_hint": req.login_hint,
+        "screen_hint": req.screen_hint,
         "created_at": Utc::now().to_rfc3339(),
         "expires_at": (Utc::now() + Duration::seconds(PAR_TTL as i64)).to_rfc3339(),
     });

@@ -30,7 +30,12 @@ pub async fn security_headers_middleware(request: Request, next: Next) -> Respon
         || path.starts_with("/org-setup/")
         || path.starts_with("/setup/")
         || path == "/recover/cancel"
-        || path.starts_with("/recovery/hold/");
+        || path.starts_with("/recovery/hold/")
+        // The hosted sign-in page and the magic-link page carry the app's request (a login
+        // hint) or the link's token in their address.
+        || path == "/universal-login"
+        || path.starts_with("/universal-login/")
+        || path.starts_with("/magic/");
     let mut response = next.run(request).await;
     let headers = response.headers_mut();
 

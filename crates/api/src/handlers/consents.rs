@@ -363,6 +363,66 @@ pub struct PendingResponse {
     pub pending: Vec<PendingNotice>,
 }
 
+/// The current terms notice (in `language`) that `user_id` has not accepted, if any.
+async fn unaccepted_terms(
+    state: &AppState,
+    user_id: Uuid,
+    language: &str,
+) -> Result<Option<PendingNotice>, ApiError> {
+    let store = state.storage.privacy_consents();
+    let Some(notice) = store.current_notice(TERMS_PURPOSE, language).await? else {
+        return Ok(None);
+    };
+    let accepted = store.list_for_user(user_id).await?.iter().any(|c| {
+        c.purpose == TERMS_PURPOSE
+            && c.withdrawn_at.is_none()
+            && c.notice_version == Some(notice.version)
+    });
+    Ok((!accepted).then_some(PendingNotice {
+        purpose: notice.purpose,
+        notice_id: notice.id,
+        version: notice.version,
+        language: notice.language,
+        title: notice.title,
+        body_url: notice.body_url,
+    }))
+}
+
+/// Whether `client_id` must show the current terms (`sign_up.require_terms`).
+async fn client_requires_terms(state: &AppState, client_id: &str) -> Result<bool, ApiError> {
+    Ok(state
+        .storage
+        .sign_in_experience()
+        .get()
+        .await?
+        .sign_up
+        .requires_terms(client_id))
+}
+
+/// Refuse with `terms_required` when `client_id` asks for the terms and `user_id` has not
+/// accepted the current ones. Every place that mints an authorization code calls it first (a
+/// source-scan test in `authorize_params_tests` keeps it so); the routes that issue tokens
+/// straight to native apps do not, because terms stay the app's job there.
+pub(crate) async fn require_terms_accepted(
+    state: &AppState,
+    user_id: Uuid,
+    client_id: &str,
+) -> Result<(), ApiError> {
+    if !client_requires_terms(state, client_id).await? {
+        return Ok(());
+    }
+    if unaccepted_terms(state, user_id, DEFAULT_LANGUAGE)
+        .await?
+        .is_some()
+    {
+        return Err(ApiError::from_code(
+            ErrorCode::TermsRequired,
+            "The current terms must be accepted first",
+        ));
+    }
+    Ok(())
+}
+
 /// GET /account/legal/pending?client_id=&language= — whether the caller still has to accept
 /// the current terms, and whether `client_id` must ask now. Apps call it after sign-up and
 /// after an OAuth or SSO return, show the notice, then `POST /account/consents`.
@@ -384,33 +444,12 @@ pub async fn pending_notices(
     Query(query): Query<PendingQuery>,
 ) -> Result<Json<PendingResponse>, ApiError> {
     let language = language_or_default(query.language.as_deref())?;
-    let store = state.storage.privacy_consents();
     let mut pending = Vec::new();
-    if let Some(notice) = store.current_notice(TERMS_PURPOSE, &language).await? {
-        let accepted = store.list_for_user(user_id).await?.iter().any(|c| {
-            c.purpose == TERMS_PURPOSE
-                && c.withdrawn_at.is_none()
-                && c.notice_version == Some(notice.version)
-        });
-        if !accepted {
-            pending.push(PendingNotice {
-                purpose: notice.purpose,
-                notice_id: notice.id,
-                version: notice.version,
-                language: notice.language,
-                title: notice.title,
-                body_url: notice.body_url,
-            });
-        }
+    if let Some(notice) = unaccepted_terms(&state, user_id, &language).await? {
+        pending.push(notice);
     }
     let required = match query.client_id.as_deref() {
-        Some(client) => state
-            .storage
-            .sign_in_experience()
-            .get()
-            .await?
-            .sign_up
-            .requires_terms(client),
+        Some(client) => client_requires_terms(&state, client).await?,
         None => false,
     };
     Ok(Json(PendingResponse { required, pending }))

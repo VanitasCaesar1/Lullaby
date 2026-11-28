@@ -158,6 +158,16 @@ export function SsoFinish() {
       // is the app's redirect URI.
       followOAuthResult(redirectUrl, accessToken, navigate)
     } catch (err) {
+      // The server asks for the terms before it issues a code: show the terms step, then finish again.
+      if (errorCode(err) === 'terms_required') {
+        const terms = await fetchRequiredTerms(accessToken, flow.oauth.clientId)
+        if (terms) {
+          setTermsAccepted(false)
+          setPending(false)
+          setView({ kind: 'terms', terms, token: accessToken, flow })
+          return
+        }
+      }
       endSsoFlow()
       setView({ kind: 'error', title: ssoNotFinished(), message: describeError(err), flow })
     }

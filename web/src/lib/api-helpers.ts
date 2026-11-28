@@ -2,7 +2,7 @@
  * Shared API helpers for auth flows.
  */
 
-import { beginSsoFlow, type OAuthParams } from '@/lib/oauth'
+import { beginSsoFlow, withoutLoginHint, type OAuthParams } from '@/lib/oauth'
 import { errorCode, serverText } from '@/lib/errors'
 import { ApiError, authApi, authedFetch, errorFromResponse } from '@/lib/api'
 import type {
@@ -716,7 +716,8 @@ const OAUTH_STATE_TTL_MS = 15 * 60 * 1000
 /** Park the OAuth request before sending a link, so the link can finish it. */
 export function rememberOAuthState(oauth: OAuthParams): void {
   try {
-    localStorage.setItem(OAUTH_STATE_KEY, JSON.stringify({ at: Date.now(), oauth }))
+    // Without the login hint: the stored copy outlives the page and must not hold the address.
+    localStorage.setItem(OAUTH_STATE_KEY, JSON.stringify({ at: Date.now(), oauth: withoutLoginHint(oauth) }))
   } catch { /* private browsing: the link then lands on the account page */ }
 }
 

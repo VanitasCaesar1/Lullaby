@@ -9,7 +9,7 @@
  * come from its branding (lib/branding.ts).
  */
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { useNavigate } from 'react-router'
 import { SignInFrame } from '@/components/auth/SignInFrame'
@@ -36,7 +36,7 @@ import { brandText, setBrandOrganization, useBrand, useClientBranding } from '@/
 import { cleanIdentifier, suggestIdentifier } from '@/lib/identifier-hint'
 import { useProductName } from '@/lib/product'
 import { describeError, errorCode, retryAfterSeconds } from '@/lib/errors'
-import { beginSsoFlow, endSsoFlow, getOAuthParams, isOAuthFlow, completeOAuthFlow, followOAuthResult, type OAuthParams } from '@/lib/oauth'
+import { beginSsoFlow, endSsoFlow, getOAuthParams, isOAuthFlow, completeOAuthFlow, followOAuthResult, scrubLoginHint, withoutLoginHint, type OAuthParams } from '@/lib/oauth'
 import { SSO_ERROR_CODES, ssoErrorText } from '@/lib/ssoErrors'
 import {
   startConditionalMediation, serializeAssertionForServer, formatAssertionForServer,
@@ -104,7 +104,11 @@ function passwordPolicyText(err: unknown): string | null {
 
 export function UniversalLogin() {
   const navigate = useNavigate()
-  const [oauth] = useState(() => getOAuthParams())
+  const [parsed] = useState(() => getOAuthParams())
+  // The login hint pre-fills the identifier and goes no further: the request the page parks or builds links from has
+  // none, and the address bar loses it on load.
+  const oauth = useMemo(() => withoutLoginHint(parsed), [parsed])
+  useEffect(() => { scrubLoginHint() }, [])
   const [config, setConfig] = useState(DEFAULT_SIGN_IN_OPTIONS)
   // The app's display name from GET /clients/:id/branding. Never the raw client id.
   const appName = useClientBranding(oauth.clientId)?.name ?? ''
@@ -116,7 +120,7 @@ export function UniversalLogin() {
   // ── Core state ──
   const [step, setStep] = useState<Step>('identify')
   const [direction, setDirection] = useState<'forward' | 'backward'>('forward')
-  const [identifier, setIdentifier] = useState(oauth.loginHint)
+  const [identifier, setIdentifier] = useState(parsed.loginHint)
   /** "Did you mean ...?" under the identifier: offered, never applied on its own (lib/identifier-hint.ts). */
   const [identifierHint, setIdentifierHint] = useState<string | null>(null)
   // Offered once typing pauses, not on blur: a line appearing as the field loses focus would move the Continue button
@@ -314,6 +318,18 @@ export function UniversalLogin() {
       // and posts with this access token, held in memory. The other outcomes leave this site and keep nothing.
       followOAuthResult(redirectUrl, accessToken, navigate)
     } catch (err) {
+      // The server asks for the terms before it issues a code: show the terms step, then finish again.
+      if (errorCode(err) === 'terms_required') {
+        const terms = await fetchRequiredTerms(accessToken, oauth.clientId)
+        if (terms) {
+          setPendingTerms(terms)
+          setTermsToken(accessToken)
+          setTermsAccepted(false)
+          setLoading(false)
+          goForward('terms')
+          return
+        }
+      }
       fail(err)
       setLoading(false)
     }
@@ -1154,6 +1170,9 @@ export function UniversalLogin() {
   // Which "other ways in" the start step offers.
   const showSsoTile = config.showSSO
   const showCreateAccount = config.showRegister
+  // `screen_hint=sign-up`: the same identifier step, offered as sign-up (a new address leads into it). An app with
+  // sign-up off gets sign-in.
+  const signUpFirst = oauth.screenHint === 'sign-up' && showCreateAccount
 
   return (
     <SignInFrame>
@@ -1161,7 +1180,7 @@ export function UniversalLogin() {
           {/* ── STEP 1: IDENTIFY ── */}
           {step === 'identify' && (
             <div className={animClass}>
-              <StepHeader title={t('sign_in.title', 'Sign in')}>
+              <StepHeader title={signUpFirst ? t('sign_up.title', 'Create your account') : t('sign_in.title', 'Sign in')}>
                 {isOAuthFlow(oauth) && appName ? t('sign_in.subtitle_app', 'to continue to {app}') : t('sign_in.subtitle', '') || null}
               </StepHeader>
 
@@ -1213,7 +1232,7 @@ export function UniversalLogin() {
               </form>
 
               {/* SSO / LDAP / Register */}
-              {(showSsoTile || config.showLDAP || showCreateAccount) && (
+              {(showSsoTile || config.showLDAP || (showCreateAccount && !signUpFirst)) && (
                 <OtherWays>
                   {showSsoTile && (
                     <Button type="button" variant="outline" className="w-full" onClick={() => goForward('sso')}>
@@ -1225,7 +1244,7 @@ export function UniversalLogin() {
                       <Server aria-hidden /> {t('ul.sign_in_with_your_directory', "Sign in with your directory")}
                     </Button>
                   )}
-                  {showCreateAccount && (
+                  {showCreateAccount && !signUpFirst && (
                     <p className="m-0 pt-2 text-center text-body-sm text-[var(--lx-fg-muted)]">
                       {t('ul.no_account_yet', "No account yet?")}{' '}
                       {/* A new email entered above leads to the code-first sign-up; this only puts the person there. */}

@@ -12,7 +12,62 @@ use uuid::Uuid;
 use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
-#[derive(Debug, Deserialize, utoipa::IntoParams)]
+// `ParamStatus`, `IGNORED_PARAMS` and `AUTHORIZE_PARAMS` are the list a later item exports to
+// `contracts/authorize-params.txt`; until then only the tests read them.
+/// What `/authorize` does with a parameter that `docs/designs/flows-and-contracts.md` §2 lists.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(dead_code)]
+pub enum ParamStatus {
+    /// It does what the documentation says.
+    Supported,
+    /// Accepted and without effect, as RFC 6749 allows.
+    Ignored,
+    /// Answered with an error redirect to the app (`interaction_required` and the like).
+    Refused,
+}
+
+#[allow(dead_code)]
+impl ParamStatus {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            ParamStatus::Supported => "supported",
+            ParamStatus::Ignored => "ignored",
+            ParamStatus::Refused => "refused",
+        }
+    }
+}
+
+/// Parameters accepted and given no effect. Supporting one later is a minor release.
+#[allow(dead_code)]
+pub const IGNORED_PARAMS: &[&str] = &[
+    "domain_hint",
+    "max_age",
+    "id_token_hint",
+    "acr_values",
+    "claims",
+];
+
+/// The longest `login_hint` that is forwarded (the length of an e-mail address); longer is ignored.
+pub const MAX_LOGIN_HINT_LEN: usize = 320;
+
+/// Every parameter of the §2 table with its status. `prompt` has one row: its values are
+/// `login` and `consent` (supported), `none` and `select_account` (refused).
+#[allow(dead_code)]
+pub const AUTHORIZE_PARAMS: &[(&str, ParamStatus)] = &[
+    ("login_hint", ParamStatus::Supported),
+    ("screen_hint", ParamStatus::Supported),
+    ("prompt", ParamStatus::Supported),
+    ("organization", ParamStatus::Supported),
+    ("ui_locales", ParamStatus::Supported),
+    ("domain_hint", ParamStatus::Ignored),
+    ("max_age", ParamStatus::Ignored),
+    ("id_token_hint", ParamStatus::Ignored),
+    ("acr_values", ParamStatus::Ignored),
+    ("claims", ParamStatus::Ignored),
+    ("request", ParamStatus::Refused),
+];
+
+#[derive(Debug, Default, Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct AuthorizeRequest {
     pub response_type: String,
@@ -33,6 +88,59 @@ pub struct AuthorizeRequest {
     /// OpenID Connect `ui_locales`: the languages the hosted pages should use, best first.
     #[serde(default)]
     pub ui_locales: Option<String>,
+    /// Pre-fills the identifier on the hosted sign-in page (up to 320 characters; longer is ignored).
+    #[serde(default)]
+    pub login_hint: Option<String>,
+    /// `sign-in` or `sign-up`: which step the hosted page opens on. Any other value is ignored.
+    #[serde(default)]
+    pub screen_hint: Option<String>,
+    /// OpenID Connect signed request object. Refused with `request_not_supported`.
+    #[serde(default)]
+    pub request: Option<String>,
+}
+
+/// `login_hint` as it is forwarded: not empty and at most [`MAX_LOGIN_HINT_LEN`] characters.
+fn login_hint_of(params: &AuthorizeRequest) -> Option<&str> {
+    params
+        .login_hint
+        .as_deref()
+        .map(str::trim)
+        .filter(|h| !h.is_empty() && h.chars().count() <= MAX_LOGIN_HINT_LEN)
+}
+
+/// `screen_hint` as it is forwarded: `sign-in` or `sign-up`.
+fn screen_hint_of(params: &AuthorizeRequest) -> Option<&str> {
+    params
+        .screen_hint
+        .as_deref()
+        .map(str::trim)
+        .filter(|h| matches!(*h, "sign-in" | "sign-up"))
+}
+
+/// The error an unsupported `prompt` or a `request` object is answered with, as a redirect to
+/// the app: `none` (no silent sign-in), `select_account` (no account chooser) and `request`.
+fn refused_param(params: &AuthorizeRequest) -> Option<(ErrorCode, &'static str)> {
+    if params.request.is_some() {
+        return Some((
+            ErrorCode::RequestNotSupported,
+            "Signed request objects (the request parameter) are not supported",
+        ));
+    }
+    let prompt = params.prompt.as_deref()?;
+    let has = |v: &str| prompt.split_whitespace().any(|p| p == v);
+    if has("none") {
+        Some((
+            ErrorCode::InteractionRequired,
+            "prompt=none is not supported: the person must sign in",
+        ))
+    } else if has("select_account") {
+        Some((
+            ErrorCode::AccountSelectionRequired,
+            "prompt=select_account is not supported: there is no account chooser",
+        ))
+    } else {
+        None
+    }
 }
 
 /// The hosted consent page for `params` (scopes as resolved, PAR included).
@@ -61,6 +169,66 @@ fn consent_url(params: &AuthorizeRequest, scopes: &[String]) -> String {
         .map(|(k, v)| format!("{k}={}", urlencoding::encode(v)))
         .collect();
     format!("/authorize/consent?{}", query.join("&"))
+}
+
+/// The hosted sign-in page for `params`: the request it carries on, with the optional parts
+/// (`organization`, `ui_locales`, `login_hint`, `screen_hint`) forwarded when they are valid.
+pub(crate) fn login_url(params: &AuthorizeRequest, force_login: bool) -> String {
+    let mut login_url = String::from("/universal-login?");
+    login_url.push_str(&format!(
+        "client_id={}",
+        urlencoding::encode(&params.client_id)
+    ));
+    login_url.push_str(&format!(
+        "&redirect_uri={}",
+        urlencoding::encode(&params.redirect_uri)
+    ));
+    login_url.push_str(&format!("&scope={}", urlencoding::encode(&params.scope)));
+    login_url.push_str(&format!(
+        "&response_type={}",
+        urlencoding::encode(&params.response_type)
+    ));
+    if let Some(ref state) = params.state {
+        login_url.push_str(&format!("&state={}", urlencoding::encode(state)));
+    }
+    if let Some(ref cc) = params.code_challenge {
+        login_url.push_str(&format!("&code_challenge={}", urlencoding::encode(cc)));
+    }
+    if let Some(ref ccm) = params.code_challenge_method {
+        login_url.push_str(&format!(
+            "&code_challenge_method={}",
+            urlencoding::encode(ccm)
+        ));
+    }
+    if let Some(ref nonce) = params.nonce {
+        login_url.push_str(&format!("&nonce={}", urlencoding::encode(nonce)));
+    }
+    if force_login {
+        login_url.push_str("&prompt=login");
+    }
+    if let Some(org) = params
+        .organization
+        .as_deref()
+        .map(str::trim)
+        .filter(|o| !o.is_empty() && o.len() <= 64)
+    {
+        login_url.push_str(&format!("&organization={}", urlencoding::encode(org)));
+    }
+    if let Some(ui) = params
+        .ui_locales
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| !v.is_empty() && v.len() <= 128)
+    {
+        login_url.push_str(&format!("&ui_locales={}", urlencoding::encode(ui)));
+    }
+    if let Some(hint) = login_hint_of(params) {
+        login_url.push_str(&format!("&login_hint={}", urlencoding::encode(hint)));
+    }
+    if let Some(hint) = screen_hint_of(params) {
+        login_url.push_str(&format!("&screen_hint={}", urlencoding::encode(hint)));
+    }
+    login_url
 }
 
 /// OIDC `prompt` is a space-separated list. `login` means the person must sign in again, even
@@ -118,6 +286,24 @@ pub async fn authorize(
             if let Some(v) = par_data["code_challenge_method"].as_str() {
                 params.code_challenge_method = Some(v.to_string());
             }
+            if let Some(v) = par_data["prompt"].as_str() {
+                params.prompt = Some(v.to_string());
+            }
+            if let Some(v) = par_data["organization"].as_str() {
+                params.organization = Some(v.to_string());
+            }
+            if let Some(v) = par_data["ui_locales"].as_str() {
+                params.ui_locales = Some(v.to_string());
+            }
+            if let Some(v) = par_data["login_hint"].as_str() {
+                params.login_hint = Some(v.to_string());
+            }
+            if let Some(v) = par_data["screen_hint"].as_str() {
+                params.screen_hint = Some(v.to_string());
+            }
+            if let Some(v) = par_data["request"].as_str() {
+                params.request = Some(v.to_string());
+            }
         } else {
             return Err(ApiError::from_code(
                 ErrorCode::InvalidOrExpiredRequestUri,
@@ -145,6 +331,16 @@ pub async fn authorize(
             ErrorCode::InvalidRedirectUri,
             "Invalid redirect_uri",
         ));
+    }
+
+    // Parameters Lullaby refuses go back to the app (the redirect URI is registered by now).
+    if let Some((code, description)) = refused_param(&params) {
+        return redirect_error(
+            &params.redirect_uri,
+            code.as_str(),
+            description,
+            params.state.as_deref(),
+        );
     }
 
     let scopes: Vec<String> = params.scope.split_whitespace().map(String::from).collect();
@@ -222,56 +418,9 @@ pub async fn authorize(
             ))))
         }
         None => {
-            // Redirect to SolidJS Universal Login page — it handles all login methods
-            // (phone OTP, password, passkey, SSO) via the identifier-first flow.
-            let mut login_url = String::from("/universal-login?");
-            login_url.push_str(&format!(
-                "client_id={}",
-                urlencoding::encode(&params.client_id)
-            ));
-            login_url.push_str(&format!(
-                "&redirect_uri={}",
-                urlencoding::encode(&params.redirect_uri)
-            ));
-            login_url.push_str(&format!("&scope={}", urlencoding::encode(&params.scope)));
-            login_url.push_str(&format!(
-                "&response_type={}",
-                urlencoding::encode(&params.response_type)
-            ));
-            if let Some(ref state) = params.state {
-                login_url.push_str(&format!("&state={}", urlencoding::encode(state)));
-            }
-            if let Some(ref cc) = params.code_challenge {
-                login_url.push_str(&format!("&code_challenge={}", urlencoding::encode(cc)));
-            }
-            if let Some(ref ccm) = params.code_challenge_method {
-                login_url.push_str(&format!(
-                    "&code_challenge_method={}",
-                    urlencoding::encode(ccm)
-                ));
-            }
-            if let Some(ref nonce) = params.nonce {
-                login_url.push_str(&format!("&nonce={}", urlencoding::encode(nonce)));
-            }
-            if force_login {
-                login_url.push_str("&prompt=login");
-            }
-            if let Some(org) = params
-                .organization
-                .as_deref()
-                .map(str::trim)
-                .filter(|o| !o.is_empty() && o.len() <= 64)
-            {
-                login_url.push_str(&format!("&organization={}", urlencoding::encode(org)));
-            }
-            if let Some(ui) = params
-                .ui_locales
-                .as_deref()
-                .map(str::trim)
-                .filter(|v| !v.is_empty() && v.len() <= 128)
-            {
-                login_url.push_str(&format!("&ui_locales={}", urlencoding::encode(ui)));
-            }
+            // The hosted sign-in page handles every login method (phone code, password, passkey,
+            // SSO) in the identifier-first flow.
+            let login_url = login_url(&params, force_login);
             Ok(AuthorizeResponse::Redirect(Redirect::to(&login_url)))
         }
     }
@@ -279,13 +428,13 @@ pub async fn authorize(
 
 /// POST /authorize — Complete OAuth flow after Universal Login authentication
 ///
-/// The Universal Login page (SolidJS) authenticates the user via OTP/password/passkey,
+/// The hosted sign-in page authenticates the user via OTP/password/passkey,
 /// receives an access_token, then POSTs here with:
 ///   - Authorization: Bearer <access_token>
 ///   - Body: OAuth params (client_id, redirect_uri, scope, state, code_challenge, etc.)
 ///
 /// This handler validates the token, extracts the user, generates an auth code,
-/// and returns a JSON response with the redirect_uri (since the SPA uses fetch with
+/// and returns a JSON response with the redirect_uri (since the page uses fetch with
 /// redirect: 'manual', it cannot follow HTTP redirects).
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct AuthorizeLoginRequest {
@@ -313,7 +462,7 @@ pub struct AuthorizeLoginRequest {
         (status = 200, description = "The code is issued: where to send the browser", body = crate::openapi::RedirectUriResponse),
         (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
         (status = 401, description = "Invalid or expired token", body = crate::openapi::ErrorBody),
-        (status = 403, description = "Consent is required (`consent_required`)", body = crate::openapi::ErrorBody),
+        (status = 403, description = "Consent is required (`consent_required`), or the current terms must be accepted first (`terms_required`)", body = crate::openapi::ErrorBody),
         (status = 503, description = "Unavailable", body = crate::openapi::ErrorBody),
         (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
     )
@@ -403,6 +552,9 @@ async fn authorize_with_token(
 
     // First-party apps skip consent
     if client.first_party {
+        super::consents::require_terms_accepted(state, user_id, &client.id)
+            .await
+            .map_err(|e| (e.status(), e.into_response()))?;
         let code = generate_code();
         let now = Utc::now();
         let auth_code = AuthorizationCode {
@@ -447,6 +599,9 @@ async fn authorize_with_token(
     if let Ok(Some(existing)) = state.storage.consent().get(user_id, &client.id).await {
         let all_covered = scopes.iter().all(|s| existing.scopes.contains(s));
         if all_covered {
+            super::consents::require_terms_accepted(state, user_id, &client.id)
+                .await
+                .map_err(|e| (e.status(), e.into_response()))?;
             let code = generate_code();
             let now = Utc::now();
             let auth_code = AuthorizationCode {
@@ -647,7 +802,7 @@ fn append_query(redirect_uri: &str, params: &[(&str, &str)]) -> String {
     responses(
         (status = 200, description = "The code is issued: where to send the browser", body = crate::openapi::RedirectUriResponse),
         (status = 400, description = "Bad request", body = crate::openapi::OAuthError),
-        (status = 403, description = "Forbidden", body = crate::openapi::OAuthError),
+        (status = 403, description = "Forbidden; `terms_required` when the client asks for the terms and the person has not accepted the current ones", body = crate::openapi::OAuthError),
         (status = 500, description = "Server error", body = crate::openapi::OAuthError),
         (status = 401, description = "Refused", body = crate::openapi::ErrorBody),
         (status = 429, description = "Refused", body = crate::openapi::ErrorBody)
@@ -765,6 +920,16 @@ pub async fn authorize_consent(
         return Ok(axum::Json(serde_json::json!({ "redirect_uri": redirect })));
     }
 
+    // The terms come before consent is stored and a code is minted: a person who has not accepted
+    // them gets neither.
+    if let Err(e) = super::consents::require_terms_accepted(&state, user_id, &client.id).await {
+        return Err(if e.error_code() == ErrorCode::TermsRequired {
+            consent_error(e.status(), e.code(), Some(e.message()))
+        } else {
+            consent_server_error()
+        });
+    }
+
     // Store consent (merge with existing — incremental consent like Google)
     let existing_scopes = state
         .storage
@@ -872,7 +1037,7 @@ fn build_redirect(redirect_uri: &str, code: &str, state: Option<&str>) -> Redire
     url.push_str(if url.contains('?') { "&" } else { "?" });
     url.push_str(&format!("code={}", code));
     if let Some(s) = state {
-        url.push_str(&format!("&state={}", s));
+        url.push_str(&format!("&state={}", urlencoding::encode(s)));
     }
     Redirect::to(&url)
 }
@@ -883,6 +1048,17 @@ async fn generate_auth_code(
     claims: Option<&lullaby_core::Claims>,
     params: &AuthorizeRequest,
 ) -> Result<AuthorizeResponse, ApiError> {
+    // GET /authorize has no JSON channel: a person who owes the terms goes to the hosted sign-in
+    // page with this request, where the page's terms step runs.
+    match super::consents::require_terms_accepted(state, user_id, &params.client_id).await {
+        Ok(()) => {}
+        Err(e) if e.error_code() == ErrorCode::TermsRequired => {
+            return Ok(AuthorizeResponse::Redirect(Redirect::to(&login_url(
+                params, false,
+            ))));
+        }
+        Err(e) => return Err(e),
+    }
     let code = generate_code();
     let now = Utc::now();
     let scopes: Vec<String> = params.scope.split_whitespace().map(String::from).collect();
@@ -932,7 +1108,7 @@ fn redirect_error(
         urlencoding::encode(description)
     ));
     if let Some(s) = state {
-        url.push_str(&format!("&state={}", s));
+        url.push_str(&format!("&state={}", urlencoding::encode(s)));
     }
     Ok(AuthorizeResponse::Redirect(Redirect::to(&url)))
 }

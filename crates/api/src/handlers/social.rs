@@ -1232,6 +1232,9 @@ async fn complete_web_social_link(
     apply_social_email_rules(state, user_id, identity).await
 }
 
+/// The scopes of a code minted by a browser social sign-in.
+const SOCIAL_WEB_SCOPES: [&str; 4] = ["openid", "profile", "email", "offline_access"];
+
 /// Issue a one-time authorization code for `user` and redirect the browser back to the
 /// calling app. `downstream_state` is the app's own `state`, echoed back when it sent one.
 /// `headers` are the callback request's, for the adaptive rules (the client address).
@@ -1296,6 +1299,25 @@ pub(crate) async fn complete_social_web_login(
         return Ok(Redirect::to(&url).into_response());
     }
 
+    // The terms come before a code. This callback has no JSON channel, so a person who owes them
+    // goes to the hosted sign-in page with the request, where the page's terms step runs.
+    match super::consents::require_terms_accepted(state, user.id, client_id).await {
+        Ok(()) => {}
+        Err(e) if e.error_code() == ErrorCode::TermsRequired => {
+            let request = super::authorize::AuthorizeRequest {
+                client_id: client_id.to_string(),
+                redirect_uri: redirect_uri.to_string(),
+                scope: SOCIAL_WEB_SCOPES.join(" "),
+                response_type: "code".to_string(),
+                state: downstream_state.map(str::to_string),
+                ..Default::default()
+            };
+            tracing::info!(user_id = %user.id, "Social web login owes the terms; sent to the hosted page");
+            return Ok(Redirect::to(&super::authorize::login_url(&request, false)).into_response());
+        }
+        Err(e) => return Err(e),
+    }
+
     let code = generate_token();
     let now = Utc::now();
     let auth_code = lullaby_common::AuthorizationCode {
@@ -1303,12 +1325,7 @@ pub(crate) async fn complete_social_web_login(
         client_id: client_id.to_string(),
         user_id: user.id,
         redirect_uri: redirect_uri.to_string(),
-        scopes: vec![
-            "openid".to_string(),
-            "profile".to_string(),
-            "email".to_string(),
-            "offline_access".to_string(),
-        ],
+        scopes: SOCIAL_WEB_SCOPES.iter().map(|s| s.to_string()).collect(),
         code_challenge: None,
         code_challenge_method: None,
         nonce: None,

@@ -183,7 +183,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
         // Device Authorization Grant (RFC 8628)
         .post("/device/code", handlers::device_code)
         .post("/device/token", handlers::device_token)
-        // GET /device is handled by the SPA (SolidJS DevicePage)
+        // GET /device is handled by the SPA (the web app's device page)
         .get("/device/status", handlers::device_status)
         .post("/device/authorize", handlers::device_authorize)
         // Passkey login (passwordless)
@@ -1755,7 +1755,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
 /// Assemble the full application: API routes, SPA/static fallback, and the
 /// security-header / request-id / CORS / trace layers.
 ///
-/// Several POST-only API routes share their path with a SolidJS SPA page
+/// Several POST-only API routes share their path with a page of the web app
 /// (`/login`, `/register`, `/password/reset/:token`, ...). A browser GET on
 /// those paths would otherwise answer 405, so the method-not-allowed fallback
 /// serves `index.html` for GET/HEAD and a JSON 405 for everything else.

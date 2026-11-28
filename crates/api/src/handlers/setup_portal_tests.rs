@@ -2030,8 +2030,34 @@ async fn the_org_setup_page_sends_referrer_policy_no_referrer() {
             "{path} is not cached"
         );
     }
+    // The hosted sign-in page (it may carry a login hint) and the emailed link's page (its address
+    // carries the link's token) never leak their address either.
+    for path in ["/universal-login", "/magic/abc123"] {
+        let res = send(
+            &app,
+            Request::builder()
+                .method(Method::GET)
+                .uri(path)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(
+            res.headers
+                .get("referrer-policy")
+                .and_then(|v| v.to_str().ok()),
+            Some("no-referrer"),
+            "{path} ({})",
+            res.status
+        );
+    }
     // Everything else keeps the cross-origin default.
-    for path in ["/universal-login", "/health", "/organizations/x"] {
+    for path in [
+        "/health",
+        "/organizations/x",
+        "/universal-loginx",
+        "/magical",
+    ] {
         let res = send(
             &app,
             Request::builder()

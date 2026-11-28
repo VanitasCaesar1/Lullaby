@@ -34,8 +34,22 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
   the page's language. `@lullaby/auth-client` 0.5.0 recognises the new bare 401 as a token refusal and still accepts
   the old one until 0.6.0.
 
+### Changed
+
+- `/authorize` refuses what it cannot honour, as a redirect to the app: `prompt=none` with `interaction_required`,
+  `prompt=select_account` with `account_selection_required`, a signed `request` object with `request_not_supported`
+  (PAR refuses a pushed one with `400 request_not_supported`).
+- A client that asks for the terms gets no authorization code until the person has accepted the current ones: `POST
+  /authorize` and `POST /authorize/consent` answer `403 terms_required`, and `GET /authorize` and the browser social
+  sign-in send the person to the hosted page, whose terms step runs first. The hosted sign-in, SSO and magic-link
+  pages show the terms instead of a refusal.
+
 ### Added
 
+- `login_hint` and `screen_hint` on `/authorize` and PAR (`docs/src/api/oauth.md`). `login_hint` (up to 320
+  characters) pre-fills the hosted sign-in, which removes it from its address and from every copy it parks;
+  `/universal-login` and `/magic/*` send `Referrer-Policy: no-referrer`. `screen_hint=sign-up` opens the page as
+  sign-up when the app allows it. PAR now also carries `prompt`, `organization` and `ui_locales`.
 - Design system, phase 1 (`docs/designs/design-system.md`): the web's tokens in three layers, generated from one table
   (`web/scripts/gen-tokens.mjs`): 12-step accent, grey and status scales (`--lx-accent-1…12` …), the semantic tokens
   components read (`--lx-bg`, `--lx-fg`, `--lx-solid`, `--lx-danger-fg` …), a type scale (`text-caption` …
