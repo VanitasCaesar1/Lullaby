@@ -23,16 +23,14 @@
 # curl, jq, openssl, redis-server, and createdb/dropdb (PostgreSQL client tools). Optional:
 # python3 (the messaging section is skipped without it), SMOKE_PORT (default 3917),
 # SMOKE_REDIS_PORT (default 6391), SMOKE_HOOK_PORT (default 3919), SMOKE_KEEP=1 to leave the work
-# directory (config, keys, server log) in place, SMOKE_SKIP_BUILD=1 to use target/debug/lullaby.
+# directory (config, keys, server log) in place, SMOKE_SKIP_BUILD=1 to use target/debug/lullaby (under CARGO_TARGET_DIR when set).
 set -euo pipefail
 
 db="${LULLABY_SMOKE_DATABASE_URL:?set LULLABY_SMOKE_DATABASE_URL (a lullaby_test_* database)}"
-name="${db##*/}"; name="${name%%\?*}"
-case "$name" in
-  lullaby_test_*) ;;
-  *) echo "refusing: database name '$name' must start with lullaby_test_" >&2; exit 1 ;;
-esac
-admin_db="${db%/*}/postgres"
+root="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=lib/server.sh
+source "$root/scripts/lib/server.sh"
+lullaby_server_check_db "$db" || exit 1
 port="${SMOKE_PORT:-3917}"
 redis_port="${SMOKE_REDIS_PORT:-6391}"
 hook_port="${SMOKE_HOOK_PORT:-3919}"
@@ -43,16 +41,13 @@ for tool in cargo curl jq openssl redis-server createdb dropdb; do
   command -v "$tool" > /dev/null || { echo "missing tool: $tool" >&2; exit 1; }
 done
 
-root="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d "${TMPDIR:-/tmp}/lullaby-smoke.XXXXXX")"
 log="$work/server.log"
 pass=0; fail=0
 
 cleanup() {
-  [ -n "${server_pid:-}" ] && kill "$server_pid" 2>/dev/null && wait "$server_pid" 2>/dev/null || true
-  [ -n "${redis_pid:-}" ] && kill "$redis_pid" 2>/dev/null && wait "$redis_pid" 2>/dev/null || true
+  lullaby_server_stop "$port" "$work" || true
   [ -n "${hook_pid:-}" ] && kill "$hook_pid" 2>/dev/null && wait "$hook_pid" 2>/dev/null || true
-  dropdb --if-exists --maintenance-db="$admin_db" "$name" 2>/dev/null || dropdb --if-exists "$db" 2>/dev/null || true
   if [ "${SMOKE_KEEP:-0}" = 1 ]; then echo "work directory kept: $work"; else rm -rf "$work"; fi
 }
 trap cleanup EXIT
@@ -90,14 +85,7 @@ if [ "${SMOKE_SKIP_BUILD:-0}" != 1 ]; then
   echo "building lullaby (debug)…"
   cargo build -q -p lullaby-api --bin lullaby
 fi
-bin="$root/target/debug/lullaby"
-
-# ── Database, redis ───────────────────────────────────────────────────────────────────────────
-dropdb --if-exists --maintenance-db="$admin_db" "$name"
-createdb --maintenance-db="$admin_db" "$name"
-redis-server --port "$redis_port" --bind 127.0.0.1 --save '' --appendonly no \
-  --dir "$work" > "$work/redis.log" 2>&1 &
-redis_pid=$!
+bin="${CARGO_TARGET_DIR:-$root/target}/debug/lullaby"
 
 # ── Config: two clients declared in [[clients]] ───────────────────────────────────────────────
 web_secret="$(rand 32)"
@@ -172,18 +160,10 @@ run_env=(
   SMOKE_WEB_SECRET="$web_secret" SMOKE_MACHINE_SECRET="$machine_secret"
 )
 
-# The server runs from / and finds its configuration through LULLABY_CONFIG (and static/ beside it),
-# as in the image.
-cd /
-env "${run_env[@]}" LULLABY_CONFIG="$work/config.toml" "$bin" > "$log" 2>&1 &
-server_pid=$!
-for _ in $(seq 1 120); do
-  curl -fsS "$base/health" > /dev/null 2>&1 && break
-  if ! kill -0 "$server_pid" 2>/dev/null; then
-    echo "server exited before becoming healthy; log follows" >&2; tail -40 "$log" >&2; exit 1
-  fi
-  sleep 0.5
-done
+# scripts/lib/server.sh creates the database, starts the private redis and the server (from /,
+# with LULLABY_CONFIG and static/ beside it, as in the image) and waits for /health.
+LULLABY_BIN="$bin" LULLABY_REDIS_PORT="$redis_port" LULLABY_SERVER_ENV=("${run_env[@]}")
+lullaby_server_start "$port" "$db" "$work" || exit 1
 
 echo "== health and discovery"
 check "GET /health is 200" curl -fsS -o /dev/null "$base/health"

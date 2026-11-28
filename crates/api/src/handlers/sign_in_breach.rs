@@ -113,7 +113,7 @@ pub(crate) async fn arm_change_step(state: &AppState, mfa_id: &str) {
         .store_temp(
             &format!("{CHANGE_PREFIX}{mfa_id}"),
             "1",
-            super::login::MFA_CHALLENGE_TTL,
+            state.config.security.mfa_challenge_ttl_secs,
         )
         .await
     {

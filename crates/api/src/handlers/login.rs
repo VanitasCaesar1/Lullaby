@@ -127,8 +127,6 @@ pub struct LoginResponse {
 // ── MFA verification types ──────────────────────────────────────────
 
 pub(crate) const MFA_CHALLENGE_PREFIX: &str = "mfa_challenge:";
-/// MFA challenges expire after 5 minutes.
-pub(crate) const MFA_CHALLENGE_TTL: u64 = 300;
 
 /// Marks an MFA challenge that only the authenticator app may finish: the second step of an
 /// owner's break-glass sign-in. The value is the organization's id.
@@ -145,7 +143,7 @@ async fn mark_break_glass(
         .store_temp(
             &format!("{BREAK_GLASS_PREFIX}{mfa_token}"),
             &grant.org_id.to_string(),
-            MFA_CHALLENGE_TTL,
+            state.config.security.mfa_challenge_ttl_secs,
         )
         .await
         .map_err(|e| {
@@ -233,7 +231,11 @@ pub(crate) async fn create_mfa_challenge_with(
     state
         .storage
         .sessions()
-        .store_temp(&challenge_key, &user.id.to_string(), MFA_CHALLENGE_TTL)
+        .store_temp(
+            &challenge_key,
+            &user.id.to_string(),
+            state.config.security.mfa_challenge_ttl_secs,
+        )
         .await
         .map_err(|e| {
             tracing::error!("Failed to store MFA challenge: {}", e);
@@ -1029,7 +1031,10 @@ pub async fn login_mfa(
     let mfa_attempt_key = format!("mfa_attempts:{}", req.mfa_token);
     let attempt_count = match state
         .cache
-        .incr_with_ttl(&mfa_attempt_key, MFA_CHALLENGE_TTL)
+        .incr_with_ttl(
+            &mfa_attempt_key,
+            state.config.security.mfa_challenge_ttl_secs,
+        )
         .await
     {
         Ok(Some(count)) => count,

@@ -38,6 +38,7 @@ password_min_length = 8
 max_login_attempts = 5
 lockout_duration_secs = 900
 otp_ttl_secs = 300
+mfa_challenge_ttl_secs = 300
 require_email_verification = false   # true: protected routes need a verified email
 # admin_mfa_required = true          # ADMIN_MFA_REQUIRED; console needs a second factor
 # console_step_up_required = true    # CONSOLE_STEP_UP_REQUIRED; destructive console actions need a proof

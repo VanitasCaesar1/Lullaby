@@ -126,7 +126,7 @@ fn clean(value: &Option<String>) -> Option<&str> {
 }
 
 /// `https://host/...` with a host, no credentials and no fragment (and, when `allow_http`,
-/// `http://` too: for loopback providers in tests, never reachable through the route).
+/// `http://` too: for loopback providers in tests, reachable through the route only in test mode).
 fn is_url(raw: &str, allow_http: bool) -> bool {
     if raw.len() > MAX_URL_LEN {
         return false;
@@ -381,7 +381,7 @@ pub async fn configure_oidc(
         org_id,
         req,
         IfMatch::from_headers(&headers),
-        false,
+        state.config.loopback_http_issuer_allowed(),
     )
     .await?;
     let version = res.0["draft"]["version"].as_i64().unwrap_or_default();
@@ -389,7 +389,8 @@ pub async fn configure_oidc(
 }
 
 /// `configure_oidc`. `allow_http` lets an `http://` issuer through, for loopback providers in
-/// the tests; the route always passes `false`.
+/// the tests and the browser suite; the route passes `[test_mode] allow_loopback_http_issuer`
+/// (off by default, and never on in production).
 pub(super) async fn configure(
     state: &AppState,
     user_id: Uuid,

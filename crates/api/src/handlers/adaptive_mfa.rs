@@ -324,7 +324,7 @@ pub(crate) async fn remember_reason(state: &AppState, mfa_id: &str, reason: Adap
         .store_temp(
             &format!("{REASON_PREFIX}{mfa_id}"),
             reason.as_str(),
-            super::login::MFA_CHALLENGE_TTL,
+            state.config.security.mfa_challenge_ttl_secs,
         )
         .await
     {
