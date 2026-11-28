@@ -96,7 +96,7 @@ async fn a_bearer_token_alone_cannot_set_the_first_password() {
     )
     .await;
     assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
-    assert_eq!(res.json()["error"], super::reauth::REAUTH_REQUIRED);
+    assert_eq!(res.json()["error"], "reauth_required");
 
     // A request id nobody issued.
     let res = authed(
@@ -112,7 +112,7 @@ async fn a_bearer_token_alone_cannot_set_the_first_password() {
     )
     .await;
     assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
-    assert_eq!(res.json()["error"], super::reauth::REAUTH_FAILED);
+    assert_eq!(res.json()["error"], "reauth_failed");
 
     assert!(!stored(&state, user.id).await.has_password());
     state.storage.users().delete(user.id).await.unwrap();

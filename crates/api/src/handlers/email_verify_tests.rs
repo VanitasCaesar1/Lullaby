@@ -12,8 +12,8 @@ use crate::handlers::sign_in_experience::tests::{authed, user_with_token};
 use crate::test_support::{app_for, request_json, test_database_url, test_state, TestResponse};
 use crate::AppState;
 
-const USE_CHANGE_FLOW: &str = "To use a different email address, start from the email change flow";
-const LINK_INVALID: &str = "This verification link is invalid or has expired";
+const USE_CHANGE_FLOW: &str = "use_email_change_flow";
+const LINK_INVALID: &str = "invalid_verification_link";
 
 struct Env {
     state: AppState,

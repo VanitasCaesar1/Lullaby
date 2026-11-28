@@ -40,6 +40,7 @@ use lullaby_core::{Claims, EmailOtpPurpose};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// The step-up purpose of starting a merge.
@@ -125,38 +126,13 @@ pub struct MergeConfirmedResponse {
     pub message: String,
 }
 
-#[derive(Serialize)]
-pub struct ErrorResponse {
-    pub error: String,
-    /// Only on `403 step_up_required`, with `purpose`: the shape every client already matches.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub message: Option<&'static str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub purpose: Option<&'static str>,
-}
-
-impl ErrorResponse {
-    fn plain(error: String) -> Self {
-        Self {
-            error,
-            message: None,
-            purpose: None,
-        }
-    }
-}
-
-type MergeError = (StatusCode, Json<ErrorResponse>);
-
 /// `403 step_up_required` naming the purpose to mint a proof for.
-fn step_up_required() -> MergeError {
-    (
-        StatusCode::FORBIDDEN,
-        Json(ErrorResponse {
-            error: super::console_guard::STEP_UP_REQUIRED.into(),
-            message: Some(super::console_guard::STEP_UP_REQUIRED),
-            purpose: Some(PURPOSE),
-        }),
+fn step_up_required() -> ApiError {
+    ApiError::from_code(
+        ErrorCode::StepUpRequired,
+        "Confirm it is you with a passkey or authenticator code to do this",
     )
+    .with_field("purpose", PURPOSE)
 }
 
 /// The session id of the caller's token; none (an impersonation or setup token) cannot step up.
@@ -169,28 +145,19 @@ fn session_of(claims: &Claims) -> Option<Uuid> {
 
 /// `409`: a donor account is set to `merged`, which would retire a console team member (and
 /// possibly the last active Owner). The role has to be removed first.
-fn donor_holds_console_role() -> (StatusCode, Json<ErrorResponse>) {
-    (
-        StatusCode::CONFLICT,
-        Json(ErrorResponse::plain(
-            "That account holds a console role and cannot be merged. \
-                    An owner must remove the role first."
-                .into(),
-        )),
+fn donor_holds_console_role() -> ApiError {
+    ApiError::from_code(
+        ErrorCode::MergeDonorHasConsoleRole,
+        "That account holds a console role and cannot be merged. \
+                    An owner must remove the role first.",
     )
 }
 
 /// Refuse a donor that holds a console role (`read_only`, `support`, `admin` or `owner`).
-async fn refuse_console_donor(
-    state: &AppState,
-    donor_id: Uuid,
-) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
+async fn refuse_console_donor(state: &AppState, donor_id: Uuid) -> Result<(), ApiError> {
     let donor = state.storage.users().get(donor_id).await.map_err(|e| {
         tracing::error!("Failed to read donor account: {}", e);
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse::plain("Internal error".into())),
-        )
+        ApiError::internal()
     })?;
     match donor {
         Some(d) if d.console_role().is_some() => Err(donor_holds_console_role()),
@@ -216,7 +183,7 @@ pub async fn initiate_merge(
     Extension(claims): Extension<Claims>,
     headers: HeaderMap,
     Json(req): Json<InitiateMergeRequest>,
-) -> Result<(StatusCode, Json<MergeInitiatedResponse>), (StatusCode, Json<ErrorResponse>)> {
+) -> Result<(StatusCode, Json<MergeInitiatedResponse>), ApiError> {
     // The survivor proves it is them again before anything else: no donor lookup, no code, no
     // rate-limit count for a bearer token alone. The proof is spent on `tx`, which commits when
     // the merge is stored; every early return drops it and leaves the proof unspent.
@@ -239,17 +206,15 @@ pub async fn initiate_merge(
         if e.code() == super::console_guard::STEP_UP_REQUIRED {
             step_up_required()
         } else {
-            api_err(e.status(), e.message())
+            e
         }
     })?;
 
     // Validate identifier type
     let cred_type: lullaby_common::CredentialType = req.identifier_type.parse().map_err(|_| {
-        (
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse::plain(
-                "identifier_type must be 'phone' or 'email'".into(),
-            )),
+        ApiError::from_code(
+            ErrorCode::InvalidIdentifierType,
+            "identifier_type must be 'phone' or 'email'",
         )
     })?;
 
@@ -257,11 +222,9 @@ pub async fn initiate_merge(
         cred_type,
         lullaby_common::CredentialType::Phone | lullaby_common::CredentialType::Email
     ) {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse::plain(
-                "Only phone or email identifiers supported for merge".into(),
-            )),
+        return Err(ApiError::from_code(
+            ErrorCode::UnsupportedIdentifierType,
+            "Only phone or email identifiers supported for merge",
         ));
     }
 
@@ -275,17 +238,12 @@ pub async fn initiate_merge(
         .await
         .map_err(|e| {
             tracing::error!("Failed to find donor credential: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse::plain("Internal error".into())),
-            )
+            ApiError::internal()
         })?
         .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(ErrorResponse::plain(
-                    "No account found with that identifier".into(),
-                )),
+            ApiError::from_code(
+                ErrorCode::NoAccount,
+                "No account found with that identifier",
             )
         })?;
 
@@ -293,11 +251,9 @@ pub async fn initiate_merge(
 
     // Can't merge with yourself
     if donor_id == survivor_id {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse::plain(
-                "Cannot merge an account with itself".into(),
-            )),
+        return Err(ApiError::from_code(
+            ErrorCode::CannotMergeWithSelf,
+            "Cannot merge an account with itself",
         ));
     }
 
@@ -310,8 +266,8 @@ pub async fn initiate_merge(
         CodeChannel::Sms => state.sms_service.is_enabled(),
     };
     if !channel_up {
-        return Err(api_err(
-            StatusCode::SERVICE_UNAVAILABLE,
+        return Err(ApiError::from_code(
+            ErrorCode::MergeCodeUnavailable,
             "Verification codes are temporarily unavailable. Try again shortly.",
         ));
     }
@@ -330,10 +286,7 @@ pub async fn initiate_merge(
         .await
         .map_err(|e| {
             tracing::error!("Failed to list donor credentials: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse::plain("Internal error".into())),
-            )
+            ApiError::internal()
         })?;
 
     // Snapshot donor for rollback
@@ -344,10 +297,7 @@ pub async fn initiate_merge(
         .await
         .map_err(|e| {
             tracing::error!("Failed to snapshot donor: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse::plain("Internal error".into())),
-            )
+            ApiError::internal()
         })?;
 
     // Send the code before the record exists: a failed send leaves no pending merge behind.
@@ -385,10 +335,7 @@ pub async fn initiate_merge(
 
     state.storage.merges().create(&merge).await.map_err(|e| {
         tracing::error!("Failed to create merge record: {}", e);
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse::plain("Failed to initiate merge".into())),
-        )
+        ApiError::internal()
     })?;
 
     // The merge is stored: spend the proof for good.
@@ -438,13 +385,9 @@ pub async fn confirm_merge(
     Extension(claims): Extension<Claims>,
     headers: HeaderMap,
     Json(req): Json<ConfirmMergeRequest>,
-) -> Result<Json<MergeConfirmedResponse>, (StatusCode, Json<ErrorResponse>)> {
-    let merge_id = Uuid::parse_str(&req.merge_id).map_err(|_| {
-        (
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse::plain("Invalid merge_id".into())),
-        )
-    })?;
+) -> Result<Json<MergeConfirmedResponse>, ApiError> {
+    let merge_id = Uuid::parse_str(&req.merge_id)
+        .map_err(|_| ApiError::from_code(ErrorCode::InvalidMergeId, "Invalid merge_id"))?;
 
     // Get the pending merge
     let merge = state
@@ -454,35 +397,22 @@ pub async fn confirm_merge(
         .await
         .map_err(|e| {
             tracing::error!("Failed to get merge: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse::plain("Internal error".into())),
-            )
+            ApiError::internal()
         })?
-        .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(ErrorResponse::plain("Merge not found".into())),
-            )
-        })?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::MergeNotFound, "Merge not found"))?;
 
     // Verify the merge belongs to this survivor
     if merge.survivor_id != survivor_id {
-        return Err((
-            StatusCode::FORBIDDEN,
-            Json(ErrorResponse::plain(
-                "This merge does not belong to you".into(),
-            )),
+        return Err(ApiError::from_code(
+            ErrorCode::MergeNotYours,
+            "This merge does not belong to you",
         ));
     }
 
     if merge.status != "pending" {
-        return Err((
-            StatusCode::CONFLICT,
-            Json(ErrorResponse::plain(format!(
-                "Merge is already {}",
-                merge.status
-            ))),
+        return Err(ApiError::from_code(
+            ErrorCode::MergeClosed,
+            format!("Merge is already {}", merge.status),
         ));
     }
 
@@ -492,8 +422,8 @@ pub async fn confirm_merge(
     // Prove ownership of the donor with exactly the code `initiate_merge` sent for this merge.
     let otp = req.otp.trim();
     if otp.is_empty() {
-        return Err(api_err(
-            StatusCode::BAD_REQUEST,
+        return Err(ApiError::from_code(
+            ErrorCode::MergeCodeRequired,
             "A code is required to confirm the merge",
         ));
     }
@@ -516,10 +446,7 @@ pub async fn confirm_merge(
         .await
         .map_err(|e| {
             tracing::error!("Failed to move credentials: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse::plain("Failed to move credentials".into())),
-            )
+            ApiError::internal()
         })?;
 
     let moved = moved_credentials.moved;
@@ -541,10 +468,7 @@ pub async fn confirm_merge(
         .await
         .map_err(|e| {
             tracing::error!("Failed to create redirect: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse::plain("Internal error".into())),
-            )
+            ApiError::internal()
         })?;
 
     // Deactivate donor account. The store refuses a donor that holds a console role even if it
@@ -556,10 +480,7 @@ pub async fn confirm_merge(
         .await
         .map_err(|e| {
             tracing::error!("Failed to deactivate donor: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse::plain("Internal error".into())),
-            )
+            ApiError::internal()
         })?;
     if !deactivated {
         return Err(donor_holds_console_role());
@@ -655,22 +576,13 @@ async fn end_donor_grants(state: &AppState, donor_id: Uuid) {
     }
 }
 
-fn api_err(status: StatusCode, message: &str) -> (StatusCode, Json<ErrorResponse>) {
-    (status, Json(ErrorResponse::plain(message.into())))
-}
-
-fn internal<E: std::fmt::Display>(what: &str, e: E) -> (StatusCode, Json<ErrorResponse>) {
+fn internal<E: std::fmt::Display>(what: &str, e: E) -> ApiError {
     tracing::error!("{what}: {e}");
-    api_err(StatusCode::INTERNAL_SERVER_ERROR, "Internal error")
+    ApiError::internal()
 }
 
 /// Count one attempt under `key` in the shared rate-limit store; `429` over `max`.
-async fn count_attempt(
-    state: &AppState,
-    key: &str,
-    window: u64,
-    max: u32,
-) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
+async fn count_attempt(state: &AppState, key: &str, window: u64, max: u32) -> Result<(), ApiError> {
     let (allowed, _) = state
         .storage
         .audit()
@@ -680,10 +592,11 @@ async fn count_attempt(
     if allowed {
         Ok(())
     } else {
-        Err(api_err(
-            StatusCode::TOO_MANY_REQUESTS,
+        Err(ApiError::from_code(
+            ErrorCode::RateLimited,
             "Too many attempts. Please wait a few minutes.",
-        ))
+        )
+        .with_retry_after(window))
     }
 }
 
@@ -692,7 +605,7 @@ async fn count_attempt(
 async fn donor_destination(
     state: &AppState,
     donor_id: Uuid,
-) -> Result<(CodeChannel, String, Option<String>), (StatusCode, Json<ErrorResponse>)> {
+) -> Result<(CodeChannel, String, Option<String>), ApiError> {
     let donor = state
         .storage
         .users()
@@ -700,8 +613,8 @@ async fn donor_destination(
         .await
         .map_err(|e| internal("read donor", e))?
         .ok_or_else(|| {
-            api_err(
-                StatusCode::NOT_FOUND,
+            ApiError::from_code(
+                ErrorCode::NoAccount,
                 "No account found with that identifier",
             )
         })?;
@@ -734,8 +647,8 @@ async fn donor_destination(
     match (email, phone) {
         (Some(email), _) => Ok((CodeChannel::Email, email.to_lowercase(), donor.name)),
         (None, Some(phone)) => Ok((CodeChannel::Sms, phone, donor.name)),
-        (None, None) => Err(api_err(
-            StatusCode::BAD_REQUEST,
+        (None, None) => Err(ApiError::from_code(
+            ErrorCode::MergeDonorUnverified,
             "That account has no verified email or phone to confirm the merge with",
         )),
     }
@@ -746,7 +659,7 @@ async fn send_donor_code(
     state: &AppState,
     mut binding: MergeOtpBinding,
     donor_name: Option<&str>,
-) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
+) -> Result<(), ApiError> {
     let sent = match binding.channel {
         CodeChannel::Email => state
             .email_otp_service
@@ -766,13 +679,13 @@ async fn send_donor_code(
     binding.request_id = sent.map_err(|e| {
         tracing::error!(merge_id = %binding.merge_id, error = %e, "merge code send failed");
         if e == lullaby_core::email_otp::OTP_STORAGE_UNAVAILABLE {
-            api_err(
-                StatusCode::SERVICE_UNAVAILABLE,
+            ApiError::from_code(
+                ErrorCode::MergeCodeUnavailable,
                 "Verification codes are temporarily unavailable. Try again shortly.",
             )
         } else {
-            api_err(
-                StatusCode::BAD_GATEWAY,
+            ApiError::from_code(
+                ErrorCode::OtpSendFailed,
                 "Could not send the verification code. Please try again.",
             )
         }
@@ -797,7 +710,7 @@ async fn verify_donor_code(
     merge: &lullaby_common::AccountMerge,
     session_id: Option<Uuid>,
     otp: &str,
-) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
+) -> Result<(), ApiError> {
     let key = format!("{MERGE_OTP_PREFIX}{}", merge.id);
     let stored = state
         .storage
@@ -805,7 +718,7 @@ async fn verify_donor_code(
         .get_temp(&key)
         .await
         .map_err(|e| internal("load merge binding", e))?
-        .ok_or_else(|| api_err(StatusCode::UNAUTHORIZED, CODE_GONE))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::MergeCodeExpired, CODE_GONE))?;
     let binding: MergeOtpBinding =
         serde_json::from_str(&stored).map_err(|e| internal("parse merge binding", e))?;
     if binding.merge_id != merge.id
@@ -813,13 +726,19 @@ async fn verify_donor_code(
         || binding.donor_id != merge.donor_id
     {
         tracing::warn!(merge_id = %merge.id, "merge code bound to another merge");
-        return Err(api_err(StatusCode::UNAUTHORIZED, CODE_REJECTED));
+        return Err(ApiError::from_code(
+            ErrorCode::MergeCodeRejected,
+            CODE_REJECTED,
+        ));
     }
     // Only the session that started the merge (and spent the proof) finishes it. Checked before
     // the code is tried, so another session cannot use up its attempts or spend it.
     if session_id.is_none() || binding.session_id != session_id {
         tracing::warn!(merge_id = %merge.id, "merge confirmed from another session");
-        return Err(api_err(StatusCode::FORBIDDEN, SESSION_MISMATCH));
+        return Err(ApiError::from_code(
+            ErrorCode::MergeSessionMismatch,
+            SESSION_MISMATCH,
+        ));
     }
 
     let verified = match binding.channel {
@@ -850,14 +769,17 @@ async fn verify_donor_code(
         Ok(true) => {}
         Ok(false) | Err(_) => {
             tracing::warn!(merge_id = %merge.id, "merge code rejected");
-            return Err(api_err(StatusCode::UNAUTHORIZED, CODE_REJECTED));
+            return Err(ApiError::from_code(
+                ErrorCode::MergeCodeRejected,
+                CODE_REJECTED,
+            ));
         }
     }
 
     // Spend it: of two concurrent confirms that both passed the check, one wins the binding.
     match state.storage.sessions().consume_temp(&key).await {
         Ok(Some(_)) => Ok(()),
-        Ok(None) => Err(api_err(StatusCode::UNAUTHORIZED, CODE_GONE)),
+        Ok(None) => Err(ApiError::from_code(ErrorCode::MergeCodeExpired, CODE_GONE)),
         Err(e) => Err(internal("consume merge binding", e)),
     }
 }

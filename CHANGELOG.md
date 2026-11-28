@@ -10,10 +10,13 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
 
 ### Breaking
 
-- The hosted sign-in routes answer every error in one shape, `{"error": "<code>", "message": "<text>",
+- The hosted sign-in routes and the account routes (`/account/*`, `/profile`, `/sessions`, `/2fa/*`, `/credentials`,
+  `/merge`, `/phone/*`) answer every error in one shape, `{"error": "<code>", "message": "<text>",
   "retry_after"?: <seconds>}` (`docs/designs/flows-and-contracts.md` §3). `error` is a stable code from the error-code
   list (`crates/api/src/error_code.rs`); `message` is English for logs and developers, and nothing should branch on it.
-  The account routes and the console follow in later batches; OAuth, SCIM and `/v1/security/*` keep their own shapes.
+  The console follows in a later batch; OAuth, SCIM and `/v1/security/*` keep their own shapes. Some account codes
+  that were sent before are renamed: `reauth_rate_limited` is `rate_limited`, a malformed `org_id` is
+  `invalid_organization` (`organization_not_found` is the 404).
 - A server error is `{"error": "internal_error", "message": "Internal error"}` on every route, and a refusal that left
   without a body (a missing bearer, a rate limit) now carries its code: `{"error": "unauthorized", "message":
   "Unauthorized"}`, `forbidden`, `not_found`, `rate_limited` with `retry_after`, and so on.

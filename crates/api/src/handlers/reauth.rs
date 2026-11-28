@@ -12,13 +12,16 @@
 //! Failures use fixed messages: they say whether a proof is missing, wrong or impossible for this
 //! account (information the caller already has) and never anything about another account.
 
-use axum::{extract::State, http::StatusCode, Extension, Json};
+use axum::{extract::State, Extension, Json};
 use lullaby_common::{OtpAction, User};
 use lullaby_core::PasswordService;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::{error::ApiError, AppState};
+use crate::{
+    error::{ApiError, ErrorCode},
+    AppState,
+};
 
 /// Cache/temp-data prefix of the binding between an OTP request and the user who asked for it.
 const REAUTH_OTP_PREFIX: &str = "reauth_otp:";
@@ -83,23 +86,19 @@ struct ReauthOtpBinding {
 }
 
 fn required() -> ApiError {
-    ApiError::bad_request("reauth_required", REAUTH_REQUIRED)
+    ApiError::from_code(ErrorCode::ReauthRequired, REAUTH_REQUIRED)
 }
 
 fn failed() -> ApiError {
-    ApiError::unauthorized("reauth_failed", REAUTH_FAILED)
+    ApiError::from_code(ErrorCode::ReauthFailed, REAUTH_FAILED)
 }
 
 fn unavailable() -> ApiError {
-    ApiError::forbidden("reauth_unavailable", REAUTH_UNAVAILABLE)
+    ApiError::from_code(ErrorCode::ReauthNotAvailable, REAUTH_UNAVAILABLE)
 }
 
-fn too_many() -> ApiError {
-    ApiError::new(
-        StatusCode::TOO_MANY_REQUESTS,
-        "reauth_rate_limited",
-        TOO_MANY,
-    )
+fn too_many(window: u64) -> ApiError {
+    ApiError::from_code(ErrorCode::RateLimited, TOO_MANY).with_retry_after(window)
 }
 
 fn present(value: &Option<String>) -> Option<&str> {
@@ -165,7 +164,7 @@ async fn count_attempt(
     if allowed {
         Ok(())
     } else {
-        Err(too_many())
+        Err(too_many(window))
     }
 }
 
@@ -369,9 +368,9 @@ fn mask_email(email: &str) -> String {
     operation_id = "send_reauth_otp",
     responses(
         (status = 200, description = "Success", body = ReauthOtpResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 401, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -384,12 +383,12 @@ pub async fn send_reauth_otp(
         .users()
         .get(user_id)
         .await?
-        .ok_or_else(|| ApiError::not_found("user_not_found", "User not found"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
     let user = super::ensure_user_active(user)?;
 
     if user.has_password() {
-        return Err(ApiError::bad_request(
-            "reauth_password_account",
+        return Err(ApiError::from_code(
+            ErrorCode::ReauthPasswordAccount,
             "This account uses a password. Enter your password to continue.",
         ));
     }
@@ -429,8 +428,8 @@ async fn send_code_to(
     let user_id = user.id;
 
     let channel_down = || {
-        ApiError::unavailable(
-            "reauth_channel_unavailable",
+        ApiError::from_code(
+            ErrorCode::ReauthChannelUnavailable,
             "Verification codes are temporarily unavailable. Try again shortly.",
         )
     };
@@ -448,8 +447,8 @@ async fn send_code_to(
         if e == lullaby_core::email_otp::OTP_STORAGE_UNAVAILABLE {
             channel_down()
         } else {
-            ApiError::bad_gateway(
-                "otp_send_failed",
+            ApiError::from_code(
+                ErrorCode::OtpSendFailed,
                 "Could not send verification code. Please try again.",
             )
         }

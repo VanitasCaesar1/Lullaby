@@ -1098,7 +1098,10 @@ mod tests {
         assert_eq!(res.status, StatusCode::FORBIDDEN);
         assert_eq!(
             res.json(),
-            json!({"error": "You are not a member of this organization"})
+            json!({
+                "error": "not_an_organization_member",
+                "message": "You are not a member of this organization"
+            })
         );
 
         state

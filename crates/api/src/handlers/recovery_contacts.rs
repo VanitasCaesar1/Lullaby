@@ -3,6 +3,7 @@ use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 use lullaby_common::RecoveryContact;
 
@@ -38,11 +39,6 @@ impl From<RecoveryContact> for RecoveryContactResponse {
     }
 }
 
-#[derive(Serialize)]
-pub struct ErrorResponse {
-    pub error: String,
-}
-
 // ── Handlers ──
 
 /// List recovery contacts for the authenticated user (max 3).
@@ -54,14 +50,14 @@ pub struct ErrorResponse {
     responses(
         (status = 200, description = "Up to three contacts", body = Vec<RecoveryContactResponse>),
         (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain)
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
 pub async fn list_recovery_contacts(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
-) -> Result<Json<Vec<RecoveryContactResponse>>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<Vec<RecoveryContactResponse>>, ApiError> {
     let contacts = state
         .storage
         .recovery()
@@ -69,12 +65,7 @@ pub async fn list_recovery_contacts(
         .await
         .map_err(|e| {
             tracing::error!("Failed to list recovery contacts: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".into(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     Ok(Json(
@@ -94,10 +85,10 @@ pub async fn list_recovery_contacts(
     request_body = AddRecoveryContactRequest,
     responses(
         (status = 201, description = "Created", body = RecoveryContactResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
         (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody),
-        (status = 409, description = "Conflict", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain)
+        (status = 409, description = "Conflict", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -105,13 +96,11 @@ pub async fn add_recovery_contact(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
     Json(req): Json<AddRecoveryContactRequest>,
-) -> Result<(StatusCode, Json<RecoveryContactResponse>), (StatusCode, Json<ErrorResponse>)> {
+) -> Result<(StatusCode, Json<RecoveryContactResponse>), ApiError> {
     if req.contact_phone.is_empty() || req.contact_name.is_empty() || req.relationship.is_empty() {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "contact_phone, contact_name, and relationship are required".into(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::RecoveryContactFieldsRequired,
+            "A recovery contact needs a phone number, a name and a relationship",
         ));
     }
 
@@ -123,20 +112,13 @@ pub async fn add_recovery_contact(
         .await
         .map_err(|e| {
             tracing::error!("Failed to count recovery contacts: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".into(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     if count >= 3 {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Maximum 3 recovery contacts allowed".into(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::RecoveryContactLimit,
+            "At most 3 recovery contacts are allowed",
         ));
     }
 
@@ -172,12 +154,7 @@ pub async fn add_recovery_contact(
         .await
         .map_err(|e| {
             tracing::error!("Failed to add recovery contact: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to add contact".into(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     Ok((
@@ -196,8 +173,8 @@ pub async fn add_recovery_contact(
     responses(
         (status = 204, description = "Removed", body = ()),
         (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain)
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -205,7 +182,7 @@ pub async fn remove_recovery_contact(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
     axum::extract::Path(contact_id): axum::extract::Path<Uuid>,
-) -> Result<StatusCode, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<StatusCode, ApiError> {
     let removed = state
         .storage
         .recovery()
@@ -213,20 +190,13 @@ pub async fn remove_recovery_contact(
         .await
         .map_err(|e| {
             tracing::error!("Failed to remove recovery contact: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to remove contact".into(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     if !removed {
-        return Err((
-            StatusCode::NOT_FOUND,
-            Json(ErrorResponse {
-                error: "Contact not found".into(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::RecoveryContactNotFound,
+            "Contact not found",
         ));
     }
 

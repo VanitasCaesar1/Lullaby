@@ -172,10 +172,7 @@ async fn wrong_current_password_is_capped_at_five_tries() {
     // The sixth try is refused even with the right password.
     let capped = change_password(&env, OLD_PASSWORD).await;
     assert_eq!(capped.status, StatusCode::TOO_MANY_REQUESTS);
-    assert_eq!(
-        capped.json()["error"],
-        "Too many attempts. Try again later."
-    );
+    assert_eq!(capped.json()["error"], "rate_limited");
     assert_eq!(stored_hash(&env).await, before, "password must not change");
     assert!(!revoked(&env, env.other_sid).await);
 

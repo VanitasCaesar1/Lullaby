@@ -3,11 +3,11 @@
 //! GET /passkey/promote — Check if user should be prompted to register a passkey.
 //! Returns whether to show the promotion and how many times it's been shown.
 
-use axum::{extract::State, http::StatusCode, Extension, Json};
+use axum::{extract::State, Extension, Json};
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::error::LegacyErrorResponse as ErrorResponse;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 #[derive(Debug, Serialize)]
@@ -31,7 +31,7 @@ pub struct PasskeyPromoteResponse {
 pub async fn passkey_promote(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
-) -> Result<Json<PasskeyPromoteResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<PasskeyPromoteResponse>, ApiError> {
     let user = state
         .storage
         .users()
@@ -39,21 +39,9 @@ pub async fn passkey_promote(
         .await
         .map_err(|e| {
             tracing::error!("Failed to get user: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?
-        .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(ErrorResponse {
-                    error: "User not found".to_string(),
-                }),
-            )
-        })?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
 
     let has_passkey = user.has_passkeys();
     let passkey_count = user.webauthn_credentials.len();

@@ -1052,7 +1052,14 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1070,14 +1077,21 @@
         "operationId": "create_api_key",
         "responses": {
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "501": {
             "description": "Personal API keys are not available (`api_keys_not_available`); organization keys are made in the console",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1112,14 +1126,21 @@
             "description": "Success"
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "403": {
             "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1129,7 +1150,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1347,7 +1368,14 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1376,7 +1404,14 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1408,14 +1443,21 @@
             "description": "Success"
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "403": {
             "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1461,7 +1503,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1471,7 +1513,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1481,7 +1523,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1491,7 +1533,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1501,7 +1543,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1537,20 +1579,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "404": {
             "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1560,7 +1609,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1570,7 +1619,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1580,7 +1629,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1627,20 +1676,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "404": {
             "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1650,7 +1706,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1660,7 +1716,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1692,14 +1748,21 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "404": {
             "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1790,20 +1853,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "404": {
             "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1927,7 +1997,14 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1968,20 +2045,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "429": {
             "description": "Too many requests",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -2144,20 +2228,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "403": {
             "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -2189,7 +2280,14 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2223,20 +2321,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -2278,7 +2383,14 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2952,20 +3064,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "404": {
             "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -2975,7 +3094,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -2985,7 +3104,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3032,7 +3151,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -3042,20 +3161,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4659,7 +4785,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4669,7 +4795,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4679,7 +4805,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4689,7 +4815,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4699,7 +4825,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4977,14 +5103,21 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "429": {
             "description": "Too many requests",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4994,7 +5127,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5004,7 +5137,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5051,7 +5184,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5301,14 +5434,21 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "404": {
             "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5318,7 +5458,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5362,20 +5502,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "404": {
             "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5475,7 +5622,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5519,7 +5666,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5539,7 +5686,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5549,7 +5696,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5607,7 +5754,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -5617,7 +5764,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -6314,14 +6461,21 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -6353,7 +6507,14 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -6382,7 +6543,14 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "403": {
             "description": "A recovery hold is active and no `session_revoke_held` proof (made with a passkey or the authenticator app) was sent (`error: step_up_required`, `purpose: session_revoke_held`)",
@@ -6428,13 +6596,20 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "403": {
             "description": "Not your session, or another session while a recovery hold is active and no `session_revoke_held` proof (made with a passkey or the authenticator app) was sent (`error: step_up_required`, `purpose: session_revoke_held`)",
@@ -6451,7 +6626,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -8720,23 +8895,46 @@
             "type": "string",
             "description": "Stable machine-readable code; its meaning never changes.",
             "enum": [
+              "account_erased",
               "account_inactive",
               "account_locked",
+              "account_merged",
               "account_not_active",
               "account_not_linked",
               "account_selection_required",
               "account_suspended",
               "account_unavailable",
               "admin_custom_roles_held",
+              "admin_mfa_required",
+              "admin_mfa_sign_in_required",
               "administrative_role_not_allowed",
               "administrative_role_not_invitable",
+              "already_carried",
               "already_linked",
+              "already_signed_in",
+              "already_the_owner",
+              "already_verified",
+              "api_key_limit_reached",
+              "api_key_not_found",
+              "api_keys_not_available",
+              "asset_in_use",
+              "asset_not_found",
+              "auto_provision_enabled",
+              "auto_provisioning_disabled",
               "bearer_token_required_for_mode",
+              "built_in",
               "cannot_grant_unheld_scope",
+              "cannot_impersonate_self",
+              "cannot_merge_with_self",
               "cannot_remove_the_organization_owner",
               "captcha_failed",
               "captcha_not_configured",
               "captcha_required",
+              "catalog_full",
+              "client_id_reserved",
+              "client_id_taken",
+              "client_not_found",
+              "client_type_immutable",
               "cname_verification_unavailable",
               "code_attempts_exceeded",
               "code_expired",
@@ -8747,86 +8945,248 @@
               "consent_required",
               "console_role_required",
               "console_session_required",
+              "contact_required",
+              "contact_taken",
+              "contrast_too_low",
+              "credential_limit_reached",
+              "credential_not_found",
+              "credential_not_verified",
               "csrf_mismatch",
+              "cursor_expired",
               "custom_role_not_allowed",
+              "delivery_not_found",
               "developer_api_unavailable",
+              "device_code_expired",
+              "device_code_used",
+              "device_sign_in_required",
+              "directory_admin_cannot_pause",
+              "directory_authoritative",
+              "directory_authoritative_owner",
+              "directory_exists",
+              "directory_not_found",
+              "directory_not_observing",
               "discovery_failed",
               "domain_already_added",
               "domain_already_claimed",
+              "domain_changed",
               "domain_claimed_elsewhere",
               "domain_is_mailbox_provider",
               "domain_not_allowed",
+              "domain_not_approved",
               "domain_not_registrable",
+              "domain_not_removable",
+              "domain_not_verified",
               "domain_verification_not_found",
+              "draft_changed",
+              "draft_not_editing",
+              "draft_not_found",
+              "draft_not_submitted",
+              "draft_not_tested",
+              "draft_version_mismatch",
+              "draft_version_required",
+              "dry_run_required",
+              "email_already_in_use",
               "email_already_registered",
               "email_not_configured",
               "email_not_verified",
               "email_required",
+              "email_unchanged",
               "email_verification_required",
+              "enrol_token_spent",
+              "erasure_not_eligible",
+              "event_no_longer_available",
+              "event_not_allowed",
+              "events_required",
               "existing_factor_sign_in_required",
+              "factor_not_anchored",
+              "factor_proof_required",
               "forbidden",
+              "fresh_code_required",
+              "group_not_found",
+              "group_owner_required",
               "guardian_required",
+              "guardian_without_minor",
               "handoff_other_tab",
               "id_token_missing",
               "id_token_validation_failed",
+              "idempotency_conflict",
+              "identifier_already_linked",
               "identifier_required",
+              "idp_mfa_required",
               "idp_mfa_unproven",
+              "idp_reauth_not_fresh",
+              "impersonation_disabled",
+              "impersonation_not_allowed",
+              "impersonation_read_only",
+              "impersonation_session_not_found",
+              "impersonation_target_is_admin",
+              "incident_not_found",
+              "insufficient_group_role",
               "insufficient_organization_scope",
               "insufficient_scope",
               "intent_not_allowed",
+              "intent_unavailable",
               "interaction_required",
               "internal_error",
               "invalid_access_token",
+              "invalid_affected_user_count",
               "invalid_api_credential",
+              "invalid_asset",
+              "invalid_attribute_mapping",
+              "invalid_body",
               "invalid_body_hash",
               "invalid_body_url",
+              "invalid_branding",
               "invalid_channel",
+              "invalid_claim",
+              "invalid_claim_mapping",
+              "invalid_classes",
               "invalid_client",
               "invalid_client_id",
               "invalid_code",
+              "invalid_confirmation_link",
               "invalid_credential",
+              "invalid_credential_type",
               "invalid_credentials",
               "invalid_current_code",
+              "invalid_days",
+              "invalid_default_role",
+              "invalid_description",
+              "invalid_details",
+              "invalid_display_name",
               "invalid_domain",
               "invalid_email",
+              "invalid_endpoint",
               "invalid_expiry",
+              "invalid_export_format",
+              "invalid_filter",
               "invalid_grant",
+              "invalid_grants_admin",
+              "invalid_granularity",
+              "invalid_guardian",
               "invalid_handoff",
+              "invalid_id",
               "invalid_identifier",
+              "invalid_identifier_type",
               "invalid_identifiers",
+              "invalid_idp_initiated_client",
+              "invalid_idp_metadata",
+              "invalid_idp_slo_url",
+              "invalid_intent",
               "invalid_json",
+              "invalid_kid",
+              "invalid_kind",
+              "invalid_label",
               "invalid_language",
+              "invalid_management_key",
+              "invalid_max_sessions",
+              "invalid_merge_id",
+              "invalid_messaging_settings",
+              "invalid_metadata",
+              "invalid_metadata_url",
+              "invalid_mfa_context_classes",
               "invalid_mode",
               "invalid_name",
+              "invalid_oidc_client_id",
+              "invalid_oidc_endpoint",
+              "invalid_oidc_issuer",
+              "invalid_oidc_scopes",
+              "invalid_oidc_secret",
               "invalid_or_expired_link",
               "invalid_or_expired_request_uri",
               "invalid_or_expired_session",
               "invalid_or_expired_state",
+              "invalid_organization",
+              "invalid_organization_id",
               "invalid_passkey_session",
               "invalid_phone_number",
+              "invalid_private_metadata",
+              "invalid_profile",
               "invalid_proof",
               "invalid_provider",
+              "invalid_public_metadata",
               "invalid_purpose",
+              "invalid_range",
+              "invalid_reason",
               "invalid_redirect_uri",
+              "invalid_redirect_uris",
               "invalid_refresh_token",
               "invalid_registration",
               "invalid_request",
               "invalid_reset_token",
+              "invalid_response",
+              "invalid_resume_state",
+              "invalid_return_to",
+              "invalid_role",
+              "invalid_role_name",
+              "invalid_role_scope",
+              "invalid_role_slug",
+              "invalid_saml_certificate",
+              "invalid_saml_config",
+              "invalid_saml_source",
               "invalid_scope",
+              "invalid_scope_name",
+              "invalid_scopes",
+              "invalid_seat_rule",
+              "invalid_secret",
               "invalid_session",
+              "invalid_session_cap",
+              "invalid_session_id",
+              "invalid_settings",
+              "invalid_severity",
               "invalid_sign_in_experience",
               "invalid_slug",
+              "invalid_state",
+              "invalid_state_change",
+              "invalid_status",
+              "invalid_subject",
+              "invalid_summary",
+              "invalid_test_recipient",
+              "invalid_test_target",
+              "invalid_timestamp",
               "invalid_title",
               "invalid_token",
+              "invalid_url",
+              "invalid_verification_link",
+              "invalid_webhook_secret",
+              "invalid_webhook_url",
               "invitation_already_pending",
               "invitation_for_another_account",
               "invitation_not_found",
+              "jit_enabled",
+              "job_not_found",
+              "job_not_pending",
+              "key_change_closed",
+              "last_owner",
               "last_sign_in_method",
+              "ldap_config_not_found",
               "ldap_not_configured",
+              "legal_basis_required",
               "link_state_missing_user",
+              "log_stream_not_found",
+              "machine_app_disabled",
+              "machine_app_limit_reached",
+              "machine_app_not_found",
+              "management_key_limit",
+              "management_key_not_allowed",
+              "management_key_not_found",
+              "mapping_not_found",
               "member_not_found",
               "member_target_required",
+              "membership_not_found",
               "membership_suspended",
+              "merge_closed",
+              "merge_code_expired",
+              "merge_code_rejected",
+              "merge_code_required",
+              "merge_code_unavailable",
+              "merge_donor_has_console_role",
+              "merge_donor_unverified",
+              "merge_not_found",
+              "merge_not_yours",
+              "merge_session_mismatch",
+              "metadata_fetch_failed",
+              "metadata_required",
               "method_disabled",
               "method_not_allowed",
               "mfa_attempts_exceeded",
@@ -8834,28 +9194,76 @@
               "mfa_required_for_organization",
               "missing_authorization_code",
               "missing_state",
+              "name_too_long",
+              "next_key_exists",
               "no_account",
               "no_backup_codes",
+              "no_email",
+              "no_key_change",
+              "no_live_link",
+              "no_mappings",
+              "no_next_key",
+              "no_owner",
               "no_passkeys",
               "no_password",
+              "no_phone",
+              "no_setup_link",
+              "no_signing_key_left",
+              "no_users",
               "no_verified_email",
+              "not_a_group_member",
               "not_an_organization_member",
+              "not_an_organization_webhook",
+              "not_an_sso_session",
+              "not_eligible",
+              "not_erased",
               "not_found",
+              "not_your_api_key",
+              "not_your_device",
+              "not_your_session",
+              "nothing_saved",
+              "nothing_to_change",
+              "nothing_to_update",
               "notice_conflict",
+              "oidc_discovery_failed",
+              "oidc_email_missing",
+              "oidc_multi_tenant_issuer",
+              "oidc_not_configured",
+              "oidc_provider_error",
+              "oidc_provider_unavailable",
+              "openfga_not_configured",
               "org_policy_unavailable",
+              "org_webhook_read_only",
               "organization_archived",
+              "organization_conflict",
               "organization_has_children",
               "organization_not_active",
+              "organization_not_archived",
               "organization_not_found",
+              "organization_required",
               "origin_refused",
+              "otp_not_found",
+              "otp_send_failed",
               "otp_unavailable",
+              "outbox_row_not_failed",
+              "own_account",
+              "owner_mapping_not_allowed",
               "owner_must_keep_owner_role",
+              "owner_must_transfer",
               "owner_or_admin_required",
               "owner_required",
+              "owner_scope_required",
+              "owner_stranded",
+              "ownership_changed",
+              "parent_archived",
+              "parent_not_active",
+              "parent_not_found",
               "passkey_already_registered",
               "passkey_not_found",
               "passkey_verification_failed",
               "password_already_set",
+              "password_and_invite",
+              "password_breached",
               "password_change_expired",
               "password_change_unavailable",
               "password_expired",
@@ -8866,33 +9274,98 @@
               "phone_mismatch",
               "phone_not_configured",
               "phone_number_rejected",
+              "phone_required",
+              "platform_staff_on_domain",
               "policy_changed",
+              "precondition_required",
+              "private_metadata_too_large",
+              "proof_attempts_exceeded",
+              "proof_invalid",
               "proof_pending_expired",
               "protection_unavailable",
               "provider_already_linked",
               "provider_error",
               "provider_not_configured",
               "provider_unavailable",
+              "public_client_has_no_secret",
               "public_mail_domain",
+              "public_metadata_too_large",
+              "rate_limit_unavailable",
               "rate_limited",
+              "reauth_channel_unavailable",
+              "reauth_failed",
+              "reauth_not_available",
+              "reauth_password_account",
+              "reauth_required",
+              "reauth_unavailable",
+              "reconcile_run_not_found",
+              "reconcile_running",
+              "recovery_contact_fields_required",
+              "recovery_contact_limit",
+              "recovery_contact_not_found",
               "refresh_session_expired",
               "refresh_unavailable",
               "registration_disabled",
               "registration_failed",
               "request_not_supported",
+              "reserved_name",
+              "reserved_slug",
               "reset_link_expired",
+              "response_required",
+              "retired_key_pending",
+              "revocation_not_enabled",
+              "rights_request_closed",
+              "rights_request_not_found",
+              "role_changed",
+              "role_delegated",
+              "role_exists",
+              "role_in_use",
+              "role_limit",
+              "role_not_found",
+              "role_slug_taken",
               "roles_required",
+              "rotation_in_progress",
+              "saml_assertion_replayed",
+              "saml_certificate_expired",
+              "saml_config_invalid",
+              "saml_email_missing",
+              "saml_entity_id_changed",
+              "saml_idp_initiated_disabled",
+              "saml_no_metadata_url",
+              "saml_not_configured",
+              "saml_validation_failed",
+              "scim_unavailable",
+              "scope_exists",
+              "scope_in_use",
+              "scope_not_found",
+              "seat_required",
+              "secret_required_for_new_endpoint",
+              "secrets_master_key_required",
+              "secrets_not_configured",
               "send_failed",
               "service_unavailable",
+              "session_binding_mismatch",
               "session_expired",
+              "session_not_found",
               "session_required",
               "session_revoked",
               "session_user_not_found",
+              "setup_code_invalid",
               "setup_domain_limit",
+              "setup_link_conflict",
+              "setup_link_gone",
+              "setup_link_test_draft_only",
+              "setup_link_tokens_live",
               "setup_link_unavailable",
+              "setup_mail_unavailable",
+              "setup_scim_token_limit",
               "setup_session_required",
               "sign_in_experience_unavailable",
               "sign_in_link_account_inactive",
+              "signing_key_not_found",
+              "signing_key_not_revocable",
+              "signing_key_state_changed",
+              "signing_unavailable",
               "signup_session_expired",
               "slug_already_taken",
               "slug_locked_by_sso",
@@ -8902,37 +9375,89 @@
               "social_email_missing",
               "social_provider_not_configured",
               "social_token_invalid",
+              "sp_key_missing",
+              "sp_key_unusable",
+              "sso_busy",
               "sso_config_not_found",
+              "sso_deprovisioned",
+              "sso_domain_not_allowed",
+              "sso_email_unverified",
               "sso_enforced",
+              "sso_failed",
+              "sso_link_ambiguous",
               "sso_link_not_found",
+              "sso_link_paused",
+              "sso_link_unverified",
               "sso_not_configured",
+              "sso_not_live",
+              "sso_not_provisioned",
+              "sso_not_tested",
               "sso_required",
+              "sso_session_org_bound",
+              "sso_subject_missing",
               "sso_unavailable",
+              "state_changed",
               "state_missing_redirect_uri",
               "state_provider_mismatch",
+              "step_up_failed",
+              "step_up_required",
+              "super_admin_required",
+              "target_not_a_member",
+              "target_not_active_member",
+              "template_invalid",
+              "template_not_found",
+              "template_too_large",
+              "template_version_mismatch",
+              "temporarily_unavailable",
               "terms_required",
               "test_address_required",
               "token_exchange_failed",
+              "token_limit",
+              "token_not_found",
+              "too_many_assets",
               "too_many_domains",
+              "too_many_open_requests",
               "too_many_roles",
+              "too_many_scopes",
+              "too_many_users",
               "totp_code_required",
               "totp_not_enabled",
+              "totp_not_found",
               "totp_not_set_up",
               "totp_setup_changed",
               "totp_setup_expired",
+              "transient_name_id_needs_id",
               "two_factor_not_enabled",
               "unauthorized",
+              "unknown_channel",
+              "unknown_data_class",
+              "unknown_hook_event",
+              "unknown_messaging_provider",
               "unknown_provider",
               "unknown_role",
+              "unknown_scope",
+              "unknown_secret",
+              "unsupported_credential_type",
+              "unsupported_identifier_type",
               "unsupported_mfa_method",
               "unsupported_provider",
               "unsupported_response_type",
               "use_custom_role_ids",
+              "use_email_change_flow",
               "use_transfer_ownership",
               "user_is_already_a_member",
               "user_mismatch",
+              "user_not_active",
               "user_not_found",
-              "verification_unavailable"
+              "validation_failed",
+              "verification_link_not_found",
+              "verification_unavailable",
+              "webhook_disabled",
+              "webhook_limit_reached",
+              "webhook_not_found",
+              "webhook_suspended",
+              "writer_disabled",
+              "wrong_password"
             ]
           },
           "message": {

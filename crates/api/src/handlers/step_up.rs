@@ -38,7 +38,10 @@ use uuid::Uuid;
 use super::coded_error::opaque;
 use super::factor_anchor::{is_anchored_for_org, FactorId};
 use super::reauth::{self, ReauthOtpResponse};
-use crate::{error::ApiError, AppState};
+use crate::{
+    error::{ApiError, ErrorCode},
+    AppState,
+};
 
 /// Lifetime of a proof.
 pub const PROOF_TTL_SECS: i64 = 300;
@@ -48,15 +51,15 @@ const PASSKEY_STATE_PREFIX: &str = "step_up_webauthn:";
 const PASSKEY_CLAIM_PREFIX: &str = "step_up_webauthn_claim:";
 
 fn invalid_purpose() -> ApiError {
-    ApiError::bad_request("invalid_purpose", "Unknown step-up purpose.")
+    ApiError::from_code(ErrorCode::InvalidPurpose, "Unknown step-up purpose.")
 }
 
 fn failed() -> ApiError {
-    ApiError::unauthorized("step_up_failed", reauth::REAUTH_FAILED)
+    ApiError::from_code(ErrorCode::StepUpFailed, reauth::REAUTH_FAILED)
 }
 
 fn session_required() -> ApiError {
-    ApiError::unauthorized("session_required", "Sign in again to continue.")
+    ApiError::from_code(ErrorCode::SessionRequired, "Sign in again to continue.")
 }
 
 async fn active_user(state: &AppState, user_id: Uuid) -> Result<lullaby_common::User, ApiError> {
@@ -65,7 +68,7 @@ async fn active_user(state: &AppState, user_id: Uuid) -> Result<lullaby_common::
         .users()
         .get(user_id)
         .await?
-        .ok_or_else(|| ApiError::not_found("user_not_found", "User not found"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
     super::ensure_user_active(user)
 }
 
@@ -86,7 +89,7 @@ fn session_of(claims: &Claims) -> Result<Uuid, ApiError> {
     operation_id = "send_step_up_code",
     responses(
         (status = 200, description = "Success", body = ReauthOtpResponse),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 401, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -117,9 +120,9 @@ pub struct PasskeyStartResponse {
     operation_id = "start_step_up_passkey",
     responses(
         (status = 200, description = "Success", body = PasskeyStartResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 401, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -139,8 +142,8 @@ pub async fn start_step_up_passkey(
         });
     }
     if credentials.is_empty() {
-        return Err(ApiError::bad_request(
-            "no_passkeys",
+        return Err(ApiError::from_code(
+            ErrorCode::NoPasskeys,
             "This account has no passkey. Use a code instead.",
         ));
     }
@@ -217,9 +220,9 @@ async fn verify_passkey(
     let challenge_id = challenge_id
         .map(str::trim)
         .filter(|c| !c.is_empty())
-        .ok_or_else(|| ApiError::bad_request("reauth_required", reauth::REAUTH_REQUIRED))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::ReauthRequired, reauth::REAUTH_REQUIRED))?;
     let credential = credential
-        .ok_or_else(|| ApiError::bad_request("reauth_required", reauth::REAUTH_REQUIRED))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::ReauthRequired, reauth::REAUTH_REQUIRED))?;
     let key = format!("{PASSKEY_STATE_PREFIX}{challenge_id}");
     let auth_state: AuthenticationState = match state
         .storage
@@ -279,14 +282,14 @@ async fn verify_totp(
     let code = code
         .map(str::trim)
         .filter(|c| !c.is_empty() && c.len() <= 12)
-        .ok_or_else(|| ApiError::bad_request("reauth_required", reauth::REAUTH_REQUIRED))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::ReauthRequired, reauth::REAUTH_REQUIRED))?;
     let secret = user
         .totp_secret
         .as_deref()
         .filter(|_| user.totp_enabled)
         .ok_or_else(|| {
-            ApiError::bad_request(
-                "no_totp",
+            ApiError::from_code(
+                ErrorCode::TotpNotEnabled,
                 "This account has no authenticator app. Use a code or a passkey instead.",
             )
         })?;
@@ -319,9 +322,9 @@ async fn verify_totp(
     request_body = StepUpRequest,
     responses(
         (status = 201, description = "Success", body = StepUpResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 403, description = "Forbidden", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 403, description = "Forbidden", body = crate::openapi::ErrorBody),
+        (status = 401, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -360,16 +363,14 @@ pub async fn complete_step_up(
         // A change to the factors themselves is vouched for by a factor, never by a code to a
         // phone or inbox (`FACTOR_ONLY_STEP_UP_PURPOSES`).
         StepUpMethod::Otp if FACTOR_ONLY_STEP_UP_PURPOSES.contains(&request.purpose.as_str()) => {
-            return Err(ApiError::coded(
-                StatusCode::BAD_REQUEST,
-                "factor_proof_required",
+            return Err(ApiError::from_code(
+                ErrorCode::FactorProofRequired,
                 "Use your passkey or authenticator app to change your sign-in methods.",
             ));
         }
         StepUpMethod::Otp if anchor_org.is_some() => {
-            return Err(ApiError::coded(
-                StatusCode::BAD_REQUEST,
-                "factor_proof_required",
+            return Err(ApiError::from_code(
+                ErrorCode::FactorProofRequired,
                 "Use your passkey or authenticator app.",
             ));
         }
@@ -401,8 +402,8 @@ pub async fn complete_step_up(
         };
         if !anchored {
             tracing::warn!(user_id = %user.id, purpose = %request.purpose, method, "step-up factor not anchored");
-            return Err(ApiError::forbidden(
-                "factor_not_anchored",
+            return Err(ApiError::from_code(
+                ErrorCode::FactorNotAnchored,
                 "This passkey or authenticator app cannot approve this. Use one you set up \
                  before your organization turned on single sign-on.",
             ));
@@ -457,8 +458,8 @@ async fn anchor_org(state: &AppState, requested: Option<Uuid>) -> Result<Uuid, A
         };
     }
     let org_id = requested.ok_or_else(|| {
-        ApiError::bad_request(
-            "organization_required",
+        ApiError::from_code(
+            ErrorCode::OrganizationRequired,
             "Name the organization this is for.",
         )
     })?;
@@ -468,7 +469,9 @@ async fn anchor_org(state: &AppState, requested: Option<Uuid>) -> Result<Uuid, A
         .get_organization(org_id)
         .await?
         .map(|org| org.id)
-        .ok_or_else(|| ApiError::bad_request("organization_not_found", "Organization not found"))
+        .ok_or_else(|| {
+            ApiError::from_code(ErrorCode::InvalidOrganization, "Organization not found")
+        })
 }
 
 /// The proof of the request in `headers` (`X-Lullaby-Step-Up`), spent for `purpose` on the
@@ -663,8 +666,8 @@ pub async fn consume_step_up(
 ) -> Result<Response, ApiError> {
     let token = request.proof_token.trim();
     if token.is_empty() || !state.config.step_up.allows(&request.purpose) {
-        return Err(ApiError::forbidden(
-            "proof_invalid",
+        return Err(ApiError::from_code(
+            ErrorCode::ProofInvalid,
             "Step-up proof invalid",
         ));
     }
@@ -689,8 +692,8 @@ pub async fn consume_step_up(
             .into_response()),
         // Every other proof answers as it always did.
         Some(_) => Ok(StatusCode::NO_CONTENT.into_response()),
-        None => Err(ApiError::forbidden(
-            "proof_invalid",
+        None => Err(ApiError::from_code(
+            ErrorCode::ProofInvalid,
             "Step-up proof invalid",
         )),
     }

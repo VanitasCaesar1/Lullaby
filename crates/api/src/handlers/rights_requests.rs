@@ -35,7 +35,7 @@ use uuid::Uuid;
 
 use super::account::{export_data, DataExportResponse};
 use super::consents::{record_event, request_id};
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::sanitize;
 use crate::AppState;
 
@@ -147,9 +147,9 @@ async fn run_export(
     request_body = CreateRightsRequest,
     responses(
         (status = 201, description = "Success", body = CreateRightsResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 429, description = "Too many requests", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody),
+        (status = 401, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -160,24 +160,23 @@ pub async fn create_rights_request(
     Json(req): Json<CreateRightsRequest>,
 ) -> Result<(StatusCode, Json<CreateRightsResponse>), ApiError> {
     let kind = RightsKind::parse(&req.kind).ok_or_else(|| {
-        ApiError::bad_request(
-            "invalid_kind",
+        ApiError::from_code(
+            ErrorCode::InvalidKind,
             "kind must be access, correction, erasure, grievance or nomination",
         )
     })?;
     let details = req.details.unwrap_or_else(|| json!({}));
     if !details.is_object() || details.to_string().len() > MAX_DETAILS_BYTES {
-        return Err(ApiError::bad_request(
-            "invalid_details",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidDetails,
             "details must be a JSON object of at most 8 KiB",
         ));
     }
 
     let store = state.storage.rights_requests();
     if store.count_open_for_user(user_id).await? >= MAX_OPEN_PER_USER {
-        return Err(ApiError::new(
-            StatusCode::TOO_MANY_REQUESTS,
-            "too_many_open_requests",
+        return Err(ApiError::from_code(
+            ErrorCode::TooManyOpenRequests,
             "You have too many open requests; wait for them to be answered",
         ));
     }
@@ -246,7 +245,7 @@ pub struct RightsRequestsResponse {
     operation_id = "list_rights_requests",
     responses(
         (status = 200, description = "Success", body = RightsRequestsResponse),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 401, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]

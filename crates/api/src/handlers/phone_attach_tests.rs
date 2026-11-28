@@ -11,8 +11,7 @@ use lullaby_core::PasswordService;
 use serde_json::json;
 use uuid::Uuid;
 
-use super::phone_attach::{commit_attach, PHONE_UNUSABLE};
-use super::reauth::{REAUTH_FAILED, REAUTH_REQUIRED};
+use super::phone_attach::commit_attach;
 use super::sign_in_experience::tests::authed;
 use crate::handlers::reauth::{
     send_reauth_otp,
@@ -114,7 +113,7 @@ async fn both_steps_demand_the_password_of_a_password_account() {
         let body = json!({ "phone": new, "code": "123456" });
         let res = post(&app, uri, &token, body).await;
         assert_eq!(res.status, StatusCode::BAD_REQUEST, "{uri}: {}", res.text());
-        assert_eq!(res.json()["error"], REAUTH_REQUIRED, "{uri}");
+        assert_eq!(res.json()["error"], "reauth_required", "{uri}");
 
         let body = json!({ "phone": new, "code": "123456", "password": "not-the-password" });
         let res = post(&app, uri, &token, body).await;
@@ -124,7 +123,7 @@ async fn both_steps_demand_the_password_of_a_password_account() {
             "{uri}: {}",
             res.text()
         );
-        assert_eq!(res.json()["error"], REAUTH_FAILED, "{uri}");
+        assert_eq!(res.json()["error"], "reauth_failed", "{uri}");
     }
 
     // The right password gets past the proof (SMS is not configured in tests: 503, not 4xx).
@@ -154,7 +153,7 @@ async fn a_passwordless_account_with_a_phone_needs_an_otp_and_without_one_a_phon
     let (token, _) = session_token(&state, &with_phone).await;
     let res = post(&app, "/phone/attach/send", &token, json!({ "phone": new })).await;
     assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
-    assert_eq!(res.json()["error"], REAUTH_REQUIRED);
+    assert_eq!(res.json()["error"], "reauth_required");
 
     // Passwordless with an unverified phone and no verified email: nothing to prove with, so
     // no proof is asked (this fails later, at the SMS step, not at the proof).
@@ -212,7 +211,7 @@ async fn a_number_owned_elsewhere_gets_the_fixed_400_not_a_409() {
             let body = json!({ "phone": taken, "code": "123456", "password": PASSWORD });
             let res = post(&app, uri, &token, body).await;
             assert_eq!(res.status, StatusCode::BAD_REQUEST, "{uri}: {}", res.text());
-            assert_eq!(res.json()["error"], PHONE_UNUSABLE, "{uri}");
+            assert_eq!(res.json()["error"], "phone_number_rejected", "{uri}");
         }
     }
     cleanup(&state, &[&user, &owner1, &owner2]).await;
@@ -328,7 +327,7 @@ async fn only_an_account_with_nothing_to_prove_with_attaches_without_proof() {
     let (token, _) = session_token(&state, &with_email).await;
     let res = post(&app, "/phone/attach/verify", &token, body.clone()).await;
     assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
-    assert_eq!(res.json()["error"], REAUTH_REQUIRED);
+    assert_eq!(res.json()["error"], "reauth_required");
 
     // Same account without a verified email: nothing to prove with, so the proof is skipped and
     // the request fails at the OTP step instead.
@@ -336,7 +335,7 @@ async fn only_an_account_with_nothing_to_prove_with_attaches_without_proof() {
     let (token, _) = session_token(&state, &bare).await;
     let res = post(&app, "/phone/attach/verify", &token, body.clone()).await;
     assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
-    assert_ne!(res.json()["error"], REAUTH_REQUIRED);
+    assert_ne!(res.json()["error"], "reauth_required");
 
     // A verified phone credential row is a phone even though users.phone is empty.
     let credential_only = make_user(&state, None, None).await;
@@ -350,7 +349,7 @@ async fn only_an_account_with_nothing_to_prove_with_attaches_without_proof() {
     for uri in ["/phone/attach/send", "/phone/attach/verify"] {
         let res = post(&app, uri, &token, body.clone()).await;
         assert_eq!(res.status, StatusCode::BAD_REQUEST, "{uri}: {}", res.text());
-        assert_eq!(res.json()["error"], REAUTH_REQUIRED, "{uri}");
+        assert_eq!(res.json()["error"], "reauth_required", "{uri}");
     }
     cleanup(&state, &[&with_email, &bare, &credential_only]).await;
 }
@@ -403,11 +402,11 @@ async fn one_email_proof_at_send_covers_verify() {
     let body = json!({ "phone": new, "code": "123456" });
     let res = post(&app, "/phone/attach/verify", &token, body).await;
     assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
-    assert_ne!(res.json()["error"], REAUTH_REQUIRED);
+    assert_ne!(res.json()["error"], "reauth_required");
     let body = json!({ "phone": unique_phone(), "code": "123456" });
     let res = post(&app, "/phone/attach/verify", &token, body).await;
     assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
-    assert_eq!(res.json()["error"], REAUTH_REQUIRED);
+    assert_eq!(res.json()["error"], "reauth_required");
 
     // The code itself was spent at `send`.
     let again = json!({ "phone": new, "request_id": sent.request_id, "otp": code });

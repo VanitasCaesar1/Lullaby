@@ -33,7 +33,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::reauth::{can_reauth, require_reauth, ReauthMethod, ReauthProof};
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// Temp-data prefix of the receipt a successful proof at `send` leaves for `verify`.
@@ -59,7 +59,7 @@ async fn load_user(state: &AppState, user_id: Uuid) -> Result<User, ApiError> {
         .users()
         .get(user_id)
         .await?
-        .ok_or_else(|| ApiError::not_found("user_not_found", "User not found"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
     super::ensure_user_active(user)
 }
 
@@ -139,15 +139,15 @@ async fn count_send(state: &AppState, user_id: Uuid) -> Result<(), ApiError> {
     let key = format!("{SEND_CAP_PREFIX}{user_id}");
     match state.cache.incr_with_ttl(&key, SEND_CAP_WINDOW_SECS).await {
         Ok(Some(n)) if n <= SEND_CAP_MAX => Ok(()),
-        Ok(Some(_)) => Err(ApiError::new(
-            axum::http::StatusCode::TOO_MANY_REQUESTS,
-            "rate_limited",
+        Ok(Some(_)) => Err(ApiError::from_code(
+            ErrorCode::RateLimited,
             "Too many requests. Please wait a few minutes.",
-        )),
+        )
+        .with_retry_after(SEND_CAP_WINDOW_SECS)),
         Ok(None) | Err(_) => {
             tracing::error!(user_id = %user_id, "phone attach send cap unavailable");
-            Err(ApiError::unavailable(
-                "rate_limit_unavailable",
+            Err(ApiError::from_code(
+                ErrorCode::RateLimitUnavailable,
                 "Phone verification is temporarily unavailable. Try again shortly.",
             ))
         }
@@ -217,10 +217,10 @@ pub struct PhoneAttachSendResponse {
     request_body = PhoneAttachSendRequest,
     responses(
         (status = 200, description = "Success", body = PhoneAttachSendResponse),
-        (status = 429, description = "Too many requests", body = crate::openapi::ApiErrorPlain),
-        (status = 502, description = "Bad gateway", body = crate::openapi::ApiErrorPlain),
-        (status = 503, description = "Unavailable", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody),
+        (status = 502, description = "Bad gateway", body = crate::openapi::ErrorBody),
+        (status = 503, description = "Unavailable", body = crate::openapi::ErrorBody),
+        (status = 401, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -232,6 +232,7 @@ pub async fn phone_attach_send(
     let phone = super::otp::phone_input(&req.phone);
     if !phone.starts_with('+') || !is_valid_phone(&phone) {
         return Err(bad(
+            ErrorCode::InvalidPhoneNumber,
             "Enter a valid phone number in E.164 format (+14155552671)",
         ));
     }
@@ -257,8 +258,8 @@ pub async fn phone_attach_send(
     }
 
     if !state.sms_service.is_enabled() {
-        return Err(ApiError::unavailable(
-            "sms_unavailable",
+        return Err(ApiError::from_code(
+            ErrorCode::PhoneNotConfigured,
             "Phone authentication is not configured",
         ));
     }
@@ -267,7 +268,7 @@ pub async fn phone_attach_send(
     count_send(&state, user_id).await?;
 
     if phone_taken_elsewhere(&state, user_id, &phone).await? {
-        return Err(bad(PHONE_UNUSABLE));
+        return Err(bad(ErrorCode::PhoneNumberRejected, PHONE_UNUSABLE));
     }
 
     // Rate-limit per phone (10 / 5 min).
@@ -279,11 +280,11 @@ pub async fn phone_attach_send(
         .await
         .map_err(ApiError::internal_from)?;
     if !allowed {
-        return Err(ApiError::new(
-            axum::http::StatusCode::TOO_MANY_REQUESTS,
-            "rate_limited",
+        return Err(ApiError::from_code(
+            ErrorCode::RateLimited,
             "Too many requests. Please wait a few minutes.",
-        ));
+        )
+        .with_retry_after(300));
     }
     match state
         .sms_service
@@ -300,8 +301,8 @@ pub async fn phone_attach_send(
         })),
         Err(e) => {
             tracing::error!(user_id = %user_id, "phone attach OTP send failed: {}", e);
-            Err(ApiError::bad_gateway(
-                "otp_send_failed",
+            Err(ApiError::from_code(
+                ErrorCode::OtpSendFailed,
                 "Failed to send OTP. Please try again.",
             ))
         }
@@ -346,7 +347,7 @@ pub struct PhoneAttachVerifyResponse {
     request_body = PhoneAttachVerifyRequest,
     responses(
         (status = 200, description = "Success", body = PhoneAttachVerifyResponse),
-        (status = 401, description = "Unauthorized", body = crate::openapi::ApiErrorPlain)
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -359,7 +360,7 @@ pub async fn phone_attach_verify(
 ) -> Result<Json<PhoneAttachVerifyResponse>, ApiError> {
     let phone = super::otp::phone_input(&req.phone);
     if !phone.starts_with('+') || !is_valid_phone(&phone) {
-        return Err(bad("Invalid phone number"));
+        return Err(bad(ErrorCode::InvalidPhoneNumber, "Invalid phone number"));
     }
 
     let user = load_user(&state, user_id).await?;
@@ -378,15 +379,15 @@ pub async fn phone_attach_verify(
 
     // Re-check collision at verify time, before the code is spent.
     if phone_taken_elsewhere(&state, user_id, &phone).await? {
-        return Err(bad(PHONE_UNUSABLE));
+        return Err(bad(ErrorCode::PhoneNumberRejected, PHONE_UNUSABLE));
     }
 
     // Verify the OTP.
     let request_id = match state.sms_service.find_pending_by_phone(&phone).await {
         Some(p) => p.request_id.to_string(),
         None => {
-            return Err(ApiError::unauthorized(
-                "otp_not_found",
+            return Err(ApiError::from_code(
+                ErrorCode::OtpNotFound,
                 "No pending OTP for this number. Request a new code.",
             ));
         }
@@ -397,13 +398,13 @@ pub async fn phone_attach_verify(
         .await
         .map_err(|e| {
             tracing::warn!(user_id = %user_id, error = %e, "OTP verification failed during phone attach");
-            ApiError::unauthorized(
-                "otp_invalid",
-                super::otp::client_safe_verify_error(&e).message().to_string(),
-            )
+            super::otp::client_safe_verify_error(&e)
         })?;
     if !verified {
-        return Err(ApiError::unauthorized("otp_invalid", "Invalid OTP code"));
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidCode,
+            "Invalid OTP code",
+        ));
     }
 
     let attachment = super::factor_anchor::phone_attachment(
@@ -467,7 +468,7 @@ pub(crate) async fn commit_attach(
             state.storage.credentials().verify(cred.id).await?;
         }
         // Owned by someone else (a race since the check above): same fixed answer.
-        Some(_) => return Err(bad(PHONE_UNUSABLE)),
+        Some(_) => return Err(bad(ErrorCode::PhoneNumberRejected, PHONE_UNUSABLE)),
         None => {
             let cred = Credential {
                 id: Uuid::new_v4(),
@@ -544,8 +545,8 @@ fn is_valid_phone(phone: &str) -> bool {
     (10..=15).contains(&digits.len())
 }
 
-fn bad(msg: &str) -> ApiError {
-    ApiError::bad_request("bad_request", msg)
+fn bad(code: ErrorCode, msg: &str) -> ApiError {
+    ApiError::from_code(code, msg)
 }
 
 #[cfg(test)]

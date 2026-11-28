@@ -9,7 +9,7 @@ use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 use lullaby_storage::parse_user_agent;
 
@@ -56,7 +56,7 @@ pub struct TrustedDevicesListResponse {
     operation_id = "get_trusted_devices",
     responses(
         (status = 200, description = "Success", body = TrustedDevicesListResponse),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 401, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -93,8 +93,8 @@ pub async fn get_trusted_devices(
     params(("device_id" = String, Path)),
     responses(
         (status = 204, description = "Success"),
-        (status = 403, description = "Forbidden", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 403, description = "Forbidden", body = crate::openapi::ErrorBody),
+        (status = 401, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -109,7 +109,10 @@ pub async fn remove_trusted_device(
     if let Ok(Some(data)) = state.storage.sessions().get_temp(&key).await {
         if let Ok(device) = serde_json::from_str::<TrustedDevice>(&data) {
             if device.user_id != user_id {
-                return Err(ApiError::forbidden("not_your_device", "Not your device"));
+                return Err(ApiError::from_code(
+                    ErrorCode::NotYourDevice,
+                    "Not your device",
+                ));
             }
         }
     }
@@ -133,7 +136,7 @@ pub async fn remove_trusted_device(
     operation_id = "revoke_all_trusted_devices",
     responses(
         (status = 200, description = "How many devices were removed", body = crate::openapi::RevokedCountResponse),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 401, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]

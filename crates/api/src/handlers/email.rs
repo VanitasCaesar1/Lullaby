@@ -2,7 +2,6 @@
 
 use axum::{
     extract::{Path, State},
-    http::StatusCode,
     Extension, Json,
 };
 use chrono::Utc;
@@ -10,6 +9,7 @@ use lullaby_common::{AuditAction, AuditLog, EmailVerificationToken};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
@@ -37,11 +37,6 @@ pub struct VerifyEmailResponse {
     pub verified_at: String,
 }
 
-/// Plain `{"error": ...}` body, the shape the other account handlers use.
-fn email_err(status: StatusCode, message: &str) -> (StatusCode, Json<serde_json::Value>) {
-    (status, Json(serde_json::json!({ "error": message })))
-}
-
 /// POST /email/verify/send - Send verification email (authenticated)
 ///
 /// Verifies the account's current email only; the address is never taken from the body.
@@ -53,11 +48,11 @@ fn email_err(status: StatusCode, message: &str) -> (StatusCode, Json<serde_json:
     request_body = SendVerificationRequest,
     responses(
         (status = 200, description = "Success", body = SendVerificationResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 409, description = "Conflict", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 409, description = "Conflict", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 401, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -65,7 +60,7 @@ pub async fn send_verification(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
     Json(req): Json<SendVerificationRequest>,
-) -> Result<Json<SendVerificationResponse>, (StatusCode, Json<serde_json::Value>)> {
+) -> Result<Json<SendVerificationResponse>, ApiError> {
     let user = state
         .storage
         .users()
@@ -73,22 +68,25 @@ pub async fn send_verification(
         .await
         .map_err(|e| {
             tracing::error!(user_id = %user_id, error = %e, "Failed to load user for email verification");
-            email_err(StatusCode::INTERNAL_SERVER_ERROR, "Internal error")
+            ApiError::internal()
         })?
-        .ok_or_else(|| email_err(StatusCode::NOT_FOUND, "User not found"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
 
     // The body may only repeat the current address; anything else is an address change.
     if let Some(requested) = req.email.as_deref() {
         if !requested.trim().eq_ignore_ascii_case(&user.email) {
-            return Err(email_err(StatusCode::BAD_REQUEST, USE_EMAIL_CHANGE_FLOW));
+            return Err(ApiError::from_code(
+                ErrorCode::UseEmailChangeFlow,
+                USE_EMAIL_CHANGE_FLOW,
+            ));
         }
     }
 
     let email = user.email.clone();
 
     if user.email_verified {
-        return Err(email_err(
-            StatusCode::CONFLICT,
+        return Err(ApiError::from_code(
+            ErrorCode::AlreadyVerified,
             "This email address is already verified",
         ));
     }
@@ -108,7 +106,7 @@ pub async fn send_verification(
         .await
         .map_err(|e| {
             tracing::error!(user_id = %user_id, error = %e, "Failed to store email verification");
-            email_err(StatusCode::INTERNAL_SERVER_ERROR, "Internal error")
+            ApiError::internal()
         })?;
 
     let audit = AuditLog::new(user_id, AuditAction::EmailVerificationSent)
@@ -143,17 +141,17 @@ pub async fn send_verification(
     params(("token" = String, Path)),
     responses(
         (status = 200, description = "Success", body = VerifyEmailResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 429, body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn verify_email(
     State(state): State<AppState>,
     headers: axum::http::HeaderMap,
     Path(token): Path<String>,
-) -> Result<Json<VerifyEmailResponse>, (StatusCode, Json<serde_json::Value>)> {
+) -> Result<Json<VerifyEmailResponse>, ApiError> {
     let verification = state
         .storage
         .verification()
@@ -161,9 +159,11 @@ pub async fn verify_email(
         .await
         .map_err(|e| {
             tracing::error!(error = %e, "Failed to consume email verification token");
-            email_err(StatusCode::INTERNAL_SERVER_ERROR, "Internal error")
+            ApiError::internal()
         })?
-        .ok_or_else(|| email_err(StatusCode::NOT_FOUND, VERIFY_LINK_INVALID))?;
+        .ok_or_else(|| {
+            ApiError::from_code(ErrorCode::VerificationLinkNotFound, VERIFY_LINK_INVALID)
+        })?;
     // `use_email_verification` claims the token atomically and only returns a
     // token that was unused and unexpired, so no further validity check here
     // (the returned row is already marked `used`).
@@ -175,9 +175,9 @@ pub async fn verify_email(
         .await
         .map_err(|e| {
             tracing::error!(user_id = %verification.user_id, error = %e, "Failed to load user for email verification");
-            email_err(StatusCode::INTERNAL_SERVER_ERROR, "Internal error")
+            ApiError::internal()
         })?
-        .ok_or_else(|| email_err(StatusCode::NOT_FOUND, VERIFY_LINK_INVALID))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::VerificationLinkNotFound, VERIFY_LINK_INVALID))?;
 
     // The token is already spent. It counts for the address the account has now, or for an e-mail
     // credential the account added (`POST /credentials`), which it verifies and nothing else.
@@ -190,7 +190,7 @@ pub async fn verify_email(
 
     state.storage.users().update(&user).await.map_err(|e| {
         tracing::error!(user_id = %user.id, error = %e, "Failed to mark email verified");
-        email_err(StatusCode::INTERNAL_SERVER_ERROR, "Internal error")
+        ApiError::internal()
     })?;
 
     // Keep the credential row of the same address in step with the column.
@@ -245,12 +245,12 @@ async fn verify_added_email(
     headers: &axum::http::HeaderMap,
     user: &lullaby_common::User,
     address: &str,
-) -> Result<Json<VerifyEmailResponse>, (StatusCode, Json<serde_json::Value>)> {
-    let invalid = || email_err(StatusCode::BAD_REQUEST, VERIFY_LINK_INVALID);
+) -> Result<Json<VerifyEmailResponse>, ApiError> {
+    let invalid = || ApiError::from_code(ErrorCode::InvalidVerificationLink, VERIFY_LINK_INVALID);
     let normalized = address.trim().to_lowercase();
     let internal = |e: lullaby_common::Error| {
         tracing::error!(user_id = %user.id, error = %e, "Failed to verify an added email credential");
-        email_err(StatusCode::INTERNAL_SERVER_ERROR, "Internal error")
+        ApiError::internal()
     };
 
     let held = state
@@ -276,8 +276,8 @@ async fn verify_added_email(
         .map_err(internal)?
     {
         if proved.user_id != user.id {
-            return Err(email_err(
-                StatusCode::CONFLICT,
+            return Err(ApiError::from_code(
+                ErrorCode::EmailAlreadyInUse,
                 "That email address is already in use",
             ));
         }
@@ -311,17 +311,20 @@ async fn verify_added_email(
 pub async fn resend_verification(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
-) -> Result<Json<SendVerificationResponse>, StatusCode> {
+) -> Result<Json<SendVerificationResponse>, ApiError> {
     let user = state
         .storage
         .users()
         .get(user_id)
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-        .ok_or(StatusCode::NOT_FOUND)?;
+        .map_err(ApiError::internal_from)?
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
 
     if user.email_verified {
-        return Err(StatusCode::CONFLICT);
+        return Err(ApiError::from_code(
+            ErrorCode::AlreadyVerified,
+            "This email address is already verified",
+        ));
     }
 
     let (allowed, _count) = state
@@ -329,10 +332,14 @@ pub async fn resend_verification(
         .audit()
         .check_email_rate_limit(&format!("verify:{}", user.email), 3600, 3)
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(ApiError::internal_from)?;
 
     if !allowed {
-        return Err(StatusCode::TOO_MANY_REQUESTS);
+        return Err(ApiError::from_code(
+            ErrorCode::RateLimited,
+            "Too many verification emails. Please wait and try again.",
+        )
+        .with_retry_after(3600));
     }
 
     let _ = state
@@ -348,7 +355,7 @@ pub async fn resend_verification(
         .verification()
         .create_email_verification(&token)
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(ApiError::internal_from)?;
 
     let audit = AuditLog::new(user_id, AuditAction::EmailVerificationSent)
         .with_details("Verification email resent");

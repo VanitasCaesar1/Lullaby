@@ -7,6 +7,7 @@ use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 use lullaby_common::{Credential, CredentialChange, CredentialType};
 
@@ -43,18 +44,13 @@ impl From<Credential> for CredentialResponse {
     }
 }
 
-#[derive(Serialize)]
-pub struct ErrorResponse {
-    pub error: String,
-}
-
 // ── Handlers ──
 
 /// List all credentials for the authenticated user.
 pub async fn list_credentials(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
-) -> Result<Json<Vec<CredentialResponse>>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<Vec<CredentialResponse>>, ApiError> {
     let creds = state
         .storage
         .credentials()
@@ -62,12 +58,7 @@ pub async fn list_credentials(
         .await
         .map_err(|e| {
             tracing::error!("Failed to list credentials: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".into(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     Ok(Json(
@@ -82,26 +73,19 @@ pub async fn add_credential(
     claims: Option<Extension<lullaby_core::Claims>>,
     headers: HeaderMap,
     Json(req): Json<AddCredentialRequest>,
-) -> Result<Json<CredentialResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<CredentialResponse>, ApiError> {
     let ip = extract_ip(&headers);
     let ua = extract_ua(&headers);
 
     let cred_type: CredentialType = req.credential_type.parse().map_err(|_| {
-        (
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Invalid credential type".into(),
-            }),
-        )
+        ApiError::from_code(ErrorCode::InvalidCredentialType, "Invalid credential type")
     })?;
 
     // Only phone and email can be added via this endpoint
     if !matches!(cred_type, CredentialType::Phone | CredentialType::Email) {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Only phone and email credentials can be added".into(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::UnsupportedCredentialType,
+            "Only phone and email credentials can be added",
         ));
     }
 
@@ -112,11 +96,9 @@ pub async fn add_credential(
     let mut email_to_verify = None;
     if cred_type == CredentialType::Email {
         if !looks_like_email(&normalized) {
-            return Err((
-                StatusCode::BAD_REQUEST,
-                Json(ErrorResponse {
-                    error: "Enter a valid email address".into(),
-                }),
+            return Err(ApiError::from_code(
+                ErrorCode::InvalidEmail,
+                "Enter a valid email address",
             ));
         }
         let user = state
@@ -126,16 +108,9 @@ pub async fn add_credential(
             .await
             .map_err(|e| {
                 tracing::error!("Failed to load user for new email credential: {}", e);
-                internal("Internal error")
+                ApiError::internal()
             })?
-            .ok_or_else(|| {
-                (
-                    StatusCode::NOT_FOUND,
-                    Json(ErrorResponse {
-                        error: "User not found".into(),
-                    }),
-                )
-            })?;
+            .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
         // The address the account already proved needs no second proof.
         let already_proved = user.email_verified
             && !user.is_phone_only()
@@ -152,16 +127,14 @@ pub async fn add_credential(
                     .await
                     .map_err(|e| {
                         tracing::error!("Email verification rate limit check failed: {}", e);
-                        internal("Internal error")
+                        ApiError::internal()
                     })?;
                 if !allowed {
-                    return Err((
-                        StatusCode::TOO_MANY_REQUESTS,
-                        Json(ErrorResponse {
-                            error: "Too many verification emails. Please wait and try again."
-                                .into(),
-                        }),
-                    ));
+                    return Err(ApiError::from_code(
+                        ErrorCode::RateLimited,
+                        "Too many verification emails. Please wait and try again.",
+                    )
+                    .with_retry_after(window));
                 }
             }
             email_to_verify = Some(user.name.clone());
@@ -177,11 +150,9 @@ pub async fn add_credential(
         .await
     {
         if existing.user_id != user_id && existing.is_verified {
-            return Err((
-                StatusCode::CONFLICT,
-                Json(ErrorResponse {
-                    error: "This identifier is already linked to another account".into(),
-                }),
+            return Err(ApiError::from_code(
+                ErrorCode::IdentifierAlreadyLinked,
+                "This identifier is already linked to another account",
             ));
         }
     }
@@ -223,12 +194,7 @@ pub async fn add_credential(
     };
     created.map_err(|e| {
         tracing::error!("Failed to create credential: {}", e);
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "Failed to add credential".into(),
-            }),
-        )
+        ApiError::internal()
     })?;
 
     // M11: newly added credentials are unverified until the person proves ownership.
@@ -245,9 +211,7 @@ pub async fn add_credential(
                     if let Err(e) = state.storage.credentials().detach(cred.id).await {
                         tracing::error!(user_id = %user_id, error = %e, "Could not roll back unverified email credential");
                     }
-                    return Err(internal(
-                        "Could not send the verification email. Please try again.",
-                    ));
+                    return Err(ApiError::internal());
                 }
                 tracing::info!(user_id = %user_id, "Verification sent for new email credential");
             }
@@ -284,7 +248,7 @@ pub async fn detach_credential(
     Extension(user_id): Extension<Uuid>,
     headers: HeaderMap,
     axum::extract::Path(credential_id): axum::extract::Path<Uuid>,
-) -> Result<StatusCode, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<StatusCode, ApiError> {
     let ip = extract_ip(&headers);
     let ua = extract_ua(&headers);
 
@@ -296,34 +260,22 @@ pub async fn detach_credential(
         .await
         .map_err(|e| {
             tracing::error!("Failed to list credentials: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".into(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     let cred = creds
         .iter()
         .find(|c| c.id == credential_id)
         .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(ErrorResponse {
-                    error: "Credential not found".into(),
-                }),
-            )
+            ApiError::from_code(ErrorCode::CredentialNotFound, "Credential not found")
         })?;
 
     // Must keep at least one verified credential
     let verified_count = creds.iter().filter(|c| c.is_verified).count();
     if cred.is_verified && verified_count <= 1 {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Cannot remove your only verified credential".into(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::LastSignInMethod,
+            "Cannot remove your only verified credential",
         ));
     }
 
@@ -334,12 +286,7 @@ pub async fn detach_credential(
         .await
         .map_err(|e| {
             tracing::error!("Failed to detach credential: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to detach credential".into(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     // Log the change
@@ -376,7 +323,7 @@ pub async fn set_primary_credential(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
     axum::extract::Path(credential_id): axum::extract::Path<Uuid>,
-) -> Result<StatusCode, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<StatusCode, ApiError> {
     let creds = state
         .storage
         .credentials()
@@ -384,32 +331,20 @@ pub async fn set_primary_credential(
         .await
         .map_err(|e| {
             tracing::error!("Failed to list credentials: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".into(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     let cred = creds
         .iter()
         .find(|c| c.id == credential_id)
         .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(ErrorResponse {
-                    error: "Credential not found".into(),
-                }),
-            )
+            ApiError::from_code(ErrorCode::CredentialNotFound, "Credential not found")
         })?;
 
     if !cred.is_verified {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Only verified credentials can be set as primary".into(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::CredentialNotVerified,
+            "Only verified credentials can be set as primary",
         ));
     }
 
@@ -420,12 +355,7 @@ pub async fn set_primary_credential(
         .await
         .map_err(|e| {
             tracing::error!("Failed to set primary: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to set primary".into(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     Ok(StatusCode::NO_CONTENT)
@@ -439,15 +369,15 @@ pub async fn set_primary_credential(
     operation_id = "security_score",
     responses(
         (status = 200, description = "Success", body = SecurityScoreResponse),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 401, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
 pub async fn security_score(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
-) -> Result<Json<SecurityScoreResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<SecurityScoreResponse>, ApiError> {
     let creds = state
         .storage
         .credentials()
@@ -455,12 +385,7 @@ pub async fn security_score(
         .await
         .map_err(|e| {
             tracing::error!("Failed to list credentials: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".into(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     let has_phone = creds
@@ -511,15 +436,6 @@ pub struct SecurityScoreResponse {
 }
 
 // ── Helpers ──
-
-fn internal(message: &str) -> (StatusCode, Json<ErrorResponse>) {
-    (
-        StatusCode::INTERNAL_SERVER_ERROR,
-        Json(ErrorResponse {
-            error: message.into(),
-        }),
-    )
-}
 
 fn looks_like_email(email: &str) -> bool {
     let Some((local, domain)) = email.split_once('@') else {

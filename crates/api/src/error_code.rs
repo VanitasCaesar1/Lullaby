@@ -211,7 +211,6 @@ error_codes! {
     InvalidAttributeMapping = "invalid_attribute_mapping", BAD_REQUEST, false, Admin, "Attribute names must be 1 to 512 characters.";
     InvalidBody = "invalid_body", BAD_REQUEST, false, Admin, "The request body is not the shape the route takes.";
     InvalidBodyHash = "invalid_body_hash", BAD_REQUEST, false, Admin, "body_sha256 must be a 64-character hex digest.";
-    InvalidBodySha256 = "invalid_body_sha256", BAD_REQUEST, false, Admin, "body_sha256 is not a 64-character hex digest.";
     InvalidBodyUrl = "invalid_body_url", BAD_REQUEST, false, Admin, "body_url must be a path starting with / or an https URL.";
     InvalidBranding = "invalid_branding", BAD_REQUEST, false, Admin, "The branding settings are not valid.";
     InvalidChannel = "invalid_channel", BAD_REQUEST, false, Account, "The consent channel is not web or mobile.";
@@ -419,7 +418,6 @@ error_codes! {
     OrganizationNotFound = "organization_not_found", NOT_FOUND, false, Hosted, "No such organization.";
     OrganizationRequired = "organization_required", BAD_REQUEST, false, Account, "The request must name an organization.";
     OriginRefused = "origin_refused", FORBIDDEN, false, Hosted, "A cookie-authenticated request came from an origin that is not allowed.";
-    OtpInvalid = "otp_invalid", UNAUTHORIZED, false, Account, "The one-time code is wrong (account phone attach).";
     OtpNotFound = "otp_not_found", UNAUTHORIZED, false, Account, "No code is pending for this phone number.";
     OtpSendFailed = "otp_send_failed", BAD_GATEWAY, false, Account, "The one-time code could not be sent.";
     OtpUnavailable = "otp_unavailable", SERVICE_UNAVAILABLE, false, Hosted, "The pending-code store is unavailable, so a code cannot be sent or checked right now.";
@@ -653,7 +651,11 @@ mod tests {
     fn all_has_no_duplicates_and_codes_are_snake_case() {
         let mut seen = HashSet::new();
         for code in ErrorCode::ALL {
-            assert!(seen.insert(code.as_str()), "{} is listed twice", code.as_str());
+            assert!(
+                seen.insert(code.as_str()),
+                "{} is listed twice",
+                code.as_str()
+            );
             assert!(
                 code.as_str()
                     .chars()
@@ -668,7 +670,10 @@ mod tests {
     fn retry_after_codes_and_reserved_codes_are_the_ones_the_contract_names() {
         assert!(ErrorCode::RateLimited.carries_retry_after());
         assert!(ErrorCode::AccountLocked.carries_retry_after());
-        assert_eq!(ErrorCode::RateLimited.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(
+            ErrorCode::RateLimited.status(),
+            StatusCode::TOO_MANY_REQUESTS
+        );
         assert_eq!(ErrorCode::AccountLocked.status(), StatusCode::FORBIDDEN);
         assert_eq!(ErrorCode::Unauthorized.audience(), Audience::Reserved);
         assert_eq!(ErrorCode::Unauthorized.status(), StatusCode::UNAUTHORIZED);

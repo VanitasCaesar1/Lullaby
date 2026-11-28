@@ -472,9 +472,9 @@ async fn a_bound_session_steps_up_with_an_anchored_authenticator_app_and_the_pro
     // connection): the IdP could have done it. Refused.
     let res = step_up(code()).await;
     assert_eq!(res.status, StatusCode::FORBIDDEN, "{}", res.text());
-    // The route is an old one: its errors keep the `{"error": "<message>"}` shape.
+    assert_eq!(res.json()["error"], "factor_not_anchored", "{}", res.text());
     assert!(
-        res.json()["error"]
+        res.json()["message"]
             .as_str()
             .unwrap()
             .contains("cannot approve this"),
@@ -545,7 +545,7 @@ async fn start_is_limited_per_session_and_return_to_is_a_path_on_this_site() {
     }
     let res = reauth_start(&env, &b, Via::Bearer, "emergency_access", RETURN_TO).await;
     assert_eq!(res.status, StatusCode::TOO_MANY_REQUESTS, "{}", res.text());
-    assert_eq!(res.json()["error"], "reauth_rate_limited");
+    assert_eq!(res.json()["error"], "rate_limited");
     // The cookie session has its own budget.
     let res = reauth_start(&env, &b, Via::Cookie, "emergency_access", RETURN_TO).await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());

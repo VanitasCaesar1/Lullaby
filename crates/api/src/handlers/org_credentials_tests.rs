@@ -1654,7 +1654,8 @@ async fn personal_api_keys_stay_unavailable_and_point_to_organization_keys() {
     )
     .await;
     assert_eq!(res.status, StatusCode::NOT_IMPLEMENTED, "{}", res.text());
-    let message = res.json()["error"].as_str().unwrap().to_lowercase();
+    assert_eq!(res.json()["error"], "api_keys_not_available");
+    let message = res.json()["message"].as_str().unwrap().to_lowercase();
     assert!(message.contains("organization"), "{message}");
     f.cleanup().await;
 }

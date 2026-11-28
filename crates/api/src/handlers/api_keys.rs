@@ -3,7 +3,7 @@
 //! would outlive their seat. Nothing here accepts a key as a credential, so one created here
 //! would authenticate nothing while the page said it was a working key. The feature says so:
 //!
-//! - `POST /account/api-keys` is refused with `501 {"error": ...}` and creates nothing.
+//! - `POST /account/api-keys` is refused with `501 {"error": "api_keys_not_available", "message": ...}` and creates nothing.
 //! - `GET /account/api-keys` still lists keys made before this change, each marked
 //!   `"usable": false`, with a top-level `"usable": false` and a `"message"`.
 //! - `DELETE /account/api-keys/:id` still works, so old keys can be cleaned up.
@@ -12,7 +12,7 @@ use axum::{extract::State, http::StatusCode, Extension, Json};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 const API_KEY_PREFIX: &str = "apikey:";
@@ -57,8 +57,8 @@ pub struct ApiKeyListItem {
     tag = "Account",
     operation_id = "create_api_key",
     responses(
-        (status = 501, description = "Personal API keys are not available (`api_keys_not_available`); organization keys are made in the console", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 501, description = "Personal API keys are not available (`api_keys_not_available`); organization keys are made in the console", body = crate::openapi::ErrorBody),
+        (status = 401, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -66,9 +66,8 @@ pub async fn create_api_key(
     Extension(user_id): Extension<Uuid>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     tracing::info!(user_id = %user_id, "API key creation refused: not available yet");
-    Err(ApiError::new(
-        StatusCode::NOT_IMPLEMENTED,
-        "api_keys_not_available",
+    Err(ApiError::from_code(
+        ErrorCode::ApiKeysNotAvailable,
         API_KEYS_UNAVAILABLE,
     ))
 }
@@ -81,7 +80,7 @@ pub async fn create_api_key(
     operation_id = "list_api_keys",
     responses(
         (status = 200, description = "Success", body = crate::openapi::ApiKeysList),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 401, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -128,9 +127,9 @@ pub async fn list_api_keys(
     params(("id" = String, Path)),
     responses(
         (status = 204, description = "Success"),
-        (status = 403, description = "Forbidden", body = crate::openapi::ApiErrorPlain),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 403, description = "Forbidden", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 401, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -145,15 +144,18 @@ pub async fn revoke_api_key(
         .sessions()
         .get_temp(&storage_key)
         .await?
-        .ok_or(ApiError::not_found(
-            "api_key_not_found",
+        .ok_or(ApiError::from_code(
+            ErrorCode::ApiKeyNotFound,
             "API key not found",
         ))?;
 
     let mut api_key: ApiKey = serde_json::from_str(&data)?;
 
     if api_key.user_id != user_id {
-        return Err(ApiError::forbidden("not_your_api_key", "Not your API key"));
+        return Err(ApiError::from_code(
+            ErrorCode::NotYourApiKey,
+            "Not your API key",
+        ));
     }
 
     api_key.revoked = true;
@@ -221,7 +223,8 @@ mod tests {
         .await;
         assert_eq!(res.status, StatusCode::NOT_IMPLEMENTED, "{}", res.text());
         let body = res.json();
-        assert_eq!(body["error"], json!(API_KEYS_UNAVAILABLE));
+        assert_eq!(body["error"], json!("api_keys_not_available"));
+        assert_eq!(body["message"], json!(API_KEYS_UNAVAILABLE));
         assert!(body.get("key").is_none(), "no key is issued: {body}");
 
         let res = authed(&app, Method::GET, "/account/api-keys", &token, None).await;
