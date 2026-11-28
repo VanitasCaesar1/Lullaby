@@ -38,8 +38,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN rustup component add rustfmt clippy
 
 # Copy everything needed for the build. docs/, config.toml, static/, the OpenAPI snapshots in
-# packages/, CHANGELOG.md and web/package*.json are read by tests (docs checks, the shipped config,
-# the served pages, the snapshot, the one release version).
+# packages/, CHANGELOG.md, web/package*.json and web/scripts/gen-tokens.mjs are read by tests (docs
+# checks, the shipped config, the served pages, the snapshot, the one release version, the default
+# colour scales matching the web token table).
 COPY Cargo.toml Cargo.lock ./
 COPY .cargo/ .cargo/
 COPY crates/ crates/
@@ -47,6 +48,7 @@ COPY migrations/ migrations/
 COPY docs/ docs/
 COPY config.toml CHANGELOG.md ./
 COPY web/package.json web/package-lock.json web/
+COPY web/scripts/gen-tokens.mjs web/scripts/
 COPY static/ static/
 COPY packages/auth-client/openapi.json packages/auth-client/openapi.internal.json packages/auth-client/openapi.management.json packages/auth-client/
 
