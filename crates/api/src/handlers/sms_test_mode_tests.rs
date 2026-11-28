@@ -230,8 +230,6 @@ async fn any_other_number_still_goes_to_the_provider() {
     };
     let own = own_ip();
     let ip = own.as_str();
-    let own = own_ip();
-    let ip = own.as_str();
     let other = format!("+1415{:07}", Uuid::new_v4().as_u128() % 10_000_000);
     let res = request_json_with(
         &app,
