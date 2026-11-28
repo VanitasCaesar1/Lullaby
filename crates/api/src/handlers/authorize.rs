@@ -649,8 +649,8 @@ fn append_query(redirect_uri: &str, params: &[(&str, &str)]) -> String {
         (status = 400, description = "Bad request", body = crate::openapi::OAuthError),
         (status = 403, description = "Forbidden", body = crate::openapi::OAuthError),
         (status = 500, description = "Server error", body = crate::openapi::OAuthError),
-        (status = 401, response = crate::openapi::EmptyRefusal),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 401, description = "Refused", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Refused", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]

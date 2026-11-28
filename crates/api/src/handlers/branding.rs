@@ -63,8 +63,8 @@ pub struct BrandingQuery {
     params(BrandingQuery),
     responses(
         (status = 200, description = "The brand a hosted page uses", body = ResolvedBrand),
-        (status = 429, response = crate::openapi::EmptyRefusal),
-        (status = 500, response = crate::openapi::EmptyRefusal)
+        (status = 429, description = "Refused", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Refused", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn get_branding(

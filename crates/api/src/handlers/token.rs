@@ -70,7 +70,7 @@ pub struct TokenErrorResponse {
     responses(
         (status = 200, description = "Success", body = TokenResponse),
         (status = 400, description = "Bad request", body = crate::openapi::OAuthError),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 429, description = "Refused", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn token(

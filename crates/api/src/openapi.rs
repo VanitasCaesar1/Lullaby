@@ -20,16 +20,8 @@ use axum::{
 };
 use utoipa::{
     openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme},
-    Modify, OpenApi, ToResponse, ToSchema,
+    Modify, OpenApi, ToSchema,
 };
-
-/// `{"error": "<message>"}`: `ApiError` and the `ErrorResponse` of the older handlers.
-#[derive(ToSchema)]
-#[allow(dead_code)]
-pub struct ApiErrorPlain {
-    /// Text written for the caller. A server error always says `Internal error`.
-    pub error: String,
-}
 
 /// The one error shape (`ApiError`): `{"error": "<code>", "message": "<text>", "retry_after": n}`.
 /// `error` is a code of `ErrorCode`, and its meaning never changes. `message` is English, for
@@ -211,13 +203,6 @@ pub struct ApiKeysList {
     pub usable: bool,
     pub message: String,
 }
-
-/// A refusal that carries no body: the authentication and rate-limit layers answer 401, 403 or
-/// 429 with only a status line.
-#[derive(ToResponse)]
-#[response(description = "Refused with no body (status line only)")]
-#[allow(dead_code)]
-pub struct EmptyRefusal;
 
 /// Adds the bearer scheme the protected operations name in `security(("bearer" = []))`.
 struct BearerScheme;
@@ -406,8 +391,7 @@ pub const APP_CALLED_PREFIXES: &[&str] = &[
         license(name = "Proprietary")
     ),
     components(
-        schemas(ApiErrorPlain, ErrorBody, CodedError, CodedErrorBody, OAuthError),
-        responses(EmptyRefusal)
+        schemas(ErrorBody, CodedError, CodedErrorBody, OAuthError)
     ),
     modifiers(&BearerScheme)
 )]
@@ -426,7 +410,7 @@ pub struct ApiDoc;
     responses(
         (status = 200, description = "Success", body = crate::handlers::token::TokenResponse),
         (status = 400, description = "Bad request", body = OAuthError),
-        (status = 429, response = EmptyRefusal)
+        (status = 429, description = "Refused", body = ErrorBody)
     )
 )]
 #[allow(dead_code)]
@@ -442,9 +426,9 @@ pub fn oauth_token() {}
     responses(
         (status = 200, description = "The consent screen (HTML)", content_type = "text/html", body = String),
         (status = 303, description = "Redirect to the client with a code, to the hosted sign-in page, or back to the client with an error"),
-        (status = 400, description = "Bad request", body = ApiErrorPlain),
-        (status = 500, description = "Server error", body = ApiErrorPlain),
-        (status = 429, response = EmptyRefusal)
+        (status = 400, description = "Bad request", body = ErrorBody),
+        (status = 500, description = "Server error", body = ErrorBody),
+        (status = 429, description = "Refused", body = ErrorBody)
     )
 )]
 #[allow(dead_code)]
@@ -485,8 +469,7 @@ pub fn oauth_authorize_login() {}
         license(name = "Proprietary")
     ),
     components(
-        schemas(ErrorBody),
-        responses(EmptyRefusal)
+        schemas(ErrorBody)
     ),
     modifiers(&BearerScheme)
 )]
@@ -538,7 +521,7 @@ impl Modify for ManagementKeyScheme {
         description = "The admin API for scripts and infrastructure as code, with a management key (Bearer lsa_...).",
         license(name = "Proprietary")
     ),
-    components(schemas(ApiErrorPlain, OAuthError)),
+    components(schemas(ErrorBody, OAuthError)),
     modifiers(&ManagementKeyScheme)
 )]
 #[cfg_attr(not(test), allow(dead_code))]
@@ -660,6 +643,16 @@ mod tests {
             );
         }
         assert!(schemas["ErrorBody"]["properties"]["retry_after"].is_object());
+        // The plain `{"error": "<message>"}` schema and the bodiless refusal are gone: a bare
+        // refusal gets the one shape from `json_for_bare_errors`.
+        for doc in [
+            serde_json::to_value(ApiDoc::openapi()).unwrap(),
+            serde_json::to_value(InternalApiDoc::openapi()).unwrap(),
+            serde_json::to_value(ManagementApiDoc::openapi()).unwrap(),
+        ] {
+            assert!(doc["components"]["schemas"].get("ApiErrorPlain").is_none());
+            assert!(doc["components"]["responses"].get("EmptyRefusal").is_none());
+        }
     }
 
     /// The `(method, path)` pairs `doc` documents, with `{x}` written as the router's `:x`.

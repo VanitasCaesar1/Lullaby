@@ -1023,7 +1023,14 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2653,7 +2660,14 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "403": {
             "description": "Forbidden",
@@ -2666,7 +2680,14 @@
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server error",
@@ -2743,10 +2764,24 @@
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -4318,20 +4353,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
             "description": "Server error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiErrorPlain"
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -4511,7 +4553,14 @@
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -4555,7 +4604,14 @@
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -7368,7 +7424,14 @@
             }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -7402,13 +7465,34 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "500": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -7435,7 +7519,14 @@
             "description": "Always 200, whether or not the token existed"
           },
           "429": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -7459,7 +7550,14 @@
             }
           },
           "401": {
-            "$ref": "#/components/responses/EmptyRefusal"
+            "description": "Refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -7871,19 +7969,6 @@
           },
           "relationship": {
             "type": "string"
-          }
-        }
-      },
-      "ApiErrorPlain": {
-        "type": "object",
-        "description": "`{\"error\": \"<message>\"}`: `ApiError` and the `ErrorResponse` of the older handlers.",
-        "required": [
-          "error"
-        ],
-        "properties": {
-          "error": {
-            "type": "string",
-            "description": "Text written for the caller. A server error always says `Internal error`."
           }
         }
       },
@@ -13665,11 +13750,6 @@
             }
           }
         }
-      }
-    },
-    "responses": {
-      "EmptyRefusal": {
-        "description": "Refused with no body (status line only)"
       }
     },
     "securitySchemes": {

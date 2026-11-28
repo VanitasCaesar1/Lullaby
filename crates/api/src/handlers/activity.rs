@@ -89,7 +89,7 @@ pub struct AccountActivityResponse {
     params(ActivityQuery),
     responses(
         (status = 200, description = "Success", body = AccountActivityResponse),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 401, description = "Refused", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]

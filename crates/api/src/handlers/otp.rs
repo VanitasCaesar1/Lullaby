@@ -847,10 +847,7 @@ mod tests {
             "OTP storage not available",
         ] {
             let got = super::client_safe_verify_error(raw);
-            assert_eq!(
-                got.error_code(),
-                Some(crate::error::ErrorCode::OtpUnavailable)
-            );
+            assert_eq!(got.error_code(), crate::error::ErrorCode::OtpUnavailable);
             assert_eq!(
                 got.message(),
                 "Could not verify the code right now. Please try again shortly."

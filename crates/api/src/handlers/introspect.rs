@@ -83,9 +83,9 @@ fn invalid_client() -> Response {
     request_body(content = IntrospectRequest, content_type = "application/x-www-form-urlencoded"),
     responses(
         (status = 200, description = "Success", body = IntrospectResponse),
-        (status = 401, response = crate::openapi::EmptyRefusal),
-        (status = 500, response = crate::openapi::EmptyRefusal),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 401, description = "Refused", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Refused", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Refused", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn introspect(

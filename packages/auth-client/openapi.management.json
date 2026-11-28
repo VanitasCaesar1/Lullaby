@@ -432,19 +432,6 @@
   },
   "components": {
     "schemas": {
-      "ApiErrorPlain": {
-        "type": "object",
-        "description": "`{\"error\": \"<message>\"}`: `ApiError` and the `ErrorResponse` of the older handlers.",
-        "required": [
-          "error"
-        ],
-        "properties": {
-          "error": {
-            "type": "string",
-            "description": "Text written for the caller. A server error always says `Internal error`."
-          }
-        }
-      },
       "ClientInfo": {
         "type": "object",
         "required": [

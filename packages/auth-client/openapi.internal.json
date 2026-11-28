@@ -947,11 +947,6 @@
         }
       }
     },
-    "responses": {
-      "EmptyRefusal": {
-        "description": "Refused with no body (status line only)"
-      }
-    },
     "securitySchemes": {
       "bearer": {
         "type": "http",

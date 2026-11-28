@@ -13,10 +13,6 @@
 //! Three exceptions keep their own shapes, because a standard or a path version promises them:
 //! OAuth (`{"error","error_description"}`, RFC 6749), SCIM (RFC 7644), and the `/v1/security/*`
 //! routes (`handlers::coded_error`'s `{"error":{"code","message"}}`).
-//!
-//! During Phase 1 the constructors that name a status (`new`, `coded`, `bad_request`, ...) stay
-//! as hidden shims that produce today's bodies, so each batch of routes can move alone. Phase 1
-//! ends by deleting them.
 
 use std::fmt::Display;
 
@@ -28,31 +24,17 @@ use axum::{
 
 pub use crate::error_code::ErrorCode;
 
-/// The old `{"error": "<message>"}` body, kept while batches 1b and 1c still build it. Phase 1
-/// ends by deleting it.
-#[doc(hidden)]
-#[derive(Debug, serde::Serialize)]
-pub struct LegacyErrorResponse {
-    pub error: String,
-}
-
 /// Fixed body text for every server-side failure.
 pub const INTERNAL_MESSAGE: &str = "Internal error";
 
 #[derive(Debug)]
 pub struct ApiError {
-    status: StatusCode,
-    /// Stable machine-readable label for logs and tests. Sent to clients only when `coded`:
-    /// otherwise the wire shape is `{"error": "<message>"}`.
-    code: &'static str,
+    /// The contract code. Its status is the response's; it rides on the response's extensions
+    /// so the counters layer reads it without parsing the body.
+    code: ErrorCode,
     message: String,
-    /// The body is `{"error": "<code>", "message": "<message>"}`.
-    coded: bool,
-    /// Further fields of a coded body ([`ApiError::with_field`]).
+    /// Further fields of the body ([`ApiError::with_field`]).
     extra: Vec<(&'static str, serde_json::Value)>,
-    /// The contract code, for errors built with [`ApiError::from_code`]. It rides on the
-    /// response's extensions so the counters layer reads it without parsing the body.
-    error_code: Option<ErrorCode>,
     /// Seconds before a retry may succeed: the body's `retry_after` and the `Retry-After` header.
     retry_after: Option<u64>,
 }
@@ -64,12 +46,9 @@ impl ApiError {
     /// `{"error": "<code>", "message": "<message>"}` plus any extras.
     pub fn from_code(code: ErrorCode, message: impl Into<String>) -> Self {
         Self {
-            status: code.status(),
-            code: code.as_str(),
+            code,
             message: message.into(),
-            coded: true,
             extra: Vec::new(),
-            error_code: Some(code),
             retry_after: None,
         }
     }
@@ -81,81 +60,15 @@ impl ApiError {
         self
     }
 
-    /// The contract code, when the error was built with [`ApiError::from_code`].
-    pub fn error_code(&self) -> Option<ErrorCode> {
-        self.error_code
+    /// The contract code.
+    pub fn error_code(&self) -> ErrorCode {
+        self.code
     }
 
-    #[doc(hidden)]
-    pub fn new(status: StatusCode, code: &'static str, message: impl Into<String>) -> Self {
-        Self {
-            status,
-            code,
-            message: message.into(),
-            coded: false,
-            extra: Vec::new(),
-            error_code: None,
-            retry_after: None,
-        }
-    }
-
-    /// One more field in the coded body, such as a count. Ignored for a plain or 500 body.
+    /// One more field in the body, such as a count. Ignored for a 500.
     pub fn with_field(mut self, key: &'static str, value: impl Into<serde_json::Value>) -> Self {
         self.extra.push((key, value.into()));
         self
-    }
-
-    /// An error whose body carries its code: `{"error": "<code>", "message": "<message>"}`.
-    /// A 500 still sends only the fixed text as its message.
-    #[doc(hidden)]
-    pub fn coded(status: StatusCode, code: &'static str, message: impl Into<String>) -> Self {
-        Self {
-            coded: true,
-            ..Self::new(status, code, message)
-        }
-    }
-
-    /// The same error with the coded body, for a route that answers every error that way even
-    /// when the code came from a shared helper.
-    #[doc(hidden)]
-    pub fn into_coded(mut self) -> Self {
-        self.coded = true;
-        self
-    }
-
-    #[doc(hidden)]
-    pub fn bad_request(code: &'static str, message: impl Into<String>) -> Self {
-        Self::new(StatusCode::BAD_REQUEST, code, message)
-    }
-
-    #[doc(hidden)]
-    pub fn unauthorized(code: &'static str, message: impl Into<String>) -> Self {
-        Self::new(StatusCode::UNAUTHORIZED, code, message)
-    }
-
-    #[doc(hidden)]
-    pub fn forbidden(code: &'static str, message: impl Into<String>) -> Self {
-        Self::new(StatusCode::FORBIDDEN, code, message)
-    }
-
-    #[doc(hidden)]
-    pub fn not_found(code: &'static str, message: impl Into<String>) -> Self {
-        Self::new(StatusCode::NOT_FOUND, code, message)
-    }
-
-    #[doc(hidden)]
-    pub fn conflict(code: &'static str, message: impl Into<String>) -> Self {
-        Self::new(StatusCode::CONFLICT, code, message)
-    }
-
-    #[doc(hidden)]
-    pub fn bad_gateway(code: &'static str, message: impl Into<String>) -> Self {
-        Self::new(StatusCode::BAD_GATEWAY, code, message)
-    }
-
-    #[doc(hidden)]
-    pub fn unavailable(code: &'static str, message: impl Into<String>) -> Self {
-        Self::new(StatusCode::SERVICE_UNAVAILABLE, code, message)
     }
 
     /// `500 internal_error` with the fixed message. Carries no detail about the cause. Every
@@ -174,14 +87,15 @@ impl ApiError {
     }
 
     pub fn status(&self) -> StatusCode {
-        self.status
+        self.code.status()
     }
 
+    /// The code as sent in `error`.
     pub fn code(&self) -> &'static str {
-        self.code
+        self.code.as_str()
     }
 
-    /// The text clients see in `{"error": ...}`.
+    /// The text clients see in `message`.
     pub fn message(&self) -> &str {
         &self.message
     }
@@ -192,7 +106,7 @@ impl Display for ApiError {
         write!(
             f,
             "{} {}: {}",
-            self.status.as_u16(),
+            self.status().as_u16(),
             self.code,
             self.message
         )
@@ -203,28 +117,25 @@ impl std::error::Error for ApiError {}
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        // A 500 never carries caller-supplied text, whatever constructor made it.
-        // 502/503 keep their fixed, client-safe messages ("X login is not configured").
-        let message = if self.status == StatusCode::INTERNAL_SERVER_ERROR {
+        // A 500 never carries caller-supplied text. 502/503 keep their fixed, client-safe
+        // messages ("X login is not configured").
+        let status = self.status();
+        let server_error = status == StatusCode::INTERNAL_SERVER_ERROR;
+        let message = if server_error {
             INTERNAL_MESSAGE.to_string()
         } else {
             self.message
         };
-        let body = if self.coded {
-            let mut body = serde_json::json!({ "error": self.code, "message": message });
-            if self.status != StatusCode::INTERNAL_SERVER_ERROR {
-                for (key, value) in self.extra {
-                    body[key] = value;
-                }
-                if let Some(seconds) = self.retry_after {
-                    body["retry_after"] = seconds.into();
-                }
+        let mut body = serde_json::json!({ "error": self.code.as_str(), "message": message });
+        if !server_error {
+            for (key, value) in self.extra {
+                body[key] = value;
             }
-            body
-        } else {
-            serde_json::json!({ "error": message })
-        };
-        let mut response = (self.status, Json(body)).into_response();
+            if let Some(seconds) = self.retry_after {
+                body["retry_after"] = seconds.into();
+            }
+        }
+        let mut response = (status, Json(body)).into_response();
         if let Some(seconds) = self.retry_after {
             if let Ok(value) = HeaderValue::from_str(&seconds.to_string()) {
                 response
@@ -232,9 +143,7 @@ impl IntoResponse for ApiError {
                     .insert(axum::http::header::RETRY_AFTER, value);
             }
         }
-        if let Some(code) = self.error_code {
-            response.extensions_mut().insert(code);
-        }
+        response.extensions_mut().insert(self.code);
         response
     }
 }
@@ -352,54 +261,65 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn client_errors_use_the_plain_error_shape() {
-        let cases = [
-            (ApiError::bad_request("c", "bad"), StatusCode::BAD_REQUEST),
-            (ApiError::unauthorized("c", "bad"), StatusCode::UNAUTHORIZED),
-            (ApiError::forbidden("c", "bad"), StatusCode::FORBIDDEN),
-            (ApiError::not_found("c", "bad"), StatusCode::NOT_FOUND),
-            (ApiError::conflict("c", "bad"), StatusCode::CONFLICT),
-            (
-                ApiError::unavailable("c", "bad"),
-                StatusCode::SERVICE_UNAVAILABLE,
-            ),
-        ];
-        for (err, want) in cases {
-            let (status, body) = body_of(err).await;
-            assert_eq!(status, want);
-            assert_eq!(body, serde_json::json!({ "error": "bad" }));
-        }
-    }
-
-    #[tokio::test]
-    async fn a_coded_error_sends_its_code_and_its_message() {
-        let err = ApiError::coded(StatusCode::BAD_REQUEST, "invalid_proof", "Try again");
+    async fn every_error_sends_its_code_its_message_and_its_extras() {
+        let err = ApiError::from_code(ErrorCode::InvalidProof, "Try again").with_field("count", 2);
         assert_eq!(err.code(), "invalid_proof");
         let (status, body) = body_of(err).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(
             body,
-            serde_json::json!({ "error": "invalid_proof", "message": "Try again" })
+            serde_json::json!({ "error": "invalid_proof", "message": "Try again", "count": 2 })
         );
+    }
 
-        let (status, body) = body_of(ApiError::coded(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "storage",
-            "secret database detail",
-        ))
-        .await;
-        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
-        assert_eq!(
-            body,
-            serde_json::json!({ "error": "storage", "message": "Internal error" })
-        );
+    /// The constructors that named a status, the `{"error": "<message>"}` body and the `coded`
+    /// switch are gone (Phase 1, item 10). Every error is built with `from_code`.
+    #[test]
+    fn legacy_error_names_are_gone() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        // Built from parts, so this test does not find itself.
+        let mut banned: Vec<String> = vec![
+            ["Legacy", "ErrorResponse"].concat(),
+            ["into_", "coded("].concat(),
+        ];
+        for name in [
+            "new(",
+            "coded(",
+            "bad_request(",
+            "unauthorized(",
+            "forbidden(",
+            "not_found(",
+            "conflict(",
+            "bad_gateway(",
+            "unavailable(",
+        ] {
+            banned.push(["ApiError", "::", name].concat());
+        }
+        let mut offenders = Vec::new();
+        let mut stack = vec![root];
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).expect("read dir") {
+                let path = entry.expect("entry").path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    let text = std::fs::read_to_string(&path).expect("read");
+                    for name in &banned {
+                        if text.contains(name.as_str()) {
+                            offenders.push(format!("{}: {name}", path.display()));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(offenders.is_empty(), "{offenders:#?}");
     }
 
     #[tokio::test]
     async fn from_code_takes_its_status_from_the_code() {
         let err = ApiError::from_code(ErrorCode::InvalidCode, "That code is not right");
         assert_eq!(err.status(), StatusCode::BAD_REQUEST);
-        assert_eq!(err.error_code(), Some(ErrorCode::InvalidCode));
+        assert_eq!(err.error_code(), ErrorCode::InvalidCode);
         let (status, body) = body_of(err).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(
@@ -466,13 +386,13 @@ mod tests {
 
     #[tokio::test]
     async fn five_hundred_with_custom_text_is_still_redacted() {
-        let err = ApiError::new(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "x",
-            "secret database detail",
-        );
+        let err = ApiError::from_code(ErrorCode::InternalError, "secret database detail")
+            .with_field("detail", "secret");
         let (_, body) = body_of(err).await;
-        assert_eq!(body, serde_json::json!({ "error": "Internal error" }));
+        assert_eq!(
+            body,
+            serde_json::json!({ "error": "internal_error", "message": "Internal error" })
+        );
     }
 
     #[tokio::test]
