@@ -8,9 +8,11 @@ on:
 permissions:
   contents: read
 
+# Runs on main are never cancelled: the release workflow waits for the `e2e-full` result of the tagged commit
+# (docs/designs/flows-and-contracts.md section 5.3). Branch and pull-request runs still are.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -153,6 +155,109 @@ jobs:
           LULLABY_SMOKE_DATABASE_URL: postgres://postgres:postgres@localhost:5432/lullaby_test_smoke
           SMOKE_SKIP_BUILD: "1"
         run: scripts/smoke.sh
+
+  # The browser suite (web/e2e, docs/designs/flows-and-contracts.md section 5): a real Lullaby built from this commit,
+  # Postgres and Redis, and Playwright. A separate job from `e2e` because sharding that one would run scripts/e2e.sh
+  # and scripts/smoke.sh four times. Pull requests: Chromium at desktop width and WebKit at phone width, 4 shards.
+  browser-pr:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      E2E_PG: postgres://postgres:postgres@localhost:5432
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install build and test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libxml2-dev libxmlsec1-dev libclang-dev clang
+          sudo apt-get install -y --no-install-recommends redis-server postgresql-client jq
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build -p lullaby-api --bin lullaby
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: cd web && npm ci
+      - run: cd web && npx playwright install --with-deps chromium webkit
+      - name: Browser suite (pull request matrix, shard ${{ matrix.shard }} of 4)
+        run: cd web && E2E_MATRIX=pr npm run e2e -- --shard=${{ matrix.shard }}/4
+      - name: Traces and screenshots of failures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-pr-${{ matrix.shard }}
+          path: web/e2e/test-results
+          retention-days: 7
+
+  # The full matrix on main: Chromium, Firefox and WebKit at both widths. One retry (E2E_RETRIES), and the flaky report
+  # goes to the run summary (e2e/reporters/flaky-summary.ts): a person marks a flaky test `test.fixme` with an issue
+  # link; nothing is quarantined automatically. The release workflow requires this job to have passed on the tag's commit.
+  e2e-full:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      E2E_PG: postgres://postgres:postgres@localhost:5432
+      E2E_RETRIES: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install build and test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libxml2-dev libxmlsec1-dev libclang-dev clang
+          sudo apt-get install -y --no-install-recommends redis-server postgresql-client jq
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build -p lullaby-api --bin lullaby
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: cd web && npm ci
+      - run: cd web && npx playwright install --with-deps chromium firefox webkit
+      - name: Browser suite (full matrix)
+        run: cd web && E2E_MATRIX=full npm run e2e
+      - name: Traces and screenshots of failures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-full
+          path: web/e2e/test-results
+          retention-days: 7
 
   audit:
     runs-on: ubuntu-latest

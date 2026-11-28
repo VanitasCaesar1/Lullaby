@@ -9,7 +9,10 @@ export default defineConfig({
     alias: { '@': resolve(__dirname, 'src') },
   },
   test: {
-    include: ['src/lib/**/*.test.ts', 'src/**/*.test.tsx'],
+    // `e2e/` is the Playwright suite (`npm run e2e`); vitest never picks it up. `src/flows` holds the flow definitions'
+    // rule tests (a step's outcome leads to the next step), which need no browser.
+    include: ['src/lib/**/*.test.ts', 'src/flows/**/*.test.ts', 'src/**/*.test.tsx'],
+    exclude: ['e2e/**', 'node_modules/**'],
     environment: 'node',
     // The image build runs these beside the Rust build on one machine: a page test can take far longer than on an idle
     // laptop, so a slow run is not a failure.

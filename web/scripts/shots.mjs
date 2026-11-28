@@ -31,12 +31,12 @@
 // add those to scripts/mocks/.
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import net from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { webkit } from '@playwright/test'
 import { createServer } from 'vite'
+import { axeViolations } from './axe.mjs'
 import { answer } from './mocks/index.mjs'
 import { ADMIN_TOKEN, MEMBER_TOKEN, READ_ONLY_TOKEN, SUPPORT_TOKEN } from './mocks/fixtures.mjs'
 import { createSession } from './mocks/session.mjs'
@@ -109,17 +109,6 @@ async function comparePngs(page, a, b) {
     for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
     return { ratio: changed / (w * h), sized: ia.width !== ib.width || ia.height !== ib.height, diff: btoa(bin) }
   }, [a.toString('base64'), b.toString('base64')])
-}
-
-const axeSource = () => readFile(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
-
-/** axe's serious and critical WCAG 2.2 A/AA violations on the page, as "rule: target" lines. */
-async function axeViolations(page) {
-  await page.addScriptTag({ content: await axeSource() })
-  const result = await page.evaluate(() => window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }, resultTypes: ['violations'] }))
-  return result.violations
-    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-    .flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ').replace(/_r_[0-9a-z]+_/g, '_r_')}`))
 }
 
 function parseRoute(spec) {

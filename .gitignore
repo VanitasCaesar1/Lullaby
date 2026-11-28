@@ -34,3 +34,5 @@ static/assets/
 
 # mdBook output (mdbook build docs)
 docs/book/
+web/e2e/test-results/
+web/playwright-report/
