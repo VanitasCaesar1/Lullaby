@@ -24,7 +24,7 @@ export default function GlobalSessions() {
 
   const fetchSessions = useCallback(() => {
     setLoading(true)
-    adminApi.sessions({ limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }).then((d) => { setData(d); setError('') }).catch((e) => setError(e?.message || 'Could not load sessions.')).finally(() => setLoading(false))
+    adminApi.sessions({ limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }).then((d) => { setData(d); setError('') }).catch((e) => setError(e?.message || "Couldn't load sessions.")).finally(() => setLoading(false))
   }, [page])
 
   useEffect(() => { fetchSessions() }, [fetchSessions])
@@ -44,7 +44,7 @@ export default function GlobalSessions() {
         fetchSessions()
       } else {
         // 403: only a super admin ends another administrator's session (server 433ed74).
-        setRevokeError(describeError(e, 'Could not revoke the session.'))
+        setRevokeError(describeError(e, "Couldn't revoke the session."))
       }
     } finally { setRevoking(false) }
   }
@@ -54,7 +54,6 @@ export default function GlobalSessions() {
     <SoftPage className="soft-skin">
       <SoftPageHeader
         title="Global sessions"
-        subtitle="All active sessions across all users"
         actions={<Button variant="outline" onClick={fetchSessions} disabled={loading}><RefreshCw /> Refresh</Button>}
       />
 

@@ -277,7 +277,7 @@ export function secretFields(view: ChannelView, channel: Channel, f: ProviderFor
     const optional = spec.name === 'smtp_password' && !f.smtp_username.trim()
     let hint: string
     if (keep) hint = was?.last4 ? `Saved, ends in ${was.last4}. Leave empty to keep it.` : 'Saved. Leave empty to keep it.'
-    else if (saved?.provider === f.provider && was?.set) hint = 'Enter it again: the saved one is not sent to a new address.'
+    else if (saved?.provider === f.provider && was?.set) hint = "Enter it again: the saved one isn't sent to a new address."
     else if (spec.name === 'webhook_secret') hint = 'At least 32 characters. Each request is signed with it (Standard Webhooks).'
     else if (optional) hint = 'Only with a user name.'
     else hint = ''
@@ -308,7 +308,7 @@ export function validateForm(view: ChannelView, channel: Channel, f: ProviderFor
   if (channel === 'email') {
     const from = f.from_email.trim()
     if (!EMAIL.test(from) || (!from.split('@')[1]?.includes('.') && from.split('@')[1] !== 'localhost')) return 'Enter a valid sender address.'
-    if (/[<>"]/.test(f.from_name)) return 'The sender name cannot contain <, > or ".'
+    if (/[<>"]/.test(f.from_name)) return 'The sender name can\'t contain <, > or ".'
   }
   switch (f.provider) {
     case 'smtp': {

@@ -96,7 +96,7 @@ export default function Applications() {
     setLoading(true)
     clientApi.list()
       .then((list) => { setClients(list); setListError('') })
-      .catch((e) => setListError(e?.message || 'Could not load applications.'))
+      .catch((e) => setListError(e?.message || 'Couldn\'t load applications.'))
       .finally(() => setLoading(false))
   }, [])
 
@@ -134,8 +134,8 @@ export default function Applications() {
       fetchClients()
     } catch (err: any) {
       setFormError(editingId && (err?.status === 404 || err?.status === 405)
-        ? 'The server cannot edit applications yet (PUT /clients/:id).'
-        : describeError(err, 'Could not save the application.'))
+        ? 'The server can\'t edit applications yet (PUT /clients/:id).'
+        : describeError(err, 'Couldn\'t save the application.'))
     } finally { setSaving(false) }
   }
 
@@ -148,7 +148,7 @@ export default function Applications() {
       setSecret({ client_id: res.client_id, client_secret: res.client_secret, title: 'New client secret' })
       fetchClients()
     } catch (err: any) {
-      setConfirmError(describeError(err, 'Could not rotate the secret.'))
+      setConfirmError(describeError(err, 'Couldn\'t rotate the secret.'))
     } finally { setBusy(false) }
   }
 
@@ -160,7 +160,7 @@ export default function Applications() {
       setToDelete(null)
       fetchClients()
     } catch (err: any) {
-      setConfirmError(describeError(err, 'Could not delete the application.'))
+      setConfirmError(describeError(err, 'Couldn\'t delete the application.'))
     } finally { setBusy(false) }
   }
 
@@ -254,7 +254,7 @@ export default function Applications() {
             setForm((f) => ({ ...f, name, client_id: !editingId && !idTouched ? slugify(name) : f.client_id }))
           }} required />
         </Field>
-        <Field label="Client ID" hint={editingId ? 'The client ID cannot change.' : 'Used by the app in every OAuth request. Cannot change later.'}>
+        <Field label="Client ID" hint={editingId ? 'The client ID can\'t change.' : 'Used by the app in every OAuth request. Can\'t change later.'}>
           <Input value={form.client_id} disabled={!!editingId} onChange={(e) => { setIdTouched(true); set('client_id', e.target.value) }} required />
         </Field>
         <SelectField
@@ -265,7 +265,7 @@ export default function Applications() {
             { id: 'public', label: 'Public (mobile, single-page app; uses PKCE)' },
             { id: 'confidential', label: 'Confidential (server; has a secret)' },
           ]}
-          hint={editingId ? undefined : 'A confidential client gets its secret once, right after it is created.'}
+          hint={editingId ? undefined : 'A confidential client gets its secret once, right after it\'s created.'}
         />
         <Field label="Redirect URIs" hint="One per line.">
           <Textarea className="font-mono text-label" rows={3} value={form.redirect_uris} onChange={(e) => set('redirect_uris', e.target.value)} />
@@ -287,7 +287,7 @@ export default function Applications() {
             <Input type="url" value={form.terms_url} onChange={(e) => set('terms_url', e.target.value)} />
           </Field>
         </div>
-        <ToggleRow label="First-party app" hint="Your own apps: people are not asked to consent." checked={form.first_party} onChange={(v) => set('first_party', v)} />
+        <ToggleRow label="First-party app" hint="Your own apps: people aren't asked to consent." checked={form.first_party} onChange={(v) => set('first_party', v)} />
         <ToggleRow
           label="Let an email code create the account"
           hint="Someone new can sign up with just the code sent to their address; they give their name after it. Off: an unknown address is refused."
@@ -304,11 +304,11 @@ export default function Applications() {
       <Dialog open={!!secret} onOpenChange={(o) => { if (!o) setSecret(null) }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="pr-8 text-title-sm leading-6 font-semibold">{secret?.title}</DialogTitle>
+            <DialogTitle className="pr-8">{secret?.title}</DialogTitle>
           </DialogHeader>
           {secret && (
             <div className="flex flex-col gap-4">
-              <Notice tone="warning">Copy the secret now. It is not shown again.</Notice>
+              <Notice tone="warning">Copy the secret now. It isn't shown again.</Notice>
               <div>
                 <p className="m-0 mb-1 text-label text-[var(--lx-fg-muted)]">Client ID</p>
                 <code className="font-mono text-body-sm">{secret.client_id}</code>
@@ -348,7 +348,7 @@ export default function Applications() {
         onConfirm={remove}
         onCancel={() => setToDelete(null)}
       >
-        <p>The app can no longer sign anyone in. People who connected it keep their accounts. This cannot be undone.</p>
+        <p>The app can no longer sign anyone in. People who connected it keep their accounts. This can't be undone.</p>
       </ConfirmDialog>
     </SoftPage>
   )

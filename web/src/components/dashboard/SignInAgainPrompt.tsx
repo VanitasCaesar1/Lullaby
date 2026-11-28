@@ -39,7 +39,7 @@ export function SignInAgainPrompt({ reason }: { reason: SignInAgainReason }) {
     <Dialog open onOpenChange={() => { /* closed only by signing in again or leaving the console */ }}>
       <DialogContent showCloseButton={false} className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-title-sm font-semibold leading-6">{copy.title}</DialogTitle>
+          <DialogTitle>{copy.title}</DialogTitle>
           <DialogDescription className="text-body-sm leading-5">{copy.body}</DialogDescription>
         </DialogHeader>
         <DialogFooter>

@@ -38,7 +38,7 @@
   --color-secondary-foreground: var(--lx-fg);
   --color-muted-foreground: var(--lx-fg-muted);
   --color-destructive: var(--lx-danger-fg);
-  --color-input: var(--lx-border-interactive);
+  --color-field: var(--lx-border-interactive); /* a field's edge (`border-field`, `bg-field/30`); not `input`, which would make `text-input` a colour */
   --color-ring: var(--lx-ring);
   --color-overlay: var(--lx-overlay);
   /* Subtle fills for the shadcn copies (named apart from bg-muted and bg-accent, which they do not use). */

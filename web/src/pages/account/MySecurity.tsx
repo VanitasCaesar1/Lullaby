@@ -115,7 +115,7 @@ export function MySecurity() {
       setPasskeys(normalizePasskeys(keys))
       setBackupCount(backup.count)
       setSsoLinks(links)
-    } catch (err) { setError(describeError(err, 'Could not load your security settings.')) }
+    } catch (err) { setError(describeError(err, 'Couldn\'t load your security settings.')) }
     finally { setLoading(false) }
   }, [])
 
@@ -141,7 +141,7 @@ export function MySecurity() {
     } catch (err: any) {
       // The page did not know of a factor (added in another tab): ask for the proof now.
       if (!proof && needsProof(err)) setEnrolProof('totp')
-      else setError(describeError(err, 'Could not start the authenticator setup. Try again.'))
+      else setError(describeError(err, 'Couldn\'t start the authenticator setup. Try again.'))
     } finally {
       setSetupLoading(false)
     }
@@ -185,7 +185,7 @@ export function MySecurity() {
       setDisableCode('')
       setSuccess('Authenticator app turned off')
     } catch (err: any) {
-      setDisableError(describeError(err, 'That code did not work. Try again.'))
+      setDisableError(describeError(err, 'That code didn\'t work. Try again.'))
     } finally { setDisabling(false) }
   }
 
@@ -209,7 +209,7 @@ export function MySecurity() {
       startRes = await mfaApi.passkeyRegisterStart(proof)
     } catch (err) {
       if (!proof && needsProof(err)) setEnrolProof('passkey')
-      else setError(describeError(err, 'Could not start adding a passkey. Try again.'))
+      else setError(describeError(err, 'Couldn\'t start adding a passkey. Try again.'))
       return
     }
     try {
@@ -232,7 +232,7 @@ export function MySecurity() {
     if (!credential) return
     await mfaApi.passkeyRegisterFinish({
       session_id: startRes.session_id,
-      name: `${navigator.platform} — ${new Date().toLocaleDateString()}`,
+      name: `${navigator.platform}, ${new Date().toLocaleDateString()}`,
       credential: formatAttestationForServer(credential),
     })
     setPendingPasskey(null)
@@ -261,7 +261,7 @@ export function MySecurity() {
       await mfaApi.deletePasskey(id, proof)
       setPasskeys(p => p.filter(k => k.id !== id))
       setSuccess('Passkey removed')
-    } catch (err) { setError(describeError(err, 'Could not remove the passkey.')) }
+    } catch (err) { setError(describeError(err, 'Couldn\'t remove the passkey.')) }
   }
 
   // ── Organization sign-in ──────────────────────────────────────────
@@ -273,7 +273,7 @@ export function MySecurity() {
       await ssoLinksApi.remove(link.organization_id, proof)
       setSsoLinks((all) => all.filter((l) => l.organization_id !== link.organization_id))
       setSuccess(`Your account is no longer linked to ${link.organization_name}`)
-    } catch (err) { setError(describeError(err, 'Could not remove the link.')) }
+    } catch (err) { setError(describeError(err, 'Couldn\'t remove the link.')) }
   }
 
   // ── Backup Codes ──────────────────────────────────────────────────
@@ -287,7 +287,7 @@ export function MySecurity() {
       setBackupCount(res.codes.length)
       setCodesCopied(false)
       setShowBackupCodes(true)
-    } catch (err) { setError(describeError(err, 'Could not make new backup codes.')) }
+    } catch (err) { setError(describeError(err, 'Couldn\'t make new backup codes.')) }
   }
 
   const copyBackupCodes = () => {
@@ -303,13 +303,13 @@ export function MySecurity() {
     setPwError(''); setPwSuccess('')
     if (!currentPw) { setPwError('Enter your current password'); return }
     if (newPw.length < 8) { setPwError('New password must be at least 8 characters'); return }
-    if (newPw !== confirmPw) { setPwError('Passwords do not match'); return }
+    if (newPw !== confirmPw) { setPwError('Passwords don\'t match'); return }
     setPwSaving(true)
     try {
       await authApi.changePassword(currentPw, newPw)
       setPwSuccess('Password changed')
       setCurrentPw(''); setNewPw(''); setConfirmPw('')
-    } catch (err) { setPwError(describeError(err, 'Could not change your password.')) }
+    } catch (err) { setPwError(describeError(err, 'Couldn\'t change your password.')) }
     finally { setPwSaving(false) }
   }
 
@@ -320,10 +320,10 @@ export function MySecurity() {
 
   return (
     <SoftPage>
-      <SoftPageHeader title="Security" subtitle="Manage your 2-step verification methods" />
+      <SoftPageHeader title="Security" />
       {isAdmin && params.get('mfa') === 'required' && (
         <Notice tone="warning" title="Set up 2-step verification to open the console">
-          Administrators need an authenticator app or a passkey. Add one below; the console opens as soon as it is on.
+          Administrators need an authenticator app or a passkey. Add one below; the console opens as soon as it's on.
         </Notice>
       )}
 
@@ -334,7 +334,7 @@ export function MySecurity() {
           title="Create your passkey"
           action={<Button size="sm" variant="outline" onClick={resumePasskey}><Fingerprint /> Create passkey</Button>}
         >
-          You confirmed it is you. Your browser needs one more click to open the passkey prompt.
+          You confirmed it's you. Your browser needs one more click to open the passkey prompt.
         </Notice>
       )}
 
@@ -348,6 +348,7 @@ export function MySecurity() {
               <SoftList>
                 <SoftListRow
                   leading={<Smartphone />}
+                  stack
                   title="Authenticator app"
                   subtitle="Google Authenticator, Authy, etc."
                   trailing={totpEnabled ? (
@@ -363,6 +364,7 @@ export function MySecurity() {
                 />
                 <SoftListRow
                   leading={<Key />}
+                  stack
                   title="Backup codes"
                   subtitle={`${backupCount} codes remaining`}
                   trailing={
@@ -414,6 +416,7 @@ export function MySecurity() {
                     <SoftListRow
                       key={link.organization_id}
                       leading={<Building2 />}
+                      stack
                       title={link.organization_name}
                       subtitle={`Linked ${new Date(link.linked_at).toLocaleDateString()}`}
                       trailing={
@@ -470,7 +473,7 @@ export function MySecurity() {
       <Dialog open={showTotpSetup} onOpenChange={setShowTotpSetup}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-title-sm font-semibold leading-6">Set up authenticator</DialogTitle>
+            <DialogTitle>Set up authenticator</DialogTitle>
             <DialogDescription>Scan this QR code with your authenticator app, then enter the 6-digit code to verify.</DialogDescription>
           </DialogHeader>
           <form
@@ -522,8 +525,8 @@ export function MySecurity() {
       <Dialog open={showTotpDisable} onOpenChange={(o) => { if (!disabling) setShowTotpDisable(o) }}>
         <DialogContent showCloseButton={false}>
           <DialogHeader>
-            <DialogTitle className="text-title-sm font-semibold leading-6">Turn off the authenticator app?</DialogTitle>
-            <DialogDescription>Enter the current 6-digit code from the app, or one of your backup codes, to confirm it is you.</DialogDescription>
+            <DialogTitle>Turn off the authenticator app?</DialogTitle>
+            <DialogDescription>Enter the current 6-digit code from the app, or one of your backup codes, to confirm it's you.</DialogDescription>
           </DialogHeader>
           <form id="totp-disable" onSubmit={disableTotp}>
             <SoftField label="Code" htmlFor="totp-disable-code" error={disableError ? <span id="totp-disable-error">{disableError}</span> : undefined}>
@@ -549,7 +552,7 @@ export function MySecurity() {
       <Dialog open={showBackupCodes} onOpenChange={() => undefined}>
         <DialogContent className="sm:max-w-md" showCloseButton={false}>
           <DialogHeader>
-            <DialogTitle className="text-title-sm font-semibold leading-6">Save your backup codes</DialogTitle>
+            <DialogTitle>Save your backup codes</DialogTitle>
           </DialogHeader>
           <Notice tone="warning">Save these codes in a safe place. Each code can only be used once. You won't be able to see them again.</Notice>
           <div className="grid grid-cols-2 gap-2">
@@ -585,7 +588,7 @@ export function MySecurity() {
           else if (next === 'passkey') void registerPasskey(proof)
         }}
       >
-        <p>Your account already has a passkey or an authenticator app. Confirm it is you with it before you add another.</p>
+        <p>Your account already has a passkey or an authenticator app. Confirm it's you with it before you add another.</p>
       </ConfirmDialog>
       {/* New backup codes end the old ones: confirm with the app, a passkey or an unused backup code first (mfa_change). */}
       <ConfirmDialog
@@ -601,7 +604,7 @@ export function MySecurity() {
           if (proof || backupCode) void regenerateBackup(proof, backupCode)
         }}
       >
-        <p>This will invalidate all existing backup codes. Confirm it is you first.</p>
+        <p>This will invalidate all existing backup codes. Confirm it's you first.</p>
       </ConfirmDialog>
       {/* Removing a passkey: confirm with a passkey, the app or a code first (passkey_change). */}
       <ConfirmDialog
@@ -617,7 +620,7 @@ export function MySecurity() {
           if (key && proof) void deletePasskey(key.id, proof)
         }}
       >
-        <p>You will no longer be able to sign in with {removePasskey?.name ?? 'it'}. Confirm it is you first.</p>
+        <p>You will no longer be able to sign in with {removePasskey?.name ?? 'it'}. Confirm it's you first.</p>
       </ConfirmDialog>
       {/* Ending an organization's link: confirm with a passkey or app that is anchored for that organization. */}
       <ConfirmDialog

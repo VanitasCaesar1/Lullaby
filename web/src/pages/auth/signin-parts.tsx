@@ -10,7 +10,6 @@ import { ArrowLeft, Check, Eye, EyeOff } from 'lucide-react'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/shadcn/input-group'
-import { Spinner } from '@/components/shadcn/spinner'
 import { SoftField } from '@/components/soft/soft-kit'
 import { useClientBranding } from '@/lib/branding'
 import { getOAuthParams } from '@/lib/oauth'
@@ -36,7 +35,7 @@ export function BackButton({
   )
 }
 
-/** The step's primary action: full width, one line, "…ing" label while it works. */
+/** The step's primary action: full width, one line; while it works it is `Button loading` with its "…ing" label. */
 export function SubmitButton({
   pending = false, busy, disabled = false, type = 'submit', onClick, id, children,
 }: {
@@ -50,8 +49,8 @@ export function SubmitButton({
   children: ReactNode
 }) {
   return (
-    <Button id={id} type={type} className="w-full" disabled={pending || disabled} aria-busy={pending || undefined} onClick={onClick}>
-      {pending ? <><Spinner aria-hidden /> {busy ?? tr('parts.working', "Working…")}</> : children}
+    <Button id={id} type={type} className="w-full" loading={pending} disabled={disabled} onClick={onClick}>
+      {pending ? busy ?? tr('parts.working', "Working…") : children}
     </Button>
   )
 }

@@ -19,7 +19,7 @@ describe('stateCopy', () => {
     expect(stateCopy('observing', null).tone).toBe('info')
     expect(stateCopy('observing', null).detail).toMatch(/nothing changes/i)
     expect(stateCopy('authoritative', null).tone).toBe('positive')
-    expect(stateCopy('authoritative', null).detail).toMatch(/cannot sign in/i)
+    expect(stateCopy('authoritative', null).detail).toMatch(/can't sign in/i)
     const paused = stateCopy('paused', 'authoritative')
     expect(paused.tone).toBe('warning')
     expect(paused.detail).toMatch(/authoritative when it resumes/)
@@ -49,7 +49,7 @@ describe('attentionLines', () => {
       '1 person needs a look: their address belongs to an unverified or shared account.',
       '2 people have no address on an approved domain, so they get no seat.',
       '3 people are waiting to confirm an existing account.',
-      '1 seat change could not be made. Lullaby tries again once a day.',
+      "1 seat change couldn't be made. Lullaby tries again once a day.",
     ])
   })
 })

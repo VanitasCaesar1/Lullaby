@@ -306,11 +306,11 @@ export const jsonBytes = (v: unknown): number => new TextEncoder().encode(JSON.s
 export function signInLinkRefusal(err: unknown): string | undefined {
   switch (errorCode(err)) {
     case 'no_verified_email': return 'This account has no verified email address, so there is nowhere safe to send the link.'
-    case 'account_not_active': return 'This account is not active, so it cannot sign in.'
+    case 'account_not_active': return "This account isn't active, so it can't sign in."
     case 'method_disabled': return 'Sign-in links are turned off in Settings.'
     case 'rate_limited': return 'Too many sign-in links went to this address in the last hour. Try again later.'
-    case 'email_not_configured': return 'Email sending is not configured here.'
-    case 'send_failed': return 'The email could not be sent. Try again.'
+    case 'email_not_configured': return "Email sending isn't configured here."
+    case 'send_failed': return "The email couldn't be sent. Try again."
     default: return undefined
   }
 }

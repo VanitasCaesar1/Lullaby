@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::test_support::{
-    app_for, request_json, test_database_url, test_redis, test_state_with_cache,
+    app_for, request_json_with, test_database_url, test_redis, test_state_with_cache,
 };
 
 pub(super) type Inbox = Arc<Mutex<Vec<(HeaderMap, Vec<u8>)>>>;
@@ -42,6 +42,13 @@ pub(super) async fn gateway(status: StatusCode) -> (String, Inbox) {
 
 pub(super) const SECRET: &str = "a-test-signing-secret-of-32-bytes!!";
 
+/// An address of this test's own: the per-address limit on new accounts is shared by every test
+/// that sends none.
+fn own_ip() -> String {
+    let b = Uuid::new_v4().into_bytes();
+    format!("10.{}.{}.{}", b[0], b[1], b[2].max(1))
+}
+
 fn phone() -> String {
     format!("+1415{:07}", Uuid::new_v4().as_u128() % 10_000_000)
 }
@@ -65,12 +72,15 @@ async fn a_code_the_gateway_delivered_signs_in_once() {
     .await;
     let app = app_for(state.clone()).await;
     let phone = phone();
+    let own = own_ip();
+    let ip = own.as_str();
 
-    let res = request_json(
+    let res = request_json_with(
         &app,
         Method::POST,
         "/phone/otp/request",
         &json!({ "phone": phone }),
+        &[("x-real-ip", ip)],
     )
     .await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
@@ -105,27 +115,36 @@ async fn a_code_the_gateway_delivered_signs_in_once() {
 
     let wrong = if code == "000000" { "111111" } else { "000000" };
     let verify = |otp: String| json!({ "request_id": request_id, "phone": phone, "otp": otp });
-    let res = request_json(
+    let res = request_json_with(
         &app,
         Method::POST,
         "/phone/otp/verify",
         &verify(wrong.into()),
+        &[("x-real-ip", ip)],
     )
     .await;
     assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
 
-    let res = request_json(
+    let res = request_json_with(
         &app,
         Method::POST,
         "/phone/otp/verify",
         &verify(code.clone()),
+        &[("x-real-ip", ip)],
     )
     .await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
     assert!(res.json()["access_token"].is_string(), "{}", res.text());
 
     // Used up.
-    let res = request_json(&app, Method::POST, "/phone/otp/verify", &verify(code)).await;
+    let res = request_json_with(
+        &app,
+        Method::POST,
+        "/phone/otp/verify",
+        &verify(code),
+        &[("x-real-ip", ip)],
+    )
+    .await;
     assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
 
     if let Ok(Some(user)) = state.storage.users().get_by_phone(&phone).await {
@@ -153,11 +172,14 @@ async fn a_refused_delivery_leaves_no_pending_code() {
     .await;
     let app = app_for(state.clone()).await;
     let phone = phone();
-    let res = request_json(
+    let own = own_ip();
+    let ip = own.as_str();
+    let res = request_json_with(
         &app,
         Method::POST,
         "/phone/otp/request",
         &json!({ "phone": phone }),
+        &[("x-real-ip", ip)],
     )
     .await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());

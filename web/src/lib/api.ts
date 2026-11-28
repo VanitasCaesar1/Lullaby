@@ -189,7 +189,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   try {
     return JSON.parse(text) as T
   } catch {
-    throw new ApiError(res.status, 'The server sent an answer this page cannot read.')
+    throw new ApiError(res.status, "The server sent an answer this page can't read.")
   }
 }
 

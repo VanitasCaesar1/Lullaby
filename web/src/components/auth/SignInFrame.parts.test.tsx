@@ -6,9 +6,10 @@ import { MemoryRouter } from 'react-router'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { InputGroup, InputGroupInput } from '@/components/shadcn/input-group'
-import { SoftField } from '@/components/soft/soft-kit'
+import { CardHeader, SoftField } from '@/components/soft/soft-kit'
+import { SuccessMessage } from '@/components/feedback/ErrorMessage'
 import { DEFAULT_BRAND, type Brand } from '@/lib/branding'
-import { OtherWays, SecurityNotice, StepHeader } from '@/pages/auth/signin-parts'
+import { OtherWays, SecurityNotice, StepHeader, SubmitButton } from '@/pages/auth/signin-parts'
 import { SignInFrame } from './SignInFrame'
 
 afterEach(cleanup)
@@ -72,6 +73,20 @@ describe('the hosted card\'s part API', () => {
       'Continue:primary:', 'Busy:primary:loading', 'Sign in with SSO:secondary:', 'Create account:link:',
     ]))
     expect(c.querySelector('input[aria-label="Off"]')?.getAttribute('data-lx-state')).toBe('disabled')
+  })
+
+  it('marks the step\'s working button as loading, with its "…ing" label', () => {
+    const c = render(<SubmitButton pending busy="Continuing…">Continue</SubmitButton>).container
+    const button = part(c, 'button')[0]
+    expect(button.getAttribute('data-lx-state')).toBe('loading')
+    expect(button.getAttribute('aria-busy')).toBe('true')
+    expect(button.textContent).toBe('Continuing…')
+  })
+
+  it('marks an outcome that worked as success', () => {
+    const c = render(<><CardHeader title="Email verified" state="success" /><SuccessMessage>Saved.</SuccessMessage></>).container
+    expect(part(c, 'card-header')[0].getAttribute('data-lx-state')).toBe('success')
+    expect(c.querySelector('[data-lx-state="success"]:not([data-lx-part])')?.textContent).toBe('Saved.')
   })
 
   it('carries the brand\'s density, card and motion on the root', () => {

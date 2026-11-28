@@ -63,6 +63,7 @@
 --lx-border
 --lx-border-interactive
 --lx-border-strong
+--lx-card-padding
 --lx-control-lg
 --lx-control-md
 --lx-control-sm
@@ -114,6 +115,7 @@
 --lx-info-soft
 --lx-info-solid
 --lx-input-bg
+--lx-input-height
 --lx-on-solid
 --lx-overlay
 --lx-radius-1

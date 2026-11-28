@@ -123,13 +123,13 @@ export default function LogStreams() {
   const header = (
     <SoftPageHeader
       title="Log streams"
-      subtitle="Send the audit log to Datadog, Splunk or your own endpoint as it is written."
+      subtitle="Send the audit log to Datadog, Splunk or your own endpoint as it's written."
       actions={streams ? <Button onClick={openNew} disabled={!!block} title={block ?? undefined}><Plus /> Add stream</Button> : undefined}
     />
   )
 
   if (loadError) {
-    return <SoftPage className="soft-skin">{header}<ErrorMessage error={`Could not load the log streams: ${loadError}`} /></SoftPage>
+    return <SoftPage className="soft-skin">{header}<ErrorMessage error={`Couldn't load the log streams: ${loadError}`} /></SoftPage>
   }
   if (!streams) {
     return <SoftPage className="soft-skin">{header}<ListSkeleton rows={3} label="Loading log streams" /></SoftPage>
@@ -150,7 +150,7 @@ export default function LogStreams() {
       ) : (
         <SoftSection
           title="Streams"
-          footnote="A stream that cannot reach its receiver keeps trying, at most five minutes apart, and says so here. Events are sent at least once, in order."
+          footnote="A stream that can't reach its receiver keeps trying, at most five minutes apart, and says so here. Events are sent at least once, in order."
         >
           <SoftList>
             {rows.map((row, i) => {
@@ -199,7 +199,7 @@ export default function LogStreams() {
         {form && fields && (
           <>
             {editing ? (
-              <p className="m-0 text-body text-[var(--lx-fg-muted)]">{kindLabel(form.values.kind)} stream. The kind cannot be changed.</p>
+              <p className="m-0 text-body text-[var(--lx-fg-muted)]">{kindLabel(form.values.kind)} stream. The kind can't be changed.</p>
             ) : (
               <SelectField label="Where to send" value={form.values.kind} options={KINDS} onChange={changeKind} />
             )}
@@ -248,10 +248,10 @@ export default function LogStreams() {
       <Dialog open={!!shown} onOpenChange={() => { /* closed only with the button */ }}>
         <DialogContent className="sm:max-w-lg" showCloseButton={false}>
           <DialogHeader>
-            <DialogTitle className="text-title-sm leading-6 font-semibold">{shown?.title}</DialogTitle>
+            <DialogTitle>{shown?.title}</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-3">
-            <Notice tone="warning">Copy the key now. It is shown only once and cannot be read again.</Notice>
+            <Notice tone="warning">Copy the key now. It's shown only once and can't be read again.</Notice>
             <CopyValue value={shown?.value ?? ''} label="Copy signing key" data-testid="stream-secret" />
             <p className="m-0 text-label text-[var(--lx-fg-muted)]">Each batch is signed like a webhook (webhook-id, webhook-timestamp, webhook-signature) with this key. Your receiver checks the signature with it.</p>
           </div>
@@ -262,7 +262,7 @@ export default function LogStreams() {
       </Dialog>
 
       <ConfirmDialog isOpen={!!toTest} title="Send a test event" confirmLabel="Send" stepUp={CHANGE_PURPOSE} danger={false} pending={busy} error={confirmError} onConfirm={test} onCancel={() => setToTest(null)}>
-        <p>Send one marked test event to <span className="font-medium text-[var(--lx-fg)]">{toTest?.name}</span>? It leaves Lullaby, so it needs your confirmation. It is not written to the audit log and does not move the stream.</p>
+        <p>Send one marked test event to <span className="font-medium text-[var(--lx-fg)]">{toTest?.name}</span>? It leaves Lullaby, so it needs your confirmation. It isn't written to the audit log and doesn't move the stream.</p>
       </ConfirmDialog>
 
       <ConfirmDialog
@@ -278,7 +278,7 @@ export default function LogStreams() {
       >
         <p>{toToggle?.status === 'disabled'
           ? <>Turn <span className="font-medium text-[var(--lx-fg)]">{toToggle?.name}</span> on? It starts again where it stopped and sends what was written since.</>
-          : <>Turn <span className="font-medium text-[var(--lx-fg)]">{toToggle?.name}</span> off? Nothing is sent until it is turned on again; it keeps its place in the log.</>}</p>
+          : <>Turn <span className="font-medium text-[var(--lx-fg)]">{toToggle?.name}</span> off? Nothing is sent until it's turned on again; it keeps its place in the log.</>}</p>
       </ConfirmDialog>
 
       <ConfirmDialog isOpen={!!toDelete} title="Delete log stream" confirmLabel="Delete" stepUp={CHANGE_PURPOSE} pending={busy} error={confirmError} onConfirm={remove} onCancel={() => setToDelete(null)}>

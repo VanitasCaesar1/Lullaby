@@ -17,7 +17,7 @@ export function MySessions() {
   useEffect(() => {
     sessionApi.list()
       .then(setSessions)
-      .catch((err) => setError(err?.message || 'Could not load your sessions.'))
+      .catch((err) => setError(err?.message || "Couldn't load your sessions."))
       .finally(() => setLoading(false))
   }, [])
 
@@ -49,7 +49,6 @@ export function MySessions() {
     <SoftPage>
       <SoftPageHeader
         title="Active sessions"
-        subtitle="Manage where you're signed in"
         actions={!loading && sessions.length > 1 ? (
           <Button variant="destructive" onClick={revokeAll}><LogOut /> Sign out all others</Button>
         ) : undefined}

@@ -11,6 +11,7 @@ import {
 } from '@/components/soft/soft-kit'
 import { ChartLegend, TimeChart, type ChartRow, type ChartSeries } from '@/components/dashboard/charts'
 import { describeError } from '@/lib/errors'
+import { getLocale } from '@/lib/i18n'
 import { fmt } from '@/lib/utils'
 
 type Days = '7' | '30' | '90' | '365'
@@ -47,7 +48,7 @@ const ENROLMENTS: ChartSeries[] = [
 const ADOPTION: ChartSeries = { key: 'rate', label: 'Accounts with a second factor', color: 'var(--lx-solid)' }
 
 const NUMBER: Intl.NumberFormatOptions = { maximumFractionDigits: 0 }
-const percent = (n: number) => `${n.toLocaleString('en-IN', { maximumFractionDigits: 1 })}%`
+const percent = (n: number) => `${n.toLocaleString(getLocale(), { maximumFractionDigits: 1 })}%`
 
 /** `YYYY-MM-DD` of `d` in UTC. */
 const isoDay = (d: Date) => d.toISOString().slice(0, 10)
@@ -58,8 +59,8 @@ function rangeOf(days: number) {
   return { from: isoDay(from), to: isoDay(to) }
 }
 
-const dayLabel = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-const monthLabel = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-IN', { month: 'short', year: '2-digit', timeZone: 'UTC' })
+const dayLabel = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(getLocale(), { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const monthLabel = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(getLocale(), { month: 'short', year: '2-digit', timeZone: 'UTC' })
 
 /** More than ~4 months of days is too many columns: sum them by week (the label is the week's first day). */
 function weekly(rows: Array<{ date: string; values: Record<string, number> }>): Array<{ date: string; values: Record<string, number> }> {
@@ -93,7 +94,7 @@ export default function Analytics() {
     setLoading(true)
     const run = async <T,>(call: Promise<T>, set: (p: Panel<T>) => void) => {
       try { const data = await call; if (live) set({ data, error: null }) } catch (err) {
-        if (live) set({ data: null, error: describeError(err, 'Could not load this chart.') })
+        if (live) set({ data: null, error: describeError(err, 'Couldn\'t load this chart.') })
       }
     }
     Promise.all([
@@ -155,7 +156,7 @@ export default function Analytics() {
                       <Kpi.Title>{k.label}</Kpi.Title>
                     </Kpi.Header>
                     <Kpi.Value className="text-heading font-semibold leading-9">
-                      <RollingNumber value={k.value} format={NUMBER} locales="en-IN" duration={500} />
+                      <RollingNumber value={k.value} format={NUMBER} locales={getLocale()} duration={500} />
                       {k.unit ? <span className="ml-0.5 text-title-sm font-medium text-[var(--lx-fg-muted)]">{k.unit}</span> : null}
                     </Kpi.Value>
                     <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">{k.sub}</p>
@@ -168,7 +169,7 @@ export default function Analytics() {
           <div className="grid items-start gap-6 xl:grid-cols-2">
             <SoftSection
               title="Sign-ups"
-              footnote="Accounts created per day. An account that was deleted is not counted."
+              footnote="Accounts created per day. An account that was deleted isn't counted."
             >
               <Card className="flex flex-col gap-4">
                 <CardTitleRow title="New accounts" subtitle={signups.data ? `${fmt.number(signups.data.total)} in the last ${label}` : undefined} />
@@ -181,7 +182,7 @@ export default function Analytics() {
 
             <SoftSection
               title="Active users"
-              footnote="An account counts when it signs in. An app that stays signed in on a refresh token is not visible here."
+              footnote="An account counts when it signs in. An app that stays signed in on a refresh token isn't visible here."
             >
               <Card className="flex flex-col gap-4">
                 <CardTitleRow
@@ -235,7 +236,7 @@ export default function Analytics() {
 
           <SoftSection
             title="Two-step verification"
-            footnote="Accounts that have an authenticator app or a passkey now, by the day the first one was added. An account that turned its factor off is not counted."
+            footnote="Accounts that have an authenticator app or a passkey now, by the day the first one was added. An account that turned its factor off isn't counted."
           >
             <div className="grid items-start gap-4 xl:grid-cols-2">
               <Card className="flex flex-col gap-4">

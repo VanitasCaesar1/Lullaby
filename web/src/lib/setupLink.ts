@@ -99,7 +99,7 @@ export function scimStepNote(scim: ScimStep): string | null {
   if (scim.reason === 'directory_not_observing') {
     return tr('setup.scim_observing', "The organization has already switched directory sync on, so this link can't make tokens for it. Ask an owner for a token.")
   }
-  return tr('setup.scim_off', "Directory sync is not switched on for this environment yet, so there's nothing to do in this step. The owners can tell you when it is.")
+  return tr('setup.scim_off', "Directory sync isn't switched on for this environment yet, so there's nothing to do in this step. The owners can tell you when it is.")
 }
 
 /** The line under the token list about live tokens this link did not make, or null when there are none. */

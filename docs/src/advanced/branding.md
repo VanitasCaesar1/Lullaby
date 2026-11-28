@@ -4,6 +4,10 @@ Lullaby's hosted pages (sign-in, sign-up, codes, consent, device, recovery), its
 brand: your name in every tab title and message, your logo, colours, typeface and layout, and your words. You set a
 brand for the whole deployment and, where an app needs its own look, a brand for that app over it.
 
+This page is the how-to. What a brand can and can't change, how Lullaby derives colours and sizes from it, and the part
+names custom CSS may target are the [branding contract](../design/branding.md), part of the
+[design system](../design/index.md).
+
 ![A deployment brand: navy primary, split layout with a panel image, custom heading](../images/branding/acme-split-light.png)
 
 ## Where a brand comes from
@@ -26,7 +30,7 @@ The console and the account pages always use the deployment's brand, never an ap
 
 ### Organizations
 
-An organization can carry its own logo, dark logo, icon, colours (primary, primary on dark, page backgrounds, glow),
+An organization can carry its own logo, dark logo, icon, colours (primary, primary on dark, page backgrounds),
 the line above the card, a help link and the name its sign-ins show. Its admins cannot set stylesheets, fonts, the
 layout, corners, buttons, the privacy and terms links or any wording: those stay the deployment's and the app's, so an
 organization can make the page recognisably its own but cannot restyle, reword or hide parts of it.
@@ -72,7 +76,7 @@ from the console.
 | `logo_url`, `logo_dark_url` | The logo above the card, and the one used on the dark theme (default: the light one). Without a logo the page shows the icon and the name. |
 | `icon_url` | The square icon: the browser tab, the console's sidebar, the mark beside the name. Without one the console shows your name's initial. |
 | `primary_color`, `primary_color_dark` | Buttons, links, focus rings and selection. The dark one defaults to the light one, lightened until it stands out on the dark card. Labels on it are white or dark, whichever reads better. |
-| `background_color`, `background_color_dark`, `accent_color` | The page behind the card, light and dark, and the glow behind the card. |
+| `background_color`, `background_color_dark`, `accent_color` | The page behind the card, light and dark. `accent_color` is deprecated and ignored: the API still accepts it, but it set a glow behind the card, which is gone (the design has no gradients), and the console no longer shows it. |
 | `gray_tint` | The colour the greys lean toward. Default: the primary's hue, at a very low chroma. |
 | `layout` | `centered` (one card), `split` (a panel beside the card on wide screens: the background image, or the primary colour with the login message), `full_bleed` (the background image behind the whole page). |
 | `background_image_url` | The split panel or the full page. |
@@ -90,9 +94,10 @@ from the console.
 
 Colours are `#rgb` or `#rrggbb`. Images are an uploaded file or an `https://` address. The server turns the primary
 and the grey tint into 12-step scales for light and dark, and picks the button label (white or dark) that reads. Saving
-is refused (`400 contrast_too_low`) when links would fall under 4.5:1 or focus rings under 3:1 against the page; the
-console shows the measured ratio and, for a page colour, the nearest one that passes as one click. It warns, and saves,
-when the button colour had to be moved so its label reads, or a primary is under 3:1 against the card.
+is refused (`400 contrast_too_low`) when links would fall under 4.5:1 against the page or the card, or focus rings
+under 3:1 against the page; the console shows the measured ratio and, for a page colour, the nearest one that passes
+as one click. It warns, and saves, when the button colour had to be moved so its label reads, or a primary is under
+3:1 against the card. How the scales are made and what the gate measures: [Colour](../design/colour.md).
 
 ![The console's Branding page with its live preview](../images/branding/console-branding.png)
 
@@ -140,39 +145,38 @@ its own address can run nothing.
 
 Custom CSS is for the hosted pages only: the console and the account pages never load it, so a broken stylesheet
 cannot lock an administrator out. It is served by Lullaby (`/branding/custom.css`, and
-`/branding/apps/<client_id>/custom.css` after it for an app) with a versioned address.
+`/branding/apps/<client_id>/custom.css` after it for an app) with a versioned address, inside its own cascade layer
+(`lullaby-tenant`), after Lullaby's, so your rules win wherever they set something.
 
-CSS cannot run script in any browser Lullaby supports, but it can load things and leak what a page shows (a selector
-on a field's value paired with a background image is a key logger). So a stylesheet may load nothing but your uploaded
-files:
+To add a stylesheet:
 
-- `url()` may name only an uploaded file (`/branding/assets/...`) or a `#fragment`;
-- `@import`, `image-set()`, `image()`, `cross-fade()`, `element()`, `@charset` and `@namespace` are refused;
-- backslash escapes and `<` are refused, and comments are removed before the check, so nothing can be hidden;
-- the page's Content-Security-Policy is the second wall: images and fonts may come only from Lullaby and from the
-  origins of the brand's own image addresses.
+1. Write rules against the part names Lullaby puts on the hosted card, for example
+   `[data-lx-part="card"] { box-shadow: none; }` or
+   `[data-lx-part="button"][data-lx-variant="primary"] { letter-spacing: 0.02em; }`. The names, the states and variants,
+   and exactly what a rule may select, set and load are in the [branding contract](../design/branding.md#custom-css).
+2. Upload any image or font it uses (see [Files](#files)) and name it in `url()` by its `/branding/assets/...`
+   address. Nothing else can be loaded.
+3. Paste it into the **Stylesheet** field on the console's **Branding** page (the deployment's, or an app's). Under it
+   the console lists each rule the contract refuses or warns about, with the part selector to use instead.
+4. **Publish**, which asks you to confirm it is you.
 
-The check refuses rather than rewrites, and saving needs a step-up proof. The stylesheet loads in its own cascade
-layer (`lullaby-tenant`), after Lullaby's.
+What is always refused: loading anything but your uploaded files (`@import`, an outside `url()`, `image-set()` and the
+like), backslash escapes, `<`, and hiding or shrinking the security notices and legal links (`security`, `legal`). The
+check refuses rather than rewrites (`400 invalid_branding` with `css_issues: [{"line", "found", "message",
+"replacement"}]`).
 
-**What to select.** Every part of the hosted card carries `data-lx-part`: `root`, `page`, `panel`, `card-box`, `card`,
-`card-header`, `logo`, `title`, `subtitle`, `card-body`, `field`, `label`, `input`, `hint`, `error`, `button`,
-`divider`, `alt-methods`, `security`, `card-footer`, `footer-link`, `language-picker`, `legal`, `skeleton` and `empty`.
-States are `data-lx-state` (`loading`, `error`, `disabled`, `success`) and buttons carry `data-lx-variant` (`primary`,
-`secondary`, `ghost`, `link`). The root also carries `data-layout`, `data-corners`, `data-buttons`, `data-density`,
-`data-elevation` and `data-motion`. For example: `[data-lx-part="card"] { box-shadow: none; }`.
+**Scoping a rule to one page.** The root also carries `data-lx-page`, the page that is shown: `sign-in`, `sign-up`,
+`mfa`, `recovery`, `consent`, `device`, `invitation`, `org-setup`, `magic-link` or `signed-out` (the last is reserved).
+It is accepted only before a part selector: `[data-lx-page="sign-in"] [data-lx-part="panel"] { ... }`. Alone as the
+last selector it is refused, since `[data-lx-page="sign-in"] { display: none }` would hide the whole page. Which pages
+run which steps is in [Hosted sign-in flows](../reference/flows.md).
 
-The root also carries `data-lx-page`, the page that is shown: `sign-in`, `sign-up`, `mfa`, `recovery`, `consent`,
-`device`, `invitation`, `org-setup`, `magic-link` or `signed-out` (the last is reserved). It scopes a part to one page and
-is accepted only before a part selector: `[data-lx-page="sign-in"] [data-lx-part="panel"] { ... }`. Alone as the last
-selector it is refused, since `[data-lx-page="sign-in"] { display: none }` would hide the whole page. Which pages run
-which steps is in [Hosted sign-in flows](../reference/flows.md).
-
-A stylesheet saved before these names (contract 1) keeps working, with warnings: the console lists each rule that a
-later release refuses and the part selector to use instead, and the older `[data-brand-part]` hooks and `.sf__*`
-classes stay for that release. A stylesheet that uses only part selectors moves to contract 2, and from then on a
-selector outside the parts, or a rule that hides or shrinks `security` or `legal`, is refused (`400 invalid_branding`
-with `css_issues: [{"line", "found", "message", "replacement"}]`).
+**A stylesheet from before the part names** (contract 1) keeps working, with warnings: the older `.sf__*` classes and
+`[data-brand-part]` hooks stay for that release. Rewrite each warned rule to the part it names (`.sf__card` becomes
+`[data-lx-part="card"]`, `.sf__message` becomes `[data-lx-part="message"]`); the first save that uses only part
+selectors moves the stylesheet to contract 2, and from then on a rule outside the parts is refused. The old
+`--primary-fill`-style variable names also stay for one release as aliases of the new `--lx-*` tokens
+([the list](../design/branding.md#deprecation)).
 
 ## What the server does with it
 
@@ -184,8 +188,9 @@ first paint, a link preview and a client that runs no script all show your brand
 Content-Security-Policy allows the inline theme script by its hash and adds only the origins of the brand's external
 images and stylesheets.
 
-Emails take the primary colour for buttons and codes (dark ink when the colour would not read on white), the logo at
-the top (an uploaded logo is linked under `[email] base_url`), and your subject, opening line and footer.
+Emails take the deployment's button and link colours from its scales (light and dark), its font, its corners (at most
+12px), the logo at the top (an uploaded logo is linked under `[email] base_url`), and your subject, opening line and
+footer. The page colours are not used. See [Emails](../design/emails.md).
 
 Every value the server writes into HTML itself (emails, the consent page, the head of the hosted pages) is escaped,
 whoever chose it: a person's name, an organization or inviter name, a device or location, an app's registration, and
@@ -230,7 +235,7 @@ A refused body answers `400 invalid_branding` with `problems: [{"field", "messag
 | Layouts | centred, split, full page | centred, split | per component | widget position | via CSS | no |
 | Custom CSS | yes, loads nothing from elsewhere | yes | your own code | via page templates | yes | no |
 | Per app | yes | yes | per component | via templates | yes | per project |
-| Per organization | not yet | unknown | no | yes | yes | yes |
+| Per organization | yes | unknown | no | yes | yes | yes |
 | Texts by key and language | yes | some | yes | per prompt | yes | per screen |
 | Live preview | yes | yes | theme editor | yes | yes | preview, then apply |
 | "Powered by" off | default off | unknown | paid plan | unknown | yes | yes |

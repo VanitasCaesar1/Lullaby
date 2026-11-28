@@ -25,6 +25,7 @@ export interface BrandSettings {
   primary_color_dark?: string
   background_color?: string
   background_color_dark?: string
+  /** Deprecated and ignored: kept so a saved value round-trips; the editor no longer shows it. */
   accent_color?: string
   /** `#rrggbb` the greys lean toward; empty: the primary's hue. */
   gray_tint?: string

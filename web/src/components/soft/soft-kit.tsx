@@ -1,4 +1,4 @@
-import { cloneElement, isValidElement, useId, type ComponentProps, type ReactNode } from 'react'
+import { cloneElement, isValidElement, useId, useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { usePageFrameClaim } from '@/components/shell/frame-claim'
@@ -65,7 +65,7 @@ export function Card({ elevation = 'raised', className, ...props }: ComponentPro
       {...props}
       data-elevation={elevation}
       className={cn(
-        'min-w-0 rounded-5 bg-[var(--lx-surface)] p-[18px]',
+        'min-w-0 rounded-5 bg-[var(--lx-surface)] p-[var(--lx-card-padding)]',
         elevation === 'raised' ? 'shadow-raised' : 'ring-1 ring-inset ring-[var(--lx-border)]',
         className,
       )}
@@ -91,7 +91,7 @@ export function CardTitleRow({
   return (
     <div className={cn('flex min-w-0 items-start justify-between gap-3', className)}>
       <div className="min-w-0">
-        <h3 className="m-0 truncate text-body font-semibold leading-5">{title}</h3>
+        <h3 className="m-0 truncate text-title-sm font-semibold">{title}</h3>
         {subtitle ? <p className="m-0 mt-0.5 text-label leading-5 text-[var(--lx-fg-muted)]">{subtitle}</p> : null}
       </div>
       {action ? <div className="flex shrink-0 flex-nowrap items-center gap-1">{action}</div> : null}
@@ -101,13 +101,15 @@ export function CardTitleRow({
 
 /**
  * The heading of a hosted card (sign-in, consent, a status page): an optional logo or icon, the heading, and one
- * quiet line. Its parts carry the public part names (`lx-card-header`, `lx-logo`, `lx-title`, `lx-subtitle`).
+ * quiet line. Its parts carry the public part names (`lx-card-header`, `lx-logo`, `lx-title`, `lx-subtitle`); `state`
+ * sets `data-lx-state` on the header when the card reports an outcome.
  */
 export function CardHeader({
   title,
   subtitle,
   logo,
   role,
+  state,
   className,
 }: {
   title: ReactNode
@@ -115,10 +117,12 @@ export function CardHeader({
   logo?: ReactNode
   /** `alert` for a heading that reports a failure as the page appears. */
   role?: 'alert'
+  /** The outcome the card reports: `success` (it worked) or `error`. */
+  state?: 'success' | 'error'
   className?: string
 }) {
   return (
-    <div data-lx-part="card-header" className={cn('mb-8 flex flex-col items-center text-center', className)}>
+    <div data-lx-part="card-header" data-lx-state={state} className={cn('mb-8 flex flex-col items-center text-center', className)}>
       {logo ? <div data-lx-part="logo" className="mb-4">{logo}</div> : null}
       <h1 data-lx-part="title" role={role} className="m-0 text-balance text-heading font-semibold text-[var(--lx-fg)]">{title}</h1>
       {subtitle ? <div data-lx-part="subtitle" className="m-0 mt-2 text-balance text-body leading-6 text-[var(--lx-fg-muted)]">{subtitle}</div> : null}
@@ -133,7 +137,7 @@ export function TextAction({ className, type = 'button', ...props }: ComponentPr
       {...props}
       type={type}
       className={cn(
-        'inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full px-2 text-body-sm font-semibold text-[var(--lx-accent-fg)] outline-none',
+        'inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full px-2 text-body-sm font-medium text-[var(--lx-accent-fg)] outline-none',
         'hover:bg-[var(--lx-hover)]',
         className,
       )}
@@ -144,41 +148,70 @@ export function TextAction({ className, type = 'button', ...props }: ComponentPr
 /**
  * Choose one of a few: segments on a recessed track; the chosen one is a solid pill in the accent with its label.
  * Tabs stay for real tab panels.
+ *
+ * Keyboard, as a radio group: Tab reaches the chosen segment only (the first when none is chosen); the arrow keys
+ * move to the next or previous segment and choose it, wrapping at the ends; Home and End choose the first and last.
  */
 export function SegmentedControl<T extends string>({
   label,
   items,
   value,
   onChange,
+  fill,
   className,
 }: {
   label: string
   items: ReadonlyArray<{ value: T; label: string; title?: string }>
   value: T
   onChange: (value: T) => void
+  /** Take the full width with equal segments; where a label wouldn't fit, the segments wrap onto a second row, never inside a label. */
+  fill?: boolean
   className?: string
 }) {
+  const segments = useRef<Array<HTMLButtonElement | null>>([])
+  const chosen = items.findIndex((item) => item.value === value)
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const last = items.length - 1
+    const moves: Record<string, number | undefined> = {
+      ArrowRight: index === last ? 0 : index + 1,
+      ArrowDown: index === last ? 0 : index + 1,
+      ArrowLeft: index === 0 ? last : index - 1,
+      ArrowUp: index === 0 ? last : index - 1,
+      Home: 0,
+      End: last,
+    }
+    const next = moves[event.key]
+    if (next === undefined || last < 0) return
+    event.preventDefault()
+    segments.current[next]?.focus()
+    if (items[next].value !== value) onChange(items[next].value)
+  }
   return (
     <div
       role="radiogroup"
       aria-label={label}
       className={cn(
-        'inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--lx-tray)] p-1 shadow-inset',
+        'items-center gap-0.5 bg-[var(--lx-tray)] p-1 shadow-inset',
+        fill ? 'flex w-full flex-wrap rounded-5' : 'inline-flex shrink-0 rounded-full',
         className,
       )}
     >
-      {items.map((item) => {
-        const on = item.value === value
+      {items.map((item, index) => {
+        const on = index === chosen
         return (
           <button
             key={item.value}
+            ref={(el) => { segments.current[index] = el }}
             type="button"
             role="radio"
             aria-checked={on}
+            tabIndex={on || (chosen < 0 && index === 0) ? 0 : -1}
             title={item.title}
             onClick={() => onChange(item.value)}
+            onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              'h-9 cursor-pointer rounded-full px-4 text-body-sm font-semibold outline-none transition-colors duration-150',
+              'h-9 cursor-pointer rounded-full px-4 text-body-sm font-medium outline-none transition-colors duration-150',
+              fill && 'min-w-fit flex-1 basis-0 whitespace-nowrap',
               on
                 ? 'bg-[var(--lx-solid)] text-[var(--lx-on-solid)]'
                 : 'text-[var(--lx-fg-muted)] hover:bg-[var(--lx-hover)] hover:text-[var(--lx-fg)]',
@@ -216,7 +249,7 @@ export function TintTag({ tone = 'neutral', className, ...props }: ComponentProp
   )
 }
 
-/** Receipt rows: label left, value right, a hairline between. */
+/** Receipt rows: label left, value right, a hairline between. A value too wide for the row goes under its label. */
 export function SoftRows({
   rows,
   className,
@@ -229,13 +262,13 @@ export function SoftRows({
       {rows.map((row, i) => (
         <div
           key={row.key ?? (typeof row.label === 'string' ? row.label : i)}
-          className={cn('flex min-h-11 items-center justify-between gap-4 py-2', i > 0 && 'border-t border-[var(--lx-border)]')}
+          className={cn('flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-0.5 py-2', i > 0 && 'border-t border-[var(--lx-border)]')}
         >
           <dt className="min-w-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">
             {row.label}
             {row.hint ? <span className="block text-caption text-[var(--lx-fg-muted)]">{row.hint}</span> : null}
           </dt>
-          <dd className="m-0 shrink-0 text-right text-body font-semibold tabular-nums">{row.value}</dd>
+          <dd className="m-0 min-w-0 text-right text-body font-semibold tabular-nums [overflow-wrap:anywhere]">{row.value}</dd>
         </div>
       ))}
     </dl>
@@ -339,7 +372,7 @@ export function ListSkeleton({ rows = 5, label = 'Loading' }: { rows?: number; l
 /** A card's loading state: a title bar and a few lines. */
 export function CardSkeleton({ lines = 3, label = 'Loading', className }: { lines?: number; label?: string; className?: string }) {
   return (
-    <div role="status" aria-busy="true" aria-label={label} className={cn('flex flex-col gap-3 rounded-5 bg-[var(--lx-surface)] p-[18px] shadow-raised', className)}>
+    <div role="status" aria-busy="true" aria-label={label} className={cn('flex flex-col gap-3 rounded-5 bg-[var(--lx-surface)] p-[var(--lx-card-padding)] shadow-raised', className)}>
       <Skeleton className="h-5 w-1/3 rounded-full" />
       {Array.from({ length: lines }, (_, i) => <Skeleton key={i} className={cn('h-4 rounded-full', i === lines - 1 ? 'w-2/3' : 'w-full')} />)}
     </div>
@@ -417,6 +450,7 @@ export function SoftListRow({
   href,
   selected,
   destructive,
+  stack,
   className,
 }: {
   title: ReactNode
@@ -425,12 +459,20 @@ export function SoftListRow({
   leading?: ReactNode
   detail?: ReactNode
   trailing?: ReactNode
+  /** Where the row is too narrow for the title and the action side by side, the action moves under the title and the title wraps instead of cutting off. */
+  stack?: boolean
   onClick?: () => void
   href?: string
   selected?: boolean
   destructive?: boolean
   className?: string
 }) {
+  const text = (
+    <span className={cn('min-w-0 flex-1', stack && 'min-w-[9rem]')}>
+      <span className={cn('block text-body font-medium leading-5', stack ? 'break-words' : 'truncate', destructive && 'text-[var(--lx-danger-fg)]')}>{title}</span>
+      {subtitle ? <span className="mt-0.5 block text-label leading-5 text-[var(--lx-fg-muted)]">{subtitle}</span> : null}
+    </span>
+  )
   const body = (
     <>
       {leading ? (
@@ -444,12 +486,19 @@ export function SoftListRow({
           {leading}
         </span>
       ) : null}
-      <span className="min-w-0 flex-1">
-        <span className={cn('block truncate text-body font-medium leading-5', destructive && 'text-[var(--lx-danger-fg)]')}>{title}</span>
-        {subtitle ? <span className="mt-0.5 block text-label leading-5 text-[var(--lx-fg-muted)]">{subtitle}</span> : null}
-      </span>
-      {detail ? <span className="shrink-0 text-body-sm tabular-nums text-[var(--lx-fg-muted)]">{detail}</span> : null}
-      {trailing}
+      {stack ? (
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+          {text}
+          {detail ? <span className="shrink-0 text-body-sm tabular-nums text-[var(--lx-fg-muted)]">{detail}</span> : null}
+          {trailing}
+        </span>
+      ) : (
+        <>
+          {text}
+          {detail ? <span className="shrink-0 text-body-sm tabular-nums text-[var(--lx-fg-muted)]">{detail}</span> : null}
+          {trailing}
+        </>
+      )}
       {(onClick || href) && !trailing ? (
         <svg aria-hidden viewBox="0 0 24 24" className="size-4 shrink-0 text-[var(--lx-fg-muted)]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
           <path d="m9 18 6-6-6-6" />
@@ -459,7 +508,7 @@ export function SoftListRow({
   )
   const cls = cn(
     'flex min-h-14 w-full items-center gap-3 py-2.5 text-left',
-    (onClick || href) && 'cursor-pointer rounded-2xl outline-none hover:bg-[var(--lx-hover)]',
+    (onClick || href) && 'cursor-pointer rounded-5 outline-none hover:bg-[var(--lx-hover)]',
     className,
   )
   if (href) return <a href={href} className={cls}>{body}</a>

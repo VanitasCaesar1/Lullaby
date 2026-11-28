@@ -109,9 +109,9 @@ export function InviteResult({ invitation }: { invitation: AccountOrgInvitation 
     <div className="flex flex-col gap-3">
       <Notice tone="warning">
         {invitation.kind === 'phone'
-          ? 'Text messages are not sent for invitations yet.'
-          : 'The email could not be delivered.'}
-        {' '}The invitation is pending. Share this link yourself; it is shown only now.
+          ? "Text messages aren't sent for invitations yet."
+          : "The email couldn't be delivered."}
+        {' '}The invitation is pending. Share this link yourself; it's shown only now.
       </Notice>
       {link && (
         <div className="flex items-center gap-2 rounded-2xl bg-[var(--lx-bg-subtle)] p-3">

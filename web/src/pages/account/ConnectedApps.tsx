@@ -18,7 +18,7 @@ export function ConnectedApps() {
   useEffect(() => {
     appsApi.list()
       .then(setApps)
-      .catch((err) => setError(err?.message || 'Could not load your connected apps.'))
+      .catch((err) => setError(err?.message || "Couldn't load your connected apps."))
       .finally(() => setLoading(false))
   }, [])
 
@@ -33,7 +33,7 @@ export function ConnectedApps() {
 
   return (
     <SoftPage>
-      <SoftPageHeader title="Connected apps" subtitle="Apps that have access to your account" />
+      <SoftPageHeader title="Connected apps" />
 
       <SuccessMessage>{success}</SuccessMessage>
       <ErrorMessage error={error} />

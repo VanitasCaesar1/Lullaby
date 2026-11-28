@@ -1,0 +1,155 @@
+#!/usr/bin/env node
+// Writes .claude/skills/auth-ui/SKILL.md, the agent skill for UI work, from the design system's pages in
+// docs/src/design/ (docs/designs/design-system.md, entry 25). The pages are the rules; the skill is their digest: for
+// each page, in the order docs/src/SUMMARY.md lists them under "# Design system", its first sentence and its
+// "## Rules" section, with links rewritten to point at the full pages. The overview page also contributes its
+// "Where it lives" table. Same pages in, same file out.
+//
+//   node scripts/gen-agent-skill.mjs           write the skill
+//   node scripts/gen-agent-skill.mjs --check   exit 1 when the checked-in skill is not what the pages make
+//                                              (web/scripts/check-design.mjs runs this)
+import { readFile, readdir, writeFile, mkdir } from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const docsSrc = path.join(root, 'docs/src')
+const designDir = path.join(docsSrc, 'design')
+const target = path.join(root, '.claude/skills/auth-ui/SKILL.md')
+const skillDir = path.dirname(target)
+
+const DESCRIPTION = [
+  "Lullaby's design system for web/ (the hosted sign-in pages, the account center and the admin console) and the",
+  'emails: tokens, type, space and radius, elevation and motion, components, patterns, copy, the branding contract,',
+  'accessibility and the checks, digested from docs/src/design/. Load before any UI, layout, styling, copy or screen',
+  'work in web/ or in the email layout.',
+].join(' ')
+
+// Sections taken from a page besides its Rules, by file name.
+const EXTRA_SECTIONS = { 'index.md': ['Where it lives'] }
+
+const posix = (p) => p.split(path.sep).join('/')
+
+/** The design pages in the order SUMMARY.md lists them under "# Design system": [{ title, file }]. */
+async function pageOrder() {
+  const summary = await readFile(path.join(docsSrc, 'SUMMARY.md'), 'utf8')
+  const lines = summary.split('\n')
+  const start = lines.findIndex((l) => l.trim() === '# Design system')
+  if (start < 0) throw new Error('docs/src/SUMMARY.md has no "# Design system" section')
+  const pages = []
+  for (const line of lines.slice(start + 1)) {
+    if (line.startsWith('# ')) break
+    const m = line.match(/^\s*- \[([^\]]+)\]\(\.\/design\/([^)]+\.md)\)/)
+    if (m) pages.push({ title: m[1], file: m[2] })
+  }
+  const onDisk = (await readdir(designDir)).filter((f) => f.endsWith('.md')).sort()
+  const listed = new Set(pages.map((p) => p.file))
+  const missing = onDisk.filter((f) => !listed.has(f))
+  if (missing.length) throw new Error(`SUMMARY.md does not list docs/src/design/${missing.join(', ')}`)
+  return pages
+}
+
+/** The lines of the `## heading` section of `text` (up to the next `## `), trimmed of blank edges; null if absent. */
+function section(text, heading) {
+  const lines = text.split('\n')
+  const start = lines.findIndex((l) => l.trim() === `## ${heading}`)
+  if (start < 0) return null
+  let end = lines.findIndex((l, i) => i > start && l.startsWith('## '))
+  if (end < 0) end = lines.length
+  const body = lines.slice(start + 1, end)
+  while (body.length && !body[0].trim()) body.shift()
+  while (body.length && !body.at(-1).trim()) body.pop()
+  return body
+}
+
+/** The first sentence of the page's first paragraph (after its title). */
+function firstSentence(text) {
+  const lines = text.split('\n')
+  const title = lines.findIndex((l) => l.startsWith('# '))
+  const para = []
+  for (const l of lines.slice(title + 1)) {
+    if (!l.trim()) {
+      if (para.length) break
+      continue
+    }
+    para.push(l.trim())
+  }
+  const joined = para.join(' ')
+  return joined.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? joined
+}
+
+/** `line` with every relative link of the page `file` rewritten to resolve from the skill's folder. */
+function relink(line, file) {
+  const page = path.join(designDir, file)
+  return line.replace(/\]\(([^)\s]+)\)/g, (whole, target) => {
+    if (/^[a-z]+:/i.test(target)) return whole
+    const [p, anchor] = target.split('#')
+    const resolved = p ? path.resolve(path.dirname(page), p) : page
+    const rel = posix(path.relative(skillDir, resolved))
+    return `](${rel}${anchor ? `#${anchor}` : ''})`
+  })
+}
+
+/** `text` folded at about 116 characters, each line indented by `indent`. */
+function fold(text, indent) {
+  const out = []
+  let line = ''
+  for (const word of text.split(' ')) {
+    if (line && line.length + 1 + word.length > 116 - indent.length) {
+      out.push(indent + line)
+      line = word
+    } else {
+      line = line ? `${line} ${word}` : word
+    }
+  }
+  if (line) out.push(indent + line)
+  return out.join('\n')
+}
+
+async function build() {
+  const pages = await pageOrder()
+  const out = [
+    '---',
+    'name: auth-ui',
+    'description: >-',
+    fold(DESCRIPTION, '  '),
+    '---',
+    '',
+    '<!-- Generated by scripts/gen-agent-skill.mjs from docs/src/design/. Do not edit by hand: change the pages, then',
+    '     run `node scripts/gen-agent-skill.mjs` (npm run check:design fails while this file is stale). -->',
+    '',
+    '# Auth UI: the design system',
+    '',
+    "The rules of Lullaby's design system, one section per page of `docs/src/design/`. Each section links to its full",
+    'page: read it before changing what it covers. Where code and a page disagree, the page wins: fix the code, or',
+    'change the page (and regenerate this skill) in the same change.',
+  ]
+  for (const { title, file } of pages) {
+    const text = await readFile(path.join(designDir, file), 'utf8')
+    const rules = section(text, 'Rules')
+    if (!rules) throw new Error(`docs/src/design/${file} has no "## Rules" section`)
+    const link = posix(path.relative(skillDir, path.join(designDir, file)))
+    out.push('', `## ${title}`, '', `${firstSentence(text)} Full page: [${title}](${link}).`, '')
+    out.push(...rules.map((l) => relink(l, file)))
+    for (const extra of EXTRA_SECTIONS[file] ?? []) {
+      const body = section(text, extra)
+      if (!body) throw new Error(`docs/src/design/${file} has no "## ${extra}" section`)
+      out.push('', `### ${extra}`, '', ...body.map((l) => relink(l, file)))
+    }
+  }
+  return `${out.join('\n')}\n`
+}
+
+const skill = await build()
+if (process.argv.includes('--check')) {
+  const current = await readFile(target, 'utf8').catch(() => '')
+  if (current !== skill) {
+    console.error('.claude/skills/auth-ui/SKILL.md is stale: run `node scripts/gen-agent-skill.mjs`')
+    process.exit(1)
+  }
+  console.log('.claude/skills/auth-ui/SKILL.md is up to date')
+} else {
+  await mkdir(skillDir, { recursive: true })
+  await writeFile(target, skill)
+  console.log(`wrote ${posix(path.relative(root, target))}`)
+}

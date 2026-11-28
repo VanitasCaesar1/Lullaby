@@ -19,6 +19,7 @@ import { SoftField } from '@/components/soft/soft-kit'
 import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { cn } from '@/lib/utils'
 import { describeError } from '@/lib/errors'
+import { getLocale } from '@/lib/i18n'
 import type { StepUpPurpose } from '@/lib/api/console'
 import { useStepUp, type StepUpFactors } from './StepUpFields'
 
@@ -47,7 +48,7 @@ export function Pager({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 px-1">
       <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">
-        {total === undefined ? `Showing ${from}–${to} ${noun}` : `Showing ${from}–${to} of ${total.toLocaleString('en-IN')} ${noun}`}
+        {total === undefined ? `Showing ${from}–${to} ${noun}` : `Showing ${from}–${to} of ${total.toLocaleString(getLocale())} ${noun}`}
       </p>
       <div className="flex items-center gap-2">
         <Button variant="outline" disabled={page <= 1 || loading} onClick={() => onPage(page - 1)}>Previous</Button>
@@ -230,7 +231,7 @@ export function CopyButton({ text, label = 'Copy' }: { text: string; label?: str
 /** A value in a recessed tray with its copy button: a token, a secret, a redirect URI. */
 export function CopyValue({ value, label, className, 'data-testid': testId }: { value: string; label: string; className?: string; 'data-testid'?: string }) {
   return (
-    <div className={cn('flex items-start gap-1 rounded-2xl bg-[var(--lx-bg-subtle)] py-1.5 pl-3.5 pr-1.5', className)}>
+    <div className={cn('flex items-start gap-1 rounded-control bg-[var(--lx-bg-subtle)] py-1.5 pl-3.5 pr-1.5', className)}>
       <code data-testid={testId} className="min-w-0 flex-1 select-all break-all py-1.5 font-mono text-label leading-5">{value}</code>
       <CopyButton text={value} label={label} />
     </div>
@@ -277,14 +278,14 @@ export function ConfirmDialog({
       const answer = await proof.answer()
       onConfirm(answer.proof, answer.code)
     } catch (err) {
-      setProofError(describeError(err, 'Could not confirm it is you. Try again.'))
+      setProofError(describeError(err, "Couldn't confirm it's you. Try again."))
     } finally { setMinting(false) }
   }
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open && !pending && !minting) onCancel() }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="pr-8 text-title-sm leading-6 font-semibold">{title}</DialogTitle>
+          <DialogTitle className="pr-8">{title}</DialogTitle>
         </DialogHeader>
         <div className="flex flex-col gap-3 text-body-sm leading-5 text-[var(--lx-fg-muted)] [&_p]:m-0">{children}</div>
         {stepUp ? proof.fields : null}
@@ -331,14 +332,14 @@ export function FormDialog({
     try {
       return await proof.collect()
     } catch (err) {
-      throw new Error(describeError(err, 'Could not confirm it is you. Try again.'))
+      throw new Error(describeError(err, "Couldn't confirm it's you. Try again."))
     }
   }
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o && !busy) onClose() }}>
       <DialogContent className={cn(wide ? 'sm:max-w-xl' : 'sm:max-w-md')}>
         <DialogHeader>
-          <DialogTitle className="pr-8 text-title-sm leading-6 font-semibold">{title}</DialogTitle>
+          <DialogTitle className="pr-8">{title}</DialogTitle>
         </DialogHeader>
         <div className="-mx-1 max-h-[60vh] overflow-y-auto overflow-x-hidden px-1 py-1">
           <form id={formId} onSubmit={(e) => { e.preventDefault(); onSubmit(mintProof) }} className="flex flex-col gap-4">{children}</form>

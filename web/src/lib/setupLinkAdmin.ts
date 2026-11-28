@@ -70,7 +70,7 @@ export function linkStatusCopy(link: SetupLinkStatus): LinkCopy {
       return {
         tone: 'warning',
         title: `Link sent to ${link.contact_masked}`,
-        detail: `Too many wrong codes, so new sign-ins with it are locked${link.locked_until ? ` until ${new Date(link.locked_until).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}. Someone already working through it is not signed out. Revoke it and issue a new one if this was not the contact.`,
+        detail: `Too many wrong codes, so new sign-ins with it are locked${link.locked_until ? ` until ${new Date(link.locked_until).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}. Someone already working through it isn't signed out. Revoke it and issue a new one if this was not the contact.`,
         progress,
       }
     case 'expired':
@@ -117,5 +117,5 @@ export function expiryChoices(): ExpiryChoice[] {
 
 /** After an issue: where the link is, since the answer never carries it. */
 export function setupLinkUrlHint(): string {
-  return 'The link was emailed to the contact. It is not shown here or stored in the clear, so to resend it, revoke this link and issue a new one.'
+  return "The link was emailed to the contact. It isn't shown here or stored in the clear, so to resend it, revoke this link and issue a new one."
 }

@@ -19,7 +19,7 @@ export function SignInHistory({ userId }: { userId: string }) {
   const first = useCallback(() => {
     usersApi.loginHistory(userId)
       .then((r) => { setRows(r.attempts); setNext(r.next_before); setError('') })
-      .catch((e) => { setRows([]); setError(e?.message || 'Could not load sign-in history.') })
+      .catch((e) => { setRows([]); setError(e?.message || "Couldn't load sign-in history.") })
   }, [userId])
   useEffect(() => { first() }, [first])
 
@@ -31,7 +31,7 @@ export function SignInHistory({ userId }: { userId: string }) {
       setRows((cur) => [...(cur ?? []), ...r.attempts])
       setNext(r.next_before)
     } catch (e: any) {
-      setError(e?.message || 'Could not load more.')
+      setError(e?.message || "Couldn't load more.")
     } finally {
       setLoadingMore(false)
     }

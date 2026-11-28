@@ -421,6 +421,10 @@ pub struct PendingOtp {
     pub verification_id: String,
     pub created_at: String,
     pub expires_at: String,
+    /// A test-mode code (`[test_mode]`): the fixed code, made and checked here, never sent and
+    /// never shown to the provider.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub test_mode: bool,
 }
 
 impl PendingOtp {
@@ -433,6 +437,7 @@ impl PendingOtp {
             verification_id,
             created_at: now.to_rfc3339(),
             expires_at: (now + chrono::Duration::seconds(ttl_secs as i64)).to_rfc3339(),
+            test_mode: false,
         }
     }
 

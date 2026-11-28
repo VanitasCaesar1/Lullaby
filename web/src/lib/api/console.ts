@@ -158,7 +158,7 @@ export const CONSOLE_SESSION_REQUIRED = 'console_session_required'
 /** Text for the console refusals, from the error's code (or a bare code); everything else is `undefined`. */
 export function consoleErrorText(err: unknown): string | undefined {
   const code = typeof err === 'string' ? err : errorCode(err)
-  if (code === STEP_UP_REQUIRED) return 'Confirm it is you again to continue.'
+  if (code === STEP_UP_REQUIRED) return "Confirm it's you again to continue."
   if (code === ADMIN_MFA_REQUIRED) return 'Set up two-step verification to use the console.'
   if (code === ADMIN_MFA_SIGN_IN_REQUIRED) return 'Sign in again with your second factor to use the console.'
   if (code === CONSOLE_SESSION_REQUIRED) return 'Sign in again on this site to use the console.'

@@ -53,6 +53,13 @@ Done for 1.0 (27 Nov 2026):
   and a double signature (Okta's), flags Entra's groups overage instead of reading it as no groups, and refuses a
   transient NameID without an id attribute. Documented and tested against synthetic responses; not yet tested
   against live tenants.
+- **Design system** (`docs/designs/design-system.md`, `docs/src/design/`). Tokens in three layers generated from one
+  table, one type scale, one component per job, the brand contract (server-generated OKLCH scales, the contrast gate,
+  density, elevation, motion, public part names, custom CSS in its own cascade layer under a part contract), emails
+  and the consent and signed-out pages on the same tokens, every hosted page translated, a neutral console, and
+  `npm run check:design` plus a WebKit visual run with axe to keep it so. Left: the account pages' re-authentication
+  still asks for the password or a code (the design's step-up replacement needs a server change the founder has
+  not decided); the console and account pages are English only.
 
 ## Before 1.0
 

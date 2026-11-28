@@ -3,10 +3,9 @@ import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Link } from 'react-router'
 import { adminApi, type SecurityEvent } from '@/lib/api'
 import { adminErrorText, getSignInExperience, type SignInExperienceRow } from '@/lib/api-helpers'
-import { Card, CardTitleRow, EmptyState, Skeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag } from '@/components/soft/soft-kit'
+import { Card, CardTitleRow, EmptyState, Skeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection } from '@/components/soft/soft-kit'
 import { linkClass } from '@/components/dashboard/shared'
 import { cn, fmt } from '@/lib/utils'
-import { Lock, Eye } from 'lucide-react'
 
 const FACTOR_LABEL: Record<string, string> = { totp: 'Authenticator app', webauthn: 'Passkey or security key', backup_code: 'Backup codes' }
 const POLICY_LABEL: Record<string, string> = {
@@ -22,7 +21,7 @@ function passwordItems(exp: SignInExperienceRow): string[] {
   const needs = [p.require_uppercase && 'an uppercase letter', p.require_lowercase && 'a lowercase letter', p.require_digit && 'a digit', p.require_special && 'a symbol'].filter(Boolean)
   if (needs.length) items.push(`Needs ${needs.join(', ')}`)
   items.push(p.max_age_days > 0 ? `Expires after ${p.max_age_days} days` : 'Never expires')
-  if (p.password_history_count > 0) items.push(`Last ${p.password_history_count} passwords cannot be reused`)
+  if (p.password_history_count > 0) items.push(`Last ${p.password_history_count} passwords can't be reused`)
   items.push({ enforce: 'Breached passwords rejected', warn: 'Breached passwords warned about', off: 'No breach check' }[p.breach_check_mode] ?? `Breach check: ${p.breach_check_mode}`)
   return items
 }
@@ -52,7 +51,7 @@ export default function Security() {
     getSignInExperience().then(setExp).catch((err) => setExpError(adminErrorText(err)))
     adminApi.securityEvents({ severity: 'warning', limit: 20 })
       .then((r) => setEvents(r.events.slice(0, 20)))
-      .catch((err) => setEventsError(err?.message || 'Could not load security events.'))
+      .catch((err) => setEventsError(err?.message || 'Couldn\'t load security events.'))
       .finally(() => setLoading(false))
   }, [])
 
@@ -60,9 +59,9 @@ export default function Security() {
 
   return (
     <SoftPage>
-      <SoftPageHeader title="Security" subtitle="The sign-in rules in force and the warnings worth a look" />
+      <SoftPageHeader title="Security" />
 
-      <ErrorMessage error={expError && `Could not load the sign-in rules: ${expError}`} />
+      <ErrorMessage error={expError && `Couldn't load the sign-in rules: ${expError}`} />
 
       <SoftSection
         title="Sign-in rules"
@@ -71,8 +70,8 @@ export default function Security() {
         <div className="grid gap-4 md:grid-cols-2">
           {exp ? (
             <>
-              <PolicyCard title="Password policy" items={passwordItems(exp)} icon={<Lock />} />
-              <PolicyCard title="Two-step verification" items={mfaItems(exp)} icon={<Eye />} />
+              <PolicyCard title="Password policy" items={passwordItems(exp)} />
+              <PolicyCard title="Two-step verification" items={mfaItems(exp)} />
             </>
           ) : !expError && (
             <>
@@ -100,7 +99,6 @@ export default function Security() {
                   </span>
                 )}
                 detail={fmt.relative(e.timestamp)}
-                trailing={<TintTag tone="warning">warning</TintTag>}
               />
             ))}
           </SoftList>
@@ -110,13 +108,10 @@ export default function Security() {
   )
 }
 
-function PolicyCard({ title, items, icon }: { title: string; items: string[]; icon: React.ReactNode }) {
+function PolicyCard({ title, items }: { title: string; items: string[] }) {
   return (
     <Card>
-      <div className="flex items-center gap-2.5">
-        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)] [&_svg]:size-[18px]">{icon}</span>
-        <CardTitleRow title={title} />
-      </div>
+      <CardTitleRow title={title} />
       <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
         {items.map((item) => (
           <li key={item} className="flex items-start gap-2.5 text-body-sm leading-5 text-[var(--lx-fg-muted)]">

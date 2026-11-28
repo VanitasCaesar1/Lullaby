@@ -89,7 +89,7 @@ describe('stepsFor', () => {
 
 describe('scimStepNote', () => {
   it('says why the step cannot run when the environment has directory sync off', () => {
-    expect(scimStepNote({ available: false })).toMatch(/not switched on/i)
+    expect(scimStepNote({ available: false })).toMatch(/isn't switched on/i)
   })
 
   it('says an owner has to make the token once the directory is no longer only watching', () => {
@@ -128,7 +128,7 @@ describe('testResultSummary for an encrypted assertion', () => {
     expect(
       testResultSummary({ status: 'failed', reason: 'assertion_encryption_unsupported', encryption_algorithm: 'aes256-cbc', attributes: [] }),
     ).toMatch(/AES-256.*AES-128 only/)
-    expect(testResultSummary({ status: 'failed', reason: 'assertion_decrypt_failed', attributes: [] })).toMatch(/could not decrypt/)
+    expect(testResultSummary({ status: 'failed', reason: 'assertion_decrypt_failed', attributes: [] })).toMatch(/couldn't decrypt/)
   })
 })
 

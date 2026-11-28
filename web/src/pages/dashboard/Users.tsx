@@ -38,7 +38,7 @@ const BULK_ERROR_TEXT: Record<string, string> = {
   super_admin_required: 'A console team member. Only an owner can change another console team member.',
   account_erased: 'The account was erased.',
   last_owner: 'The last active owner of the console. Make someone else an owner first.',
-  internal_error: 'The server could not change it. Try again.',
+  internal_error: "The server couldn't change it. Try again.",
 }
 
 /** A finished bulk change: the counts and, per account it did not change, who and why. */
@@ -96,7 +96,7 @@ export default function Users() {
       sort,
     })
       .then((d) => { setData(d); setLoadError('') })
-      .catch((err) => setLoadError(err?.message || 'Could not load users.'))
+      .catch((err) => setLoadError(err?.message || "Couldn't load users."))
       .finally(() => setLoading(false))
   }, [page, query, statusFilter, roleFilter, mfaFilter, sort])
 
@@ -112,7 +112,7 @@ export default function Users() {
       setExportOpen(false)
       setNotice(`Exported ${hasFilters || query ? 'the filtered users' : 'every user'} to ${name}.`)
     } catch (err: any) {
-      setLoadError(err?.message || 'Could not export the users.')
+      setLoadError(err?.message || "Couldn't export the users.")
     } finally {
       setExporting(false)
     }
@@ -121,7 +121,7 @@ export default function Users() {
   const runAction = async (proof?: string) => {
     if (!pending) return
     if ((pending.kind === 'bulk-suspend' || pending.kind === 'suspend') && !reason.trim()) {
-      setActionError('Give a reason. It is shown on the user page and kept in the audit log.')
+      setActionError("Give a reason. It's shown on the user page and kept in the audit log.")
       return
     }
     setActing(true); setActionError('')
@@ -183,17 +183,17 @@ export default function Users() {
 
   const dialog = pending && (() => {
     if (pending.kind === 'bulk-suspend') {
-      return { title: `Suspend ${pending.ids.length} ${pending.ids.length === 1 ? 'user' : 'users'}?`, confirm: 'Suspend', body: 'They are signed out everywhere and cannot sign in until reactivated. Your own account and other administrators (unless you are a super admin) are left as they are.', withReason: true }
+      return { title: `Suspend ${pending.ids.length} ${pending.ids.length === 1 ? 'user' : 'users'}?`, confirm: 'Suspend', body: "They are signed out everywhere and can't sign in until reactivated. Your own account and other administrators (unless you're a super admin) are left as they are.", withReason: true }
     }
     if (pending.kind === 'bulk-reactivate') {
-      return { title: `Reactivate ${pending.ids.length} ${pending.ids.length === 1 ? 'user' : 'users'}?`, confirm: 'Reactivate', body: 'They can sign in again. Accounts that are not suspended stay as they are.', withReason: true, safe: true }
+      return { title: `Reactivate ${pending.ids.length} ${pending.ids.length === 1 ? 'user' : 'users'}?`, confirm: 'Reactivate', body: "They can sign in again. Accounts that aren't suspended stay as they are.", withReason: true, safe: true }
     }
     const who = pending.user.email || pending.user.phone || pending.user.id
     switch (pending.kind) {
-      case 'suspend': return { title: `Suspend ${who}?`, confirm: 'Suspend', body: 'The account is signed out everywhere and cannot sign in until you reactivate it.', withReason: true }
+      case 'suspend': return { title: `Suspend ${who}?`, confirm: 'Suspend', body: "The account is signed out everywhere and can't sign in until you reactivate it.", withReason: true }
       case 'reactivate': return { title: `Reactivate ${who}?`, confirm: 'Reactivate', body: 'The account can sign in again.', withReason: true, safe: true }
-      case 'unlock': return { title: `Clear the sign-in lock on ${who}?`, confirm: 'Clear lock', body: 'The lock from failed sign-in attempts is removed and the attempt count reset. The account status does not change.', safe: true }
-      case 'delete': return { title: `Delete ${who}?`, confirm: 'Delete user', body: 'This permanently deletes the account. It cannot be undone. Only an owner can do this.' }
+      case 'unlock': return { title: `Clear the sign-in lock on ${who}?`, confirm: 'Clear lock', body: "The lock from failed sign-in attempts is removed and the attempt count reset. The account status doesn't change.", safe: true }
+      case 'delete': return { title: `Delete ${who}?`, confirm: 'Delete user', body: "This permanently deletes the account. It can't be undone. Only an owner can do this." }
     }
   })()
 
@@ -203,7 +203,6 @@ export default function Users() {
     <SoftPage className="soft-skin">
       <SoftPageHeader
         title="Users"
-        subtitle="Search, filter, suspend or open an account for its sessions and activity."
         actions={(
           <>
             {allow('users.export') && <Button variant="outline" disabled={exporting} onClick={() => setExportOpen(true)}><Download /> {exporting ? 'Exporting' : 'Export CSV'}</Button>}

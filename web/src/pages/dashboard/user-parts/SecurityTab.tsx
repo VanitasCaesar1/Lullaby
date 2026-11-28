@@ -46,9 +46,9 @@ export function SecurityTab({
   const [actionError, setActionError] = useState('')
 
   const load = useCallback(() => {
-    usersApi.mfa(user.id).then(setMfa).catch((e) => { setMfa({ totp_enabled: false, backup_codes_remaining: 0, passkeys: [] }); setErrors((x) => ({ ...x, mfa: e?.message || 'Could not load second factors.' })) })
-    usersApi.identities(user.id).then(setIdentities).catch((e) => { setIdentities([]); setErrors((x) => ({ ...x, identities: e?.message || 'Could not load sign-in methods.' })) })
-    usersApi.devices(user.id).then(setDevices).catch((e) => { setDevices([]); setErrors((x) => ({ ...x, devices: e?.message || 'Could not load trusted devices.' })) })
+    usersApi.mfa(user.id).then(setMfa).catch((e) => { setMfa({ totp_enabled: false, backup_codes_remaining: 0, passkeys: [] }); setErrors((x) => ({ ...x, mfa: e?.message || "Couldn't load second factors." })) })
+    usersApi.identities(user.id).then(setIdentities).catch((e) => { setIdentities([]); setErrors((x) => ({ ...x, identities: e?.message || "Couldn't load sign-in methods." })) })
+    usersApi.devices(user.id).then(setDevices).catch((e) => { setDevices([]); setErrors((x) => ({ ...x, devices: e?.message || "Couldn't load trusted devices." })) })
   }, [user.id])
   useEffect(() => { load() }, [load])
 
@@ -56,8 +56,8 @@ export function SecurityTab({
     setBusy(true); setActionError('')
     try { await work(); setPending(null) } catch (err: any) {
       setActionError((pending?.kind === 'sign-in-link' ? signInLinkRefusal(err) : undefined) ?? (errorCode(err) === 'step_up_required' ? describeError(err) : err?.status === 403
-        ? 'Not allowed. You cannot change your own security here, and only a super admin can change another administrator.'
-        : err?.status === 503 ? 'Email sending is not configured here.' : err?.message || 'The action failed.'))
+        ? "Not allowed. You can't change your own security here, and only a super admin can change another administrator."
+        : err?.status === 503 ? "Email sending isn't configured here." : err?.message || 'The action failed.'))
     } finally { setBusy(false) }
   }
 
@@ -65,7 +65,7 @@ export function SecurityTab({
     if (!pending) return
     if (pending.kind === 'totp') return run(async () => { await usersApi.removeTotp(user.id, proof); setMfa((m) => m && { ...m, totp_enabled: false, backup_codes_remaining: 0 }); onNotice('Authenticator app removed.') })
     if (pending.kind === 'passkey') return run(async () => { await usersApi.removePasskey(user.id, pending.passkey.id, proof); setMfa((m) => m && { ...m, passkeys: m.passkeys.filter((p) => p.id !== pending.passkey.id) }); onNotice('Passkey removed.') })
-    if (pending.kind === 'sign-in-link') return run(async () => { await usersApi.sendSignInLink(user.id); onNotice('Sign-in link sent to the verified email. You do not see it; only the person can open it.') })
+    if (pending.kind === 'sign-in-link') return run(async () => { await usersApi.sendSignInLink(user.id); onNotice("Sign-in link sent to the verified email. You don't see it; only the person can open it.") })
     if (pending.kind === 'reset') return run(async () => { await usersApi.sendPasswordReset(user.id, proof); onNotice('Password reset link sent. It works once, for one hour.') })
     const body = pending.field === 'email' ? { email_verified: pending.value } : { phone_verified: pending.value }
     return run(async () => { onUser(await usersApi.setVerification(user.id, body, proof)); onNotice(`${pending.field === 'email' ? 'Email' : 'Phone'} marked ${pending.value ? 'verified' : 'unverified'}.`) })
@@ -75,7 +75,7 @@ export function SecurityTab({
   const resendInvitation = () => run(async () => {
     const r = await usersApi.invite(user.id)
     onUser(r.user)
-    onNotice(r.delivery?.sent ? 'Invitation sent again.' : 'No invitation went out: ' + (r.delivery?.reason === 'email_not_configured' ? 'email sending is not configured.' : r.delivery?.reason === 'sms_not_sent' ? 'this account is phone-only, so the person signs in with the code sent to their phone.' : 'the email could not be sent.'))
+    onNotice(r.delivery?.sent ? 'Invitation sent again.' : 'No invitation went out: ' + (r.delivery?.reason === 'email_not_configured' ? "email sending isn't configured." : r.delivery?.reason === 'sms_not_sent' ? 'this account is phone-only, so the person signs in with the code sent to their phone.' : "the email couldn't be sent."))
   })
 
   const dialog = pending && (() => {
@@ -86,7 +86,7 @@ export function SecurityTab({
       case 'sign-in-link': return { title: 'Send a sign-in link?', confirm: 'Send link', body: 'The person gets an email with a one-time sign-in link, good for 15 minutes, at their verified email address. You never see the link, and it goes nowhere else.', danger: false }
       case 'verify': return pending.value
         ? { title: `Mark the ${pending.field} verified?`, confirm: 'Mark verified', body: 'Only do this if you know it belongs to the person. It lets them sign in with it.', danger: false }
-        : { title: `Mark the ${pending.field} unverified?`, confirm: 'Mark unverified', body: 'It stops counting as proof of who the person is until it is verified again.', danger: true }
+        : { title: `Mark the ${pending.field} unverified?`, confirm: 'Mark unverified', body: "It stops counting as proof of who the person is until it's verified again.", danger: true }
     }
   })()
 
@@ -94,7 +94,7 @@ export function SecurityTab({
 
   return (
     <div className="flex flex-col gap-7">
-      <SoftSection title="Contact" footnote="A new email or phone starts unverified. Mark it verified here once you are sure it is theirs.">
+      <SoftSection title="Contact" footnote="A new email or phone starts unverified. Mark it verified here once you're sure it's theirs.">
         <SoftList>
           <SoftListRow
             leading={<Mail />}
@@ -130,7 +130,7 @@ export function SecurityTab({
             <SoftListRow
               leading={<Mail />}
               title="Send a sign-in link"
-              subtitle={user.phone_only ? 'This account has no email. The person signs in with the code sent to their phone.' : 'For someone who cannot sign in. It goes to their verified email only.'}
+              subtitle={user.phone_only ? 'This account has no email. The person signs in with the code sent to their phone.' : "For someone who can't sign in. It goes to their verified email only."}
               trailing={<Button variant="outline" disabled={isSelf || user.phone_only || user.status !== 'active'} onClick={() => setPending({ kind: 'sign-in-link' })}>Send link</Button>}
             />
           )}

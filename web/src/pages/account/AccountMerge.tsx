@@ -44,7 +44,7 @@ export function AccountMerge() {
       setProofFor(null)
       setStep('confirm')
     } catch (err) {
-      setProofError(describeError(err, 'Could not start the merge.'))
+      setProofError(describeError(err, 'Couldn\'t start the merge.'))
     } finally { setLoading(false) }
   }
 
@@ -57,17 +57,17 @@ export function AccountMerge() {
       setMergeResult(await mergeApi.confirm(mergeReq.merge_id, code))
       setStep('done')
     } catch (err) {
-      setError(describeError(err, 'The merge did not complete.'))
+      setError(describeError(err, 'Couldn\'t complete the merge.'))
       setCode('')
     } finally { setLoading(false) }
   }
 
   return (
     <SoftPage>
-      <SoftPageHeader title="Merge accounts" subtitle="Combine two accounts into one" />
+      <SoftPageHeader title="Merge accounts" />
 
-      <Notice tone="warning" title="This action cannot be undone">
-        Merging moves the other account's login methods into this one and deactivates the other account. We send a code to that account's verified email or phone to prove it is yours.
+      <Notice tone="warning" title="This action can't be undone">
+        Merging moves the other account's sign-in methods into this one and deactivates the other account. We send a code to that account's verified email or phone to prove it's yours.
       </Notice>
 
       {step === 'identify' && (
@@ -111,8 +111,8 @@ export function AccountMerge() {
               />
               <p className="m-0 rounded-2xl bg-[var(--lx-bg-subtle)] p-4 text-body-sm leading-5">
                 {mergeReq.credentials_to_move === 1
-                  ? '1 login method'
-                  : `${mergeReq.credentials_to_move} login methods`} will move from the other account to this one.
+                  ? '1 sign-in method'
+                  : `${mergeReq.credentials_to_move} sign-in methods`} will move from the other account to this one.
               </p>
               <form onSubmit={handleConfirm} className="flex flex-col gap-4">
                 <SoftField label="6-digit code for the other account" htmlFor="merge-code">
@@ -150,18 +150,18 @@ export function AccountMerge() {
             </span>
             <h2 className="m-0 text-title-sm font-semibold">Accounts merged</h2>
             <p className="m-0 max-w-sm text-body-sm leading-5 text-[var(--lx-fg-muted)]">
-              {mergeResult ? `${mergeResult.credentials_moved} login method${mergeResult.credentials_moved === 1 ? '' : 's'} moved to this account.` : 'The login methods were moved to this account.'}
+              {mergeResult ? `${mergeResult.credentials_moved} sign-in method${mergeResult.credentials_moved === 1 ? '' : 's'} moved to this account.` : 'The sign-in methods were moved to this account.'}
               {mergeResult?.donor_deactivated ? ' The other account is deactivated.' : ''}
             </p>
             <Button className="mt-4" onClick={() => window.location.href = '/account/credentials'}>
-              View login methods
+              View sign-in methods
             </Button>
           </Card>
         </Tray>
       )}
       <ConfirmDialog
         isOpen={!!proofFor}
-        title="Confirm it is you"
+        title="Confirm it's you"
         confirmLabel="Send code"
         danger={false}
         stepUp="account_merge"
@@ -171,7 +171,7 @@ export function AccountMerge() {
         onCancel={() => { if (!loading) { setProofFor(null); setProofError(null) } }}
       >
         <p>
-          Merging moves the other account's login methods onto this one. Confirm it is you first, then we send a code
+          Merging moves the other account's sign-in methods onto this one. Confirm it's you first, then we send a code
           to the other account's verified email or phone.
         </p>
       </ConfirmDialog>

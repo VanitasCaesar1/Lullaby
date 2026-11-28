@@ -30,7 +30,7 @@ export function ApiKeys() {
   const fetchKeys = useCallback(() => {
     apiKeysApi.list()
       .then((list) => { setKeys(list); setError('') })
-      .catch((err) => setError(err?.message || 'Could not load your API keys.'))
+      .catch((err) => setError(err?.message || 'Couldn\'t load your API keys.'))
       .finally(() => setLoading(false))
   }, [])
 
@@ -49,7 +49,7 @@ export function ApiKeys() {
   }
 
   const revokeKey = async (id: string) => {
-    if (!await confirm({ title: 'Revoke this API key?', description: 'This cannot be undone.', confirmLabel: 'Revoke', destructive: true })) return
+    if (!await confirm({ title: 'Revoke this API key?', description: 'This can\'t be undone.', confirmLabel: 'Revoke', destructive: true })) return
     try {
       await apiKeysApi.revoke(id)
       fetchKeys()
@@ -64,7 +64,6 @@ export function ApiKeys() {
     <SoftPage>
       <SoftPageHeader
         title="API keys"
-        subtitle="Manage programmatic access to your account"
         actions={
           <Button disabled={!KEYS_AUTHENTICATE} onClick={() => setShowCreate(true)}>
             <Plus /> Create key
@@ -74,7 +73,7 @@ export function ApiKeys() {
 
       {!KEYS_AUTHENTICATE && (
         <Notice tone="info" title="API keys belong to an organization">
-          Lullaby has no personal API keys: a key owned by a person would outlive their seat. An Owner or Admin creates a key for a service under the organization's Developers tab. Any personal key you made earlier does not sign anything in and can be revoked below.
+          Lullaby has no personal API keys: a key owned by a person would outlive their seat. An Owner or Admin creates a key for a service under the organization's Developers tab. Any personal key you made earlier doesn't sign anything in and can be revoked below.
         </Notice>
       )}
 
@@ -82,7 +81,7 @@ export function ApiKeys() {
       <ErrorMessage error={error} />
 
       {loading ? <ListSkeleton rows={3} /> : keys.length > 0 ? (
-        <SoftSection title="Keys" footnote="Revoking a key cannot be undone.">
+        <SoftSection title="Keys" footnote="Revoking a key can't be undone.">
           <Tray>
             <SoftList>
               {keys.map((key) => (
@@ -108,7 +107,7 @@ export function ApiKeys() {
       <Dialog open={showCreate} onOpenChange={(open) => { if (!open) closeCreate() }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-title-sm font-semibold leading-6">{createdKey ? 'API key created' : 'Create API key'}</DialogTitle>
+            <DialogTitle>{createdKey ? 'API key created' : 'Create API key'}</DialogTitle>
             {!createdKey && <DialogDescription>Name the key after what will use it.</DialogDescription>}
           </DialogHeader>
           {createdKey ? (

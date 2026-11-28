@@ -30,6 +30,7 @@ part:label
 part:language-picker
 part:legal
 part:logo
+part:message
 part:page
 part:panel
 part:root

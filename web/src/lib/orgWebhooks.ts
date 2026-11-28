@@ -104,7 +104,7 @@ export function urlProblem(raw: string): string | null {
   const url = raw.trim()
   if (!url) return 'Enter the address that should receive events.'
   let parsed: URL
-  try { parsed = new URL(url) } catch { return 'That is not a valid address.' }
+  try { parsed = new URL(url) } catch { return "That isn't a valid address." }
   if (parsed.protocol !== 'https:') return 'The address must start with https://.'
   if (parsed.username || parsed.password) return 'The address must not contain a login.'
   const host = parsed.hostname.toLowerCase()

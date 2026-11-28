@@ -12,6 +12,7 @@ import {
 } from '@/lib/api-helpers'
 import { ConfirmDialog } from '@/components/dashboard/shared'
 import { fmt } from '@/lib/utils'
+import { getLocale } from '@/lib/i18n'
 import { RefreshCw } from 'lucide-react'
 
 const STORE_LABEL: Record<string, string> = {
@@ -32,7 +33,7 @@ function Figure({ label, value, tag, sub }: { label: string; value?: number; tag
       <div className="flex min-h-9 items-center text-heading font-semibold leading-9 tracking-tight tabular-nums">
         {typeof tag === 'object' ? <TintTag tone={tag.tone} className="h-7 text-body-sm">{tag.text}</TintTag>
           : typeof tag === 'string' ? <span className="truncate font-mono text-title-sm font-semibold">{tag}</span>
-          : <RollingNumber value={value ?? 0} format={{ maximumFractionDigits: 0 }} locales="en-IN" duration={500} />}
+          : <RollingNumber value={value ?? 0} format={{ maximumFractionDigits: 0 }} locales={getLocale()} duration={500} />}
       </div>
       {sub && <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">{sub}</p>}
     </Card>
@@ -83,7 +84,7 @@ export default function Secrets() {
     return (
       <SoftPage className="soft-skin">
         {header}
-        <ErrorMessage error={`Could not load secrets status: ${loadError}`} />
+        <ErrorMessage error={`Couldn't load secrets status: ${loadError}`} />
       </SoftPage>
     )
   }
@@ -104,19 +105,19 @@ export default function Secrets() {
       {header}
 
       {!status.enabled && (
-        <Notice tone="warning" title="Encryption is off">SECRETS_MASTER_KEYS is not set, so secrets are stored as they are and there is nothing to rotate to.</Notice>
+        <Notice tone="warning" title="Encryption is off">SECRETS_MASTER_KEYS isn't set, so secrets are stored as they are and there is nothing to rotate to.</Notice>
       )}
 
       {status.stores.some((s) => (s.untrusted ?? 0) > 0) && (
-        <Notice tone="warning" title="A signing key is not sealed">
-          A row in the signing keys holds a value that is not an encrypted key. It is never used or encrypted by a rotation; look at it. Old keys stay in SECRETS_MASTER_KEYS until it is gone.
+        <Notice tone="warning" title="A signing key isn't sealed">
+          A row in the signing keys holds a value that isn't an encrypted key. It's never used or encrypted by a rotation; look at it. Old keys stay in SECRETS_MASTER_KEYS until it's gone.
         </Notice>
       )}
 
       {result && (
         <Notice tone={result.failed > 0 ? 'warning' : 'positive'} title="Rotation finished">
           {fmt.number(result.rotated)} rows rewritten under {result.active_kid}
-          {result.failed > 0 ? `, ${fmt.number(result.failed)} could not be opened with any listed key and were left as they were.` : '.'}
+          {result.failed > 0 ? `, ${fmt.number(result.failed)} couldn't be opened with any listed key and were left as they were.` : '.'}
         </Notice>
       )}
 

@@ -6,6 +6,7 @@
  * the first). Hover or the arrow keys show a tooltip; a screen reader gets the same numbers as a table.
  */
 import { useEffect, useId, useRef, useState } from 'react'
+import { getLocale } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 export interface ChartSeries {
@@ -46,7 +47,7 @@ function useWidth() {
   return [ref, width] as const
 }
 
-const compact = new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 })
+const compact = (n: number) => new Intl.NumberFormat(getLocale(), { notation: 'compact', maximumFractionDigits: 1 }).format(n)
 
 export function TimeChart({
   kind, rows, series, ariaLabel, valueFormat, height = 220, className,
@@ -63,7 +64,7 @@ export function TimeChart({
   const [ref, width] = useWidth()
   const [active, setActive] = useState<number | null>(null)
   const gradient = `fade-${useId().replaceAll(':', '')}`
-  const fmtValue = valueFormat ?? ((n: number) => n.toLocaleString('en-IN'))
+  const fmtValue = valueFormat ?? ((n: number) => n.toLocaleString(getLocale()))
 
   const innerW = Math.max(0, width - MARGIN.left - MARGIN.right)
   const innerH = height - MARGIN.top - MARGIN.bottom
@@ -117,7 +118,7 @@ export function TimeChart({
             <g key={t}>
               <line x1={MARGIN.left} x2={width - MARGIN.right} y1={y(t)} y2={y(t)} stroke="var(--lx-border)" strokeWidth={1} />
               <text x={MARGIN.left - 8} y={y(t)} textAnchor="end" dominantBaseline="middle" fontSize={12} fill="var(--lx-fg-muted)">
-                {compact.format(t)}
+                {compact(t)}
               </text>
             </g>
           ))}

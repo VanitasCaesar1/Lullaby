@@ -63,7 +63,7 @@ export function codeText(code: string | undefined, err?: unknown): string | unde
  */
 const SERVER_TEXT: Record<string, string> = {
   // Organizations: ownership moves only with a transfer (adding, inviting or a role change).
-  use_transfer_ownership: 'Owner cannot be given when adding or inviting someone, or as a role. Add them first, then use Make owner to transfer ownership.',
+  use_transfer_ownership: "Owner can't be given when adding or inviting someone, or as a role. Add them first, then use Make owner to transfer ownership.",
   // Console session revoke: an unknown or already ended session is 404.
   session_not_found: 'That session has already ended.',
   // Bulk status, before anything is changed.
@@ -89,6 +89,6 @@ export function describeError(err: unknown, fallback?: string): string {
     if (err.status >= 500 && /^HTTP \d+$/.test(err.message)) return otherwise
     return consoleErrorText(err) ?? serverText(errorCode(err)) ?? (err.message || otherwise)
   }
-  if (err instanceof TypeError) return catalogue('error.network') ?? 'Could not reach the server. Check your connection and try again.'
+  if (err instanceof TypeError) return catalogue('error.network') ?? "Couldn't reach the server. Check your connection and try again."
   return err instanceof Error && err.message ? err.message : otherwise
 }

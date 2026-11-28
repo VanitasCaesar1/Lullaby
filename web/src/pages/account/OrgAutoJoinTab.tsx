@@ -63,7 +63,7 @@ export function OrgAutoJoinTab({ orgId, scopes }: { orgId: string; scopes: Accou
 
       <SoftSection
         title="Email domains"
-        footnote="People who sign up or sign in with a verified address on one of these domains join automatically. A domain only counts once it is verified."
+        footnote="People who sign up or sign in with a verified address on one of these domains join automatically. A domain only counts once it's verified."
       >
         <Tray>
           <Card className="flex flex-col gap-4 p-5">
@@ -95,7 +95,7 @@ export function OrgAutoJoinTab({ orgId, scopes }: { orgId: string; scopes: Accou
         </Tray>
       </SoftSection>
 
-      <SoftSection title="Default roles" footnote="Auto-join cannot grant roles that manage members or settings.">
+      <SoftSection title="Default roles" footnote="Auto-join can't grant roles that manage members or settings.">
         <Tray>
           <Card className="flex flex-col gap-4 p-5">
             <RolePicker roles={assignable} value={roles} onChange={setRoles} disabled={saving} />

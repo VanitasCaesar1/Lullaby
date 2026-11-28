@@ -29,7 +29,7 @@ export function DeleteAccount() {
       a.download = `account-export-${new Date().toISOString().slice(0, 10)}.json`
       a.click()
       URL.revokeObjectURL(url)
-    } catch (err) { setError(describeError(err, 'Could not prepare your export.')) }
+    } catch (err) { setError(describeError(err, 'Couldn\'t prepare your export.')) }
     finally { setExporting(false) }
   }
 
@@ -37,7 +37,7 @@ export function DeleteAccount() {
     <SoftPage>
       <SoftPageHeader title="Delete account" />
 
-      <SoftSection title="Export" footnote="Includes your profile, login history, active sessions and connected apps.">
+      <SoftSection title="Export" footnote="Includes your profile, sign-in history, active sessions and connected apps.">
         <Tray>
           <Card className="flex flex-col gap-4 p-5">
             <CardTitleRow title="Export your data" />
@@ -82,7 +82,7 @@ function DeleteFlow() {
     let live = true
     deletionApi.methods()
       .then((methods) => live && setPhase({ at: 'choose', methods }))
-      .catch((err) => live && setError(describeError(err, 'Could not load the ways to confirm. Reload the page.')))
+      .catch((err) => live && setError(describeError(err, 'Couldn\'t load the ways to confirm. Reload the page.')))
     return () => { live = false }
   }, [])
 
@@ -98,21 +98,21 @@ function DeleteFlow() {
       const proof = await deletionApi.password(password)
       setPassword('')
       setPhase({ at: 'confirm', proof: proof.proof_token })
-    }, 'That password did not work.')
+    }, 'That password didn\'t work.')
   }
 
   const sendCode = (channel: 'sms' | 'email') =>
     run(async () => {
       setCode('')
       setPhase({ at: 'code', challenge: await deletionApi.sendCode(channel) })
-    }, 'Could not send a code. Try again.')
+    }, 'Couldn\'t send a code. Try again.')
 
   const verify = (challenge: DeletionChallenge, value: string) => {
     if (value.length !== 6) return
     void run(async () => {
       const proof = await deletionApi.verifyCode(challenge.challenge_id, value)
       setPhase({ at: 'confirm', proof: proof.proof_token })
-    }, 'That code did not match.')
+    }, 'That code didn\'t match.')
   }
 
   const erase = (proof: string) =>
@@ -120,7 +120,7 @@ function DeleteFlow() {
       await deletionApi.deleteAccount(proof)
       setPhase({ at: 'deleted' })
       window.setTimeout(() => window.location.replace('/universal-login'), 2500)
-    }, 'Your account was not deleted. Try again.')
+    }, 'Your account wasn\'t deleted. Try again.')
 
   const errorNote = <ErrorMessage error={error} />
 
@@ -129,13 +129,13 @@ function DeleteFlow() {
   }
 
   if (phase.at === 'deleted') {
-    return <Notice tone="positive" title="Your account is deleted">You are signed out everywhere.</Notice>
+    return <Notice tone="positive" title="Your account is deleted">You're signed out everywhere.</Notice>
   }
 
   if (phase.at === 'confirm') {
     return (
       <div className="flex flex-col gap-4">
-        <Notice tone="warning" title="This cannot be undone">
+        <Notice tone="warning" title="This can't be undone">
           Your account, its sign-in methods and your memberships are erased now, and every device is signed out.
         </Notice>
         {errorNote}
@@ -166,11 +166,11 @@ function DeleteFlow() {
   const { methods } = phase
   const anyCode = methods.sms_hint || methods.email_hint
   if (!methods.password && !anyCode) {
-    return <p className="m-0 text-body-sm leading-6 text-[var(--lx-fg-muted)]">Add a verified email address or phone number, or set a password, to confirm that it is you.</p>
+    return <p className="m-0 text-body-sm leading-6 text-[var(--lx-fg-muted)]">Add a verified email address or phone number, or set a password, to confirm that it's you.</p>
   }
   return (
     <div className="flex flex-col gap-4">
-      <p className="m-0 text-body-sm leading-6 text-[var(--lx-fg-muted)]">Confirm that it is you first. Download your data above if you want a copy.</p>
+      <p className="m-0 text-body-sm leading-6 text-[var(--lx-fg-muted)]">Confirm that it's you first. Download your data above if you want a copy.</p>
       {methods.password ? (
         <form onSubmit={withPassword} className="flex flex-col gap-3">
           <PasswordField label="Password" value={password} onChange={setPassword} autoComplete="current-password" />

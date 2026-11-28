@@ -223,6 +223,8 @@ pub struct SmsService {
     product_name: RwLock<String>,
     cache: Option<Arc<CacheStore>>,
     observer: Option<Arc<dyn DeliveryObserver>>,
+    /// `[test_mode]`: fixed sign-in and sign-up codes for matching numbers, never sent.
+    test_mode: Option<Arc<lullaby_common::config::TestModeConfig>>,
 }
 
 impl SmsService {
@@ -234,7 +236,27 @@ impl SmsService {
             product_name: RwLock::new(product_name.to_string()),
             cache: None,
             observer: None,
+            test_mode: None,
         }
+    }
+
+    /// Turn on test mode (`[test_mode]`; the caller has refused it on production): a sign-in or
+    /// sign-up code for a matching number is the fixed code, made and checked here; no provider
+    /// (Message Central, the webhook or any other) is asked to send or check it.
+    pub fn with_test_mode(mut self, test_mode: lullaby_common::config::TestModeConfig) -> Self {
+        self.test_mode = test_mode.is_enabled().then(|| Arc::new(test_mode));
+        self
+    }
+
+    /// The fixed test-mode code `phone` gets for `action`, if any (sign-in and sign-up only).
+    pub fn test_mode_code(&self, phone: &str, action: OtpAction) -> Option<String> {
+        if !matches!(action, OtpAction::Login | OtpAction::Register) {
+            return None;
+        }
+        self.test_mode
+            .as_ref()?
+            .code_for_phone(phone)
+            .map(str::to_string)
     }
 
     /// The product name each code's text carries now.
@@ -367,6 +389,21 @@ impl SmsService {
         action: OtpAction,
         ttl_secs: u64,
     ) -> Result<PendingOtp, String> {
+        if let Some(code) = self.test_mode_code(phone, action) {
+            // Test mode: the fixed code, kept here as a hash like any code this service makes;
+            // nothing is sent and the provider never sees it (it works with SMS off, too).
+            let cache = self
+                .cache
+                .as_ref()
+                .ok_or_else(|| OTP_STORAGE_UNAVAILABLE.to_string())?;
+            let mut pending = PendingOtp::new(phone.to_string(), action, String::new(), ttl_secs);
+            pending.verification_id = stored_code(pending.request_id, &code);
+            pending.test_mode = true;
+            store_record(cache, &pending, ttl_secs).await?;
+            store_pointer(cache, &pending, ttl_secs).await?;
+            warn!(action = ?action, "Test-mode SMS code issued; nothing sent");
+            return Ok(pending);
+        }
         let active = self.current();
         let Some(backend) = active.backend.as_ref().filter(|_| active.is_enabled()) else {
             return Err("SMS authentication is not enabled".to_string());
@@ -450,14 +487,22 @@ impl SmsService {
         purposes: &[OtpAction],
     ) -> Result<bool, String> {
         let active = self.current();
-        let Some(backend) = active.backend.as_ref().filter(|_| active.is_enabled()) else {
+        let backend = active.backend.as_ref().filter(|_| active.is_enabled());
+        // A number in test mode is checked here whatever the provider; anything else needs one.
+        let test_number = purposes
+            .iter()
+            .any(|a| self.test_mode_code(phone, *a).is_some());
+        if backend.is_none() && !test_number {
             return Err("SMS authentication is not enabled".to_string());
-        };
+        }
 
-        // Only digits of the configured length ever reach the provider.
-        if otp.len() != active.config.otp_length as usize
-            || !otp.bytes().all(|b| b.is_ascii_digit())
-        {
+        // Only digits of the configured length ever reach the provider (a test code is six).
+        let length = if test_number {
+            6
+        } else {
+            active.config.otp_length as usize
+        };
+        if otp.len() != length || !otp.bytes().all(|b| b.is_ascii_digit()) {
             return Err("Invalid OTP code".to_string());
         }
 
@@ -508,11 +553,18 @@ impl SmsService {
         }
 
         let verified = match backend {
-            Backend::ProviderVerified(mc) => mc
+            // Test mode: the fixed code's hash, checked here; the provider never sees it.
+            _ if pending.test_mode => bool::from(
+                stored_code(pending.request_id, otp)
+                    .as_bytes()
+                    .ct_eq(pending.verification_id.as_bytes()),
+            ),
+            None => return Err("SMS authentication is not enabled".to_string()),
+            Some(Backend::ProviderVerified(mc)) => mc
                 .validate_otp(&pending.verification_id, phone, otp)
                 .await
                 .map_err(|e| format!("OTP validation failed: {e}"))?,
-            Backend::Delivery(_) => bool::from(
+            Some(Backend::Delivery(_)) => bool::from(
                 stored_code(pending.request_id, otp)
                     .as_bytes()
                     .ct_eq(pending.verification_id.as_bytes()),

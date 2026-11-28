@@ -13,7 +13,7 @@ export function MembershipsTab({ userId, onOpenOrg }: { userId: string; onOpenOr
   const [rows, setRows] = useState<Membership[] | null>(null)
   const [error, setError] = useState('')
   useEffect(() => {
-    usersApi.memberships(userId).then(setRows).catch((e) => { setRows([]); setError(e?.message || 'Could not load organizations.') })
+    usersApi.memberships(userId).then(setRows).catch((e) => { setRows([]); setError(e?.message || "Couldn't load organizations.") })
   }, [userId])
 
   if (!rows) return <ListSkeleton rows={3} label="Loading organizations" />
@@ -21,7 +21,7 @@ export function MembershipsTab({ userId, onOpenOrg }: { userId: string; onOpenOr
     <div className="flex flex-col gap-3">
       <ErrorMessage error={error} />
       {rows.length === 0 ? (
-        <Card><EmptyState title="No organizations">This person is not a member of any organization.</EmptyState></Card>
+        <Card><EmptyState title="No organizations">This person isn't a member of any organization.</EmptyState></Card>
       ) : (
         <SoftList>
           {rows.map((m) => (

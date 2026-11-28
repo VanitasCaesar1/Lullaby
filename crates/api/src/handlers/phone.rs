@@ -126,7 +126,9 @@ pub async fn request_otp(
     protection::precheck_send(&state, Who::Identifier(&req.phone)).await;
 
     // Check if SMS is enabled
-    if !state.sms_service.is_enabled() {
+    // A number in test mode works with SMS off: its code is never sent.
+    if !state.sms_service.is_enabled() && !super::test_mode::phone_in_test_mode(&state, &req.phone)
+    {
         return Err(ApiError::from_code(
             ErrorCode::PhoneNotConfigured,
             "Phone authentication is not configured",
@@ -181,10 +183,15 @@ pub async fn request_otp(
         .send_otp(&req.phone, action, state.config.security.otp_ttl_secs)
         .await
     {
-        Ok(pending) => Ok(Json(RequestOtpResponse {
-            request_id: pending.request_id.to_string(),
-            message: "If this phone number is valid, an OTP has been sent.".to_string(),
-        })),
+        Ok(pending) => {
+            if pending.test_mode {
+                super::test_mode::audit_phone_use(&state, &headers, &req.phone, "send").await;
+            }
+            Ok(Json(RequestOtpResponse {
+                request_id: pending.request_id.to_string(),
+                message: "If this phone number is valid, an OTP has been sent.".to_string(),
+            }))
+        }
         Err(e) => {
             // Log the real error but return a generic success-like response
             // to prevent enumeration via error differentiation.
@@ -450,6 +457,9 @@ pub async fn verify_otp(
         )));
     }
 
+    if super::test_mode::phone_in_test_mode(&state, &req.phone) {
+        super::test_mode::audit_phone_use(&state, &headers, &req.phone, "verify").await;
+    }
     let (user, is_new) = resolve_phone_user(&state, &headers, &req.phone).await?;
     require_org_sign_in_by_phone(&state, &user, &req.phone).await?;
     let step = passwordless_second_factor(

@@ -32,7 +32,7 @@ describe('the key panels', () => {
   })
 
   it('says why this server cannot hold a key, without a secret or a setting name', () => {
-    expect(UNAVAILABLE_TEXT).toContain('cannot hold a signing key')
+    expect(UNAVAILABLE_TEXT).toContain("can't hold a signing key")
     expect(UNAVAILABLE_TEXT).not.toMatch(/SECRETS_MASTER_KEYS/)
   })
 })
@@ -43,7 +43,7 @@ describe('signRequestsNote', () => {
     expect(signRequestsNote({ on: true, keyPanel: 'ready' })).toContain('signed with this connection')
     expect(signRequestsNote({ on: false, keyPanel: 'ready' })).toMatch(/^Off\./)
     expect(signRequestsNote({ on: false, keyPanel: 'prepare' })).toContain('Prepare the connection first')
-    expect(signRequestsNote({ on: false, keyPanel: 'unavailable' })).toContain('cannot hold')
+    expect(signRequestsNote({ on: false, keyPanel: 'unavailable' })).toContain("can't hold")
   })
 })
 
@@ -65,7 +65,7 @@ describe('test result reasons', () => {
   })
 
   it('has a text for a decryption failure and none for other reasons', () => {
-    expect(testReasonText('assertion_decrypt_failed')).toContain('could not decrypt')
+    expect(testReasonText('assertion_decrypt_failed')).toContain("couldn't decrypt")
     expect(testReasonText('verification_failed')).toBeNull()
     expect(testReasonText(null)).toBeNull()
   })

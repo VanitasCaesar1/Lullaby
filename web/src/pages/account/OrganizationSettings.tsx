@@ -74,7 +74,7 @@ function SecurityTab({ orgId, isAdmin }: { orgId: string; isAdmin: boolean }) {
           !isAdmin
             ? 'This setting is changed by a platform administrator. Ask them if your organization needs it.'
             : required === null
-              ? 'The current setting could not be loaded. Choose one to apply it.'
+              ? "The current setting couldn't be loaded. Choose one to apply it."
               : undefined
         }
       >
@@ -102,7 +102,7 @@ function SecurityTab({ orgId, isAdmin }: { orgId: string; isAdmin: boolean }) {
                   label="Second factor requirement"
                   value={required === true ? 'require' : required === false ? 'off' : ''}
                   onChange={(v) => { if ((v === 'require') !== required) { setError(''); setSuccess(''); setPending(v === 'require') } }}
-                  items={[{ value: 'require', label: 'Require' }, { value: 'off', label: 'Do not require' }]}
+                  items={[{ value: 'require', label: 'Require' }, { value: 'off', label: "Don't require" }]}
                 />
               </div>
             )}
@@ -112,7 +112,7 @@ function SecurityTab({ orgId, isAdmin }: { orgId: string; isAdmin: boolean }) {
       <ConfirmDialog
         isOpen={pending !== null}
         title={pending ? 'Require a second factor?' : 'Stop requiring a second factor?'}
-        confirmLabel={pending ? 'Require' : 'Do not require'}
+        confirmLabel={pending ? 'Require' : "Don't require"}
         danger={pending === false}
         stepUp="console_org_mfa_change"
         pending={saving}
@@ -170,7 +170,7 @@ export function OrganizationSettings({ orgId }: { orgId: string }) {
     return (
       <SoftPage>
         <SoftPageHeader title="Organization" onBack={back} />
-        <Notice tone="error" action={backLink}>{error || 'You do not have access to this organization'}</Notice>
+        <Notice tone="error" action={backLink}>{error || "You don't have access to this organization"}</Notice>
       </SoftPage>
     )
   }

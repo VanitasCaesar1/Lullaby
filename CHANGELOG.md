@@ -145,6 +145,11 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
   characters) pre-fills the hosted sign-in, which removes it from its address and from every copy it parks;
   `/universal-login` and `/magic/*` send `Referrer-Policy: no-referrer`. `screen_hint=sign-up` opens the page as
   sign-up when the app allows it. PAR now also carries `prompt`, `organization` and `ui_locales`.
+- Test mode for phone numbers: `[test_mode] identifiers` (`TEST_MODE_IDENTIFIERS`) also takes E.164 patterns with an
+  optional trailing `*` (`+9100000000*`), matched on the number as the SMS sign-in stores it. A matching number gets
+  `TEST_MODE_CODE` as its sign-in and sign-up SMS code on `/otp/send`, `/otp/verify` and the older `/phone/otp/*`; no
+  SMS is sent and no provider (Message Central, the webhook) is asked to send or check it, so it works with SMS off.
+  Each use is audited as `TestMode.CodeUsed` with `channel: "sms"`. Production still refuses test mode.
 - Design system, phase 1 (`docs/designs/design-system.md`): the web's tokens in three layers, generated from one table
   (`web/scripts/gen-tokens.mjs`): 12-step accent, grey and status scales (`--lx-accent-1…12` …), the semantic tokens
   components read (`--lx-bg`, `--lx-fg`, `--lx-solid`, `--lx-danger-fg` …), a type scale (`text-caption` …
@@ -176,6 +181,12 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
   its font stack, and corners at radius step 3 times its radius factor, capped at 12px; one 600px layout, sentence-case
   buttons, a plain-text part for every message and a footer at 4.5:1. `#0071E3`, `#666` and `#999` are gone.
 - `GET /signed-out`, the hosted "Signed out" page (on the sign-in frame, translated).
+- Design system, phase 5: the system written down. `docs/src/design/` (principles, surfaces, colour, type, space and
+  radius, elevation and motion, components, patterns, content, the branding contract with its part names, emails,
+  accessibility, governance); `docs/src/advanced/branding.md` is the operator's how-to. The agent skill
+  `.claude/skills/auth-ui/SKILL.md` is generated from those pages (`scripts/gen-agent-skill.mjs`; `check:design`
+  fails when it is stale) and the outdated `.cursor` copy is gone. The console stays in Lullaby's own colours and
+  shows the operator's wordmark. A `message` part names the brand's line above the card.
 - Branding per organization: an organization's logo, icon, colours, message, help link and name go over the app's and
   the deployment's on its sign-ins (`organization` on `/authorize` and the hosted pages, invitations, its SSO). Edited
   in the console (`/admin/organizations/:id/branding`, step-up) and by the organization's admins with

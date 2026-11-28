@@ -96,7 +96,7 @@ describe('revoke', () => {
   })
 
   it('is held back where the server says revoking is not enabled (production, D19)', () => {
-    expect(revokeBlock(response([active], { revoke_enabled: false }), active, true)).toMatch(/not enabled/)
+    expect(revokeBlock(response([active], { revoke_enabled: false }), active, true)).toMatch(/isn't enabled/)
   })
 
   it('always asks for a replacement when it revokes the active key, and never otherwise', () => {

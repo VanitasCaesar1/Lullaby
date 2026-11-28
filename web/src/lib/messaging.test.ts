@@ -64,7 +64,7 @@ describe('the provider form', () => {
     const hook = emailView({ saved: { provider: 'webhook', settings: { from_email: 'id@acme.example', webhook_url: 'https://a.example/in' }, secrets: [{ name: 'webhook_secret', label: 'Signing secret', set: true, last4: 'abcd' }], updated_at: '2026-11-20T10:00:00Z', updated_by: null } })
     const moved = { ...formFromView(hook), webhook_url: 'https://b.example/in' }
     expect(secretFields(hook, 'email', moved)[0]).toMatchObject({ keep: false, required: true })
-    expect(secretFields(hook, 'email', moved)[0].hint).toMatch(/not sent to a new address/)
+    expect(secretFields(hook, 'email', moved)[0].hint).toMatch(/isn't sent to a new address/)
   })
 
   it('refuses what the server would refuse', () => {

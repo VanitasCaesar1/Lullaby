@@ -57,7 +57,7 @@ export function policyChangeText(field: PolicyField, value: boolean): { title: s
           }
         : {
             title: 'Turn the password fallback off?',
-            body: 'Members cannot sign in with a password. With single sign-on required, only the identity provider works (owners keep their emergency sign-in).',
+            body: "Members can't sign in with a password. With single sign-on required, only the identity provider works (owners keep their emergency sign-in).",
             confirm: 'Turn off',
           }
     case 'auto_provision_users':
@@ -101,7 +101,7 @@ export function policyCodeText(code: string, strandedOwners = 0): string {
     case 'policy_changed':
       return 'Someone else changed the policy. Close this and try again.'
     default:
-      return 'This change is not allowed right now.'
+      return "This change isn't allowed right now."
   }
 }
 
@@ -112,7 +112,7 @@ export function policyErrorText(err: unknown): string {
     if (typeof body.error === 'string' && body.error !== 'step_up_required') {
       const n = typeof body.stranded_owners === 'number' ? body.stranded_owners : 0
       const text = policyCodeText(body.error, n)
-      if (text !== 'This change is not allowed right now.') return text
+      if (text !== "This change isn't allowed right now.") return text
     }
   }
   return err instanceof Error ? err.message : 'Something went wrong. Try again.'

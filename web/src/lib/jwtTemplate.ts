@@ -174,14 +174,14 @@ export function problems(rows: ClaimRow[], limits: TemplateLimits): Problem[] {
 }
 
 const REASONS: Record<string, string> = {
-  unknown_source: 'reads something a template cannot read',
-  invalid_path: 'has a metadata path that is not valid',
-  invalid_value: 'has a value that is not a short text, a number or true or false',
+  unknown_source: "reads something a template can't read",
+  invalid_path: "has a metadata path that isn't valid",
+  invalid_value: "has a value that isn't a short text, a number or true or false",
   both_from_and_literal: 'has both a source and a value; it needs one',
   missing_value: 'has neither a source nor a value',
   default_needs_from: 'has a default but no source',
-  unknown_field: 'has a field that is not part of a claim',
-  not_an_object: 'is not an object',
+  unknown_field: "has a field that isn't part of a claim",
+  not_an_object: "isn't an object",
   invalid_name: 'A claim name is a lowercase letter, then up to 31 lowercase letters, digits or underscores.',
   too_many_claims: 'A template has at most 16 claims.',
   missing_claims: 'The template has no claims object.',

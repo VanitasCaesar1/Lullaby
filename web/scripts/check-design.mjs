@@ -13,12 +13,15 @@
 //   tokens    tokens.css is not what gen-tokens.mjs makes → run node scripts/gen-tokens.mjs
 //   copy      words on a hosted page that skip the catalogues → tr('key', 'English') or brandText(brand, 'key', 'English')
 //             with the key in src/i18n/en.ts and hi.ts (section 8)
+//   skill     .claude/skills/auth-ui/SKILL.md is not what docs/src/design/ makes → run node scripts/gen-agent-skill.mjs
+//             (from the repository root; skipped where ../scripts/ is absent, as in the image build's context)
 //
 // check-design.baseline.json lists the violations that existed when a rule was added, by file and rule; the check
 // fails only when a file has more than its baseline. Clear a file's entry when you fix it (`--write-baseline` rewrites
 // the file from what is there now; use it only to remove entries, never to accept new ones). A single value that must
 // stay can carry `design-allow: <rule> (<why>)` on its line.
 import { readFile, readdir, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -195,7 +198,7 @@ async function main() {
       for (const m of text.matchAll(/\bstyle=\{/g)) add('style', m.index, 'inline style: use a token or a class (or add the file to the allowlist with a reason)')
       if (f.endsWith('.tsx') && isHosted(rel)) {
         for (const w of untranslated(text, f)) {
-          add('copy', w.index, `"${w.text.length > 60 ? `${w.text.slice(0, 57)}…` : w.text}": a hosted page's words come from the catalogues, tr('key', 'English') with the key in src/i18n/en.ts, hi.ts and es.ts`)
+          add('copy', w.index, `"${w.text.length > 60 ? `${w.text.slice(0, 57)}…` : w.text}": a hosted page's words come from the catalogues, tr('key', 'English') with the key in src/i18n/en.ts and hi.ts`)
         }
       }
     }
@@ -230,6 +233,17 @@ async function main() {
     execFileSync(process.execPath, [path.join(webRoot, 'scripts/gen-tokens.mjs'), '--check'], { stdio: 'pipe' })
   } catch {
     found.push({ rel: 'styles/tokens.css', rule: 'tokens', line: 1, message: 'stale: run `node scripts/gen-tokens.mjs`' })
+  }
+
+  // The agent skill is what the design docs make (docs/src/design/, written by the repository's scripts/gen-agent-skill.mjs).
+  // The image build's context leaves out the repository's scripts/, so the check runs only where the script is.
+  const skillScript = path.join(webRoot, '../scripts/gen-agent-skill.mjs')
+  if (existsSync(skillScript)) {
+    try {
+      execFileSync(process.execPath, [skillScript, '--check'], { stdio: 'pipe' })
+    } catch {
+      found.push({ rel: path.relative(srcRoot, path.join(webRoot, '../.claude/skills/auth-ui/SKILL.md')), rule: 'skill', line: 1, message: 'stale: run node scripts/gen-agent-skill.mjs' })
+    }
   }
 
   const counts = {}

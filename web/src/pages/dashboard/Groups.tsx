@@ -31,7 +31,7 @@ export default function Groups() {
 
   const fetchGroups = useCallback(() => {
     setLoading(true)
-    groupApi.list().then((g) => { setGroups(g); setError('') }).catch((err) => setError(err?.message || 'Could not load groups.')).finally(() => setLoading(false))
+    groupApi.list().then((g) => { setGroups(g); setError('') }).catch((err) => setError(err?.message || "Couldn't load groups.")).finally(() => setLoading(false))
   }, [])
 
   useEffect(() => { fetchGroups() }, [fetchGroups])
@@ -43,7 +43,7 @@ export default function Groups() {
       setShowCreate(false); setName(''); setDesc('')
       fetchGroups()
     } catch (err: any) {
-      setCreateError(err?.message || 'Could not create the group.')
+      setCreateError(err?.message || "Couldn't create the group.")
     } finally { setCreating(false) }
   }
 
@@ -55,7 +55,7 @@ export default function Groups() {
       setToDelete(null)
       fetchGroups()
     } catch (err: any) {
-      setDeleteError(err?.message || 'Could not delete the group.')
+      setDeleteError(err?.message || "Couldn't delete the group.")
     } finally { setDeleting(false) }
   }
 
@@ -63,7 +63,7 @@ export default function Groups() {
     setSelectedGroup(group)
     setLoadingMembers(true); setMemberError('')
     try { setMembers(await groupApi.members(group.id)) }
-    catch (err: any) { setMembers([]); setMemberError(err?.message || 'Could not load members.') }
+    catch (err: any) { setMembers([]); setMemberError(err?.message || "Couldn't load members.") }
     finally { setLoadingMembers(false) }
   }
 
@@ -74,7 +74,7 @@ export default function Groups() {
       await groupApi.addMember(selectedGroup.id, addUserId.trim())
       setAddUserId('')
       setMembers(await groupApi.members(selectedGroup.id))
-    } catch (err: any) { setMemberError(err?.message || 'Could not add the member.') }
+    } catch (err: any) { setMemberError(err?.message || "Couldn't add the member.") }
   }
 
   const removeMember = async (userId: string) => {
@@ -83,7 +83,7 @@ export default function Groups() {
     try {
       await groupApi.removeMember(selectedGroup.id, userId)
       setMembers(m => m.filter(x => x.user_id !== userId))
-    } catch (err: any) { setMemberError(err?.message || 'Could not remove the member.') }
+    } catch (err: any) { setMemberError(err?.message || "Couldn't remove the member.") }
   }
 
   return (
@@ -144,7 +144,7 @@ export default function Groups() {
       <Dialog open={!!selectedGroup} onOpenChange={(o) => { if (!o) setSelectedGroup(null) }}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="pr-8 text-title-sm leading-6 font-semibold">{selectedGroup?.name ?? 'Group'}</DialogTitle>
+            <DialogTitle className="pr-8">{selectedGroup?.name ?? 'Group'}</DialogTitle>
           </DialogHeader>
           {selectedGroup && (
             <div className="flex flex-col gap-4">
@@ -189,7 +189,7 @@ export default function Groups() {
         onConfirm={handleDelete}
         onCancel={() => setToDelete(null)}
       >
-        <p>The group and its memberships are removed. The users themselves are not changed.</p>
+        <p>The group and its memberships are removed. The users themselves aren't changed.</p>
       </ConfirmDialog>
     </SoftPage>
   )

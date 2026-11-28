@@ -15,8 +15,8 @@ const MODES: { id: Mode; label: string }[] = [
 export function deliveryText(d: Delivery | null): string {
   if (!d) return ''
   if (d.sent) return 'The invitation email is on its way.'
-  if (d.reason === 'email_not_configured') return 'Email sending is not configured here, so no invitation went out.'
-  if (d.reason === 'send_failed') return 'The invitation email could not be sent. Use Resend invitation to try again.'
+  if (d.reason === 'email_not_configured') return "Email sending isn't configured here, so no invitation went out."
+  if (d.reason === 'send_failed') return "The invitation email couldn't be sent. Use Resend invitation to try again."
   if (d.reason === 'sms_not_sent') return 'No message was sent. The person signs in with the code sent to their phone.'
   return 'No invitation went out.'
 }
@@ -66,7 +66,7 @@ export function CreateUserDialog({
     } catch (err: any) {
       setError(err?.status === 409
         ? 'That email or phone number already belongs to another account.'
-        : err?.message || 'Could not create the user.')
+        : err?.message || "Couldn't create the user.")
     } finally {
       setBusy(false)
     }

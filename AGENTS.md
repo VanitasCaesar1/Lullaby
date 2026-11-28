@@ -60,7 +60,10 @@ links the system libxml2 next to Homebrew's crashes with SIGSEGV; `.cargo/config
    files. `config.toml` never holds a secret (`*_env` keys name variables instead).
 6. Nothing in this repository is specific to one company, product, country or provider. Names, sign-in methods,
    message providers, clients, retention periods and compliance clocks are configuration; keep new features that way.
-7. Before any UI work in `web/`, read `.claude/skills/auth-ui/SKILL.md`.
+7. Before any UI work in `web/` or the emails, read the design system in `docs/src/design/` (the rules), or its digest
+   `.claude/skills/auth-ui/SKILL.md`. The skill is generated from those pages by `scripts/gen-agent-skill.mjs`: change
+   the pages and run `node scripts/gen-agent-skill.mjs`, never edit the skill by hand (`npm run check:design` fails
+   while it is stale).
 8. Definition of done: the gates above green locally, a test that failed before the fix, a reviewed diff, and the
    mdBook updated when behaviour changes.
 

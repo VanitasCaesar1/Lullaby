@@ -37,7 +37,7 @@ export default function SetupLinkCard({ orgId, orgName, canManage }: { orgId: st
       const res = await setupLinkApi.get(orgId)
       setLink(res.link); setAvailable(res.available_intents)
     } catch (err) {
-      setLink(null); setError(describeError(err, 'Could not load the setup link.'))
+      setLink(null); setError(describeError(err, "Couldn't load the setup link."))
     }
   }, [orgId])
 
@@ -59,7 +59,7 @@ export default function SetupLinkCard({ orgId, orgName, canManage }: { orgId: st
       setLink(res); setIssuing(false); setSentNote(true)
       await load()
     } catch (err) {
-      setFormError(describeError(err, 'Could not issue the link.'))
+      setFormError(describeError(err, "Couldn't issue the link."))
     } finally { setBusy(false) }
   }
 
@@ -70,7 +70,7 @@ export default function SetupLinkCard({ orgId, orgName, canManage }: { orgId: st
       setRevoking(false); setSentNote(false)
       await load()
     } catch (err) {
-      setError(describeError(err, 'Could not revoke the link.'))
+      setError(describeError(err, "Couldn't revoke the link."))
     } finally { setBusy(false) }
   }
 
@@ -136,7 +136,7 @@ export default function SetupLinkCard({ orgId, orgName, canManage }: { orgId: st
         </fieldset>
         <SelectField label="Works for" value={days} options={expiryChoices().map((c) => ({ id: String(c.days), label: c.label }))} onChange={setDays} />
         <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">
-          Passkeys and authenticator apps added to your organization's people after this moment will not count as proof for it.
+          Passkeys and authenticator apps added to your organization's people after this moment won't count as proof for it.
         </p>
       </FormDialog>
 

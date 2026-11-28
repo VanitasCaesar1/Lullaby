@@ -156,6 +156,9 @@ export const dims = {
   'control-sm': 'calc(2.5rem * var(--lx-density))',
   'control-md': 'calc(2.75rem * var(--lx-density))',
   'control-lg': 'calc(3rem * var(--lx-density))',
+  // The hosted card's field (52px) and a card's padding (18px), each times the density.
+  'input-height': 'calc(3.25rem * var(--lx-density))',
+  'card-padding': 'calc(18px * var(--lx-density))',
   // Motion: exits take about 70% of the enter time; nothing someone tapped eases in.
   'duration-fast': '120ms',
   'duration-base': '200ms',
@@ -246,7 +249,8 @@ function build() {
  *
  * Layer 1  scales      --lx-accent-1…12, --lx-gray-1…12, --lx-red/green/amber/blue-1…12 (fixed)
  * Layer 2  semantics   --lx-bg, --lx-surface, --lx-fg, --lx-border, --lx-ring, --lx-solid, --lx-danger-fg …
- * Layer 3  components  --lx-tray, --lx-input-bg, --lx-shadow-action, --lx-radius-control, --lx-control-md …
+ * Layer 3  components  --lx-tray, --lx-input-bg, --lx-shadow-action, --lx-radius-control, --lx-control-md,
+ *                      --lx-input-height, --lx-card-padding …
  * Components read Layer 2 (and the few Layer 3 tokens) only.
  *
  * Light is :root; dark follows <html data-theme="dark"> (written before first paint by index.html, see
@@ -337,7 +341,7 @@ ${Object.entries(dims).map(([k, val]) => decl(`lx-${k}`, val)).join('\n')}
   ]
   out.push('}\n')
   out.push(`/* The Tailwind theme, from the same table. */\n@theme inline {\n${theme.join('\n')}\n}\n`)
-  out.push(`/* Tailwind's own rounded-* scale (xl 16, 2xl 24, 3xl 32), kept for the vendored parts. */
+  out.push(`/* Tailwind's own rounded-* scale (xl 16, 2xl 24, 3xl 32), kept for the pages that still use it; the shared parts use the steps. */
 @theme {
   --radius-xs: 0.125rem;
   --radius-sm: 0.25rem;

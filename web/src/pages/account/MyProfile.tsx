@@ -36,7 +36,7 @@ export function MyProfile() {
 
   return (
     <SoftPage>
-      <SoftPageHeader title="Profile" subtitle="Manage your personal information" />
+      <SoftPageHeader title="Profile" />
 
       <OpenAppLink app={user?.sso_app} />
       <SuccessMessage>{success}</SuccessMessage>

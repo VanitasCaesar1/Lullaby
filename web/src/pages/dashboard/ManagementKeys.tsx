@@ -85,7 +85,7 @@ export default function ManagementKeys() {
     return (
       <SoftPage className="soft-skin">
         {header}
-        <ErrorMessage error={`Could not load the management keys: ${loadError}`} />
+        <ErrorMessage error={`Couldn't load the management keys: ${loadError}`} />
       </SoftPage>
     )
   }
@@ -106,7 +106,7 @@ export default function ManagementKeys() {
 
       <SoftSection
         title="Keys"
-        footnote="A key acts as the Owner who created it, never above the Admin role, and only within its scopes. It stops working when it expires, when it is revoked, or when that Owner loses console access. Changes made with a key are in the audit log with the key's id."
+        footnote="A key acts as the Owner who created it, never above the Admin role, and only within its scopes. It stops working when it expires, when it's revoked, or when that Owner loses console access. Changes made with a key are in the audit log with the key's id."
       >
         {keys.length === 0 ? (
           <EmptyState title="No management keys">Create one for a deployment script or a CI job. Send it as <code className="font-mono">Authorization: Bearer lsa_…</code>.</EmptyState>
@@ -206,11 +206,11 @@ export default function ManagementKeys() {
       <Dialog open={!!secret} onOpenChange={(open) => { if (!open) setSecret(null) }}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="pr-8 text-title-sm leading-6 font-semibold">{secret ? `Key for ${secret.name}` : 'Key'}</DialogTitle>
+            <DialogTitle className="pr-8">{secret ? `Key for ${secret.name}` : 'Key'}</DialogTitle>
           </DialogHeader>
           {secret && (
             <div className="flex flex-col gap-3 text-body-sm leading-5 text-[var(--lx-fg-muted)]">
-              <Notice tone="warning">Copy it now. This is the only time it is shown, and it cannot be shown again. Lullaby keeps only a fingerprint of it.</Notice>
+              <Notice tone="warning">Copy it now. This is the only time it's shown, and it can't be shown again. Lullaby keeps only a fingerprint of it.</Notice>
               <CopyValue value={secret.value} label="Copy key" data-testid="one-time-secret" />
               <p className="m-0">Send it as <code className="font-mono">Authorization: Bearer …</code> to the console's API routes its scopes open.</p>
             </div>
@@ -230,7 +230,7 @@ export default function ManagementKeys() {
         onConfirm={revoke}
         onCancel={() => setRevoking(null)}
       >
-        <p>{revoking ? `"${revoking.name}" stops working at once for every script that uses it. This cannot be undone.` : ''}</p>
+        <p>{revoking ? `"${revoking.name}" stops working at once for every script that uses it. This can't be undone.` : ''}</p>
       </ConfirmDialog>
     </SoftPage>
   )

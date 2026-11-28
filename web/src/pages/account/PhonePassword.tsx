@@ -30,8 +30,8 @@ export function PhonePassword() {
     e.preventDefault()
     setError('')
     if (password.length < 8) { setError('Password must be at least 8 characters'); return }
-    if (password !== confirmPw) { setError('Passwords do not match'); return }
-    if (!reauthReady(false, proof)) { setError('Send yourself a code and enter it to confirm it is you'); return }
+    if (password !== confirmPw) { setError("Passwords don't match"); return }
+    if (!reauthReady(false, proof)) { setError("Send yourself a code and enter it to confirm it's you"); return }
     setSaving(true)
     try {
       const res = await accountApi.setPhonePassword(password, proof.requestId, proof.otp.trim())
@@ -67,12 +67,12 @@ export function PhonePassword() {
         )}
       </div>
 
-      <SoftSection title="Password" footnote="We confirm it is you with a one-time code before the password is added.">
+      <SoftSection title="Password" footnote="We confirm it's you with a one-time code before the password is added.">
         <Tray>
           <Card className="p-5">
             {!canProve ? (
               <Notice tone="warning">
-                Verify a phone number or an email before you set a password. We need one of them to confirm it is you.
+                Verify a phone number or an email before you set a password. We need one of them to confirm it's you.
               </Notice>
             ) : (
               <form onSubmit={handleSubmit} className="flex flex-col gap-4">

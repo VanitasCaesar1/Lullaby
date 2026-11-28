@@ -138,7 +138,7 @@ export default function Providers() {
             Add a provider so people can sign in with a work account.
           </EmptyState>
         ) : (
-          <SoftSection footnote="Register each redirect URI with its provider before it is enabled.">
+          <SoftSection footnote="Register each redirect URI with its provider before it's enabled.">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -251,7 +251,7 @@ export default function Providers() {
         onConfirm={remove}
         onCancel={() => setToDelete(null)}
       >
-        <p>Delete <span className="font-semibold text-[var(--lx-fg)]">{toDelete?.display_name}</span> ({toDelete?.id})? People can no longer sign in with it. If it is listed under Settings, Social sign-in, switch it off there too.</p>
+        <p>Delete <span className="font-semibold text-[var(--lx-fg)]">{toDelete?.display_name}</span> ({toDelete?.id})? People can no longer sign in with it. If it's listed under Settings, Social sign-in, switch it off there too.</p>
       </ConfirmDialog>
     </SoftPage>
   )
