@@ -36,6 +36,10 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
 
 ### Changed
 
+- **Security:** `POST /register/email/complete` no longer issues tokens while the MFA policy requires a second factor
+  (`mandatory`, or an organization that owns the address's domain and requires MFA). It answers the enrolment
+  challenge instead (`requires_mfa`, `enrollment_required`, `mfa_token`), as a password sign-in does; the hosted
+  sign-up goes on to the enrolment step.
 - `/authorize` refuses what it cannot honour, as a redirect to the app: `prompt=none` with `interaction_required`,
   `prompt=select_account` with `account_selection_required`, a signed `request` object with `request_not_supported`
   (PAR refuses a pushed one with `400 request_not_supported`).
@@ -43,6 +47,10 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
   /authorize` and `POST /authorize/consent` answer `403 terms_required`, and `GET /authorize` and the browser social
   sign-in send the person to the hosted page, whose terms step runs first. The hosted sign-in, SSO and magic-link
   pages show the terms instead of a refusal.
+
+### Fixed
+
+- `lullaby_info{version}` carries the server's version instead of `1.0.0`.
 
 ### Added
 

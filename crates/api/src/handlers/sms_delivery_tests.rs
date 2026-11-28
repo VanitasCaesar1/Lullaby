@@ -16,10 +16,10 @@ use crate::test_support::{
     app_for, request_json, test_database_url, test_redis, test_state_with_cache,
 };
 
-type Inbox = Arc<Mutex<Vec<(HeaderMap, Vec<u8>)>>>;
+pub(super) type Inbox = Arc<Mutex<Vec<(HeaderMap, Vec<u8>)>>>;
 
 /// A gateway on 127.0.0.1 that records each POST and answers `status`.
-async fn gateway(status: StatusCode) -> (String, Inbox) {
+pub(super) async fn gateway(status: StatusCode) -> (String, Inbox) {
     let inbox: Inbox = Arc::default();
     let app = Router::new()
         .route(
@@ -40,7 +40,7 @@ async fn gateway(status: StatusCode) -> (String, Inbox) {
     (base, inbox)
 }
 
-const SECRET: &str = "a-test-signing-secret-of-32-bytes!!";
+pub(super) const SECRET: &str = "a-test-signing-secret-of-32-bytes!!";
 
 fn phone() -> String {
     format!("+1415{:07}", Uuid::new_v4().as_u128() % 10_000_000)

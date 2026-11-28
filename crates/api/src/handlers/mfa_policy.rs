@@ -1115,6 +1115,513 @@ mod tests {
         state.storage.users().delete(admin.id).await.unwrap();
     }
 
+    // ── No access token until policy MFA is satisfied (flows-and-contracts §1.2) ─────────
+
+    /// How MFA is made required for the account that signs in.
+    #[derive(Clone, Copy, Debug)]
+    enum Required {
+        /// `sign_in_experience.mfa.policy = mandatory`; no organization involved.
+        Policy,
+        /// An organization with `is_mfa_required` owns the account's verified email domain; the
+        /// policy is `no_prompt`, so only the organization asks.
+        Org,
+    }
+
+    /// The first factors the rule covers. Each is driven through its own route; the account has
+    /// no second factor, so every one of them must end in enrolment, never in tokens.
+    #[derive(Clone, Copy, Debug)]
+    enum First {
+        Password,
+        PhonePassword,
+        EmailCode,
+        SmsCode,
+        OtpVerify,
+        MagicLink,
+        Social,
+        Upstream,
+        Ldap,
+        RegisterEmail,
+    }
+
+    /// The matrix: every way MFA is required against every first factor.
+    const WAYS: [Required; 2] = [Required::Policy, Required::Org];
+    const FIRST_FACTORS: [First; 10] = [
+        First::Password,
+        First::PhonePassword,
+        First::EmailCode,
+        First::SmsCode,
+        First::OtpVerify,
+        First::MagicLink,
+        First::Social,
+        First::Upstream,
+        First::Ldap,
+        First::RegisterEmail,
+    ];
+
+    impl First {
+        fn route(self) -> &'static str {
+            match self {
+                First::Password => "POST /login",
+                First::PhonePassword => "POST /login/phone",
+                First::EmailCode => "POST /email/otp/verify",
+                First::SmsCode => "POST /phone/otp/verify",
+                First::OtpVerify => "POST /otp/verify",
+                First::MagicLink => "POST /magic-link/verify",
+                First::Social => "POST /social/token",
+                First::Upstream => "POST /upstream/:provider/token",
+                First::Ldap => "POST /login/ldap (after the directory bind)",
+                First::RegisterEmail => "POST /register/email/complete",
+            }
+        }
+    }
+
+    const UPSTREAM_CLIENT: &str = "mfa-matrix-upstream";
+
+    struct Matrix {
+        state: AppState,
+        app: Router,
+        mail: crate::handlers::reauth::test_helpers::MailStub,
+        sms: crate::handlers::sms_delivery_tests::Inbox,
+        stub: crate::test_support::Stub,
+        google_native_id: String,
+        org_domain: String,
+        password_hash: String,
+        emails: Vec<String>,
+    }
+
+    impl Matrix {
+        async fn post(&self, uri: &str, body: Value) -> (StatusCode, Value) {
+            let n = Uuid::new_v4().as_u128();
+            let ip = format!("198.19.{}.{}", (n >> 8) as u8, n as u8);
+            let res = crate::test_support::request_json_with(
+                &self.app,
+                Method::POST,
+                uri,
+                &body,
+                &[("x-real-ip", ip.as_str())],
+            )
+            .await;
+            (res.status, res.json())
+        }
+
+        fn address(&mut self, way: Required) -> String {
+            let domain = match way {
+                Required::Policy => "example.invalid",
+                Required::Org => self.org_domain.as_str(),
+            };
+            let email = format!("matrix-{}@{domain}", Uuid::new_v4().simple());
+            self.emails.push(email.clone());
+            email
+        }
+
+        /// A stored account with a verified email, a password and a verified phone, and no
+        /// second factor.
+        async fn account(&mut self, way: Required) -> User {
+            let mut user = User::new(self.address(way), self.password_hash.clone());
+            user.email_verified = true;
+            user.phone = Some(format!("+1415{:07}", Uuid::new_v4().as_u128() % 10_000_000));
+            user.phone_verified = true;
+            self.state.storage.users().create(&user).await.unwrap();
+            user
+        }
+
+        fn last_sms_code(&self) -> String {
+            let (_, body) = self.sms.lock().unwrap().last().cloned().expect("an SMS");
+            let sent: Value = serde_json::from_slice(&body).unwrap();
+            sent["code"].as_str().unwrap().to_string()
+        }
+
+        /// Drive `first` for a fresh account with the given way of requiring MFA.
+        async fn drive(&mut self, first: First, way: Required) -> (StatusCode, Value) {
+            match first {
+                First::Password => {
+                    let user = self.account(way).await;
+                    self.post("/login", json!({"email": user.email, "password": PASSWORD}))
+                        .await
+                }
+                First::PhonePassword => {
+                    let user = self.account(way).await;
+                    self.post(
+                        "/login/phone",
+                        json!({"phone": user.phone, "password": PASSWORD}),
+                    )
+                    .await
+                }
+                First::EmailCode => {
+                    let user = self.account(way).await;
+                    let (status, body) = self
+                        .post("/email/otp/send", json!({"email": user.email}))
+                        .await;
+                    assert_eq!(status, StatusCode::OK, "{body}");
+                    let code = self.mail.last_code().expect("a mailed code");
+                    self.post(
+                        "/email/otp/verify",
+                        json!({"email": user.email, "code": code}),
+                    )
+                    .await
+                }
+                First::SmsCode => {
+                    let user = self.account(way).await;
+                    let phone = user.phone.clone().unwrap();
+                    let (status, sent) = self
+                        .post("/phone/otp/request", json!({"phone": phone}))
+                        .await;
+                    assert_eq!(status, StatusCode::OK, "{sent}");
+                    self.post(
+                        "/phone/otp/verify",
+                        json!({
+                            "request_id": sent["request_id"],
+                            "phone": phone,
+                            "otp": self.last_sms_code(),
+                        }),
+                    )
+                    .await
+                }
+                First::OtpVerify => {
+                    let user = self.account(way).await;
+                    let phone = user.phone.clone().unwrap();
+                    let (status, sent) = self.post("/otp/send", json!({"identifier": phone})).await;
+                    assert_eq!(status, StatusCode::OK, "{sent}");
+                    // A code the webhook gateway delivered has no by-phone pointer (only a
+                    // provider-verified backend writes one), which `/otp/verify` looks up: write
+                    // it the way that backend does.
+                    self.state
+                        .cache
+                        .set(
+                            &format!("sms_otp_phone:{phone}"),
+                            sent["request_id"].as_str().unwrap(),
+                            300,
+                        )
+                        .await
+                        .unwrap();
+                    self.post(
+                        "/otp/verify",
+                        json!({"identifier": phone, "code": self.last_sms_code()}),
+                    )
+                    .await
+                }
+                First::MagicLink => {
+                    let user = self.account(way).await;
+                    let n = Uuid::new_v4().as_u128();
+                    let ip = format!("198.19.{}.{}", (n >> 8) as u8, n as u8);
+                    let res = crate::handlers::adaptive_mfa::handler_tests::redeem_link(
+                        &self.state,
+                        &self.app,
+                        &user.email,
+                        &ip,
+                    )
+                    .await;
+                    (res.status, res.json())
+                }
+                First::Social => {
+                    let user = self.account(way).await;
+                    let claims = json!({
+                        "sub": format!("g-{}", Uuid::new_v4().simple()),
+                        "email": user.email,
+                        "email_verified": true,
+                        "name": "Asha Rao",
+                        "azp": self.google_native_id,
+                    });
+                    let id_token = self.stub.sign(claims, &self.google_native_id, 300);
+                    self.post(
+                        "/social/token",
+                        json!({"provider": "google", "id_token": id_token}),
+                    )
+                    .await
+                }
+                First::Upstream => {
+                    let user = self.account(way).await;
+                    let nonce = Uuid::new_v4().simple().to_string();
+                    let claims = json!({
+                        "sub": format!("ms-{}", Uuid::new_v4().simple()),
+                        "nonce": nonce,
+                        "email": user.email,
+                        "email_verified": true,
+                        "name": "Asha Rao",
+                    });
+                    let id_token = self.stub.sign(claims, UPSTREAM_CLIENT, 300);
+                    self.post(
+                        "/upstream/microsoft/token",
+                        json!({"id_token": id_token, "nonce": nonce}),
+                    )
+                    .await
+                }
+                First::Ldap => {
+                    // The directory bind needs an LDAP server; what follows it is the handler's
+                    // own `complete_ldap_sign_in`, called with the bound account.
+                    let user = self.account(way).await;
+                    let req = crate::handlers::login::LdapLoginRequest {
+                        login: user.email.clone(),
+                        password: "ignored".into(),
+                        app_source: None,
+                        client_id: None,
+                    };
+                    match crate::handlers::login::complete_ldap_sign_in(
+                        &self.state,
+                        &axum::http::HeaderMap::new(),
+                        user,
+                        &req,
+                    )
+                    .await
+                    {
+                        Ok(axum::Json(answer)) => {
+                            (StatusCode::OK, serde_json::to_value(&answer).unwrap())
+                        }
+                        Err(e) => {
+                            use axum::response::IntoResponse;
+                            (e.into_response().status(), Value::Null)
+                        }
+                    }
+                }
+                First::RegisterEmail => {
+                    let email = self.address(way);
+                    let (status, started) = self
+                        .post("/register/email/start", json!({"email": email}))
+                        .await;
+                    assert_eq!(status, StatusCode::OK, "{started}");
+                    let signup = started["signup_token"].clone();
+                    let code = self.mail.last_code().expect("a mailed code");
+                    let (status, body) = self
+                        .post(
+                            "/register/email/verify",
+                            json!({"signup_token": signup, "code": code}),
+                        )
+                        .await;
+                    assert_eq!(status, StatusCode::OK, "{body}");
+                    let (status, body) = self
+                        .post(
+                            "/register/email/password",
+                            json!({"signup_token": signup, "password": PASSWORD}),
+                        )
+                        .await;
+                    assert_eq!(status, StatusCode::OK, "{body}");
+                    self.post("/register/email/complete", json!({"signup_token": signup}))
+                        .await
+                }
+            }
+        }
+    }
+
+    /// No tokens, and an `mfa_token` for the step that is owed.
+    fn assert_owes_second_factor(label: &str, status: StatusCode, body: &Value) {
+        assert!(
+            body.get("access_token").is_none() && body.get("refresh_token").is_none(),
+            "SECURITY: {label} issued tokens while MFA is required: {status} {body}"
+        );
+        assert_eq!(status, StatusCode::OK, "{label}: {body}");
+        assert!(body["mfa_token"].is_string(), "{label}: {body}");
+        assert!(
+            body["requires_mfa"] == json!(true) || body["enrollment_required"] == json!(true),
+            "{label}: {body}"
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn no_access_token_exists_until_policy_mfa_is_satisfied() {
+        no_token_matrix(&FIRST_FACTORS).await;
+    }
+
+    async fn no_token_matrix(factors: &'static [First]) {
+        // DB-backed, and Redis-backed (codes, the MFA challenge).
+        if test_database_url().is_none() {
+            return;
+        }
+        let Some(redis) = crate::test_support::test_redis().await else {
+            return;
+        };
+        let mail = crate::handlers::reauth::test_helpers::MailStub::start().await;
+        let (sms_url, sms) = crate::handlers::sms_delivery_tests::gateway(StatusCode::OK).await;
+        let stub = crate::test_support::spawn_stub(crate::test_support::stub_idp_key()).await;
+        let google_native_id = format!("google-native-{}", Uuid::new_v4().simple());
+        let state = {
+            let (mail_base, issuer, native) = (
+                mail.base.clone(),
+                stub.base.clone(),
+                google_native_id.clone(),
+            );
+            crate::test_support::test_state_with_cache(redis.cache.clone(), move |c| {
+                c.email.api_key = "test-key".to_string();
+                c.email.api_base = mail_base;
+                c.sms.enabled = true;
+                c.sms.provider = Some(lullaby_common::SmsProviderKind::Webhook);
+                c.sms.webhook.url = sms_url;
+                c.sms.webhook.secret = crate::handlers::sms_delivery_tests::SECRET.into();
+                c.social.google.issuer_override = Some(issuer);
+                c.social.google.native_client_ids = vec![native];
+            })
+            .await
+        };
+        state.jwt_service.add_expected_audience("test-native");
+        let app = app_for(state.clone()).await;
+        let _row = ROW_LOCK.lock().await;
+        let original: SignInExperience = state.storage.sign_in_experience().get().await.unwrap();
+
+        // Every first factor on: magic links, and the upstream provider in the row.
+        let mut base = original.clone();
+        for m in base.sign_in.iter_mut().filter(|m| m.identifier == "email") {
+            m.magic_link = true;
+        }
+        base.social.push("microsoft".to_string());
+        base.validate().unwrap();
+        let row_state = state.clone();
+        let set_row = move |policy: MfaPolicy| {
+            let mut exp = base.clone();
+            exp.mfa.policy = policy;
+            let state = row_state.clone();
+            async move {
+                state
+                    .storage
+                    .sign_in_experience()
+                    .update(&exp, None)
+                    .await
+                    .unwrap();
+            }
+        };
+
+        let now = chrono::Utc::now();
+        state
+            .storage
+            .upstream_providers()
+            .upsert(&lullaby_storage::UpstreamProvider {
+                id: "microsoft".to_string(),
+                display_name: "Microsoft".to_string(),
+                kind: "oidc".to_string(),
+                issuer: stub.base.clone(),
+                client_id: UPSTREAM_CLIENT.to_string(),
+                client_secret_ref: None,
+                scopes: vec!["openid".into(), "profile".into(), "email".into()],
+                use_pkce: true,
+                auto_link: true,
+                auto_onboarding: true,
+                trust_email: false,
+                allowed_domains: None,
+                enabled: true,
+                created_at: now,
+                updated_at: now,
+            })
+            .await
+            .unwrap();
+
+        // The organization that owns `org_domain` requires MFA.
+        let (owner, _) = user_with_token(&state, UserRole::Admin).await;
+        let tag = Uuid::new_v4().simple().to_string();
+        let org = Organization::new(format!("MFA {tag}"), format!("mfa-matrix-{tag}"), owner.id);
+        let orgs = state.storage.organizations();
+        orgs.create_organization(&org).await.unwrap();
+        assert!(orgs.set_mfa_required(org.id, true).await.unwrap());
+        let org_domain = format!("mfa-matrix-{tag}.example.invalid");
+        let row = lullaby_common::DomainVerification {
+            id: Uuid::new_v4(),
+            organization_id: org.id,
+            domain: org_domain.clone(),
+            verification_method: lullaby_common::VerificationMethod::DnsText,
+            verification_token: "t".to_string(),
+            verified: false,
+            verified_at: None,
+            created_at: now,
+        };
+        orgs.create_domain_verification(&row).await.unwrap();
+        orgs.mark_domain_verified(row.id).await.unwrap();
+        crate::test_support::govern_domain(&state, org.id, row.id, owner.id).await;
+
+        let mut matrix = Matrix {
+            password_hash: lullaby_core::PasswordService::hash_async(PASSWORD.to_string())
+                .await
+                .unwrap(),
+            state: state.clone(),
+            app: app.clone(),
+            mail,
+            sms,
+            stub,
+            google_native_id,
+            org_domain,
+            emails: Vec::new(),
+        };
+
+        // Run the matrix on its own task so a failed assertion still reaches the cleanup.
+        let run = tokio::spawn(async move {
+            for way in WAYS {
+                set_row(match way {
+                    Required::Policy => MfaPolicy::Mandatory,
+                    Required::Org => MfaPolicy::NoPrompt,
+                })
+                .await;
+
+                for &first in factors {
+                    let (status, body) = matrix.drive(first, way).await;
+                    assert_owes_second_factor(
+                        &format!("{} ({way:?})", first.route()),
+                        status,
+                        &body,
+                    );
+                }
+
+                // The exemption: a user-verified passkey counts as two factors, so it is the one
+                // first factor that returns tokens, and the token says why (`uv`, `mfa`).
+                let email = matrix.address(way);
+                let (user, mut key) =
+                    crate::handlers::passkey_adaptive_tests::user_with_passkey_at(
+                        &matrix.state,
+                        false,
+                        email,
+                    )
+                    .await;
+                let res = crate::handlers::passkey_adaptive_tests::passkey_sign_in_on(
+                    &matrix.app,
+                    &user,
+                    &mut key,
+                    "198.19.7.7",
+                    None,
+                )
+                .await;
+                assert_eq!(
+                    res.status,
+                    StatusCode::OK,
+                    "passkey ({way:?}): {}",
+                    res.text()
+                );
+                let body = res.json();
+                let token = body["access_token"].as_str().unwrap_or_else(|| {
+                    panic!("passkey ({way:?}) is the exemption and returns tokens: {body}")
+                });
+                let payload = token.split('.').nth(1).unwrap();
+                let claims: Value = serde_json::from_slice(
+                    &base64::Engine::decode(
+                        &base64::engine::general_purpose::URL_SAFE_NO_PAD,
+                        payload,
+                    )
+                    .unwrap(),
+                )
+                .unwrap();
+                let amr = claims["amr"].to_string();
+                assert!(amr.contains("\"uv\"") && amr.contains("\"mfa\""), "{amr}");
+            }
+            matrix
+        });
+        let outcome = run.await;
+
+        // Put everything back, pass or fail.
+        state
+            .storage
+            .sign_in_experience()
+            .update(&original, None)
+            .await
+            .unwrap();
+        let _ = state.storage.upstream_providers().delete("microsoft").await;
+        let _ = orgs.delete_organization(org.id).await;
+        let _ = state.storage.users().delete(owner.id).await;
+        match outcome {
+            Ok(matrix) => {
+                for email in &matrix.emails {
+                    if let Ok(Some(u)) = state.storage.users().get_by_email(email).await {
+                        let _ = state.storage.users().delete(u.id).await;
+                    }
+                }
+            }
+            Err(e) => std::panic::resume_unwind(e.into_panic()),
+        }
+    }
+
     fn amr(items: &[&str]) -> Vec<String> {
         items.iter().map(|s| s.to_string()).collect()
     }

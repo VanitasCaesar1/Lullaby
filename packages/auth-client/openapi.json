@@ -6226,7 +6226,7 @@
         "tags": [
           "Sign up"
         ],
-        "summary": "Create the real account from a fully-populated pending registration and\nissue tokens. Consumes (deletes) the pending record on success.",
+        "summary": "Create the real account from a fully-populated pending registration and\nissue tokens, or, when the MFA policy requires a second factor, the enrolment challenge\ninstead (no token exists until policy MFA is satisfied). Consumes (deletes) the pending\nrecord on success.",
         "description": "# Errors\n- `400` expired token / signup not finished (email unverified or no password)\n- `409` email became a real account meanwhile (sign in)",
         "operationId": "register_email_complete",
         "requestBody": {
@@ -6241,11 +6241,11 @@
         },
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "Tokens, or the enrolment challenge when the MFA policy requires a second factor",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RegisterEmailCompleteResponse"
+                  "$ref": "#/components/schemas/SignInOutcome_RegisterEmailCompleteResponse"
                 }
               }
             }
@@ -12695,6 +12695,51 @@
                 "type": "string"
               },
               "token_type": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "$ref": "#/components/schemas/LoginResponse"
+          }
+        ],
+        "description": "A passwordless sign-in's answer: tokens in the route's own shape, or the `POST /login`\nchallenge (`requires_mfa`, `mfa_token`, `mfa_methods`, maybe `enrollment_required`) when a\nsecond factor is owed. Both are 200, as `POST /login/phone` already answers; a client that\ndoes not know the challenge finds no tokens and stops. `/login/mfa` finishes the sign-in."
+      },
+      "SignInOutcome_RegisterEmailCompleteResponse": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "user_id",
+              "access_token",
+              "refresh_token",
+              "token_type",
+              "expires_in",
+              "is_new_user",
+              "session_id"
+            ],
+            "properties": {
+              "access_token": {
+                "type": "string"
+              },
+              "expires_in": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "is_new_user": {
+                "type": "boolean"
+              },
+              "refresh_token": {
+                "type": "string"
+              },
+              "session_id": {
+                "type": "string"
+              },
+              "token_type": {
+                "type": "string"
+              },
+              "user_id": {
                 "type": "string"
               }
             }

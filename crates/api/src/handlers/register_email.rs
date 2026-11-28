@@ -21,6 +21,7 @@ use lullaby_core::{JwtService, PasswordService};
 use lullaby_storage::parse_user_agent;
 use serde::{Deserialize, Serialize};
 
+use super::mfa_policy::SignInOutcome;
 use super::org_sign_in::{require_org_sign_in_for_email, SignInError, SignInMethod};
 use crate::error::{ApiError, ErrorCode};
 use crate::protection::{self, Ctx, Who};
@@ -477,7 +478,9 @@ pub struct RegisterEmailCompleteResponse {
 }
 
 /// Create the real account from a fully-populated pending registration and
-/// issue tokens. Consumes (deletes) the pending record on success.
+/// issue tokens, or, when the MFA policy requires a second factor, the enrolment challenge
+/// instead (no token exists until policy MFA is satisfied). Consumes (deletes) the pending
+/// record on success.
 ///
 /// # Errors
 /// - `400` expired token / signup not finished (email unverified or no password)
@@ -489,7 +492,7 @@ pub struct RegisterEmailCompleteResponse {
     operation_id = "register_email_complete",
     request_body = RegisterEmailCompleteRequest,
     responses(
-        (status = 200, description = "Success", body = RegisterEmailCompleteResponse),
+        (status = 200, description = "Tokens, or the enrolment challenge when the MFA policy requires a second factor", body = SignInOutcome<RegisterEmailCompleteResponse>),
         (status = 403, description = "Refused", body = crate::handlers::org_sign_in::OrgSignInRefusal),
         (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody),
         (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
@@ -503,7 +506,7 @@ pub async fn register_email_complete(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(req): Json<RegisterEmailCompleteRequest>,
-) -> Result<Json<RegisterEmailCompleteResponse>, SignInError> {
+) -> Result<Json<SignInOutcome<RegisterEmailCompleteResponse>>, SignInError> {
     let pending = load_pending(&state, &req.signup_token)
         .await
         .ok_or_else(expired_token)?;
@@ -517,7 +520,7 @@ async fn complete_registration(
     headers: HeaderMap,
     req: RegisterEmailCompleteRequest,
     pending: PendingRegistration,
-) -> Result<Json<RegisterEmailCompleteResponse>, ApiError> {
+) -> Result<Json<SignInOutcome<RegisterEmailCompleteResponse>>, ApiError> {
     if !pending.email_verified {
         return Err(ApiError::from_code(
             ErrorCode::EmailVerificationRequired,
@@ -581,6 +584,21 @@ async fn complete_registration(
     // The email is verified: join the organization that owns its domain, if any, before the
     // tokens are issued so they list the membership.
     super::jit::apply_jit_membership(&state, &user).await;
+
+    // The MFA policy (the sign-in experience, or an organization that owns the address's domain
+    // and requires MFA) decides before any token exists: a new account has no factor, so it is
+    // given the enrolment challenge, as a password sign-in would be.
+    if super::mfa_policy::first_factor_policy(&state, &user).await?
+        == super::mfa_policy::FirstFactorMfa::EnrollmentRequired
+    {
+        let challenge = super::mfa_policy::create_enrollment_challenge(
+            &state,
+            &user,
+            lullaby_common::amr::method::PASSWORD,
+        )
+        .await?;
+        return Ok(Json(SignInOutcome::MfaRequired(Box::new(challenge))));
+    }
 
     let ua = headers
         .get("user-agent")
@@ -673,7 +691,7 @@ async fn complete_registration(
 
     tracing::info!(user_id = %user.id, "New user registered via email-first signup");
 
-    Ok(Json(RegisterEmailCompleteResponse {
+    Ok(Json(SignInOutcome::Tokens(RegisterEmailCompleteResponse {
         user_id: user.id.to_string(),
         access_token,
         refresh_token,
@@ -681,7 +699,7 @@ async fn complete_registration(
         expires_in: state.config.jwt.access_token_ttl_secs,
         is_new_user: true,
         session_id: session.id.to_string(),
-    }))
+    })))
 }
 
 // ============================================================================

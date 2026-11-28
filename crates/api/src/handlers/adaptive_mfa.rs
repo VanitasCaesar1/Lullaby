@@ -425,7 +425,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod handler_tests {
+pub(super) mod handler_tests {
     //! DB-backed: each test returns at once when `LULLABY_TEST_DATABASE_URL` is unset. They
     //! change the one global sign-in experience row, so each holds `ROW_LOCK` and puts the
     //! original row back before it releases it. GeoIP is a fixed table (`GeoIpResolver::with_fixed`):
@@ -964,7 +964,12 @@ mod handler_tests {
 
     /// A magic link for `email` redeemed from `ip`: a code-or-link first factor, the one OTP-family
     /// route whose proof a test can mint without an SMS or mail provider.
-    async fn redeem_link(state: &AppState, app: &Router, email: &str, ip: &str) -> TestResponse {
+    pub(crate) async fn redeem_link(
+        state: &AppState,
+        app: &Router,
+        email: &str,
+        ip: &str,
+    ) -> TestResponse {
         let token = state
             .storage
             .one_time_tokens()

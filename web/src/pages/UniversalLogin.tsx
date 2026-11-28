@@ -568,6 +568,12 @@ export function UniversalLogin() {
       if (signupToken) {
         const done = await finishEmailSignup(signupToken, code, regPassword, regName || undefined, oauth.clientId)
         setSignupToken(null)
+        // The account exists; a required second factor comes before any token.
+        if (done.requires_mfa) {
+          await startSecondFactor(done)
+          return
+        }
+        if (!done.access_token) throw new Error(tr('err.unknown', "Something went wrong. Try again."))
         await completeLogin(done.access_token, 'otp', done.refresh_token)
         return
       }
