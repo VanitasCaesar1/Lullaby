@@ -1798,7 +1798,7 @@ pub async fn build_app(state: AppState, static_dir: &Path) -> Router {
                 HeaderName::from_static("x-request-id"),
                 HeaderName::from_static("idempotency-key"),
                 HeaderName::from_static("x-installation-id"),
-                HeaderName::from_static("x-lullaby-step-up"),
+                HeaderName::from_static(lullaby_common::headers::STEP_UP),
                 HeaderName::from_static("x-device-name"),
                 HeaderName::from_static("x-device-os"),
             ])

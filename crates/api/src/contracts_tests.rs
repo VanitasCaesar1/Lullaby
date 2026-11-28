@@ -9,6 +9,9 @@
 //! - `deprecations.toml` itself is parsed and validated.
 //! - The test writes `target/oasdiff-ignore.txt` from `deprecations.toml` for the CI `oasdiff` job.
 //!
+//! `webhooks/<event>.v1.json` (one JSON schema per event) is compared file by file, with the same removal
+//! rule.
+//!
 //! Every list but `metrics.txt` is read from constants and needs no database. `metrics.txt` is
 //! read from a rendered `/metrics`, so it is checked only where a test database is set (as every
 //! database-backed test is), and `UPDATE_CONTRACTS=1` for it needs one.
@@ -436,6 +439,500 @@ fn hosted_pages_match_their_file() {
          Exported from HOSTED_PAGES in crates/api/src/brand_page.rs; web/src/lib/pages.test.ts checks\n\
          pageLabelOf against this file.",
         &code,
+    );
+}
+
+// ── headers.txt ─────────────────────────────────────────────────────────────────
+
+#[test]
+fn headers_match_their_file() {
+    let code = entries(
+        lullaby_common::headers::HEADERS
+            .iter()
+            .map(|(name, attributes)| (name.to_string(), attributes.to_string())),
+    );
+    check_surface(
+        "headers",
+        "The HTTP headers Lullaby reads or sets by contract, and their direction: request (a caller\n\
+         sends it), internal (set between Lullaby's own layers; a caller's copy is dropped) or\n\
+         webhook (sent with a delivery). Exported from HEADERS in crates/common/src/headers.rs.",
+        &code,
+    );
+}
+
+// ── oidc.txt ────────────────────────────────────────────────────────────────────
+
+/// The JSON type word of a value, as `oidc.txt` writes it.
+fn json_type(value: &serde_json::Value) -> &'static str {
+    match value {
+        serde_json::Value::Null => "null",
+        serde_json::Value::Bool(_) => "boolean",
+        serde_json::Value::Number(n) if n.is_i64() || n.is_u64() => "integer",
+        serde_json::Value::Number(_) => "number",
+        serde_json::Value::String(_) => "string",
+        serde_json::Value::Array(_) => "array",
+        serde_json::Value::Object(_) => "object",
+    }
+}
+
+/// One entry per claim of a serialized token, `claim:<token>:<path>` with `type=<json type>`.
+/// An object's keys are listed under its path (`lullaby.active_org.role`), and the keys of the
+/// objects in an array under `path[]` (`lullaby.tenants[].slug`).
+fn claim_entries(
+    token: &str,
+    path: &str,
+    value: &serde_json::Value,
+    out: &mut Vec<(String, String)>,
+) {
+    let serde_json::Value::Object(map) = value else {
+        return;
+    };
+    for (key, v) in map {
+        let here = if path.is_empty() {
+            key.clone()
+        } else {
+            format!("{path}.{key}")
+        };
+        out.push((
+            format!("claim:{token}:{here}"),
+            format!("type={}", json_type(v)),
+        ));
+        match v {
+            serde_json::Value::Object(_) => claim_entries(token, &here, v, out),
+            serde_json::Value::Array(items) => {
+                if let Some(first @ serde_json::Value::Object(_)) = items.first() {
+                    claim_entries(token, &format!("{here}[]"), first, out)
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Every claim of the four token shapes the server mints, read from a serialized sample with
+/// every optional claim set. The samples are struct literals without `..Default::default()`, so a
+/// claim added to a struct does not compile until it is added here, and then `oidc.txt` shows it.
+fn claims_of_the_tokens() -> Vec<(String, String)> {
+    use lullaby_core::{Claims, LullabyActiveOrg, LullabyClaims, OrgM2mClaims};
+    use serde_json::json;
+
+    let access = Claims {
+        sub: "s".into(),
+        email: "e".into(),
+        email_verified: Some(true),
+        name: Some("n".into()),
+        iss: "i".into(),
+        iat: 1,
+        exp: 2,
+        aud: Some(vec!["a".into()]),
+        phone: Some("p".into()),
+        phone_verified: Some(true),
+        roles: Some(vec!["r".into()]),
+        org_id: Some("o".into()),
+        impersonator_id: Some("i".into()),
+        lullaby: Some(LullabyClaims {
+            mfa_enabled: true,
+            global_roles: vec!["r".into()],
+            active_org: Some(LullabyActiveOrg {
+                id: "o".into(),
+                org_type: "organization".into(),
+                role: "owner".into(),
+                permissions: vec!["p".into()],
+            }),
+            tenants: Some(vec![lullaby_core::jwt::LullabyTenant {
+                id: "o".into(),
+                kind: "organization".into(),
+                slug: "s".into(),
+                roles: vec!["owner".into()],
+                scopes: vec!["x".into()],
+            }]),
+            tenants_truncated: true,
+            authz_version: Some(1),
+            public_metadata: Some(json!({})),
+            public_metadata_truncated: true,
+            custom: Some(serde_json::Map::new()),
+            custom_truncated: true,
+            sso_org: Some("o".into()),
+        }),
+        act: Some(lullaby_core::jwt::ActorClaim {
+            sub: "s".into(),
+            email: Some("e".into()),
+            name: Some("n".into()),
+            session_id: Some("i".into()),
+        }),
+        jti: Some("j".into()),
+        sid: Some("s".into()),
+        scope: Some("openid".into()),
+        acr: Some("a".into()),
+        amr: vec!["pwd".into()],
+        auth_time: Some(1),
+    };
+    let id = lullaby_common::IdTokenClaims {
+        iss: "i".into(),
+        sub: "s".into(),
+        aud: "a".into(),
+        exp: 2,
+        iat: 1,
+        auth_time: Some(1),
+        amr: vec!["pwd".into()],
+        acr: Some("a".into()),
+        nonce: Some("n".into()),
+        at_hash: Some("h".into()),
+        sid: Some("s".into()),
+        name: Some("n".into()),
+        picture: Some("p".into()),
+        email: Some("e".into()),
+        email_verified: Some(true),
+    };
+    let m2m = OrgM2mClaims {
+        iss: "i".into(),
+        sub: "m2m:c".into(),
+        aud: vec!["lullaby-api".into()],
+        azp: "c".into(),
+        org_id: "o".into(),
+        scope: "events:read".into(),
+        iat: 1,
+        exp: 2,
+        jti: "j".into(),
+    };
+    let userinfo = lullaby_common::UserInfoResponse {
+        sub: "s".into(),
+        name: Some("n".into()),
+        picture: Some("p".into()),
+        email: Some("e".into()),
+        email_verified: Some(true),
+    };
+    let mut out = Vec::new();
+    for (token, value) in [
+        ("access", serde_json::to_value(access)),
+        ("id", serde_json::to_value(id)),
+        ("m2m", serde_json::to_value(m2m)),
+        ("userinfo", serde_json::to_value(userinfo)),
+    ] {
+        claim_entries(token, "", &value.expect("a claim set serializes"), &mut out);
+    }
+    out
+}
+
+/// The discovery documents' fields: `discovery:<field>` (OpenID Connect) and `rfc8414:<field>`
+/// (the OAuth authorization server metadata), with the JSON type, and for a list of strings its
+/// values (`values=a,b`), so that advertising or dropping a grant type or a scope is a diff.
+fn discovery_entries() -> Vec<(String, String)> {
+    let docs = [
+        (
+            "discovery",
+            serde_json::to_value(lullaby_common::OpenIdConfiguration::new(
+                "https://id.example",
+            ))
+            .expect("the discovery document serializes"),
+        ),
+        (
+            "rfc8414",
+            serde_json::to_value(
+                crate::handlers::discovery::OAuthAuthorizationServerMetadata::new(
+                    "https://id.example",
+                ),
+            )
+            .expect("the metadata document serializes"),
+        ),
+    ];
+    let mut out = Vec::new();
+    for (doc, value) in docs {
+        let serde_json::Value::Object(map) = value else {
+            panic!("{doc} is an object")
+        };
+        for (field, v) in map {
+            let mut attributes = format!("type={}", json_type(&v));
+            if let serde_json::Value::Array(items) = &v {
+                let words: Vec<&str> = items.iter().filter_map(|i| i.as_str()).collect();
+                if words.len() == items.len() && !words.is_empty() {
+                    attributes.push_str(&format!(" values={}", words.join(",")));
+                }
+            }
+            out.push((format!("{doc}:{field}"), attributes));
+        }
+    }
+    out
+}
+
+#[test]
+fn oidc_names_match_their_file() {
+    use crate::{management_keys, middleware};
+
+    let mut list = claims_of_the_tokens();
+    list.extend(discovery_entries());
+    for scope in lullaby_common::scope::all_scopes() {
+        list.push((format!("scope:{}", scope.name), "kind=oidc".to_string()));
+    }
+    for (scope, _) in management_keys::SCOPES {
+        list.push((format!("scope:{scope}"), "kind=management".to_string()));
+    }
+    for scope in middleware::MACHINE_SCOPES {
+        list.push((format!("scope:{scope}"), "kind=machine".to_string()));
+    }
+    list.push((
+        format!("acr:{}", lullaby_common::session::ACR_MFA),
+        String::new(),
+    ));
+    check_surface(
+        "oidc",
+        "What a token or a discovery document carries: claim:<token>:<path> for the claims of the\n\
+         access, ID, organization M2M and userinfo shapes (with the JSON type), discovery:<field> and\n\
+         rfc8414:<field> for the two discovery documents, scope:<name> for the OIDC scopes\n\
+         (kind=oidc), management key scopes (kind=management) and machine client scopes\n\
+         (kind=machine), and acr:<value>.\n\
+         Exported from Claims, LullabyClaims, IdTokenClaims, OrgM2mClaims and UserInfoResponse\n\
+         (the samples in contracts_tests.rs), OpenIdConfiguration, all_scopes(), management_keys::SCOPES,\n\
+         middleware::MACHINE_SCOPES and session::ACR_MFA.",
+        &entries(list),
+    );
+}
+
+// ── webhooks/<event>.v1.json ────────────────────────────────────────────────────
+
+/// A JSON Schema (2020-12) of `full`, where `min` is the same value with every optional field at
+/// its least (`Some` of the smallest value) and `none` (top level only) with every optional
+/// field `None`. A key is required when `none` (top level) or `min` (below it) carries it, and
+/// nullable when `none` carries it as `null`.
+fn schema_of(
+    name: &str,
+    full: &serde_json::Value,
+    min: &serde_json::Value,
+    none: Option<&serde_json::Value>,
+) -> serde_json::Value {
+    use serde_json::{json, Value};
+    // Fields whose content is free-form by design (an event's `metadata`, the geo `location`).
+    const FREE_FORM: &[&str] = &["metadata", "location"];
+    if FREE_FORM.contains(&name) {
+        return json!({ "type": "object", "additionalProperties": true });
+    }
+    match full {
+        Value::Object(fields) => {
+            let required_from = none.unwrap_or(min);
+            let mut properties = serde_json::Map::new();
+            let mut required = Vec::new();
+            for (key, v) in fields {
+                let mut schema = schema_of(key, v, min.get(key).unwrap_or(&Value::Null), None);
+                if let Some(format) = match key.as_str() {
+                    "created_at" => Some("date-time"),
+                    "organization_id" | "audit_id" => Some("uuid"),
+                    _ => None,
+                } {
+                    schema["format"] = json!(format);
+                }
+                if none.is_some_and(|n| n.get(key) == Some(&Value::Null)) {
+                    schema["type"] = json!([schema["type"].clone(), "null"]);
+                }
+                if required_from.get(key).is_some() {
+                    required.push(Value::String(key.clone()));
+                }
+                properties.insert(key.clone(), schema);
+            }
+            json!({
+                "type": "object",
+                "properties": properties,
+                "required": required,
+                "additionalProperties": true,
+            })
+        }
+        Value::Array(items) => {
+            let first = items.first().unwrap_or(&Value::Null);
+            let min_first = min.get(0).unwrap_or(&Value::Null);
+            json!({ "type": "array", "items": schema_of(name, first, min_first, None) })
+        }
+        other => json!({ "type": json_type(other) }),
+    }
+}
+
+/// `contracts/webhooks/<event>.v1.json` of each catalogue event: the delivery's envelope
+/// (`WebhookPayload`), with `event` fixed to the event. The envelope is one struct for every
+/// event; an event's `metadata` is free-form and not part of the schema.
+fn webhook_schemas() -> BTreeMap<String, String> {
+    use chrono::TimeZone;
+    use lullaby_common::audit::{AuditActor, AuditActorType, AuditContext, AuditTarget};
+    use lullaby_common::webhook::WebhookPayload;
+    use serde_json::json;
+
+    let at = Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap();
+    let id = uuid::Uuid::nil();
+    let payload = |actor, targets, organization_id, metadata, audit_id, request_id, context| {
+        serde_json::to_value(WebhookPayload {
+            event: "E".into(),
+            created_at: at,
+            actor,
+            targets,
+            organization_id,
+            metadata,
+            audit_id,
+            request_id,
+            context,
+        })
+        .expect("a payload serializes")
+    };
+    let full = payload(
+        Some(AuditActor {
+            kind: AuditActorType::User,
+            id: "a".into(),
+            name: Some("n".into()),
+        }),
+        vec![AuditTarget {
+            kind: "user".into(),
+            id: "t".into(),
+            name: Some("n".into()),
+        }],
+        Some(id),
+        Some(json!({})),
+        Some(id),
+        Some("r".into()),
+        Some(AuditContext {
+            ip: Some("i".into()),
+            user_agent: Some("u".into()),
+            request_id: Some("r".into()),
+            client_id: Some("c".into()),
+            session_id: Some("s".into()),
+            location: Some(json!({})),
+        }),
+    );
+    let min = payload(
+        Some(AuditActor::new(AuditActorType::User, "a")),
+        vec![AuditTarget::new("user", "t")],
+        Some(id),
+        Some(json!({})),
+        Some(id),
+        Some("r".into()),
+        Some(AuditContext::default()),
+    );
+    let none = payload(None, vec![], None, None, None, None, None);
+
+    HookEvent::ALL
+        .iter()
+        .map(|event| {
+            let mut schema = schema_of("", &full, &min, Some(&none));
+            schema["properties"]["event"] = json!({ "const": event.as_str() });
+            schema["$schema"] = json!("https://json-schema.org/draft/2020-12/schema");
+            schema["title"] = json!(format!("{} webhook payload, version 1", event.as_str()));
+            schema["description"] = json!(
+                "The body of a delivery of this event. Receivers must ignore fields they do not \
+                 know. metadata is free-form. Written from WebhookPayload \
+                 (crates/common/src/webhook.rs) by UPDATE_CONTRACTS=1."
+            );
+            (
+                format!("{}.v1", event.as_str()),
+                serde_json::to_string_pretty(&schema).expect("a schema serializes") + "\n",
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn webhook_payload_schemas_match_their_files() {
+    let dir = contracts_dir().join("webhooks");
+    let code = webhook_schemas();
+    let deprecations = load_deprecations();
+    let version = workspace_version();
+    let today = Utc::now().date_naive();
+    let on_disk: Vec<String> = std::fs::read_dir(&dir)
+        .map(|rd| {
+            rd.filter_map(|e| e.ok())
+                .filter_map(|e| {
+                    let name = e.file_name().to_string_lossy().to_string();
+                    name.strip_suffix(".json").map(str::to_string)
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let mut findings = Vec::new();
+    for (name, text) in &code {
+        match std::fs::read_to_string(dir.join(format!("{name}.json"))) {
+            Err(_) => findings.push(Finding::NeedsUpdate(format!(
+                "{name:?} is in the code but contracts/webhooks/{name}.json is missing: add it \
+                 (`UPDATE_CONTRACTS=1`)"
+            ))),
+            Ok(file) if file != *text => findings.push(Finding::NeedsUpdate(format!(
+                "contracts/webhooks/{name}.json differs from the payload in the code: update it \
+                 (`UPDATE_CONTRACTS=1`), and keep a v1 change to additions (a removal or a type \
+                 change needs a v2 file and a deprecations.toml entry)"
+            ))),
+            Ok(_) => {}
+        }
+    }
+    for name in on_disk.iter().filter(|n| !code.contains_key(*n)) {
+        let entry = deprecations
+            .iter()
+            .find(|d| d.surface == "webhooks" && d.name == *name);
+        findings.push(match entry {
+            None => Finding::Refused(format!(
+                "contracts/webhooks/{name}.json has no payload in the code: a schema is removed \
+                 only after a deprecations.toml entry (surface \"webhooks\", name {name:?})"
+            )),
+            Some(d) => match removal_allowed(d, &version, today) {
+                Ok(()) => Finding::RemovalAllowed(format!(
+                    "{name:?} is gone from the code and its removal is allowed: delete \
+                     contracts/webhooks/{name}.json (`UPDATE_CONTRACTS=1`)"
+                )),
+                Err(e) => Finding::Refused(format!("{e}: restore {name:?} in the code")),
+            },
+        });
+    }
+
+    if updating() {
+        let refused: Vec<&str> = findings
+            .iter()
+            .filter(|f| matches!(f, Finding::Refused(_)))
+            .map(Finding::message)
+            .collect();
+        assert!(
+            refused.is_empty(),
+            "contracts/webhooks cannot be updated:\n  {}",
+            refused.join("\n  ")
+        );
+        std::fs::create_dir_all(&dir).expect("create contracts/webhooks/");
+        for name in &on_disk {
+            if !code.contains_key(name) {
+                let _ = std::fs::remove_file(dir.join(format!("{name}.json")));
+            }
+        }
+        for (name, text) in &code {
+            std::fs::write(dir.join(format!("{name}.json")), text)
+                .unwrap_or_else(|e| panic!("contracts/webhooks/{name}.json: {e}"));
+        }
+        return;
+    }
+    assert!(
+        findings.is_empty(),
+        "contracts/webhooks and the code disagree:\n  {}",
+        findings
+            .iter()
+            .map(Finding::message)
+            .collect::<Vec<_>>()
+            .join("\n  ")
+    );
+}
+
+#[test]
+fn a_schema_marks_what_a_payload_always_carries() {
+    let schemas = webhook_schemas();
+    assert_eq!(schemas.len(), HookEvent::ALL.len());
+    let schema: serde_json::Value =
+        serde_json::from_str(&schemas["PostSignIn.v1"]).expect("a schema is JSON");
+    assert_eq!(schema["properties"]["event"]["const"], "PostSignIn");
+    let required: Vec<&str> = schema["required"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|v| v.as_str())
+        .collect();
+    // `context` is left out of a payload without PII; the rest is always there (null when unset).
+    assert!(required.contains(&"event") && required.contains(&"actor"));
+    assert!(!required.contains(&"context"));
+    assert_eq!(
+        schema["properties"]["actor"]["type"],
+        serde_json::json!(["object", "null"])
+    );
+    assert_eq!(
+        schema["properties"]["created_at"]["format"],
+        serde_json::json!("date-time")
     );
 }
 

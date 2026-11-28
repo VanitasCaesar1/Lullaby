@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "description": "The body of a delivery of this event. Receivers must ignore fields they do not know. metadata is free-form. Written from WebhookPayload (crates/common/src/webhook.rs) by UPDATE_CONTRACTS=1.",
+  "properties": {
+    "actor": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "audit_id": {
+      "format": "uuid",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "context": {
+      "additionalProperties": true,
+      "properties": {
+        "client_id": {
+          "type": "string"
+        },
+        "ip": {
+          "type": "string"
+        },
+        "location": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "user_agent": {
+          "type": "string"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "created_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "event": {
+      "const": "Organization.Membership.Updated"
+    },
+    "metadata": {
+      "additionalProperties": true,
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "organization_id": {
+      "format": "uuid",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "request_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "targets": {
+      "items": {
+        "additionalProperties": true,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "actor",
+    "audit_id",
+    "created_at",
+    "event",
+    "metadata",
+    "organization_id",
+    "request_id",
+    "targets"
+  ],
+  "title": "Organization.Membership.Updated webhook payload, version 1",
+  "type": "object"
+}

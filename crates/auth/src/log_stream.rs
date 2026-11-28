@@ -302,9 +302,12 @@ pub fn prepare(
                 url: target.endpoint.clone(),
                 headers: vec![
                     ("Content-Type", "application/x-ndjson".to_string()),
-                    ("webhook-id", id),
-                    ("webhook-timestamp", timestamp.to_string()),
-                    ("webhook-signature", signature),
+                    (lullaby_common::headers::WEBHOOK_ID, id),
+                    (
+                        lullaby_common::headers::WEBHOOK_TIMESTAMP,
+                        timestamp.to_string(),
+                    ),
+                    (lullaby_common::headers::WEBHOOK_SIGNATURE, signature),
                 ],
                 body,
             })

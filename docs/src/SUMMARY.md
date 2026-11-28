@@ -69,6 +69,7 @@
 
 # Reference
 
+- [Compatibility promise](./reference/compatibility.md)
 - [Error codes](./reference/errors.md)
 - [Response formats](./reference/responses.md)
 - [Hosted sign-in flows](./reference/flows.md)

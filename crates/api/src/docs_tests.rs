@@ -328,3 +328,35 @@ fn the_error_reference_is_generated() {
         );
     }
 }
+
+/// `compatibility.md` has a section for every file and directory in `contracts/`, headed by its
+/// name in backticks (`### `hook-events.txt``; a directory ends in a slash). A new list without
+/// its section fails here.
+#[test]
+fn the_compatibility_page_has_a_section_for_every_contract_file() {
+    let page = read("src/reference/compatibility.md");
+    let headings: Vec<&str> = page.lines().filter(|l| l.starts_with('#')).collect();
+    let contracts = docs_dir().join("../contracts");
+    // `README.md` is the registry's own page and `lifecycle.mjs` its shared checker.
+    let not_a_list = ["README.md", "lifecycle.mjs"];
+    let mut missing = Vec::new();
+    for entry in std::fs::read_dir(&contracts).expect("contracts/") {
+        let entry = entry.expect("dir entry");
+        let mut name = entry.file_name().to_string_lossy().into_owned();
+        if not_a_list.contains(&name.as_str()) {
+            continue;
+        }
+        if entry.path().is_dir() {
+            name.push('/');
+        }
+        let wanted = format!("`{name}`");
+        if !headings.iter().any(|h| h.contains(&wanted)) {
+            missing.push(name);
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "docs/src/reference/compatibility.md has no section (a heading with the name in backticks) for: {}",
+        missing.join(", ")
+    );
+}

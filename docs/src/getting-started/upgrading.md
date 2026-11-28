@@ -12,7 +12,8 @@ curl https://id.example.com/version
 
 `GET /health/detailed` reports the same `version` and `revision`. What changed in each release, and anything to do
 when upgrading to it, is in `CHANGELOG.md`. Before 1.0 a minor version (0.x → 0.y) may change a wire format; the
-changelog says so under **Changed**.
+changelog says so under **Breaking** and **Behaviour**. What a release may change at all is in
+[Compatibility promise](../reference/compatibility.md).
 
 Images are published to `ghcr.io/vanitascaesar1/lullaby` for `linux/amd64` and `linux/arm64`, tagged with the version
 (`0.2.0`), the minor line (`0.2`) and, for a stable release, `latest`. Pin a version in production, never `latest`.
@@ -21,6 +22,37 @@ Each image carries the OCI labels `org.opencontainers.image.version`, `.revision
 ```bash
 docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' ghcr.io/vanitascaesar1/lullaby:0.2.0
 ```
+
+## Reading the release notes
+
+Each release's notes in `CHANGELOG.md` have these sections, in the order you should read them:
+
+- **Breaking**: a wire format, a name or a status code an integration may depend on changed. Read every entry; each says
+  what changed and what to do.
+- **Behaviour**: a flow behaves differently (a step added, a requirement enforced, a security fix). No integration
+  breaks by name, but a person may see something new. From 1.0 these ship behind a named switch, off by default in a
+  minor release, and the next major's notes list the ones it turns on.
+- **Deprecated**: names that still work and will be removed. Each is an entry in `contracts/deprecations.toml` in the
+  repository, with its replacement, the release that deprecated it, the date, the release that removes it and why. From
+  1.0 a name is removed only in a major release and at least 90 days after its entry's date; before 1.0 in the next minor
+  release. Check your integrations against the entries for the version you are upgrading to, and move to the
+  replacements while the name still works. Warnings at runtime (a `Deprecation` header, a log warning, a flag when custom
+  CSS is saved) arrive with the first entry; see [Compatibility promise](../reference/compatibility.md).
+- **Changed**, **Fixed** and **Added**: everything else.
+
+The public names themselves are listed in `contracts/` in the repository, one file per surface. Comparing that
+directory between two tags (`git diff v0.1.0 v0.2.0 -- contracts/`) shows every name a release added, changed or removed,
+including error codes (`errors.json`), webhook event schemas, claims, scopes and headers.
+
+## Checking a deployment after an upgrade
+
+- `GET /version` and `GET /health/detailed` report the version you meant to deploy.
+- Your integrations' error handling: see the next section for what changed, then run each sign-in path your apps use
+  against the new version (a password, a code, a magic link, SSO, an MFA challenge, a refused authorization).
+- Webhook receivers still verify `webhook-signature` and tolerate unknown fields in the body.
+- `/metrics` shows `lullaby_info{version="..."}` and, unless you turned it off, the sign-in counters
+  ([Sign-in counters](../advanced/telemetry.md)); a sudden rise in one `outcome` after the upgrade points at the code to
+  look up in [Error codes](../reference/errors.md).
 
 ## What happens on upgrade
 
@@ -74,13 +106,68 @@ So a rollback is one of:
 If the new release booted but misbehaves and applied no migration (the changelog lists none for it), deploying the
 previous image is enough.
 
+## Upgrade notes by release
+
+### From 0.1.0 to the next release
+
+This release changes the shape of every error answer and renames some codes. Nothing to migrate in the database
+beyond what the changelog lists; the work is in how your apps read errors.
+
+**The error shape.** Every route answers every error as `{"error": "<code>", "message": "<text>", "retry_after"?: <seconds>}`.
+`error` is a stable code from [Error codes](../reference/errors.md); `message` is English for logs and developers, so
+branch on `error` and never on `message`. OAuth endpoints (`{error, error_description}`), SCIM and `/v1/security/*` keep
+their own shapes. Code that matched the old bodies needs changing:
+
+- A server error is `{"error": "internal_error", "message": "Internal error"}` on every route.
+- A refusal that used to have no body (a missing bearer, a rate limit) carries its code: `unauthorized`, `forbidden`,
+  `not_found`, `rate_limited` (with `retry_after`) and so on. `@lullaby/auth-client` 0.5.0 recognises the new bare 401
+  as a token refusal and still accepts the old one until 0.6.0; upgrade it with the server.
+- `step_up_required`, `admin_mfa_required`, `admin_mfa_sign_in_required`, `console_session_required` and
+  `console_role_required` now carry a `message` too.
+
+**Renamed codes.**
+
+| Was | Now |
+|---|---|
+| `reauth_rate_limited` | `rate_limited` |
+| a malformed `org_id` | `invalid_organization` (`organization_not_found` is the 404) |
+| role-slug errors | `role_slug_taken`, `invalid_role_slug` |
+| console throttles without a code of their own | `rate_limited` |
+| a console refusal for an account that is not active (`409`) | `403 account_not_active` |
+
+`sso_busy` is always `503` and `setup_link_unavailable` always `410`.
+
+**Lockouts and wrong codes.**
+
+- A lockout is `403 account_locked` on password sign-in and `429 rate_limited` on `/login/phone`, each with `retry_after`
+  in the body and a `Retry-After` header. The sentence "Try again in N seconds" is gone; build your own text from
+  `retry_after`. Every throttle carries `retry_after`.
+- A wrong or expired one-time or authenticator code answers `400` (`invalid_code`, `code_expired`,
+  `code_attempts_exceeded`) where it answered `401`, so a client that treated every `401` as "sign in again" no longer
+  discards the session over a typo. A second-factor challenge burned by wrong answers is `429 mfa_attempts_exceeded`.
+
+**Behaviour you may notice.**
+
+- `POST /register/email/complete` no longer issues tokens while the MFA policy requires a second factor; it answers the
+  enrolment challenge (`requires_mfa`, `enrollment_required`, `mfa_token`), as a password sign-in does.
+- `/authorize` refuses `prompt=none` (`interaction_required`), `prompt=select_account` (`account_selection_required`) and
+  a signed `request` object (`request_not_supported`) as a redirect to the app.
+- A client that asks for the terms gets no authorization code until the person accepted them (`403 terms_required` on
+  `POST /authorize` and `POST /authorize/consent`).
+- The hosted pages run from flow definitions and read the new codes; custom CSS keeps working, and can now scope a part
+  to one page with `[data-lx-page="<id>"]`.
+
+**Before you deploy.** Search your apps and gateways for the old codes and bodies above, update the readers, and test a
+locked-out account, a wrong code and an unauthenticated request against a staging deployment.
+
 ## Making a release
 
 For maintainers:
 
 1. `scripts/set-version.sh 0.2.0` (Cargo.toml, Cargo.lock, `web/package.json` and its lockfile).
-2. Move the **Unreleased** notes in `CHANGELOG.md` under `## 0.2.0 (<date>)`, with an **Upgrading** note for any
-   migration that moves data or any wire-format change.
+2. Move the **Unreleased** notes in `CHANGELOG.md` under `## 0.2.0 (<date>)` (Breaking, Behaviour and Deprecated first),
+   add an upgrade section above for any migration that moves data or any wire-format change, and make sure each removal
+   has its `contracts/deprecations.toml` entry.
 3. Run the gates in `AGENTS.md` (the full database-backed suite, fmt, clippy, the web checks, `scripts/smoke.sh`).
 4. Commit, then tag and push the tag: `git tag -s v0.2.0 -m v0.2.0 && git push origin v0.2.0`.
    `.github/workflows/release.yml` checks the tag against the version and the changelog, builds the multi-arch image

@@ -42,14 +42,14 @@ use ipnet::IpNet;
 use subtle::ConstantTimeEq;
 
 /// Internal header holding the resolved client address. Never accepted from a caller.
-pub const CLIENT_IP_HEADER: &str = "x-lullaby-client-ip";
+pub const CLIENT_IP_HEADER: &str = lullaby_common::headers::CLIENT_IP;
 /// Internal header holding how the client address was derived ([`IpSource`]). Never accepted from
 /// a caller.
-pub const CLIENT_IP_SOURCE_HEADER: &str = "x-lullaby-client-ip-source";
+pub const CLIENT_IP_SOURCE_HEADER: &str = lullaby_common::headers::CLIENT_IP_SOURCE;
 /// Header a BFF server sends with its forwarder key.
-pub const FORWARDER_KEY_HEADER: &str = "x-lullaby-forwarder-key";
+pub const FORWARDER_KEY_HEADER: &str = lullaby_common::headers::FORWARDER_KEY;
 /// Header a BFF server uses to name its user's address.
-pub const END_USER_IP_HEADER: &str = "x-lullaby-end-user-ip";
+pub const END_USER_IP_HEADER: &str = lullaby_common::headers::END_USER_IP;
 
 /// Cloudflare's published edge ranges (https://www.cloudflare.com/ips/, read
 /// 2026-10-27). `CLOUDFLARE_IP_RANGES` replaces the list when Cloudflare changes it.

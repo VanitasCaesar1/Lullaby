@@ -54,7 +54,7 @@ use crate::{
 };
 
 /// The header that carries the proof.
-pub const STEP_UP_HEADER: &str = "x-lullaby-step-up";
+pub const STEP_UP_HEADER: &str = lullaby_common::headers::STEP_UP;
 /// The code of the `403` for an administrator with no second factor (read by the tests).
 #[cfg(test)]
 pub const ADMIN_MFA_REQUIRED: &str = "admin_mfa_required";

@@ -10,6 +10,9 @@ diff. The design is `docs/designs/flows-and-contracts.md` §4.
 | `css.txt` | `data-lx-part`, `-state`, `-variant` names and `data-lx-page` ids | `PARTS`, `STATES`, `VARIANTS`, `PAGES` (`crates/common/src/branding/css.rs`) | `contracts_tests`; `web/src/lib/pages.test.ts` (`PAGE_IDS`) |
 | `metrics.txt` | Prometheus metric names, types and labels | a rendered `/metrics` | `contracts_tests` (needs the test database) |
 | `hosted-pages.txt` | hosted page paths and their tab-title words | `HOSTED_PAGES` (`crates/api/src/brand_page.rs`) | `contracts_tests`; `web/src/lib/pages.test.ts` (`pageLabelOf`) |
+| `headers.txt` | `X-Lullaby-*` and Standard Webhooks headers, with their direction | `HEADERS` (`crates/common/src/headers.rs`) | `contracts_tests` |
+| `oidc.txt` | token claims, discovery fields, scopes and `acr` values | serialized samples of `Claims`, `IdTokenClaims`, `OrgM2mClaims` and `UserInfoResponse`; `OpenIdConfiguration`; `all_scopes()`, `management_keys::SCOPES`, `MACHINE_SCOPES` | `contracts_tests` |
+| `webhooks/<event>.v1.json` | each event's delivery body as a JSON Schema | `WebhookPayload` (`crates/common/src/webhook.rs`), one file per `HookEvent::ALL` entry | `contracts_tests` |
 | `tokens.txt` | public `--lx-*` CSS tokens (`alias` marks an alias) | `web/scripts/gen-tokens.mjs` | `npm run check:contracts` in `web/` |
 | `auth-client.txt` | `@lullaby/auth-client` exports per entry point | the built `dist/` | `packages/auth-client/scripts/check-dist.mjs` (`npm run build`) |
 | `errors.json` | error codes with status and audience | `ErrorCode::ALL` | `docs_tests` (`UPDATE_DOCS=1` writes it with `docs/src/reference/errors.md`) |
@@ -31,7 +34,7 @@ Each check generates its list from the code and compares it with the committed f
 not allow to go:
 
 ```bash
-UPDATE_CONTRACTS=1 cargo test -p lullaby-api contracts_tests       # authorize-params, hook-events, css, hosted-pages
+UPDATE_CONTRACTS=1 cargo test -p lullaby-api contracts_tests       # authorize-params, hook-events, css, hosted-pages, headers, oidc, webhooks/
 UPDATE_CONTRACTS=1 LULLABY_TEST_DATABASE_URL=postgres://localhost/lullaby_test_x \
   cargo test -p lullaby-api contracts_tests                        # also metrics
 cd web && UPDATE_CONTRACTS=1 npm run check:contracts               # tokens
@@ -83,5 +86,13 @@ or a type changes. `contracts_tests` writes `target/oasdiff-ignore.txt` from the
 
 ## Not yet listed
 
-These join before 1.0, each once it has a typed source: `webhooks/` (a JSON schema per event), `config.txt`, `headers.txt`,
-`oidc.txt` and `branding.txt`.
+`config.txt` (`config.toml` keys and environment variables) and `branding.txt` (branding settings fields and text keys)
+join once the code can list them. `config.rs` is a set of `Deserialize` structs with the environment read in a dozen
+`apply_env` functions, and the branding fields are spread over several structs: neither has one typed list to export, and
+a hand-kept list would be a third copy. Each needs its own change first (a key list generated from the structs).
+
+`webhooks/` pins the envelope of a delivery (`WebhookPayload`), the same struct for every event. An event's `metadata`
+is free-form JSON built by its emitter and is not in the schema; typing it per event is a larger change.
+
+Every list is described in `docs/src/reference/compatibility.md`, and a test (`docs_tests`) fails when a file here has no
+section there.

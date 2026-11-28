@@ -35,12 +35,13 @@ cargo clippy -p lullaby-api --all-targets --features openfga -- -D warnings
 LULLABY_TEST_DATABASE_URL=postgres://localhost/lullaby_test_lullaby LULLABY_REQUIRE_DB=1 \
   cargo test --workspace -- --test-threads=4          # DB-backed tests; the name must start with lullaby_test_
 UPDATE_OPENAPI=1 cargo test -p lullaby-api openapi    # after changing a documented route
-UPDATE_CONTRACTS=1 cargo test -p lullaby-api contracts_tests   # after adding to a public list (contracts/README.md)
+UPDATE_CONTRACTS=1 cargo test -p lullaby-api contracts_tests   # after adding to a public list (contracts/README.md); writes the lists and contracts/webhooks/
 UPDATE_DOCS=1 cargo test -p lullaby-api docs_tests     # after changing ErrorCode (docs/src/reference/errors.md)
 LULLABY_SMOKE_DATABASE_URL=postgres://localhost/lullaby_test_smoke scripts/smoke.sh   # end to end
 cargo audit
 cd web && npm ci && npm run typecheck && npm test && npm run check:design && npm run check:contracts && npm run build
 cd packages/auth-client && npm ci && npm run build && npm test
+cd web && npm run e2e                                  # the browser suite (WebKit); needs Postgres and Redis, see the testing skill
 mdbook build docs
 ```
 
@@ -62,6 +63,25 @@ links the system libxml2 next to Homebrew's crashes with SIGSEGV; `.cargo/config
 7. Before any UI work in `web/`, read `.claude/skills/auth-ui/SKILL.md`.
 8. Definition of done: the gates above green locally, a test that failed before the fix, a reviewed diff, and the
    mdBook updated when behaviour changes.
+
+## Public names and contracts
+
+`contracts/` lists what integrators can depend on (`contracts/README.md`; the promise is `docs/src/reference/compatibility.md`).
+
+- A public name is an error code, an authorize parameter, a webhook event or its payload, a header, a token claim, a
+  scope or a discovery field, a custom-CSS part, state, variant or page id, a design token, a metric, a hosted page path,
+  an `@lullaby/auth-client` export, or an HTTP operation in the public or management OpenAPI document. Adding one means
+  adding it to its source in the code and running `UPDATE_CONTRACTS=1` (`UPDATE_OPENAPI=1` for operations, `UPDATE_DOCS=1`
+  for error codes); the diff of the list is part of the review. Never edit a list by hand to make a check pass.
+- Removing or splitting a public name needs an entry in `contracts/deprecations.toml` first (`surface`, `name`,
+  `replacement`, `deprecated_in`, `deprecated_on`, `removed_in`, `reason`), a line in the changelog's Deprecated section
+  and, from 1.0, a major release and 90 days. Before 1.0 the removal lands in the next minor release.
+- An error code is never renamed once 1.0 ships. Pick the name once; a new code is for a situation that did not exist
+  before. Every code has one status, a meaning, an audience and, for the hosted and account codes, text in the catalogues.
+- A change to how a flow behaves updates its definition in `web/src/flows` and adds or changes a browser test
+  (`web/e2e/flows`). From 1.0 a behaviour change ships behind a named switch; a security fix or a fix that makes a flow
+  match its definition needs none but gets an advisory in the changelog's Behaviour section.
+- The changelog's Unreleased section is edited with the change: Breaking, Behaviour, Deprecated, Changed, Fixed, Added.
 
 ## Working with agents
 

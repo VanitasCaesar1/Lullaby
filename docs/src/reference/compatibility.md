@@ -1,0 +1,156 @@
+# Compatibility promise
+
+What Lullaby promises an integrator: which names and shapes are public, what a release may change, and how a removal
+is announced. Self-hosted deployments upgrade when their operator chooses, so a release's version number is the whole
+contract.
+
+## Versions
+
+Lullaby follows [Semantic Versioning](https://semver.org/). One version covers the server, the hosted pages and
+`@lullaby/auth-client`; it is in `GET /version`, and `CHANGELOG.md` in the repository lists what each release changed.
+
+The table below applies from **1.0**. [Before 1.0](#before-10) lists what differs until then.
+
+| Surface | Patch | Minor | Major |
+|---|---|---|---|
+| Public names in `contracts/` | fixes only | add; deprecate | remove deprecated |
+| HTTP operations in the public and management OpenAPI documents | fixes only | add; deprecate | remove deprecated |
+| Error codes | fixes only | add (new situations only) | remove deprecated |
+| How a flow behaves | fixes that match its definition | new behaviour behind a switch | change defaults |
+| Visual output | may change | may change | may change |
+| Console `/admin/*` routes | may change, with notes | may change, with notes | may change, with notes |
+
+- **Visual output may change in any release.** Custom CSS is protected by part names and page ids, not by markup
+  (see [Branding](../advanced/branding.md)).
+- **The management API is public.** Every route a management key can reach is in `openapi.management.json`
+  ([Management API](../advanced/management-api.md)). The internal document holds only the `/internal/*` service routes.
+- **The console's `/admin/*` routes are not public.** They are in no OpenAPI document and may change in any release;
+  the changelog says when they do.
+- **Flow behaviour is not a list.** Which step follows which is reviewed in the flow definitions and guarded by the
+  browser test suite; see [Hosted sign-in flows](./flows.md).
+
+## What is public
+
+Each public surface has one list in `contracts/` at the repository root, written from the code and checked in CI. A
+name added to the code must be added to its list (`UPDATE_CONTRACTS=1`, a reviewed diff). A name may leave a list only
+through [the lifecycle](#the-lifecycle). HTTP operations are not in `contracts/*.txt`: they are in the three OpenAPI documents, which CI compares with the base
+branch (`oasdiff`).
+
+A list's format is one entry per line, `name<TAB>attributes`, sorted; `#` starts a comment.
+
+### `authorize-params.txt`
+
+The parameters of `GET /authorize`, `POST /authorize` and pushed authorization requests, each marked `supported`,
+`ignored` or `refused` ([OAuth 2.0 endpoints](../api/oauth.md)). Changing a status, such as making an ignored
+parameter supported, is a change to this list.
+
+### `hook-events.txt`
+
+The webhook event names ([Webhooks](../advanced/webhooks.md)). Subscriptions store these names.
+
+### `webhooks/`
+
+One JSON Schema per event, `webhooks/<event>.v1.json`: the envelope of a delivery's body (`event`, `created_at`,
+`actor`, `targets`, `organization_id`, `metadata`, `audit_id`, `request_id`, and `context` for hooks that include
+personal data). Receivers must ignore fields they do not know, so a minor release may add a field to a schema. A
+removed field or a changed type needs a new schema file (`v2`) and a [deprecation](#the-lifecycle). An event's
+`metadata` is free-form and is not described by the schema.
+
+### `headers.txt`
+
+The `X-Lullaby-*` headers and the Standard Webhooks headers (`webhook-id`, `webhook-timestamp`, `webhook-signature`)
+with their direction: `request` (a caller sends it), `internal` (Lullaby sets it between its own layers and drops a
+caller's copy) or `webhook` (sent with a delivery). `X-Lullaby-Signature`, `X-Lullaby-Event` and `X-Lullaby-Delivery`
+are superseded by the Standard Webhooks headers and are removed through a deprecation before the wire format freezes.
+
+### `oidc.txt`
+
+What a token or a discovery document carries, in one list:
+
+- `claim:<token>:<path>`: the claims of the access token, the ID token, the organization machine token (`m2m`) and the
+  userinfo response, with their JSON type. The `lullaby` block's keys are listed as `lullaby.<key>`.
+- `discovery:<field>` and `rfc8414:<field>`: the fields of `/.well-known/openid-configuration` and of
+  `/.well-known/oauth-authorization-server`. A list-valued field lists its values, so advertising or dropping a grant
+  type, a scope or an `amr` value is a diff.
+- `scope:<name>`: the OIDC scopes (`kind=oidc`), the management key scopes (`kind=management`) and the machine client
+  scopes (`kind=machine`).
+- `acr:<value>`: the authentication context class values (`urn:lullaby:mfa`).
+
+### `css.txt`
+
+The names custom CSS may use: `data-lx-part`, `data-lx-state`, `data-lx-variant` and `data-lx-page` ids, written
+`part:<name>`, `state:<name>`, `variant:<name>` and `page:<id>` ([Branding](../advanced/branding.md)).
+
+### `tokens.txt`
+
+The public `--lx-*` design tokens. An alias of an older token name is marked `alias`.
+
+### `auth-client.txt`
+
+The exports of `@lullaby/auth-client`, per entry point, read from its built `dist/`.
+
+### `metrics.txt`
+
+The Prometheus metric names, their types and label names ([Sign-in counters](../advanced/telemetry.md)).
+
+### `hosted-pages.txt`
+
+The hosted page paths that name their page in the tab title, how each is matched and the title's words.
+
+### `errors.json`
+
+The error codes with their status and audience, written from the code and shown in [Error codes](./errors.md). From 1.0 a
+code is never renamed, and the OpenAPI error enum guards its removal.
+
+### `deprecations.toml`
+
+The register of deprecated names and the history of removed ones; see [the lifecycle](#the-lifecycle).
+
+### Not yet listed
+
+`config.txt` (`config.toml` keys and environment variables) and `branding.txt` (branding settings fields and text keys)
+join once the code can list them; until then neither is covered by the checks, and their names are stable only by the
+changelog's word.
+
+## The lifecycle
+
+A name is **active** (in the code and its list), **deprecated** (still works, still listed, with an entry in
+`contracts/deprecations.toml`) or **removed** (gone from the code and the list, the entry kept as history). An entry has
+`surface`, `name`, `replacement`, `deprecated_in`, `deprecated_on` (a date), `removed_in` and `reason`.
+
+- From 1.0, a name is removed only in a **major** release, and only once at least **90 days** have passed since
+  `deprecated_on` (one quarter, so an operator who upgrades quarterly sees a warning first). CI checks both.
+- An **error code is never renamed** from 1.0. A minor release may add a code only for a situation that did not exist
+  before or used to answer 5xx. A deprecated code keeps being sent for its situation until it is removed.
+- A removal that is not in `deprecations.toml` fails CI.
+
+How each surface warns while a name is deprecated:
+
+| Surface | Warning |
+|---|---|
+| HTTP operations | `Deprecation: @<deprecated_on as a Unix time>` and `Link: <this page>; rel="deprecation"` (RFC 9745). No `Sunset`: a self-hosted deployment has no fixed shutdown date. |
+| Authorize parameters | A log warning and a counter. The response is a browser redirect, so headers would not reach the integrator. |
+| CSS part names, page ids, tokens | Flagged when custom CSS is saved, and counted per app when the page is served. |
+| Config keys and environment variables | A warning at boot. |
+| Webhook events and payload fields | The release notes, and the schema's `deprecated` keyword. |
+| auth-client exports, text keys, claims, headers | The changelog, plus TypeScript `@deprecated` where it applies. |
+
+The register and the checks exist today. The server code that emits these warnings is built with the first real entry,
+since the register is empty.
+
+## Behaviour switches
+
+From 1.0, a change to how a flow behaves (a new step, a new requirement) ships behind a named switch, off by default in
+minor releases and turned on by the next major, which lists it in [Upgrading](../getting-started/upgrading.md). No
+switch is needed for a security fix or for a fix that makes a flow match its definition; both ship with an advisory in
+the changelog's **Behaviour** section.
+
+## Before 1.0
+
+- A release may still break an integrator. Every break is listed in the changelog under **Breaking** or **Behaviour**,
+  and a removal or a split of a public name has a `deprecations.toml` entry with `removed_in` set to the next minor
+  release.
+- The 90-day floor, the rule that an error code is never renamed, and behaviour switches start at 1.0. Before it,
+  behaviour changes ship without a switch and are listed under **Behaviour**; server-side terms enforcement and the
+  magic-link and sign-up MFA step shipped this way.
+- The renamed error codes and the one error shape of this release are in [Upgrading](../getting-started/upgrading.md).
