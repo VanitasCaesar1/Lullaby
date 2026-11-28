@@ -22,7 +22,7 @@ export function RecoverCancel({ token }: { token: string }) {
 
   if (state === 'done') {
     return (
-      <StatusCard
+      <StatusCard page="recovery"
         status="success"
         title={tr('recover_cancel.done', "Recovery cancelled")}
         message={tr('recover_cancel.done_body', "Nobody can recover your account with that request now, and your passkeys and authenticator app stay. Change your password if you think someone knows it.")}
@@ -32,7 +32,7 @@ export function RecoverCancel({ token }: { token: string }) {
   }
   if (state === 'error' && !token) {
     return (
-      <StatusCard
+      <StatusCard page="recovery"
         status="error"
         title={tr('recover_cancel.incomplete', "Link incomplete")}
         message={error}
@@ -55,7 +55,7 @@ export function RecoverCancel({ token }: { token: string }) {
   }
 
   return (
-    <SignInFrame>
+    <SignInFrame page="recovery">
       <StepHeader title={tr('recover_cancel.title', "Wasn't you?")}>
         {tr('recover_cancel.body', "Someone asked to recover your account, or recovered it. Cancel it and your sign-in methods stay as they are.")}
       </StepHeader>

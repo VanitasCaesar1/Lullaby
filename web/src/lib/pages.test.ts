@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { pageLabelOf } from './document-title'
-import { PAGE_IDS } from './pages'
+import { PAGE_IDS, PAGE_OF } from './pages'
 
 /** The entries of a committed list in `contracts/` (docs/designs/flows-and-contracts.md, §4.1): name to attributes. */
 function list(file: string): Map<string, string> {
@@ -44,5 +44,19 @@ describe('hosted pages', () => {
     const fromFile = [...list('css.txt').keys()].filter((k) => k.startsWith('page:')).map((k) => k.slice('page:'.length))
     expect([...PAGE_IDS].sort()).toEqual(fromFile.sort())
     expect(PAGE_IDS).toHaveLength(10)
+  })
+
+  it('every page component passes its id to the frame (the map of item 16)', () => {
+    expect(Object.keys(PAGE_OF).length).toBe(15)
+    for (const [component, id] of Object.entries(PAGE_OF)) {
+      const file = ['pages', 'pages/auth']
+        .map((dir) => resolve(__dirname, '..', dir, `${component}.tsx`))
+        .find((f) => existsSync(f))
+      expect(file, `${component}.tsx`).toBeDefined()
+      const source = readFileSync(file!, 'utf8')
+      expect(source, `${component} should pass page="${id}"`).toContain(`page="${id}"`)
+      // And no other id: a page has the one.
+      for (const other of PAGE_IDS) if (other !== id) expect(source, `${component} has page="${other}"`).not.toContain(`page="${other}"`)
+    }
   })
 })

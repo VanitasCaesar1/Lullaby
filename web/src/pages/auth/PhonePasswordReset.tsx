@@ -82,7 +82,7 @@ export function PhonePasswordReset() {
   }
 
   return (
-    <SignInFrame>
+    <SignInFrame page="recovery">
       {/* Step: Phone */}
       {step === 'phone' && (
         <>

@@ -287,9 +287,12 @@ jobs:
       - run: npm test
       # The design rules (scripts/check-design.mjs) and the token table against tokens.css.
       - run: npm run check:design
-      # contracts/tokens.txt against the token table (docs/designs/flows-and-contracts.md, section 4).
+      # contracts/tokens.txt against the token table, and docs/src/reference/flows.md against the flow definitions
+      # (docs/designs/flows-and-contracts.md, sections 1.5 and 4).
       - run: npm run check:contracts
       - run: npm run build
+      # The flow code (the hook and the definitions) stays within its size budget (scripts/check-flow-size.mjs).
+      - run: npm run check:size
 
   # The public API must not shrink: each committed OpenAPI document is compared with the one on the
   # pull request's base, and `oasdiff` fails on a removed operation, response field or enum value, a

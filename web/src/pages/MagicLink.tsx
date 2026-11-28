@@ -108,7 +108,7 @@ export function MagicLink({ token }: MagicLinkProps) {
       }
     }
     return (
-      <SignInFrame>
+      <SignInFrame page="magic-link">
         <StepHeader title={tr('ul.before_you_continue', "Before you continue")}>
           {tr('sso.app_needs_terms', "The app needs you to accept its terms of service and privacy policy.")}
         </StepHeader>
@@ -128,7 +128,7 @@ export function MagicLink({ token }: MagicLinkProps) {
   }
 
   return (
-    <SignInFrame>
+    <SignInFrame page="magic-link">
       <div className="text-center">
         {!error && (
           <div className="py-8" role="status" aria-live="polite">

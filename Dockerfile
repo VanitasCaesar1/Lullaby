@@ -10,8 +10,11 @@ FROM node:22-alpine AS web-builder
 
 WORKDIR /build
 COPY web/ ./web/
-# The web checks read contracts/ (check:contracts: tokens.txt, deprecations.toml; i18n.test.ts: errors.json).
+# The web checks read contracts/ (check:contracts: tokens.txt, deprecations.toml; i18n.test.ts: errors.json) and the
+# generated flow reference.
 COPY contracts/ ./contracts/
+# check:contracts also compares the flow reference with the flow definitions (web/scripts/gen-flow-docs.mjs).
+COPY docs/src/reference/flows.md ./docs/src/reference/flows.md
 RUN mkdir -p static
 WORKDIR /build/web
 RUN npm ci --ignore-scripts

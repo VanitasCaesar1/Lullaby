@@ -62,7 +62,7 @@ export function SsoConfirm() {
 
   if (ended !== null) {
     return (
-      <StatusCard
+      <StatusCard page="sign-in"
         status="error"
         title={ssoNotFinished()}
         message={ssoErrorText(ended)}
@@ -152,7 +152,7 @@ export function SsoConfirm() {
 
   if (view === 'menu') {
     return (
-      <SignInFrame>
+      <SignInFrame page="sign-in">
         <StepHeader title={tr('sso.confirm_title', "Confirm it's you")}>
           {tr('sso.confirm_body', "Your organization's sign-in matched an account that uses your address. Prove the account is yours, and the two are linked.")}
         </StepHeader>
@@ -179,7 +179,7 @@ export function SsoConfirm() {
 
   const email = view === 'email'
   return (
-    <SignInFrame>
+    <SignInFrame page="sign-in">
       <BackButton onClick={() => { setView('menu'); setCode(''); setError('') }} />
       <StepHeader title={email ? tr('sso.enter_emailed_code', "Enter the emailed code") : tr('sso.enter_authenticator_code', "Enter your authenticator code")}>
         {email

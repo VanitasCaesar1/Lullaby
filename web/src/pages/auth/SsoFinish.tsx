@@ -173,11 +173,11 @@ export function SsoFinish() {
     }
   }
 
-  if (view.kind === 'working') return <StatusCard status="loading" title={tr('sso.finishing', "Finishing single sign-on…")} />
+  if (view.kind === 'working') return <StatusCard page="sign-in" status="loading" title={tr('sso.finishing', "Finishing single sign-on…")} />
 
   if (view.kind === 'error') {
     return (
-      <StatusCard
+      <StatusCard page="sign-in"
         status="error"
         title={view.title}
         message={view.message}
@@ -202,7 +202,7 @@ export function SsoFinish() {
       }
     }
     return (
-      <SignInFrame>
+      <SignInFrame page="sign-in">
         <StepHeader title={tr('ul.before_you_continue', "Before you continue")}>
           {tr('sso.app_needs_terms', "The app needs you to accept its terms of service and privacy policy.")}
         </StepHeader>
@@ -228,7 +228,7 @@ export function SsoFinish() {
     await finishWeb(handoff, flow)
   }
   return (
-    <SignInFrame>
+    <SignInFrame page="sign-in">
       <IconBadge><Building2 aria-hidden /></IconBadge>
       <StepHeader title={tr('sso.continue_to', "Continue to {product}?", { product: productName })}>
         {trNodes('sso.continue_as', "Continue as {email} from {org}.", {

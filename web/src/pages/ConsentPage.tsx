@@ -149,7 +149,7 @@ export function ConsentPage() {
   }
 
   return (
-    <SignInFrame size="wide">
+    <SignInFrame page="consent" size="wide">
       {loading ? (
         <div className="flex justify-center py-12"><Spinner aria-label={tr('common.loading', "Loading")} className="size-8" /></div>
       ) : error && !consent ? (

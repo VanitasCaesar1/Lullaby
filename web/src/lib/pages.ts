@@ -30,3 +30,25 @@ export const PAGE_IDS = [
 ] as const
 
 export type PageId = (typeof PAGE_IDS)[number]
+
+/**
+ * Which page component carries which id: the same map as the list above, as data. `pages.test.ts` reads each component's
+ * source and checks that it passes its id to `SignInFrame` (or `StatusCard`, which passes it on).
+ */
+export const PAGE_OF = {
+  UniversalLogin: 'sign-in',
+  SsoFinish: 'sign-in',
+  SsoConfirm: 'sign-in',
+  AppHandoff: 'sign-in',
+  EmailVerify: 'sign-up',
+  PasswordReset: 'recovery',
+  PhonePasswordReset: 'recovery',
+  PasswordResetComplete: 'recovery',
+  RecoverAccount: 'recovery',
+  RecoverCancel: 'recovery',
+  DevicePage: 'device',
+  ConsentPage: 'consent',
+  OrgSetup: 'org-setup',
+  Invite: 'invitation',
+  MagicLink: 'magic-link',
+} as const satisfies Record<string, PageId>

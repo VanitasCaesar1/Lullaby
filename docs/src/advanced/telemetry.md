@@ -25,7 +25,8 @@ are the ones under `/login`, `/register`, `/otp`, `/phone`, `/email/otp`, `/magi
 `/token`, `/authorize`, `/identify`, `/recovery`, `/password/reset`, `/reset-password`, `/web/session`, `/sso`, `/2fa`
 and `/passkey`. A route is not a step of the hosted pages: `/email/otp/verify` serves both sign-in and passwordless
 sign-up, and `/2fa/*` serves enrolment, the passkey prompt and the account pages. Read the counts as a funnel by
-route: for example `/identify`, then `/email/otp/verify`, then `/web/session`.
+route: for example `/identify`, then `/email/otp/verify`, then `/web/session`. [Hosted sign-in flows](../reference/flows.md)
+says which routes each flow of the hosted pages calls, so a funnel can be read against the steps people take.
 
 **`outcome`** is one of:
 

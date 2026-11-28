@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check:design": "node scripts/check-design.mjs",
-    "check:contracts": "node scripts/export-contracts.mjs",
+    "check:contracts": "node scripts/export-contracts.mjs && node scripts/gen-flow-docs.mjs --check",
+    "check:size": "vite build --outDir /tmp/lullaby-dist --emptyOutDir && node scripts/check-flow-size.mjs /tmp/lullaby-dist",
+    "docs:flows": "node scripts/gen-flow-docs.mjs",
     "e2e": "playwright test -c e2e/playwright.config.ts",
     "tokens": "node scripts/gen-tokens.mjs"
   },

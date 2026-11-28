@@ -163,7 +163,7 @@ export function RecoverAccount() {
   const way = all.find((w) => w.rung === rung)!
 
   return (
-    <SignInFrame>
+    <SignInFrame page="recovery">
       {step === 'identify' && (
         <>
           <StepHeader title={tr('recover.title', "Get back into your account")}>{tr('recover.subtitle', "Enter the phone number or email you sign in with")}</StepHeader>

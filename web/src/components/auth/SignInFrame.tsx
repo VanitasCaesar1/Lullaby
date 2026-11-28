@@ -6,6 +6,7 @@ import { LOCALE_NAMES, LOCALES, setLocale, tr, useLocale, type Locale } from '@/
 import { brandText, frameVars, hasOwnGreys, useBrand, useBrandOrganization, type Brand } from '@/lib/branding'
 import { pageLabelOf, usePageTitle } from '@/lib/document-title'
 import { getOAuthParams } from '@/lib/oauth'
+import type { PageId } from '@/lib/pages'
 import { safeUrl } from '@/lib/safeUrl'
 import { cn } from '@/lib/utils'
 import '@/styles/signin-frame.css'
@@ -29,6 +30,10 @@ import '@/styles/signin-frame.css'
  * `data-elevation` and `data-motion`. The `.sf__*` classes are Lullaby's own and not part of the contract. The older
  * `[data-brand-part]` hooks stay for one release, so a stylesheet saved under contract 1 keeps working.
  *
+ * `page` is the page's public id (`lib/pages.ts`, `data-lx-page` on the root, so custom CSS can scope a part with
+ * `[data-lx-page="sign-in"] [data-lx-part="panel"]`); `step` is the internal step id of the flow that is running
+ * (`data-lx-step` on the card, for the browser suite; not public and free to change).
+ *
  * `brand` and `preview` are for the console's live preview: the frame then shows that brand and changes nothing
  * outside itself (no title, icon, stylesheet or theme).
  */
@@ -39,6 +44,8 @@ export function SignInFrame({
   className,
   brand: given,
   preview = false,
+  page,
+  step,
 }: {
   children: ReactNode
   size?: 'default' | 'wide'
@@ -47,6 +54,10 @@ export function SignInFrame({
   className?: string
   brand?: Brand
   preview?: boolean
+  /** The page's public id, set on the root as `data-lx-page`. */
+  page?: PageId
+  /** The running flow's step id, set on the card as `data-lx-step`. Internal. */
+  step?: string
 }) {
   const org = useBrandOrganization()
   const loaded = useBrand(given ? '' : getOAuthParams().clientId, given ? '' : org)
@@ -68,6 +79,7 @@ export function SignInFrame({
       className={cn('soft sf', preview && 'sf--preview')}
       data-branded=""
       data-lx-part="root"
+      data-lx-page={page}
       data-brand-part="page"
       data-layout={b.layout}
       data-corners={b.corners}
@@ -94,7 +106,7 @@ export function SignInFrame({
               <p className="sf__message" data-brand-part="message">{b.loginMessage}</p>
             ) : null}
 
-            <div className={cn('sf__card', className)} data-lx-part="card" data-brand-part="card">
+            <div className={cn('sf__card', className)} data-lx-part="card" data-lx-step={step} data-brand-part="card">
               <div data-lx-part="card-body">{children}</div>
             </div>
           </div>

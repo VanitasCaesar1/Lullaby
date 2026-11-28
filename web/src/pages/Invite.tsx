@@ -97,7 +97,7 @@ export function Invite() {
   }
 
   return (
-    <SignInFrame>
+    <SignInFrame page="invitation">
       <div className="text-center">
         {!outcome && (
           <div className="py-8" role="status" aria-live="polite">

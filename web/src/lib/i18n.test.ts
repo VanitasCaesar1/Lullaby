@@ -27,6 +27,14 @@ const FILES = [
   ...readdirSync(resolve(__dirname, '..', 'pages', 'auth'))
     .filter((f) => f.endsWith('.tsx') && !f.includes('.test.'))
     .map((f) => `src/pages/auth/${f}`),
+  // The step components (`readdirSync` does not descend into subdirectories, so the steps are listed on their own) and
+  // the flow definitions, whose calls give the words a refusal or a lost state shows.
+  ...readdirSync(resolve(__dirname, '..', 'pages', 'auth', 'steps'))
+    .filter((f) => f.endsWith('.tsx') && !f.includes('.test.'))
+    .map((f) => `src/pages/auth/steps/${f}`),
+  ...readdirSync(resolve(__dirname, '..', 'flows'))
+    .filter((f) => f.endsWith('.ts') && !f.includes('.test.'))
+    .map((f) => `src/flows/${f}`),
   'src/lib/sign-in-options.ts',
   'src/lib/api-helpers.ts',
   'src/lib/captcha-gate.ts',

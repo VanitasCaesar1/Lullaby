@@ -33,7 +33,7 @@ export function PasswordReset() {
   }
 
   return (
-    <SignInFrame>
+    <SignInFrame page="recovery">
       {step === 'request' && (
         <>
           <StepHeader title={tr('reset.title', "Reset your password")}>{tr('reset.subtitle', "We'll email you a link to choose a new one.")}</StepHeader>

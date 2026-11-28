@@ -34,7 +34,7 @@ export function PasswordResetComplete({ token }: PasswordResetCompleteProps) {
   }
 
   return (
-    <SignInFrame>
+    <SignInFrame page="recovery">
       {!done ? (
         <>
           <StepHeader title={tr('ul.choose_a_new_password', "Choose a new password")} />

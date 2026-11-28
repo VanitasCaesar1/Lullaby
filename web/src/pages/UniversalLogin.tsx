@@ -1181,7 +1181,7 @@ export function UniversalLogin() {
   const signUpFirst = oauth.screenHint === 'sign-up' && showCreateAccount
 
   return (
-    <SignInFrame>
+    <SignInFrame page="sign-in">
 
           {/* ── STEP 1: IDENTIFY ── */}
           {step === 'identify' && (

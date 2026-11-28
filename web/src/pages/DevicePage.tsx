@@ -115,7 +115,7 @@ export function DevicePage() {
   }
 
   return (
-    <SignInFrame>
+    <SignInFrame page="device">
       {/* Step 1: Code Input */}
       {step === 'input' && (
         <>

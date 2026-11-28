@@ -34,7 +34,7 @@ export function EmailVerify({ token }: EmailVerifyProps) {
 
   const [{ authenticated: signedIn }] = useAuth()
   return (
-    <StatusCard
+    <StatusCard page="sign-up"
       status={status}
       title={status === 'loading'
         ? tr('verify_email.loading', "Verifying your email…")

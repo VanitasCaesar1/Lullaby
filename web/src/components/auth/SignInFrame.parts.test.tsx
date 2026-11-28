@@ -78,4 +78,23 @@ describe('the hosted card\'s part API', () => {
     const root = part(frame({ density: 'compact', elevation: 'flush', motion: 'off' }), 'root')[0] as HTMLElement
     expect([root.dataset.density, root.dataset.elevation, root.dataset.motion]).toEqual(['compact', 'flush', 'off'])
   })
+
+  it('sets the public page id on the root and the internal step id on the card', () => {
+    const c = render(
+      <MemoryRouter>
+        <SignInFrame brand={{ ...DEFAULT_BRAND }} preview page="sign-in" step="sign-in/password"><StepHeader title="Sign in" /></SignInFrame>
+      </MemoryRouter>,
+    ).container
+    expect(part(c, 'root')[0].getAttribute('data-lx-page')).toBe('sign-in')
+    expect(part(c, 'card')[0].getAttribute('data-lx-step')).toBe('sign-in/password')
+    // The page id is on the root, never on the card (a selector scopes a part by it: `[data-lx-page] [data-lx-part]`).
+    expect(part(c, 'card')[0].hasAttribute('data-lx-page')).toBe(false)
+    expect(part(c, 'root')[0].hasAttribute('data-lx-step')).toBe(false)
+  })
+
+  it('carries neither attribute when the page gives no id', () => {
+    const c = frame()
+    expect(part(c, 'root')[0].hasAttribute('data-lx-page')).toBe(false)
+    expect(part(c, 'card')[0].hasAttribute('data-lx-step')).toBe(false)
+  })
 })

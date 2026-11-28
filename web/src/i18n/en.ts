@@ -207,6 +207,7 @@ export const en: Record<string, string> = {
   "magic.needs_2sv": "This account uses an authenticator app. Go back and sign in with a code or your password, and you'll be asked for the app's code next.",
   "magic.signing_in": "Signing you in…",
   "magic.failed": "Couldn't sign you in",
+  "magic.other_device": "Go back to the device where you started to finish signing in.",
   "common.back_to_sign_in": "Back to sign in",
   "invite.not_valid": "This invitation doesn't work",
   "invite.not_valid_body": "It has expired, was withdrawn or was already used. Ask the organization to send a new one.",

@@ -49,7 +49,7 @@ export function AppHandoff() {
   )
 
   return (
-    <SignInFrame>
+    <SignInFrame page="sign-in">
       <div className="text-center" role="status" aria-live="polite">
         {view === 'open' ? (
           <>

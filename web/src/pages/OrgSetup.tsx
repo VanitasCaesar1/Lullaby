@@ -90,11 +90,11 @@ export function OrgSetup() {
   }, [])
 
   if (phase === 'loading') {
-    return <SignInFrame size="wide"><StepHeader title={tr('setup.opening', "Opening the setup page…")} /></SignInFrame>
+    return <SignInFrame page="org-setup" size="wide"><StepHeader title={tr('setup.opening', "Opening the setup page…")} /></SignInFrame>
   }
   if (phase === 'gone') {
     return (
-      <SignInFrame size="wide">
+      <SignInFrame page="org-setup" size="wide">
         <StepHeader title={tr('setup.gone', "This setup link doesn't work")}>
           {tr('setup.gone_body', "Open the link from your email again. If it still doesn't work, ask the organization that sent it for a new link.")}
         </StepHeader>
@@ -103,7 +103,7 @@ export function OrgSetup() {
   }
   if (phase === 'done') {
     return (
-      <SignInFrame size="wide">
+      <SignInFrame page="org-setup" size="wide">
         <StepHeader title={tr('setup.done', "Setup finished")}>
           {tr('setup.done_body', "The owners of {org} have been told. Nothing is live until one of them approves it. This link no longer works, and you can close this page.", { org: st?.org.name ?? tr('common.the_organization', "the organization") })}
         </StepHeader>
@@ -118,7 +118,7 @@ export function OrgSetup() {
   const steps: SetupStep[] = stepsFor(st.intents).filter((s) => s !== 'code')
   const index = steps.indexOf(step)
   return (
-    <SignInFrame size="wide">
+    <SignInFrame page="org-setup" size="wide">
       <StepHeader title={tr('setup.title_org', "Set up single sign-on for {org}", { org: st.org.name })}>
         {tr('setup.nothing_live', "Nothing you save here goes live until an owner approves it.")}
       </StepHeader>
@@ -175,7 +175,7 @@ function CodeStep({ token, onSignedIn }: { token: string; onSignedIn: () => Prom
   }
 
   return (
-    <SignInFrame>
+    <SignInFrame page="org-setup">
       <StepHeader title={tr('setup.title', "Set up single sign-on")}>
         {sent
           ? tr('setup.code_sent', "We sent a code to {contact}. It expires soon.", { contact: sent.masked })

@@ -71,6 +71,7 @@
 
 - [Error codes](./reference/errors.md)
 - [Response formats](./reference/responses.md)
+- [Hosted sign-in flows](./reference/flows.md)
 - [Security](./reference/security.md)
 - [Database and migrations](./reference/database.md)
 

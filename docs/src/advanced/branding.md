@@ -162,6 +162,12 @@ States are `data-lx-state` (`loading`, `error`, `disabled`, `success`) and butto
 `secondary`, `ghost`, `link`). The root also carries `data-layout`, `data-corners`, `data-buttons`, `data-density`,
 `data-elevation` and `data-motion`. For example: `[data-lx-part="card"] { box-shadow: none; }`.
 
+The root also carries `data-lx-page`, the page that is shown: `sign-in`, `sign-up`, `mfa`, `recovery`, `consent`,
+`device`, `invitation`, `org-setup`, `magic-link` or `signed-out` (the last is reserved). It scopes a part to one page and
+is accepted only before a part selector: `[data-lx-page="sign-in"] [data-lx-part="panel"] { ... }`. Alone as the last
+selector it is refused, since `[data-lx-page="sign-in"] { display: none }` would hide the whole page. Which pages run
+which steps is in [Hosted sign-in flows](../reference/flows.md).
+
 A stylesheet saved before these names (contract 1) keeps working, with warnings: the console lists each rule that a
 later release refuses and the part selector to use instead, and the older `[data-brand-part]` hooks and `.sf__*`
 classes stay for that release. A stylesheet that uses only part selectors moves to contract 2, and from then on a
