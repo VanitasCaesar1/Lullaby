@@ -670,7 +670,6 @@ export const en: Record<string, string> = {
   "error.session_revoked": "Your session was ended. Sign in again.",
   "error.session_user_not_found": "The account for this session no longer exists. Sign in again.",
   "error.sign_in_experience_unavailable": "Sign-in is temporarily unavailable. Try again shortly.",
-  "error.sign_in_link_account_inactive": "This account can't sign in. Contact support.",
   "error.signup_session_expired": "Your sign-up took too long. Start again.",
   "error.social_account_in_use": "This social account is already linked to another user.",
   "error.social_account_not_linked": "That account isn't linked to yours. Reload the page.",

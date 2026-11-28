@@ -670,7 +670,6 @@ export const hi: Record<string, string> = {
   "error.session_revoked": "आपका सेशन खत्म कर दिया गया था। फिर से साइन इन करें।",
   "error.session_user_not_found": "इस सेशन का खाता अब मौजूद नहीं है। फिर से साइन इन करें।",
   "error.sign_in_experience_unavailable": "साइन इन अभी कुछ देर के लिए उपलब्ध नहीं है। थोड़ी देर में फिर से कोशिश करें।",
-  "error.sign_in_link_account_inactive": "यह खाता साइन इन नहीं कर सकता। सपोर्ट से संपर्क करें।",
   "error.signup_session_expired": "आपके साइन अप में बहुत समय लग गया। फिर से शुरू करें।",
   "error.social_account_in_use": "यह सोशल खाता पहले से किसी दूसरे उपयोगकर्ता से जुड़ा है।",
   "error.social_account_not_linked": "वह खाता आपके खाते से जुड़ा नहीं है। पेज रीलोड करें।",

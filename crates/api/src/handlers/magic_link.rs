@@ -442,7 +442,7 @@ pub(crate) async fn send_sign_in_link(
     require_enabled(&exp)?;
     if user.status != UserStatus::Active {
         return Err(ApiError::from_code(
-            ErrorCode::SignInLinkAccountInactive,
+            ErrorCode::AccountNotActive,
             "This account is not active",
         ));
     }
@@ -1398,11 +1398,7 @@ mod tests {
             // Refusals carry their codes and mail nothing.
             for (id, status, code) in [
                 (unverified_id, StatusCode::CONFLICT, "no_verified_email"),
-                (
-                    suspended_id,
-                    StatusCode::CONFLICT,
-                    "sign_in_link_account_inactive",
-                ),
+                (suspended_id, StatusCode::FORBIDDEN, "account_not_active"),
                 (Uuid::new_v4(), StatusCode::NOT_FOUND, "user_not_found"),
             ] {
                 let res = internal_send(&app, &good, json!({"user_id": id})).await;

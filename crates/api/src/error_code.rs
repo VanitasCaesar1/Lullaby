@@ -539,7 +539,6 @@ error_codes! {
     SetupScimTokenLimit = "setup_scim_token_limit", TOO_MANY_REQUESTS, false, Admin, "This setup link has made all the tokens it can. Ask an owner for a new link.";
     SetupSessionRequired = "setup_session_required", UNAUTHORIZED, false, Admin, "The setup link must be opened again.";
     SignInExperienceUnavailable = "sign_in_experience_unavailable", SERVICE_UNAVAILABLE, false, Hosted, "The sign-in experience row could not be read, so the gate fails closed.";
-    SignInLinkAccountInactive = "sign_in_link_account_inactive", CONFLICT, false, Hosted, "A sign-in link was requested for an account that is not active.";
     SigningKeyNotFound = "signing_key_not_found", NOT_FOUND, false, Admin, "No such signing key.";
     SigningKeyNotRevocable = "signing_key_not_revocable", CONFLICT, false, Admin, "That key is already expired or revoked.";
     SigningKeyStateChanged = "signing_key_state_changed", CONFLICT, false, Admin, "The signing keys changed while this ran; read them again and retry.";
