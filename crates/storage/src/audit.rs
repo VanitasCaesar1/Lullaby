@@ -1782,6 +1782,7 @@ fn failure_reason_to_str(r: LoginFailureReason) -> &'static str {
         LoginFailureReason::TwoFactorFailed => "two_factor_failed",
         LoginFailureReason::RateLimited => "rate_limited",
         LoginFailureReason::InvalidClient => "invalid_client",
+        LoginFailureReason::StalePhone => "stale_phone",
     }
 }
 
@@ -1794,6 +1795,7 @@ fn str_to_failure_reason(s: &str) -> LoginFailureReason {
         "two_factor_failed" => LoginFailureReason::TwoFactorFailed,
         "rate_limited" => LoginFailureReason::RateLimited,
         "invalid_client" => LoginFailureReason::InvalidClient,
+        "stale_phone" => LoginFailureReason::StalePhone,
         _ => LoginFailureReason::InvalidCredentials,
     }
 }

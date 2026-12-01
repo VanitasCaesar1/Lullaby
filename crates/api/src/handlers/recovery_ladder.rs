@@ -230,8 +230,11 @@ async fn rungs_for(state: &AppState, user: &User) -> Rungs {
     // A number unused for longer than `stale_phone_days` is no rung: whoever holds it now may not
     // be the owner (`super::stale_phone`).
     let phone = match phone {
-        Some(p) if super::stale_phone::is_stale_for(state, user, &p).await => None,
-        other => other,
+        Some(p) => {
+            let stale = super::stale_phone::is_stale_for(state, user, &p).await;
+            (!stale).then_some(p)
+        }
+        None => None,
     };
     let email = pick(CredentialType::Email)
         .or_else(|| {
