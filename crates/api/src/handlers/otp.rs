@@ -311,6 +311,12 @@ pub(super) async fn sign_in_proven(
     req: &OtpVerifyRequest,
     phone: &str,
 ) -> Result<Json<SignInOutcome<OtpVerifyResponse>>, SignInError> {
+    // A code to a number unused for a long time doesn't reach its login on its own. Checked
+    // before the login is resolved, which marks it used (`super::stale_phone`).
+    super::stale_phone::check_sign_in(state, headers, phone)
+        .await
+        .map_err(SignInError::StalePhone)?;
+
     // Resolve user (same logic as phone.rs verify_otp)
     let phone_normalized = phone.to_string();
     let (user, is_new) = resolve_or_create_user(state, phone, &phone_normalized, headers).await?;

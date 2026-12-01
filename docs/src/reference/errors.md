@@ -24,6 +24,7 @@ Lullaby returns consistent error responses across all endpoints.
 | `2fa_required` | 403 | Two-factor authentication needed |
 | `invalid_2fa_code` | 401 | Wrong TOTP or backup code |
 | `session_expired` | 401 | Session has expired |
+| `phone_sign_in_stale` | 403 | A code to a phone number unused for longer than `stale_phone_days`; sign in another way ([Sign-in methods](../concepts/sign-in-methods.md#a-number-unused-for-a-long-time)) |
 
 ## Token Errors
 

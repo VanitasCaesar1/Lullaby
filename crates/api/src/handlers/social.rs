@@ -1279,6 +1279,14 @@ pub(crate) async fn complete_social_web_login(
         Err(SignInError::Plain(status, body) | SignInError::RetryAfter(status, body, _)) => {
             return Err(ApiError::new(status, "org_policy_unavailable", body.error));
         }
+        // The organization policy never answers this; it belongs to the phone-code routes.
+        Err(SignInError::StalePhone(refusal)) => {
+            return Err(ApiError::new(
+                StatusCode::FORBIDDEN,
+                refusal.error,
+                refusal.message,
+            ));
+        }
     }
 
     // No page on this path can ask for a second factor. An account that owes one goes back

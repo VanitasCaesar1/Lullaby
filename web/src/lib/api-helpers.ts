@@ -689,6 +689,8 @@ export function friendlyError(err: unknown): string {
     if (code === 'invalid_session') return tr('err.invalid_session', "Couldn't finish signing in. Sign in again.")
     if (code === 'origin_refused') return tr('err.origin_refused', "Couldn't send that from this page. Reload the page and try again.")
     if (code === 'sso_required') return tr('err.sso_required', "Your organization requires single sign-on. Taking you there…")
+    // A code to a number unused for a long time (`stale_phone_days`): whoever holds it now may not be the owner.
+    if (code === 'phone_sign_in_stale') return tr('err.phone_sign_in_stale', "This number hasn't been used to sign in for a long time. Sign in with your email, or contact support.")
     // Right password, but nobody confirmed this address: a code sent to it confirms it.
     if (code === 'email_not_verified') return tr('err.email_not_verified', "This email isn't confirmed yet. Sign in with a code sent to it instead.")
     if (code === 'password_login_disabled') return tr('err.password_disabled', "Your organization doesn't allow password sign-in. Use a code or your organization's single sign-on.")
@@ -949,6 +951,8 @@ export interface SignInExperienceRow {
   captcha: { provider: 'none' | 'turnstile' | string; site_key?: string | null; exempt_native_clients: boolean }
   /** "Sign in with SSO" on the login page: null automatic (an organization has SSO), true always, false never. */
   show_sso_button?: boolean | null
+  /** Days a phone number may go unused before a code to it alone stops reaching its login; null is off. */
+  stale_phone_days?: number | null
 }
 
 export const getSignInExperience = () =>

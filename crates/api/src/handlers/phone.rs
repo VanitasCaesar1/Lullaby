@@ -512,6 +512,11 @@ pub async fn verify_otp(
     if super::test_mode::phone_in_test_mode(&state, &req.phone) {
         super::test_mode::audit_phone_use(&state, &headers, &req.phone, "verify").await;
     }
+    // A code to a number unused for a long time doesn't reach its login on its own. Checked
+    // before the login is resolved, which marks it used (`super::stale_phone`).
+    super::stale_phone::check_sign_in(&state, &headers, &req.phone)
+        .await
+        .map_err(SignInError::StalePhone)?;
     let (user, is_new) = resolve_phone_user(&state, &headers, &req.phone).await?;
     require_org_sign_in_by_phone(&state, &user, &req.phone).await?;
     let step = passwordless_second_factor(

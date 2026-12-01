@@ -37,6 +37,22 @@ mandatory (a person without a factor must enrol one before getting tokens). Adap
 risky sign-in ([Abuse protection](../advanced/protection.md#adaptive-mfa)), and an organization can require MFA for
 its members. A passkey with user verification counts as two factors on its own.
 
+## A number unused for a long time
+
+Carriers give an inactive number to someone new after a while, and a code to that number then proves who holds it
+now, not who put it on the login. `stale_phone_days` (unset by default, otherwise 30 to 730, set with
+`PUT /admin/sign-in-experience`) stops a code alone from reaching a login through a number unused for longer than that:
+
+- `/otp/verify` and `/phone/otp/verify` answer `403` with `{"error": "phone_sign_in_stale", "message": "...",
+  "email_hint": "a***@example.com"}`. The hint is the login's verified email, masked, and is left out when it has none.
+  An app offers email sign-in with it, or points to support without it. Nothing changes on the login.
+- The SMS password reset refuses to set a password (`403`), and the recovery ladder doesn't count the phone.
+
+A number's last use is the newest of its verification and the last activity of the sessions it signed in, so a login
+kept signed in by phone never goes stale. A login with an authenticator app keeps its authenticator step instead. An
+administrator frees a number for its new holder by changing the old login's phone. Design:
+`docs/designs/dormant-phone-sign-in.md`.
+
 ## Messages
 
 Codes and links go out through the providers in `[sms]` and `[email]`: Twilio, a signed webhook to your own gateway,

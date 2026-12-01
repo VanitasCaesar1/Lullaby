@@ -1,7 +1,6 @@
 # A phone-code sign-in with a stale number (recycled numbers)
 
-Status: proposed, revised 1 Dec 2026 after a five-stage review (`.egm/dormant-phone/consolidated_review_report.md`).
-The answer in "Design: what a stale number gets" is the recommended one and awaits the decision owner's approval.
+Status: approved and built, 1 Dec 2026, after a five-stage review (`.egm/dormant-phone/consolidated_review_report.md`).
 
 ## Goal
 
@@ -81,7 +80,9 @@ On the two sign-in routes, after the code is checked and before any tokens:
 
 On the SMS password reset and the recovery ladder:
 
-- The SMS reset refuses to send a code to a stale number with the same error code; the email reset is unchanged.
+- The SMS reset still sends its code to any number (refusing at send would tell anyone which numbers have a login);
+  completing it with the code to a stale number is refused (`403`), so no password is set. The email reset is
+  unchanged.
 - In `rungs_for`, a stale phone is not a rung (one more filter beside the 7-day one), so the ladder asks for the
   email or a backup code.
 
@@ -90,16 +91,17 @@ scope: the session already proves more than the phone.
 
 ### The setting
 
-`stale_phone_days` in the sign-in experience, next to `mfa.adaptive.inactivity_days`: unset by default (rule off, so
-an upgrade changes nothing), otherwise 30 to 730, editable in the console and by `PUT /admin/sign-in-experience`. It is
+`stale_phone_days` in the sign-in experience (its own column, migration `008`): unset by default (rule off, so an
+upgrade changes nothing), otherwise 30 to 730, set by `PUT /admin/sign-in-experience`; a console field can follow (the
+console sends back the whole row it read, so it keeps the value). It is
 deployment-wide; there is no per-client opt-out (a client id on these routes is whatever the request says).
 
 ## What apps see
 
-- A new error from `/otp/verify` and `/phone/otp/verify`: 403, `{"error": "...", "code": "phone_sign_in_stale",
-  "email_hint": "a••••@example.com"}` (hint optional). Apps that don't know it show the message, which says to sign in
-  another way or contact support.
-- The SMS password reset can answer the same error.
+- A new error from `/otp/verify` and `/phone/otp/verify`: 403, `{"error": "phone_sign_in_stale", "message": "...",
+  "email_hint": "a***@example.com"}` (hint optional), the shape of the organization policy refusals. Apps that don't
+  know it show the message, which says to sign in another way or contact support.
+- Completing the SMS password reset can answer 403 with a message to reset by email.
 - Nothing else changes: no new MFA method, no new claim, no webhook event.
 
 ## Alternatives considered

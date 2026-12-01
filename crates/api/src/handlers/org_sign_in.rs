@@ -106,6 +106,9 @@ pub enum SignInError {
     /// A refusal that tells the caller when to come back: the same `{"error": "..."}` body and
     /// a `Retry-After` of this many seconds (the lockout gate, `super::login::gate_from`).
     RetryAfter(StatusCode, ErrorResponse, u64),
+    /// `403 phone_sign_in_stale`: a code to a number unused for longer than `stale_phone_days`
+    /// (`super::stale_phone`).
+    StalePhone(super::stale_phone::StalePhoneRefusal),
 }
 
 impl From<(StatusCode, Json<ErrorResponse>)> for SignInError {
@@ -125,6 +128,7 @@ impl IntoResponse for SignInError {
         match self {
             Self::Plain(status, body) => (status, Json(body)).into_response(),
             Self::OrgPolicy(refusal) => (StatusCode::FORBIDDEN, Json(refusal)).into_response(),
+            Self::StalePhone(refusal) => (StatusCode::FORBIDDEN, Json(refusal)).into_response(),
             Self::RetryAfter(status, body, seconds) => (
                 status,
                 [(axum::http::header::RETRY_AFTER, seconds.to_string())],

@@ -302,6 +302,22 @@ pub async fn complete_password_reset(
             )
         })?;
 
+    // A code to a number unused for a long time doesn't set the login's password: whoever holds
+    // the number now may not be its owner (`super::stale_phone`).
+    if super::stale_phone::refusal(&state, &headers, &user, &req.phone)
+        .await
+        .is_some()
+    {
+        return Err((
+            StatusCode::FORBIDDEN,
+            Json(ErrorResponse {
+                error: "This phone number hasn't been used to sign in for a long time. Reset \
+                        your password by email, or contact support."
+                    .to_string(),
+            }),
+        ));
+    }
+
     // H3: Use async password hashing to avoid blocking the tokio runtime
     let password_hash = PasswordService::hash_async(req.new_password.clone())
         .await

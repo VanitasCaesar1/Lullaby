@@ -421,6 +421,7 @@ export const en: Record<string, string> = {
   "err.invalid_session": "Couldn't finish signing in. Sign in again.",
   "err.origin_refused": "Couldn't send that from this page. Reload the page and try again.",
   "err.sso_required": "Your organization requires single sign-on. Taking you there…",
+  "err.phone_sign_in_stale": "This number hasn't been used to sign in for a long time. Sign in with your email, or contact support.",
   "err.email_not_verified": "This email isn't confirmed yet. Sign in with a code sent to it instead.",
   "err.password_disabled": "Your organization doesn't allow password sign-in. Use a code or your organization's single sign-on.",
   "err.unavailable": "Sign-in is temporarily unavailable. Try again shortly.",
