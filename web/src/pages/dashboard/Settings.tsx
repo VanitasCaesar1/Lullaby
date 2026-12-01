@@ -15,7 +15,7 @@ import { ConfirmDialog, Field, NumberField, SelectField, ToggleRow } from '@/com
 
 // ── Sign-in experience ──────────────────────────────────────────────
 
-type SectionKey = 'methods' | 'sign_up' | 'social' | 'mfa' | 'adaptive' | 'passkey' | 'password' | 'captcha'
+type SectionKey = 'methods' | 'sign_up' | 'social' | 'mfa' | 'adaptive' | 'stale_phone' | 'passkey' | 'password' | 'captcha'
 
 const SOCIAL = [
   { id: 'microsoft', label: 'Microsoft' },
@@ -44,6 +44,7 @@ function sectionForError(msg: string): SectionKey | null {
   if (m.includes('captcha') || m.includes('turnstile')) return 'captcha'
   if (m.includes('password minimum') || m.includes('password maximum') || m.startsWith('password')) return 'password'
   if (m.includes('inactivity')) return 'adaptive'
+  if (m.includes('stale phone')) return 'stale_phone'
   if (m.includes('mfa') || m.includes('factor')) return 'mfa'
   if (m.includes('social')) return 'social'
   if (m.includes('sign-up')) return 'sign_up'
@@ -142,6 +143,8 @@ function SignInExperienceSection() {
   const pp = exp.password_policy
   const adaptive = exp.mfa.adaptive
   const inactivityOn = adaptive.inactivity_days !== undefined
+  // Unset or null both mean off (the server answers null).
+  const staleOn = exp.stale_phone_days != null
 
   return (
     <div className="flex flex-col gap-7">
@@ -225,6 +228,15 @@ function SignInExperienceSection() {
           </div>
         )}
         <ToggleRow label="Impossible travel" hint="The last sign-in, within the past hour, came from a different country" checked={adaptive.geo_velocity} onChange={(v) => edit((d) => { d.mfa.adaptive.geo_velocity = v; return d })} />
+      </SectionCard>
+
+      <SectionCard title="Unused phone numbers" description="Carriers give inactive numbers to new people. A number nobody has signed in with for this long can't open its account with a code alone: the sign-in, the SMS password reset and recovery by phone ask for another way in. Signing in with it again, or staying signed in, keeps a number in use." error={errFor('stale_phone')}>
+        <ToggleRow label="Refuse codes to long-unused numbers" hint="Accounts with an authenticator app keep their own step" checked={staleOn} onChange={(on) => edit((d) => { d.stale_phone_days = on ? 180 : null; return d })} />
+        {staleOn && (
+          <div className="py-3">
+            <NumberField label="Unused for (days)" min={30} max={730} value={exp.stale_phone_days ?? 180} onChange={(n) => edit((d) => { d.stale_phone_days = n; return d })} hint="30 to 730" className="max-w-[10rem]" />
+          </div>
+        )}
       </SectionCard>
 
       <SectionCard title="Password policy" description="Applies to every new or changed password." error={errFor('password')}>

@@ -40,8 +40,8 @@ its members. A passkey with user verification counts as two factors on its own.
 ## A number unused for a long time
 
 Carriers give an inactive number to someone new after a while, and a code to that number then proves who holds it
-now, not who put it on the login. `stale_phone_days` (unset by default, otherwise 30 to 730, set with
-`PUT /admin/sign-in-experience`) stops a code alone from reaching a login through a number unused for longer than that:
+now, not who put it on the login. `stale_phone_days` (unset by default, otherwise 30 to 730, set in the console under
+**Settings → Unused phone numbers** or with `PUT /admin/sign-in-experience`) stops a code alone from reaching a login through a number unused for longer than that:
 
 - `/otp/verify` and `/phone/otp/verify` answer `403` with `{"error": "phone_sign_in_stale", "message": "...",
   "email_hint": "a***@example.com"}`. The hint is the login's verified email, masked, and is left out when it has none.

@@ -92,8 +92,8 @@ scope: the session already proves more than the phone.
 ### The setting
 
 `stale_phone_days` in the sign-in experience (its own column, migration `008`): unset by default (rule off, so an
-upgrade changes nothing), otherwise 30 to 730, set by `PUT /admin/sign-in-experience`; a console field can follow (the
-console sends back the whole row it read, so it keeps the value). It is
+upgrade changes nothing), otherwise 30 to 730, set in the console (Settings, "Unused phone numbers": a switch and the
+days) or by `PUT /admin/sign-in-experience`. It is
 deployment-wide; there is no per-client opt-out (a client id on these routes is whatever the request says).
 
 ## What apps see
