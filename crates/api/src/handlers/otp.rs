@@ -512,6 +512,17 @@ async fn check_code(
             if is_wrong_code(&e) {
                 protection::code_failed(state, &ctx, Who::Identifier(phone)).await;
             }
+            // Our own failure (storage, cache, the SMS provider) is a retryable 503
+            // `otp_unavailable`, as `/email/otp/verify` answers it, so a client never
+            // tells the person their correct code was wrong.
+            if is_verify_outage(&e) {
+                return Err(SignInError::from((
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    Json(ErrorResponse {
+                        error: "otp_unavailable".to_string(),
+                    }),
+                )));
+            }
             return Err(SignInError::from((
                 StatusCode::UNAUTHORIZED,
                 Json(ErrorResponse {
@@ -777,9 +788,17 @@ pub(super) fn client_safe_verify_error(raw: &str) -> &'static str {
         "OTP has expired" => "OTP has expired",
         "Phone number mismatch" => "Phone number mismatch",
         "Too many attempts. Request a new code." => "Too many attempts. Request a new code.",
-        _ => "Could not verify the code right now. Please try again shortly.",
+        _ => VERIFY_OUTAGE_TEXT,
     }
 }
+
+/// Whether a failed OTP check was Lullaby's own failure (storage, cache, serde, the SMS
+/// provider) rather than anything about the code: every error without caller-facing text.
+pub(super) fn is_verify_outage(raw: &str) -> bool {
+    client_safe_verify_error(raw) == VERIFY_OUTAGE_TEXT
+}
+
+const VERIFY_OUTAGE_TEXT: &str = "Could not verify the code right now. Please try again shortly.";
 
 /// Whether a failed OTP check was a wrong code (or the guess that burned the code), as opposed to
 /// a missing or expired request or an outage. Only a wrong code is counted by the protection
@@ -942,6 +961,16 @@ mod tests {
                 got,
                 "Could not verify the code right now. Please try again shortly."
             );
+            assert!(super::is_verify_outage(raw), "{raw}");
+        }
+        for code_problem in [
+            "Invalid OTP code",
+            "OTP request not found or expired",
+            "OTP has expired",
+            "Phone number mismatch",
+            "Too many attempts. Request a new code.",
+        ] {
+            assert!(!super::is_verify_outage(code_problem), "{code_problem}");
         }
     }
 
