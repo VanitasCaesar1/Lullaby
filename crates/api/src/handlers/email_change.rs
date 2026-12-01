@@ -443,7 +443,7 @@ pub async fn confirm_email_change(
             user.name.as_deref(),
             "Your email address was changed",
             "The email address on your account was changed to another one. If this wasn't you, \
-             recover your account now from the sign-in page (\"Can't get the code?\") and tell the \
+             recover your account now from the sign-in page and tell the \
              app you use.",
         )
         .await

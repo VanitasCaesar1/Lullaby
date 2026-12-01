@@ -1,6 +1,6 @@
 # Revoking Sign in with Apple when a login is erased
 
-Status: proposed, 1 Dec 2026. Needed before any app turns Sign in with Apple on (Borrro keeps it off).
+Status: proposed, 1 Dec 2026. Needed before any app on this deployment offers Sign in with Apple.
 
 ## Why
 
@@ -20,8 +20,7 @@ Today Lullaby can't revoke:
 ## Design
 
 1. **Native clients send the authorization code.** `SocialTokenRequest` gains `authorization_code` (optional; Apple
-   only). `expo-apple-authentication` already returns `authorizationCode` beside `identityToken`; Borrro's app passes
-   it through `exchangeIdToken`.
+   only). Native Apple sign-in libraries return `authorizationCode` beside `identityToken`, so a client sends both.
 2. **Lullaby exchanges it once, at sign-in.** `POST https://appleid.apple.com/auth/token` with
    `grant_type=authorization_code`, `code`, `client_id` (the bundle id the ID token was issued to, already checked
    against `native_client_ids`) and `client_secret` (`apple_client_secret`, ES256 with `APPLE_TEAM_ID`, `APPLE_KEY_ID`,
@@ -45,8 +44,8 @@ Today Lullaby can't revoke:
 - Unit: the revoke request body and client secret claims; a failed exchange still signs in.
 - Integration (DB): erase a user with an Apple identity and a stored token against a stubbed Apple endpoint; the revoke
   is sent once, the row is gone, a failed revoke is recorded and retried, and the erasure still completes.
-- Borrro: `exchangeIdToken` sends `authorization_code` for Apple; a closed account's Apple login is revoked
-  (dev, with Apple's sandbox).
+- A client end to end (Apple's sandbox): sign in with Apple sending the code, erase the login, see the app gone from
+  the Apple ID's "Sign in with Apple" list.
 
 ## Not in scope
 

@@ -528,7 +528,7 @@ pub(crate) async fn commit_attach(
     if had_phone {
         let detail = format!(
             "The phone number on your account was changed to one ending {}. If this wasn't you, \
-             recover your account now from the sign-in page (\"Can't get the code?\") and tell the \
+             recover your account now from the sign-in page and tell the \
              app you use.",
             super::otp::phone_tail(phone)
         );

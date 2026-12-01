@@ -1,12 +1,12 @@
 # A phone sign-in to a dormant login (recycled numbers)
 
-Status: proposed, 1 Dec 2026. From Borrro's account-recovery design (`docs/designs/account-recovery.md` there, R8).
+Status: proposed, 1 Dec 2026.
 
 ## Problem
 
 India reissues an inactive mobile number to someone new after about 90 days (TRAI). A phone sign-in
 (`POST /otp/verify`) resolves the number to the login whose verified phone it is, so the new holder of a recycled
-number signs straight into the previous owner's account: their bookings, messages and payout details in Borrro. A SIM
+number signs straight into the previous owner's login, and into everything the apps hold for it. A SIM
 swap does the same to an active account; that case is covered by the change notices and step-ups, not by this rule.
 
 ## Rule
@@ -24,7 +24,7 @@ days) does not issue tokens at once:
    through support. Apps see a new login (`is_new_user: true`).
 
 Exceptions: a client can opt out per client (`dormant_phone_rule = false`) for apps whose sessions are long-lived
-devices; Borrro keeps it on.
+devices.
 
 ## Changes
 
@@ -36,9 +36,8 @@ devices; Borrro keeps it on.
 - Tests (DB): dormant with email gets the challenge and finishes with the email code; wrong code counts; dormant
   phone-only detaches and creates a new login; active logins are untouched; the opt-out client is untouched.
 
-## Borrro
+## What apps see
 
-Borrro already follows `User.Data.Updated` (a detached phone clears nothing in Borrro: the old account keeps its
-record; the new login's sign-in makes a new account, which one-number-one-account then allows because the old
-account's phone key is released by support or by the detach event). The app shows the `email_code` step like the
-authenticator step.
+A dormant login with an email gets one more step (the `email_code` challenge), shown like the authenticator step. A
+phone-only dormant login loses the number: the app receives `User.Data.Updated` for the old login and a new login
+(`is_new_user: true`) for the number, and decides what that means for its own accounts.
