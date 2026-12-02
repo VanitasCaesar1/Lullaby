@@ -45,6 +45,8 @@ pub enum LoginFailureReason {
     TwoFactorFailed,
     RateLimited,
     InvalidClient,
+    /// A right code to a phone number unused for longer than `stale_phone_days`.
+    StalePhone,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]

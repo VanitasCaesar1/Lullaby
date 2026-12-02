@@ -526,6 +526,25 @@ pub(crate) async fn commit_attach(
         tracing::error!(user_id = %user_id, error = %e, "phone change audit write failed");
     }
 
+    // A changed number is told to the account's email addresses: if someone else changed it (a
+    // stolen session, a SIM swap), this is how the owner hears in time. The old number itself
+    // can't be texted: the SMS service sends codes only.
+    if had_phone {
+        let detail = format!(
+            "The phone number on your account was changed to one ending {}. If this wasn't you, \
+             recover your account now from the sign-in page and tell the \
+             app you use.",
+            super::otp::phone_tail(phone)
+        );
+        super::security_alert::send_account_text(
+            state,
+            &user,
+            "Your phone number was changed",
+            &detail,
+        )
+        .await;
+    }
+
     Ok(())
 }
 

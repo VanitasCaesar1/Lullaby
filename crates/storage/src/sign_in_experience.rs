@@ -42,6 +42,7 @@ struct Row {
     password_policy: serde_json::Value,
     captcha: serde_json::Value,
     show_sso_button: Option<bool>,
+    stale_phone_days: Option<i16>,
 }
 
 fn decode<T: serde::de::DeserializeOwned>(v: serde_json::Value, column: &str) -> Result<T> {
@@ -62,6 +63,8 @@ impl TryFrom<Row> for SignInExperience {
             password_policy: decode(r.password_policy, "password_policy")?,
             captcha: decode(r.captcha, "captcha")?,
             show_sso_button: r.show_sso_button,
+            // A value the column can hold but the setting can't (negative) reads as off.
+            stale_phone_days: r.stale_phone_days.and_then(|d| u16::try_from(d).ok()),
         })
     }
 }
@@ -97,7 +100,7 @@ impl SignInExperienceStore {
     async fn fetch(&self) -> Result<SignInExperience> {
         let row = sqlx::query_as::<_, Row>(
             "SELECT sign_in, sign_up, social, mfa, passkey_sign_in, password_policy, captcha, \
-                    show_sso_button \
+                    show_sso_button, stale_phone_days \
              FROM sign_in_experience WHERE id = $1",
         )
         .bind(1_i16)
@@ -123,15 +126,16 @@ impl SignInExperienceStore {
         let result = sqlx::query(
             "INSERT INTO sign_in_experience \
                  (id, sign_in, sign_up, social, mfa, passkey_sign_in, password_policy, captcha, \
-                  updated_at, updated_by, show_sso_button) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), $9, $10) \
+                  updated_at, updated_by, show_sso_button, stale_phone_days) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), $9, $10, $11) \
              ON CONFLICT (id) DO UPDATE SET \
                  sign_in = EXCLUDED.sign_in, sign_up = EXCLUDED.sign_up, \
                  social = EXCLUDED.social, mfa = EXCLUDED.mfa, \
                  passkey_sign_in = EXCLUDED.passkey_sign_in, \
                  password_policy = EXCLUDED.password_policy, captcha = EXCLUDED.captcha, \
                  updated_at = NOW(), updated_by = EXCLUDED.updated_by, \
-                 show_sso_button = EXCLUDED.show_sso_button",
+                 show_sso_button = EXCLUDED.show_sso_button, \
+                 stale_phone_days = EXCLUDED.stale_phone_days",
         )
         .bind(1_i16)
         .bind(sign_in)
@@ -143,6 +147,7 @@ impl SignInExperienceStore {
         .bind(captcha)
         .bind(updated_by)
         .bind(value.show_sso_button)
+        .bind(value.stale_phone_days.and_then(|d| i16::try_from(d).ok()))
         .execute(&self.pool)
         .await;
         match result {

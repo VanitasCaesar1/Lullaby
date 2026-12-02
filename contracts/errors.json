@@ -379,6 +379,7 @@
   {"code": "phone_not_configured", "status": 503, "audience": "hosted"},
   {"code": "phone_number_rejected", "status": 400, "audience": "hosted"},
   {"code": "phone_required", "status": 400, "audience": "admin"},
+  {"code": "phone_sign_in_stale", "status": 403, "audience": "hosted"},
   {"code": "platform_staff_on_domain", "status": 409, "audience": "admin"},
   {"code": "policy_changed", "status": 409, "audience": "admin"},
   {"code": "precondition_required", "status": 428, "audience": "admin"},

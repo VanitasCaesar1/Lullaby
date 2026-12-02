@@ -450,6 +450,7 @@ error_codes! {
     PhoneMismatch = "phone_mismatch", BAD_REQUEST, false, Hosted, "The code was requested for a different phone number.";
     PhoneNotConfigured = "phone_not_configured", SERVICE_UNAVAILABLE, false, Hosted, "Phone (SMS) sign-in is not configured on this server.";
     PhoneNumberRejected = "phone_number_rejected", BAD_REQUEST, false, Hosted, "The SMS provider rejected the phone number; check it and try again.";
+    PhoneSignInStale = "phone_sign_in_stale", FORBIDDEN, false, Hosted, "A code to a phone number unused for longer than the deployment's period no longer signs in or resets a password alone; sign in another way.";
     PhoneRequired = "phone_required", BAD_REQUEST, false, Admin, "This account has no email, so its phone cannot be removed.";
     PlatformStaffOnDomain = "platform_staff_on_domain", CONFLICT, false, Admin, "A platform staff account sits on an enforced domain and needs confirming.";
     PolicyChanged = "policy_changed", CONFLICT, false, Admin, "The policy changed under this request; reload and retry.";

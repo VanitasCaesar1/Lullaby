@@ -95,6 +95,10 @@ pub struct MfaSettings {
 /// Longest inactivity window an admin may set, in days.
 pub const ADAPTIVE_INACTIVITY_MAX_DAYS: u16 = 365;
 
+/// Shortest and longest `stale_phone_days` an admin may set.
+pub const STALE_PHONE_MIN_DAYS: u16 = 30;
+pub const STALE_PHONE_MAX_DAYS: u16 = 730;
+
 /// Adaptive MFA switches (`mfa.adaptive`). Each one is evaluated only when it is on, and only
 /// when the policy is not `no_prompt`. See `handlers::adaptive_mfa` for the rules.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -160,6 +164,10 @@ pub struct SignInExperience {
     /// never.
     #[serde(default)]
     pub show_sso_button: Option<bool>,
+    /// How many days a phone number may go unused before a code to it alone stops granting access
+    /// to its login (`handlers::stale_phone`). `None` (the default) turns the rule off.
+    #[serde(default)]
+    pub stale_phone_days: Option<u16>,
 }
 
 impl Default for SignInMethod {
@@ -222,6 +230,7 @@ impl Default for SignInExperience {
             password_policy: PasswordPolicy::default(),
             captcha: CaptchaSettings::default(),
             show_sso_button: None,
+            stale_phone_days: None,
         }
     }
 }
@@ -312,6 +321,11 @@ impl SignInExperience {
         if let Some(days) = self.mfa.adaptive.inactivity_days {
             if days == 0 || days > ADAPTIVE_INACTIVITY_MAX_DAYS {
                 return Err(invalid("Inactivity days must be between 1 and 365"));
+            }
+        }
+        if let Some(days) = self.stale_phone_days {
+            if !(STALE_PHONE_MIN_DAYS..=STALE_PHONE_MAX_DAYS).contains(&days) {
+                return Err(invalid("Stale phone days must be between 30 and 730"));
             }
         }
 
@@ -541,6 +555,31 @@ mod tests {
             ..SignInExperience::default()
         };
         d.validate().unwrap();
+    }
+
+    #[test]
+    fn stale_phone_days_is_off_by_default_and_bounded() {
+        let d = SignInExperience::default();
+        assert_eq!(d.stale_phone_days, None);
+        for (days, ok) in [
+            (29, false),
+            (30, true),
+            (180, true),
+            (730, true),
+            (731, false),
+            (0, false),
+        ] {
+            let exp = SignInExperience {
+                stale_phone_days: Some(days),
+                ..SignInExperience::default()
+            };
+            assert_eq!(exp.validate().is_ok(), ok, "{days} days");
+        }
+        // A body without the key (an older console) reads as off.
+        let mut v = serde_json::to_value(&d).unwrap();
+        v.as_object_mut().unwrap().remove("stale_phone_days");
+        let back: SignInExperience = serde_json::from_value(v).unwrap();
+        assert_eq!(back.stale_phone_days, None);
     }
 
     #[test]

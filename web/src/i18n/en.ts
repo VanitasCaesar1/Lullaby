@@ -637,6 +637,7 @@ export const en: Record<string, string> = {
   "error.phone_mismatch": "This code was sent to a different phone number. Ask for a new code.",
   "error.phone_not_configured": "Phone sign-in isn't available. Try another way to sign in.",
   "error.phone_number_rejected": "We couldn't send a code to this number. Check it and try again.",
+  "error.phone_sign_in_stale": "This number hasn't been used to sign in for a long time. Sign in with your email, or contact support.",
   "error.proof_invalid": "This confirmation isn't valid. Confirm it's you again.",
   "error.proof_pending_expired": "This sign-in took too long. Sign in again.",
   "error.protection_unavailable": "Sign-in is temporarily unavailable. Try again shortly.",

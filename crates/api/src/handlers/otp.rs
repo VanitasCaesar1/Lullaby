@@ -289,6 +289,12 @@ pub(super) async fn sign_in_proven(
     req: &OtpVerifyRequest,
     phone: &str,
 ) -> Result<Json<SignInOutcome<OtpVerifyResponse>>, SignInError> {
+    // A code to a number unused for a long time doesn't reach its login on its own. Checked
+    // before the login is resolved, which marks it used (`super::stale_phone`).
+    super::stale_phone::check_sign_in(state, headers, phone)
+        .await
+        .map_err(|refusal| SignInError::from(ApiError::from(refusal)))?;
+
     // Resolve user (same logic as phone.rs verify_otp)
     let phone_normalized = phone.to_string();
     let (user, is_new) = resolve_or_create_user(state, phone, &phone_normalized, headers).await?;
@@ -862,6 +868,20 @@ mod tests {
             assert_eq!(
                 got.message(),
                 "Could not verify the code right now. Please try again shortly."
+            );
+        }
+        for code_problem in [
+            "Invalid OTP code",
+            "OTP request not found or expired",
+            "OTP has expired",
+            "Phone number mismatch",
+            "Too many attempts. Request a new code.",
+        ] {
+            // A problem with the code is the caller's, never Lullaby's outage (503).
+            assert_ne!(
+                super::client_safe_verify_error(code_problem).error_code(),
+                crate::error::ErrorCode::OtpUnavailable,
+                "{code_problem}"
             );
         }
     }
