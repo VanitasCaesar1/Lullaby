@@ -621,6 +621,7 @@
               "phone_mismatch",
               "phone_not_configured",
               "phone_number_rejected",
+              "phone_sign_in_stale",
               "phone_required",
               "platform_staff_on_domain",
               "policy_changed",

@@ -454,6 +454,9 @@ pub mod end_session;
 pub mod environment;
 pub(crate) mod factor_anchor;
 pub mod signing_keys;
+pub mod stale_phone;
+#[cfg(test)]
+mod stale_phone_tests;
 pub use email_otp::{email_otp_send, email_otp_verify};
 pub use magic_link::{magic_link_send, magic_link_verify};
 

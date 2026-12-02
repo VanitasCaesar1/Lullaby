@@ -855,6 +855,8 @@ export interface SignInExperienceRow {
   captcha: { provider: 'none' | 'turnstile' | string; site_key?: string | null; exempt_native_clients: boolean }
   /** "Sign in with SSO" on the login page: null automatic (an organization has SSO), true always, false never. */
   show_sso_button?: boolean | null
+  /** Days a phone number may go unused before a code to it alone stops reaching its login; null is off. */
+  stale_phone_days?: number | null
 }
 
 export const getSignInExperience = () =>

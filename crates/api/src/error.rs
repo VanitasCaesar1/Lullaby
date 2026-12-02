@@ -71,6 +71,11 @@ impl ApiError {
         self
     }
 
+    /// An extra field of the body ([`ApiError::with_field`]), for tests.
+    pub fn field(&self, key: &str) -> Option<&serde_json::Value> {
+        self.extra.iter().find(|(k, _)| *k == key).map(|(_, v)| v)
+    }
+
     /// `500 internal_error` with the fixed message. Carries no detail about the cause. Every
     /// route answers a server failure in the one shape: the web reads either shape, and nothing
     /// branches on a 500's text.

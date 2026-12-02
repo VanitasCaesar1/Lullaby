@@ -419,6 +419,7 @@ The audience says who reads the code: `hosted` is the sign-in pages and `account
 | `phone_not_configured` | 503 | hosted | Phone (SMS) sign-in is not configured on this server. |
 | `phone_number_rejected` | 400 | hosted | The SMS provider rejected the phone number; check it and try again. |
 | `phone_required` | 400 | admin | This account has no email, so its phone cannot be removed. |
+| `phone_sign_in_stale` | 403 | hosted | A code to a phone number unused for longer than the deployment's period no longer signs in or resets a password alone; sign in another way. |
 | `platform_staff_on_domain` | 409 | admin | A platform staff account sits on an enforced domain and needs confirming. |
 | `policy_changed` | 409 | admin | The policy changed under this request; reload and retry. |
 | `precondition_required` | 428 | admin | The write needs the role version in If-Match. |

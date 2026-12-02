@@ -836,6 +836,24 @@ impl SessionStore {
         Ok(total)
     }
 
+    /// The newest `last_used` of `user_id`'s sessions that `factor_ref` signed in (a
+    /// `FactorRef` in its stored form, such as `phone:<credential id>`), revoked ones included:
+    /// when that factor last kept someone signed in. `None` when no such session is left.
+    pub async fn last_used_by_factor(
+        &self,
+        user_id: Uuid,
+        factor_ref: &str,
+    ) -> Result<Option<chrono::DateTime<chrono::Utc>>> {
+        sqlx::query_scalar::<_, Option<chrono::DateTime<chrono::Utc>>>(
+            "SELECT MAX(last_used) FROM sessions WHERE user_id = $1 AND auth_factor_ref = $2",
+        )
+        .bind(user_id)
+        .bind(factor_ref)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(|e| Error::Storage(format!("Failed to read a factor's last use: {}", e)))
+    }
+
     /// Count currently active (non-expired, non-revoked) sessions.
     pub async fn count_active(&self) -> Result<usize> {
         let now = chrono::Utc::now();

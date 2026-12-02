@@ -421,6 +421,23 @@ pub async fn confirm_email_change(
         .with_details("Email address changed");
     let _ = state.storage.audit().record_audit(&audit).await;
 
+    // The old address is told: if someone else changed it, it is the owner's only way to hear in
+    // time, and after this every notice goes to the new address.
+    if let Err(e) = state
+        .email_service
+        .send_security_notice(
+            &change_data.old_email,
+            user.name.as_deref(),
+            "Your email address was changed",
+            "The email address on your account was changed to another one. If this wasn't you, \
+             recover your account now from the sign-in page and tell the \
+             app you use.",
+        )
+        .await
+    {
+        tracing::warn!(user_id = %user.id, error = %e, "Old-address notice not sent");
+    }
+
     tracing::info!(user_id = %change_data.user_id, "Email changed successfully");
 
     Ok(Json(EmailChangeResponse {
