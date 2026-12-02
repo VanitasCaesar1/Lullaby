@@ -911,6 +911,7 @@ async fn prove_by_email_code(env: &Env, fx: &Fixture, pending: &FinishedSignIn) 
         created_at: now,
         expires_at: now + Duration::minutes(10),
         purpose: "sso_link".to_string(),
+        test_mode: false,
     };
     env.state
         .cache

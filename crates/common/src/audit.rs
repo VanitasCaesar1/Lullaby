@@ -352,7 +352,8 @@ pub mod key {
     pub const MANAGEMENT_KEY_CREATED: &str = "ManagementKey.Created";
     pub const MANAGEMENT_KEY_REVOKED: &str = "ManagementKey.Revoked";
     pub const MANAGEMENT_KEY_USED: &str = "ManagementKey.Used";
-    /// A test-mode fixed email code was issued or accepted (`[test_mode]`).
+    /// A test-mode fixed email or SMS code was issued or accepted (`[test_mode]`); `purpose` says
+    /// for what.
     pub const TEST_MODE_CODE_USED: &str = "TestMode.CodeUsed";
     pub const ORGANIZATION_SWITCHED: &str = "Organization.Switched";
     pub const GROUP_CREATED: &str = "Group.Created";

@@ -78,6 +78,16 @@ async fn app(
     provider: &str,
     mc_base: Option<&str>,
 ) -> Option<(crate::test_support::TestRedis, Router)> {
+    app_and_state(provider, mc_base)
+        .await
+        .map(|(redis, app, _)| (redis, app))
+}
+
+/// [`app`], with its state, for a test that changes an account directly.
+async fn app_and_state(
+    provider: &str,
+    mc_base: Option<&str>,
+) -> Option<(crate::test_support::TestRedis, Router, crate::AppState)> {
     test_database_url()?;
     let redis = test_redis().await?;
     let url = provider.to_string();
@@ -106,9 +116,9 @@ async fn app(
         state.sms_service.is_enabled(),
         "the provider is configured, so skipping it is test mode's doing"
     );
-    let app = app_for(state).await;
+    let app = app_for(state.clone()).await;
     // The caller holds `redis`: its server stops when the test ends.
-    Some((redis, app))
+    Some((redis, app, state))
 }
 
 async fn sign_in(app: &Router, typed: &str, ip: &str) -> crate::test_support::TestResponse {
@@ -255,16 +265,18 @@ async fn any_other_number_still_goes_to_the_provider() {
     assert!(steps(&other).await.is_empty());
 }
 
-/// The audited uses of test mode for `number`, as `purpose:step`.
-async fn uses(number: &str) -> Vec<String> {
+/// The audited uses of test mode for `number` since `since`, as `purpose:step` (a reused test
+/// database keeps other runs' rows for the same number).
+async fn uses(number: &str, since: chrono::DateTime<chrono::Utc>) -> Vec<String> {
     let pool = sqlx::PgPool::connect(&test_database_url().unwrap())
         .await
         .unwrap();
     let rows: Vec<(String, String)> = sqlx::query_as(
         "SELECT metadata->>'purpose', metadata->>'step' FROM audit_logs WHERE key = 'TestMode.CodeUsed' \
-         AND metadata->>'identifier_sha256' = $1 ORDER BY timestamp",
+         AND metadata->>'identifier_sha256' = $1 AND timestamp >= $2 ORDER BY timestamp",
     )
     .bind(lullaby_common::sha256_hex(number))
+    .bind(since)
     .fetch_all(&pool)
     .await
     .unwrap();
@@ -273,15 +285,16 @@ async fn uses(number: &str) -> Vec<String> {
         .collect()
 }
 
-/// A test number's step-up code is the fixed code too (a re-authentication code, `Verify`), so an
-/// app's step-up and phone-change flows can be tested without a phone: no provider is asked, each
-/// use is audited with its purpose, and a wrong code still fails.
+/// A test number's step-up code is the fixed code too when the account signs in with that code
+/// alone, so an app's step-up and phone-change flows can be tested without a phone: no provider
+/// is asked, each use is audited with its purpose, and a wrong code still fails.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_test_numbers_step_up_code_is_the_fixed_code_and_is_audited() {
     let (base, calls) = provider().await;
     let Some((_redis, app)) = app(&base, None).await else {
         return;
     };
+    let since = chrono::Utc::now();
     let own = own_ip();
     let ip = own.as_str();
     let (_, number) = test_number();
@@ -346,7 +359,7 @@ async fn a_test_numbers_step_up_code_is_the_fixed_code_and_is_audited() {
         calls.lock().unwrap()
     );
     assert_eq!(
-        uses(&number).await,
+        uses(&number, since).await,
         [
             "sign_in:send",
             "sign_in:verify",
@@ -354,5 +367,78 @@ async fn a_test_numbers_step_up_code_is_the_fixed_code_and_is_audited() {
             "reauth:send",
             "reauth:verify"
         ]
+    );
+}
+
+/// Step-up proves that the person holding a session is its owner. For a test number whose
+/// account needs more than the code to sign in (here an authenticator app), the step-up code
+/// stays real: it goes to the provider, and the fixed code proves nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_test_numbers_step_up_code_stays_real_when_the_account_has_a_second_factor() {
+    let (base, calls) = provider().await;
+    let Some((_redis, app, state)) = app_and_state(&base, None).await else {
+        return;
+    };
+    let since = chrono::Utc::now();
+    let own = own_ip();
+    let ip = own.as_str();
+    let (_, number) = test_number();
+    let signed_in = sign_in(&app, &number, ip).await;
+    assert_eq!(signed_in.status, StatusCode::OK, "{}", signed_in.text());
+    let user_id: Uuid = signed_in.json()["user_id"]
+        .as_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    let mut user = state.storage.users().get(user_id).await.unwrap().unwrap();
+    user.totp_secret = Some(lullaby_core::TotpService::generate_secret().unwrap());
+    user.totp_enabled = true;
+    state
+        .storage
+        .users()
+        .set_mfa(
+            user.id,
+            user.totp_secret.as_deref(),
+            true,
+            &user.backup_codes,
+        )
+        .await
+        .unwrap();
+    let bearer = format!(
+        "Bearer {}",
+        signed_in.json()["access_token"].as_str().unwrap()
+    );
+    let auth = [("x-real-ip", ip), ("authorization", bearer.as_str())];
+
+    let sent = request_json_with(
+        &app,
+        Method::POST,
+        "/account/step-up/otp",
+        &json!({}),
+        &auth,
+    )
+    .await;
+    assert_eq!(sent.status, StatusCode::OK, "{}", sent.text());
+    // One request reached the provider: the real code (the guard is dropped before any message).
+    let seen = calls.lock().unwrap().clone();
+    assert_eq!(seen.len(), 1, "the code went to the provider: {seen:?}");
+    let request_id = sent.json()["request_id"].as_str().unwrap().to_string();
+    let refused = request_json_with(
+        &app,
+        Method::POST,
+        "/account/step-up",
+        &json!({ "purpose": "account_delete", "method": "otp", "request_id": request_id, "otp": CODE }),
+        &auth,
+    )
+    .await;
+    assert_eq!(
+        refused.status,
+        StatusCode::UNAUTHORIZED,
+        "{}",
+        refused.text()
+    );
+    assert_eq!(
+        uses(&number, since).await,
+        ["sign_in:send", "sign_in:verify"]
     );
 }

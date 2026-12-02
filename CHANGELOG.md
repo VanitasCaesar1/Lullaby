@@ -112,11 +112,14 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
 
 ### Added
 
-- Test mode covers re-authentication codes (`docs/src/advanced/test-mode.md`): a step-up or re-auth code, the code to a
-  phone being attached, the account-deletion code and a merge's SMS code to a test-mode address or number are the
-  fixed code, sent nowhere, so an app's step-up and phone-change flows can be tested without a phone or a mailbox.
-  Each use is audited as `TestMode.CodeUsed` with its `purpose`. Recovery, password reset, SSO-link and setup-link
-  codes stay real. Production still refuses to start with test mode set.
+- Test mode covers re-authentication codes where the code alone would sign the account in
+  (`docs/src/advanced/test-mode.md`): a step-up, re-auth or account-deletion SMS code to a test-mode address or number
+  is the fixed code, sent nowhere, for an account with no authenticator app or passkey, no second factor owed, no
+  organization requiring another sign-in and no console role; the code to a phone being attached is fixed whenever the
+  number matches. An app's step-up and phone-change flows can then be tested without a phone or a mailbox. Each use is
+  audited as `TestMode.CodeUsed` with its `purpose`, once the code is spent. Merge donor, recovery, password reset,
+  SSO-link and setup-link codes stay real, and a fixed code stops working once test mode no longer covers its address
+  or number. Production still refuses to start with test mode set.
 - Two more contract lists: `contracts/config.txt` (every `config.toml` key and environment variable, with type,
   override variable and default, from one typed table, `CONFIG_KEYS`, that tests keep equal to `Config`'s fields and to
   the variables the configuration code reads) and `contracts/branding.txt` (the brand settings an operator can set and

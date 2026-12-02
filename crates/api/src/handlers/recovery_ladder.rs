@@ -900,6 +900,7 @@ mod tests {
             created_at: Utc::now(),
             expires_at: Utc::now() + Duration::minutes(10),
             purpose: "recovery".to_string(),
+            test_mode: false,
         };
         h.redis
             .cache

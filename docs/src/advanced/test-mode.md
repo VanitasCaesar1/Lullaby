@@ -20,11 +20,19 @@ allow_loopback_http_issuer = false                           # TEST_MODE_ALLOW_L
   `+91 00000 00001` and `+910000000001` are the same number. No SMS is sent and no provider is asked to send or check
   the code: not Message Central (whose VerifyNow normally makes and checks codes itself), not the webhook, none. It
   works with SMS off. Every other number goes to the provider as usual.
-- Re-authentication codes get `code` too, so an app's sensitive flows can be tested without a mailbox or a phone: the
-  code a step-up or re-auth sends (`/account/step-up/otp`, `/account/reauth/otp`), the code to a phone being attached
-  (`/phone/attach/*`), the account-deletion code and an account merge's SMS code. Sign-in already gives a test login
-  to whoever knows `code`, so these add nothing to what it opens. Recovery, password reset, SSO linking, a merge's
-  email code and setup-link codes are always real.
+- Re-authentication codes get `code` too, so an app's sensitive flows can be tested without a mailbox or a phone, but
+  only where the code alone would sign the account in:
+  - a step-up or re-auth code (`/account/step-up/otp`, `/account/reauth/otp`) and the account-deletion SMS code, when
+    the account has no authenticator app or passkey, owes no second factor under the MFA policy, belongs to no
+    organization that requires another sign-in, holds no console role and, for a number, isn't stale. Step-up proves
+    that the person holding a session is its owner; for any other account the fixed code would get round that, so
+    its code stays real;
+  - the code to a phone being attached (`/phone/attach/*`), whenever the new number matches: it proves the number,
+    and the account has proved itself with a re-auth code first.
+
+  An account merge's donor code, recovery, password reset, SSO linking, setup links and the account-deletion email
+  code are always real. A fixed code issued while test mode covered an address or number stops working once it no
+  longer does (test mode turned off over the same store).
 - Each use is audited: `TestMode.CodeUsed` with `step` (`send` or `verify`), `purpose` and the address's or number's
   SHA-256 (`identifier_sha256`; for a number, of its stored form), never the value itself; an SMS use also carries
   `channel: "sms"`. An SMS use's `purpose` is `sign_in`, `reauth`, `phone_attach`, `account_deletion` or `merge`; an

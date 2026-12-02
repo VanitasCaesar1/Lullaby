@@ -214,6 +214,15 @@ fn sender_failure(e: &SmsError) -> DeliveryFailure {
     DeliveryFailure::new(class, e.to_string())
 }
 
+/// What [`SmsService::verify_otp_checked`] found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OtpCheck {
+    /// The code was right.
+    pub verified: bool,
+    /// It was right and it was test mode's fixed code.
+    pub test_mode: bool,
+}
+
 /// SMS OTP service. The provider can be replaced while the service runs
 /// ([`SmsService::reconfigure`]): a send or a check takes the provider of the moment it starts.
 pub struct SmsService {
@@ -223,8 +232,8 @@ pub struct SmsService {
     product_name: RwLock<String>,
     cache: Option<Arc<CacheStore>>,
     observer: Option<Arc<dyn DeliveryObserver>>,
-    /// `[test_mode]`: fixed sign-in, sign-up and re-authentication codes for matching numbers, never
-    /// sent.
+    /// `[test_mode]`: fixed sign-in and sign-up codes for matching numbers, never sent; a
+    /// re-authentication code too when its caller opts in ([`Self::send_otp_with_test_mode`]).
     test_mode: Option<Arc<lullaby_common::config::TestModeConfig>>,
 }
 
@@ -241,24 +250,30 @@ impl SmsService {
         }
     }
 
-    /// Turn on test mode (`[test_mode]`; the caller has refused it on production): a sign-in,
-    /// sign-up or re-authentication code for a matching number is the fixed code, made and checked here; no provider
+    /// Turn on test mode (`[test_mode]`; the caller has refused it on production): a sign-in or
+    /// sign-up code for a matching number is the fixed code, made and checked here; no provider
     /// (Message Central, the webhook or any other) is asked to send or check it.
     pub fn with_test_mode(mut self, test_mode: lullaby_common::config::TestModeConfig) -> Self {
         self.test_mode = test_mode.is_enabled().then(|| Arc::new(test_mode));
         self
     }
 
-    /// The fixed test-mode code `phone` gets for `action`, if any: sign-in, sign-up and
-    /// re-authentication (`Verify`: step-up, re-auth, a phone being attached, account deletion and
-    /// merge). A password reset or a recovery code is always real.
+    /// The fixed test-mode code `phone` gets for `action` without asking, if any: sign-in and
+    /// sign-up only. Any other code is real unless its caller opts in
+    /// ([`Self::send_otp_with_test_mode`]).
     pub fn test_mode_code(&self, phone: &str, action: OtpAction) -> Option<String> {
-        if !matches!(
-            action,
-            OtpAction::Login | OtpAction::Register | OtpAction::Verify
-        ) {
+        if !matches!(action, OtpAction::Login | OtpAction::Register) {
             return None;
         }
+        self.pattern_code(phone)
+    }
+
+    /// Whether `phone` matches a test-mode pattern (test mode on), whatever the purpose.
+    pub fn in_test_mode(&self, phone: &str) -> bool {
+        self.pattern_code(phone).is_some()
+    }
+
+    fn pattern_code(&self, phone: &str) -> Option<String> {
         self.test_mode
             .as_ref()?
             .code_for_phone(phone)
@@ -395,7 +410,22 @@ impl SmsService {
         action: OtpAction,
         ttl_secs: u64,
     ) -> Result<PendingOtp, String> {
-        if let Some(code) = self.test_mode_code(phone, action) {
+        let test_mode = matches!(action, OtpAction::Login | OtpAction::Register);
+        self.send_otp_with_test_mode(phone, action, ttl_secs, test_mode)
+            .await
+    }
+
+    /// [`Self::send_otp`], with the caller deciding whether test mode may give a matching number
+    /// the fixed code (`test_mode`). Re-authentication callers opt in only for an account the
+    /// fixed code could sign in to on its own; a merge's donor code never does.
+    pub async fn send_otp_with_test_mode(
+        &self,
+        phone: &str,
+        action: OtpAction,
+        ttl_secs: u64,
+        test_mode: bool,
+    ) -> Result<PendingOtp, String> {
+        if let Some(code) = test_mode.then(|| self.pattern_code(phone)).flatten() {
             // Test mode: the fixed code, kept here as a hash like any code this service makes;
             // nothing is sent and the provider never sees it (it works with SMS off, too).
             let cache = self
@@ -492,12 +522,24 @@ impl SmsService {
         otp: &str,
         purposes: &[OtpAction],
     ) -> Result<bool, String> {
+        self.verify_otp_checked(request_id, phone, otp, purposes)
+            .await
+            .map(|v| v.verified)
+    }
+
+    /// [`Self::verify_otp`], also saying whether the code was test mode's fixed code, so a
+    /// caller audits what really happened.
+    pub async fn verify_otp_checked(
+        &self,
+        request_id: &str,
+        phone: &str,
+        otp: &str,
+        purposes: &[OtpAction],
+    ) -> Result<OtpCheck, String> {
         let active = self.current();
         let backend = active.backend.as_ref().filter(|_| active.is_enabled());
         // A number in test mode is checked here whatever the provider; anything else needs one.
-        let test_number = purposes
-            .iter()
-            .any(|a| self.test_mode_code(phone, *a).is_some());
+        let test_number = self.in_test_mode(phone);
         if backend.is_none() && !test_number {
             return Err("SMS authentication is not enabled".to_string());
         }
@@ -559,12 +601,22 @@ impl SmsService {
         }
 
         let verified = match backend {
-            // Test mode: the fixed code's hash, checked here; the provider never sees it.
-            _ if pending.test_mode => bool::from(
-                stored_code(pending.request_id, otp)
-                    .as_bytes()
-                    .ct_eq(pending.verification_id.as_bytes()),
-            ),
+            // Test mode: the fixed code's hash, checked here; the provider never sees it. A record
+            // made while test mode covered the number is void once it no longer does (test mode
+            // turned off over the same store), so a fixed code can't outlive the setting.
+            _ if pending.test_mode => {
+                if !test_number {
+                    warn!(
+                        "Test-mode SMS code presented after test mode stopped covering the number"
+                    );
+                    return Err("OTP request not found or expired".to_string());
+                }
+                bool::from(
+                    stored_code(pending.request_id, otp)
+                        .as_bytes()
+                        .ct_eq(pending.verification_id.as_bytes()),
+                )
+            }
             None => return Err("SMS authentication is not enabled".to_string()),
             Some(Backend::ProviderVerified(mc)) => mc
                 .validate_otp(&pending.verification_id, phone, otp)
@@ -588,7 +640,10 @@ impl SmsService {
             info!("OTP verified successfully");
         }
 
-        Ok(verified)
+        Ok(OtpCheck {
+            verified,
+            test_mode: verified && pending.test_mode,
+        })
     }
 
     /// Get a pending OTP by request ID
@@ -634,10 +689,10 @@ impl SmsService {
 #[cfg(test)]
 mod tests {
 
-    /// Test mode gives the fixed code to sign-in, sign-up and re-authentication codes; a password
-    /// reset or a recovery code is always real.
+    /// Without asking, test mode gives the fixed code to sign-in and sign-up codes only; any other
+    /// code (a re-authentication code included) is real unless its caller opts in.
     #[test]
-    fn test_mode_covers_sign_in_sign_up_and_re_authentication_only() {
+    fn test_mode_gives_sign_in_and_sign_up_the_fixed_code_and_the_rest_only_on_request() {
         let svc = SmsService::new(SmsConfig::default(), "Acme").with_test_mode(
             lullaby_common::config::TestModeConfig {
                 identifiers: vec!["+9100000*".into()],
@@ -645,21 +700,27 @@ mod tests {
                 ..Default::default()
             },
         );
-        for action in [OtpAction::Login, OtpAction::Register, OtpAction::Verify] {
+        for action in [OtpAction::Login, OtpAction::Register] {
             assert_eq!(
                 svc.test_mode_code("+910000012345", action).as_deref(),
                 Some("424242"),
                 "{action:?}"
             );
         }
-        for action in [OtpAction::PasswordReset, OtpAction::Recovery] {
+        for action in [
+            OtpAction::Verify,
+            OtpAction::PasswordReset,
+            OtpAction::Recovery,
+        ] {
             assert_eq!(
                 svc.test_mode_code("+910000012345", action),
                 None,
                 "{action:?}"
             );
         }
-        assert_eq!(svc.test_mode_code("+919876543210", OtpAction::Verify), None);
+        assert!(svc.in_test_mode("+910000012345"));
+        assert!(!svc.in_test_mode("+919876543210"));
+        assert!(!SmsService::new(SmsConfig::default(), "Acme").in_test_mode("+910000012345"));
     }
 
     use super::*;

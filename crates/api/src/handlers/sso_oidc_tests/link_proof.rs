@@ -112,6 +112,7 @@ async fn seed_email_code(env: &Env, pending: &FinishedSignIn, address: &str, pur
         created_at: now,
         expires_at: now + Duration::minutes(10),
         purpose: purpose.to_string(),
+        test_mode: false,
     };
     env.state
         .cache

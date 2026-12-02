@@ -276,13 +276,13 @@ pub(crate) async fn verify_code(
         ReauthChannel::Sms => {
             state
                 .sms_service
-                .verify_otp(request_id, &destination, otp, &[OtpAction::Verify])
+                .verify_otp_checked(request_id, &destination, otp, &[OtpAction::Verify])
                 .await
         }
         ReauthChannel::Email => {
             state
                 .email_otp_service
-                .verify_otp(
+                .verify_otp_checked(
                     request_id,
                     &destination,
                     otp,
@@ -291,20 +291,13 @@ pub(crate) async fn verify_code(
                 .await
         }
     };
-    match verified {
-        Ok(true) => {}
-        Ok(false) | Err(_) => {
+    let test_mode = match verified {
+        Ok(check) if check.verified => check.test_mode,
+        Ok(_) | Err(_) => {
             tracing::warn!(user_id = %user.id, "re-auth code rejected");
             return Err(failed());
         }
-    }
-    let test_mode = match channel {
-        ReauthChannel::Sms => super::test_mode::phone_reauth_in_test_mode(state, &destination),
-        ReauthChannel::Email => super::test_mode::email_reauth_in_test_mode(state, &destination),
     };
-    if test_mode {
-        audit_test_mode(state, channel, &destination, "verify").await;
-    }
 
     // Spend it: of two concurrent requests that both passed verification, one wins the claim.
     // Without a cache there is no atomic claim, so refuse (the OTP services need one anyway).
@@ -321,6 +314,10 @@ pub(crate) async fn verify_code(
     if let Err(e) = state.storage.sessions().delete_temp(&binding_key).await {
         // The claim already blocks reuse; the row expires on its own.
         tracing::warn!(user_id = %user.id, error = %e, "could not delete re-auth binding");
+    }
+    // Audited once, for the request that won the claim.
+    if test_mode {
+        audit_test_mode(state, channel, &destination, "verify").await;
     }
     Ok(match channel {
         ReauthChannel::Sms => ReauthMethod::PhoneOtp,
@@ -461,10 +458,15 @@ async fn send_code_to(
         )
     };
     // A test-mode address or number gets the fixed code with its channel off, as at sign-in.
-    let test_mode = match channel {
-        ReauthChannel::Sms => super::test_mode::phone_reauth_in_test_mode(state, &destination),
-        ReauthChannel::Email => super::test_mode::email_reauth_in_test_mode(state, &destination),
-    };
+    // Test mode's fixed code only for an account the code alone would sign in to (see
+    // `test_mode::reauth_may_use_test_code`); with it, the channel may be off, as at sign-in.
+    let test_mode = super::test_mode::reauth_may_use_test_code(
+        state,
+        user,
+        &destination,
+        channel == ReauthChannel::Sms,
+    )
+    .await;
     let enabled = test_mode
         || match channel {
             ReauthChannel::Sms => state.sms_service.is_enabled(),
@@ -490,10 +492,11 @@ async fn send_code_to(
         ReauthChannel::Sms => {
             let pending = state
                 .sms_service
-                .send_otp(
+                .send_otp_with_test_mode(
                     &destination,
                     OtpAction::Verify,
                     state.config.security.otp_ttl_secs,
+                    test_mode,
                 )
                 .await
                 .map_err(send_failed)?;
@@ -502,10 +505,11 @@ async fn send_code_to(
         ReauthChannel::Email => {
             let id = state
                 .email_otp_service
-                .send_otp(
+                .send_otp_with_test_mode(
                     &destination,
                     user.name.as_deref(),
                     lullaby_core::EmailOtpPurpose::Reauth,
+                    test_mode,
                 )
                 .await
                 .map_err(send_failed)?;

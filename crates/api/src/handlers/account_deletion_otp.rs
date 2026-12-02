@@ -148,8 +148,17 @@ pub async fn start_deletion_otp(
         }
     };
     let sending_email = channel == "email";
+    // Test mode's fixed SMS code only for an account the code alone would sign in to
+    // (`test_mode::reauth_may_use_test_code`); with it, SMS may be off, as at sign-in. The email
+    // deletion code is this route's own and always real.
+    let sms_test_mode = match (&phone, sending_email) {
+        (Some(p), false) => {
+            super::test_mode::reauth_may_use_test_code(&state, &user, p, true).await
+        }
+        _ => false,
+    };
     if sending_email && !state.email_service.is_enabled()
-        || !sending_email && !state.sms_service.is_enabled()
+        || !sending_email && !state.sms_service.is_enabled() && !sms_test_mode
     {
         return Err(CodedError::unavailable());
     }
@@ -228,7 +237,12 @@ pub async fn start_deletion_otp(
     let delivered = match (&destination, email_code) {
         (DeletionOtpDestination::Sms { phone_e164 }, _) => state
             .sms_service
-            .send_otp(phone_e164, OtpAction::Verify, CHALLENGE_TTL_SECS)
+            .send_otp_with_test_mode(
+                phone_e164,
+                OtpAction::Verify,
+                CHALLENGE_TTL_SECS,
+                sms_test_mode,
+            )
             .await
             .map(|pending| pending.request_id.to_string())
             .ok(),
@@ -258,7 +272,7 @@ pub async fn start_deletion_otp(
         return Err(CodedError::unavailable());
     };
     if let DeletionOtpDestination::Sms { phone_e164 } = &destination {
-        if super::test_mode::phone_reauth_in_test_mode(&state, phone_e164) {
+        if sms_test_mode {
             super::test_mode::audit_sms_use(
                 &state,
                 Some(&headers),
@@ -351,28 +365,25 @@ pub async fn verify_deletion_otp(
                 .phone_e164
                 .as_deref()
                 .ok_or_else(CodedError::invalid_grant)?;
-            state
+            let check = state
                 .sms_service
-                .verify_otp(
+                .verify_otp_checked(
                     provider_request_id,
                     phone,
                     &request.code,
                     &[OtpAction::Verify],
                 )
                 .await
-                .map_err(|_| CodedError::invalid_grant())?
+                .map_err(|_| CodedError::invalid_grant())?;
+            if check.test_mode {
+                super::test_mode::audit_sms_use(&state, None, phone, "account_deletion", "verify")
+                    .await;
+            }
+            check.verified
         }
     };
     if !verified {
         return Err(error(StatusCode::UNAUTHORIZED, "invalid_code"));
-    }
-    if challenge.channel != "email" {
-        if let Some(phone) = challenge.phone_e164.as_deref() {
-            if super::test_mode::phone_reauth_in_test_mode(&state, phone) {
-                super::test_mode::audit_sms_use(&state, None, phone, "account_deletion", "verify")
-                    .await;
-            }
-        }
     }
 
     let proof = opaque("dpr_");
@@ -433,10 +444,16 @@ pub async fn deletion_methods(
     ensure_live_session(&state, user_id, session_id).await?;
     let user = active_user(&state, user_id).await?;
     let (phone, email) = verified_contacts(&user);
+    let sms_test_mode = match &phone {
+        Some(p) if super::test_mode::reauth_may_use_test_code(&state, &user, p, true).await => {
+            Some(p.clone())
+        }
+        _ => None,
+    };
     Ok(Json(DeletionMethodsResponse {
         password: user.has_password(),
         sms_hint: phone
-            .filter(|_| state.sms_service.is_enabled())
+            .filter(|p| state.sms_service.is_enabled() || sms_test_mode.as_ref() == Some(p))
             .as_deref()
             .map(mask_phone),
         email_hint: email

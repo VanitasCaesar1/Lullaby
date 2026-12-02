@@ -257,8 +257,10 @@ pub async fn phone_attach_send(
         }
     }
 
-    // A test-mode number gets the fixed code with SMS off, as at sign-in.
-    let test_mode = super::test_mode::phone_reauth_in_test_mode(&state, &phone);
+    // A test-mode number gets the fixed code, with SMS off too, as at sign-in. This code proves
+    // the new number, not the account (the re-auth proof above does that), so the number's
+    // pattern decides.
+    let test_mode = state.sms_service.in_test_mode(&phone);
     if !state.sms_service.is_enabled() && !test_mode {
         return Err(ApiError::from_code(
             ErrorCode::PhoneNotConfigured,
@@ -290,10 +292,11 @@ pub async fn phone_attach_send(
     }
     match state
         .sms_service
-        .send_otp(
+        .send_otp_with_test_mode(
             &phone,
             OtpAction::Verify,
             state.config.security.otp_ttl_secs,
+            test_mode,
         )
         .await
     {
@@ -399,21 +402,21 @@ pub async fn phone_attach_verify(
             ));
         }
     };
-    let verified = state
+    let check = state
         .sms_service
-        .verify_otp(&request_id, &phone, &req.code, &[OtpAction::Verify])
+        .verify_otp_checked(&request_id, &phone, &req.code, &[OtpAction::Verify])
         .await
         .map_err(|e| {
             tracing::warn!(user_id = %user_id, error = %e, "OTP verification failed during phone attach");
             super::otp::client_safe_verify_error(&e)
         })?;
-    if !verified {
+    if !check.verified {
         return Err(ApiError::from_code(
             ErrorCode::InvalidCode,
             "Invalid OTP code",
         ));
     }
-    if super::test_mode::phone_reauth_in_test_mode(&state, &phone) {
+    if check.test_mode {
         super::test_mode::audit_sms_use(&state, Some(&headers), &phone, "phone_attach", "verify")
             .await;
     }

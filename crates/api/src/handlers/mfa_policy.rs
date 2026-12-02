@@ -289,6 +289,16 @@ enum Owed {
     Enrollment,
 }
 
+/// Whether a code or a link alone signs `user` in: [`passwordless_second_factor`] would ask for
+/// nothing more (no authenticator code, no enrolment owed). Adaptive rules are left out: they
+/// depend on the sign-in, not the account.
+pub(crate) async fn code_alone_signs_in(
+    state: &AppState,
+    user: &lullaby_common::User,
+) -> Result<bool, ApiError> {
+    Ok(owed_after_passwordless(state, user).await?.is_none())
+}
+
 async fn owed_after_passwordless(
     state: &AppState,
     user: &lullaby_common::User,

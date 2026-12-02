@@ -122,6 +122,10 @@ pub struct PendingEmailOtp {
     /// for a new code.
     #[serde(default)]
     pub purpose: String,
+    /// The code is test mode's fixed code. It verifies only while test mode still covers the
+    /// address ([`EmailOtpService::verify_otp_checked`]).
+    #[serde(default)]
+    pub test_mode: bool,
 }
 
 /// What is stored for `code`: a hash bound to the request, so a cache dump reveals no code.
@@ -144,8 +148,8 @@ pub struct EmailOtpService {
     otp_length: u32,
     otp_expiry_secs: u64,
     max_attempts: u32,
-    /// `[test_mode]`: fixed sign-in, sign-up and re-authentication codes for matching addresses,
-    /// never mailed.
+    /// `[test_mode]`: fixed sign-in and sign-up codes for matching addresses, never mailed; a
+    /// re-authentication code too when its caller opts in ([`Self::send_otp_with_test_mode`]).
     test_mode: Option<Arc<lullaby_common::config::TestModeConfig>>,
 }
 
@@ -161,22 +165,29 @@ impl EmailOtpService {
         }
     }
 
-    /// Turn on test mode (`[test_mode]`; the caller has refused it on production): a sign-in,
-    /// sign-up or re-authentication code for a matching address is the fixed code and is not sent.
+    /// Turn on test mode (`[test_mode]`; the caller has refused it on production): a sign-in or
+    /// sign-up code for a matching address is the fixed code and is not sent.
     pub fn with_test_mode(mut self, test_mode: lullaby_common::config::TestModeConfig) -> Self {
         self.test_mode = test_mode.is_enabled().then(|| Arc::new(test_mode));
         self
     }
 
-    /// The fixed test-mode code `email` gets for `purpose`, if any: sign-in, sign-up and
-    /// re-authentication. Recovery, SSO-link, merge and setup-link codes are always real.
+    /// The fixed test-mode code `email` gets for `purpose` without asking, if any: sign-in and
+    /// sign-up only. Any other code is real unless its caller opts in
+    /// ([`Self::send_otp_with_test_mode`]).
     pub fn test_mode_code(&self, email: &str, purpose: EmailOtpPurpose) -> Option<String> {
-        if !matches!(
-            purpose,
-            EmailOtpPurpose::SignIn | EmailOtpPurpose::SignUp | EmailOtpPurpose::Reauth
-        ) {
+        if !matches!(purpose, EmailOtpPurpose::SignIn | EmailOtpPurpose::SignUp) {
             return None;
         }
+        self.pattern_code(email)
+    }
+
+    /// Whether `email` matches a test-mode pattern (test mode on), whatever the purpose.
+    pub fn in_test_mode(&self, email: &str) -> bool {
+        self.pattern_code(email).is_some()
+    }
+
+    fn pattern_code(&self, email: &str) -> Option<String> {
         self.test_mode
             .as_ref()
             .and_then(|t| t.code_for(email))
@@ -216,6 +227,27 @@ impl EmailOtpService {
             .await
     }
 
+    /// [`Self::send_otp`], with the caller deciding whether test mode may give a matching address
+    /// the fixed code (`test_mode`). Re-authentication callers opt in only for an account the
+    /// fixed code could sign in to on its own.
+    pub async fn send_otp_with_test_mode(
+        &self,
+        email: &str,
+        user_name: Option<&str>,
+        purpose: EmailOtpPurpose,
+        test_mode: bool,
+    ) -> Result<Uuid, String> {
+        let fixed = test_mode.then(|| self.pattern_code(email)).flatten();
+        self.send_otp_fixed(
+            email,
+            user_name,
+            purpose,
+            lullaby_common::i18n::FALLBACK,
+            fixed,
+        )
+        .await
+    }
+
     /// [`Self::send_otp`] with the email in `locale` (`lullaby_common::i18n`).
     pub async fn send_otp_in(
         &self,
@@ -225,6 +257,18 @@ impl EmailOtpService {
         locale: &str,
     ) -> Result<Uuid, String> {
         let fixed = self.test_mode_code(email, purpose);
+        self.send_otp_fixed(email, user_name, purpose, locale, fixed)
+            .await
+    }
+
+    async fn send_otp_fixed(
+        &self,
+        email: &str,
+        user_name: Option<&str>,
+        purpose: EmailOtpPurpose,
+        locale: &str,
+        fixed: Option<String>,
+    ) -> Result<Uuid, String> {
         if !self.is_enabled() && fixed.is_none() {
             return Err("Email OTP is not configured (Resend API key missing)".to_string());
         }
@@ -243,6 +287,7 @@ impl EmailOtpService {
             created_at: now,
             expires_at,
             purpose: purpose.as_str().to_string(),
+            test_mode: fixed.is_some(),
         };
 
         // Store the pending record BEFORE sending, so a cache outage sends
@@ -310,6 +355,20 @@ impl EmailOtpService {
         code: &str,
         purpose: EmailOtpPurpose,
     ) -> Result<bool, String> {
+        self.verify_otp_checked(request_id, email, code, purpose)
+            .await
+            .map(|v| v.verified)
+    }
+
+    /// [`Self::verify_otp`], also saying whether the code was test mode's fixed code, so a
+    /// caller audits what really happened.
+    pub async fn verify_otp_checked(
+        &self,
+        request_id: &str,
+        email: &str,
+        code: &str,
+        purpose: EmailOtpPurpose,
+    ) -> Result<crate::sms::OtpCheck, String> {
         let key = format!("{}{}", EMAIL_OTP_PREFIX, request_id);
 
         let cache = self.usable_cache().await?;
@@ -338,6 +397,13 @@ impl EmailOtpService {
 
         if pending.email != email.to_lowercase() {
             return Err("Email mismatch".to_string());
+        }
+
+        // A fixed code is void once test mode no longer covers the address (test mode turned off
+        // over the same store), so it can't outlive the setting.
+        if pending.test_mode && !self.in_test_mode(&pending.email) {
+            warn!("Test-mode email code presented after test mode stopped covering the address");
+            return Err("OTP request not found or expired".to_string());
         }
 
         // Count this guess atomically before looking at the code. A failed
@@ -388,7 +454,10 @@ impl EmailOtpService {
             info!("Email OTP verified");
         }
 
-        Ok(valid)
+        Ok(crate::sms::OtpCheck {
+            verified: valid,
+            test_mode: valid && pending.test_mode,
+        })
     }
 
     /// The attached cache, or `OTP_STORAGE_UNAVAILABLE` when there is none or
@@ -488,10 +557,10 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
 
-    /// Test mode gives the fixed code to sign-in, sign-up and re-authentication codes; recovery,
-    /// SSO-link, merge and setup-link codes are always real.
+    /// Without asking, test mode gives the fixed code to sign-in and sign-up codes only; any other
+    /// code (a re-authentication code included) is real unless its caller opts in.
     #[test]
-    fn test_mode_covers_sign_in_sign_up_and_re_authentication_only() {
+    fn test_mode_gives_sign_in_and_sign_up_the_fixed_code_and_the_rest_only_on_request() {
         let svc = EmailOtpService::new(enabled_email_service(), 600).with_test_mode(
             lullaby_common::config::TestModeConfig {
                 identifiers: vec!["*+qa@example.invalid".into()],
@@ -499,11 +568,7 @@ mod tests {
                 ..Default::default()
             },
         );
-        for purpose in [
-            EmailOtpPurpose::SignIn,
-            EmailOtpPurpose::SignUp,
-            EmailOtpPurpose::Reauth,
-        ] {
+        for purpose in [EmailOtpPurpose::SignIn, EmailOtpPurpose::SignUp] {
             assert_eq!(
                 svc.test_mode_code("a+qa@example.invalid", purpose)
                     .as_deref(),
@@ -512,6 +577,7 @@ mod tests {
             );
         }
         for purpose in [
+            EmailOtpPurpose::Reauth,
             EmailOtpPurpose::Recovery,
             EmailOtpPurpose::SsoLink,
             EmailOtpPurpose::Merge,
@@ -522,10 +588,51 @@ mod tests {
                 "{purpose:?}"
             );
         }
-        assert_eq!(
-            svc.test_mode_code("a@example.invalid", EmailOtpPurpose::Reauth),
-            None
-        );
+        assert!(svc.in_test_mode("A+QA@example.invalid"));
+        assert!(!svc.in_test_mode("a@example.invalid"));
+    }
+
+    /// A re-authentication code a caller opted into is the fixed code, never mailed, and says so
+    /// when checked; once test mode no longer covers the address (turned off over the same
+    /// store), that record verifies for nothing. Skipped unless `LULLABY_TEST_REDIS_URL` names a
+    /// local Redis.
+    #[tokio::test]
+    async fn redis_an_opted_in_fixed_code_is_reported_and_void_once_test_mode_stops() {
+        let Some(cache) = test_redis().await else {
+            return; // skipped: LULLABY_TEST_REDIS_URL unset
+        };
+        let test_mode = lullaby_common::config::TestModeConfig {
+            identifiers: vec!["*+qa@example.invalid".into()],
+            code: Some("424242".into()),
+            ..Default::default()
+        };
+        let on = EmailOtpService::new(enabled_email_service(), 600)
+            .with_cache(cache.clone())
+            .with_test_mode(test_mode);
+        let off = EmailOtpService::new(enabled_email_service(), 600).with_cache(cache.clone());
+        let email = format!("reauth-{}+qa@example.invalid", Uuid::new_v4().simple());
+
+        // Not opted in: a real code, which this provider (nothing listens) can't send.
+        assert!(on
+            .send_otp_with_test_mode(&email, None, EmailOtpPurpose::Reauth, false)
+            .await
+            .is_err());
+
+        let id = on
+            .send_otp_with_test_mode(&email, None, EmailOtpPurpose::Reauth, true)
+            .await
+            .unwrap()
+            .to_string();
+        let err = off
+            .verify_otp_checked(&id, &email, "424242", EmailOtpPurpose::Reauth)
+            .await
+            .unwrap_err();
+        assert!(err.contains("not found"), "{err}");
+        let check = on
+            .verify_otp_checked(&id, &email, "424242", EmailOtpPurpose::Reauth)
+            .await
+            .unwrap();
+        assert!(check.verified && check.test_mode, "{check:?}");
     }
 
     use super::*;
@@ -707,6 +814,7 @@ mod tests {
             created_at: now,
             expires_at: now + chrono::Duration::seconds(600),
             purpose: purpose.as_str().to_string(),
+            test_mode: false,
         };
         let key = format!("{}{}", EMAIL_OTP_PREFIX, pending.request_id);
         let json = serde_json::to_string(&pending).unwrap();
@@ -740,6 +848,7 @@ mod tests {
             created_at: now,
             expires_at: now + chrono::Duration::seconds(600),
             purpose: "sign_in".to_string(),
+            test_mode: false,
         };
         let key = format!("{}{}", EMAIL_OTP_PREFIX, pending.request_id);
         assert!(cache

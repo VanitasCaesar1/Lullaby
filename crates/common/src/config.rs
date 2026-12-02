@@ -174,7 +174,8 @@ pub struct Config {
     /// Organization domain verification (`[domain_verification]`).
     #[serde(default)]
     pub domain_verification: DomainVerificationConfig,
-    /// Fixed email codes for test addresses on a non-production deployment (`[test_mode]`).
+    /// Fixed email and SMS codes for test addresses and numbers on a non-production deployment
+    /// (`[test_mode]`).
     /// See [`TestModeConfig`].
     #[serde(default)]
     pub test_mode: TestModeConfig,
@@ -219,7 +220,9 @@ impl TelemetryConfig {
 /// Test mode (`[test_mode]`, docs/src/advanced/test-mode.md): on a deployment that is not
 /// production, an email address or a phone number matching one of `identifiers` gets `code` as its
 /// email or SMS code for signing in and signing up, and no email or SMS is sent (no provider is asked
-/// to send or check it). Each use is audited (`TestMode.CodeUsed`).
+/// to send or check it). A step-up, re-auth or account-deletion code gets it too when the account
+/// would sign in with that code alone, and so does the code to a phone being attached; merge,
+/// recovery and password reset codes never do. Each use is audited (`TestMode.CodeUsed`).
 /// Boot refuses it on the production deployment.
 #[cfg_attr(test, derive(serde::Serialize))]
 #[derive(Debug, Clone, Default, Deserialize, PartialEq, Eq)]

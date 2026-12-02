@@ -600,6 +600,7 @@ async fn email_code_sent(h: &H, attempt_id: &str, email: &str, code: &str) {
         created_at: Utc::now(),
         expires_at: Utc::now() + Duration::minutes(10),
         purpose: "recovery".to_string(),
+        test_mode: false,
     };
     h.redis
         .cache
