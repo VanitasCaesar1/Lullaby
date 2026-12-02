@@ -249,6 +249,7 @@ pub async fn prometheus_metrics(
 
     render_sso_start_capped(&mut output);
     crate::sign_in_counters::render(&mut output);
+    crate::deprecation::render(&mut output);
     crate::scim::metrics::render(&state, &mut output).await;
 
     prom_gauge(

@@ -10,6 +10,7 @@ mod client_ip;
 #[cfg(test)]
 mod contracts_tests;
 mod cookies;
+mod deprecation;
 #[cfg(test)]
 mod developer_tests;
 #[cfg(test)]
@@ -303,6 +304,12 @@ async fn main() -> anyhow::Result<()> {
         lullaby_common::config::config_path_from_env().map_err(|e| anyhow::anyhow!(e))?;
     let mut config = Config::load(&config_path)?;
     tracing::info!(path = %config_path.display(), "Loaded configuration");
+    // A deprecated key or variable is named once, at boot (docs/designs/flows-and-contracts.md §4.3).
+    deprecation::warn_at_boot(
+        lullaby_common::deprecation::Registry::embedded(),
+        &std::fs::read_to_string(&config_path).unwrap_or_default(),
+        &|k| std::env::var(k).ok(),
+    );
     // The web app is served from `static/` beside the configuration file (the repository root, or
     // /app in the image), so the working directory does not matter.
     let static_dir = static_dir_for(&config_path);

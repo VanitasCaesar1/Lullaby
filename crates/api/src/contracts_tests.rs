@@ -25,8 +25,8 @@ use std::path::{Path, PathBuf};
 
 use chrono::{Duration, NaiveDate, Utc};
 use lullaby_common::branding::css::{PAGES, PARTS, STATES, VARIANTS};
+use lullaby_common::deprecation::Deprecation;
 use lullaby_common::webhook::HookEvent;
-use serde::Deserialize;
 
 use crate::brand_page::HOSTED_PAGES;
 use crate::handlers::authorize::AUTHORIZE_PARAMS;
@@ -84,37 +84,15 @@ impl Version {
     }
 }
 
-/// One entry of `deprecations.toml` (the fields of §4.3).
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Deprecation {
-    surface: String,
-    name: String,
-    /// Required (§4.3) and for people: the checks do not read it.
-    #[allow(dead_code)]
-    replacement: String,
-    deprecated_in: String,
-    deprecated_on: String,
-    removed_in: String,
-    reason: String,
-}
-
-#[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct DeprecationFile {
-    #[serde(default)]
-    deprecation: Vec<Deprecation>,
-}
-
 fn workspace_version() -> Version {
     Version::parse(env!("CARGO_PKG_VERSION")).expect("the workspace version is major.minor.patch")
 }
 
 /// The entries of a `deprecations.toml` text, or every reason it is not valid.
 fn parse_deprecations(text: &str) -> Result<Vec<Deprecation>, Vec<String>> {
-    let file: DeprecationFile = toml::from_str(text).map_err(|e| vec![e.to_string()])?;
+    let entries = lullaby_common::deprecation::parse(text).map_err(|e| vec![e])?;
     let mut problems = Vec::new();
-    for d in &file.deprecation {
+    for d in &entries {
         let who = format!("deprecation {} {:?}", d.surface, d.name);
         if !SURFACES.contains(&d.surface.as_str()) {
             problems.push(format!(
@@ -150,7 +128,7 @@ fn parse_deprecations(text: &str) -> Result<Vec<Deprecation>, Vec<String>> {
         }
     }
     if problems.is_empty() {
-        Ok(file.deprecation)
+        Ok(entries)
     } else {
         Err(problems)
     }
@@ -688,6 +666,30 @@ fn oidc_names_match_their_file() {
     );
 }
 
+#[test]
+fn config_keys_match_their_file() {
+    let code = entries(lullaby_common::config_keys::contract_entries());
+    check_surface(
+        "config",
+        "Every config.toml key (section.key) and environment variable of the server, with its type,\n\
+         the variable that overrides it and its default (`env:NAME` is a variable with no key).\n\
+         Exported from CONFIG_KEYS in crates/common/src/config_keys.rs.",
+        &code,
+    );
+}
+
+#[test]
+fn branding_settings_match_their_file() {
+    let code = entries(lullaby_common::branding::contract_entries());
+    check_surface(
+        "branding",
+        "The brand settings an operator can set (look:<field>, setting:<name>) and every text key\n\
+         (text:<key>). Exported from LOOK_FIELDS, ORG_LOOK_FIELDS and text_keys() in\n\
+         crates/common/src/branding.rs and branding/texts.rs.",
+        &code,
+    );
+}
+
 // ── webhooks/<event>.v1.json ────────────────────────────────────────────────────
 
 /// A JSON Schema (2020-12) of `full`, where `min` is the same value with every optional field at
@@ -745,9 +747,41 @@ fn schema_of(
 }
 
 /// `contracts/webhooks/<event>.v1.json` of each catalogue event: the delivery's envelope
-/// (`WebhookPayload`), with `event` fixed to the event. The envelope is one struct for every
-/// event; an event's `metadata` is free-form and not part of the schema.
+/// (`WebhookPayload`), with `event` fixed to the event and, for an event with a metadata struct
+/// (`HookEvent::metadata_schema`), the typed `metadata`.
 fn webhook_schemas() -> BTreeMap<String, String> {
+    webhook_schemas_with(&load_deprecations())
+}
+
+/// Mark what `deprecations.toml` deprecates with the schema's `deprecated` keyword (§4.3):
+/// an event (`webhooks` entry named `<event>`), a top-level field (`<event>.<field>`) or a
+/// metadata field of a typed event (`<event>.metadata.<field>`).
+fn mark_deprecated(schema: &mut serde_json::Value, event: &str, deprecations: &[Deprecation]) {
+    for d in deprecations.iter().filter(|d| d.surface == "webhooks") {
+        let Some(rest) = d.name.strip_prefix(event) else {
+            continue;
+        };
+        let target = if rest.is_empty() {
+            Some(&mut *schema)
+        } else {
+            rest.strip_prefix('.').and_then(|path| {
+                let mut at = schema.get_mut("properties")?;
+                for part in path.split('.') {
+                    at = at.get_mut(part)?;
+                    if part == "metadata" {
+                        at = at.get_mut("properties")?;
+                    }
+                }
+                Some(at)
+            })
+        };
+        if let Some(target) = target {
+            target["deprecated"] = serde_json::json!(true);
+        }
+    }
+}
+
+fn webhook_schemas_with(deprecations: &[Deprecation]) -> BTreeMap<String, String> {
     use chrono::TimeZone;
     use lullaby_common::audit::{AuditActor, AuditActorType, AuditContext, AuditTarget};
     use lullaby_common::webhook::WebhookPayload;
@@ -809,11 +843,17 @@ fn webhook_schemas() -> BTreeMap<String, String> {
         .map(|event| {
             let mut schema = schema_of("", &full, &min, Some(&none));
             schema["properties"]["event"] = json!({ "const": event.as_str() });
+            if let Some(metadata) = event.metadata_schema() {
+                // A typed event: its struct's schema, an object that is always present.
+                schema["properties"]["metadata"] = metadata;
+            }
+            mark_deprecated(&mut schema, event.as_str(), deprecations);
             schema["$schema"] = json!("https://json-schema.org/draft/2020-12/schema");
             schema["title"] = json!(format!("{} webhook payload, version 1", event.as_str()));
             schema["description"] = json!(
                 "The body of a delivery of this event. Receivers must ignore fields they do not \
-                 know. metadata is free-form. Written from WebhookPayload \
+                 know. metadata is typed where the event has a metadata struct \
+                 (HookEvent::metadata_schema) and free-form otherwise. Written from WebhookPayload \
                  (crates/common/src/webhook.rs) by UPDATE_CONTRACTS=1."
             );
             (
@@ -936,6 +976,72 @@ fn a_schema_marks_what_a_payload_always_carries() {
     );
 }
 
+/// A fixture entry: the real `deprecations.toml` has none.
+fn webhook_entry(name: &str) -> Deprecation {
+    entry("webhooks", name, "0.3.0", "2026-12-01")
+}
+
+#[test]
+fn a_deprecated_event_or_field_gets_the_deprecated_keyword() {
+    let entries = [
+        webhook_entry("PostSignIn"),
+        webhook_entry("User.Created.request_id"),
+        webhook_entry("Security.Alert.metadata.method"),
+        webhook_entry("Security.Alert.metadata.nothing_here"),
+    ];
+    let schemas = webhook_schemas_with(&entries);
+    let schema = |event: &str| -> serde_json::Value {
+        serde_json::from_str(&schemas[&format!("{event}.v1")]).unwrap()
+    };
+    assert_eq!(schema("PostSignIn")["deprecated"], true);
+    assert_eq!(schema("User.Created").get("deprecated"), None);
+    assert_eq!(
+        schema("User.Created")["properties"]["request_id"]["deprecated"],
+        true
+    );
+    assert_eq!(
+        schema("User.Created")["properties"]["actor"].get("deprecated"),
+        None
+    );
+    let alert = schema("Security.Alert");
+    assert_eq!(
+        alert["properties"]["metadata"]["properties"]["method"]["deprecated"],
+        true
+    );
+    assert!(
+        alert["properties"]["metadata"]["properties"]
+            .get("nothing_here")
+            .is_none(),
+        "an unknown path adds nothing"
+    );
+    // With no entries nothing is marked, and the committed files carry no keyword.
+    let plain = webhook_schemas_with(&[]);
+    assert!(plain.values().all(|text| !text.contains("\"deprecated\"")));
+}
+
+#[test]
+fn security_alert_metadata_is_typed_and_the_rest_stay_free_form() {
+    let typed: Vec<&str> = HookEvent::ALL
+        .iter()
+        .filter(|e| e.metadata_schema().is_some())
+        .map(|e| e.as_str())
+        .collect();
+    assert_eq!(typed, ["Security.Alert"]);
+    let schema: serde_json::Value =
+        serde_json::from_str(&webhook_schemas()["Security.Alert.v1"]).unwrap();
+    let metadata = &schema["properties"]["metadata"];
+    assert_eq!(metadata["required"], serde_json::json!(["alert"]));
+    assert_eq!(metadata["additionalProperties"], true);
+    let properties = metadata["properties"].as_object().unwrap();
+    for name in ["alert", "user_id", "method", "ip_country"] {
+        assert!(properties.contains_key(name), "{name}");
+    }
+    let free: serde_json::Value =
+        serde_json::from_str(&webhook_schemas()["User.Created.v1"]).unwrap();
+    assert_eq!(free["properties"]["metadata"]["additionalProperties"], true);
+    assert!(free["properties"]["metadata"].get("properties").is_none());
+}
+
 // ── metrics.txt ─────────────────────────────────────────────────────────────────
 
 /// Series that `/metrics` draws only when it has samples, so an empty database does not render
@@ -948,6 +1054,10 @@ const CONDITIONAL_METRICS: &[(&str, &str)] = &[
     ),
     ("lullaby_logins_by_app_24h", "type=gauge labels=app"),
     ("lullaby_logins_by_method_24h", "type=gauge labels=method"),
+    (
+        "lullaby_deprecated_use_total",
+        "type=counter labels=app,name,surface",
+    ),
 ];
 
 /// The metric names, types and label names of a Prometheus text rendering:

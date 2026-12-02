@@ -118,7 +118,14 @@ pub(super) fn css_warnings(settings: &BrandSettings) -> Vec<css::CssIssue> {
         None => Vec::new(),
         Some(c) => {
             let r = css::check_parts(&c, 1);
-            r.warnings.into_iter().chain(r.refused).collect()
+            r.warnings
+                .into_iter()
+                .chain(r.refused)
+                .chain(crate::deprecation::css_issues(
+                    lullaby_common::deprecation::Registry::embedded(),
+                    &c,
+                ))
+                .collect()
         }
     }
 }
@@ -140,9 +147,16 @@ fn preview_of(
     settings: &BrandSettings,
     contract: Option<u32>,
 ) -> BrandPreview {
-    let report = set_css(settings)
+    let mut report = set_css(settings)
         .map(|c| css::check_parts(&c, contract.unwrap_or(1)))
         .unwrap_or_default();
+    // A deprecated name still works, so it only ever warns.
+    if let Some(c) = set_css(settings) {
+        report.warnings.extend(crate::deprecation::css_issues(
+            lullaby_common::deprecation::Registry::embedded(),
+            &c,
+        ));
+    }
     BrandPreview {
         warnings: contrast_warnings(&resolved),
         gate: contrast_gate(&resolved),

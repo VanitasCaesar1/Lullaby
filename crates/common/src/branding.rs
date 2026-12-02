@@ -809,6 +809,45 @@ impl BrandLook {
     }
 }
 
+/// The rows of `contracts/branding.txt` (`docs/designs/flows-and-contracts.md` §4.1): every brand
+/// setting an operator can set, as `(name, attributes)`.
+///
+/// - `look:<field>`: a [`BrandLook`] field ([`LOOK_FIELDS`]) and the layers that may set it
+///   (`deployment` in `[branding]` or the console, `app` per application, `organization` for the
+///   fields of [`ORG_LOOK_FIELDS`]);
+/// - `setting:product_name` and `setting:default_locale`: the `[branding]` settings that are not
+///   part of the look (the name is also a per-app and per-organization setting);
+/// - `text:<key>`: every overridable text ([`texts::text_keys`]) with its placeholders.
+///
+/// The API's branding bodies are checked against these same lists (`branding_admin.rs` against
+/// [`LOOK_FIELDS`], `org_branding.rs` against [`ORG_LOOK_FIELDS`]), and the tests below keep the
+/// lists equal to the struct's fields.
+pub fn contract_entries() -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for field in LOOK_FIELDS {
+        let layers = if ORG_LOOK_FIELDS.contains(field) {
+            "layers=deployment,app,organization"
+        } else {
+            "layers=deployment,app"
+        };
+        out.push((format!("look:{field}"), layers.to_string()));
+    }
+    out.push((
+        "setting:product_name".into(),
+        "layers=deployment,app,organization".into(),
+    ));
+    out.push(("setting:default_locale".into(), "layers=deployment".into()));
+    for key in texts::text_keys() {
+        let placeholders = if key.placeholders.is_empty() {
+            String::new()
+        } else {
+            format!("placeholders={}", key.placeholders.join(","))
+        };
+        out.push((format!("text:{}", key.key), placeholders));
+    }
+    out
+}
+
 /// The organization part of a resolution: an organization-scoped sign-in (the `organization`
 /// parameter, an invitation, the organization's SSO) shows the organization's brand over the
 /// app's and the deployment's.
@@ -1306,6 +1345,83 @@ pub fn contrast_gate(b: &ResolvedBrand) -> Vec<GateProblem> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A look with every field set, so serializing it shows every field's name.
+    fn full_look() -> BrandLook {
+        let s = || Some("x".to_string());
+        BrandLook {
+            logo_url: s(),
+            logo_dark_url: s(),
+            icon_url: s(),
+            primary_color: s(),
+            primary_color_dark: s(),
+            background_color: s(),
+            background_color_dark: s(),
+            accent_color: s(),
+            gray_tint: s(),
+            density: Some(Density::default()),
+            elevation: Some(Elevation::default()),
+            motion: Some(Motion::default()),
+            background_image_url: s(),
+            layout: Some(Layout::default()),
+            corners: Some(Corners::default()),
+            font: Some(Font::default()),
+            custom_font_url: s(),
+            button_style: Some(ButtonStyle::default()),
+            color_scheme: Some(ColorScheme::default()),
+            login_message: s(),
+            privacy_url: s(),
+            terms_url: s(),
+            support_url: s(),
+            show_powered_by: Some(true),
+            custom_css: s(),
+        }
+    }
+
+    fn field_names(look: &BrandLook) -> Vec<String> {
+        let serde_json::Value::Object(map) = serde_json::to_value(look).unwrap() else {
+            panic!("a look serializes to an object");
+        };
+        let mut names: Vec<String> = map.keys().cloned().collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn look_fields_are_the_fields_of_brand_look() {
+        let mut listed: Vec<String> = LOOK_FIELDS.iter().map(|f| f.to_string()).collect();
+        listed.sort();
+        assert_eq!(listed, field_names(&full_look()));
+    }
+
+    #[test]
+    fn org_look_fields_are_the_fields_an_organization_keeps() {
+        let mut listed: Vec<String> = ORG_LOOK_FIELDS.iter().map(|f| f.to_string()).collect();
+        listed.sort();
+        assert_eq!(listed, field_names(&full_look().organization_part()));
+    }
+
+    #[test]
+    fn the_contract_entries_name_every_look_field_setting_and_text() {
+        let entries = contract_entries();
+        let names: Vec<&str> = entries.iter().map(|(n, _)| n.as_str()).collect();
+        for field in LOOK_FIELDS {
+            assert!(names.contains(&format!("look:{field}").as_str()), "{field}");
+        }
+        assert!(names.contains(&"setting:product_name"));
+        assert!(names.contains(&"text:sign_in.title"));
+        let org = entries.iter().find(|(n, _)| n == "look:logo_url").unwrap();
+        assert!(org.1.ends_with("organization"));
+        let deployment_only = entries
+            .iter()
+            .find(|(n, _)| n == "look:custom_css")
+            .unwrap();
+        assert_eq!(deployment_only.1, "layers=deployment,app");
+        let mut sorted = names.clone();
+        sorted.sort_unstable();
+        sorted.dedup();
+        assert_eq!(sorted.len(), names.len(), "a name is listed twice");
+    }
 
     const ASSET: &str =
         "/branding/assets/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.png";

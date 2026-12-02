@@ -670,8 +670,10 @@ entry and lands in the next minor release, with no day floor.
 
 **Built now:** the written rules, `deprecations.toml`, the CI check and the warning table.
 
-**Built with the first real entry** (it would be empty today): the server code that emits the warnings (one
-`deprecation` module, headers, counter).
+**Built before 1.0** (the register is empty, so nothing fires yet; tests use fixture entries): the server code that emits
+the warnings for the surfaces that exist (`crates/api/src/deprecation.rs`: the HTTP headers, the authorize log line, the
+CSS note and per-app count, and the counter `lullaby_deprecated_use_total`; `crates/common/src/deprecation.rs`: the
+register and the boot warning for config keys and variables). The console keeps no list of deprecated names.
 
 **4.4 OpenAPI compatibility.**
 - **`oasdiff`** compares each committed OpenAPI document with the generated one. It fails when an operation, a

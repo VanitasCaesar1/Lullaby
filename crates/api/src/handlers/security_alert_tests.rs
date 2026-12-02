@@ -75,6 +75,43 @@ fn security_alert_payload_has_only_allowed_metadata_keys() {
     assert_eq!(lullaby_common::webhook::scrub_pii(&value), value);
 }
 
+/// `contracts/webhooks/Security.Alert.v1.json` types `metadata` from `SecurityAlertMetadata`: what
+/// the raiser builds must carry the required key and give each typed key its type.
+#[test]
+fn alert_metadata_fits_its_webhook_schema() {
+    let schema = lullaby_common::webhook::HookEvent::SecurityAlert
+        .metadata_schema()
+        .expect("Security.Alert metadata is typed");
+    let required: Vec<&str> = schema["required"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    let user = Uuid::new_v4();
+    for kind in WAVE6_KINDS {
+        let metadata = Value::Object(protection_metadata(
+            kind,
+            Some(user),
+            Some("totp"),
+            Some(json!({"signal": "failures"})),
+        ));
+        for name in &required {
+            assert!(
+                metadata.get(name).is_some(),
+                "{} lacks {name}",
+                kind.as_str()
+            );
+        }
+        for (name, property) in schema["properties"].as_object().unwrap() {
+            if let Some(value) = metadata.get(name) {
+                assert_eq!(property["type"], "string", "{name}");
+                assert!(value.is_string(), "{name}");
+            }
+        }
+    }
+}
+
 #[test]
 fn no_alert_text_contains_an_ip_or_address() {
     for kind in WAVE6_KINDS {

@@ -25,6 +25,7 @@ use serde::Deserialize;
 use crate::{Error, Result};
 
 /// The `[openfga]` section as written.
+#[cfg_attr(test, derive(serde::Serialize))]
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct OpenFgaConfig {
@@ -50,6 +51,7 @@ pub struct OpenFgaConfig {
 }
 
 /// The OpenFGA type names for Lullaby's concepts. The relations are fixed (see the docs page).
+#[cfg_attr(test, derive(serde::Serialize))]
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct OpenFgaTypes {

@@ -3,6 +3,7 @@
 # One entry per line: name<TAB>attributes, sorted. Written by `UPDATE_CONTRACTS=1`; see README.md.
 lullaby_auth_requests_total	type=counter labels=client,outcome,route
 lullaby_cache_available	type=gauge
+lullaby_deprecated_use_total	type=counter labels=app,name,surface
 lullaby_info	type=gauge labels=version
 lullaby_login_failures_by_reason_24h	type=gauge labels=reason
 lullaby_logins_by_app_24h	type=gauge labels=app

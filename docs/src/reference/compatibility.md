@@ -53,8 +53,9 @@ The webhook event names ([Webhooks](../advanced/webhooks.md)). Subscriptions sto
 One JSON Schema per event, `webhooks/<event>.v1.json`: the envelope of a delivery's body (`event`, `created_at`,
 `actor`, `targets`, `organization_id`, `metadata`, `audit_id`, `request_id`, and `context` for hooks that include
 personal data). Receivers must ignore fields they do not know, so a minor release may add a field to a schema. A
-removed field or a changed type needs a new schema file (`v2`) and a [deprecation](#the-lifecycle). An event's
-`metadata` is free-form and is not described by the schema.
+removed field or a changed type needs a new schema file (`v2`) and a [deprecation](#the-lifecycle). A deprecated event
+or field carries the schema's `deprecated` keyword. `metadata` is typed for `Security.Alert` (`alert`, and `user_id`,
+`method` and `ip_country` when present; further keys may appear) and free-form for every other event.
 
 ### `headers.txt`
 
@@ -80,6 +81,20 @@ What a token or a discovery document carries, in one list:
 
 The names custom CSS may use: `data-lx-part`, `data-lx-state`, `data-lx-variant` and `data-lx-page` ids, written
 `part:<name>`, `state:<name>`, `variant:<name>` and `page:<id>` ([Branding](../advanced/branding.md)).
+
+### `config.txt`
+
+Every `config.toml` key (`section.key`; `clients[].id` for a `[[clients]]` entry) with its type, the environment
+variable that overrides it and its default, and the variables that have no key (`env:DEPLOYMENT_NAME`). A key that
+holds a secret is listed with type `secret`: it is read from the environment only. See [Configuration](../getting-started/configuration.md)
+for what each setting does. Removing or renaming a key or a variable goes through [the lifecycle](#the-lifecycle); the
+server warns at boot while one is deprecated.
+
+### `branding.txt`
+
+The brand settings an operator can set and every text key ([Branding](../advanced/branding.md)): `look:<field>` (a look
+field, with the layers that may set it: the deployment, an app, an organization), `setting:product_name` and
+`setting:default_locale`, and `text:<key>` for each overridable text with its placeholders.
 
 ### `tokens.txt`
 
@@ -108,9 +123,9 @@ The register of deprecated names and the history of removed ones; see [the lifec
 
 ### Not yet listed
 
-`config.txt` (`config.toml` keys and environment variables) and `branding.txt` (branding settings fields and text keys)
-join once the code can list them; until then neither is covered by the checks, and their names are stable only by the
-changelog's word.
+Typed `metadata` for the webhook events other than `Security.Alert`, and the environment variables the server reads
+outside configuration loading (`JWT_SECRET`, `KEYS_PATH`, `LOG_FORMAT`, the social sign-in secrets and a few more).
+Until they are listed, their names are stable only by the changelog's word.
 
 ## The lifecycle
 
@@ -135,8 +150,8 @@ How each surface warns while a name is deprecated:
 | Webhook events and payload fields | The release notes, and the schema's `deprecated` keyword. |
 | auth-client exports, text keys, claims, headers | The changelog, plus TypeScript `@deprecated` where it applies. |
 
-The register and the checks exist today. The server code that emits these warnings is built with the first real entry,
-since the register is empty.
+The register, the checks and the server code that emits these warnings exist today. The register has no entry yet, so no
+warning fires. Every use is counted in `lullaby_deprecated_use_total{surface,name,app}`.
 
 ## Behaviour switches
 

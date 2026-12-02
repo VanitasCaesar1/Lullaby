@@ -27,6 +27,7 @@ use axum::http::HeaderMap;
 use uuid::Uuid;
 
 use lullaby_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
+use lullaby_common::webhook::SecurityAlertMetadata;
 use lullaby_common::{MemberRole, MemberStatus, Organization, User};
 use lullaby_core::domain_verification::normalize_domain;
 
@@ -630,22 +631,17 @@ async fn raise_for_org(
 ) {
     let ip = super::login::extract_ip(headers);
     let ua = super::login::extract_ua(headers);
-    let mut metadata = serde_json::Map::new();
-    metadata.insert("alert".into(), alert.kind.as_str().into());
-    if let Some(user_id) = alert.user_id {
-        metadata.insert("user_id".into(), user_id.to_string().into());
+    let mut metadata = SecurityAlertMetadata {
+        alert: alert.kind.as_str().to_string(),
+        user_id: alert.user_id.map(|id| id.to_string()),
+        method: alert.method.map(str::to_string),
+        ip_country: state
+            .geoip
+            .lookup(&ip)
+            .and_then(|geo| geo.country_code)
+            .filter(|c| !c.is_empty()),
     }
-    if let Some(method) = alert.method {
-        metadata.insert("method".into(), method.into());
-    }
-    if let Some(country) = state
-        .geoip
-        .lookup(&ip)
-        .and_then(|geo| geo.country_code)
-        .filter(|c| !c.is_empty())
-    {
-        metadata.insert("ip_country".into(), country.into());
-    }
+    .into_map();
     if let Some(serde_json::Value::Object(extra)) = alert.extra {
         metadata.extend(extra);
     }
@@ -720,14 +716,13 @@ pub(super) fn protection_metadata(
     method: Option<&str>,
     extra: Option<serde_json::Value>,
 ) -> serde_json::Map<String, serde_json::Value> {
-    let mut metadata = serde_json::Map::new();
-    metadata.insert("alert".into(), kind.as_str().into());
-    if let Some(user_id) = user_id {
-        metadata.insert("user_id".into(), user_id.to_string().into());
+    let mut metadata = SecurityAlertMetadata {
+        alert: kind.as_str().to_string(),
+        user_id: user_id.map(|id| id.to_string()),
+        method: method.map(str::to_string),
+        ip_country: None,
     }
-    if let Some(method) = method {
-        metadata.insert("method".into(), method.into());
-    }
+    .into_map();
     if let Some(serde_json::Value::Object(extra)) = extra {
         for (name, value) in extra {
             if ACCOUNT_ALERT_METADATA_KEYS.contains(&name.as_str()) && !metadata.contains_key(&name)

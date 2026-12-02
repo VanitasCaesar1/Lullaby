@@ -1756,8 +1756,18 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             crate::sign_in_counters::layer,
         )),
         None => router,
-    }
-    .with_state(state);
+    };
+    // Deprecated names (`deprecation.rs`): a layer only while `contracts/deprecations.toml` has an
+    // HTTP operation or an authorize parameter in it, so none runs today.
+    let router =
+        match crate::deprecation::plan(lullaby_common::deprecation::Registry::embedded()) {
+            Some(registry) => router.layer(middleware::from_fn_with_state(
+                registry,
+                crate::deprecation::layer,
+            )),
+            None => router,
+        }
+        .with_state(state);
     (router, recorded)
 }
 

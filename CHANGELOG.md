@@ -112,6 +112,16 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
 
 ### Added
 
+- Two more contract lists: `contracts/config.txt` (every `config.toml` key and environment variable, with type,
+  override variable and default, from one typed table, `CONFIG_KEYS`, that tests keep equal to `Config`'s fields and to
+  the variables the configuration code reads) and `contracts/branding.txt` (the brand settings an operator can set and
+  every text key). `Security.Alert`'s webhook `metadata` is typed and described in its schema
+  (`contracts/webhooks/Security.Alert.v1.json`); the other events keep a free-form `metadata`.
+- Deprecation warnings in the server (`docs/designs/flows-and-contracts.md` §4.3). When `contracts/deprecations.toml`
+  names a deprecated route, `/authorize` parameter, CSS name or token, config key or environment variable, the server
+  answers with `Deprecation` and `Link` headers, logs and counts the use, lists the name with the custom-CSS warnings,
+  or warns at boot, and `lullaby_deprecated_use_total{surface,name,app}` counts every use. The file has no entry yet, so
+  nothing changes today.
 - Sign-in counters in `/metrics`: `lullaby_auth_requests_total{route,outcome,client}` and
   `lullaby_sign_ins_total{route,client}` (`docs/src/advanced/telemetry.md`). Labels are the route pattern, the outcome
   or error code, and a registered client id or a bucket; never a person, an address or a URL. On by default;
