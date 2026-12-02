@@ -27,16 +27,15 @@ use super::org_sign_in::SignInError;
 use std::time::Duration;
 
 use axum::http::HeaderMap;
-use axum::{extract::State, http::StatusCode, Json};
+use axum::{extract::State, Json};
 use lullaby_common::{CredentialType, EmailTemplate, SignInExperience, User, UserStatus};
 use lullaby_storage::{NewOneTimeToken, OneTimeTokenPurpose};
 use serde::{Deserialize, Serialize};
 
 use super::email_otp::{complete_email_login, EmailOtpVerifyResponse, EmailProof};
 use super::mfa_policy::SignInOutcome;
-use super::register::ErrorResponse;
-use super::sign_in_experience::{is_allowed, plain_error, Identifier, Method};
-use crate::error::ApiError;
+use super::sign_in_experience::{is_allowed, Identifier, Method};
+use crate::error::{ApiError, ErrorCode};
 use crate::protection::{self, Who};
 use crate::AppState;
 
@@ -51,33 +50,27 @@ const MAX_EMAIL_LEN: usize = 254;
 /// Longest token accepted; real ones are 43 characters.
 const MAX_TOKEN_LEN: usize = 128;
 
-/// Wire code of a link that is unknown, already used or expired.
-pub(crate) const INVALID_OR_EXPIRED_LINK: &str = "invalid_or_expired_link";
-
-type HandlerError = (StatusCode, Json<ErrorResponse>);
-
-fn error(status: StatusCode, code: &str) -> HandlerError {
-    (
-        status,
-        Json(ErrorResponse {
-            error: code.to_string(),
-        }),
-    )
-}
+type HandlerError = ApiError;
 
 fn internal() -> HandlerError {
-    error(StatusCode::INTERNAL_SERVER_ERROR, "Internal error")
+    ApiError::internal()
 }
 
 fn invalid_link() -> HandlerError {
-    error(StatusCode::UNAUTHORIZED, INVALID_OR_EXPIRED_LINK)
+    ApiError::from_code(
+        ErrorCode::InvalidOrExpiredLink,
+        "This link is invalid or has expired",
+    )
 }
 
 /// The sign-in experience row, or the 503 every gate answers when it cannot be read.
 async fn load_experience(state: &AppState) -> Result<SignInExperience, ApiError> {
     state.storage.sign_in_experience().get().await.map_err(|e| {
         tracing::error!(error = %e, "sign_in_experience unavailable; refusing magic link");
-        ApiError::unavailable("sign_in_experience_unavailable", "Service unavailable")
+        ApiError::from_code(
+            ErrorCode::SignInExperienceUnavailable,
+            "Service unavailable",
+        )
     })
 }
 
@@ -86,9 +79,9 @@ fn require_enabled(exp: &SignInExperience) -> Result<(), ApiError> {
         Ok(())
     } else {
         tracing::info!("Sign-in method is disabled: magic link");
-        Err(ApiError::forbidden(
-            super::sign_in_experience::METHOD_DISABLED,
-            super::sign_in_experience::METHOD_DISABLED,
+        Err(ApiError::from_code(
+            ErrorCode::MethodDisabled,
+            "This sign-in method is turned off",
         ))
     }
 }
@@ -143,7 +136,7 @@ async fn find_user_by_email(state: &AppState, email: &str) -> Result<Option<User
 // POST /magic-link/send
 // ============================================================================
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct MagicLinkSendRequest {
     pub email: String,
     /// Registered client the sign-in is for; carried to `verify` and lets native apps skip the captcha.
@@ -157,7 +150,7 @@ pub struct MagicLinkSendRequest {
     pub captcha_token: Option<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct MagicLinkSendResponse {
     pub sent: bool,
 }
@@ -273,27 +266,30 @@ enum SendGate {
 impl SendGate {
     fn into_handler(self) -> HandlerError {
         match self {
-            Self::NotConfigured => error(
-                StatusCode::SERVICE_UNAVAILABLE,
+            Self::NotConfigured => ApiError::from_code(
+                ErrorCode::EmailNotConfigured,
                 "Email authentication is not configured",
             ),
-            Self::RateLimited => error(StatusCode::TOO_MANY_REQUESTS, "rate_limited"),
+            Self::RateLimited => ApiError::from_code(
+                ErrorCode::RateLimited,
+                "Too many sign-in links were sent to this address. Try again later.",
+            )
+            .with_retry_after(SEND_WINDOW_SECS),
             Self::Internal => internal(),
         }
     }
 
     fn into_api(self) -> ApiError {
         match self {
-            Self::NotConfigured => ApiError::coded(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "email_not_configured",
+            Self::NotConfigured => ApiError::from_code(
+                ErrorCode::EmailNotConfigured,
                 "Email sending is not configured",
             ),
-            Self::RateLimited => ApiError::coded(
-                StatusCode::TOO_MANY_REQUESTS,
-                "rate_limited",
+            Self::RateLimited => ApiError::from_code(
+                ErrorCode::RateLimited,
                 "Too many sign-in links were sent to this address. Try again later.",
-            ),
+            )
+            .with_retry_after(SEND_WINDOW_SECS),
             Self::Internal => ApiError::internal(),
         }
     }
@@ -340,25 +336,42 @@ async fn gate_send(state: &AppState, email: &str) -> Result<(), SendGate> {
 /// - `400` malformed address
 /// - `429` more than 5 sends for this address in an hour
 /// - `503` email delivery is not configured
+#[utoipa::path(
+    post,
+    path = "/magic-link/send",
+    tag = "Sign in",
+    operation_id = "magic_link_send",
+    request_body = MagicLinkSendRequest,
+    responses(
+        (status = 200, description = "Success (the same answer whether or not the address is registered)", body = MagicLinkSendResponse),
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 403, description = "Captcha required or failed, or the method is disabled", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody),
+        (status = 503, description = "Unavailable", body = crate::openapi::ErrorBody)
+    )
+)]
 pub async fn magic_link_send(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(req): Json<MagicLinkSendRequest>,
 ) -> Result<Json<MagicLinkSendResponse>, HandlerError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     super::sign_in_experience::require_captcha(
         &state,
         &headers,
         req.client_id.as_deref(),
         req.captcha_token.as_deref(),
     )
-    .await
-    .map_err(plain_error)?;
-    let exp = load_experience(&state).await.map_err(plain_error)?;
-    require_enabled(&exp).map_err(plain_error)?;
+    .await?;
+    let exp = load_experience(&state).await?;
+    require_enabled(&exp)?;
 
     let email = req.email.trim().to_lowercase();
     if !is_valid_email(&email) {
-        return Err(error(StatusCode::BAD_REQUEST, "Invalid email address"));
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidEmail,
+            "Invalid email address",
+        ));
     }
     gate_send(&state, &email)
         .await
@@ -417,7 +430,7 @@ async fn verified_email_of(state: &AppState, user: &User) -> Result<Option<Strin
 ///
 /// # Errors
 /// - `403 method_disabled`: magic link is off in the sign-in experience
-/// - `409 account_not_active`: suspended, merged or deleted
+/// - `403 account_not_active`: suspended, merged or deleted
 /// - `409 no_verified_email`: the account has no verified address that opens it
 /// - `503 email_not_configured`, `429 rate_limited` (the public per-address limit), `502 send_failed`
 pub(crate) async fn send_sign_in_link(
@@ -427,18 +440,16 @@ pub(crate) async fn send_sign_in_link(
     app_source: Option<String>,
 ) -> Result<(), ApiError> {
     let exp = load_experience(state).await?;
-    require_enabled(&exp).map_err(ApiError::into_coded)?;
+    require_enabled(&exp)?;
     if user.status != UserStatus::Active {
-        return Err(ApiError::coded(
-            StatusCode::CONFLICT,
-            "account_not_active",
+        return Err(ApiError::from_code(
+            ErrorCode::AccountNotActive,
             "This account is not active",
         ));
     }
     let Some(email) = verified_email_of(state, user).await? else {
-        return Err(ApiError::coded(
-            StatusCode::CONFLICT,
-            "no_verified_email",
+        return Err(ApiError::from_code(
+            ErrorCode::NoVerifiedEmail,
             "This account has no verified email address",
         ));
     };
@@ -453,9 +464,8 @@ pub(crate) async fn send_sign_in_link(
         locale: lullaby_common::i18n::FALLBACK,
     };
     if !issue_and_mail(state.clone(), email, plan, origin).await {
-        return Err(ApiError::coded(
-            StatusCode::BAD_GATEWAY,
-            "send_failed",
+        return Err(ApiError::from_code(
+            ErrorCode::SendFailed,
             "The sign-in link could not be sent",
         ));
     }
@@ -466,7 +476,7 @@ pub(crate) async fn send_sign_in_link(
 // POST /magic-link/verify
 // ============================================================================
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct MagicLinkVerifyRequest {
     /// The token from the emailed link.
     pub token: String,
@@ -498,10 +508,7 @@ async fn create_account(state: &AppState, email: &str) -> Result<(User, bool), H
             .ok_or_else(internal),
         Err(e) => {
             tracing::error!(error = %e, "Failed to create user from magic link");
-            Err(error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "Failed to create account",
-            ))
+            Err(ApiError::internal())
         }
     }
 }
@@ -514,13 +521,28 @@ async fn create_account(state: &AppState, email: &str) -> Result<(User, bool), H
 /// - `401` `invalid_or_expired_link`: unknown, replayed or expired token
 /// - `403` `method_disabled`: magic link (or, for a sign-up link, email sign-up) is off
 /// - `403` `account_unavailable`: the account is suspended or deleted
+#[utoipa::path(
+    post,
+    path = "/magic-link/verify",
+    tag = "Sign in",
+    operation_id = "magic_link_verify",
+    request_body = MagicLinkVerifyRequest,
+    responses(
+        (status = 200, description = "Success", body = SignInOutcome<EmailOtpVerifyResponse>),
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unknown, replayed or expired link", body = crate::openapi::ErrorBody),
+        (status = 403, description = "Refused", body = crate::handlers::org_sign_in::OrgSignInRefusal),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
+    )
+)]
 pub async fn magic_link_verify(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(req): Json<MagicLinkVerifyRequest>,
 ) -> Result<Json<SignInOutcome<EmailOtpVerifyResponse>>, SignInError> {
-    let exp = load_experience(&state).await.map_err(plain_error)?;
-    require_enabled(&exp).map_err(plain_error)?;
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
+    let exp = load_experience(&state).await?;
+    require_enabled(&exp)?;
 
     let token = req.token.trim();
     if token.is_empty() || token.len() > MAX_TOKEN_LEN {
@@ -554,10 +576,10 @@ pub async fn magic_link_verify(
         }
         OneTimeTokenPurpose::SignUp => {
             if !is_allowed(&exp, Method::SignUp(Identifier::Email)) {
-                return Err(plain_error(ApiError::forbidden(
-                    super::sign_in_experience::METHOD_DISABLED,
-                    super::sign_in_experience::METHOD_DISABLED,
-                ))
+                return Err(ApiError::from_code(
+                    ErrorCode::MethodDisabled,
+                    "This sign-in method is turned off",
+                )
                 .into());
             }
             match find_user_by_email(&state, email).await? {
@@ -567,7 +589,9 @@ pub async fn magic_link_verify(
         }
     };
     if user.status != UserStatus::Active {
-        return Err(error(StatusCode::FORBIDDEN, "account_unavailable").into());
+        return Err(
+            ApiError::from_code(ErrorCode::AccountNotActive, "Account is not active").into(),
+        );
     }
 
     let client_id = req.client_id.as_deref().or(row.client_id.as_deref());
@@ -598,6 +622,7 @@ mod tests {
     use std::future::Future;
     use std::sync::{Arc, Mutex};
 
+    use axum::http::StatusCode;
     use axum::{extract::State as AxState, http::Method as HttpMethod, routing::post, Router};
     use lullaby_common::{SignInExperience, User, UserStatus};
     use lullaby_storage::{NewOneTimeToken, OneTimeTokenPurpose};
@@ -761,10 +786,10 @@ mod tests {
             let email = unique_email("off");
             let res = call(&app, "/magic-link/send", json!({"email": email})).await;
             assert_eq!(res.status, StatusCode::FORBIDDEN, "{}", res.text());
-            assert_eq!(res.json(), json!({"error": "method_disabled"}));
+            assert_eq!(res.json()["error"], "method_disabled");
             let res = call(&app, "/magic-link/verify", json!({"token": "x"})).await;
             assert_eq!(res.status, StatusCode::FORBIDDEN, "{}", res.text());
-            assert_eq!(res.json(), json!({"error": "method_disabled"}));
+            assert_eq!(res.json()["error"], "method_disabled");
         })
         .await;
         assert!(mails.lock().unwrap().is_empty());
@@ -943,7 +968,7 @@ mod tests {
             for token in [token.as_str(), "not-a-token", ""] {
                 let res = call(&app, "/magic-link/verify", json!({"token": token})).await;
                 assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
-                assert_eq!(res.json(), json!({"error": "invalid_or_expired_link"}));
+                assert_eq!(res.json()["error"], "invalid_or_expired_link");
             }
         })
         .await;
@@ -978,7 +1003,7 @@ mod tests {
                 .unwrap();
             let res = call(&app, "/magic-link/verify", json!({"token": expired})).await;
             assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
-            assert_eq!(res.json(), json!({"error": "invalid_or_expired_link"}));
+            assert_eq!(res.json()["error"], "invalid_or_expired_link");
 
             let banned = store
                 .create(NewOneTimeToken {
@@ -993,7 +1018,7 @@ mod tests {
                 .unwrap();
             let res = call(&app, "/magic-link/verify", json!({"token": banned})).await;
             assert_eq!(res.status, StatusCode::FORBIDDEN, "{}", res.text());
-            assert_eq!(res.json(), json!({"error": "account_unavailable"}));
+            assert_eq!(res.json()["error"], "account_not_active");
         })
         .await;
         let _ = state.storage.users().delete(active.id).await;
@@ -1142,9 +1167,9 @@ mod tests {
 
         let (m2, st, uid, sid) = (mails.clone(), state.clone(), user.id, support.id);
         let refused = [
-            (unverified.id, "no_verified_email"),
-            (suspended.id, "account_not_active"),
-            (merged.id, "account_not_active"),
+            (unverified.id, StatusCode::CONFLICT, "no_verified_email"),
+            (suspended.id, StatusCode::FORBIDDEN, "account_not_active"),
+            (merged.id, StatusCode::FORBIDDEN, "account_not_active"),
         ];
         let email2 = email.clone();
         with_row(&state, true, false, |_| async move {
@@ -1184,9 +1209,9 @@ mod tests {
             assert!(!row.contains(&token), "no token in the audit row: {row}");
 
             // Refused, with a code each, and no further mail or audit row.
-            for (id, code) in refused {
+            for (id, status, code) in refused {
                 let res = console_send(&app, &support_token, id).await;
-                assert_eq!(res.status, StatusCode::CONFLICT, "{code}: {}", res.text());
+                assert_eq!(res.status, status, "{code}: {}", res.text());
                 assert_eq!(res.json()["error"], code, "{}", res.text());
                 assert!(sent_events(&st, id).await.is_empty());
             }
@@ -1375,7 +1400,7 @@ mod tests {
             // Refusals carry their codes and mail nothing.
             for (id, status, code) in [
                 (unverified_id, StatusCode::CONFLICT, "no_verified_email"),
-                (suspended_id, StatusCode::CONFLICT, "account_not_active"),
+                (suspended_id, StatusCode::FORBIDDEN, "account_not_active"),
                 (Uuid::new_v4(), StatusCode::NOT_FOUND, "user_not_found"),
             ] {
                 let res = internal_send(&app, &good, json!({"user_id": id})).await;

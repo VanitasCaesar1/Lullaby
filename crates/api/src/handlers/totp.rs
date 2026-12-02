@@ -1,11 +1,12 @@
-use axum::{extract::State, http::StatusCode, Extension, Json};
+use axum::{extract::State, Extension, Json};
 use lullaby_core::{generate_backup_codes, hash_backup_code, TotpService};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::{error::ApiError, AppState};
-
-use super::register::ErrorResponse;
+use crate::{
+    error::{ApiError, ErrorCode},
+    AppState,
+};
 
 #[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct TotpSetupResponse {
@@ -153,18 +154,11 @@ pub(crate) async fn require_mfa_change(
     {
         Ok(())
     } else {
-        Err(ApiError::unauthorized("invalid_code", "Invalid code"))
+        Err(ApiError::from_code(
+            ErrorCode::InvalidCurrentCode,
+            "Invalid code",
+        ))
     }
-}
-
-fn internal_error(e: lullaby_common::Error) -> (StatusCode, Json<ErrorResponse>) {
-    tracing::error!("TOTP verification error: {}", e);
-    (
-        StatusCode::INTERNAL_SERVER_ERROR,
-        Json(ErrorResponse {
-            error: "Verification failed".to_string(),
-        }),
-    )
 }
 
 /// Record when the app was enrolled and how: the enrolling session's `amr`, organization binding
@@ -205,12 +199,12 @@ async fn record_enrolment(
     request_body = Option<TotpSetupRequest>,
     responses(
         (status = 200, description = "Success", body = TotpSetupResponse),
-        (status = 403, description = "The account has a factor and no `factor_enrol` proof was sent (`error: step_up_required`, `purpose: factor_enrol`), or an enrolment token met an existing factor (`existing_factor_sign_in_required`)", body = crate::openapi::ApiErrorCoded),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 409, description = "Conflict", body = crate::openapi::ApiErrorPlain),
-        (status = 429, description = "Too many code attempts", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 403, description = "The account has a factor and no `factor_enrol` proof was sent (`error: step_up_required`, `purpose: factor_enrol`), or an enrolment token met an existing factor (`existing_factor_sign_in_required`)", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 409, description = "Conflict", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many code attempts", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -229,7 +223,7 @@ pub async fn totp_setup(
         .get(user_id)
         .await
         .map_err(ApiError::internal_from)?
-        .ok_or_else(|| ApiError::not_found("user_not_found", "User not found"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
 
     let was_enabled = user.totp_enabled;
     // A new app on an account that has only a passkey needs a `factor_enrol` proof. Replacing an
@@ -260,8 +254,8 @@ pub async fn totp_setup(
             .await
             .map_err(ApiError::internal_from)?
         {
-            return Err(ApiError::conflict(
-                "totp_code_required",
+            return Err(ApiError::from_code(
+                ErrorCode::TotpCodeRequired,
                 SETUP_REQUIRES_CODE,
             ));
         }
@@ -343,12 +337,12 @@ pub async fn totp_setup(
     request_body = TotpVerifyRequest,
     responses(
         (status = 200, description = "Success", body = TotpEnableResponse),
-        (status = 400, description = "Wrong code, no setup, or the pending secret is older than 15 minutes", body = crate::openapi::ApiErrorPlain),
-        (status = 403, description = "The account has a passkey and no `factor_enrol` proof was spent for this secret (`error: step_up_required`, `purpose: factor_enrol`)", body = crate::openapi::ApiErrorCoded),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 409, description = "Conflict", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "Wrong code, no setup, or the pending secret is older than 15 minutes", body = crate::openapi::ErrorBody),
+        (status = 403, description = "The account has a passkey and no `factor_enrol` proof was spent for this secret (`error: step_up_required`, `purpose: factor_enrol`)", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 409, description = "Conflict", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -366,7 +360,7 @@ pub async fn totp_enable(
         .get(user_id)
         .await
         .map_err(ApiError::internal_from)?
-        .ok_or_else(|| ApiError::not_found("user_not_found", "User not found"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
     enable_for(&state, user, &headers, claims.as_ref(), scope.as_ref(), req).await
 }
 
@@ -382,8 +376,8 @@ pub(super) async fn enable_for(
 ) -> Result<Json<TotpEnableResponse>, ApiError> {
     let user_id = user.id;
     let secret = user.totp_secret.as_ref().ok_or_else(|| {
-        ApiError::bad_request(
-            "totp_not_set_up",
+        ApiError::from_code(
+            ErrorCode::TotpNotSetUp,
             "TOTP not set up. Call /2fa/totp/setup first",
         )
     })?;
@@ -399,7 +393,7 @@ pub(super) async fn enable_for(
     .map_err(ApiError::internal_from)?;
 
     if !valid {
-        return Err(ApiError::bad_request("invalid_code", "Invalid code"));
+        return Err(ApiError::from_code(ErrorCode::InvalidCode, "Invalid code"));
     }
 
     // An enrolment-only token is spent here, after the code checked out and before anything is
@@ -451,20 +445,29 @@ pub(super) async fn enable_for(
     match outcome {
         lullaby_storage::TotpEnable::Enabled => {}
         lullaby_storage::TotpEnable::Expired => {
-            return Err(ApiError::bad_request(
-                "totp_setup_expired",
+            return Err(ApiError::from_code(
+                ErrorCode::TotpSetupExpired,
                 "The authenticator setup expired. Start the setup again",
             ));
         }
         _ => {
-            return Err(ApiError::conflict(
-                "totp_setup_changed",
+            return Err(ApiError::from_code(
+                ErrorCode::TotpSetupChanged,
                 "Authenticator setup changed. Start the setup again",
             ));
         }
     }
 
     tracing::info!(user_id = %user_id, "TOTP enabled");
+    // The code of the new app was verified above: this session proved it just now.
+    super::passkey::record_enrolment_assurance(
+        state,
+        user_id,
+        claims.map(|Extension(c)| c),
+        scope.is_some(),
+        &[lullaby_common::amr::method::TOTP],
+    )
+    .await;
     record_enrolment(
         state,
         user_id,
@@ -505,10 +508,10 @@ pub(super) async fn enable_for(
     request_body = TotpVerifyRequest,
     responses(
         (status = 200, description = "The code is right", body = crate::openapi::ValidResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 401, description = "Wrong code", body = crate::openapi::ApiErrorPlain),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Wrong code", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -516,7 +519,7 @@ pub async fn totp_verify(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
     Json(req): Json<TotpVerifyRequest>,
-) -> Result<Json<serde_json::Value>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<serde_json::Value>, ApiError> {
     let user = state
         .storage
         .users()
@@ -524,51 +527,25 @@ pub async fn totp_verify(
         .await
         .map_err(|e| {
             tracing::error!("Failed to get user: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?
-        .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(ErrorResponse {
-                    error: "User not found".to_string(),
-                }),
-            )
-        })?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
 
     if !user.totp_enabled {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "TOTP not enabled".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::TotpNotEnabled,
+            "TOTP not enabled",
         ));
     }
 
-    let secret = user.totp_secret.as_ref().ok_or_else(|| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "TOTP secret missing".to_string(),
-            }),
-        )
-    })?;
+    let secret = user.totp_secret.as_ref().ok_or_else(ApiError::internal)?;
 
     let valid = accept_totp_code(&state, &user, secret, &req.code)
         .await
-        .map_err(internal_error)?;
+        .map_err(ApiError::internal_from)?;
 
     if !valid {
-        return Err((
-            StatusCode::UNAUTHORIZED,
-            Json(ErrorResponse {
-                error: "Invalid code".to_string(),
-            }),
-        ));
+        return Err(ApiError::from_code(ErrorCode::InvalidCode, "Invalid code"));
     }
 
     Ok(Json(serde_json::json!({ "valid": true })))
@@ -587,12 +564,12 @@ pub async fn totp_verify(
     request_body = Option<TotpDisableRequest>,
     responses(
         (status = 200, description = "Authenticator app turned off", body = crate::openapi::DisabledResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 401, description = "Wrong code", body = crate::openapi::ApiErrorPlain),
-        (status = 403, description = "No code and no `mfa_change` step-up proof (`error: step_up_required`, `purpose: mfa_change`)", body = crate::openapi::ApiErrorPlain),
-        (status = 429, description = "Too many code attempts", body = crate::openapi::ApiErrorPlain),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Wrong code", body = crate::openapi::ErrorBody),
+        (status = 403, description = "No code and no `mfa_change` step-up proof (`error: step_up_required`, `purpose: mfa_change`)", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many code attempts", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -611,11 +588,11 @@ pub async fn totp_disable(
         .get(user_id)
         .await
         .map_err(ApiError::internal_from)?
-        .ok_or_else(|| ApiError::not_found("user_not_found", "User not found"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
 
     if !user.totp_enabled {
-        return Err(ApiError::bad_request(
-            "totp_not_enabled",
+        return Err(ApiError::from_code(
+            ErrorCode::TotpNotEnabled,
             "TOTP is not enabled",
         ));
     }
@@ -666,16 +643,16 @@ pub async fn totp_disable(
     operation_id = "totp_status",
     responses(
         (status = 200, description = "Success", body = TotpStatusResponse),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
 pub async fn totp_status(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
-) -> Result<Json<TotpStatusResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<TotpStatusResponse>, ApiError> {
     let user = state
         .storage
         .users()
@@ -683,21 +660,9 @@ pub async fn totp_status(
         .await
         .map_err(|e| {
             tracing::error!("Failed to get user: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?
-        .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(ErrorResponse {
-                    error: "User not found".to_string(),
-                }),
-            )
-        })?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
 
     Ok(Json(TotpStatusResponse {
         enabled: user.totp_enabled,

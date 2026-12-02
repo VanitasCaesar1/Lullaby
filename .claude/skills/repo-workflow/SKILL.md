@@ -17,6 +17,10 @@ description: How any change lands in lullaby. Load before editing, committing or
 - Keep `cargo build --workspace --all-targets` green between edits.
 - No `cargo update`. If a dependency is needed, add it to the manifest with a one-line reason and let the lockfile change follow in the same commit.
 - Do not print `.env*` files or secrets.
+- **Public names live in `contracts/`.** If the change adds or alters an error code, authorize parameter, webhook event or payload field, header, claim, scope, discovery field, CSS part or page id, design token, metric, hosted page path, auth-client export or documented route, regenerate its list (`UPDATE_CONTRACTS=1 cargo test -p lullaby-api contracts_tests`; `UPDATE_OPENAPI=1` for routes; `UPDATE_DOCS=1` for error codes; `UPDATE_CONTRACTS=1 npm run check:contracts` in `web/` for tokens) and read the diff. A removal or split needs a `contracts/deprecations.toml` entry first (`contracts/README.md`, "The lifecycle"); the checks refuse it otherwise.
+- **Error codes are never renamed after 1.0.** Choose the code once; add a new one only for a new situation (or one that used to answer 5xx).
+- **A flow change updates the flow and the browser suite.** Edit the definition in `web/src/flows`, then add or update the spec in `web/e2e/flows` (`cd web && npm run e2e`; the `testing` skill says how). From 1.0 a behaviour change ships behind a named switch unless it is a security fix or makes the flow match its definition.
+- **Say it in the changelog.** Put the change under Unreleased in `CHANGELOG.md`: Breaking (a name, shape or status changed), Behaviour (a flow acts differently), Deprecated (with its `deprecations.toml` entry), Changed, Fixed or Added.
 
 ## Before you commit
 Run, in order, and all must pass:
@@ -33,6 +37,7 @@ LULLABY_TEST_DATABASE_URL=postgres://localhost/lullaby_test_lullaby LULLABY_REQU
 If the task changed a route or behaviour people rely on end to end, run `scripts/smoke.sh` too
 (`docs/src/contributing/development.md`).
 If the task touched `web/`, also run `cd web && npm run typecheck && npm test` (Vitest, `web/vitest.config.ts`).
+If the task touched `web/src/flows`, `web/src/pages/auth` or a route those pages call, also run the browser suite: `cd web && npm run e2e`. If it touched a public name (above), run `cargo test -p lullaby-api contracts_tests` and `cargo test -p lullaby-api docs_tests` (one command each), and `cd web && npm run check:contracts`.
 When you chain gates and a commit in one shell command, make every gate a hard stop. Use one line per gate ending in `|| exit 1`; do not rely on `set -e` inside `&&`/`;` lists (a failing command inside an `&&` list does not trigger `set -e`), and never end a gate in `| head` or `| grep` (the pipeline's status is the last command's). Pattern:
 ```bash
 cargo fmt --all --check || exit 1

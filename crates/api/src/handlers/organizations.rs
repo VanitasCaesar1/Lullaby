@@ -43,7 +43,7 @@ use lullaby_storage::organizations::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 const MANAGE_SCOPES: [&str; 2] = ["org:members:write", "org:settings:write"];
@@ -111,7 +111,7 @@ async fn access_for(state: &AppState, caller: Uuid, org_id: Uuid) -> Result<Acce
         .users()
         .get(caller)
         .await?
-        .ok_or_else(|| ApiError::unauthorized("user_not_found", "Unauthorized"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::SessionUserNotFound, "Unauthorized"))?;
     let scopes = state
         .storage
         .organizations()
@@ -124,8 +124,8 @@ async fn access_for(state: &AppState, caller: Uuid, org_id: Uuid) -> Result<Acce
 }
 
 fn forbidden() -> ApiError {
-    ApiError::forbidden(
-        "insufficient_organization_scope",
+    ApiError::from_code(
+        ErrorCode::InsufficientOrganizationScope,
         "You do not have permission to do that in this organization",
     )
 }
@@ -188,7 +188,7 @@ pub(crate) async fn require_credential_admin(
         .users()
         .get(caller)
         .await?
-        .ok_or_else(|| ApiError::unauthorized("user_not_found", "Unauthorized"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::SessionUserNotFound, "Unauthorized"))?;
     let held = state
         .storage
         .organizations()
@@ -200,9 +200,8 @@ pub(crate) async fn require_credential_admin(
     if super::console_guard::console_power(state, &user) {
         return Ok(CredentialAccess::Platform);
     }
-    Err(ApiError::coded(
-        StatusCode::FORBIDDEN,
-        "insufficient_organization_scope",
+    Err(ApiError::from_code(
+        ErrorCode::InsufficientOrganizationScope,
         "You do not have permission to do that in this organization",
     ))
 }
@@ -246,8 +245,8 @@ pub(crate) async fn ensure_can_grant(
     if access.holds_all(&needed) {
         Ok(())
     } else {
-        Err(ApiError::forbidden(
-            "cannot_grant_unheld_scope",
+        Err(ApiError::from_code(
+            ErrorCode::CannotGrantUnheldScope,
             "You cannot assign roles with permissions you do not hold",
         ))
     }
@@ -274,8 +273,8 @@ pub(crate) async fn ensure_can_grant_custom(
     if access.holds_all(&needed) {
         Ok(())
     } else {
-        Err(ApiError::forbidden(
-            "cannot_grant_unheld_scope",
+        Err(ApiError::from_code(
+            ErrorCode::CannotGrantUnheldScope,
             "You cannot assign roles with permissions you do not hold",
         ))
     }
@@ -287,7 +286,9 @@ pub(crate) async fn load_org(state: &AppState, org_id: Uuid) -> Result<Organizat
         .organizations()
         .get_organization(org_id)
         .await?
-        .ok_or_else(|| ApiError::not_found("organization_not_found", "Organization not found"))
+        .ok_or_else(|| {
+            ApiError::from_code(ErrorCode::OrganizationNotFound, "Organization not found")
+        })
 }
 
 /// `load_org`, refusing an organization that is not active: `409 organization_archived` for an
@@ -301,12 +302,12 @@ pub(crate) async fn load_active_org(
     let org = load_org(state, org_id).await?;
     match org.status {
         OrganizationStatus::Active => Ok(org),
-        OrganizationStatus::Archived => Err(ApiError::conflict(
-            "organization_archived",
+        OrganizationStatus::Archived => Err(ApiError::from_code(
+            ErrorCode::OrganizationArchived,
             "This organization is archived. A platform admin can restore it.",
         )),
-        OrganizationStatus::Suspended => Err(ApiError::conflict(
-            "organization_not_active",
+        OrganizationStatus::Suspended => Err(ApiError::from_code(
+            ErrorCode::OrganizationNotActive,
             "Organization is not active",
         )),
     }
@@ -318,8 +319,8 @@ pub(crate) fn require_active_for_sign_in(org: &Organization) -> Result<(), ApiEr
     if org.status == OrganizationStatus::Active {
         Ok(())
     } else {
-        Err(ApiError::not_found(
-            "organization_not_found",
+        Err(ApiError::from_code(
+            ErrorCode::OrganizationNotFound,
             "Organization not found",
         ))
     }
@@ -420,8 +421,8 @@ pub(crate) async fn resolve_roles(
 ) -> Result<Vec<OrganizationRole>, ApiError> {
     let roles = resolve_template_roles(state, org_id, ids, names, 0).await?;
     if roles.is_empty() {
-        return Err(ApiError::bad_request(
-            "roles_required",
+        return Err(ApiError::from_code(
+            ErrorCode::RolesRequired,
             "At least one role is required",
         ));
     }
@@ -439,14 +440,16 @@ pub(crate) async fn resolve_template_roles(
     extra: usize,
 ) -> Result<Vec<OrganizationRole>, ApiError> {
     if names.iter().any(|n| n.starts_with(CUSTOM_ROLE_PREFIX)) {
-        return Err(ApiError::coded(
-            StatusCode::BAD_REQUEST,
-            "use_custom_role_ids",
+        return Err(ApiError::from_code(
+            ErrorCode::UseCustomRoleIds,
             "Custom roles are given by custom_role_ids, not by name",
         ));
     }
     if ids.len() + names.len() + extra > MAX_ROLES_PER_REQUEST {
-        return Err(ApiError::bad_request("too_many_roles", "Too many roles"));
+        return Err(ApiError::from_code(
+            ErrorCode::TooManyRoles,
+            "Too many roles",
+        ));
     }
     let store = state.storage.organizations();
     let unique_names: HashSet<&String> = names.iter().collect();
@@ -462,7 +465,7 @@ pub(crate) async fn resolve_template_roles(
         store.roles_by_ids(ids).await?
     };
     if by_name.len() != unique_names.len() || by_id.len() != unique_ids.len() {
-        return Err(ApiError::bad_request("unknown_role", "Unknown role"));
+        return Err(ApiError::from_code(ErrorCode::UnknownRole, "Unknown role"));
     }
     let mut seen = HashSet::new();
     Ok(by_name
@@ -541,7 +544,7 @@ pub struct TreeResponse {
     pub tree: TreeNode,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct RoleResponse {
     pub id: Uuid,
     pub name: String,
@@ -653,27 +656,27 @@ pub async fn create_child_organization(
     let parent = load_active_org(&state, org_id).await?;
 
     if !valid_name(&req.name) {
-        return Err(ApiError::bad_request("invalid_name", "Invalid name"));
+        return Err(ApiError::from_code(ErrorCode::InvalidName, "Invalid name"));
     }
     if !valid_slug(&req.slug) {
-        return Err(ApiError::bad_request(
-            "invalid_slug",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidSlug,
             "Slug must be 3 to 63 lowercase letters, digits or hyphens",
         ));
     }
     let custom_data = req.custom_data.unwrap_or_else(|| serde_json::json!({}));
     let branding = req.branding.unwrap_or_else(|| serde_json::json!({}));
     if !json_object_ok(&custom_data) || !json_object_ok(&branding) {
-        return Err(ApiError::bad_request(
-            "invalid_json",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidJson,
             "custom_data and branding must be JSON objects under 16 KB",
         ));
     }
 
     let store = state.storage.organizations();
     if store.get_organization_by_slug(&req.slug).await?.is_some() {
-        return Err(ApiError::conflict(
-            "slug_already_taken",
+        return Err(ApiError::from_code(
+            ErrorCode::SlugAlreadyTaken,
             "Slug already taken",
         ));
     }
@@ -817,7 +820,7 @@ pub async fn set_member_roles(
     store
         .get_member(org_id, user_id)
         .await?
-        .ok_or_else(|| ApiError::not_found("member_not_found", "Member not found"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::MemberNotFound, "Member not found"))?;
 
     let roles = resolve_template_roles(
         &state,
@@ -829,8 +832,8 @@ pub async fn set_member_roles(
     .await?;
     let customs = resolve_custom_roles(&state, org_id, &req.custom_role_ids).await?;
     if roles.is_empty() && customs.is_empty() {
-        return Err(ApiError::bad_request(
-            "roles_required",
+        return Err(ApiError::from_code(
+            ErrorCode::RolesRequired,
             "At least one role is required",
         ));
     }
@@ -887,16 +890,14 @@ pub async fn set_member_roles(
     // Refusals first, so none of them uses up a proof: an administrative custom role needs role
     // authority, and an owner seat is changed only by the owner or a platform admin.
     if admin_change {
-        role_authority_held(&state, caller, &org)
-            .await
-            .map_err(ApiError::into_coded)?;
+        role_authority_held(&state, caller, &org).await?;
     }
     // Nobody but the owner holds the owner seat by a role change; a co-owner's roles change
     // only by the owner (or a platform admin with a proof).
     if user_id != org.owner_id {
         refuse_owner_seat(&roles).map_err(|_| {
-            ApiError::bad_request(
-                "use_transfer_ownership",
+            ApiError::from_code(
+                ErrorCode::UseTransferOwnership,
                 "Ownership moves with transfer-ownership, not a role change",
             )
         })?;
@@ -910,8 +911,8 @@ pub async fn set_member_roles(
         None
     };
     if user_id == org.owner_id && !roles.iter().any(|r| r.name == OWNER_ROLE) {
-        return Err(ApiError::conflict(
-            "owner_must_keep_owner_role",
+        return Err(ApiError::from_code(
+            ErrorCode::OwnerMustKeepOwnerRole,
             "The organization owner must keep the owner role",
         ));
     }
@@ -921,8 +922,7 @@ pub async fn set_member_roles(
     if admin_change {
         step_up
             .require(&state, super::console_guard::ConsolePurpose::OrgRoleChange)
-            .await
-            .map_err(ApiError::into_coded)?;
+            .await?;
     } else if matches!(owner_seat, Some(OwnerAuthority::PlatformAdmin)) {
         step_up
             .require(&state, super::console_guard::ConsolePurpose::OrgOwnerChange)
@@ -1022,8 +1022,8 @@ pub(crate) fn invitation_ttl(hours: Option<u32>) -> Result<Duration, ApiError> {
     match hours {
         None => Ok(Duration::days(INVITATION_TTL_DAYS)),
         Some(h) if (1..=MAX_INVITATION_HOURS).contains(&h) => Ok(Duration::hours(i64::from(h))),
-        Some(_) => Err(ApiError::bad_request(
-            "invalid_expiry",
+        Some(_) => Err(ApiError::from_code(
+            ErrorCode::InvalidExpiry,
             "Expiry must be between 1 and 720 hours",
         )),
     }
@@ -1044,8 +1044,8 @@ pub(crate) struct InvitePlan {
 pub(crate) const OWNER_ROLE: &str = "owner";
 
 fn use_transfer_ownership() -> ApiError {
-    ApiError::bad_request(
-        "use_transfer_ownership",
+    ApiError::from_code(
+        ErrorCode::UseTransferOwnership,
         "Ownership moves with transfer-ownership, not an invitation",
     )
 }
@@ -1116,8 +1116,8 @@ pub(crate) async fn owner_authority(
     if super::sso::is_platform_admin(state, caller).await? {
         return Ok(OwnerAuthority::PlatformAdmin);
     }
-    Err(ApiError::forbidden(
-        "only_the_owner_can_change_an_owner",
+    Err(ApiError::from_code(
+        ErrorCode::OwnerRequired,
         "Only the organization's owner can remove or change another owner",
     ))
 }
@@ -1157,8 +1157,8 @@ pub(crate) async fn role_authority_held(
     if authorised {
         Ok(())
     } else {
-        Err(ApiError::forbidden(
-            "owner_required",
+        Err(ApiError::from_code(
+            ErrorCode::OwnerRequired,
             "Only an owner of the organization can write a role with these permissions",
         ))
     }
@@ -1213,8 +1213,8 @@ pub(crate) async fn plan_invitations_with_custom(
         resolve_template_roles(state, org_id, role_ids, role_names, custom_role_ids.len()).await?;
     let customs = resolve_custom_roles(state, org_id, custom_role_ids).await?;
     if roles.is_empty() && customs.is_empty() {
-        return Err(ApiError::bad_request(
-            "roles_required",
+        return Err(ApiError::from_code(
+            ErrorCode::RolesRequired,
             "At least one role is required",
         ));
     }
@@ -1224,9 +1224,8 @@ pub(crate) async fn plan_invitations_with_custom(
         .iter()
         .any(|r| r.scopes.iter().any(|s| ADMIN_SCOPES.contains(&s.as_str())))
     {
-        return Err(ApiError::coded(
-            StatusCode::BAD_REQUEST,
-            "administrative_role_not_invitable",
+        return Err(ApiError::from_code(
+            ErrorCode::AdministrativeRoleNotInvitable,
             "A role with administrative permissions cannot be given by invitation; give it after \
              the person joins",
         ));
@@ -1291,11 +1290,11 @@ pub(crate) async fn take_invitation_budget(
 }
 
 fn rate_limited() -> ApiError {
-    ApiError::new(
-        StatusCode::TOO_MANY_REQUESTS,
-        "rate_limited",
+    ApiError::from_code(
+        ErrorCode::RateLimited,
         "Too many invitations from this organization. Try again later.",
     )
+    .with_retry_after(INVITATION_RATE_WINDOW_SECS)
 }
 
 /// Why one invitation could not be issued.
@@ -1321,12 +1320,12 @@ impl From<lullaby_common::Error> for InviteFailure {
 impl InviteFailure {
     pub(crate) fn into_api(self) -> ApiError {
         match self {
-            Self::InvalidIdentifier => ApiError::bad_request(
-                "invalid_identifier",
+            Self::InvalidIdentifier => ApiError::from_code(
+                ErrorCode::InvalidIdentifier,
                 "Invalid email address or phone number",
             ),
-            Self::AlreadyPending => ApiError::conflict(
-                "invitation_already_pending",
+            Self::AlreadyPending => ApiError::from_code(
+                ErrorCode::InvitationAlreadyPending,
                 "This person already has a pending invitation",
             ),
             Self::RateLimited => rate_limited(),
@@ -1502,8 +1501,8 @@ pub async fn bulk_create_invitations(
     Json(req): Json<BulkInvitationsRequest>,
 ) -> Result<Response, ApiError> {
     if req.identifiers.is_empty() || req.identifiers.len() > MAX_BULK_INVITATIONS {
-        return Err(ApiError::bad_request(
-            "invalid_identifiers",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidIdentifiers,
             "Send between 1 and 20 email addresses or phone numbers",
         ));
     }
@@ -1624,7 +1623,9 @@ pub async fn resend_invitation(
         .await?
         .into_iter()
         .find(|i| i.id == invitation_id)
-        .ok_or_else(|| ApiError::not_found("invitation_not_found", "No invitation with that id"))?;
+        .ok_or_else(|| {
+            ApiError::from_code(ErrorCode::InvitationNotFound, "No invitation with that id")
+        })?;
     ensure_can_grant(&state, &access, &current.role_ids).await?;
     ensure_can_grant_custom(&state, &access, org_id, &current.custom_role_ids).await?;
     // An invitation to the owner seat (made before invitations refused it) is not sent again.
@@ -1651,21 +1652,21 @@ pub async fn resend_invitation(
     {
         RotateOutcome::Rotated(c) => c,
         RotateOutcome::Closed => {
-            return Err(ApiError::not_found(
-                "invitation_not_found",
+            return Err(ApiError::from_code(
+                ErrorCode::InvitationNotFound,
                 "No pending invitation with that id",
             ))
         }
         RotateOutcome::TooSoon => {
-            return Err(ApiError::new(
-                StatusCode::TOO_MANY_REQUESTS,
-                "resend_too_soon",
+            return Err(ApiError::from_code(
+                ErrorCode::RateLimited,
                 "This invitation was sent a moment ago. Try again in a minute.",
-            ))
+            )
+            .with_retry_after(RESEND_MIN_INTERVAL_SECS.unsigned_abs()))
         }
         RotateOutcome::AlreadyPending => {
-            return Err(ApiError::conflict(
-                "invitation_already_pending",
+            return Err(ApiError::from_code(
+                ErrorCode::InvitationAlreadyPending,
                 "This person already has a pending invitation",
             ))
         }
@@ -1833,8 +1834,8 @@ pub async fn revoke_invitation(
     }
     let revoked = store.revoke_invitation(org_id, invitation_id).await?;
     if !revoked {
-        return Err(ApiError::not_found(
-            "invitation_not_found",
+        return Err(ApiError::from_code(
+            ErrorCode::InvitationNotFound,
             "No pending invitation with that id",
         ));
     }
@@ -1850,7 +1851,7 @@ pub async fn revoke_invitation(
     Ok(StatusCode::NO_CONTENT)
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct AcceptInvitationResponse {
     pub organization_id: Uuid,
     pub roles: Vec<RoleResponse>,
@@ -1860,6 +1861,20 @@ pub struct AcceptInvitationResponse {
 ///
 /// Signed-in user only. The invited email or phone must be the caller's own, and verified.
 /// A token that is unknown, spent, expired or revoked gets one and the same 404.
+#[utoipa::path(
+    post,
+    path = "/organizations/invitations/{token}/accept",
+    tag = "Organizations",
+    params(("token" = String, Path, description = "The 64-character invitation token")),
+    operation_id = "accept_invitation",
+    responses(
+        (status = 200, description = "The invitation is accepted", body = AcceptInvitationResponse),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody),
+        (status = 403, description = "The account is not active, or the invitation is for another account", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Unknown, spent, expired or revoked invitation", body = crate::openapi::ErrorBody)
+    ),
+    security(("bearer" = []))
+)]
 pub async fn accept_invitation(
     State(state): State<AppState>,
     Extension(caller): Extension<Uuid>,
@@ -1867,20 +1882,20 @@ pub async fn accept_invitation(
 ) -> Result<Json<AcceptInvitationResponse>, ApiError> {
     // Tokens are 64 hex characters; anything else cannot match and is not worth a query.
     if token.len() != 64 || !token.chars().all(|c| c.is_ascii_hexdigit()) {
-        return Err(ApiError::not_found(
-            "invitation_not_found",
+        return Err(ApiError::from_code(
+            ErrorCode::InvitationNotFound,
             INVITATION_NOT_FOUND,
         ));
     }
-    let user = state
-        .storage
-        .users()
-        .get(caller)
-        .await?
-        .ok_or_else(|| ApiError::unauthorized("user_not_found", "Unauthorized"))?;
+    let user = state.storage.users().get(caller).await?.ok_or_else(|| {
+        ApiError::from_code(
+            ErrorCode::SessionUserNotFound,
+            "The account for this session no longer exists",
+        )
+    })?;
     if user.status != UserStatus::Active {
-        return Err(ApiError::forbidden(
-            "account_not_active",
+        return Err(ApiError::from_code(
+            ErrorCode::AccountNotActive,
             "Account is not active",
         ));
     }
@@ -1891,7 +1906,7 @@ pub async fn accept_invitation(
         .get_by_token_hash(&token_hash)
         .await?
         .filter(|i| i.status == InvitationStatus::Pending)
-        .ok_or_else(|| ApiError::not_found("invitation_not_found", INVITATION_NOT_FOUND))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::InvitationNotFound, INVITATION_NOT_FOUND))?;
 
     // The invitation belongs to whoever owns the invited address; having the token is not enough.
     let matches = match invitation.invitee_kind {
@@ -1906,8 +1921,8 @@ pub async fn accept_invitation(
     };
     if !matches {
         tracing::warn!(user_id = %caller, invitation_id = %invitation.id, "Invitation accept by a different account");
-        return Err(ApiError::forbidden(
-            "invitation_for_another_account",
+        return Err(ApiError::from_code(
+            ErrorCode::InvitationForAnotherAccount,
             "This invitation was sent to a different account",
         ));
     }
@@ -1918,14 +1933,14 @@ pub async fn accept_invitation(
     let accepted = match outcome {
         AcceptOutcome::Accepted(inv) => inv,
         AcceptOutcome::Unavailable => {
-            return Err(ApiError::not_found(
-                "invitation_not_found",
+            return Err(ApiError::from_code(
+                ErrorCode::InvitationNotFound,
                 INVITATION_NOT_FOUND,
             ))
         }
         AcceptOutcome::MemberSuspended => {
-            return Err(ApiError::forbidden(
-                "membership_suspended",
+            return Err(ApiError::from_code(
+                ErrorCode::MembershipSuspended,
                 "Your membership of this organization is suspended",
             ))
         }
@@ -2036,15 +2051,14 @@ pub async fn set_jit(
             .iter()
             .any(|n| n.starts_with(CUSTOM_ROLE_PREFIX))
     {
-        return Err(ApiError::coded(
-            StatusCode::BAD_REQUEST,
-            "custom_role_not_allowed",
+        return Err(ApiError::from_code(
+            ErrorCode::CustomRoleNotAllowed,
             "Auto-join grants template roles only",
         ));
     }
     if req.email_domains.len() > MAX_JIT_DOMAINS {
-        return Err(ApiError::bad_request(
-            "too_many_domains",
+        return Err(ApiError::from_code(
+            ErrorCode::TooManyDomains,
             "Too many domains",
         ));
     }
@@ -2054,8 +2068,8 @@ pub async fn set_jit(
         .map(|d| d.trim().trim_start_matches('@').to_lowercase())
         .collect();
     if domains.iter().any(|d| !valid_email_domain(d)) {
-        return Err(ApiError::bad_request(
-            "invalid_domain",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidDomain,
             "Invalid email domain",
         ));
     }
@@ -2063,8 +2077,8 @@ pub async fn set_jit(
         .iter()
         .any(|d| PUBLIC_MAIL_DOMAINS.contains(&d.as_str()))
     {
-        return Err(ApiError::bad_request(
-            "public_mail_domain",
+        return Err(ApiError::from_code(
+            ErrorCode::PublicMailDomain,
             "Public mail providers cannot be used for auto-join",
         ));
     }
@@ -2091,8 +2105,8 @@ pub async fn set_jit(
             .scopes_for_roles(&role_ids)
             .await?;
         if scopes.iter().any(|s| ADMIN_SCOPES.contains(&s.as_str())) {
-            return Err(ApiError::bad_request(
-                "administrative_role_not_allowed",
+            return Err(ApiError::from_code(
+                ErrorCode::AdministrativeRoleNotAllowed,
                 "Auto-join cannot grant administrative roles",
             ));
         }
@@ -2149,10 +2163,9 @@ pub async fn organization_scopes(
 ) -> Result<Json<OrganizationScopesResponse>, ApiError> {
     let access = require_member(&state, caller, org_id).await?;
     let store = state.storage.organizations();
-    let template = store
-        .template_for_org(org_id)
-        .await?
-        .ok_or_else(|| ApiError::not_found("organization_not_found", "Organization not found"))?;
+    let template = store.template_for_org(org_id).await?.ok_or_else(|| {
+        ApiError::from_code(ErrorCode::OrganizationNotFound, "Organization not found")
+    })?;
     let scopes = store.list_scopes().await?;
     let roles = store.list_template_roles(Some(&template)).await?;
     let ids: Vec<Uuid> = roles.iter().map(|r| r.id).collect();
@@ -3477,7 +3490,8 @@ mod tests {
             .call(Method::POST, &uri, &f.owner, Some(invite_body(&email)))
             .await;
         assert_eq!(res.status, StatusCode::TOO_MANY_REQUESTS, "{}", res.text());
-        assert!(res.json()["error"]
+        assert_eq!(res.json()["error"], "rate_limited");
+        assert!(res.json()["message"]
             .as_str()
             .unwrap()
             .starts_with("Too many invitations"));

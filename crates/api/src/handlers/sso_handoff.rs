@@ -42,14 +42,14 @@ use lullaby_storage::Initiated;
 use super::sso::{handoff_cookie, HANDOFF_COOKIE};
 use super::sso_flow::handoff_hash;
 use crate::cookies::cookie_value;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::sso_binding::SessionBinding;
 use crate::AppState;
 
 /// A handoff secret or browser token is 43 characters; anything longer is not ours.
 const MAX_TOKEN_LEN: usize = 128;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct HandoffRequest {
     pub handoff: String,
     #[serde(rename = "use")]
@@ -59,7 +59,7 @@ pub struct HandoffRequest {
     pub flow_id: Option<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct HandoffResponse {
     pub access_token: String,
     /// Only for `use = "web_session"`.
@@ -77,7 +77,7 @@ pub struct HandoffResponse {
     pub replaces_other_account: bool,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct HandoffAccount {
     /// `a***@acme.example`: enough to recognise, not enough to learn an address.
     pub email_masked: String,
@@ -112,22 +112,34 @@ fn resolve_auto(
 }
 
 fn other_tab() -> ApiError {
-    ApiError::coded(
-        axum::http::StatusCode::CONFLICT,
-        "handoff_other_tab",
+    ApiError::from_code(
+        ErrorCode::HandoffOtherTab,
         "This sign-in belongs to another tab or window. Go back to it, or sign in again here.",
     )
 }
 
 fn invalid() -> ApiError {
-    ApiError::coded(
-        axum::http::StatusCode::BAD_REQUEST,
-        "invalid_handoff",
+    ApiError::from_code(
+        ErrorCode::InvalidHandoff,
         "This sign-in link is no longer valid. Sign in again.",
     )
 }
 
 /// `POST /sso/handoff`. The answer, whatever it was, clears the handoff cookie.
+#[utoipa::path(
+    post,
+    path = "/sso/handoff",
+    tag = "Sign in",
+    operation_id = "sso_handoff",
+    request_body = HandoffRequest,
+    responses(
+        (status = 200, description = "The sign-in the identity provider completed", body = HandoffResponse),
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 401, description = "The handoff is invalid, spent or expired", body = crate::openapi::ErrorBody),
+        (status = 409, description = "The sign-in belongs to another tab", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
+    )
+)]
 pub async fn sso_handoff(
     State(state): State<AppState>,
     headers: HeaderMap,

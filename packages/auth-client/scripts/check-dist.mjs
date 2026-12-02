@@ -1,8 +1,12 @@
 // Proves the built package: all four entries exist in ESM, CJS and types, `AuthApiError` is one class across the
-// core, web and native entries in both module formats, only the ui entry carries "use client", and the native entry
-// imports no React Native module.
+// core, web and native entries in both module formats, only the ui entry carries "use client", the native entry
+// imports no React Native module, and the exports of each entry are the ones in contracts/auth-client.txt
+// (docs/designs/flows-and-contracts.md §4: `UPDATE_CONTRACTS=1 npm run build` writes the list).
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
+import { checkSurface } from '../../../contracts/lifecycle.mjs';
 
 const root = new URL('../dist/', import.meta.url);
 const require = createRequire(import.meta.url);
@@ -44,4 +48,46 @@ for (const file of readdirSync(root, { recursive: true, encoding: 'utf8' })) {
   const text = readFileSync(new URL(file, root), 'utf8');
   if (/(?:from|require\()\s*['"](?:expo|react-native)/.test(text)) throw new Error(`dist/${file} imports a React Native module`);
 }
-console.log('dist ok: index, web, ui, native in ESM, CJS and types; one AuthApiError; "use client" on ui only; native imports no RN module');
+// The public surface: every export of each entry point, read from its built declaration file with the TypeScript
+// compiler (so re-exports from shared chunks and `x as y` renames resolve to the names an app imports), as
+// `<entry>:<name>` with `value` (exists at runtime) or `type` (types only).
+function exportsOf(entry) {
+  const file = fileURLToPath(new URL(`${entry}.d.ts`, root));
+  const program = ts.createProgram([file], {
+    noEmit: true,
+    skipLibCheck: true,
+    target: ts.ScriptTarget.ES2020,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    jsx: ts.JsxEmit.ReactJSX,
+  });
+  const checker = program.getTypeChecker();
+  const source = program.getSourceFile(file);
+  const module = source && checker.getSymbolAtLocation(source);
+  if (!module) throw new Error(`dist/${entry}.d.ts has no exports`);
+  return checker.getExportsOfModule(module).map((symbol) => {
+    const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+    return [symbol.getName(), target.flags & ts.SymbolFlags.Value ? 'value' : 'type'];
+  });
+}
+
+const surface = new Map();
+for (const entry of entries) {
+  const names = exportsOf(entry);
+  const runtime = Object.keys(await import(new URL(`${entry}.js`, root).href));
+  const values = new Set(names.filter(([, kind]) => kind === 'value').map(([name]) => name));
+  const unlisted = runtime.filter((name) => name !== 'default' && !values.has(name));
+  if (unlisted.length) throw new Error(`dist/${entry}.js exports ${unlisted.join(', ')}, which dist/${entry}.d.ts does not declare`);
+  const label = entry.replace(/\/index$/, '');
+  for (const [name, kind] of names) surface.set(`${label}:${name}`, kind);
+}
+checkSurface({
+  surface: 'auth-client',
+  header:
+    'The exports of @lullaby/auth-client per entry point (index, web, ui, native): value, or type for a type only.\nRead from the built declaration files by packages/auth-client/scripts/check-dist.mjs.',
+  code: surface,
+});
+
+console.log(
+  `dist ok: index, web, ui, native in ESM, CJS and types; one AuthApiError; "use client" on ui only; native imports no RN module; ${surface.size} exports match contracts/auth-client.txt`,
+);

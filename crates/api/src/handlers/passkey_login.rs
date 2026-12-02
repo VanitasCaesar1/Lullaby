@@ -7,11 +7,7 @@
 //!
 //! Both end in `complete_login`, which issues the session and tokens.
 
-use axum::{
-    extract::State,
-    http::{HeaderMap, StatusCode},
-    Json,
-};
+use axum::{extract::State, http::HeaderMap, Json};
 use chrono::Utc;
 use lullaby_common::{User, UserStatus};
 use lullaby_core::{
@@ -23,7 +19,7 @@ use uuid::Uuid;
 use super::login::{extract_ip, extract_ua};
 use super::mfa_policy::SignInOutcome;
 use super::org_sign_in::{require_org_sign_in_by_passkey, SignInError};
-use super::register::ErrorResponse;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 const WEBAUTHN_LOGIN_PREFIX: &str = "webauthn_login:";
@@ -33,7 +29,7 @@ const LOGIN_STATE_TTL_SECS: u64 = 300;
 /// written before this existed still parse.
 const DISCOVERABLE_KIND: &str = "discoverable";
 
-type ApiResult<T> = Result<T, (StatusCode, Json<ErrorResponse>)>;
+type ApiResult<T> = Result<T, ApiError>;
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct PasskeyLoginStartRequest {
@@ -100,24 +96,17 @@ pub struct PasskeyLoginResponse {
     pub session_id: String,
 }
 
-fn internal_error() -> (StatusCode, Json<ErrorResponse>) {
-    (
-        StatusCode::INTERNAL_SERVER_ERROR,
-        Json(ErrorResponse {
-            error: "Internal error".to_string(),
-        }),
-    )
+fn internal_error() -> ApiError {
+    ApiError::internal()
 }
 
 /// The one answer a discoverable login gives for every way it can fail, so a caller learns
 /// nothing about which user handles or credentials exist. The reason goes to the log.
-fn discoverable_rejected(reason: &str) -> (StatusCode, Json<ErrorResponse>) {
+fn discoverable_rejected(reason: &str) -> ApiError {
     tracing::warn!(reason, "Discoverable passkey login rejected");
-    (
-        StatusCode::UNAUTHORIZED,
-        Json(ErrorResponse {
-            error: "Passkey verification failed".to_string(),
-        }),
+    ApiError::from_code(
+        ErrorCode::PasskeyVerificationFailed,
+        "Passkey verification failed",
     )
 }
 
@@ -146,9 +135,9 @@ async fn store_login_state(state: &AppState, state_json: &str) -> ApiResult<Stri
     request_body = PasskeyLoginStartRequest,
     responses(
         (status = 200, description = "Success", body = PasskeyLoginStartResponse),
-        (status = 429, response = crate::openapi::EmptyRefusal),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain)
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody),
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn passkey_login_start(
@@ -156,8 +145,7 @@ pub async fn passkey_login_start(
     Json(req): Json<PasskeyLoginStartRequest>,
 ) -> ApiResult<Json<PasskeyLoginStartResponse>> {
     super::sign_in_experience::require_method(&state, super::sign_in_experience::Method::Passkey)
-        .await
-        .map_err(super::sign_in_experience::plain_error)?;
+        .await?;
     let started = match req.target() {
         LoginTarget::Identifier(identifier) => start_for_identifier(&state, identifier).await?,
         LoginTarget::Discoverable => start_discoverable(&state).await?,
@@ -189,12 +177,7 @@ async fn start_discoverable(state: &AppState) -> ApiResult<Json<PasskeyLoginStar
             .start_discoverable_authentication()
             .map_err(|e| {
                 tracing::error!("WebAuthn start_discoverable_authentication failed: {}", e);
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse {
-                        error: "Failed to start passkey authentication".to_string(),
-                    }),
-                )
+                ApiError::internal()
             })?;
 
     let state_json = tagged_discoverable_state(&discoverable).map_err(|e| {
@@ -261,12 +244,7 @@ async fn start_for_identifier(
         internal_error()
     })?
     .ok_or_else(|| {
-        (
-            StatusCode::UNAUTHORIZED,
-            Json(ErrorResponse {
-                error: "No account found for this identifier".to_string(),
-            }),
-        )
+        ApiError::from_code(ErrorCode::NoAccount, "No account found for this identifier")
     })?;
 
     let credentials = super::passkey::load_sign_in_passkeys(state, user.id)
@@ -277,11 +255,9 @@ async fn start_for_identifier(
         })?;
 
     if credentials.is_empty() {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "No passkeys registered for this account".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::NoPasskeys,
+            "No passkeys registered for this account",
         ));
     }
 
@@ -291,12 +267,7 @@ async fn start_for_identifier(
         .start_authentication(&user.id.to_string(), &credentials)
         .map_err(|e| {
             tracing::error!("WebAuthn start_authentication failed: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to start passkey authentication".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     let state_json = serde_json::to_string(&auth_state).map_err(|e| {
@@ -371,11 +342,9 @@ async fn verify_identifier(
 ) -> ApiResult<(User, Matched)> {
     // Check expiry
     if auth_state.expires_at < Utc::now().timestamp() {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Session expired".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::SessionExpired,
+            "Session expired",
         ));
     }
 
@@ -390,14 +359,7 @@ async fn verify_identifier(
             tracing::error!("Failed to get user: {}", e);
             internal_error()
         })?
-        .ok_or_else(|| {
-            (
-                StatusCode::UNAUTHORIZED,
-                Json(ErrorResponse {
-                    error: "User not found".to_string(),
-                }),
-            )
-        })?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::SessionUserNotFound, "User not found"))?;
 
     let mut credentials = super::passkey::load_sign_in_passkeys(state, user.id)
         .await
@@ -412,11 +374,9 @@ async fn verify_identifier(
         .finish_authentication(auth_state, credential, &credentials)
         .map_err(|e| {
             tracing::error!("WebAuthn finish_authentication failed: {}", e);
-            (
-                StatusCode::UNAUTHORIZED,
-                Json(ErrorResponse {
-                    error: "Passkey verification failed".to_string(),
-                }),
+            ApiError::from_code(
+                ErrorCode::PasskeyVerificationFailed,
+                "Passkey verification failed",
             )
         })?;
     let matched = persist_outcome(state, &mut credentials, outcome).await?;
@@ -513,10 +473,10 @@ pub(crate) async fn verify_link_assertion(
     request_body = PasskeyLoginFinishRequest,
     responses(
         (status = 200, description = "Success", body = SignInOutcome<PasskeyLoginResponse>),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 401, description = "Unauthorized", body = crate::openapi::ApiErrorPlain),
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody),
         (status = 403, description = "Refused", body = crate::handlers::org_sign_in::OrgSignInRefusal),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn passkey_login_finish(
@@ -524,6 +484,7 @@ pub async fn passkey_login_finish(
     headers: HeaderMap,
     Json(req): Json<PasskeyLoginFinishRequest>,
 ) -> Result<Json<SignInOutcome<PasskeyLoginResponse>>, SignInError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     // Load the authentication state
     let session_key = format!("{}{}", WEBAUTHN_LOGIN_PREFIX, req.session_id);
     let state_json = state
@@ -536,11 +497,9 @@ pub async fn passkey_login_finish(
             internal_error()
         })?
         .ok_or_else(|| {
-            (
-                StatusCode::UNAUTHORIZED,
-                Json(ErrorResponse {
-                    error: "Invalid or expired session".to_string(),
-                }),
+            ApiError::from_code(
+                ErrorCode::InvalidPasskeySession,
+                "Invalid or expired session",
             )
         })?;
 
@@ -571,11 +530,9 @@ pub async fn passkey_login_finish(
     let credential: webauthn_rs::prelude::PublicKeyCredential =
         serde_json::from_value(req.credential).map_err(|e| {
             tracing::error!("Failed to parse credential: {}", e);
-            (
-                StatusCode::BAD_REQUEST,
-                Json(ErrorResponse {
-                    error: format!("Invalid credential: {}", e),
-                }),
+            ApiError::from_code(
+                ErrorCode::InvalidCredential,
+                "The passkey credential could not be read",
             )
         })?;
 
@@ -757,12 +714,7 @@ async fn complete_login(
             )
             .map_err(|e| {
                 tracing::error!("Failed to create access token: {}", e);
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse {
-                        error: "Failed to create session".to_string(),
-                    }),
-                )
+                ApiError::internal()
             })?;
         // The session records the same assurance as the token.
         session.assurance =
@@ -774,12 +726,7 @@ async fn complete_login(
             .await
             .map_err(|e| {
                 tracing::error!("Failed to create session: {}", e);
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse {
-                        error: "Failed to create session".to_string(),
-                    }),
-                )
+                ApiError::internal()
             })?;
         (access_token, state.config.jwt.access_token_ttl_secs)
     };
@@ -1180,6 +1127,6 @@ mod tests {
         )
         .await;
         assert_eq!(resp.status, StatusCode::UNAUTHORIZED);
-        assert_eq!(resp.json()["error"], "Invalid or expired session");
+        assert_eq!(resp.json()["error"], "invalid_passkey_session");
     }
 }

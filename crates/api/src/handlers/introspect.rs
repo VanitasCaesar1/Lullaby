@@ -83,9 +83,9 @@ fn invalid_client() -> Response {
     request_body(content = IntrospectRequest, content_type = "application/x-www-form-urlencoded"),
     responses(
         (status = 200, description = "Success", body = IntrospectResponse),
-        (status = 401, response = crate::openapi::EmptyRefusal),
-        (status = 500, response = crate::openapi::EmptyRefusal),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 401, description = "Refused", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Refused", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Refused", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn introspect(
@@ -239,8 +239,9 @@ async fn person_token_standing(
             }
             match token_standing(state, &claims, token_info.user_id).await {
                 Ok(TokenStanding::Live(user, _)) => Ok(Some(*user)),
-                Ok(TokenStanding::Suspended) | Err(StatusCode::UNAUTHORIZED) => Ok(None),
-                Err(status) => Err(status),
+                Ok(TokenStanding::Suspended) => Ok(None),
+                Err(e) if e.status() == StatusCode::UNAUTHORIZED => Ok(None),
+                Err(e) => Err(e.status()),
             }
         }
         lullaby_common::TokenType::Refresh => {

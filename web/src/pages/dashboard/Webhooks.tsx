@@ -10,12 +10,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { EmptyState, Notice, SoftPage, SoftPageHeader, type TagTone, TintTag } from '@/components/soft/soft-kit'
 import { Plus, Trash2, Play, Pencil, KeyRound, RotateCcw, RefreshCw, ListChecks, PauseCircle, PlayCircle } from 'lucide-react'
 import {
-  HOOK_EVENTS, adminErrorText, createHook, deleteHook, hookUpdateNeedsProof, listHookDeliveries, listHookEvents, listHooks, replayHookDelivery,
+  adminErrorText, createHook, deleteHook, hookUpdateNeedsProof, listHookDeliveries, listHookEvents, listHooks, replayHookDelivery,
   rotateHookSecret, suspendOrgHook, testHook, updateHook,
   type HookDelivery, type HookEventInfo, type HookInput, type HookSubscription,
 } from '@/lib/api-helpers'
 import { ConfirmDialog, CopyValue, Field, FormDialog, ListSkeleton, ToggleRow, type MintProof } from '@/components/dashboard/shared'
 import { fmt } from '@/lib/utils'
+import { describeError } from '@/lib/errors'
 import { hookOwner, hooksIn, type OwnerFilter } from '@/lib/hookScope'
 
 // ── Deliveries ──────────────────────────────────────────────────────
@@ -128,11 +129,9 @@ interface FormState {
 
 const NEW_FORM: FormState = { id: null, url: '', description: '', events: [], include_pii: false, enabled: true }
 
-/** The built-in list, used until (and unless) the server's catalogue loads. */
-const FALLBACK_EVENTS: HookEventInfo[] = HOOK_EVENTS.map((event) => ({ event, description: '' }))
-
 export default function Webhooks() {
-  const [catalogue, setCatalogue] = useState<HookEventInfo[]>(FALLBACK_EVENTS)
+  const [catalogue, setCatalogue] = useState<HookEventInfo[]>([])
+  const [eventsError, setEventsError] = useState<string | null>(null)
   const [hooks, setHooks] = useState<HookSubscription[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -159,11 +158,13 @@ export default function Webhooks() {
       .finally(() => setLoading(false))
   }, [])
   useEffect(() => { refresh() }, [refresh])
-  useEffect(() => {
+  const loadEvents = useCallback(() => {
+    setEventsError(null)
     listHookEvents()
-      .then((rows) => { if (rows.length > 0) setCatalogue(rows) })
-      .catch(() => { /* keep the built-in list */ })
+      .then((rows) => setCatalogue(rows))
+      .catch((err) => setEventsError(describeError(err, 'Could not load the event list.')))
   }, [])
+  useEffect(() => { loadEvents() }, [loadEvents])
 
   const openForm = (h?: HookSubscription) => {
     setFormError(null)
@@ -377,10 +378,16 @@ export default function Webhooks() {
               <div className="flex items-center justify-between gap-2">
                 <p className="m-0 text-body-sm font-medium leading-5">Events {form.events.length === 0 && <span className="font-normal text-[var(--lx-fg-muted)]">(none selected: every event is sent)</span>}</p>
                 <div className="flex gap-1">
-                  <Button type="button" variant="ghost" onClick={() => patch({ events: catalogue.map((c) => c.event) })}>Select all</Button>
+                  <Button type="button" variant="ghost" onClick={() => patch({ events: catalogue.map((c) => c.event) })} disabled={catalogue.length === 0}>Select all</Button>
                   <Button type="button" variant="ghost" onClick={() => patch({ events: [] })}>Clear</Button>
                 </div>
               </div>
+              {eventsError && (
+                <div className="flex flex-col items-start gap-2">
+                  <ErrorMessage error={eventsError} />
+                  <Button type="button" variant="outline" onClick={loadEvents}><RefreshCw /> Try again</Button>
+                </div>
+              )}
               <div className="grid grid-cols-1 gap-x-4 gap-y-3 rounded-2xl bg-[var(--lx-bg-subtle)] p-3.5 sm:grid-cols-2">
                 {catalogue.map(({ event: ev, description }) => (
                   <label key={ev} className="flex cursor-pointer items-start gap-2.5">

@@ -194,6 +194,8 @@ mod admin_users_tests;
 #[cfg(test)]
 mod audit_context_tests;
 #[cfg(test)]
+mod authorize_params_tests;
+#[cfg(test)]
 mod authz_reconcile_tests;
 #[cfg(test)]
 mod client_url_tests;
@@ -527,10 +529,10 @@ pub(crate) async fn require_user_subject(
     state: &crate::AppState,
     claims: &lullaby_core::Claims,
 ) -> Result<(lullaby_common::User, crate::sso_binding::SessionBinding), crate::error::ApiError> {
-    use crate::error::ApiError;
+    use crate::error::{ApiError, ErrorCode};
 
     let user = require_user_subject_without_session(state, claims).await?;
-    let invalid = || ApiError::unauthorized("invalid_session", "Invalid session");
+    let invalid = || ApiError::from_code(ErrorCode::InvalidSession, "Invalid session");
     let session_id = claims
         .sid
         .as_deref()
@@ -565,17 +567,20 @@ pub(crate) async fn require_user_subject_without_session(
     state: &crate::AppState,
     claims: &lullaby_core::Claims,
 ) -> Result<lullaby_common::User, crate::error::ApiError> {
+    use crate::error::ErrorCode;
+
     // Every caller turns the token into something new for the user (an authorization code, a
     // device approval, a linked provider). An administrator acting as the user may only read,
     // so an impersonation token is refused before any lookup.
     if impersonate::is_impersonation(claims) {
-        return Err(crate::error::ApiError::unauthorized(
-            "impersonation_not_allowed",
+        return Err(crate::error::ApiError::from_code(
+            ErrorCode::ImpersonationNotAllowed,
             "Impersonation tokens cannot be used here",
         ));
     }
-    let user_id = uuid::Uuid::parse_str(&claims.sub)
-        .map_err(|_| crate::error::ApiError::unauthorized("invalid_subject", "Invalid subject"))?;
+    let user_id = uuid::Uuid::parse_str(&claims.sub).map_err(|_| {
+        crate::error::ApiError::from_code(ErrorCode::InvalidSubject, "Invalid subject")
+    })?;
     require_active_user(state, user_id).await
 }
 
@@ -586,9 +591,9 @@ pub(crate) async fn require_active_user(
     state: &crate::AppState,
     user_id: uuid::Uuid,
 ) -> Result<lullaby_common::User, crate::error::ApiError> {
-    use crate::error::ApiError;
+    use crate::error::{ApiError, ErrorCode};
 
-    let invalid = || ApiError::unauthorized("invalid_subject", "Invalid subject");
+    let invalid = || ApiError::from_code(ErrorCode::InvalidSubject, "Invalid subject");
     if user_id.is_nil() {
         return Err(invalid());
     }
@@ -606,14 +611,17 @@ pub(crate) async fn require_active_user(
 pub(crate) fn ensure_user_active(
     user: lullaby_common::User,
 ) -> Result<lullaby_common::User, crate::error::ApiError> {
-    use crate::error::ApiError;
+    use crate::error::{ApiError, ErrorCode};
     use lullaby_common::UserStatus;
 
     match user.status {
         UserStatus::Active => Ok(user),
-        UserStatus::Suspended => Err(ApiError::forbidden("account_suspended", ACCOUNT_SUSPENDED)),
-        UserStatus::Deleted | UserStatus::Merged => Err(ApiError::unauthorized(
-            "account_inactive",
+        UserStatus::Suspended => Err(ApiError::from_code(
+            ErrorCode::AccountSuspended,
+            "This account is suspended",
+        )),
+        UserStatus::Deleted | UserStatus::Merged => Err(ApiError::from_code(
+            ErrorCode::AccountInactive,
             "Account is not active",
         )),
     }
@@ -652,7 +660,7 @@ impl ValidationError {
 
 impl From<ValidationError> for crate::error::ApiError {
     fn from(e: ValidationError) -> Self {
-        crate::error::ApiError::bad_request("password_breached", e.message)
+        crate::error::ApiError::from_code(crate::error::ErrorCode::PasswordBreached, e.message)
     }
 }
 
@@ -932,7 +940,10 @@ pub(crate) mod breach_tests {
 
         let res = register(&app, BREACHED).await;
         assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
-        assert_eq!(res.json(), json!({ "error": BREACHED_PASSWORD_MESSAGE }));
+        assert_eq!(
+            res.json(),
+            json!({ "error": "password_policy", "message": BREACHED_PASSWORD_MESSAGE })
+        );
         assert_eq!(stub.hits.load(Ordering::SeqCst), 1);
     }
 
@@ -1012,7 +1023,10 @@ pub(crate) mod breach_tests {
         )
         .await;
         assert_eq!(res.status, StatusCode::BAD_REQUEST);
-        assert_eq!(res.json(), json!({ "error": BREACHED_PASSWORD_MESSAGE }));
+        assert_eq!(
+            res.json(),
+            json!({ "error": "password_policy", "message": BREACHED_PASSWORD_MESSAGE })
+        );
     }
 }
 

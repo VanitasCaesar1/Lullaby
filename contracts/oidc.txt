@@ -1,0 +1,144 @@
+# What a token or a discovery document carries: claim:<token>:<path> for the claims of the
+# access, ID, organization M2M and userinfo shapes (with the JSON type), discovery:<field> and
+# rfc8414:<field> for the two discovery documents, scope:<name> for the OIDC scopes
+# (kind=oidc), management key scopes (kind=management) and machine client scopes
+# (kind=machine), and acr:<value>.
+# Exported from Claims, LullabyClaims, IdTokenClaims, OrgM2mClaims and UserInfoResponse
+# (the samples in contracts_tests.rs), OpenIdConfiguration, all_scopes(), management_keys::SCOPES,
+# middleware::MACHINE_SCOPES and session::ACR_MFA.
+# One entry per line: name<TAB>attributes, sorted. Written by `UPDATE_CONTRACTS=1`; see README.md.
+acr:urn:lullaby:mfa
+claim:access:acr	type=string
+claim:access:act	type=object
+claim:access:act.email	type=string
+claim:access:act.name	type=string
+claim:access:act.session_id	type=string
+claim:access:act.sub	type=string
+claim:access:amr	type=array
+claim:access:aud	type=array
+claim:access:auth_time	type=integer
+claim:access:email	type=string
+claim:access:email_verified	type=boolean
+claim:access:exp	type=integer
+claim:access:iat	type=integer
+claim:access:impersonator_id	type=string
+claim:access:iss	type=string
+claim:access:jti	type=string
+claim:access:lullaby	type=object
+claim:access:lullaby.active_org	type=object
+claim:access:lullaby.active_org.id	type=string
+claim:access:lullaby.active_org.org_type	type=string
+claim:access:lullaby.active_org.permissions	type=array
+claim:access:lullaby.active_org.role	type=string
+claim:access:lullaby.authz_version	type=integer
+claim:access:lullaby.custom	type=object
+claim:access:lullaby.custom_truncated	type=boolean
+claim:access:lullaby.global_roles	type=array
+claim:access:lullaby.mfa_enabled	type=boolean
+claim:access:lullaby.public_metadata	type=object
+claim:access:lullaby.public_metadata_truncated	type=boolean
+claim:access:lullaby.sso_org	type=string
+claim:access:lullaby.tenants	type=array
+claim:access:lullaby.tenants[].id	type=string
+claim:access:lullaby.tenants[].kind	type=string
+claim:access:lullaby.tenants[].roles	type=array
+claim:access:lullaby.tenants[].scopes	type=array
+claim:access:lullaby.tenants[].slug	type=string
+claim:access:lullaby.tenants_truncated	type=boolean
+claim:access:name	type=string
+claim:access:org_id	type=string
+claim:access:phone	type=string
+claim:access:phone_verified	type=boolean
+claim:access:roles	type=array
+claim:access:scope	type=string
+claim:access:sid	type=string
+claim:access:sub	type=string
+claim:id:acr	type=string
+claim:id:amr	type=array
+claim:id:at_hash	type=string
+claim:id:aud	type=string
+claim:id:auth_time	type=integer
+claim:id:email	type=string
+claim:id:email_verified	type=boolean
+claim:id:exp	type=integer
+claim:id:iat	type=integer
+claim:id:iss	type=string
+claim:id:name	type=string
+claim:id:nonce	type=string
+claim:id:picture	type=string
+claim:id:sid	type=string
+claim:id:sub	type=string
+claim:m2m:aud	type=array
+claim:m2m:azp	type=string
+claim:m2m:exp	type=integer
+claim:m2m:iat	type=integer
+claim:m2m:iss	type=string
+claim:m2m:jti	type=string
+claim:m2m:org_id	type=string
+claim:m2m:scope	type=string
+claim:m2m:sub	type=string
+claim:userinfo:email	type=string
+claim:userinfo:email_verified	type=boolean
+claim:userinfo:name	type=string
+claim:userinfo:picture	type=string
+claim:userinfo:sub	type=string
+discovery:amr_values_supported	type=array values=password,ldap,email_otp,magic_link,sms,fed,totp,backup,passkey,uv,mfa
+discovery:authorization_endpoint	type=string
+discovery:claims_supported	type=array values=sub,iss,aud,exp,iat,auth_time,amr,acr,nonce,email,email_verified,name,picture
+discovery:code_challenge_methods_supported	type=array values=S256
+discovery:device_authorization_endpoint	type=string
+discovery:end_session_endpoint	type=string
+discovery:grant_types_supported	type=array values=authorization_code,refresh_token,client_credentials,urn:ietf:params:oauth:grant-type:device_code,urn:ietf:params:oauth:grant-type:token-exchange
+discovery:id_token_signing_alg_values_supported	type=array values=RS256
+discovery:introspection_endpoint	type=string
+discovery:issuer	type=string
+discovery:jwks_uri	type=string
+discovery:pushed_authorization_request_endpoint	type=string
+discovery:registration_endpoint	type=null
+discovery:response_modes_supported	type=array values=query
+discovery:response_types_supported	type=array values=code
+discovery:revocation_endpoint	type=string
+discovery:scopes_supported	type=array values=openid,profile,email,offline_access
+discovery:subject_types_supported	type=array values=public
+discovery:token_endpoint	type=string
+discovery:token_endpoint_auth_methods_supported	type=array values=client_secret_basic,client_secret_post,none
+discovery:userinfo_endpoint	type=string
+rfc8414:authorization_endpoint	type=string
+rfc8414:code_challenge_methods_supported	type=array values=S256
+rfc8414:device_authorization_endpoint	type=string
+rfc8414:grant_types_supported	type=array values=authorization_code,refresh_token,client_credentials,urn:ietf:params:oauth:grant-type:device_code,urn:ietf:params:oauth:grant-type:token-exchange
+rfc8414:introspection_endpoint	type=string
+rfc8414:issuer	type=string
+rfc8414:jwks_uri	type=string
+rfc8414:pushed_authorization_request_endpoint	type=string
+rfc8414:response_modes_supported	type=array values=query
+rfc8414:response_types_supported	type=array values=code
+rfc8414:revocation_endpoint	type=string
+rfc8414:scopes_supported	type=array values=openid,profile,email,offline_access
+rfc8414:token_endpoint	type=string
+rfc8414:token_endpoint_auth_methods_supported	type=array values=client_secret_basic,client_secret_post,none
+scope:admin	kind=oidc
+scope:admin:branding	kind=management
+scope:admin:clients	kind=management
+scope:admin:messaging	kind=management
+scope:admin:organizations	kind=management
+scope:admin:read	kind=management
+scope:admin:settings	kind=management
+scope:admin:users	kind=management
+scope:api_keys:verify	kind=machine
+scope:directory:read	kind=machine
+scope:directory:write	kind=machine
+scope:email	kind=oidc
+scope:events:read	kind=machine
+scope:global_roles:write	kind=machine
+scope:groups	kind=oidc
+scope:groups:write	kind=oidc
+scope:internal:erase	kind=machine
+scope:internal:read	kind=machine
+scope:internal:step_up	kind=machine
+scope:offline_access	kind=oidc
+scope:openid	kind=oidc
+scope:phone	kind=oidc
+scope:profile	kind=oidc
+scope:sign_in_links:send	kind=machine
+scope:users:read	kind=machine

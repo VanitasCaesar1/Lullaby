@@ -52,21 +52,13 @@ use super::organizations::{
     check_role_authority, load_active_org, require_settings_write, Access, ADMIN_SCOPES,
 };
 use super::security_alert::{Alert, AlertKind, Scope};
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 const MAX_JSON_BYTES_HINT: &str = "The request body is not valid";
 
-fn coded(status: StatusCode, code: &'static str, message: &str) -> ApiError {
-    ApiError::coded(status, code, message)
-}
-
 fn invalid_request() -> ApiError {
-    coded(
-        StatusCode::BAD_REQUEST,
-        "invalid_request",
-        MAX_JSON_BYTES_HINT,
-    )
+    ApiError::from_code(ErrorCode::InvalidRequest, MAX_JSON_BYTES_HINT)
 }
 
 fn body<T>(parsed: Result<Json<T>, JsonRejection>) -> Result<T, ApiError> {
@@ -137,9 +129,8 @@ fn ensure_holds(access: &Access, scopes: &[String]) -> Result<(), ApiError> {
     if access.holds_all(scopes) {
         Ok(())
     } else {
-        Err(coded(
-            StatusCode::FORBIDDEN,
-            "cannot_grant_unheld_scope",
+        Err(ApiError::from_code(
+            ErrorCode::CannotGrantUnheldScope,
             "You cannot write a role with permissions you do not hold",
         ))
     }
@@ -163,18 +154,14 @@ async fn check_vocabulary(
 
 /// The caller's access, as a coded answer.
 async fn settings_access(state: &AppState, caller: Uuid, org_id: Uuid) -> Result<Access, ApiError> {
-    require_settings_write(state, caller, org_id)
-        .await
-        .map_err(ApiError::into_coded)
+    require_settings_write(state, caller, org_id).await
 }
 
 async fn active_org(
     state: &AppState,
     org_id: Uuid,
 ) -> Result<lullaby_common::Organization, ApiError> {
-    load_active_org(state, org_id)
-        .await
-        .map_err(ApiError::into_coded)
+    load_active_org(state, org_id).await
 }
 
 /// The version `If-Match` names (`3`, `"3"` or `W/"3"`): `428` when the header is missing, `400`
@@ -184,9 +171,8 @@ fn if_match(headers: &HeaderMap) -> Result<i64, ApiError> {
         .get(header::IF_MATCH)
         .and_then(|v| v.to_str().ok())
         .ok_or_else(|| {
-            coded(
-                StatusCode::PRECONDITION_REQUIRED,
-                "precondition_required",
+            ApiError::from_code(
+                ErrorCode::PreconditionRequired,
                 "Send the role's version in If-Match",
             )
         })?;
@@ -207,9 +193,7 @@ async fn administrative_proof(
     org: &lullaby_common::Organization,
     step_up: &StepUp,
 ) -> Result<TransactionProof, ApiError> {
-    check_role_authority(state, caller, org, step_up)
-        .await
-        .map_err(ApiError::into_coded)?;
+    check_role_authority(state, caller, org, step_up).await?;
     Ok(step_up.for_transaction(state, ConsolePurpose::OrgRoleChange))
 }
 

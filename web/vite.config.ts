@@ -17,6 +17,11 @@ export default defineConfig({
         // every deploy re-downloaded it. One stable vendor chunk is cached across deploys.
         manualChunks(id: string) {
           if (/node_modules\/(react|react-dom|scheduler|react-router)\//.test(id)) return 'react-vendor'
+          // The flow code (the hook and the definitions) is one chunk, loaded with the first page that runs a flow.
+          // Rollup adds to a manual chunk the modules only it imports (the step components, a few helpers), so the
+          // built chunk is larger than the flow code: `check:size` measures the flow code itself
+          // (docs/designs/flows-and-contracts.md, Non-Functional Requirements, and scripts/check-flow-size.mjs).
+          if (/\/src\/flows\//.test(id)) return 'flows'
         },
       },
     },

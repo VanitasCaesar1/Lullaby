@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 use lullaby_storage::organizations::{OrganizationListing, OrganizationSearch, OrganizationSort};
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 // ── Enhanced Stats ────────────────────────────────────────────────────────────
@@ -216,8 +216,8 @@ pub async fn admin_revoke_session(
 ) -> Result<Json<serde_json::Value>, crate::error::ApiError> {
     use crate::error::ApiError;
     let session_uuid = Uuid::parse_str(&session_id)
-        .map_err(|_| ApiError::bad_request("invalid_id", "Invalid session id"))?;
-    let not_found = || ApiError::not_found("session_not_found", "Session not found");
+        .map_err(|_| ApiError::from_code(ErrorCode::InvalidId, "Invalid session id"))?;
+    let not_found = || ApiError::from_code(ErrorCode::SessionNotFound, "Session not found");
 
     let session = state
         .storage
@@ -308,8 +308,8 @@ pub async fn get_security_events(
         None => None,
         Some(s @ ("info" | "warning" | "critical")) => Some(s),
         Some(_) => {
-            return Err(ApiError::bad_request(
-                "invalid_filter",
+            return Err(ApiError::from_code(
+                ErrorCode::InvalidFilter,
                 "severity must be info, warning or critical",
             ))
         }
@@ -399,26 +399,25 @@ pub async fn list_all_organizations(
     let offset = query.offset.unwrap_or(0);
     let q = query.q.as_deref().map(str::trim).filter(|q| !q.is_empty());
     if q.is_some_and(|q| q.chars().count() > 100) {
-        return Err(ApiError::bad_request(
-            "invalid_filter",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidFilter,
             "Search term is too long",
         ));
     }
-    let kind =
-        match query.kind.as_deref().filter(|k| !k.is_empty()) {
-            Some(k) => Some(lullaby_common::OrganizationKind::parse(k).ok_or_else(|| {
-                ApiError::bad_request("invalid_filter", "Unknown organization kind")
-            })?),
-            None => None,
-        };
+    let kind = match query.kind.as_deref().filter(|k| !k.is_empty()) {
+        Some(k) => Some(lullaby_common::OrganizationKind::parse(k).ok_or_else(|| {
+            ApiError::from_code(ErrorCode::InvalidFilter, "Unknown organization kind")
+        })?),
+        None => None,
+    };
     let sort = match query.sort.as_deref().filter(|s| !s.is_empty()) {
         None | Some("newest") => OrganizationSort::Newest,
         Some("oldest") => OrganizationSort::Oldest,
         Some("name") => OrganizationSort::Name,
         Some("members") => OrganizationSort::Members,
         Some(_) => {
-            return Err(ApiError::bad_request(
-                "invalid_filter",
+            return Err(ApiError::from_code(
+                ErrorCode::InvalidFilter,
                 "Unknown sort order",
             ))
         }
@@ -428,8 +427,8 @@ pub async fn list_all_organizations(
         Some("archived") => OrganizationListing::Archived,
         Some("all") => OrganizationListing::All,
         Some(_) => {
-            return Err(ApiError::bad_request(
-                "invalid_filter",
+            return Err(ApiError::from_code(
+                ErrorCode::InvalidFilter,
                 "Unknown status filter",
             ))
         }

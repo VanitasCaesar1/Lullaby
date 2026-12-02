@@ -358,7 +358,7 @@ export default function App() {
             <Route path="/recover" element={<RecoverAccount />} />
             <Route path="/recover/cancel" element={<RecoverCancelRoute />} />
             <Route path="/email/verify/:token" element={<VerifyEmail />} />
-            <Route path="/magic/:token" element={<MagicLinkRoute />} />
+            <Route path="/magic/:token?" element={<MagicLinkRoute />} />
             <Route path="/verify-email" element={<VerifyEmailQuery />} />
             <Route path="/email-change" element={<EmailChangeRoute />} />
             {/* Where an organization sign-in comes back to (design §A.18): the finished sign-in, and the first-link proof. */}

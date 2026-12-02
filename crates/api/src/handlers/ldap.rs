@@ -4,7 +4,7 @@
 //! read the current config and test connectivity, but changes require
 //! editing `config.toml` and restarting.
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 use axum::{extract::State, Json};
 use lullaby_core::{LdapConfig, LdapPoolConfig, LdapService, LdapSyncStatus, LdapTlsConfig};
@@ -133,8 +133,8 @@ fn build_ldap_config(cfg: &lullaby_common::config::LdapConfigEmbed) -> LdapConfi
 pub async fn get_ldap_config(
     State(state): State<AppState>,
 ) -> Result<Json<LdapConfigResponse>, ApiError> {
-    let cfg = state.config.ldap.as_ref().ok_or(ApiError::not_found(
-        "ldap_not_configured",
+    let cfg = state.config.ldap.as_ref().ok_or(ApiError::from_code(
+        ErrorCode::LdapConfigNotFound,
         "LDAP not configured",
     ))?;
     Ok(Json(LdapConfigResponse {
@@ -159,8 +159,8 @@ pub async fn test_ldap_connection(
     State(state): State<AppState>,
     Json(req): Json<TestLdapRequest>,
 ) -> Result<Json<TestLdapResponse>, ApiError> {
-    let cfg_embed = state.config.ldap.as_ref().ok_or(ApiError::bad_request(
-        "ldap_not_configured",
+    let cfg_embed = state.config.ldap.as_ref().ok_or(ApiError::from_code(
+        ErrorCode::LdapNotConfigured,
         "LDAP not configured",
     ))?;
     let cfg = build_ldap_config(cfg_embed);
@@ -232,8 +232,8 @@ pub async fn test_ldap_connection(
 pub async fn get_ldap_status(
     State(state): State<AppState>,
 ) -> Result<Json<LdapSyncStatus>, ApiError> {
-    let cfg_embed = state.config.ldap.as_ref().ok_or(ApiError::not_found(
-        "ldap_not_configured",
+    let cfg_embed = state.config.ldap.as_ref().ok_or(ApiError::from_code(
+        ErrorCode::LdapConfigNotFound,
         "LDAP not configured",
     ))?;
     if !cfg_embed.enabled {

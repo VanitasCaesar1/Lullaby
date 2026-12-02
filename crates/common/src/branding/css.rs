@@ -231,6 +231,36 @@ pub const PARTS: &[&str] = &[
 pub const STATES: &[&str] = &["loading", "error", "disabled", "success"];
 /// The values of `data-lx-variant` (buttons).
 pub const VARIANTS: &[&str] = &["primary", "secondary", "ghost", "link"];
+/// The values of `data-lx-page`: which hosted page is shown. The one list: this validator, the
+/// exporter of `contracts/css.txt` and the web type (`web/src/lib/pages.ts`, `PAGE_IDS`) use it.
+///
+/// The page map, which hosted page (a component of `web/src/pages/`) carries which id; mirrored
+/// in `web/src/lib/pages.ts`:
+///
+/// - `UniversalLogin`, `SsoFinish`, `SsoConfirm`, `AppHandoff`: `sign-in`;
+/// - `EmailVerify`: `sign-up`;
+/// - `PasswordReset`, `PhonePasswordReset`, `PasswordResetComplete`, `RecoverAccount`,
+///   `RecoverCancel`: `recovery`;
+/// - `DevicePage`: `device`;
+/// - `ConsentPage`: `consent`;
+/// - `OrgSetup`: `org-setup`;
+/// - `Invite`: `invitation`;
+/// - `MagicLink`: `magic-link`;
+/// - `mfa` is set while the `mfa` flow runs, on whichever page hosts it (Phase 3); until then the
+///   MFA steps carry their page's id;
+/// - `signed-out` is reserved for design-system Phase 4.
+pub const PAGES: &[&str] = &[
+    "sign-in",
+    "sign-up",
+    "recovery",
+    "mfa",
+    "device",
+    "consent",
+    "org-setup",
+    "invitation",
+    "magic-link",
+    "signed-out",
+];
 
 /// The contract a brand's custom CSS was saved under. 1: today's free-form CSS, accepted with
 /// warnings for one release; 2: only the part selectors.
@@ -608,6 +638,15 @@ struct SelectorCheck {
     rewrite: Option<String>,
     /// The selector mentions a protected part.
     protected: bool,
+    /// The attribute selector just checked was `[data-lx-page]` (read and cleared by `scan`).
+    saw_page: bool,
+    /// The attribute selector just checked was `[data-lx-part]` (read and cleared by `scan`).
+    saw_part: bool,
+    /// The last `:is()`/`:where()` just checked ended every alternative on a part (read and
+    /// cleared by `scan`).
+    nested_ends_on_part: bool,
+    /// The last pseudo-class just checked held a page id (read and cleared by `scan`).
+    nested_page: bool,
 }
 
 impl SelectorCheck {
@@ -640,22 +679,58 @@ impl SelectorCheck {
     }
 
     /// Check a selector (or the selector list inside `:is(...)`), piece by piece.
-    fn scan(&mut self, sel: &str, depth: usize) {
+    ///
+    /// Returns whether every alternative of the list ends on a part (its last compound holds a
+    /// `[data-lx-part]`), which `:is()` and `:where()` pass on to the selector around them, and
+    /// whether any alternative used a page id. The page rule is applied at depth 0 only.
+    fn scan(&mut self, sel: &str, depth: usize) -> (bool, bool) {
         let b = sel.as_bytes();
         let mut i = 0;
+        let mut all_end_on_part = true;
+        let mut any_page = false;
+        // The alternative being read: a page id was used in it; its current compound has
+        // something in it, holds a part.
+        let mut page_used = false;
+        let mut compound_filled = false;
+        let mut compound_part = false;
         while i < b.len() {
             match b[i] {
-                b' ' | b'\t' | b'\n' | b'\r' | b'\x0c' | b'>' | b'+' | b'~' | b',' | b'*'
-                | b'&' => {
+                b' ' | b'\t' | b'\n' | b'\r' | b'\x0c' | b'>' | b'+' | b'~' => {
                     self.keep(&sel[i..=i]);
+                    if compound_filled {
+                        compound_filled = false;
+                        compound_part = false;
+                    }
+                    i += 1;
+                }
+                b',' => {
+                    self.keep(",");
+                    all_end_on_part &= self.close_alternative(depth, page_used, compound_part);
+                    any_page |= page_used;
+                    page_used = false;
+                    compound_filled = false;
+                    compound_part = false;
+                    i += 1;
+                }
+                b'*' | b'&' => {
+                    self.keep(&sel[i..=i]);
+                    compound_filled = true;
                     i += 1;
                 }
                 b'[' => {
                     let end = skip_block(b, i, b.len()).0;
                     self.attribute(&sel[i..end]);
+                    page_used |= std::mem::take(&mut self.saw_page);
+                    compound_part |= std::mem::take(&mut self.saw_part);
+                    compound_filled = true;
                     i = end;
                 }
-                b':' => i = self.pseudo(sel, i, depth),
+                b':' => {
+                    i = self.pseudo(sel, i, depth);
+                    compound_part |= std::mem::take(&mut self.nested_ends_on_part);
+                    page_used |= std::mem::take(&mut self.nested_page);
+                    compound_filled = true;
+                }
                 c @ (b'.' | b'#') => {
                     let end = ident_end(b, i + 1);
                     let piece = &sel[i..end];
@@ -664,6 +739,7 @@ impl SelectorCheck {
                         .flatten()
                         .map(|(_, p)| *p);
                     self.not_a_part(piece, part);
+                    compound_filled = true;
                     i = end;
                 }
                 c if is_ident_byte(c) => {
@@ -674,15 +750,35 @@ impl SelectorCheck {
                         .find(|(old, _)| old.eq_ignore_ascii_case(piece))
                         .map(|(_, p)| *p);
                     self.not_a_part(piece, part);
+                    compound_filled = true;
                     i = end;
                 }
                 _ => {
                     let len = sel[i..].chars().next().map_or(1, char::len_utf8);
                     self.not_a_part(&sel[i..i + len], None);
+                    compound_filled = true;
                     i += len;
                 }
             }
         }
+        all_end_on_part &= self.close_alternative(depth, page_used, compound_part);
+        (all_end_on_part, any_page | page_used)
+    }
+
+    /// The end of one selector of a list. A `[data-lx-page]` is only an ancestor qualifier: when
+    /// the selector uses one, its last compound must hold a part, so that
+    /// `[data-lx-page="sign-in"] { display: none }` (or `... *`) cannot reach the protected
+    /// `security` part. Returns whether the last compound holds a part.
+    fn close_alternative(&mut self, depth: usize, page_used: bool, last_has_part: bool) -> bool {
+        if depth == 0 && page_used && !last_has_part {
+            self.bad(
+                "[data-lx-page] only qualifies a [data-lx-part] selector (put it in front of one, \
+                 never last)"
+                    .to_string(),
+                None,
+            );
+        }
+        last_has_part
     }
 
     /// Check the pseudo-class or pseudo-element at `sel[i..]` (starting with `:`); returns where it ends.
@@ -741,7 +837,9 @@ impl SelectorCheck {
             Some(k) => {
                 self.keep(&sel[i..=name_end]);
                 self.keep(&args[..k]);
-                self.scan(&args[k..], depth + 1);
+                let (ends_on_part, page) = self.scan(&args[k..], depth + 1);
+                self.nested_ends_on_part = ends_on_part && matches!(name.as_str(), "is" | "where");
+                self.nested_page = page;
                 self.keep(")");
             }
             None => self.bad(format!("{piece} is not allowed in a part selector"), None),
@@ -763,6 +861,7 @@ impl SelectorCheck {
             "data-lx-part" => (PARTS, "part"),
             "data-lx-state" => (STATES, "state"),
             "data-lx-variant" => (VARIANTS, "variant"),
+            "data-lx-page" => (PAGES, "page"),
             "data-slot" => {
                 let part = value.flatten().filter(|v| ["button", "input"].contains(v));
                 self.not_a_part(piece, part);
@@ -774,11 +873,17 @@ impl SelectorCheck {
             }
         };
         match value {
-            Some(None) => self.keep(piece),
+            Some(None) => {
+                self.saw_part |= kind == "part";
+                self.saw_page |= kind == "page";
+                self.keep(piece);
+            }
             Some(Some(v)) if names.contains(&v) => {
                 if kind == "part" {
                     self.part(v);
+                    self.saw_part = true;
                 }
+                self.saw_page |= kind == "page";
                 self.keep(piece);
             }
             Some(Some(v)) => self.bad(format!("{v} is not a {kind} name"), None),
@@ -1019,6 +1124,54 @@ mod tests {
             assert_eq!(issues[0].message, format!("Use the part names: {message}"));
             assert_eq!(issues[0].replacement, None);
         }
+    }
+
+    #[test]
+    fn a_page_id_may_qualify_a_part_as_an_ancestor() {
+        for css in [
+            r#"[data-lx-page="sign-in"] [data-lx-part="card"] { border-radius: 4px }"#,
+            r#"[data-lx-page=recovery] > [data-lx-part="button"][data-lx-variant="primary"] { color: red }"#,
+            r#"[data-lx-page="mfa"] :is([data-lx-part="title"], [data-lx-part="subtitle"]) { color: red }"#,
+            r#":is([data-lx-page="device"], [data-lx-page="consent"]) [data-lx-part="card"] { margin: 0 }"#,
+            r#"[data-lx-page="signed-out"] [data-lx-part="panel"] { & [data-lx-part="logo"] { width: 48px } }"#,
+        ] {
+            assert_eq!(refused(css), vec![], "{css}");
+        }
+    }
+
+    #[test]
+    fn a_page_id_as_the_last_compound_is_refused() {
+        for css in [
+            r#"[data-lx-page="sign-in"] { display: none }"#,
+            r#"[data-lx-page="sign-in"] * { display: none }"#,
+            r#"[data-lx-page="sign-in"] > :not([data-lx-part="card"]) { display: none }"#,
+            r#"[data-lx-part="card"], [data-lx-page="consent"] { color: red }"#,
+            r#"[data-lx-part="root"] [data-lx-page="mfa"] { color: red }"#,
+            r#":is([data-lx-page="device"]) { color: red }"#,
+            "[data-lx-page] { color: red }",
+        ] {
+            let issues = refused(css);
+            assert_eq!(issues.len(), 1, "{css}");
+            assert!(
+                issues[0].message.contains("[data-lx-page] only qualifies"),
+                "{css}: {}",
+                issues[0].message
+            );
+        }
+    }
+
+    #[test]
+    fn an_unknown_page_id_is_refused() {
+        for css in [
+            r#"[data-lx-page="login"] [data-lx-part="card"] {}"#,
+            r#"[data-lx-page=SIGN-IN] [data-lx-part="card"] {}"#,
+        ] {
+            let issues = refused(css);
+            assert_eq!(issues.len(), 1, "{css}");
+            assert!(issues[0].message.contains("is not a page name"), "{css}");
+        }
+        assert!(PAGES.contains(&"mfa") && PAGES.contains(&"signed-out"));
+        assert_eq!(PAGES.len(), 10);
     }
 
     #[test]

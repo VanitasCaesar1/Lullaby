@@ -25,7 +25,7 @@
 
 use axum::{
     extract::State,
-    http::{HeaderMap, StatusCode},
+    http::HeaderMap,
     response::{IntoResponse, Redirect, Response},
     Extension, Json,
 };
@@ -41,7 +41,7 @@ use lullaby_storage::NewStepUpProof;
 use super::security_alert::{self, Alert, AlertKind};
 use super::sso::{generate_token, normalize_email, require_enabled, Start};
 use super::sso_flow::{handoff_hash, LinkKey};
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::sso_binding::{org_bound, SessionBinding};
 use crate::AppState;
 
@@ -63,9 +63,6 @@ const MAX_CLAIM_LEN: usize = 128;
 
 /// The method a proof minted by IdP re-authentication records.
 pub const METHOD_IDP_REAUTH: &str = "idp_reauth";
-
-/// The public code of a re-authentication the IdP did not make fresh (shown on the return page).
-pub const NOT_FRESH: &str = "idp_reauth_not_fresh";
 
 /// What a login state started for a re-authentication carries to the callback.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -112,9 +109,8 @@ pub async fn reauth_start(
     Json(req): Json<ReauthStartRequest>,
 ) -> Result<Response, ApiError> {
     let Some(org_id) = binding.sso_org_id else {
-        return Err(ApiError::coded(
-            StatusCode::BAD_REQUEST,
-            "not_an_sso_session",
+        return Err(ApiError::from_code(
+            ErrorCode::NotAnSsoSession,
             "Only a session signed in through your organization re-authenticates there.",
         ));
     };
@@ -123,9 +119,8 @@ pub async fn reauth_start(
         return Err(org_bound());
     }
     if !valid_return_to(&req.return_to) {
-        return Err(ApiError::coded(
-            StatusCode::BAD_REQUEST,
-            "invalid_return_to",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidReturnTo,
             "return_to must be a path on this site.",
         ));
     }
@@ -133,7 +128,9 @@ pub async fn reauth_start(
         .sid
         .as_deref()
         .and_then(|sid| Uuid::parse_str(sid).ok())
-        .ok_or_else(|| ApiError::unauthorized("session_required", "Sign in again to continue."))?;
+        .ok_or_else(|| {
+            ApiError::from_code(ErrorCode::SessionRequired, "Sign in again to continue.")
+        })?;
     require_enabled(&state)?;
 
     // Ten starts per session per hour (fixed window); a cache that cannot count refuses.
@@ -144,18 +141,19 @@ pub async fn reauth_start(
         .await
         .map_err(ApiError::internal_from)?
         .ok_or_else(|| {
-            ApiError::coded(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "service_unavailable",
+            ApiError::from_code(
+                ErrorCode::TemporarilyUnavailable,
                 "Sign-in is temporarily unavailable",
             )
         })?;
     if starts > STARTS_PER_HOUR {
-        return Err(ApiError::coded(
-            StatusCode::TOO_MANY_REQUESTS,
-            "reauth_rate_limited",
+        // The count is a fixed hourly window: the wait is what is left of it.
+        let wait = 3600 - Utc::now().timestamp().rem_euclid(3600);
+        return Err(ApiError::from_code(
+            ErrorCode::RateLimited,
             "Too many re-authentications. Try again later.",
-        ));
+        )
+        .with_retry_after(wait as u64));
     }
 
     let org = state
@@ -163,13 +161,15 @@ pub async fn reauth_start(
         .organizations()
         .get_organization(org_id)
         .await?
-        .ok_or_else(|| ApiError::not_found("organization_not_found", "Organization not found"))?;
+        .ok_or_else(|| {
+            ApiError::from_code(ErrorCode::OrganizationNotFound, "Organization not found")
+        })?;
     let user = state
         .storage
         .users()
         .get(user_id)
         .await?
-        .ok_or_else(|| ApiError::not_found("user_not_found", "User not found"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
     let start = Start {
         flow_id: None,
         login_hint: normalize_email(&user.email),
@@ -180,9 +180,7 @@ pub async fn reauth_start(
         }),
         test: None,
     };
-    let started = super::sso::begin_in_org(&state, org, start)
-        .await
-        .map_err(ApiError::into_coded)?;
+    let started = super::sso::begin_in_org(&state, org, start).await?;
     super::sso::started_response(started)
 }
 
@@ -214,7 +212,7 @@ struct Refusing<'a> {
 impl Refusing<'_> {
     /// Audit the refusal (`Interaction.SignIn.Submit` with the reason: no address, no token) and
     /// send the browser back with the public `code`.
-    async fn refuse(&self, reason: &'static str, code: &'static str) -> Result<Response, ApiError> {
+    async fn refuse(&self, reason: &'static str, code: ErrorCode) -> Result<Response, ApiError> {
         let _ = super::sso::reject(
             self.state,
             self.headers,
@@ -222,10 +220,10 @@ impl Refusing<'_> {
             self.method,
             reason,
             None,
-            ApiError::forbidden(code, "Re-authentication refused"),
+            ApiError::from_code(code, "Re-authentication refused"),
         )
         .await;
-        Ok(error_redirect(self.return_to, code))
+        Ok(error_redirect(self.return_to, code.as_str()))
     }
 }
 
@@ -261,7 +259,9 @@ pub(super) async fn finish(
     let Some(session) =
         session.filter(|s| !s.is_revoked && !s.is_expired() && s.sso_org_id == Some(org.id))
     else {
-        return refusing.refuse("reauth_session_gone", "sso_failed").await;
+        return refusing
+            .refuse("reauth_session_gone", ErrorCode::SsoFailed)
+            .await;
     };
     let linked = state
         .storage
@@ -270,11 +270,13 @@ pub(super) async fn finish(
         .await?;
     if linked.is_none_or(|link| link.user_id != session.user_id) {
         return refusing
-            .refuse("reauth_subject_mismatch", "sso_failed")
+            .refuse("reauth_subject_mismatch", ErrorCode::SsoFailed)
             .await;
     }
     if !is_fresh(answer.authenticated_at, Utc::now()) {
-        return refusing.refuse("reauth_not_fresh", NOT_FRESH).await;
+        return refusing
+            .refuse("reauth_not_fresh", ErrorCode::IdpReauthNotFresh)
+            .await;
     }
 
     let claim = generate_token();
@@ -309,9 +311,8 @@ pub struct ClaimResponse {
 }
 
 fn invalid_claim() -> ApiError {
-    ApiError::coded(
-        StatusCode::BAD_REQUEST,
-        "invalid_claim",
+    ApiError::from_code(
+        ErrorCode::InvalidClaim,
         "This confirmation is no longer valid. Start again.",
     )
 }
@@ -326,7 +327,7 @@ fn invalid_claim() -> ApiError {
     request_body = ClaimRequest,
     responses(
         (status = 200, description = "Success", body = ClaimResponse),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 401, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]

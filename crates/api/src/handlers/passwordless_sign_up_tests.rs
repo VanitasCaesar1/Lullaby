@@ -249,7 +249,7 @@ async fn test_mode_gives_a_matching_address_the_fixed_code_and_audits_it() {
             json!({ "email": email, "code": "000000", "client_id": on }),
         )
         .await;
-    assert_eq!(res.status, StatusCode::UNAUTHORIZED, "only the fixed code");
+    assert_eq!(res.status, StatusCode::BAD_REQUEST, "only the fixed code");
     let res = h
         .post(
             "/email/otp/send",
@@ -298,7 +298,7 @@ async fn test_mode_gives_a_matching_address_the_fixed_code_and_audits_it() {
             json!({ "email": other, "code": TEST_CODE, "client_id": on }),
         )
         .await;
-    assert_eq!(res.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(res.status, StatusCode::BAD_REQUEST);
 
     // Sign-up by email code (`/register/email/*`) gets it too.
     let signup = format!("s-{}+qa@example.invalid", Uuid::new_v4().simple());

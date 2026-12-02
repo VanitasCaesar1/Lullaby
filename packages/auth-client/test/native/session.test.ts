@@ -151,6 +151,7 @@ describe('a token refusal refreshes once and replays; anything else is an answer
   const refusals: [string, () => Response][] = [
     ['an empty 401', () => new Response(null, { status: 401 })],
     ['{"error":"Unauthorized"}', () => json(401, { error: 'Unauthorized' })],
+    ['{"error":"unauthorized","message":"Unauthorized"}', () => json(401, { error: 'unauthorized', message: 'Unauthorized' })],
     ['token_stale (gateway envelope)', () => json(401, { error: { code: 'token_stale', message: 'Refresh' } })],
     ['token_stale (coded body)', () => json(401, { error: 'token_stale', message: 'Refresh' })],
   ];

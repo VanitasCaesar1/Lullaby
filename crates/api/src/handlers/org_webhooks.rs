@@ -61,7 +61,7 @@ use super::webhooks_admin::{
     CreatedWebhookResponse, DeliveriesQuery, DeliveriesResponse, ReplayResponse,
     RotatedSecretResponse, TestResponse, WebhookView,
 };
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// The step-up purpose of every write. Anchored: a passkey or the authenticator app, anchored for
@@ -72,16 +72,8 @@ const MAX_DESCRIPTION_LEN: usize = 200;
 const ACTIONS_PER_ORG_PER_HOUR: u32 = 20;
 const ACTION_WINDOW_SECS: u64 = 3600;
 
-fn coded(status: StatusCode, code: &'static str, message: &str) -> ApiError {
-    ApiError::coded(status, code, message)
-}
-
 fn invalid_request() -> ApiError {
-    coded(
-        StatusCode::BAD_REQUEST,
-        "invalid_request",
-        "The request body is not valid",
-    )
+    ApiError::from_code(ErrorCode::InvalidRequest, "The request body is not valid")
 }
 
 fn body<T>(parsed: Result<Json<T>, JsonRejection>) -> Result<T, ApiError> {
@@ -89,17 +81,12 @@ fn body<T>(parsed: Result<Json<T>, JsonRejection>) -> Result<T, ApiError> {
 }
 
 fn not_found() -> ApiError {
-    coded(
-        StatusCode::NOT_FOUND,
-        "webhook_not_found",
-        "Webhook not found",
-    )
+    ApiError::from_code(ErrorCode::WebhookNotFound, "Webhook not found")
 }
 
 fn owner_required() -> ApiError {
-    coded(
-        StatusCode::FORBIDDEN,
-        "owner_required",
+    ApiError::from_code(
+        ErrorCode::OwnerRequired,
         "Only the organization's primary owner can send personal data to a webhook, or change \
          the address of a webhook that does",
     )
@@ -109,9 +96,8 @@ fn owner_required() -> ApiError {
 fn require_seat(access: CredentialAccess) -> Result<(), ApiError> {
     match access {
         CredentialAccess::Seat => Ok(()),
-        CredentialAccess::Platform => Err(coded(
-            StatusCode::FORBIDDEN,
-            "seat_required",
+        CredentialAccess::Platform => Err(ApiError::from_code(
+            ErrorCode::SeatRequired,
             "Only a seat holder of the organization can change its webhooks. A platform \
              administrator lists, suspends and deletes them in the console",
         )),
@@ -120,7 +106,7 @@ fn require_seat(access: CredentialAccess) -> Result<(), ApiError> {
 
 /// The organization, whatever its status: `404 organization_not_found` (coded).
 async fn existing_org(state: &AppState, org_id: Uuid) -> Result<Organization, ApiError> {
-    load_org(state, org_id).await.map_err(ApiError::into_coded)
+    load_org(state, org_id).await
 }
 
 /// The caller's access, for a read: a seat, or a platform administrator on an organization that
@@ -138,17 +124,14 @@ async fn reader(
 /// The caller's access for a write: a seat, on an `active` organization.
 async fn writer(state: &AppState, caller: Uuid, org_id: Uuid) -> Result<Organization, ApiError> {
     require_seat(require_credential_admin(state, caller, org_id).await?)?;
-    load_active_org(state, org_id)
-        .await
-        .map_err(ApiError::into_coded)
+    load_active_org(state, org_id).await
 }
 
 fn check_description(description: Option<&str>) -> Result<(), ApiError> {
     match description {
         Some(d) if d.chars().count() > MAX_DESCRIPTION_LEN || d.chars().any(char::is_control) => {
-            Err(coded(
-                StatusCode::BAD_REQUEST,
-                "invalid_description",
+            Err(ApiError::from_code(
+                ErrorCode::InvalidDescription,
                 "The description is too long",
             ))
         }
@@ -165,14 +148,13 @@ fn check_url(url: &str) -> Result<(), ApiError> {
         } else {
             "url is not valid"
         };
-        coded(StatusCode::BAD_REQUEST, "invalid_webhook_url", why)
+        ApiError::from_code(ErrorCode::InvalidWebhookUrl, why)
     })?;
     // `validate_webhook_url_in` lets plain http to nothing but loopback, which it refused above;
     // say it plainly for the one case it leaves.
     if !url.starts_with("https://") {
-        return Err(coded(
-            StatusCode::BAD_REQUEST,
-            "invalid_webhook_url",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidWebhookUrl,
             "url must use https",
         ));
     }
@@ -183,25 +165,22 @@ fn check_url(url: &str) -> Result<(), ApiError> {
 /// organization allow-list, without duplicates.
 fn parse_events(names: &[String]) -> Result<Vec<HookEvent>, ApiError> {
     if names.is_empty() {
-        return Err(coded(
-            StatusCode::BAD_REQUEST,
-            "events_required",
+        return Err(ApiError::from_code(
+            ErrorCode::EventsRequired,
             "Choose at least one event",
         ));
     }
     let mut events = Vec::with_capacity(names.len());
     for name in names {
         let event = HookEvent::parse(name).ok_or_else(|| {
-            coded(
-                StatusCode::BAD_REQUEST,
-                "unknown_hook_event",
+            ApiError::from_code(
+                ErrorCode::UnknownHookEvent,
                 "events must be names from the hook event catalogue",
             )
         })?;
         if !event.organization_selectable() {
-            return Err(coded(
-                StatusCode::BAD_REQUEST,
-                "event_not_allowed",
+            return Err(ApiError::from_code(
+                ErrorCode::EventNotAllowed,
                 "An organization cannot subscribe to that event",
             ));
         }
@@ -226,11 +205,11 @@ async fn take_budget(state: &AppState, org_id: Uuid) -> Result<(), ApiError> {
     if allowed {
         Ok(())
     } else {
-        Err(coded(
-            StatusCode::TOO_MANY_REQUESTS,
-            "rate_limited",
+        Err(ApiError::from_code(
+            ErrorCode::RateLimited,
             "Too many webhook changes for this organization. Try again later.",
-        ))
+        )
+        .with_retry_after(ACTION_WINDOW_SECS))
     }
 }
 
@@ -247,9 +226,7 @@ async fn spend_proof(
         .sid
         .as_deref()
         .and_then(|sid| Uuid::parse_str(sid).ok())
-        .ok_or_else(|| {
-            ApiError::forbidden("step_up_required", super::console_guard::STEP_UP_REQUIRED)
-        })?;
+        .ok_or_else(super::console_guard::step_up_required)?;
     let mut tx = state.storage.begin().await?;
     let spent = super::step_up::spend_account_proof_for_org_in(
         state, &mut tx, headers, user_id, session_id, PURPOSE, org_id,
@@ -410,9 +387,8 @@ pub async fn create_webhook(
         CreateOrgHook::Created(w) => w,
         CreateOrgHook::LimitReached => return Err(limit_reached()),
         CreateOrgHook::OrganizationNotActive => {
-            return Err(coded(
-                StatusCode::CONFLICT,
-                "organization_not_active",
+            return Err(ApiError::from_code(
+                ErrorCode::OrganizationNotActive,
                 "Organization is not active",
             ))
         }
@@ -440,9 +416,8 @@ pub async fn create_webhook(
 }
 
 fn limit_reached() -> ApiError {
-    coded(
-        StatusCode::CONFLICT,
-        "webhook_limit_reached",
+    ApiError::from_code(
+        ErrorCode::WebhookLimitReached,
         "This organization already has the most webhooks. Delete one first.",
     )
 }
@@ -496,9 +471,8 @@ pub async fn update_webhook(
         }
     }
     if changed.is_empty() {
-        return Err(coded(
-            StatusCode::BAD_REQUEST,
-            "nothing_to_update",
+        return Err(ApiError::from_code(
+            ErrorCode::NothingToUpdate,
             "send at least one of url, events, enabled, include_pii, description",
         ));
     }
@@ -612,15 +586,13 @@ pub async fn rotate_webhook_secret(
 
 fn not_usable(hook: &lullaby_storage::webhooks::Webhook) -> Option<ApiError> {
     if hook.suspended_at.is_some() {
-        Some(coded(
-            StatusCode::CONFLICT,
-            "webhook_suspended",
+        Some(ApiError::from_code(
+            ErrorCode::WebhookSuspended,
             "This webhook is suspended. Ask your administrator to lift the suspension.",
         ))
     } else if !hook.enabled {
-        Some(coded(
-            StatusCode::CONFLICT,
-            "webhook_disabled",
+        Some(ApiError::from_code(
+            ErrorCode::WebhookDisabled,
             "This webhook is turned off.",
         ))
     } else {
@@ -723,16 +695,14 @@ pub async fn replay_webhook_delivery(
     {
         ReplayOrgDelivery::Queued(new_id) => new_id,
         ReplayOrgDelivery::NotFound => {
-            return Err(coded(
-                StatusCode::NOT_FOUND,
-                "delivery_not_found",
+            return Err(ApiError::from_code(
+                ErrorCode::DeliveryNotFound,
                 "Delivery not found",
             ))
         }
         ReplayOrgDelivery::AuditGone => {
-            return Err(coded(
-                StatusCode::GONE,
-                "event_no_longer_available",
+            return Err(ApiError::from_code(
+                ErrorCode::EventNoLongerAvailable,
                 "The event behind this delivery is no longer kept, so it cannot be sent again",
             ))
         }

@@ -1,0 +1,24 @@
+# Webhook event names. Exported from HookEvent::ALL in crates/common/src/webhook.rs.
+# One entry per line: name<TAB>attributes, sorted. Written by `UPDATE_CONTRACTS=1`; see README.md.
+Application.Created
+Application.Secret.Rotated
+Identifier.Lockout
+Message.RateLimited
+Organization.Created
+Organization.Data.Updated
+Organization.Invitation.Accepted
+Organization.Invitation.Created
+Organization.Membership.Updated
+PostRegister
+PostResetPassword
+PostSignIn
+Security.Alert
+Session.Revoked
+SignInExperience.Updated
+User.Created
+User.Data.Updated
+User.Deleted
+User.Mfa.Updated
+User.Passkey.Added
+User.Passkey.Removed
+User.SuspensionStatus.Updated

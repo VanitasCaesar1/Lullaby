@@ -28,27 +28,19 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::console_audit;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
-fn coded(status: StatusCode, code: &'static str, message: &str) -> ApiError {
-    ApiError::coded(status, code, message)
+fn coded(code: ErrorCode, message: &str) -> ApiError {
+    ApiError::from_code(code, message)
 }
 
 fn invalid_request() -> ApiError {
-    coded(
-        StatusCode::BAD_REQUEST,
-        "invalid_request",
-        "The request body is not valid",
-    )
+    coded(ErrorCode::InvalidRequest, "The request body is not valid")
 }
 
 fn not_found() -> ApiError {
-    coded(
-        StatusCode::NOT_FOUND,
-        "scope_not_found",
-        "No such developer scope",
-    )
+    coded(ErrorCode::ScopeNotFound, "No such developer scope")
 }
 
 fn view(s: &DeveloperScope) -> serde_json::Value {
@@ -64,8 +56,7 @@ fn view(s: &DeveloperScope) -> serde_json::Value {
 fn valid_description(raw: &str) -> Result<(), ApiError> {
     if raw.chars().count() > MAX_DESCRIPTION_CHARS || raw.chars().any(char::is_control) {
         return Err(coded(
-            StatusCode::BAD_REQUEST,
-            "invalid_description",
+            ErrorCode::InvalidDescription,
             "The description is too long",
         ));
     }
@@ -115,8 +106,7 @@ pub async fn create(
     let Json(request) = parsed.map_err(|_| invalid_request())?;
     if !is_valid_name(&request.name) {
         return Err(coded(
-            StatusCode::BAD_REQUEST,
-            "invalid_scope_name",
+            ErrorCode::InvalidScopeName,
             "A scope name is lowercase words joined by colons, like events:read",
         ));
     }
@@ -127,14 +117,9 @@ pub async fn create(
         .create(&request.name, &request.description, admin)
         .await
         .map_err(|e| match e {
-            ScopeError::Exists => coded(
-                StatusCode::CONFLICT,
-                "scope_exists",
-                "That scope is registered already",
-            ),
+            ScopeError::Exists => coded(ErrorCode::ScopeExists, "That scope is registered already"),
             ScopeError::InvalidName => coded(
-                StatusCode::BAD_REQUEST,
-                "invalid_scope_name",
+                ErrorCode::InvalidScopeName,
                 "A scope name is lowercase words joined by colons, like events:read",
             ),
             ScopeError::Storage(e) => ApiError::internal_from(e),

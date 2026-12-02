@@ -11,7 +11,7 @@ const TOKEN = /^lsl_[A-Za-z0-9_-]{43}$/
 /** The token in a `#t=<token>` fragment, or null. Only the exact shape counts, so nothing else reaches a request. */
 import { testReasonText } from './samlSp'
 import { tr } from './i18n'
-import type { ScimStep } from './api/setup'
+import { SetupError, type ScimStep } from './api/setup'
 
 export function parseSetupFragment(hash: string): string | null {
   const value = new URLSearchParams(hash.replace(/^#/, '')).get('t')
@@ -60,6 +60,11 @@ function errorTexts(): Record<string, string> {
 export function setupErrorText(code: string | null | undefined): string {
   const texts = errorTexts()
   return (code && Object.prototype.hasOwnProperty.call(texts, code) && texts[code]) || tr('err.unknown', "Something went wrong. Try again.")
+}
+
+/** The words for what a portal call threw: its code's text, or the general failure for anything else. */
+export function setupFailureText(err: unknown): string {
+  return setupErrorText(err instanceof SetupError ? err.code : null)
 }
 
 /** The codes this file has words for, for tests. */

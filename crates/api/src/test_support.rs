@@ -79,6 +79,7 @@ pub fn test_config() -> Config {
             max_login_attempts: 5,
             lockout_duration_secs: 900,
             otp_ttl_secs: 300,
+            mfa_challenge_ttl_secs: 300,
             require_email_verification: false,
             enforce_session_binding: false,
             progressive_lockout: true,
@@ -118,6 +119,7 @@ pub fn test_config() -> Config {
         incidents: Default::default(),
         deployment: Default::default(),
         test_mode: Default::default(),
+        telemetry: Default::default(),
     }
 }
 

@@ -684,7 +684,7 @@ async fn a_link_fetches_idp_metadata_once_per_thirty_seconds_and_100_a_day() {
     .await;
     assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
     assert!(
-        res.json()["error"]
+        res.json()["message"]
             .as_str()
             .unwrap()
             .contains("metadata URL is not allowed"),
@@ -702,8 +702,9 @@ async fn a_link_fetches_idp_metadata_once_per_thirty_seconds_and_100_a_day() {
     )
     .await;
     assert_eq!(res.status, StatusCode::TOO_MANY_REQUESTS, "{}", res.text());
+    assert_eq!(res.json()["error"], "rate_limited");
     assert_eq!(
-        res.json()["error"],
+        res.json()["message"],
         "This was fetched a moment ago; wait 30 seconds and try again"
     );
     // The key is the link's: the organization's own refresh key is untouched.
@@ -751,7 +752,7 @@ async fn a_link_fetches_idp_metadata_once_per_thirty_seconds_and_100_a_day() {
     )
     .await;
     assert_eq!(res.status, StatusCode::TOO_MANY_REQUESTS, "{}", res.text());
-    assert_eq!(res.json()["error"], "setup_fetch_daily_limit");
+    assert_eq!(res.json()["error"], "rate_limited");
     // The metadata refresh is metered the same way (an unfetchable stored URL).
     fx.cleanup(&env).await;
 }

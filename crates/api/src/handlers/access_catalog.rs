@@ -42,114 +42,57 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::console_audit;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
-fn coded(status: StatusCode, code: &'static str, message: &str) -> ApiError {
-    ApiError::coded(status, code, message)
+fn coded(code: ErrorCode, message: &str) -> ApiError {
+    ApiError::from_code(code, message)
 }
 
 fn invalid_request() -> ApiError {
-    coded(
-        StatusCode::BAD_REQUEST,
-        "invalid_request",
-        "The request body is not valid",
-    )
+    coded(ErrorCode::InvalidRequest, "The request body is not valid")
 }
 
 /// What a store refusal means to the caller. `kind` is `role` or `scope`, for the not-found and
 /// name messages.
 fn refusal(e: CatalogError, kind: &'static str) -> ApiError {
-    use StatusCode as S;
     let scope = kind == "scope";
     match e {
-        CatalogError::InvalidName if scope => coded(
-            S::BAD_REQUEST,
-            "invalid_scope_name",
-            "A scope name is lowercase words joined by colons, like projects:write",
-        ),
-        CatalogError::InvalidName => coded(
-            S::BAD_REQUEST,
-            "invalid_role_name",
-            "A role name is 2 to 40 lowercase letters, digits, - or _, starting with a letter",
-        ),
-        CatalogError::ReservedName if scope => coded(
-            S::BAD_REQUEST,
-            "reserved_name",
-            "Scope names starting with org: are reserved",
-        ),
-        CatalogError::ReservedName => coded(
-            S::BAD_REQUEST,
-            "reserved_name",
-            "Role names starting with custom are reserved",
-        ),
-        CatalogError::InvalidDisplayName => coded(
-            S::BAD_REQUEST,
-            "invalid_display_name",
-            "A display name is 1 to 60 characters",
-        ),
-        CatalogError::InvalidDescription => coded(
-            S::BAD_REQUEST,
-            "invalid_description",
-            "A description is at most 300 characters on one line",
-        ),
+        CatalogError::InvalidName if scope => coded(ErrorCode::InvalidScopeName, "A scope name is lowercase words joined by colons, like projects:write"),
+        CatalogError::InvalidName => coded(ErrorCode::InvalidRoleName, "A role name is 2 to 40 lowercase letters, digits, - or _, starting with a letter"),
+        CatalogError::ReservedName if scope => coded(ErrorCode::ReservedName, "Scope names starting with org: are reserved"),
+        CatalogError::ReservedName => coded(ErrorCode::ReservedName, "Role names starting with custom are reserved"),
+        CatalogError::InvalidDisplayName => coded(ErrorCode::InvalidDisplayName, "A display name is 1 to 60 characters"),
+        CatalogError::InvalidDescription => coded(ErrorCode::InvalidDescription, "A description is at most 300 characters on one line"),
         CatalogError::Exists if scope => {
-            coded(S::CONFLICT, "scope_exists", "That scope exists already")
+            coded(ErrorCode::ScopeExists, "That scope exists already")
         }
-        CatalogError::Exists => coded(S::CONFLICT, "role_exists", "That role exists already"),
+        CatalogError::Exists => coded(ErrorCode::RoleExists, "That role exists already"),
         CatalogError::NotFound if scope => {
-            coded(S::NOT_FOUND, "scope_not_found", "No such scope")
+            coded(ErrorCode::ScopeNotFound, "No such scope")
         }
-        CatalogError::NotFound => coded(S::NOT_FOUND, "role_not_found", "No such role"),
-        CatalogError::BuiltIn => coded(
-            S::CONFLICT,
-            "built_in",
-            "Built-in roles and scopes cannot be deleted",
-        ),
-        CatalogError::Full => coded(
-            S::CONFLICT,
-            "catalog_full",
-            "The most roles or scopes of this kind are defined already",
-        ),
+        CatalogError::NotFound => coded(ErrorCode::RoleNotFound, "No such role"),
+        CatalogError::BuiltIn => coded(ErrorCode::BuiltIn, "Built-in roles and scopes cannot be deleted"),
+        CatalogError::Full => coded(ErrorCode::CatalogFull, "The most roles or scopes of this kind are defined already"),
         CatalogError::UnknownScope(name) => {
-            coded(S::BAD_REQUEST, "unknown_scope", "No such scope").with_field("scope", name)
+            coded(ErrorCode::UnknownScope, "No such scope").with_field("scope", name)
         }
-        CatalogError::TooManyScopes => coded(
-            S::BAD_REQUEST,
-            "too_many_scopes",
-            "A role holds at most 50 scopes",
-        ),
-        CatalogError::OwnerScopeRequired(name) => coded(
-            S::CONFLICT,
-            "owner_scope_required",
-            "The owner role always holds every built-in scope",
-        )
+        CatalogError::TooManyScopes => coded(ErrorCode::TooManyScopes, "A role holds at most 50 scopes"),
+        CatalogError::OwnerScopeRequired(name) => coded(ErrorCode::OwnerScopeRequired, "The owner role always holds every built-in scope")
         .with_field("scope", name),
         CatalogError::RoleInUse {
             holders,
             references,
-        } => coded(
-            S::CONFLICT,
-            "role_in_use",
-            "The role is still held or handed out; take it away first",
-        )
+        } => coded(ErrorCode::RoleInUse, "The role is still held or handed out; take it away first")
         .with_field("holders", holders)
         .with_field("references", references),
         CatalogError::ScopeInUse {
             scope,
             custom_roles,
-        } => coded(
-            S::CONFLICT,
-            "scope_in_use",
-            "Custom roles carry this scope; they need it to stay on a template role",
-        )
+        } => coded(ErrorCode::ScopeInUse, "Custom roles carry this scope; they need it to stay on a template role")
         .with_field("scope", scope)
         .with_field("custom_roles", custom_roles),
-        CatalogError::RoleDelegated => coded(
-            S::CONFLICT,
-            "role_delegated",
-            "A directory group or a pending invitation hands out this role, so it cannot gain an administrative scope",
-        ),
+        CatalogError::RoleDelegated => coded(ErrorCode::RoleDelegated, "A directory group or a pending invitation hands out this role, so it cannot gain an administrative scope"),
         CatalogError::Storage(e) => ApiError::internal_from(e),
     }
 }

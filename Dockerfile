@@ -10,12 +10,17 @@ FROM node:22-alpine AS web-builder
 
 WORKDIR /build
 COPY web/ ./web/
+# The web checks read contracts/ (check:contracts: tokens.txt, deprecations.toml; i18n.test.ts: errors.json) and the
+# generated flow reference.
+COPY contracts/ ./contracts/
+# check:contracts also compares the flow reference with the flow definitions (web/scripts/gen-flow-docs.mjs).
+COPY docs/src/reference/flows.md ./docs/src/reference/flows.md
 RUN mkdir -p static
 WORKDIR /build/web
 RUN npm ci --ignore-scripts
 # The web checks gate the image (RUN_CHECKS=0 skips them, e.g. for a quick local try-out).
 ARG RUN_CHECKS=1
-RUN if [ "$RUN_CHECKS" = "1" ]; then npm run typecheck && npm test && npm run check:design; fi
+RUN if [ "$RUN_CHECKS" = "1" ]; then npm run typecheck && npm test && npm run check:design && npm run check:contracts; fi
 # vite writes to ../static, i.e. /build/static.
 RUN npm run build
 
@@ -37,15 +42,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 RUN rustup component add rustfmt clippy
 
-# Copy everything needed for the build. docs/, config.toml, static/, the OpenAPI snapshots in
+# Copy everything needed for the build. docs/, contracts/, config.toml, static/, the OpenAPI snapshots in
 # packages/, CHANGELOG.md, web/package*.json and web/scripts/gen-tokens.mjs are read by tests (docs
-# checks, the shipped config, the served pages, the snapshot, the one release version, the default
-# colour scales matching the web token table).
+# checks, the contract lists, the shipped config, the served pages, the snapshot, the one release
+# version, the default colour scales matching the web token table).
 COPY Cargo.toml Cargo.lock ./
 COPY .cargo/ .cargo/
 COPY crates/ crates/
 COPY migrations/ migrations/
 COPY docs/ docs/
+# contracts_tests.rs and docs_tests.rs read the committed lists.
+COPY contracts/ contracts/
 COPY config.toml CHANGELOG.md ./
 COPY web/package.json web/package-lock.json web/
 COPY web/scripts/gen-tokens.mjs web/scripts/

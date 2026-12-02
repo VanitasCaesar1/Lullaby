@@ -17,7 +17,6 @@
 
 use axum::{
     extract::{Path, State},
-    http::StatusCode,
     Extension, Json,
 };
 use chrono::Utc;
@@ -29,8 +28,7 @@ use uuid::Uuid;
 use crate::AppState;
 
 use super::reauth::{self, ReauthChannel, ReauthProof};
-use super::register::ErrorResponse;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 
 const EMAIL_CHANGE_PREFIX: &str = "email_change:";
 const EMAIL_CHANGE_TTL: u64 = 3600; // 1 hour
@@ -92,15 +90,6 @@ pub struct EmailChangeOtpResponse {
     pub message: String,
 }
 
-fn err(status: StatusCode, message: impl Into<String>) -> (StatusCode, Json<ErrorResponse>) {
-    (
-        status,
-        Json(ErrorResponse {
-            error: message.into(),
-        }),
-    )
-}
-
 fn looks_like_email(email: &str) -> bool {
     let Some((local, domain)) = email.split_once('@') else {
         return false;
@@ -117,12 +106,12 @@ fn looks_like_email(email: &str) -> bool {
     operation_id = "send_email_change_otp",
     responses(
         (status = 200, description = "Success", body = EmailChangeOtpResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 429, description = "Too many codes requested", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
-        (status = 503, description = "Unavailable", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many codes requested", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 503, description = "Unavailable", body = crate::openapi::ErrorBody),
+        (status = 401, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -135,17 +124,17 @@ pub async fn send_email_change_otp(
         .users()
         .get(user_id)
         .await?
-        .ok_or_else(|| ApiError::not_found("user_not_found", "User not found"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
     let user = super::ensure_user_active(user)?;
 
     if user.has_password() {
-        return Err(ApiError::bad_request(
-            "reauth_password_account",
+        return Err(ApiError::from_code(
+            ErrorCode::ReauthPasswordAccount,
             "This account uses a password. Enter your password to change email.",
         ));
     }
     if !reauth::can_reauth(&user) {
-        return Err(ApiError::bad_request("reauth_unavailable", NO_PROOF));
+        return Err(ApiError::from_code(ErrorCode::ReauthUnavailable, NO_PROOF));
     }
 
     let sent = reauth::send_code_email_first(&state, &user).await?;
@@ -167,11 +156,11 @@ pub async fn send_email_change_otp(
     request_body = RequestEmailChangeBody,
     responses(
         (status = 200, description = "Success", body = EmailChangeResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 401, description = "Unauthorized", body = crate::openapi::ApiErrorPlain),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 409, description = "Conflict", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 409, description = "Conflict", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -179,13 +168,16 @@ pub async fn request_email_change(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
     Json(req): Json<RequestEmailChangeBody>,
-) -> Result<Json<EmailChangeResponse>, (StatusCode, Json<ErrorResponse>)> {
-    let new_email = req
-        .resolved_email()
-        .ok_or_else(|| err(StatusCode::BAD_REQUEST, "Enter a valid email address"))?;
+) -> Result<Json<EmailChangeResponse>, ApiError> {
+    let new_email = req.resolved_email().ok_or_else(|| {
+        ApiError::from_code(ErrorCode::InvalidEmail, "Enter a valid email address")
+    })?;
 
     if !looks_like_email(&new_email) {
-        return Err(err(StatusCode::BAD_REQUEST, "Enter a valid email address"));
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidEmail,
+            "Enter a valid email address",
+        ));
     }
 
     let user = state
@@ -195,38 +187,36 @@ pub async fn request_email_change(
         .await
         .map_err(|e| {
             tracing::error!("Failed to get user for email change: {}", e);
-            err(StatusCode::INTERNAL_SERVER_ERROR, "Internal error")
+            ApiError::internal()
         })?
-        .ok_or_else(|| err(StatusCode::NOT_FOUND, "User not found"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
 
     // Same address — nothing to do.
     if !user.is_phone_only()
         && !user.email.is_empty()
         && user.email.eq_ignore_ascii_case(&new_email)
     {
-        return Err(err(
-            StatusCode::BAD_REQUEST,
+        return Err(ApiError::from_code(
+            ErrorCode::EmailUnchanged,
             "That is already your current email address",
         ));
     }
 
     // Proof it is the owner: the password, or the code from `send_email_change_otp`.
     if !reauth::can_reauth(&user) {
-        return Err(err(StatusCode::BAD_REQUEST, NO_PROOF));
+        return Err(ApiError::from_code(ErrorCode::ReauthUnavailable, NO_PROOF));
     }
     let proof = ReauthProof {
         password: req.password.clone(),
         request_id: req.request_id.clone(),
         otp: req.otp.clone(),
     };
-    reauth::require_reauth(&state, &user, &proof)
-        .await
-        .map_err(|e| err(e.status(), e.message()))?;
+    reauth::require_reauth(&state, &user, &proof).await?;
 
     if let Ok(Some(other)) = state.storage.users().get_by_email(&new_email).await {
         if other.id != user_id {
-            return Err(err(
-                StatusCode::CONFLICT,
+            return Err(ApiError::from_code(
+                ErrorCode::EmailAlreadyInUse,
                 "That email address is already in use",
             ));
         }
@@ -243,7 +233,7 @@ pub async fn request_email_change(
     let key = format!("{}{}", EMAIL_CHANGE_PREFIX, token);
     let json = serde_json::to_string(&change_data).map_err(|e| {
         tracing::error!("Failed to serialize email change data: {}", e);
-        err(StatusCode::INTERNAL_SERVER_ERROR, "Internal error")
+        ApiError::internal()
     })?;
 
     state
@@ -253,7 +243,7 @@ pub async fn request_email_change(
         .await
         .map_err(|e| {
             tracing::error!("Failed to store email change token: {}", e);
-            err(StatusCode::INTERNAL_SERVER_ERROR, "Internal error")
+            ApiError::internal()
         })?;
 
     let verify_url = format!("{}/email-change?token={}", state.config.jwt.issuer, token);
@@ -269,10 +259,7 @@ pub async fn request_email_change(
             e
         );
         let _ = state.storage.sessions().delete_temp(&key).await;
-        return Err(err(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "Could not send the confirmation email. Please try again.",
-        ));
+        return Err(ApiError::internal());
     }
 
     tracing::info!(
@@ -300,11 +287,11 @@ pub async fn request_email_change(
     params(("token" = String, Path)),
     responses(
         (status = 200, description = "Success", body = EmailChangeResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 409, description = "Conflict", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 409, description = "Conflict", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 401, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -314,11 +301,11 @@ pub async fn confirm_email_change(
     claims: Option<Extension<Claims>>,
     headers: axum::http::HeaderMap,
     Path(token): Path<String>,
-) -> Result<Json<EmailChangeResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<EmailChangeResponse>, ApiError> {
     let key = format!("{}{}", EMAIL_CHANGE_PREFIX, token);
     let invalid = || {
-        err(
-            StatusCode::BAD_REQUEST,
+        ApiError::from_code(
+            ErrorCode::InvalidConfirmationLink,
             "This confirmation link is invalid or has expired",
         )
     };
@@ -331,12 +318,12 @@ pub async fn confirm_email_change(
         .await
         .map_err(|e| {
             tracing::error!("Failed to load email change token: {}", e);
-            err(StatusCode::INTERNAL_SERVER_ERROR, "Internal error")
+            ApiError::internal()
         })?
         .ok_or_else(invalid)?;
     let peeked: EmailChangeRequest = serde_json::from_str(&peeked).map_err(|e| {
         tracing::error!("Failed to parse email change data: {}", e);
-        err(StatusCode::INTERNAL_SERVER_ERROR, "Internal error")
+        ApiError::internal()
     })?;
     if peeked.user_id != caller_id {
         return Err(invalid());
@@ -350,12 +337,12 @@ pub async fn confirm_email_change(
         .await
         .map_err(|e| {
             tracing::error!("Failed to consume email change token: {}", e);
-            err(StatusCode::INTERNAL_SERVER_ERROR, "Internal error")
+            ApiError::internal()
         })?
         .ok_or_else(invalid)?;
     let change_data: EmailChangeRequest = serde_json::from_str(&data_str).map_err(|e| {
         tracing::error!("Failed to parse email change data: {}", e);
-        err(StatusCode::INTERNAL_SERVER_ERROR, "Internal error")
+        ApiError::internal()
     })?;
     if change_data.user_id != caller_id {
         return Err(invalid());
@@ -368,8 +355,8 @@ pub async fn confirm_email_change(
         .await
     {
         if other.id != change_data.user_id {
-            return Err(err(
-                StatusCode::CONFLICT,
+            return Err(ApiError::from_code(
+                ErrorCode::EmailAlreadyInUse,
                 "That email address is already in use",
             ));
         }
@@ -382,9 +369,9 @@ pub async fn confirm_email_change(
         .await
         .map_err(|e| {
             tracing::error!("Failed to get user on email confirm: {}", e);
-            err(StatusCode::INTERNAL_SERVER_ERROR, "Internal error")
+            ApiError::internal()
         })?
-        .ok_or_else(|| err(StatusCode::NOT_FOUND, "User not found"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
 
     // The request named the address it was made from. If the account has moved on since, the
     // link is stale.
@@ -399,7 +386,7 @@ pub async fn confirm_email_change(
         .await
         .map_err(|e| {
             tracing::error!(user_id = %user.id, error = %e, "Could not delete SSO links on email change");
-            err(StatusCode::INTERNAL_SERVER_ERROR, "Internal error")
+            ApiError::internal()
         })?;
 
     user.email = change_data.new_email.clone();
@@ -408,7 +395,7 @@ pub async fn confirm_email_change(
 
     state.storage.users().update(&user).await.map_err(|e| {
         tracing::error!("Failed to update email: {}", e);
-        err(StatusCode::INTERNAL_SERVER_ERROR, "Internal error")
+        ApiError::internal()
     })?;
 
     // Keep the credential row in step with `users.email`: the old address stops being a sign-in

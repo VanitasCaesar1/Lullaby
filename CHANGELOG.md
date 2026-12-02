@@ -8,8 +8,143 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
 
 ## Unreleased
 
+### Breaking
+
+- Every route answers every error in one shape, `{"error": "<code>", "message": "<text>",
+  "retry_after"?: <seconds>}` (`docs/designs/flows-and-contracts.md` §3). `error` is a stable code from the error-code
+  list (`crates/api/src/error_code.rs`); `message` is English for logs and developers, and nothing should branch on it.
+  OAuth (`{error, error_description}`), SCIM and `/v1/security/*` keep their own shapes. A refusal whose body used to
+  be only its code (`step_up_required`, `admin_mfa_required`, `admin_mfa_sign_in_required`,
+  `console_session_required`, `console_role_required`) now carries an English `message` too.
+- Codes that were sent before and are renamed: `reauth_rate_limited` is `rate_limited`; a malformed `org_id` is
+  `invalid_organization` (`organization_not_found` is the 404); role-slug errors are `role_slug_taken` and
+  `invalid_role_slug`; console throttles without a code of their own are `rate_limited`. `sso_busy` is always 503,
+  `setup_link_unavailable` always 410, and a console refusal for an account that is not active is
+  `403 account_not_active` (it was 409).
+- A server error is `{"error": "internal_error", "message": "Internal error"}` on every route, and a refusal that left
+  without a body (a missing bearer, a rate limit) now carries its code: `{"error": "unauthorized", "message":
+  "Unauthorized"}`, `forbidden`, `not_found`, `rate_limited` with `retry_after`, and so on.
+- A lockout is `403 account_locked` on password sign-in and `429 rate_limited` on `/login/phone`, each with
+  `retry_after` in the body and `Retry-After`; the sentence "Try again in N seconds" is gone. Every throttle
+  (`rate_limited`, and the setup-link and SSO-test limits) carries `retry_after`.
+- A wrong or expired one-time or authenticator code answers `400` (`invalid_code`, `code_expired`,
+  `code_attempts_exceeded`) where it answered `401`. A second-factor challenge burned by wrong answers is
+  `429 mfa_attempts_exceeded`.
+- The hosted pages read the code and show text from their own catalogue (English and Hindi), with waits written in
+  the page's language. `@lullaby/auth-client` 0.5.0 recognises the new bare 401 as a token refusal and still accepts
+  the old one until 0.6.0.
+
+### Behaviour
+
+Changes to how a flow behaves, with no switch (before 1.0 they ship without one; see
+[the compatibility promise](docs/src/reference/compatibility.md)).
+
+- **Security:** `POST /register/email/complete` no longer issues tokens to an account an organization requires to use
+  MFA: when an organization that owns the address's domain requires MFA, it answers the enrolment challenge instead
+  (`requires_mfa`, `enrollment_required`, `mfa_token`), as a password sign-in does, and the hosted sign-up goes on to
+  the enrolment step. The global `mandatory` policy does not block sign-up: the answer carries tokens and
+  `mfa_prompt: true` (as the `prompt_*` policies do; `no_prompt` adds nothing), and the app or site decides whether to
+  ask for a passkey. The hosted sign-up shows its skippable passkey step then.
+- `/authorize` refuses what it cannot honour, as a redirect to the app: `prompt=none` with `interaction_required`,
+  `prompt=select_account` with `account_selection_required`, a signed `request` object with `request_not_supported`
+  (PAR refuses a pushed one with `400 request_not_supported`).
+- A client that asks for the terms gets no authorization code until the person has accepted the current ones: `POST
+  /authorize` and `POST /authorize/consent` answer `403 terms_required`, and `GET /authorize` and the browser social
+  sign-in send the person to the hosted page, whose terms step runs first. The hosted sign-in, SSO and magic-link
+  pages show the terms instead of a refusal.
+- The hosted pages run from flow definitions (`web/src/flows`; `docs/src/reference/flows.md` lists them). A refresh or
+  Back on a step that cannot resume goes to the flow's lost-state step with "your sign-in took too long, sign in again";
+  focus moves to the new step's heading. Differences from the old pages: SSO and magic-link sign-ins end with the
+  passkey nudge too; a failed finish returns to the identify step with the error; the invitation page sends a refresh or
+  Back to `/account/organizations`; a magic-link token leaves the address after it is verified, and a link of an app
+  client opened in another browser tells the person to go back to their device. The recovery, consent, device and
+  organization-setup pages run on flows too: a refresh or Back in the middle of a recovery starts it again with a
+  notice (nothing typed stays in the history), the ladder's captcha shows up front, and a refused consent or device
+  session leaves with `location.replace`.
+
+### Deprecated
+
+Nothing yet. A deprecation is an entry in `contracts/deprecations.toml` (the register is empty) and is announced here;
+the first one also brings the server's warnings (`docs/src/reference/compatibility.md`, "The lifecycle"). The legacy
+webhook headers `X-Lullaby-Signature`, `X-Lullaby-Event` and `X-Lullaby-Delivery` (superseded by the Standard
+Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
+
+### Changed
+
+- `GET /oauth/authorize` sends a signed-in person who has to consent to the hosted page `/authorize/consent` (with the
+  same request) instead of rendering its own HTML, and `GET /oauth/end-session` with no registered redirect sends
+  them to `/signed-out`; the inline pages, their Inter font and the gradient background are gone.
+- The hosted pages and the sign-in emails are in English and Hindi; Spanish is no longer offered (the founder's
+  decision, 27 Nov 2026). A browser or `ui_locales` asking for Spanish gets English; words an operator saved for
+  Spanish stay in the database untouched and are never shown (no migration deletes them).
+- The sign-in code email says "sign-in", not "login" ("Your {product} sign-in code"); the new sign-in notice is
+  "New sign-in to your account".
+- The brand's colours go on the hosted sign-in frame only (`.sf`, as `--b-accent-*` / `--b-gray-*` scale variables);
+  the console and the account pages no longer take the deployment's colour or font on `:root`.
+- The web's old token names (`--primary-fill`, `--on-primary`, `--soft-*`, `--surface-*`, `--text-*`, `--line-*`,
+  `--c-*`) are aliases of the `--lx-*` tokens for one release; custom CSS that reads them keeps working, and should
+  move to the new names. `--success`, `--warning`, `--radius` and `--radius-element` are defined at last.
+- One focus style everywhere: a 2px ring outline at a 2px offset, on keyboard focus. Dialogs, popovers, menus and
+  selects animate again (fade and grow in, quicker out; a fade only with reduced motion). The active tab's label and
+  the overlays' scrim come from the tokens (`--lx-on-solid`, `--lx-overlay`), not white and black.
+
+- Lullaby's own look follows its new app icon, a sleeping keyhole on a night sky: the mark in the console and above the
+  sign-in card, the favicon, and the default palette (light: cream canvas, navy ink, primary `#2b3fd0`; dark: night
+  canvas, cream ink, primary `#8fa2ff` with a dark label). Deployments and apps that set their own colours are
+  unchanged; ones that relied on the default violet now get the blue.
+
+- Saving a SAML connection with a transient NameID and no `attribute_mapping.id` is refused (`400`): the link would
+  never match again.
+- The hosted page shows "Sign in with SSO" only when an active organization has SSO configured (or the new
+  sign-in-experience setting `show_sso_button` says always; migration `006_sign_in_sso_button.sql`), and hides
+  "Create account" for a client with `passwordless_sign_up`.
+- `APPLE_BUNDLE_ID`, `GOOGLE_IOS_CLIENT_ID` and `GOOGLE_ANDROID_CLIENT_ID` take comma-separated lists (an app ships
+  several bundle ids).
+
+### Fixed
+
+- An administrator who adds a passkey or an authenticator app in a browser session is no longer signed out of the
+  console (`403 admin_mfa_sign_in_required`) on the next request. The factor was just proven (a user-verified passkey
+  registration, or a verified code from the new app), so that session, and no other, records it in its `amr`
+  (`passkey` + `uv`, or `totp`). The same goes for `POST /switch-org` into an organization that requires MFA. An
+  organization-bound (SSO) session and an enrolment-only token are never raised.
+- `lullaby_info{version}` carries the server's version instead of `1.0.0`.
+
 ### Added
 
+- Sign-in counters in `/metrics`: `lullaby_auth_requests_total{route,outcome,client}` and
+  `lullaby_sign_ins_total{route,client}` (`docs/src/advanced/telemetry.md`). Labels are the route pattern, the outcome
+  or error code, and a registered client id or a bucket; never a person, an address or a URL. On by default;
+  `[telemetry] sign_in_counters = false` (or `TELEMETRY_SIGN_IN_COUNTERS=false`) turns them off.
+- The contract registry (`contracts/`, `docs/designs/flows-and-contracts.md` §4): committed lists of what Lullaby
+  promises (error codes, authorize parameters, hook events, the custom CSS parts, states, variants and page ids,
+  design tokens, metrics, hosted pages, `@lullaby/auth-client`'s exports, the `X-Lullaby-*` and webhook headers, token
+  claims, discovery fields and scopes, and a JSON Schema of each webhook event's delivery body), each generated from its source and
+  checked by `contracts_tests`, `npm run check:contracts` and the auth-client build. A removal needs an entry in
+  `contracts/deprecations.toml`. Pull requests compare the three OpenAPI documents with their base (`oasdiff`).
+  `docs/src/reference/errors.md` is generated from the error-code list, and a test fails when a hosted or account
+  code has no text in a catalogue.
+- The compatibility promise (`docs/src/reference/compatibility.md`): what is public, what a patch, minor or major release
+  may change, the lifecycle of a deprecation (90 days and a major release from 1.0) and the behaviour-switch rule. A test
+  fails when a file in `contracts/` has no section there. `docs/src/getting-started/upgrading.md` says how to read the
+  changelog's Breaking, Behaviour and Deprecated sections and lists this release's upgrade notes.
+- The hosted pages' flow definitions (`web/src/flows`) and a generated reference of them
+  (`docs/src/reference/flows.md`); the sign-in frame carries `data-lx-page` and `data-lx-step`.
+- A browser test suite (`web/e2e`, Playwright against a real server, with a stub identity provider) that runs the
+  sign-in, sign-up, MFA, magic-link, SSO, invitation, recovery, consent, terms and device journeys, one test per row of
+  the authorize parameters, and accessibility checks; it runs on pull requests (`browser-pr`), on every browser on main
+  (`e2e-full`), and a release tag builds only when it passed. `scripts/lib/server.sh` starts the server for it and for
+  `scripts/smoke.sh`.
+- Settings for testing only: `[security] mfa_challenge_ttl_secs` (default 300, the lifetime of a second-factor
+  challenge) and `[test_mode] allow_loopback_http_issuer` (`TEST_MODE_ALLOW_LOOPBACK_HTTP_ISSUER`, default off; a stub
+  identity provider on `http://127.0.0.1` is accepted for an organization's SSO; boot refuses it on a production
+  deployment).
+- Custom CSS can scope a part to one hosted page with `[data-lx-page="<id>"] [data-lx-part="…"]`; a page id alone,
+  or an unknown one, is refused.
+- `login_hint` and `screen_hint` on `/authorize` and PAR (`docs/src/api/oauth.md`). `login_hint` (up to 320
+  characters) pre-fills the hosted sign-in, which removes it from its address and from every copy it parks;
+  `/universal-login` and `/magic/*` send `Referrer-Policy: no-referrer`. `screen_hint=sign-up` opens the page as
+  sign-up when the app allows it. PAR now also carries `prompt`, `organization` and `ui_locales`.
 - Test mode for phone numbers: `[test_mode] identifiers` (`TEST_MODE_IDENTIFIERS`) also takes E.164 patterns with an
   optional trailing `*` (`+9100000000*`), matched on the number as the SMS sign-in stores it. A matching number gets
   `TEST_MODE_CODE` as its sign-in and sign-up SMS code on `/otp/send`, `/otp/verify` and the older `/phone/otp/*`; no
@@ -70,38 +205,6 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
 - Okta and Microsoft Entra ID setup guides for SAML and OIDC (`docs/src/advanced/sso-okta-entra.md`). SAML reads an
   attribute's well-known names when the mapped one is absent (Entra's claim URIs, the eduPerson/X.500 OIDs, the plain
   names); an SSO identity's `raw_attributes.groups_overage` says when Entra sent a Graph link instead of the groups.
-
-### Changed
-
-- `GET /oauth/authorize` sends a signed-in person who has to consent to the hosted page `/authorize/consent` (with the
-  same request) instead of rendering its own HTML, and `GET /oauth/end-session` with no registered redirect sends
-  them to `/signed-out`; the inline pages, their Inter font and the gradient background are gone.
-- The hosted pages and the sign-in emails are in English and Hindi; Spanish is no longer offered (the founder's
-  decision, 27 Nov 2026). A browser or `ui_locales` asking for Spanish gets English; words an operator saved for
-  Spanish stay in the database untouched and are never shown (no migration deletes them).
-- The sign-in code email says "sign-in", not "login" ("Your {product} sign-in code"); the new sign-in notice is
-  "New sign-in to your account".
-- The brand's colours go on the hosted sign-in frame only (`.sf`, as `--b-accent-*` / `--b-gray-*` scale variables);
-  the console and the account pages no longer take the deployment's colour or font on `:root`.
-- The web's old token names (`--primary-fill`, `--on-primary`, `--soft-*`, `--surface-*`, `--text-*`, `--line-*`,
-  `--c-*`) are aliases of the `--lx-*` tokens for one release; custom CSS that reads them keeps working, and should
-  move to the new names. `--success`, `--warning`, `--radius` and `--radius-element` are defined at last.
-- One focus style everywhere: a 2px ring outline at a 2px offset, on keyboard focus. Dialogs, popovers, menus and
-  selects animate again (fade and grow in, quicker out; a fade only with reduced motion). The active tab's label and
-  the overlays' scrim come from the tokens (`--lx-on-solid`, `--lx-overlay`), not white and black.
-
-- Lullaby's own look follows its new app icon, a sleeping keyhole on a night sky: the mark in the console and above the
-  sign-in card, the favicon, and the default palette (light: cream canvas, navy ink, primary `#2b3fd0`; dark: night
-  canvas, cream ink, primary `#8fa2ff` with a dark label). Deployments and apps that set their own colours are
-  unchanged; ones that relied on the default violet now get the blue.
-
-- Saving a SAML connection with a transient NameID and no `attribute_mapping.id` is refused (`400`): the link would
-  never match again.
-- The hosted page shows "Sign in with SSO" only when an active organization has SSO configured (or the new
-  sign-in-experience setting `show_sso_button` says always; migration `006_sign_in_sso_button.sql`), and hides
-  "Create account" for a client with `passwordless_sign_up`.
-- `APPLE_BUNDLE_ID`, `GOOGLE_IOS_CLIENT_ID` and `GOOGLE_ANDROID_CLIENT_ID` take comma-separated lists (an app ships
-  several bundle ids).
 
 ## 0.1.0 (27 November 2026)
 

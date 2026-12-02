@@ -20,6 +20,26 @@ GET /authorize
 
 *Required for public clients
 
+#### Other parameters
+
+Each parameter is supported, ignored (accepted and without effect, as RFC 6749 allows) or refused (an error returned
+to your redirect URI). The same rules apply to parameters pushed through PAR (RFC 9126); a pushed `request` is refused
+like a direct one.
+
+| Parameter | Status | Behaviour |
+|---|---|---|
+| `login_hint` | supported | Up to 320 characters (longer is ignored). Pre-fills the identify step. The hosted page removes it from its URL on load and from the copies of the request it keeps in browser storage, and `/universal-login` and `/magic/*` send `Referrer-Policy: no-referrer`. It is still an email address or phone number in the query string, so redact it from your proxy and access logs. |
+| `screen_hint` | supported | `sign-up` or `sign-in`. `sign-up` on a client with sign-up off shows sign-in. Any other value is ignored. |
+| `prompt=login`, `prompt=consent` | supported | Force a fresh sign-in or the consent screen. |
+| `prompt=none` | refused | Redirects with `error=interaction_required`: Lullaby does not sign people in silently (OpenID Connect Core 3.1.2.6 permits this). |
+| `prompt=select_account` | refused | Redirects with `error=account_selection_required`: there is no account chooser. |
+| `organization`, `ui_locales` | supported | Open the organization's sign-in; choose the language. |
+| `domain_hint`, `max_age`, `id_token_hint`, `acr_values`, `claims` | ignored | Accepted, no effect. Supporting one later is a minor release. |
+| `request` (signed request objects) | refused | Redirects with `error=request_not_supported`. |
+
+Any parameter not listed is ignored. The three refusals are the only error codes here that come back as an
+OAuth redirect (`error` and `error_description` on the query string) instead of a JSON body.
+
 ### Example
 
 ```

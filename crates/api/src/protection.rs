@@ -617,12 +617,12 @@ pub async fn sms_ceiling(state: &AppState) -> Option<u64> {
 /// nothing about any account.
 pub fn ceiling_refusal(retry_after: u64) -> axum::response::Response {
     use axum::response::IntoResponse;
-    (
-        axum::http::StatusCode::TOO_MANY_REQUESTS,
-        [(axum::http::header::RETRY_AFTER, retry_after.to_string())],
-        axum::Json(serde_json::json!({ "error": "Too many requests. Try again later." })),
+    crate::error::ApiError::from_code(
+        crate::error::ErrorCode::RateLimited,
+        "Too many requests. Try again later.",
     )
-        .into_response()
+    .with_retry_after(retry_after)
+    .into_response()
 }
 
 /// A wrong password, or an unknown identifier: S1 and S3 count the account and the failure, S2

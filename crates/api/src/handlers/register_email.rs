@@ -14,19 +14,16 @@
 //! Collision: if the email already belongs to a real account, `start` and
 //! `complete` return 409 so the client routes the user to sign-in instead.
 
-use axum::{
-    extract::State,
-    http::{HeaderMap, StatusCode},
-    Json,
-};
+use axum::{extract::State, http::HeaderMap, Json};
 use chrono::{DateTime, Utc};
 use lullaby_common::{CredentialType, LoginMethod, User};
 use lullaby_core::{JwtService, PasswordService};
 use lullaby_storage::parse_user_agent;
 use serde::{Deserialize, Serialize};
 
+use super::mfa_policy::SignInOutcome;
 use super::org_sign_in::{require_org_sign_in_for_email, SignInError, SignInMethod};
-use super::register::ErrorResponse;
+use crate::error::{ApiError, ErrorCode};
 use crate::protection::{self, Ctx, Who};
 use crate::AppState;
 
@@ -145,53 +142,51 @@ pub struct RegisterEmailStartResponse {
     request_body = RegisterEmailStartRequest,
     responses(
         (status = 200, description = "Success", body = RegisterEmailStartResponse),
-        (status = 409, description = "Conflict", body = crate::openapi::ApiErrorPlain),
-        (status = 429, description = "Too many requests", body = crate::openapi::ApiErrorPlain),
-        (status = 503, description = "Unavailable", body = crate::openapi::ApiErrorPlain),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain)
+        (status = 409, description = "Conflict", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody),
+        (status = 503, description = "Unavailable", body = crate::openapi::ErrorBody),
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn register_email_start(
     State(state): State<AppState>,
     headers: axum::http::HeaderMap,
     Json(req): Json<RegisterEmailStartRequest>,
-) -> Result<Json<RegisterEmailStartResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<RegisterEmailStartResponse>, ApiError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     super::sign_in_experience::require_captcha(
         &state,
         &headers,
         req.client_id.as_deref(),
         req.captcha_token.as_deref(),
     )
-    .await
-    .map_err(super::sign_in_experience::plain_error)?;
+    .await?;
     super::sign_in_experience::require_method(
         &state,
         super::sign_in_experience::Method::SignUp(super::sign_in_experience::Identifier::Email),
     )
-    .await
-    .map_err(super::sign_in_experience::plain_error)?;
+    .await?;
     let email = req.email.trim().to_lowercase();
     if !is_valid_email(&email) {
-        return Err(bad("Enter a valid email address"));
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidEmail,
+            "Enter a valid email address",
+        ));
     }
     let test_code = state
         .email_otp_service
         .test_mode_code(&email, lullaby_core::EmailOtpPurpose::SignUp);
     if !state.email_otp_service.is_enabled() && test_code.is_none() {
-        return Err((
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(ErrorResponse {
-                error: "Email authentication is not configured".into(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::EmailNotConfigured,
+            "Email authentication is not configured",
         ));
     }
     if email_account_exists(&state, &email).await {
-        return Err((
-            StatusCode::CONFLICT,
-            Json(ErrorResponse {
-                error: "An account with this email already exists. Please sign in instead.".into(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::EmailAlreadyRegistered,
+            "An account with this email already exists. Please sign in instead.",
         ));
     }
 
@@ -204,15 +199,14 @@ pub async fn register_email_start(
         .await
         .map_err(|e| {
             tracing::error!("register-email rate-limit check failed: {}", e);
-            internal("Internal error")
+            ApiError::internal()
         })?;
     if !allowed {
-        return Err((
-            StatusCode::TOO_MANY_REQUESTS,
-            Json(ErrorResponse {
-                error: "Too many requests. Please wait a few minutes.".into(),
-            }),
-        ));
+        return Err(ApiError::from_code(
+            ErrorCode::RateLimited,
+            "Too many requests. Please wait a few minutes.",
+        )
+        .with_retry_after(300));
     }
 
     let request_id = state
@@ -226,8 +220,7 @@ pub async fn register_email_start(
         .await
         .map_err(|e| {
             tracing::error!("register-email OTP send failed: {}", e);
-            let (status, body) = super::email_otp::map_send_error(&e);
-            (status, Json(body))
+            super::email_otp::map_send_error(&e)
         })?;
     if test_code.is_some() {
         super::test_mode::audit_use(
@@ -249,7 +242,7 @@ pub async fn register_email_start(
         created_at: Utc::now(),
     };
     if save_pending(&state, &pending).await.is_err() {
-        return Err(internal("Failed to start signup"));
+        return Err(ApiError::internal());
     }
 
     Ok(Json(RegisterEmailStartResponse {
@@ -294,17 +287,17 @@ pub struct StepResponse {
     request_body = RegisterEmailVerifyRequest,
     responses(
         (status = 200, description = "Success", body = StepResponse),
-        (status = 429, response = crate::openapi::EmptyRefusal),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 401, description = "Unauthorized", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain)
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody),
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn register_email_verify(
     State(state): State<AppState>,
     headers: axum::http::HeaderMap,
     Json(req): Json<RegisterEmailVerifyRequest>,
-) -> Result<Json<StepResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<StepResponse>, ApiError> {
     let mut pending = load_pending(&state, &req.signup_token)
         .await
         .ok_or_else(expired_token)?;
@@ -329,7 +322,7 @@ pub async fn register_email_verify(
         }
         pending.email_verified = true;
         if save_pending(&state, &pending).await.is_err() {
-            return Err(internal("Failed to save progress"));
+            return Err(ApiError::internal());
         }
     }
 
@@ -349,17 +342,15 @@ async fn verify_emailed_code(
     ctx: &Ctx,
     email: &str,
     code: &str,
-) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
+) -> Result<(), ApiError> {
     let otp = state
         .email_otp_service
         .find_pending_by_email(email, lullaby_core::EmailOtpPurpose::SignUp)
         .await
         .map_err(super::email_otp::map_verify_error)?
-        .ok_or((
-            StatusCode::UNAUTHORIZED,
-            Json(ErrorResponse {
-                error: "No pending code for this email. Request a new one.".into(),
-            }),
+        .ok_or(ApiError::from_code(
+            ErrorCode::CodeExpired,
+            "No pending code for this email. Request a new one.",
         ))?;
     let verified = match state
         .email_otp_service
@@ -381,11 +372,9 @@ async fn verify_emailed_code(
     };
     if !verified {
         protection::code_failed(state, ctx, Who::Identifier(email)).await;
-        return Err((
-            StatusCode::UNAUTHORIZED,
-            Json(ErrorResponse {
-                error: "Invalid verification code".into(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidCode,
+            "Invalid verification code",
         ));
     }
     Ok(())
@@ -413,39 +402,45 @@ pub struct RegisterEmailPasswordRequest {
     request_body = RegisterEmailPasswordRequest,
     responses(
         (status = 200, description = "Success", body = StepResponse),
-        (status = 429, response = crate::openapi::EmptyRefusal),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain)
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody),
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn register_email_password(
     State(state): State<AppState>,
     Json(req): Json<RegisterEmailPasswordRequest>,
-) -> Result<Json<StepResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<StepResponse>, ApiError> {
     let mut pending = load_pending(&state, &req.signup_token)
         .await
         .ok_or_else(expired_token)?;
 
     if !pending.email_verified {
-        return Err(bad("Verify your email before setting a password"));
+        return Err(ApiError::from_code(
+            ErrorCode::EmailVerificationRequired,
+            "Verify your email before setting a password",
+        ));
     }
     let policy = super::sign_in_experience::password_policy(&state).await;
     if let Err(violations) = policy.validate(&req.password) {
-        return Err(bad(&violations.join("; ")));
+        return Err(ApiError::from_code(
+            ErrorCode::PasswordPolicy,
+            violations.join("; "),
+        ));
     }
     let breach_warning = super::check_breach(&state, &req.password)
         .await
-        .map_err(|e| bad(&e.into_message()))?;
+        .map_err(|e| ApiError::from_code(ErrorCode::PasswordPolicy, e.into_message()))?;
 
     let password_hash = PasswordService::hash_async(req.password.clone())
         .await
         .map_err(|e| {
             tracing::error!("Failed to hash password: {}", e);
-            internal("Failed to process signup")
+            ApiError::internal()
         })?;
     pending.password_hash = Some(password_hash);
     if save_pending(&state, &pending).await.is_err() {
-        return Err(internal("Failed to save progress"));
+        return Err(ApiError::internal());
     }
 
     Ok(Json(StepResponse {
@@ -481,10 +476,17 @@ pub struct RegisterEmailCompleteResponse {
     pub expires_in: u64,
     pub is_new_user: bool,
     pub session_id: String,
+    /// The account has no second factor and the MFA policy asks clients to offer one
+    /// (`mandatory`, `prompt_only_at_sign_in`, `prompt_at_sign_in_and_sign_up`). Sign-up is not
+    /// blocked by it; the app or site decides whether to show a passkey step.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mfa_prompt: Option<bool>,
 }
 
 /// Create the real account from a fully-populated pending registration and
-/// issue tokens. Consumes (deletes) the pending record on success.
+/// issue tokens, or, when an organization that owns the address's domain requires MFA, the
+/// enrolment challenge instead. The global `mandatory` policy returns tokens with `mfa_prompt`. Consumes (deletes) the pending
+/// record on success.
 ///
 /// # Errors
 /// - `400` expired token / signup not finished (email unverified or no password)
@@ -496,21 +498,22 @@ pub struct RegisterEmailCompleteResponse {
     operation_id = "register_email_complete",
     request_body = RegisterEmailCompleteRequest,
     responses(
-        (status = 200, description = "Success", body = RegisterEmailCompleteResponse),
+        (status = 200, description = "Tokens (with `mfa_prompt` when the MFA policy asks for a passkey), or the enrolment challenge when the domain's organization requires MFA", body = SignInOutcome<RegisterEmailCompleteResponse>),
         (status = 403, description = "Refused", body = crate::handlers::org_sign_in::OrgSignInRefusal),
-        (status = 429, response = crate::openapi::EmptyRefusal),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 401, description = "Unauthorized", body = crate::openapi::ApiErrorPlain),
-        (status = 409, description = "Conflict", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
-        (status = 503, description = "Unavailable", body = crate::openapi::ApiErrorPlain)
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody),
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody),
+        (status = 409, description = "Conflict", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 503, description = "Unavailable", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn register_email_complete(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(req): Json<RegisterEmailCompleteRequest>,
-) -> Result<Json<RegisterEmailCompleteResponse>, SignInError> {
+) -> Result<Json<SignInOutcome<RegisterEmailCompleteResponse>>, SignInError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     let pending = load_pending(&state, &req.signup_token)
         .await
         .ok_or_else(expired_token)?;
@@ -524,23 +527,29 @@ async fn complete_registration(
     headers: HeaderMap,
     req: RegisterEmailCompleteRequest,
     pending: PendingRegistration,
-) -> Result<Json<RegisterEmailCompleteResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<SignInOutcome<RegisterEmailCompleteResponse>>, ApiError> {
     if !pending.email_verified {
-        return Err(bad("Verify your email first"));
+        return Err(ApiError::from_code(
+            ErrorCode::EmailVerificationRequired,
+            "Verify your email first",
+        ));
     }
     let password_hash = match pending.password_hash.clone() {
         Some(h) => h,
-        None => return Err(bad("Set a password first")),
+        None => {
+            return Err(ApiError::from_code(
+                ErrorCode::PasswordRequired,
+                "Set a password first",
+            ))
+        }
     };
     let email = pending.email.clone();
 
     if email_account_exists(&state, &email).await {
         delete_pending(&state, &req.signup_token).await;
-        return Err((
-            StatusCode::CONFLICT,
-            Json(ErrorResponse {
-                error: "An account with this email already exists. Please sign in.".into(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::EmailAlreadyRegistered,
+            "An account with this email already exists. Please sign in.",
         ));
     }
 
@@ -560,16 +569,14 @@ async fn complete_registration(
         Ok(()) => {}
         Err(lullaby_common::Error::UserAlreadyExists) => {
             delete_pending(&state, &req.signup_token).await;
-            return Err((
-                StatusCode::CONFLICT,
-                Json(ErrorResponse {
-                    error: "An account with this email already exists. Please sign in.".into(),
-                }),
+            return Err(ApiError::from_code(
+                ErrorCode::EmailAlreadyRegistered,
+                "An account with this email already exists. Please sign in.",
             ));
         }
         Err(e) => {
             tracing::error!("Failed to create user: {}", e);
-            return Err(internal("Failed to create account"));
+            return Err(ApiError::internal());
         }
     }
 
@@ -584,6 +591,20 @@ async fn complete_registration(
     // The email is verified: join the organization that owns its domain, if any, before the
     // tokens are issued so they list the membership.
     super::jit::apply_jit_membership(&state, &user).await;
+
+    // An organization that owns the address's domain and requires MFA decides before any token
+    // exists: the new account has no factor, so it is given the enrolment challenge. The global
+    // `mandatory` policy does not block sign-up; it only sets `mfa_prompt` (founder, 28 Nov 2026).
+    let mfa_gate = super::mfa_policy::sign_up_policy(&state, &user).await?;
+    if mfa_gate == super::mfa_policy::FirstFactorMfa::EnrollmentRequired {
+        let challenge = super::mfa_policy::create_enrollment_challenge(
+            &state,
+            &user,
+            lullaby_common::amr::method::PASSWORD,
+        )
+        .await?;
+        return Ok(Json(SignInOutcome::MfaRequired(Box::new(challenge))));
+    }
 
     let ua = headers
         .get("user-agent")
@@ -617,7 +638,7 @@ async fn complete_registration(
         )
         .map_err(|e| {
             tracing::error!("Failed to create access token: {}", e);
-            internal("Failed to create session")
+            ApiError::internal()
         })?;
 
     let refresh_token = state.jwt_service.create_refresh_token();
@@ -660,7 +681,7 @@ async fn complete_registration(
         .await
         .map_err(|e| {
             tracing::error!("Failed to create session: {}", e);
-            internal("Failed to create session")
+            ApiError::internal()
         })?;
 
     super::login::fire_login_events(
@@ -676,7 +697,7 @@ async fn complete_registration(
 
     tracing::info!(user_id = %user.id, "New user registered via email-first signup");
 
-    Ok(Json(RegisterEmailCompleteResponse {
+    Ok(Json(SignInOutcome::Tokens(RegisterEmailCompleteResponse {
         user_id: user.id.to_string(),
         access_token,
         refresh_token,
@@ -684,7 +705,8 @@ async fn complete_registration(
         expires_in: state.config.jwt.access_token_ttl_secs,
         is_new_user: true,
         session_id: session.id.to_string(),
-    }))
+        mfa_prompt: (mfa_gate == super::mfa_policy::FirstFactorMfa::Prompt).then_some(true),
+    })))
 }
 
 // ============================================================================
@@ -719,7 +741,7 @@ pub struct ResumeResponse {
     request_body = RegisterEmailResumeRequest,
     responses(
         (status = 200, description = "Success", body = ResumeResponse),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn register_email_resume(
@@ -776,30 +798,10 @@ fn is_valid_email(email: &str) -> bool {
         && !parts[1].ends_with('.')
 }
 
-fn expired_token() -> (StatusCode, Json<ErrorResponse>) {
-    (
-        StatusCode::BAD_REQUEST,
-        Json(ErrorResponse {
-            error: "Your signup session expired. Please start again.".into(),
-        }),
-    )
-}
-
-fn bad(msg: &str) -> (StatusCode, Json<ErrorResponse>) {
-    (
-        StatusCode::BAD_REQUEST,
-        Json(ErrorResponse {
-            error: msg.to_string(),
-        }),
-    )
-}
-
-fn internal(msg: &str) -> (StatusCode, Json<ErrorResponse>) {
-    (
-        StatusCode::INTERNAL_SERVER_ERROR,
-        Json(ErrorResponse {
-            error: msg.to_string(),
-        }),
+fn expired_token() -> ApiError {
+    ApiError::from_code(
+        ErrorCode::SignupSessionExpired,
+        "Your signup session expired. Please start again.",
     )
 }
 
@@ -828,7 +830,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread")]
     async fn verify_step_is_503_otp_unavailable_when_storage_is_down() {
         let state = outage_state().await;
-        let (status, body) = verify_emailed_code(
+        let err = verify_emailed_code(
             &state,
             &crate::protection::Ctx::new(&state, &axum::http::HeaderMap::new(), None),
             "outage@example.invalid",
@@ -836,11 +838,8 @@ mod tests {
         )
         .await
         .expect_err("storage outage must fail");
-        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
-        assert_eq!(
-            serde_json::to_value(&body.0).unwrap(),
-            serde_json::json!({"error": "otp_unavailable"})
-        );
+        assert_eq!(err.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(err.code(), "otp_unavailable");
     }
 
     /// Skipped (returns early) unless `LULLABY_TEST_DATABASE_URL` is set: the
@@ -870,6 +869,6 @@ mod tests {
             "{}",
             resp.text()
         );
-        assert_eq!(resp.json(), serde_json::json!({"error": "otp_unavailable"}));
+        assert_eq!(resp.json()["error"], "otp_unavailable");
     }
 }

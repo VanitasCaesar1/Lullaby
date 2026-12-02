@@ -10,7 +10,7 @@ use lullaby_core::Claims;
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 // ==================== Login History ====================
@@ -147,7 +147,7 @@ fn caller_session_id(
     operation_id = "get_sessions",
     responses(
         (status = 200, description = "Success", body = SessionsResponse),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 401, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -235,10 +235,10 @@ pub async fn get_sessions(
     params(("id" = String, Path)),
     responses(
         (status = 204, description = "Success"),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 403, description = "Not your session, or another session while a recovery hold is active and no `session_revoke_held` proof (made with a passkey or the authenticator app) was sent (`error: step_up_required`, `purpose: session_revoke_held`)", body = crate::openapi::ApiErrorCoded),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 403, description = "Not your session, or another session while a recovery hold is active and no `session_revoke_held` proof (made with a passkey or the authenticator app) was sent (`error: step_up_required`, `purpose: session_revoke_held`)", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 401, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -250,7 +250,7 @@ pub async fn revoke_session(
     Path(session_id): Path<String>,
 ) -> Result<StatusCode, ApiError> {
     let session_uuid = Uuid::parse_str(&session_id)
-        .map_err(|_| ApiError::bad_request("invalid_session_id", "Invalid session ID"))?;
+        .map_err(|_| ApiError::from_code(ErrorCode::InvalidSessionId, "Invalid session ID"))?;
 
     // Verify session belongs to user
     let session = state
@@ -258,19 +258,22 @@ pub async fn revoke_session(
         .sessions()
         .get(session_uuid)
         .await?
-        .ok_or(ApiError::not_found(
-            "session_not_found",
+        .ok_or(ApiError::from_code(
+            ErrorCode::SessionNotFound,
             "Session not found",
         ))?;
 
     if session.user_id != user_id {
-        return Err(ApiError::forbidden("not_your_session", "Not your session"));
+        return Err(ApiError::from_code(
+            ErrorCode::NotYourSession,
+            "Not your session",
+        ));
     }
     // A bound session revokes only sessions of its own org; any other id is as good as unknown.
     if let Some(org) = crate::sso_binding::current_or_none().sso_org_id {
         if session.sso_org_id != Some(org) {
-            return Err(ApiError::not_found(
-                "session_not_found",
+            return Err(ApiError::from_code(
+                ErrorCode::SessionNotFound,
                 "Session not found",
             ));
         }
@@ -306,8 +309,8 @@ pub async fn revoke_session(
     operation_id = "revoke_all_sessions",
     responses(
         (status = 200, description = "How many sessions were ended", body = crate::openapi::RevokedCountResponse),
-        (status = 403, description = "A recovery hold is active and no `session_revoke_held` proof (made with a passkey or the authenticator app) was sent (`error: step_up_required`, `purpose: session_revoke_held`)", body = crate::openapi::ApiErrorCoded),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 403, description = "A recovery hold is active and no `session_revoke_held` proof (made with a passkey or the authenticator app) was sent (`error: step_up_required`, `purpose: session_revoke_held`)", body = crate::openapi::ErrorBody),
+        (status = 401, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]

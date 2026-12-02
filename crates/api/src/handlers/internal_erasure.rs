@@ -20,7 +20,6 @@
 
 use axum::{
     extract::{rejection::JsonRejection, Path, State},
-    http::StatusCode,
     response::{IntoResponse, Response},
     Extension, Json,
 };
@@ -32,6 +31,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+use crate::error::{ApiError, ErrorCode};
 use crate::middleware::ServiceClient;
 use crate::AppState;
 
@@ -64,46 +64,35 @@ pub enum InternalErasureError {
 
 impl IntoResponse for InternalErasureError {
     fn into_response(self) -> Response {
-        let (status, code, message, reason) = match self {
-            Self::InvalidRequest(message) => {
-                (StatusCode::BAD_REQUEST, "invalid_request", message, None)
-            }
+        let (code, message, reason) = match self {
+            Self::InvalidRequest(message) => (ErrorCode::InvalidRequest, message, None),
             Self::UserNotFound => (
-                StatusCode::NOT_FOUND,
-                "user_not_found",
+                ErrorCode::UserNotFound,
                 "No such identity and no erasure on record",
                 None,
             ),
             Self::NotErased => (
-                StatusCode::NOT_FOUND,
-                "not_erased",
+                ErrorCode::NotErased,
                 "This identity has no executed erasure",
                 None,
             ),
             Self::NotEligible(reason) => (
-                StatusCode::CONFLICT,
-                "not_eligible",
+                ErrorCode::ErasureNotEligible,
                 "The account cannot be erased until the reason is resolved",
                 Some(reason),
             ),
             Self::IdempotencyConflict => (
-                StatusCode::CONFLICT,
-                "idempotency_conflict",
+                ErrorCode::IdempotencyConflict,
                 "This idempotency key was used for another identity",
                 None,
             ),
-            Self::Internal => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "internal_error",
-                "Internal error",
-                None,
-            ),
+            Self::Internal => return ApiError::internal().into_response(),
         };
-        let mut body = json!({ "error": code, "message": message });
-        if let (Some(reason), Some(map)) = (reason, body.as_object_mut()) {
-            map.insert("reason".to_string(), Value::String(reason.to_string()));
+        let mut error = ApiError::from_code(code, message);
+        if let Some(reason) = reason {
+            error = error.with_field("reason", reason);
         }
-        (status, Json(body)).into_response()
+        error.into_response()
     }
 }
 
@@ -759,7 +748,7 @@ mod tests {
             ),
             (
                 StatusCode::CONFLICT,
-                json!("not_eligible"),
+                json!("erasure_not_eligible"),
                 json!("admin_account")
             )
         );

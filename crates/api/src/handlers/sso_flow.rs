@@ -179,7 +179,7 @@ pub(super) struct Refusal {
 
 impl From<Refusal> for ApiError {
     fn from(r: Refusal) -> Self {
-        ApiError::forbidden(r.code, r.message)
+        ApiError::from_code(super::sso::public_sso_code(r.code), r.message)
     }
 }
 
@@ -1262,10 +1262,10 @@ mod tests {
     fn the_authoritative_refusals_are_public_codes_a_browser_may_see() {
         use super::super::sso::public_sso_code;
         for r in [NOT_PROVISIONED, DEPROVISIONED] {
-            assert_eq!(public_sso_code(r.code), r.code);
+            assert_eq!(public_sso_code(r.code).as_str(), r.code);
         }
         assert_eq!(
-            public_sso_code(MEMBERSHIP_SUSPENDED.code),
+            public_sso_code(MEMBERSHIP_SUSPENDED.code).as_str(),
             "sso_membership_suspended"
         );
     }

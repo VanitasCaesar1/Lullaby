@@ -25,7 +25,7 @@
 //! Every other way to set a password (reset link, phone-code reset, `PUT /password`, the first
 //! phone password, account recovery) clears `must_reset_password` too.
 
-use axum::{extract::State, http::StatusCode, Json};
+use axum::{extract::State, Json};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use chrono::Utc;
 use lullaby_common::{AuditAction, AuditLog, User, UserStatus};
@@ -35,8 +35,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use super::login::LoginResponse;
-use super::register::ErrorResponse;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 const PREFIX: &str = "password_change:";
@@ -44,8 +43,6 @@ const PREFIX: &str = "password_change:";
 pub(crate) const TOKEN_TTL_SECS: u64 = 300;
 /// A real token is 43 characters.
 const MAX_TOKEN_LEN: usize = 200;
-
-pub(crate) const INVALID_TOKEN: &str = "invalid_password_change_token";
 
 fn key(token: &str) -> String {
     format!("{PREFIX}{}", JwtService::hash_refresh_token(token))
@@ -81,10 +78,7 @@ impl Scope {
 }
 
 /// Store a change token for `user` and build the `/login` answer that carries it.
-pub(crate) async fn challenge(
-    state: &AppState,
-    user: &User,
-) -> Result<LoginResponse, (StatusCode, Json<ErrorResponse>)> {
+pub(crate) async fn challenge(state: &AppState, user: &User) -> Result<LoginResponse, ApiError> {
     issue(state, user, Scope::StartingPassword).await
 }
 
@@ -94,15 +88,11 @@ pub(crate) async fn challenge(
 pub(crate) async fn challenge_for_breach(
     state: &AppState,
     user: &User,
-) -> Result<LoginResponse, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<LoginResponse, ApiError> {
     issue(state, user, Scope::Breach).await
 }
 
-async fn issue(
-    state: &AppState,
-    user: &User,
-    scope: Scope,
-) -> Result<LoginResponse, (StatusCode, Json<ErrorResponse>)> {
+async fn issue(state: &AppState, user: &User, scope: Scope) -> Result<LoginResponse, ApiError> {
     let mut bytes = [0u8; 32];
     OsRng.fill_bytes(&mut bytes);
     let token = URL_SAFE_NO_PAD.encode(bytes);
@@ -113,12 +103,13 @@ async fn issue(
         .await
         .map_err(|e| {
             tracing::error!(error = %e, "Failed to store a password change token");
-            super::sign_in_experience::plain_error(ApiError::unavailable(
-                "service_unavailable",
+            ApiError::from_code(
+                ErrorCode::PasswordChangeUnavailable,
                 "Service temporarily unavailable. Try again shortly.",
-            ))
+            )
         })?;
     tracing::info!(user_id = %user.id, scope = ?scope, "Password change token issued");
+    crate::sign_in_counters::note_password_change_required();
     Ok(LoginResponse {
         password_change_required: Some(true),
         password_change_token: Some(token),
@@ -133,8 +124,8 @@ pub struct PasswordChangeRequest {
 }
 
 fn invalid_token() -> ApiError {
-    ApiError::bad_request(
-        INVALID_TOKEN,
+    ApiError::from_code(
+        ErrorCode::PasswordChangeExpired,
         "This link to set your password has expired. Sign in again.",
     )
 }
@@ -152,8 +143,8 @@ fn invalid_token() -> ApiError {
     request_body = PasswordChangeRequest,
     responses(
         (status = 200, description = "Password changed", body = crate::openapi::MessageResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn complete_password_change(
@@ -187,8 +178,8 @@ pub async fn complete_password_change(
     // The new password, checked before the token is spent.
     let policy = super::sign_in_experience::password_policy(&state).await;
     if let Err(violations) = policy.validate(&req.new_password) {
-        return Err(ApiError::bad_request(
-            "password_policy",
+        return Err(ApiError::from_code(
+            ErrorCode::PasswordPolicy,
             violations.join("; "),
         ));
     }
@@ -197,8 +188,8 @@ pub async fn complete_password_change(
         .await
         .unwrap_or(false)
     {
-        return Err(ApiError::bad_request(
-            "password_reused",
+        return Err(ApiError::from_code(
+            ErrorCode::PasswordReused,
             match scope {
                 Scope::StartingPassword => "Choose a new password, not the one you were given",
                 Scope::Breach => "Choose a new password, not the one you signed in with",

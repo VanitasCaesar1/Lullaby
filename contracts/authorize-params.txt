@@ -1,0 +1,14 @@
+# The parameters of /authorize and what each does (docs/designs/flows-and-contracts.md §2).
+# Exported from AUTHORIZE_PARAMS in crates/api/src/handlers/authorize.rs.
+# One entry per line: name<TAB>attributes, sorted. Written by `UPDATE_CONTRACTS=1`; see README.md.
+acr_values	ignored
+claims	ignored
+domain_hint	ignored
+id_token_hint	ignored
+login_hint	supported
+max_age	ignored
+organization	supported
+prompt	supported
+request	refused
+screen_hint	supported
+ui_locales	supported

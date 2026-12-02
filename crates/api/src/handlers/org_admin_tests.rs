@@ -141,9 +141,12 @@ async fn pool() -> sqlx::PgPool {
         .unwrap()
 }
 
-/// The wire error is `{"error": "<message>"}`; the code stays server side.
+/// The wire error is `{"error": "<code>", "message": "<English>"}`.
 fn assert_error(res: &TestResponse, contains: &str) {
-    let msg = res.json()["error"].as_str().unwrap_or_default().to_string();
+    let msg = res.json()["message"]
+        .as_str()
+        .unwrap_or_default()
+        .to_string();
     assert!(
         msg.contains(contains),
         "{msg:?} should contain {contains:?}"
@@ -1679,7 +1682,13 @@ async fn a_platform_admin_needs_a_proof_to_remove_a_co_owner() {
     let member_uri = f.uri(&format!("/members/{}", co.user.id));
     let res = authed(&f.app, Method::DELETE, &member_uri, &admin.1, None).await;
     assert_eq!(res.status, StatusCode::FORBIDDEN, "{}", res.text());
-    assert_eq!(res.json(), json!({"error": "step_up_required"}));
+    assert_eq!(
+        res.json(),
+        json!({
+            "error": "step_up_required",
+            "message": crate::handlers::console_guard::STEP_UP_MESSAGE,
+        })
+    );
 
     let proof = format!("spt_{}", Uuid::new_v4());
     f.state

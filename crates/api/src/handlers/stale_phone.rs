@@ -180,6 +180,17 @@ pub(crate) async fn refusal(
     })
 }
 
+/// `403 phone_sign_in_stale` in the one error shape, with `email_hint` when the login has one.
+impl From<StalePhoneRefusal> for crate::error::ApiError {
+    fn from(refusal: StalePhoneRefusal) -> Self {
+        let error = Self::from_code(crate::error::ErrorCode::PhoneSignInStale, refusal.message);
+        match refusal.email_hint {
+            Some(hint) => error.with_field("email_hint", hint),
+            None => error,
+        }
+    }
+}
+
 /// The login a right code to `phone` would sign in to, without changing anything: the verified
 /// phone credential's owner, else the legacy `users.phone` match. `None` for a number no login
 /// has, which signs up as before.

@@ -19,13 +19,12 @@
 //! shared counter to read, and refusing every start on a cache outage would turn that outage
 //! into an SSO outage.
 
-use axum::http::StatusCode;
 use chrono::Utc;
 use uuid::Uuid;
 
 use lullaby_common::Organization;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// Pending starts of one organization in a 10-minute bucket, above which a start is refused.
@@ -47,10 +46,9 @@ pub(super) fn pending_key(org_id: Uuid, bucket: i64) -> String {
     format!("sso_pending:{org_id}:{bucket}")
 }
 
-fn busy(status: StatusCode) -> ApiError {
-    ApiError::coded(
-        status,
-        "sso_busy",
+fn busy(code: ErrorCode) -> ApiError {
+    ApiError::from_code(
+        code,
         "Sign-in through your organization is busy, try again in a few minutes",
     )
 }
@@ -64,7 +62,7 @@ pub(super) async fn admit_start(state: &AppState, org: &Organization) -> Result<
         .await;
     if !within_rate {
         tracing::warn!(org_id = %org.id, "SSO start rate of an organization exceeded");
-        return Err(busy(StatusCode::TOO_MANY_REQUESTS));
+        return Err(busy(ErrorCode::SsoBusy));
     }
 
     let key = pending_key(org.id, bucket_of(Utc::now().timestamp()));
@@ -83,7 +81,7 @@ pub(super) async fn admit_start(state: &AppState, org: &Organization) -> Result<
     super::metrics::count_sso_start_capped(org.id);
     tracing::error!(org_id = %org.id, pending, "SSO pending sign-ins are over the cap; start refused");
     notify_platform(state, org).await;
-    Err(busy(StatusCode::SERVICE_UNAVAILABLE))
+    Err(busy(ErrorCode::SsoBusy))
 }
 
 /// E-mail the platform team about a capped organization, once an hour per organization. Never

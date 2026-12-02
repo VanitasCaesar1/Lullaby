@@ -1,6 +1,6 @@
 ---
 name: testing
-description: How to write and run tests in lullaby: the in-process handler harness, DB-backed tests on lullaby_test_* databases only, concurrency tests for consumes, soft-token WebAuthn tests.
+description: How to write and run tests in lullaby: the in-process handler harness, DB-backed tests on lullaby_test_* databases only, concurrency tests for consumes, soft-token WebAuthn tests, the Playwright browser suite for the hosted pages.
 ---
 
 # Testing
@@ -54,3 +54,19 @@ cargo test -p lullaby-api handlers::email_otp     # one module
 `scripts/smoke.sh` runs the real binary against a fresh `lullaby_test_*` database and drives sign-up, sign-in, the
 first Owner, OAuth with PKCE, refresh, revocation and a machine client with curl
 (`docs/src/contributing/development.md`).
+
+## Browser suite (`web/e2e`)
+Read "The browser suite" in `docs/src/contributing/development.md` first. In short:
+- Run it from `web/`: `npm run e2e` (WebKit desktop, the default; a Mac without Chrome has only WebKit, do not install
+  other browsers), `E2E_MATRIX=pr npm run e2e`, and `E2E_MATRIX=full npm run e2e` (all six projects, in CI or in the
+  public Playwright Linux container). Needs `target/debug/lullaby` built, Postgres (`E2E_PG`, default
+  `postgres://localhost`), `redis-server`, and a database name that starts with `lullaby_test_` (the suite makes its own).
+- A hosted-page change adds or updates a browser test. Specs live in `web/e2e/flows/`; steps are found through
+  `fixtures/hosted.ts` (accessible names in English until `data-lx-step` exists), never a CSS class.
+- Each test gets its own identity (`identity`, `another(label)`, `account()`), its own `X-Real-IP` and its own OAuth
+  request (`app.request()`, `app.returned()`). Codes and links the server emails or texts are read from the capture
+  server (`mailbox`). Authenticator codes: `fixtures/totp.ts` (one enrol and one sign-in per account without waiting).
+- Designed but unbuilt behaviour: `waitsFor('<item>', '<what>')` (a `test.fail`); it must name the item of
+  `docs/designs/flows-and-contracts.md`. `E2E_SHOW_GAPS=1` shows why it fails.
+- Flaky: a person marks it `test.fixme` with an issue link; a release needs no `test.fixme` on a test titled `CUJ <n>: ...`.
+- Do not change a test to match a regression: if the page changed on purpose, change the test and say why.

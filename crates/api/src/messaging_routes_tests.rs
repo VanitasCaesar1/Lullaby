@@ -399,7 +399,7 @@ async fn saving_needs_a_proof_and_valid_fields() {
     }
     // Unknown provider, unknown field, unknown secret, unknown channel.
     let res = f.put("email", json!({"provider": "carrier-pigeon"})).await;
-    assert_eq!(res.json()["error"], "unknown_provider");
+    assert_eq!(res.json()["error"], "unknown_messaging_provider");
     let res = f
         .put("email", json!({"provider": "resend", "settings": {"from_email": "id@example.com", "colour": "red"}}))
         .await;
@@ -678,7 +678,7 @@ async fn a_test_send_goes_through_the_provider_in_use_is_recorded_and_limited() 
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
 
     let res = f.test_send("email", "not-an-address").await;
-    assert_eq!(res.json()["error"], "invalid_to");
+    assert_eq!(res.json()["error"], "invalid_test_recipient");
     let res = f.test_send("email", "admin@example.com").await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
     assert_eq!(res.json(), json!({"ok": true, "provider": "webhook"}));
@@ -715,7 +715,7 @@ async fn a_test_send_goes_through_the_provider_in_use_is_recorded_and_limited() 
 
     // SMS: an E.164 number only, then through the SMS provider.
     let res = f.test_send("sms", "4155550100").await;
-    assert_eq!(res.json()["error"], "invalid_to");
+    assert_eq!(res.json()["error"], "invalid_test_recipient");
     let res = f
         .put(
             "sms",

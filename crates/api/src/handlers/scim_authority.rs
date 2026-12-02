@@ -4,11 +4,10 @@
 //! "Authoritative" only counts while `SCIM_ENABLED` is on: with the flag off nothing SCIM reaches a
 //! sign-in, a seat or a policy.
 
-use axum::http::StatusCode;
 use lullaby_storage::scim::DirectoryState;
 use uuid::Uuid;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// Whether the organization has a directory that is authoritative (and directory sync is on).
@@ -30,9 +29,8 @@ pub(crate) async fn directory_authoritative(
 /// `409 directory_authoritative`: what an auto-provisioning or auto-join change is refused with
 /// while the directory decides who has a seat.
 pub(crate) fn directory_authoritative_error() -> ApiError {
-    ApiError::coded(
-        StatusCode::CONFLICT,
-        "directory_authoritative",
+    ApiError::from_code(
+        ErrorCode::DirectoryAuthoritative,
         "Your directory decides who gets a seat, so automatic accounts and auto-join are off. \
          Pause directory sync first",
     )
@@ -71,8 +69,8 @@ pub(super) const AUTHORITY_PURPOSE: &str = "scim_authority";
 /// A dry run counts for a switch this long.
 pub const DRY_RUN_VALID_HOURS: i64 = 24;
 
-fn conflict(code: &'static str, message: &'static str) -> ApiError {
-    ApiError::coded(StatusCode::CONFLICT, code, message)
+fn conflict(code: ErrorCode, message: &'static str) -> ApiError {
+    ApiError::from_code(code, message)
 }
 
 #[derive(Debug, Deserialize)]
@@ -159,7 +157,7 @@ async fn ensure_no_link_tokens(
         return Ok(());
     }
     Err(conflict(
-        "setup_link_tokens_live",
+        ErrorCode::SetupLinkTokensLive,
         "A token made through an IT setup link is still live. Revoke it, or replace it with a token you make yourself, before the directory decides who gets a seat. The dry run lists these tokens",
     ))
 }
@@ -176,19 +174,19 @@ async fn ensure_can_decide_seats(
     let scim = state.storage.scim();
     if rule == SeatRule::MappedGroups && scim.mappings(org.id).await?.is_empty() {
         return Err(conflict(
-            "no_mappings",
+            ErrorCode::NoMappings,
             "Map at least one group to a role first, or give every person in the directory a seat",
         ));
     }
     if org.settings.auto_provision_users {
         return Err(conflict(
-            "auto_provision_enabled",
+            ErrorCode::AutoProvisionEnabled,
             "Turn off automatic accounts in the sign-in policy first: the directory decides who gets a seat",
         ));
     }
     if scim.has_jit_domain(org.id).await? {
         return Err(conflict(
-            "jit_enabled",
+            ErrorCode::JitEnabled,
             "Turn off auto-join by email domain first: the directory decides who gets a seat",
         ));
     }
@@ -197,7 +195,7 @@ async fn ensure_can_decide_seats(
     // the internal API can have a nil `owner_id`, so the owner seat must be there.
     if !scim.has_active_exempt_seat(conn, org.id).await? {
         return Err(conflict(
-            "no_owner",
+            ErrorCode::NoOwner,
             "The organization has no owner with an active seat. Give an owner a seat first: the directory never changes an owner's seat",
         ));
     }
@@ -263,7 +261,7 @@ pub(crate) async fn change_state(
                 && seat_rule.is_none_or(|r| r == directory.seat_rule());
             if !fresh_dry_run {
                 return Err(conflict(
-                    "dry_run_required",
+                    ErrorCode::DryRunRequired,
                     "Run the dry run first and look at what the switch would do. It counts for 24 hours",
                 ));
             }
@@ -317,13 +315,13 @@ pub(crate) async fn change_state(
         }
         (DirectoryState::Paused, _) => {
             return Err(conflict(
-                "resume_to_previous_state",
+                ErrorCode::InvalidResumeState,
                 "A paused directory resumes to the state it had",
             ))
         }
         _ => {
             return Err(conflict(
-                "invalid_state_change",
+                ErrorCode::InvalidStateChange,
                 "That change is not possible",
             ))
         }
@@ -396,9 +394,8 @@ async fn directory_of(state: &AppState, org_id: Uuid) -> Result<ScimDirectory, A
         .directory_for_org(org_id)
         .await?
         .ok_or_else(|| {
-            ApiError::coded(
-                StatusCode::NOT_FOUND,
-                "directory_not_found",
+            ApiError::from_code(
+                ErrorCode::DirectoryNotFound,
                 "This organization has no directory",
             )
         })
@@ -454,9 +451,8 @@ pub async fn put_state(
     let target = match request.state.as_deref() {
         None => directory.state(),
         Some(s) => DirectoryState::parse(s).ok_or_else(|| {
-            ApiError::coded(
-                StatusCode::BAD_REQUEST,
-                "invalid_state",
+            ApiError::from_code(
+                ErrorCode::InvalidState,
                 "Choose observing, authoritative or paused",
             )
         })?,
@@ -464,11 +460,7 @@ pub async fn put_state(
     let rule = match request.seat_rule.as_deref() {
         None => None,
         Some(s) => Some(SeatRule::parse(s).ok_or_else(|| {
-            ApiError::coded(
-                StatusCode::BAD_REQUEST,
-                "invalid_seat_rule",
-                "Choose mapped_groups or all",
-            )
+            ApiError::from_code(ErrorCode::InvalidSeatRule, "Choose mapped_groups or all")
         })?),
     };
     let from = directory.state();
@@ -487,9 +479,8 @@ pub async fn put_state(
             Ok(owner) => owner,
             Err(refused) => {
                 if holds_administrative_power(&state, org_id, user_id).await? {
-                    return Err(ApiError::coded(
-                        StatusCode::FORBIDDEN,
-                        "directory_admin_cannot_pause",
+                    return Err(ApiError::from_code(
+                        ErrorCode::DirectoryAdminCannotPause,
                         "Only an owner can pause the directory",
                     ));
                 }
@@ -531,7 +522,7 @@ pub async fn put_state(
         .ok_or_else(|| ApiError::internal_from("the directory vanished"))?;
     if locked.state() != from {
         return Err(conflict(
-            "state_changed",
+            ErrorCode::StateChanged,
             "The directory changed while you were working. Reload and try again",
         ));
     }

@@ -28,6 +28,7 @@ const APP: OAuthParams = {
   scope: 'openid profile email',
   responseType: 'code',
   loginHint: 'asha.rao@corp.example',
+  screenHint: 'sign-up',
   prompt: 'login',
   nonce: 'n-0S6_WzA2Mj',
 }
@@ -35,15 +36,25 @@ const APP: OAuthParams = {
 const sso403 = (body: Record<string, unknown>) => new ApiError(403, 'sso_required', { error: 'sso_required', ...body })
 
 describe('OAuth parameters survive the hop through the IdP', () => {
-  it('turns into a query string and back without losing or changing a field', () => {
-    expect(getOAuthParams(`?${oauthToSearch(APP)}`)).toEqual(APP)
+  it('turns into a query string and back without losing or changing a field, except the login hint', () => {
+    expect(getOAuthParams(`?${oauthToSearch(APP)}`)).toEqual({ ...APP, loginHint: '' })
+    expect(oauthToSearch(APP)).not.toContain('login_hint')
+    expect(oauthToSearch(APP)).not.toContain('asha.rao')
+  })
+
+  it('keeps screen_hint=sign-up and drops any other value', () => {
+    expect(getOAuthParams('?screen_hint=sign-up').screenHint).toBe('sign-up')
+    expect(getOAuthParams('?screen_hint=sign-in').screenHint).toBe('')
+    expect(getOAuthParams('?screen_hint=signup').screenHint).toBe('')
   })
 
   it('is parked under a flow id and read back whole', () => {
     const store = memoryStore()
     const flowId = beginSsoFlow(APP, '/account/security', store, 1_000)
     expect(flowId).toMatch(/^[A-Za-z0-9_-]{32}$/)
-    expect(readSsoFlow(store, 2_000)).toEqual({ flowId, oauth: APP, returnTo: '/account/security' })
+    // The parked copy carries no login hint: nothing stored holds the address.
+    expect(store.raw.get('lullaby_sso_flow')).not.toContain('asha.rao')
+    expect(readSsoFlow(store, 2_000)).toEqual({ flowId, oauth: { ...APP, loginHint: '' }, returnTo: '/account/security' })
     // Reading does not use it up: the page reads, finishes, then ends it.
     expect(readSsoFlow(store, 3_000)?.flowId).toBe(flowId)
     endSsoFlow(store)

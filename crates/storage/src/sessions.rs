@@ -577,6 +577,56 @@ impl SessionStore {
         Ok(result.rows_affected() == 1)
     }
 
+    /// Add `methods` to the `auth_amr` of one live session of `user_id` that is not bound to an
+    /// organization's IdP, keeping the `mfa` marker and `auth_acr` as a sign-in with those methods
+    /// would have recorded them. Locks the row, so two enrolments in one session both land.
+    /// Returns the `amr` now stored, or `None` when the session is not live, not this user's, or
+    /// SSO-bound (nothing changes). Never touches another session.
+    pub async fn add_session_amr(
+        &self,
+        session_id: Uuid,
+        user_id: Uuid,
+        methods: &[String],
+    ) -> Result<Option<Vec<String>>> {
+        let ctx = |e: sqlx::Error| Error::Storage(format!("Failed to upgrade session amr: {}", e));
+        let mut tx = self.pool.begin().await.map_err(ctx)?;
+        let row: Option<(Option<Vec<String>>,)> = sqlx::query_as(
+            "SELECT auth_amr FROM sessions \
+              WHERE id = $1 AND user_id = $2 AND NOT is_revoked AND sso_org_id IS NULL \
+              FOR UPDATE",
+        )
+        .bind(session_id)
+        .bind(user_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(ctx)?;
+        let Some((current,)) = row else {
+            return Ok(None);
+        };
+        let mut amr = current.unwrap_or_default();
+        for m in methods {
+            if !amr.contains(m) {
+                amr.push(m.clone());
+            }
+        }
+        let amr = lullaby_common::amr::with_mfa_marker(&amr);
+        let multi = lullaby_common::amr::is_multi_factor(&amr);
+        sqlx::query(
+            "UPDATE sessions SET auth_amr = $2, \
+                 auth_acr = CASE WHEN $3 THEN $4 ELSE auth_acr END \
+              WHERE id = $1",
+        )
+        .bind(session_id)
+        .bind(&amr)
+        .bind(multi)
+        .bind(lullaby_common::ACR_MFA)
+        .execute(&mut *tx)
+        .await
+        .map_err(ctx)?;
+        tx.commit().await.map_err(ctx)?;
+        Ok(Some(amr))
+    }
+
     /// Record the active organization on a session (what `/refresh` and `GET /profile` read).
     /// The new organization's session limits are stamped, but a limit already on the session is
     /// never relaxed: the stricter of the two stays.

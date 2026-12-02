@@ -7,7 +7,7 @@ use lullaby_common::{Group, GroupMember, GroupRole};
 use serde::Deserialize;
 use uuid::Uuid;
 
-use super::register::ErrorResponse;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 #[derive(Deserialize)]
@@ -38,7 +38,7 @@ pub async fn create_group(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
     Json(req): Json<CreateGroupRequest>,
-) -> Result<(StatusCode, Json<Group>), (StatusCode, Json<ErrorResponse>)> {
+) -> Result<(StatusCode, Json<Group>), ApiError> {
     let now = chrono::Utc::now();
     let group = Group {
         id: Uuid::new_v4(),
@@ -52,12 +52,7 @@ pub async fn create_group(
 
     state.storage.groups().create(&group).await.map_err(|e| {
         tracing::error!("Failed to create group: {}", e);
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "Failed to create group".into(),
-            }),
-        )
+        ApiError::internal()
     })?;
 
     // Add creator as owner
@@ -82,7 +77,7 @@ pub async fn create_group(
 pub async fn list_groups(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
-) -> Result<Json<Vec<Group>>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<Vec<Group>>, ApiError> {
     let groups = state
         .storage
         .groups()
@@ -90,12 +85,7 @@ pub async fn list_groups(
         .await
         .map_err(|e| {
             tracing::error!("Failed to list groups: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to list groups".into(),
-                }),
-            )
+            ApiError::internal()
         })?;
     Ok(Json(groups))
 }
@@ -105,28 +95,16 @@ pub async fn get_group(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
     Path(group_id): Path<Uuid>,
-) -> Result<Json<Group>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<Group>, ApiError> {
     // Verify membership
     state
         .storage
         .groups()
         .get_member(group_id, user_id)
         .await
-        .map_err(|_| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".into(),
-                }),
-            )
-        })?
+        .map_err(|_| ApiError::internal())?
         .ok_or_else(|| {
-            (
-                StatusCode::FORBIDDEN,
-                Json(ErrorResponse {
-                    error: "Not a member of this group".into(),
-                }),
-            )
+            ApiError::from_code(ErrorCode::NotAGroupMember, "Not a member of this group")
         })?;
 
     let group = state
@@ -134,22 +112,8 @@ pub async fn get_group(
         .groups()
         .get(group_id)
         .await
-        .map_err(|_| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".into(),
-                }),
-            )
-        })?
-        .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(ErrorResponse {
-                    error: "Group not found".into(),
-                }),
-            )
-        })?;
+        .map_err(|_| ApiError::internal())?
+        .ok_or_else(|| ApiError::from_code(ErrorCode::GroupNotFound, "Group not found"))?;
     Ok(Json(group))
 }
 
@@ -159,34 +123,18 @@ pub async fn update_group(
     Extension(user_id): Extension<Uuid>,
     Path(group_id): Path<Uuid>,
     Json(req): Json<UpdateGroupRequest>,
-) -> Result<Json<Group>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<Group>, ApiError> {
     let member = state
         .storage
         .groups()
         .get_member(group_id, user_id)
         .await
-        .map_err(|_| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".into(),
-                }),
-            )
-        })?
-        .ok_or_else(|| {
-            (
-                StatusCode::FORBIDDEN,
-                Json(ErrorResponse {
-                    error: "Not a member".into(),
-                }),
-            )
-        })?;
+        .map_err(|_| ApiError::internal())?
+        .ok_or_else(|| ApiError::from_code(ErrorCode::NotAGroupMember, "Not a member"))?;
     if !member.role.can_manage_members() {
-        return Err((
-            StatusCode::FORBIDDEN,
-            Json(ErrorResponse {
-                error: "Insufficient permissions".into(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::InsufficientGroupRole,
+            "Insufficient permissions",
         ));
     }
 
@@ -195,22 +143,8 @@ pub async fn update_group(
         .groups()
         .get(group_id)
         .await
-        .map_err(|_| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".into(),
-                }),
-            )
-        })?
-        .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(ErrorResponse {
-                    error: "Group not found".into(),
-                }),
-            )
-        })?;
+        .map_err(|_| ApiError::internal())?
+        .ok_or_else(|| ApiError::from_code(ErrorCode::GroupNotFound, "Group not found"))?;
 
     if let Some(name) = req.name {
         group.name = name;
@@ -220,14 +154,12 @@ pub async fn update_group(
     }
     group.updated_at = chrono::Utc::now();
 
-    state.storage.groups().update(&group).await.map_err(|_| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "Failed to update group".into(),
-            }),
-        )
-    })?;
+    state
+        .storage
+        .groups()
+        .update(&group)
+        .await
+        .map_err(|_| ApiError::internal())?;
     Ok(Json(group))
 }
 
@@ -236,44 +168,26 @@ pub async fn delete_group(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
     Path(group_id): Path<Uuid>,
-) -> Result<StatusCode, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<StatusCode, ApiError> {
     let member = state
         .storage
         .groups()
         .get_member(group_id, user_id)
         .await
-        .map_err(|_| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".into(),
-                }),
-            )
-        })?
-        .ok_or_else(|| {
-            (
-                StatusCode::FORBIDDEN,
-                Json(ErrorResponse {
-                    error: "Not a member".into(),
-                }),
-            )
-        })?;
+        .map_err(|_| ApiError::internal())?
+        .ok_or_else(|| ApiError::from_code(ErrorCode::NotAGroupMember, "Not a member"))?;
     if !member.role.can_delete_group() {
-        return Err((
-            StatusCode::FORBIDDEN,
-            Json(ErrorResponse {
-                error: "Only the owner can delete a group".into(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::GroupOwnerRequired,
+            "Only the owner can delete a group",
         ));
     }
-    state.storage.groups().delete(group_id).await.map_err(|_| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "Failed to delete group".into(),
-            }),
-        )
-    })?;
+    state
+        .storage
+        .groups()
+        .delete(group_id)
+        .await
+        .map_err(|_| ApiError::internal())?;
 
     // Audit: group deleted
     let audit = lullaby_common::AuditLog::new(user_id, lullaby_common::AuditAction::GroupDeleted)
@@ -289,34 +203,18 @@ pub async fn add_group_member(
     Extension(user_id): Extension<Uuid>,
     Path(group_id): Path<Uuid>,
     Json(req): Json<AddMemberRequest>,
-) -> Result<(StatusCode, Json<GroupMember>), (StatusCode, Json<ErrorResponse>)> {
+) -> Result<(StatusCode, Json<GroupMember>), ApiError> {
     let caller = state
         .storage
         .groups()
         .get_member(group_id, user_id)
         .await
-        .map_err(|_| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".into(),
-                }),
-            )
-        })?
-        .ok_or_else(|| {
-            (
-                StatusCode::FORBIDDEN,
-                Json(ErrorResponse {
-                    error: "Not a member".into(),
-                }),
-            )
-        })?;
+        .map_err(|_| ApiError::internal())?
+        .ok_or_else(|| ApiError::from_code(ErrorCode::NotAGroupMember, "Not a member"))?;
     if !caller.role.can_manage_members() {
-        return Err((
-            StatusCode::FORBIDDEN,
-            Json(ErrorResponse {
-                error: "Insufficient permissions".into(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::InsufficientGroupRole,
+            "Insufficient permissions",
         ));
     }
 
@@ -339,12 +237,7 @@ pub async fn add_group_member(
         .await
         .map_err(|e| {
             tracing::error!("Failed to add member: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to add member".into(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     // Audit: group member added
@@ -364,43 +257,22 @@ pub async fn list_group_members(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
     Path(group_id): Path<Uuid>,
-) -> Result<Json<Vec<GroupMember>>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<Vec<GroupMember>>, ApiError> {
     // Verify membership
     state
         .storage
         .groups()
         .get_member(group_id, user_id)
         .await
-        .map_err(|_| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".into(),
-                }),
-            )
-        })?
-        .ok_or_else(|| {
-            (
-                StatusCode::FORBIDDEN,
-                Json(ErrorResponse {
-                    error: "Not a member".into(),
-                }),
-            )
-        })?;
+        .map_err(|_| ApiError::internal())?
+        .ok_or_else(|| ApiError::from_code(ErrorCode::NotAGroupMember, "Not a member"))?;
 
     let members = state
         .storage
         .groups()
         .list_members(group_id)
         .await
-        .map_err(|_| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to list members".into(),
-                }),
-            )
-        })?;
+        .map_err(|_| ApiError::internal())?;
     Ok(Json(members))
 }
 
@@ -410,34 +282,18 @@ pub async fn update_group_member_role(
     Extension(user_id): Extension<Uuid>,
     Path((group_id, member_user_id)): Path<(Uuid, Uuid)>,
     Json(req): Json<UpdateMemberRoleRequest>,
-) -> Result<StatusCode, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<StatusCode, ApiError> {
     let caller = state
         .storage
         .groups()
         .get_member(group_id, user_id)
         .await
-        .map_err(|_| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".into(),
-                }),
-            )
-        })?
-        .ok_or_else(|| {
-            (
-                StatusCode::FORBIDDEN,
-                Json(ErrorResponse {
-                    error: "Not a member".into(),
-                }),
-            )
-        })?;
+        .map_err(|_| ApiError::internal())?
+        .ok_or_else(|| ApiError::from_code(ErrorCode::NotAGroupMember, "Not a member"))?;
     if !caller.role.can_manage_members() {
-        return Err((
-            StatusCode::FORBIDDEN,
-            Json(ErrorResponse {
-                error: "Insufficient permissions".into(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::InsufficientGroupRole,
+            "Insufficient permissions",
         ));
     }
 
@@ -447,14 +303,7 @@ pub async fn update_group_member_role(
         .groups()
         .update_member_role(group_id, member_user_id, role)
         .await
-        .map_err(|_| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to update role".into(),
-                }),
-            )
-        })?;
+        .map_err(|_| ApiError::internal())?;
     Ok(StatusCode::OK)
 }
 
@@ -463,34 +312,18 @@ pub async fn remove_group_member(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
     Path((group_id, member_user_id)): Path<(Uuid, Uuid)>,
-) -> Result<StatusCode, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<StatusCode, ApiError> {
     let caller = state
         .storage
         .groups()
         .get_member(group_id, user_id)
         .await
-        .map_err(|_| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".into(),
-                }),
-            )
-        })?
-        .ok_or_else(|| {
-            (
-                StatusCode::FORBIDDEN,
-                Json(ErrorResponse {
-                    error: "Not a member".into(),
-                }),
-            )
-        })?;
+        .map_err(|_| ApiError::internal())?
+        .ok_or_else(|| ApiError::from_code(ErrorCode::NotAGroupMember, "Not a member"))?;
     if !caller.role.can_manage_members() && user_id != member_user_id {
-        return Err((
-            StatusCode::FORBIDDEN,
-            Json(ErrorResponse {
-                error: "Insufficient permissions".into(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::InsufficientGroupRole,
+            "Insufficient permissions",
         ));
     }
 
@@ -499,14 +332,7 @@ pub async fn remove_group_member(
         .groups()
         .remove_member(group_id, member_user_id)
         .await
-        .map_err(|_| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to remove member".into(),
-                }),
-            )
-        })?;
+        .map_err(|_| ApiError::internal())?;
 
     // Audit: group member removed
     let audit =

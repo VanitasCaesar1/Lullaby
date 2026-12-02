@@ -78,3 +78,18 @@ export function signedOutNotice(search: string = window.location.search): string
       return ''
   }
 }
+
+/**
+ * The sign-in page for the consent request this address carries, coming back to it after: the request's `organization`
+ * (whose brand the frame wears) and `ui_locales` (the page's language) go along, so the sign-in looks and reads like the
+ * consent page.
+ */
+export function signInForConsent(): string {
+  const url = new URL(signInPath(currentPath()), window.location.origin)
+  const here = new URLSearchParams(window.location.search)
+  for (const key of ['organization', 'ui_locales']) {
+    const value = here.get(key)
+    if (value) url.searchParams.set(key, value)
+  }
+  return `${url.pathname}${url.search}`
+}

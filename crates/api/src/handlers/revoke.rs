@@ -22,7 +22,7 @@ pub struct RevokeRequest {
     request_body(content = RevokeRequest, content_type = "application/x-www-form-urlencoded"),
     responses(
         (status = 200, description = "Always an empty object, whether or not the token existed", body = crate::openapi::EmptyObject),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 429, description = "Refused", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn oauth_revoke(
@@ -42,7 +42,7 @@ pub async fn oauth_revoke(
     request_body(content = RevokeRequest, content_type = "application/x-www-form-urlencoded"),
     responses(
         (status = 200, description = "Always 200, whether or not the token existed"),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 429, description = "Refused", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn revoke(

@@ -143,7 +143,7 @@ async fn a_bearer_token_is_refused_on_every_console_route() {
         assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{method} {uri}");
         assert_eq!(
             res.json(),
-            json!({ "error": "console_session_required" }),
+            json!({ "error": "console_session_required", "message": "A console session is required" }),
             "{method} {uri}"
         );
     }
@@ -245,7 +245,10 @@ async fn the_cookie_opens_console_and_account_routes() {
     let (user_secret, _) = browser_session(&state, &user).await;
     let res = cookie_request(&app, Method::GET, "/admin/users", &user_secret, None, None).await;
     assert_eq!(res.status, StatusCode::FORBIDDEN);
-    assert_eq!(res.json(), json!({ "error": "console_role_required" }));
+    assert_eq!(
+        res.json(),
+        json!({ "error": "console_role_required", "message": "Your console role is not enough for this" })
+    );
     for bad in ["nope", ""] {
         let res = cookie_request(&app, Method::GET, "/admin/users", bad, None, None).await;
         assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{bad:?}");
@@ -268,7 +271,11 @@ async fn a_foreign_or_missing_origin_cannot_use_the_cookie() {
 
     let refused = |res: &TestResponse, what: &str| {
         assert_eq!(res.status, StatusCode::FORBIDDEN, "{what}: {}", res.text());
-        assert_eq!(res.json(), json!({ "error": "origin_refused" }), "{what}");
+        assert_eq!(
+            res.json(),
+            json!({ "error": "origin_refused", "message": "The request came from an origin that is not allowed" }),
+            "{what}"
+        );
     };
     for origin in [
         "https://lullaby.test",
@@ -421,7 +428,10 @@ async fn the_exchange_sets_the_cookie_once_and_a_replay_revokes_the_session() {
     // (here to the exchange) revokes the session and the cookie with it.
     let res = exchange(&app, Some(ORIGIN), body).await;
     assert_eq!(res.status, StatusCode::UNAUTHORIZED);
-    assert_eq!(res.json(), json!({ "error": "invalid_session" }));
+    assert_eq!(
+        res.json(),
+        json!({ "error": "invalid_session", "message": "The session is missing or no longer valid" })
+    );
     let res = cookie_request(&app, Method::GET, "/admin/stats", &secret, None, None).await;
     assert_eq!(
         res.status,
@@ -485,7 +495,10 @@ async fn the_exchange_refuses_what_it_must() {
     for origin in [Some("https://lullaby.test"), None] {
         let res = exchange(&app, origin, body.clone()).await;
         assert_eq!(res.status, StatusCode::FORBIDDEN, "{origin:?}");
-        assert_eq!(res.json(), json!({ "error": "origin_refused" }));
+        assert_eq!(
+            res.json(),
+            json!({ "error": "origin_refused", "message": "The request came from an origin that is not allowed" })
+        );
     }
     assert!(
         !state
@@ -538,7 +551,10 @@ async fn the_exchange_refuses_what_it_must() {
     )
     .await;
     assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
-    assert_eq!(res.json(), json!({ "error": "invalid_session" }));
+    assert_eq!(
+        res.json(),
+        json!({ "error": "invalid_session", "message": "The session is missing or no longer valid" })
+    );
     assert!(set_cookie(&res).is_empty());
 }
 
@@ -568,7 +584,7 @@ async fn only_a_hosted_sign_in_session_becomes_a_cookie() {
         assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{client}");
         assert_eq!(
             res.json(),
-            json!({ "error": "invalid_session" }),
+            json!({ "error": "invalid_session", "message": "The session is missing or no longer valid" }),
             "{client}"
         );
         assert!(set_cookie(&res).is_empty(), "{client}");
@@ -686,9 +702,15 @@ async fn signing_out_and_revocation_end_the_cookie() {
         .unwrap();
     let res = cookie_request(&app, Method::GET, "/admin/stats", &s_secret, None, None).await;
     assert_eq!(res.status, StatusCode::FORBIDDEN);
-    assert_eq!(res.json(), json!({ "error": "account_suspended" }));
+    assert_eq!(
+        res.json(),
+        json!({ "error": "account_suspended", "message": "This account is suspended" })
+    );
     let res = cookie_request(&app, Method::GET, "/profile", &s_secret, None, None).await;
-    assert_eq!(res.json(), json!({ "error": "account_suspended" }));
+    assert_eq!(
+        res.json(),
+        json!({ "error": "account_suspended", "message": "This account is suspended" })
+    );
 
     let (e_secret, e_session) = browser_session(&state, &admin).await;
     let mut ended = state
@@ -721,7 +743,13 @@ async fn the_console_role_and_step_up_and_mfa_hold_under_the_cookie() {
     // Admin MFA: no second factor, no console. Once one is enabled, a cookie whose sign-in did
     // not use it is told to sign in again; one whose sign-in used it opens the console.
     let res = cookie_request(&app, Method::GET, "/admin/stats", &secret, None, None).await;
-    assert_eq!(res.json(), json!({ "error": "admin_mfa_required" }));
+    assert_eq!(
+        res.json(),
+        json!({
+            "error": "admin_mfa_required",
+            "message": "Your administrator account needs a second factor to use the console",
+        })
+    );
     admin.totp_secret = Some(lullaby_core::TotpService::generate_secret().unwrap());
     admin.totp_enabled = true;
     state.storage.users().update(&admin).await.unwrap();
@@ -737,7 +765,13 @@ async fn the_console_role_and_step_up_and_mfa_hold_under_the_cookie() {
         .await
         .unwrap();
     let res = cookie_request(&app, Method::GET, "/admin/stats", &secret, None, None).await;
-    assert_eq!(res.json(), json!({ "error": "admin_mfa_sign_in_required" }));
+    assert_eq!(
+        res.json(),
+        json!({
+            "error": "admin_mfa_sign_in_required",
+            "message": "Sign in again with your second factor to use the console",
+        })
+    );
     let (secret, session) = browser_session_signed_in_with(&state, &admin, AMR_PASSWORD_TOTP).await;
     let res = cookie_request(&app, Method::GET, "/admin/stats", &secret, None, None).await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.text());
@@ -776,7 +810,10 @@ async fn the_console_role_and_step_up_and_mfa_hold_under_the_cookie() {
     };
     let res = put(&secret, &proof).await;
     assert_eq!(res.status, StatusCode::FORBIDDEN);
-    assert_eq!(res.json(), json!({ "error": "console_role_required" }));
+    assert_eq!(
+        res.json(),
+        json!({ "error": "console_role_required", "message": "Your console role is not enough for this" })
+    );
     let delete = cookie_request(
         &app,
         Method::DELETE,
@@ -786,7 +823,10 @@ async fn the_console_role_and_step_up_and_mfa_hold_under_the_cookie() {
         None,
     )
     .await;
-    assert_eq!(delete.json(), json!({ "error": "console_role_required" }));
+    assert_eq!(
+        delete.json(),
+        json!({ "error": "console_role_required", "message": "Your console role is not enough for this" })
+    );
     // The proof is still there: an Owner on a second session spends one made for that session
     // only. Another session's proof is not accepted.
     let owner = make_user(&state, UserStatus::Active, UserRole::SuperAdmin).await;
@@ -832,13 +872,13 @@ async fn the_console_role_and_step_up_and_mfa_hold_under_the_cookie() {
     let res = put(&o_secret, &foreign).await;
     assert_eq!(
         res.json(),
-        json!({ "error": "step_up_required" }),
+        json!({ "error": "step_up_required", "message": crate::handlers::console_guard::STEP_UP_MESSAGE }),
         "another session's proof"
     );
     let res = put(&o_secret, "").await;
     assert_eq!(
         res.json(),
-        json!({ "error": "step_up_required" }),
+        json!({ "error": "step_up_required", "message": crate::handlers::console_guard::STEP_UP_MESSAGE }),
         "no proof"
     );
     let mine = mint(o_session).await;
@@ -847,7 +887,7 @@ async fn the_console_role_and_step_up_and_mfa_hold_under_the_cookie() {
     let res = put(&o_secret, &mine).await;
     assert_eq!(
         res.json(),
-        json!({ "error": "step_up_required" }),
+        json!({ "error": "step_up_required", "message": crate::handlers::console_guard::STEP_UP_MESSAGE }),
         "spent once"
     );
 }

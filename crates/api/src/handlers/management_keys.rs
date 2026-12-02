@@ -25,7 +25,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::console_guard::{ConsolePurpose, StepUp};
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::management_keys::{is_scope, SCOPES};
 use crate::AppState;
 
@@ -132,8 +132,8 @@ pub struct CreatedManagementKey {
     pub management_key: ManagementKeyView,
 }
 
-fn bad(code: &'static str, message: &str) -> ApiError {
-    ApiError::bad_request(code, message.to_string())
+fn bad(code: ErrorCode, message: &str) -> ApiError {
+    ApiError::from_code(code, message)
 }
 
 /// `POST /admin/management-keys`
@@ -158,13 +158,16 @@ pub async fn create_management_key(
 ) -> Result<(StatusCode, Json<CreatedManagementKey>), ApiError> {
     let name = req.name.trim();
     if name.is_empty() || name.chars().count() > 100 || name.chars().any(char::is_control) {
-        return Err(bad("invalid_name", "name must be 1 to 100 characters"));
+        return Err(bad(
+            ErrorCode::InvalidName,
+            "name must be 1 to 100 characters",
+        ));
     }
     let mut scopes: Vec<String> = Vec::new();
     for scope in &req.scopes {
         if !is_scope(scope) {
             return Err(bad(
-                "invalid_scopes",
+                ErrorCode::InvalidScopes,
                 "scopes must be management scopes (see GET /admin/management-keys)",
             ));
         }
@@ -173,11 +176,17 @@ pub async fn create_management_key(
         }
     }
     if scopes.is_empty() {
-        return Err(bad("invalid_scopes", "a key needs at least one scope"));
+        return Err(bad(
+            ErrorCode::InvalidScopes,
+            "a key needs at least one scope",
+        ));
     }
     let days = req.expires_in_days.unwrap_or(DEFAULT_DAYS);
     if !(1..=MAX_DAYS).contains(&days) {
-        return Err(bad("invalid_expiry", "expires_in_days must be 1 to 365"));
+        return Err(bad(
+            ErrorCode::InvalidExpiry,
+            "expires_in_days must be 1 to 365",
+        ));
     }
     if state
         .storage
@@ -241,8 +250,8 @@ pub async fn create_management_key(
 }
 
 fn limit() -> ApiError {
-    ApiError::conflict(
-        "management_key_limit",
+    ApiError::from_code(
+        ErrorCode::ManagementKeyLimit,
         format!("At most {MAX_LIVE_MANAGEMENT_KEYS} live management keys; revoke one first"),
     )
 }
@@ -284,8 +293,8 @@ pub async fn revoke_management_key(
             Ok(StatusCode::NO_CONTENT)
         }
         RevokeManagementKeyOutcome::AlreadyRevoked => Ok(StatusCode::NO_CONTENT),
-        RevokeManagementKeyOutcome::NotFound => Err(ApiError::not_found(
-            "management_key_not_found",
+        RevokeManagementKeyOutcome::NotFound => Err(ApiError::from_code(
+            ErrorCode::ManagementKeyNotFound,
             "Management key not found",
         )),
     }

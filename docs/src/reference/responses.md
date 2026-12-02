@@ -47,6 +47,35 @@ Standard response formats used across Lullaby API.
 }
 ```
 
+## Errors
+
+Every route answers every error in one shape:
+
+```json
+{ "error": "account_locked", "message": "This account is locked for 120 seconds.", "retry_after": 120 }
+```
+
+- `error` is a stable code. Its meaning never changes, and its HTTP status is fixed by the code. Branch on it.
+- `message` is English, for logs and developers. Never branch on it, and don't show it to people.
+- `retry_after` (seconds) appears on throttles and lockouts, together with the `Retry-After` header.
+
+This covers the hosted sign-in routes, the account routes, the management API and the console. A refusal that left
+a middleware layer without a body gets its code too, for example `{"error":"unauthorized","message":"Unauthorized"}`
+(also `forbidden`, `not_found`, and `rate_limited` with `retry_after`). A server error is always
+`{"error":"internal_error","message":"Internal error"}`; the cause is only in the logs.
+
+Wrong or expired one-time codes are `400 invalid_code` and `400 code_expired`. A lockout is `403 account_locked` on
+password sign-in and `429 rate_limited` on `/login/phone`. See [Error codes](errors.md) for every code and
+[Rate limiting](../advanced/rate-limiting.md) for the 429 body.
+
+**Exceptions**, which keep their own shape:
+
+- OAuth endpoints (`/token`, `/par`, introspection, revocation, dynamic registration) answer RFC 6749's
+  `{"error": "...", "error_description": "..."}`.
+- SCIM (`/scim/v2/*`) answers RFC 7644's error shape.
+- `/v1/security/*` answers a nested `{"error": {"code": "...", "message": "..."}}`; changing it under `/v1` would
+  break the promise its version makes.
+
 ## Date/Time Format
 
 All timestamps use ISO 8601 format in UTC:
@@ -76,5 +105,7 @@ Endpoints returning lists support:
 | 403 | Forbidden |
 | 404 | Not Found |
 | 409 | Conflict |
+| 410 | Gone |
+| 503 | Service Unavailable |
 | 429 | Too Many Requests |
 | 500 | Internal Server Error |

@@ -1,10 +1,10 @@
-use axum::{extract::State, http::StatusCode, Json};
+use axum::{extract::State, Json};
 use lullaby_core::JwtService;
 use serde::{Deserialize, Serialize};
 
 use crate::AppState;
 
-use super::register::ErrorResponse;
+use crate::error::ApiError;
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct LogoutRequest {
@@ -24,14 +24,14 @@ pub struct LogoutResponse {
     request_body = LogoutRequest,
     responses(
         (status = 200, description = "Success", body = LogoutResponse),
-        (status = 429, response = crate::openapi::EmptyRefusal),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain)
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn logout(
     State(state): State<AppState>,
     Json(req): Json<LogoutRequest>,
-) -> Result<Json<LogoutResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<LogoutResponse>, ApiError> {
     let refresh_token_hash = JwtService::hash_refresh_token(&req.refresh_token);
 
     // Find and delete the session by refresh token hash
@@ -69,7 +69,7 @@ pub async fn logout_with_user(
     State(state): State<AppState>,
     user_id: uuid::Uuid,
     Json(req): Json<LogoutRequest>,
-) -> Result<Json<LogoutResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<LogoutResponse>, ApiError> {
     let refresh_token_hash = JwtService::hash_refresh_token(&req.refresh_token);
 
     // Find the session for this user with matching refresh token
@@ -80,12 +80,7 @@ pub async fn logout_with_user(
         .await
         .map_err(|e| {
             tracing::error!("Failed to get sessions: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     for session in sessions {
@@ -110,12 +105,7 @@ pub async fn logout_with_user(
                 .await
                 .map_err(|e| {
                     tracing::error!("Failed to delete session: {}", e);
-                    (
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        Json(ErrorResponse {
-                            error: "Internal error".to_string(),
-                        }),
-                    )
+                    ApiError::internal()
                 })?;
 
             tracing::info!(user_id = %user_id, session_id = %session.id, "User logged out");

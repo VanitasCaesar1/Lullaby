@@ -15,7 +15,7 @@ use lullaby_core::JwtService;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use super::console_guard::{ConsolePurpose, STEP_UP_HEADER, STEP_UP_REQUIRED};
+use super::console_guard::{ConsolePurpose, STEP_UP_HEADER, STEP_UP_MESSAGE, STEP_UP_REQUIRED};
 use crate::middleware::suspension_tests::{make_user, session_token};
 use crate::test_support::{app_for, send, test_database_url, test_state_with, TestResponse};
 use crate::AppState;
@@ -90,7 +90,8 @@ async fn call(
 }
 
 fn refused(res: &TestResponse) -> bool {
-    res.status == StatusCode::FORBIDDEN && res.json() == json!({ "error": STEP_UP_REQUIRED })
+    res.status == StatusCode::FORBIDDEN
+        && res.json() == json!({ "error": STEP_UP_REQUIRED, "message": STEP_UP_MESSAGE })
 }
 
 /// Without a proof: refused. With a fresh one for `purpose`: past the gate (the handler's own

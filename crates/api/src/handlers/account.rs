@@ -1,6 +1,6 @@
 //! Account management handlers (profile update, password change, account deletion, data export)
 
-use axum::{extract::State, http::StatusCode, Extension, Json};
+use axum::{extract::State, Extension, Json};
 use chrono::Utc;
 use lullaby_common::{AuditAction, AuditLog};
 use lullaby_core::{Claims, PasswordService};
@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 use validator::Validate;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::sanitize;
 use crate::AppState;
 
@@ -66,9 +66,9 @@ pub struct SecurityAlertsResponse {
     request_body = UpdateProfileRequest,
     responses(
         (status = 200, description = "Success", body = ProfileResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 401, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -77,8 +77,12 @@ pub async fn update_profile(
     Extension(user_id): Extension<Uuid>,
     Json(req): Json<UpdateProfileRequest>,
 ) -> Result<Json<ProfileResponse>, ApiError> {
-    req.validate()
-        .map_err(|e| ApiError::bad_request("validation_failed", e.to_string()))?;
+    req.validate().map_err(|_| {
+        ApiError::from_code(
+            ErrorCode::InvalidProfile,
+            "The name, picture address or recovery email is not valid",
+        )
+    })?;
 
     let mut user = state
         .storage
@@ -86,7 +90,10 @@ pub async fn update_profile(
         .get(user_id)
         .await
         .map_err(ApiError::internal_from)?
-        .ok_or(ApiError::not_found("user_not_found", "User not found"))?;
+        .ok_or(ApiError::from_code(
+            ErrorCode::UserNotFound,
+            "User not found",
+        ))?;
 
     // Update fields if provided — sanitize user input
     if let Some(name) = req.name {
@@ -196,11 +203,11 @@ pub(crate) async fn revoke_other_sessions(
     request_body = ChangePasswordRequest,
     responses(
         (status = 200, description = "Password changed", body = crate::openapi::MessageResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 401, description = "Wrong current password", body = crate::openapi::ApiErrorPlain),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 429, description = "Too many attempts", body = crate::openapi::ApiErrorPlain),
-        (status = 503, description = "Unavailable", body = crate::openapi::ApiErrorPlain)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Wrong current password", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many attempts", body = crate::openapi::ErrorBody),
+        (status = 503, description = "Unavailable", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -210,14 +217,18 @@ pub async fn change_password(
     claims: Option<Extension<Claims>>,
     Json(req): Json<ChangePasswordRequest>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    req.validate()
-        .map_err(|e| ApiError::bad_request("validation_failed", e.to_string()))?;
+    req.validate().map_err(|_| {
+        ApiError::from_code(
+            ErrorCode::PasswordPolicy,
+            "The new password must be 8 to 128 characters",
+        )
+    })?;
 
     // Enforce password policy on new password
     let policy = super::sign_in_experience::password_policy(&state).await;
     if let Err(violations) = policy.validate(&req.new_password) {
-        return Err(ApiError::bad_request(
-            "password_policy",
+        return Err(ApiError::from_code(
+            ErrorCode::PasswordPolicy,
             violations.join("; "),
         ));
     }
@@ -231,7 +242,10 @@ pub async fn change_password(
         .get(user_id)
         .await
         .map_err(ApiError::internal_from)?
-        .ok_or(ApiError::not_found("user_not_found", "User not found"))?;
+        .ok_or(ApiError::from_code(
+            ErrorCode::UserNotFound,
+            "User not found",
+        ))?;
 
     // Attempt cap on the current-password check: one atomic INCR+EXPIRE per try, before the
     // hash is compared, so parallel guesses cannot slip past the limit. Without a cache there is
@@ -244,24 +258,24 @@ pub async fn change_password(
     {
         Ok(Some(n)) if n > PASSWORD_CHANGE_MAX_ATTEMPTS => {
             tracing::warn!(user_id = %user_id, "Password change attempt cap reached");
-            return Err(ApiError::new(
-                StatusCode::TOO_MANY_REQUESTS,
-                "too_many_attempts",
+            return Err(ApiError::from_code(
+                ErrorCode::RateLimited,
                 "Too many attempts. Try again later.",
-            ));
+            )
+            .with_retry_after(PASSWORD_CHANGE_WINDOW_SECS));
         }
         Ok(Some(_)) => {}
         Ok(None) => {
             tracing::error!(user_id = %user_id, "Password change refused: attempt counter unavailable");
-            return Err(ApiError::unavailable(
-                "service_unavailable",
+            return Err(ApiError::from_code(
+                ErrorCode::TemporarilyUnavailable,
                 "Service temporarily unavailable. Try again shortly.",
             ));
         }
         Err(e) => {
             tracing::error!(user_id = %user_id, error = %e, "Password change refused: attempt counter failed");
-            return Err(ApiError::unavailable(
-                "service_unavailable",
+            return Err(ApiError::from_code(
+                ErrorCode::TemporarilyUnavailable,
                 "Service temporarily unavailable. Try again shortly.",
             ));
         }
@@ -272,8 +286,8 @@ pub async fn change_password(
         .await
         .map_err(ApiError::internal_from)?
     {
-        return Err(ApiError::unauthorized(
-            "wrong_password",
+        return Err(ApiError::from_code(
+            ErrorCode::WrongPassword,
             "Current password is incorrect",
         ));
     }
@@ -288,8 +302,8 @@ pub async fn change_password(
                 .await
                 .unwrap_or(false)
             {
-                return Err(ApiError::bad_request(
-                    "password_reused",
+                return Err(ApiError::from_code(
+                    ErrorCode::PasswordReused,
                     format!("Cannot reuse any of your last {} passwords", history_count),
                 ));
             }
@@ -413,8 +427,8 @@ pub struct AppExport {
     operation_id = "export_data",
     responses(
         (status = 200, description = "Success", body = DataExportResponse),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 401, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -428,7 +442,10 @@ pub async fn export_data(
         .get(user_id)
         .await
         .map_err(ApiError::internal_from)?
-        .ok_or(ApiError::not_found("user_not_found", "User not found"))?;
+        .ok_or(ApiError::from_code(
+            ErrorCode::UserNotFound,
+            "User not found",
+        ))?;
 
     // Get sessions
     let sessions = state
@@ -552,7 +569,10 @@ mod tests {
     fn assert_redacted(res: &TestResponse) {
         assert_eq!(res.status, StatusCode::INTERNAL_SERVER_ERROR);
         assert!(res.content_type().starts_with("application/json"));
-        assert_eq!(res.json(), serde_json::json!({ "error": "Internal error" }));
+        assert_eq!(
+            res.json(),
+            serde_json::json!({ "error": "internal_error", "message": "Internal error" })
+        );
         let text = res.text().to_lowercase();
         for leak in [
             "sql",

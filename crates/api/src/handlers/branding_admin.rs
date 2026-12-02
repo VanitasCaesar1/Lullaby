@@ -38,7 +38,7 @@ use uuid::Uuid;
 
 use super::console_audit;
 use crate::branding_runtime;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 pub(super) fn invalid(problems: Vec<BrandProblem>) -> ApiError {
@@ -46,9 +46,7 @@ pub(super) fn invalid(problems: Vec<BrandProblem>) -> ApiError {
         .first()
         .map(|p| format!("{}: {}", p.field, p.message))
         .unwrap_or_else(|| "The branding is not valid".to_string());
-    ApiError::bad_request("invalid_branding", message)
-        .into_coded()
-        .with_field("problems", json!(problems))
+    ApiError::from_code(ErrorCode::InvalidBranding, message).with_field("problems", json!(problems))
 }
 
 /// The save-time contrast gate refused the brand: each pair that failed, its ratio, and for a page colour the nearest
@@ -58,9 +56,7 @@ pub(super) fn gate_refusal(problems: Vec<GateProblem>) -> ApiError {
         .first()
         .map(|p| format!("{}: {}", p.field, p.message))
         .unwrap_or_else(|| "The colours do not reach the contrast text needs".to_string());
-    ApiError::bad_request("contrast_too_low", message)
-        .into_coded()
-        .with_field("problems", json!(problems))
+    ApiError::from_code(ErrorCode::ContrastTooLow, message).with_field("problems", json!(problems))
 }
 
 /// Ready a layer for saving: run the contrast gate on `resolved` (the brand with this layer on top), keep the scales
@@ -112,9 +108,7 @@ fn css_refusal(issues: Vec<css::CssIssue>) -> ApiError {
         .first()
         .map(|i| format!("custom_css line {}: {}", i.line, i.message))
         .unwrap_or_else(|| "The custom CSS is not valid".to_string());
-    ApiError::bad_request("invalid_branding", message)
-        .into_coded()
-        .with_field("css_issues", json!(issues))
+    ApiError::from_code(ErrorCode::InvalidBranding, message).with_field("css_issues", json!(issues))
 }
 
 /// What the part contract says about a layer's saved CSS: the rules it refuses under the layer's own contract
@@ -191,7 +185,7 @@ pub async fn preview_app_branding(
         .clients()
         .get(&client_id)
         .await?
-        .ok_or_else(|| ApiError::not_found("client_not_found", "No such app").into_coded())?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::ClientNotFound, "No such app"))?;
     let before = state.storage.branding().client(&client_id).await?;
     let resolved = branding_runtime::resolve_with(
         &state,
@@ -207,7 +201,7 @@ pub async fn preview_app_branding(
 }
 
 fn bad_body() -> ApiError {
-    ApiError::bad_request("invalid_request", "The request body is not valid").into_coded()
+    ApiError::from_code(ErrorCode::InvalidRequest, "The request body is not valid")
 }
 
 // ---- views ----
@@ -564,7 +558,7 @@ async fn app_view(state: &AppState, client_id: &str) -> Result<AppBrandingView, 
         .clients()
         .get(client_id)
         .await?
-        .ok_or_else(|| ApiError::not_found("client_not_found", "No such app").into_coded())?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::ClientNotFound, "No such app"))?;
     let row = state.storage.branding().client(client_id).await?;
     let deployment = state.brand.deployment();
     let metadata = branding_runtime::metadata_of(state, &client);
@@ -641,7 +635,10 @@ pub async fn save_app_branding(
     }
     let saved = store.save_client(&client_id, &settings, admin).await?;
     if saved.is_none() {
-        return Err(ApiError::not_found("client_not_found", "No such app").into_coded());
+        return Err(ApiError::from_code(
+            ErrorCode::ClientNotFound,
+            "No such app",
+        ));
     }
     let before_look = before.map(|b| b.settings).unwrap_or_default();
     let mut changed: Vec<&str> = settings.look.changed_fields(&before_look.look);
@@ -717,7 +714,7 @@ pub async fn upload_asset(
     body: Bytes,
 ) -> Result<(StatusCode, Json<AssetView>), ApiError> {
     let kind = crate::brand_assets::check_upload(&body)
-        .map_err(|r| ApiError::bad_request("invalid_asset", r.0).into_coded())?;
+        .map_err(|r| ApiError::from_code(ErrorCode::InvalidAsset, r.0))?;
     let store = state.storage.branding();
     let id = {
         use sha2::{Digest, Sha256};
@@ -726,11 +723,10 @@ pub async fn upload_asset(
     if store.asset(&id).await?.is_none()
         && store.asset_count().await? >= crate::brand_assets::MAX_ASSETS
     {
-        return Err(ApiError::conflict(
-            "too_many_assets",
+        return Err(ApiError::from_code(
+            ErrorCode::TooManyAssets,
             "The deployment holds the most files allowed; delete one that is not in use",
-        )
-        .into_coded());
+        ));
     }
     let (meta, created) = store
         .put_asset(&NewAsset {
@@ -772,7 +768,7 @@ pub async fn delete_asset(
     Path(AssetPath { id }): Path<AssetPath>,
     headers: HeaderMap,
 ) -> Result<StatusCode, ApiError> {
-    let not_found = || ApiError::not_found("asset_not_found", "No such file").into_coded();
+    let not_found = || ApiError::from_code(ErrorCode::AssetNotFound, "No such file");
     if id.len() != 64 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(not_found());
     }
@@ -781,11 +777,10 @@ pub async fn delete_asset(
         return Err(not_found());
     };
     if store.asset_in_use(&meta.path()).await? {
-        return Err(ApiError::conflict(
-            "asset_in_use",
+        return Err(ApiError::from_code(
+            ErrorCode::AssetInUse,
             "Branding uses this file; remove it from the branding first",
-        )
-        .into_coded());
+        ));
     }
     store.delete_asset(&id).await?;
     audit(

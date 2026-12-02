@@ -24,15 +24,15 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 use super::sso_approval::{require_owner, session_of};
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// The proof purpose of approving a domain and of removing an approved one.
 const PURPOSE: &str = "sso_domain_approve";
 
 fn domain_not_found() -> ApiError {
-    ApiError::not_found(
-        "domain_verification_not_found",
+    ApiError::from_code(
+        ErrorCode::DomainVerificationNotFound,
         "Domain verification not found",
     )
 }
@@ -53,10 +53,9 @@ pub async fn approve_domain(
     // The route's policy refuses a bound session; repeated for a caller that gets here another way.
     crate::sso_binding::refuse_current_if_bound()?;
     let orgs = state.storage.organizations();
-    let org = orgs
-        .get_organization(org_id)
-        .await?
-        .ok_or_else(|| ApiError::not_found("organization_not_found", "Organization not found"))?;
+    let org = orgs.get_organization(org_id).await?.ok_or_else(|| {
+        ApiError::from_code(ErrorCode::OrganizationNotFound, "Organization not found")
+    })?;
     let actor = require_owner(&state, user_id, &org).await?;
     let session_id = session_of(&claims)?;
     let row = orgs
@@ -66,9 +65,8 @@ pub async fn approve_domain(
         .find(|r| r.verification.id == domain_id)
         .ok_or_else(domain_not_found)?;
     if !row.verification.verified {
-        return Err(ApiError::coded(
-            StatusCode::CONFLICT,
-            "domain_not_verified",
+        return Err(ApiError::from_code(
+            ErrorCode::DomainNotVerified,
             "Verify the domain before approving it",
         ));
     }
@@ -87,9 +85,8 @@ pub async fn approve_domain(
     {
         ApproveDomain::Approved | ApproveDomain::AlreadyApproved => {}
         ApproveDomain::NotVerified => {
-            return Err(ApiError::coded(
-                StatusCode::CONFLICT,
-                "domain_not_verified",
+            return Err(ApiError::from_code(
+                ErrorCode::DomainNotVerified,
                 "Verify the domain before approving it",
             ))
         }
@@ -127,10 +124,9 @@ pub async fn remove_domain(
     crate::sso_binding::refuse_current_if_bound()?;
     super::sso::require_domain_admin(&state, user_id, org_id).await?;
     let orgs = state.storage.organizations();
-    let org = orgs
-        .get_organization(org_id)
-        .await?
-        .ok_or_else(|| ApiError::not_found("organization_not_found", "Organization not found"))?;
+    let org = orgs.get_organization(org_id).await?.ok_or_else(|| {
+        ApiError::from_code(ErrorCode::OrganizationNotFound, "Organization not found")
+    })?;
     let row = orgs
         .list_domain_rows(org_id)
         .await?
@@ -155,9 +151,8 @@ pub async fn remove_domain(
     if was_approved != approved {
         // Approved between the read and the delete: nothing was spent for it. Drop the
         // transaction and let the caller look again.
-        return Err(ApiError::coded(
-            StatusCode::CONFLICT,
-            "domain_changed",
+        return Err(ApiError::from_code(
+            ErrorCode::DomainChanged,
             "The domain changed. Reload it and try again",
         ));
     }

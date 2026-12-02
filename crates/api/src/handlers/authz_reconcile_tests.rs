@@ -19,7 +19,7 @@ use lullaby_core::JwtService;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use super::console_guard::{ConsolePurpose, STEP_UP_HEADER, STEP_UP_REQUIRED};
+use super::console_guard::{ConsolePurpose, STEP_UP_HEADER, STEP_UP_MESSAGE, STEP_UP_REQUIRED};
 use crate::middleware::suspension_tests::{make_user, session_token};
 #[cfg(feature = "openfga")]
 use crate::openfga_test_server::{test_openfga, FgaTuple};
@@ -85,7 +85,8 @@ async fn call(
 }
 
 fn refused(res: &TestResponse) -> bool {
-    res.status == StatusCode::FORBIDDEN && res.json() == json!({ "error": STEP_UP_REQUIRED })
+    res.status == StatusCode::FORBIDDEN
+        && res.json() == json!({ "error": STEP_UP_REQUIRED, "message": STEP_UP_MESSAGE })
 }
 
 fn settings(api_url: &str, store_id: &str, model_id: &str, token: &str) -> OpenFgaSettings {
@@ -160,8 +161,9 @@ async fn a_dry_run_needs_the_proof_and_a_configured_store() {
     )
     .await;
     assert_eq!(res.status, StatusCode::CONFLICT, "{}", res.text());
+    assert_eq!(res.json()["error"], "openfga_not_configured");
     assert_eq!(
-        res.json()["error"],
+        res.json()["message"],
         "OpenFGA is not configured on this server ([openfga])"
     );
     let _ = state.storage.users().delete(admin.id).await;
@@ -189,8 +191,9 @@ async fn a_reconcile_without_the_dry_run_flag_needs_the_writer() {
     )
     .await;
     assert_eq!(res.status, StatusCode::CONFLICT, "{}", res.text());
+    assert_eq!(res.json()["error"], "writer_disabled");
     assert_eq!(
-        res.json()["error"],
+        res.json()["message"],
         "The OpenFGA mirror does not write ([openfga] write = false)"
     );
     let res = call(&app, Method::GET, "/admin/authz/outbox", &admin, None, None).await;

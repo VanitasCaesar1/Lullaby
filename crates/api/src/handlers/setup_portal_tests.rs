@@ -900,7 +900,7 @@ async fn a_revoked_link_stops_the_session_on_its_next_request() {
     let res = fx2
         .call(Method::GET, "/setup/state", Some(&cookie2), None)
         .await;
-    assert_eq!(res.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(res.status, StatusCode::GONE);
     assert_eq!(error_code(&res), "setup_link_unavailable");
     fx2.cleanup().await;
     fx.cleanup().await;
@@ -1247,7 +1247,7 @@ async fn the_send_budgets_stop_a_link_at_five_codes_an_hour() {
     }
     let res = fx.open().await;
     assert_eq!(res.status, StatusCode::TOO_MANY_REQUESTS, "{}", res.text());
-    assert_eq!(error_code(&res), "setup_rate_limited");
+    assert_eq!(error_code(&res), "rate_limited");
     assert_eq!(fx.mail.to(&fx.contact).len(), 5);
     fx.cleanup().await;
 }
@@ -1718,8 +1718,9 @@ async fn claimed_elsewhere_uses_the_neutral_answer() {
         .unwrap();
     let res = fx.add_domain(&cookie, &shared).await;
     assert_eq!(res.status, StatusCode::CONFLICT, "{}", res.text());
+    assert_eq!(res.json()["error"], "domain_claimed_elsewhere");
     assert_eq!(
-        res.json()["error"],
+        res.json()["message"],
         "This domain is already verified by another organization"
     );
     // The answer names nothing of the other organization.
@@ -2029,8 +2030,34 @@ async fn the_org_setup_page_sends_referrer_policy_no_referrer() {
             "{path} is not cached"
         );
     }
+    // The hosted sign-in page (it may carry a login hint) and the emailed link's page (its address
+    // carries the link's token) never leak their address either.
+    for path in ["/universal-login", "/magic/abc123"] {
+        let res = send(
+            &app,
+            Request::builder()
+                .method(Method::GET)
+                .uri(path)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(
+            res.headers
+                .get("referrer-policy")
+                .and_then(|v| v.to_str().ok()),
+            Some("no-referrer"),
+            "{path} ({})",
+            res.status
+        );
+    }
     // Everything else keeps the cross-origin default.
-    for path in ["/universal-login", "/health", "/organizations/x"] {
+    for path in [
+        "/health",
+        "/organizations/x",
+        "/universal-loginx",
+        "/magical",
+    ] {
         let res = send(
             &app,
             Request::builder()

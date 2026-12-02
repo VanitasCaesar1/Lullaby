@@ -32,7 +32,7 @@
 
 use axum::{
     extract::{Path, State},
-    http::{HeaderMap, StatusCode},
+    http::HeaderMap,
     response::{IntoResponse, Redirect, Response},
     Json,
 };
@@ -47,7 +47,7 @@ use lullaby_storage::NewSsoTestResult;
 use super::sso::{mask_email, require_org_admin, Start};
 use super::sso_draft::{actor_for, Actor};
 use super::sso_flow::Verdict;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// Results `GET .../sso/tests` answers.
@@ -305,12 +305,15 @@ pub struct StartTestRequest {
     pub return_to: String,
 }
 
+/// The window of every test budget (`ratelimit.rs`).
+const HOUR_SECS: u64 = 3600;
+
 fn budget_exhausted() -> ApiError {
-    ApiError::coded(
-        StatusCode::TOO_MANY_REQUESTS,
-        "sso_test_budget",
+    ApiError::from_code(
+        ErrorCode::SsoTestBudget,
         "Too many test sign-ins this hour. Ask an owner, or try again later",
     )
+    .with_retry_after(HOUR_SECS)
 }
 
 /// Whether the caller is exempt from the per-organization budget: a platform admin acting by
@@ -362,19 +365,18 @@ pub(super) async fn run_test(
         .await
     {
         tracing::warn!(org_id = %org.id, "SSO test starts of an address exceeded");
-        return Err(ApiError::coded(
-            StatusCode::TOO_MANY_REQUESTS,
-            "sso_test_rate_limited",
+        return Err(ApiError::from_code(
+            ErrorCode::RateLimited,
             "Too many test sign-ins from this address. Try again later",
-        ));
+        )
+        .with_retry_after(HOUR_SECS));
     }
     if let Actor::SetupLink(link_id) = actor {
         // A link tests the draft only, and has a budget of its own that never touches the
         // organization's (which an outsider would otherwise spend for the owners).
         if target == TestTarget::Live {
-            return Err(ApiError::coded(
-                StatusCode::FORBIDDEN,
-                "setup_link_test_draft_only",
+            return Err(ApiError::from_code(
+                ErrorCode::SetupLinkTestDraftOnly,
                 "A setup link can test the draft, not the live connection",
             ));
         }
@@ -407,15 +409,17 @@ pub(super) async fn run_test(
                 .get(org.id)
                 .await?
                 .ok_or_else(|| {
-                    ApiError::not_found("draft_not_found", "There is no pending draft to test")
+                    ApiError::from_code(
+                        ErrorCode::DraftNotFound,
+                        "There is no pending draft to test",
+                    )
                 })?;
             (draft.config, draft.version)
         }
         TestTarget::Live => {
-            let config = org
-                .sso_config
-                .clone()
-                .ok_or_else(|| ApiError::bad_request("sso_not_configured", "SSO not configured"))?;
+            let config = org.sso_config.clone().ok_or_else(|| {
+                ApiError::from_code(ErrorCode::SsoNotConfigured, "SSO not configured")
+            })?;
             let version = state
                 .storage
                 .organizations()
@@ -452,16 +456,14 @@ pub async fn start_test(
     let org = require_org_admin(&state, user_id, org_id).await?;
     let actor = actor_for(&state, user_id, org_id).await?;
     let Some(target) = TestTarget::parse(&req.target) else {
-        return Err(ApiError::coded(
-            StatusCode::BAD_REQUEST,
-            "invalid_test_target",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidTestTarget,
             "target must be draft or live",
         ));
     };
     if !super::sso_reauth::valid_return_to(&req.return_to) {
-        return Err(ApiError::coded(
-            StatusCode::BAD_REQUEST,
-            "invalid_return_to",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidReturnTo,
             "return_to must be a path on this site.",
         ));
     }

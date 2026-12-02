@@ -11,6 +11,7 @@ use uuid::Uuid;
 use super::mfa_policy::SignInOutcome;
 use super::org_sign_in::SignInError;
 use super::otp::{sign_in_proven, OtpVerifyRequest};
+use crate::error::ErrorCode;
 use crate::test_support::{test_database_url, test_state_with};
 use crate::AppState;
 
@@ -99,9 +100,12 @@ async fn a_stale_number_is_refused_and_a_fresh_one_signs_in() {
     store.update(&original, None).await.unwrap();
 
     match outcome {
-        Err(SignInError::StalePhone(refusal)) => {
-            assert_eq!(refusal.error, "phone_sign_in_stale");
-            assert_eq!(refusal.email_hint.as_deref(), Some("s***@example.invalid"));
+        Err(SignInError::Api(refusal)) => {
+            assert_eq!(refusal.error_code(), ErrorCode::PhoneSignInStale);
+            assert_eq!(
+                refusal.field("email_hint"),
+                Some(&serde_json::json!("s***@example.invalid"))
+            );
         }
         Err(other) => panic!("expected the stale refusal, got {other:?}"),
         Ok(()) => panic!("a stale number signed in"),
@@ -120,7 +124,10 @@ async fn a_stale_number_is_refused_and_a_fresh_one_signs_in() {
 
     fresh_outcome.expect("a fresh number signs in");
     match phone_only_outcome {
-        Err(SignInError::StalePhone(refusal)) => assert_eq!(refusal.email_hint, None),
+        Err(SignInError::Api(refusal)) => {
+            assert_eq!(refusal.error_code(), ErrorCode::PhoneSignInStale);
+            assert_eq!(refusal.field("email_hint"), None);
+        }
         Err(other) => panic!("expected the stale refusal, got {other:?}"),
         Ok(()) => panic!("a stale phone-only number signed in"),
     }

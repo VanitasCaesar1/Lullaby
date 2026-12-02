@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import type { HookSubscription } from '@/lib/api-helpers'
+import { AdminApiError, type HookSubscription } from '@/lib/api-helpers'
 
 const hook = (over: Partial<HookSubscription>): HookSubscription => ({
   id: 'h1', url: 'https://hooks.example.com', events: [], include_pii: false, enabled: true,
@@ -80,5 +80,30 @@ describe('Webhooks, with an organization\'s webhook in the list', () => {
     render(<Webhooks />)
     expect(await screen.findByText('Suspended automatically')).toBeTruthy()
     expect(screen.getByRole('button', { name: /Lift suspension/ })).toBeTruthy()
+  })
+})
+
+describe('Webhooks, the event list in the add dialog', () => {
+  it('offers the events the server lists', async () => {
+    api.listHookEvents.mockResolvedValue([{ event: 'Security.Alert', description: 'A security event.' }])
+    api.listHooks.mockResolvedValue([hook({})])
+    render(<Webhooks />)
+    await screen.findByText('https://hooks.example.com')
+    fireEvent.click(screen.getAllByRole('button', { name: /Add webhook/ })[0])
+    expect(await screen.findByText('Security.Alert')).toBeTruthy()
+  })
+
+  it('shows the error with a retry when the list cannot be loaded, and offers the events after it', async () => {
+    api.listHookEvents.mockRejectedValueOnce(new AdminApiError(500, 'Server error', { error: 'internal_error', message: 'Server error' }))
+    api.listHookEvents.mockResolvedValue([{ event: 'Security.Alert', description: '' }])
+    api.listHooks.mockResolvedValue([hook({})])
+    render(<Webhooks />)
+    await screen.findByText('https://hooks.example.com')
+    fireEvent.click(screen.getAllByRole('button', { name: /Add webhook/ })[0])
+    expect(await screen.findByText('Something went wrong on our side. Try again in a moment.')).toBeTruthy()
+    expect(screen.queryByText('Security.Alert')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Try again/ }))
+    expect(await screen.findByText('Security.Alert')).toBeTruthy()
+    expect(screen.queryByText('Something went wrong on our side. Try again in a moment.')).toBeNull()
   })
 })

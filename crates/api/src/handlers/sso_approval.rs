@@ -28,7 +28,7 @@ use uuid::Uuid;
 
 use super::factor_anchor::{anchor_context, is_anchored, load_user_factors, FactorId};
 use super::sso_draft::{diff, IfMatch, MemberActor};
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// The proof purpose of approving or removing a connection.
@@ -50,9 +50,8 @@ pub(super) async fn require_owner(
     if super::sso::is_platform_admin(state, user_id).await? {
         return Ok(MemberActor::PlatformAdmin(user_id));
     }
-    Err(ApiError::coded(
-        axum::http::StatusCode::FORBIDDEN,
-        "owner_required",
+    Err(ApiError::from_code(
+        ErrorCode::OwnerRequired,
         "Only an owner of the organization can do this",
     ))
 }
@@ -63,11 +62,13 @@ pub(super) fn session_of(claims: &Claims) -> Result<Uuid, ApiError> {
         .sid
         .as_deref()
         .and_then(|sid| Uuid::parse_str(sid).ok())
-        .ok_or_else(|| ApiError::unauthorized("session_required", "Sign in again to continue."))
+        .ok_or_else(|| {
+            ApiError::from_code(ErrorCode::SessionRequired, "Sign in again to continue.")
+        })
 }
 
 fn organization_not_found() -> ApiError {
-    ApiError::not_found("organization_not_found", "Organization not found")
+    ApiError::from_code(ErrorCode::OrganizationNotFound, "Organization not found")
 }
 
 /// The owners' mail for a submitted draft: what it changes, one line per field, a secret only as
@@ -151,9 +152,8 @@ pub async fn approve_draft(
         return Err(super::sso_draft::draft_changed());
     }
     if draft.status != DraftStatus::Submitted {
-        return Err(ApiError::coded(
-            axum::http::StatusCode::CONFLICT,
-            "draft_not_submitted",
+        return Err(ApiError::from_code(
+            ErrorCode::DraftNotSubmitted,
             "Submit the draft for approval first",
         ));
     }
@@ -165,9 +165,8 @@ pub async fn approve_draft(
             .await?
             .is_none()
     {
-        return Err(ApiError::coded(
-            axum::http::StatusCode::CONFLICT,
-            "draft_not_tested",
+        return Err(ApiError::from_code(
+            ErrorCode::DraftNotTested,
             "Single sign-on is required for this organization. Test this change with a sign-in \
              before approving it",
         ));

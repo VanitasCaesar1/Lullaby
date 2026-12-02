@@ -80,7 +80,7 @@ impl ConsentChannel {
 }
 
 /// A published notice (`consent_notices`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct ConsentNotice {
     pub id: Uuid,
     pub purpose: String,
@@ -90,6 +90,7 @@ pub struct ConsentNotice {
     pub body_url: String,
     /// SHA-256 of the notice text as published, hex on the wire.
     #[serde(with = "hex_bytes")]
+    #[schema(value_type = String)]
     pub body_hash: Vec<u8>,
     pub published_at: DateTime<Utc>,
     pub retired_at: Option<DateTime<Utc>>,

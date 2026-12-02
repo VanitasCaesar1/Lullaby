@@ -8,7 +8,7 @@ use super::org_sign_in::{
     require_org_sign_in, require_org_sign_in_by_phone, SignInError, SignInMethod,
 };
 use axum::http::HeaderMap;
-use axum::{extract::State, http::StatusCode, Extension, Json};
+use axum::{extract::State, Extension, Json};
 use chrono::Utc;
 use lullaby_common::audit::{key as audit_key, AuditActor, AuditEvent, AuditTarget};
 use lullaby_common::{AuditAction, AuditLog, OtpAction, User};
@@ -19,8 +19,7 @@ use uuid::Uuid;
 
 use super::adaptive_mfa::SignInContext;
 use super::mfa_policy::{passwordless_second_factor, SignInOutcome};
-use super::register::ErrorResponse;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::protection::{self, Ctx, Who};
 use crate::AppState;
 use lullaby_common::protection::Surface;
@@ -90,17 +89,18 @@ pub struct RequestOtpResponse {
     request_body = RequestOtpRequest,
     responses(
         (status = 200, description = "Success", body = RequestOtpResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 429, description = "Too many requests", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
-        (status = 503, description = "Unavailable", body = crate::openapi::ApiErrorPlain)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 503, description = "Unavailable", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn request_otp(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(mut req): Json<RequestOtpRequest>,
-) -> Result<Json<RequestOtpResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<RequestOtpResponse>, ApiError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     req.phone = super::otp::phone_input(&req.phone);
     super::sign_in_experience::require_captcha(
         &state,
@@ -108,21 +108,17 @@ pub async fn request_otp(
         req.client_id.as_deref(),
         req.captcha_token.as_deref(),
     )
-    .await
-    .map_err(super::sign_in_experience::plain_error)?;
+    .await?;
     super::sign_in_experience::require_method(
         &state,
         super::sign_in_experience::Method::Code(super::sign_in_experience::Identifier::Phone),
     )
-    .await
-    .map_err(super::sign_in_experience::plain_error)?;
+    .await?;
     // Validate phone format (basic check)
     if !is_valid_phone(&req.phone) {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Invalid phone number format. Use E.164 format (+14155552671)".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidPhoneNumber,
+            "Invalid phone number format. Use E.164 format (+14155552671)",
         ));
     }
 
@@ -133,11 +129,9 @@ pub async fn request_otp(
     // A number in test mode works with SMS off: its code is never sent.
     if !state.sms_service.is_enabled() && !super::test_mode::phone_in_test_mode(&state, &req.phone)
     {
-        return Err((
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(ErrorResponse {
-                error: "Phone authentication is not configured".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::PhoneNotConfigured,
+            "Phone authentication is not configured",
         ));
     }
 
@@ -152,25 +146,17 @@ pub async fn request_otp(
             .await
             .map_err(|e| {
                 tracing::error!("Phone rate limit check failed: {}", e);
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse {
-                        error: "Internal error".to_string(),
-                    }),
-                )
+                ApiError::internal()
             })?;
 
         if !allowed {
             tracing::warn!(phone = %lullaby_common::redact::redact(&req.phone), "Per-phone OTP rate limit exceeded");
             audit_message_rate_limited(&state, "sms").await;
-            return Err((
-                StatusCode::TOO_MANY_REQUESTS,
-                Json(ErrorResponse {
-                    error:
-                        "Too many OTP requests for this phone number. Please wait a few minutes."
-                            .to_string(),
-                }),
-            ));
+            return Err(ApiError::from_code(
+                ErrorCode::RateLimited,
+                "Too many OTP requests for this phone number. Please wait a few minutes.",
+            )
+            .with_retry_after(300));
         }
     }
 
@@ -267,7 +253,7 @@ pub(crate) async fn resolve_phone_user(
     state: &AppState,
     headers: &HeaderMap,
     phone: &str,
-) -> Result<(User, bool), (StatusCode, Json<ErrorResponse>)> {
+) -> Result<(User, bool), ApiError> {
     // Resolve identity via credential store (Section 18: Account Integrity)
     let phone_normalized = phone.trim().to_string();
     // Settle who owns the number before looking it up: no unproven claim may answer.
@@ -281,12 +267,7 @@ pub(crate) async fn resolve_phone_user(
     .await
     .map_err(|e| {
         tracing::error!("settle proven phone failed: {}", e);
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "Internal error".to_string(),
-            }),
-        )
+        ApiError::internal()
     })?;
     match state
         .storage
@@ -308,12 +289,7 @@ pub(crate) async fn resolve_phone_user(
                 }
                 _ => {
                     tracing::error!("Credential references non-existent user {}", cred.user_id);
-                    Err((
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        Json(ErrorResponse {
-                            error: "Internal error".to_string(),
-                        }),
-                    ))
+                    Err(ApiError::internal())
                 }
             }
         }
@@ -361,35 +337,23 @@ pub(crate) async fn resolve_phone_user(
                             .await
                             .map_err(|e| {
                                 tracing::error!("Account creation rate limit check failed: {}", e);
-                                (
-                                    StatusCode::INTERNAL_SERVER_ERROR,
-                                    Json(ErrorResponse {
-                                        error: "Internal error".to_string(),
-                                    }),
-                                )
+                                ApiError::internal()
                             })?;
 
                         if !allowed {
                             tracing::warn!(ip = %client_ip, "Account creation rate limit exceeded");
-                            return Err((
-                                StatusCode::TOO_MANY_REQUESTS,
-                                Json(ErrorResponse {
-                                    error: "Too many new accounts created. Please try again later."
-                                        .to_string(),
-                                }),
-                            ));
+                            return Err(ApiError::from_code(
+                                ErrorCode::RateLimited,
+                                "Too many new accounts created. Please try again later.",
+                            )
+                            .with_retry_after(3600));
                         }
                     }
 
                     let user = User::new_with_phone(phone.to_string());
                     state.storage.users().create(&user).await.map_err(|e| {
                         tracing::error!("Failed to create user: {}", e);
-                        (
-                            StatusCode::INTERNAL_SERVER_ERROR,
-                            Json(ErrorResponse {
-                                error: "Failed to create account".to_string(),
-                            }),
-                        )
+                        ApiError::internal()
                     })?;
                     // Create phone credential
                     let cred = lullaby_common::Credential {
@@ -417,23 +381,13 @@ pub(crate) async fn resolve_phone_user(
                 }
                 Err(e) => {
                     tracing::error!("Database error: {}", e);
-                    Err((
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        Json(ErrorResponse {
-                            error: "Internal error".to_string(),
-                        }),
-                    ))
+                    Err(ApiError::internal())
                 }
             }
         }
         Err(e) => {
             tracing::error!("Credential store error: {}", e);
-            Err((
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            ))
+            Err(ApiError::internal())
         }
     }
 }
@@ -448,10 +402,10 @@ pub(crate) async fn resolve_phone_user(
     request_body = VerifyOtpRequest,
     responses(
         (status = 200, description = "Success", body = SignInOutcome<VerifyOtpResponse>),
-        (status = 401, description = "Unauthorized", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
         (status = 403, description = "Refused", body = crate::handlers::org_sign_in::OrgSignInRefusal),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn verify_otp(
@@ -459,6 +413,7 @@ pub async fn verify_otp(
     headers: HeaderMap,
     Json(mut req): Json<VerifyOtpRequest>,
 ) -> Result<Json<SignInOutcome<VerifyOtpResponse>>, SignInError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     req.phone = super::otp::phone_input(&req.phone);
     // Verify OTP via webhook
     let ctx = Ctx::new(&state, &headers, None);
@@ -478,12 +433,7 @@ pub async fn verify_otp(
             if super::otp::is_wrong_code(&e) {
                 protection::code_failed(&state, &ctx, Who::Identifier(&req.phone)).await;
             }
-            return Err(SignInError::from((
-                StatusCode::UNAUTHORIZED,
-                Json(ErrorResponse {
-                    error: super::otp::client_safe_verify_error(&e).to_string(),
-                }),
-            )));
+            return Err(SignInError::from(super::otp::client_safe_verify_error(&e)));
         }
     };
 
@@ -501,11 +451,9 @@ pub async fn verify_otp(
         .with_login_method(lullaby_common::LoginMethod::PhoneOtp);
         let _ = state.storage.audit().record_login(&attempt).await;
 
-        return Err(SignInError::from((
-            StatusCode::UNAUTHORIZED,
-            Json(ErrorResponse {
-                error: "Invalid OTP code".to_string(),
-            }),
+        return Err(SignInError::from(ApiError::from_code(
+            ErrorCode::InvalidCode,
+            "Invalid OTP code",
         )));
     }
 
@@ -516,7 +464,7 @@ pub async fn verify_otp(
     // before the login is resolved, which marks it used (`super::stale_phone`).
     super::stale_phone::check_sign_in(&state, &headers, &req.phone)
         .await
-        .map_err(SignInError::StalePhone)?;
+        .map_err(|refusal| SignInError::from(ApiError::from(refusal)))?;
     let (user, is_new) = resolve_phone_user(&state, &headers, &req.phone).await?;
     require_org_sign_in_by_phone(&state, &user, &req.phone).await?;
     let step = passwordless_second_factor(
@@ -558,12 +506,7 @@ pub async fn verify_otp(
         )
         .map_err(|e| {
             tracing::error!("Failed to create access token: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to create session".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     let refresh_token = state.jwt_service.create_refresh_token();
@@ -618,12 +561,7 @@ pub async fn verify_otp(
         .await
         .map_err(|e| {
             tracing::error!("Failed to create session: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to create session".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     tracing::info!(user_id = %user.id, session_id = %session.id, "User logged in via phone OTP");
@@ -700,11 +638,11 @@ pub enum PhonePasswordLoginResponse {
     request_body = PhonePasswordLoginRequest,
     responses(
         (status = 200, description = "Success", body = PhonePasswordLoginResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 401, description = "Unauthorized", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
         (status = 403, description = "Refused", body = crate::handlers::org_sign_in::OrgSignInRefusal),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn login_phone_password(
@@ -712,6 +650,7 @@ pub async fn login_phone_password(
     headers: HeaderMap,
     Json(mut req): Json<PhonePasswordLoginRequest>,
 ) -> Result<Json<PhonePasswordLoginResponse>, SignInError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     req.phone = super::otp::phone_input(&req.phone);
     super::sign_in_experience::require_captcha(
         &state,
@@ -719,14 +658,12 @@ pub async fn login_phone_password(
         req.client_id.as_deref(),
         req.captcha_token.as_deref(),
     )
-    .await
-    .map_err(super::sign_in_experience::plain_error)?;
+    .await?;
     super::sign_in_experience::require_method(
         &state,
         super::sign_in_experience::Method::Password(super::sign_in_experience::Identifier::Phone),
     )
-    .await
-    .map_err(super::sign_in_experience::plain_error)?;
+    .await?;
     // The stuffing and device signals, read before the password is checked (as at `/login`).
     let ctx = Ctx::new(&state, &headers, req.device_fingerprint.as_deref());
     let pre = protection::precheck(&state, &ctx, Surface::Password).await;
@@ -738,12 +675,7 @@ pub async fn login_phone_password(
         .await
         .map_err(|e| {
             tracing::error!("Database error: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
     // No account for this number: the same refusal as a wrong password, after the same hash.
     let Some(mut user) = found else {
@@ -771,11 +703,9 @@ pub async fn login_phone_password(
 
     // Check if user has a password
     if !user.has_password() {
-        return Err(SignInError::from((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "This account uses OTP login only. No password is set.".to_string(),
-            }),
+        return Err(SignInError::from(ApiError::from_code(
+            ErrorCode::NoPassword,
+            "This account uses OTP login only. No password is set.",
         )));
     }
     let password_hash = &user.password_hash;
@@ -791,12 +721,7 @@ pub async fn login_phone_password(
     .await
     .map_err(|e| {
         tracing::error!("Password verification error: {}", e);
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "Internal error".to_string(),
-            }),
-        )
+        ApiError::internal()
     })?;
 
     if !valid {
@@ -830,11 +755,9 @@ pub async fn login_phone_password(
         if let Some(wait) = pre.refusal(false) {
             return Err(super::login::throttled(wait));
         }
-        return Err(SignInError::from((
-            StatusCode::UNAUTHORIZED,
-            Json(ErrorResponse {
-                error: "Invalid credentials".to_string(),
-            }),
+        return Err(SignInError::from(ApiError::from_code(
+            ErrorCode::InvalidCredentials,
+            "Invalid credentials",
         )));
     }
 
@@ -845,11 +768,9 @@ pub async fn login_phone_password(
     // that checks tokens against the JWKS alone until it expires. Checked after the password, so
     // the status tells nothing to someone without it.
     if user.status == lullaby_common::UserStatus::Suspended {
-        return Err(SignInError::from((
-            StatusCode::FORBIDDEN,
-            Json(ErrorResponse {
-                error: super::ACCOUNT_SUSPENDED.to_string(),
-            }),
+        return Err(SignInError::from(ApiError::from_code(
+            ErrorCode::AccountSuspended,
+            "This account is suspended",
         )));
     }
 
@@ -929,9 +850,7 @@ pub async fn login_phone_password(
     }
 
     // No second factor (or a trusted device): the MFA policy decides.
-    let mfa_gate = super::mfa_policy::first_factor_policy(&state, &user)
-        .await
-        .map_err(super::sign_in_experience::plain_error)?;
+    let mfa_gate = super::mfa_policy::first_factor_policy(&state, &user).await?;
     if mfa_gate == super::mfa_policy::FirstFactorMfa::EnrollmentRequired {
         let _ = state.storage.users().update(&user).await;
         tracing::info!(user_id = %user.id, "Phone password login requires MFA enrollment");
@@ -977,12 +896,7 @@ pub async fn login_phone_password(
         )
         .map_err(|e| {
             tracing::error!("Failed to create access token: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to create session".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     let refresh_token = state.jwt_service.create_refresh_token();
@@ -1034,12 +948,7 @@ pub async fn login_phone_password(
         .await
         .map_err(|e| {
             tracing::error!("Failed to create session: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to create session".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     tracing::info!(user_id = %user.id, "User logged in via phone + password");
@@ -1121,10 +1030,10 @@ pub(crate) const PASSWORD_ALREADY_SET: &str =
     request_body = SetPasswordRequest,
     responses(
         (status = 200, description = "Success", body = SetPasswordResponse),
-        (status = 403, description = "An `X-Lullaby-Step-Up` proof was sent but cannot be spent: wrong, stale, spent or for another purpose (`error: step_up_required`, `purpose: password_change`)", body = crate::openapi::ApiErrorPlain),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 409, description = "Conflict", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 403, description = "An `X-Lullaby-Step-Up` proof was sent but cannot be spent: wrong, stale, spent or for another purpose (`error: step_up_required`, `purpose: password_change`)", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 409, description = "Conflict", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -1140,12 +1049,12 @@ pub async fn set_phone_password(
         .users()
         .get(user_id)
         .await?
-        .ok_or_else(|| ApiError::not_found("user_not_found", "User not found"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
     let user = super::ensure_user_active(user)?;
 
     if user.has_password() {
-        return Err(ApiError::conflict(
-            "password_already_set",
+        return Err(ApiError::from_code(
+            ErrorCode::PasswordAlreadySet,
             PASSWORD_ALREADY_SET,
         ));
     }
@@ -1197,8 +1106,8 @@ pub(crate) async fn commit_first_password(
     // Validate password against full policy
     let policy = super::sign_in_experience::password_policy(state).await;
     if let Err(violations) = policy.validate(password) {
-        return Err(ApiError::bad_request(
-            "password_policy",
+        return Err(ApiError::from_code(
+            ErrorCode::PasswordPolicy,
             violations.join("; "),
         ));
     }

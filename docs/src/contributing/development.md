@@ -83,6 +83,64 @@ Everything it started is stopped and the database dropped at the end, pass or fa
 without enrolling a second factor, it runs with `ADMIN_MFA_REQUIRED=false`; MFA, passkeys, SSO and SCIM are covered by
 the in-process tests, not by the smoke test.
 
+## The browser suite
+
+`web/e2e/` is a Playwright suite that signs in to a real server through the hosted pages, in a real browser. It is the
+guard of the sign-in flows: every flow's happy path, one test per distinct edge-case behaviour, the critical user
+journeys, each `/authorize` parameter, and an axe accessibility pass (WCAG 2.2 A and AA, serious and critical) on the
+steps it opens.
+
+What it starts (`web/e2e/global-setup.ts`, with `scripts/lib/server.sh` that `smoke.sh` also uses):
+
+- the web app, built to `<run dir>/static` (`vite build --outDir`), so the tracked `static/` is untouched;
+- a Lullaby from this commit on port 3105 (database `lullaby_test_e2e`, a private Redis on 3205), with the `webhook`
+  email and SMS providers pointed at a capture server (port 3107) that checks each Standard Webhooks signature and keeps
+  the messages per recipient: recovery codes, step-up codes, magic links and invitation links are read from it;
+- a second Lullaby on port 3106 (database `lullaby_test_e2e_idp`) that acts as the SSO organization's OpenID Connect
+  provider (`[test_mode] allow_loopback_http_issuer`); SAML stays in the Rust tests;
+- the app the tests sign in for, at the OAuth client's redirect address (port 3109).
+
+Short timings come from configuration: `mfa_challenge_ttl_secs` (10), `otp_ttl_secs` (30). The account lock is
+progressive and starts at 60 seconds whatever `lockout_duration_secs` says, so the suite checks the countdown and does
+not wait it out. Every test has its own identity (`<test-id>+e2e@example.test`, which `[test_mode]` gives the fixed email
+code) and its own `X-Real-IP`, so each has its own rate-limit bucket and tests run in parallel.
+
+```bash
+cd web
+npm ci
+cargo build -p lullaby-api --bin lullaby         # the suite uses target/debug/lullaby (or LULLABY_BIN)
+E2E_PG=postgres://localhost npm run e2e          # WebKit desktop, the default
+E2E_MATRIX=pr npm run e2e                        # what a pull request runs: Chromium desktop and WebKit phone
+E2E_MATRIX=full npm run e2e                      # all six projects (CI, or the Playwright Linux container)
+npm run e2e -- sign-in --project webkit-desktop  # one spec
+```
+
+The default project is `webkit-desktop`: a Mac without Chrome installs only `npx playwright install webkit`. The full
+matrix runs in CI on `main` and gates a release; contributors without the browsers use the public Playwright Linux
+container (`mcr.microsoft.com/playwright`) for it. Postgres comes from `E2E_PG` (a base URL; the suite creates and drops
+its own `lullaby_test_*` databases); `redis-server`, `createdb`, `dropdb` and `psql` must be on `PATH`. `E2E_DIR` moves the
+run directory, `E2E_SKIP_BUILD=1` reuses its web build, `E2E_SHOW_GAPS=1` runs the tests marked `test.fail` as ordinary
+tests so you can see why they fail.
+
+Limits, stated plainly:
+
+- Linux WebKit is not iOS Safari. Apple's WebKit on a Mac refuses a `Secure` cookie over `http` even on localhost; the
+  fixtures pass the browser-session cookie on by hand there, so account pages can be driven locally.
+- Passkeys need Chromium's virtual authenticator and are not covered by the suite yet.
+- The SSO organization's domain is marked verified in the database, because proving it needs DNS.
+
+Rules:
+
+- A change to a hosted page adds or updates a browser test in the same pull request.
+- Specs find things the way a person does (accessible names in English) through `web/e2e/fixtures/hosted.ts`, and by
+  `data-lx-page`, `data-lx-step` and `data-lx-part`, never by a CSS class.
+- A test for behaviour that is designed but not built is `test.fail` with `waitsFor('<item>', '<what>')`, naming the item of
+  `docs/designs/flows-and-contracts.md` that builds it. When the behaviour lands the test starts to pass, Playwright fails
+  the run, and the author removes the mark.
+- A flaky test is marked `test.fixme` by a person, with a link to an issue. There is no automatic quarantine. A release
+  is built only if its commit passed the full matrix (`e2e-full`) and no CUJ spec (a test titled `CUJ <n>: ...`) is
+  `test.fixme`.
+
 ## The TypeScript client against a server
 
 `scripts/e2e.sh` starts the server and runs `packages/auth-client`'s round trip against it (identify, password

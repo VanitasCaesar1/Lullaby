@@ -74,7 +74,7 @@ Content-Type: application/json
 - `is_new_user: false` means existing user logged in
 
 **Errors:**
-- `401` - Invalid or expired OTP
+- `400` - `invalid_code` (wrong code) or `code_expired`
 
 ### Login with Phone + Password
 
@@ -95,7 +95,7 @@ Content-Type: application/json
 **Errors:**
 - `400` - Account uses OTP only (no password set)
 - `401` - Invalid credentials
-- `403` - Account locked
+- `429` - `rate_limited`: too many wrong passwords; wait `retry_after` seconds
 
 ### Set Password (Authenticated)
 

@@ -12,7 +12,7 @@ use lullaby_storage::{GuardedWrite, UserFilter, UserSort};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// Query of `GET /admin/users`. Empty values count as absent.
@@ -41,15 +41,15 @@ fn non_empty(v: &Option<String>) -> Option<&str> {
 }
 
 fn bad_filter(what: &'static str) -> ApiError {
-    ApiError::bad_request("invalid_filter", format!("Unknown {what}"))
+    ApiError::from_code(ErrorCode::InvalidFilter, format!("Unknown {what}"))
 }
 
 impl ListUsersQuery {
     pub(super) fn filter(&self) -> Result<UserFilter, ApiError> {
         let q = non_empty(&self.q);
         if q.is_some_and(|q| q.chars().count() > MAX_SEARCH_LEN) {
-            return Err(ApiError::bad_request(
-                "invalid_filter",
+            return Err(ApiError::from_code(
+                ErrorCode::InvalidFilter,
                 "Search term is too long",
             ));
         }
@@ -255,14 +255,14 @@ pub async fn get_user(
     Path(user_id): Path<String>,
 ) -> Result<Json<super::admin_users::UserDetail>, ApiError> {
     let user_uuid = Uuid::parse_str(&user_id)
-        .map_err(|_| ApiError::bad_request("invalid_id", "Invalid user id"))?;
+        .map_err(|_| ApiError::from_code(ErrorCode::InvalidId, "Invalid user id"))?;
 
     let user = state
         .storage
         .users()
         .get(user_uuid)
         .await?
-        .ok_or_else(|| ApiError::not_found("user_not_found", "User not found"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
 
     // The account viewed is a target id, never its email or name in the text.
     super::console_audit::record(
@@ -355,8 +355,8 @@ pub async fn bulk_update_user_status(
         "suspended" => (UserStatus::Suspended, "suspended"),
         "active" => (UserStatus::Active, "active"),
         _ => {
-            return Err(ApiError::bad_request(
-                "invalid_status",
+            return Err(ApiError::from_code(
+                ErrorCode::InvalidStatus,
                 "status must be \"suspended\" or \"active\"",
             ))
         }
@@ -368,20 +368,20 @@ pub async fn bulk_update_user_status(
         }
     }
     if ids.is_empty() {
-        return Err(ApiError::bad_request(
-            "no_users",
+        return Err(ApiError::from_code(
+            ErrorCode::NoUsers,
             "Send at least one user id",
         ));
     }
     if ids.len() > MAX_BULK_STATUS_USERS {
-        return Err(ApiError::bad_request(
-            "too_many_users",
+        return Err(ApiError::from_code(
+            ErrorCode::TooManyUsers,
             format!("At most {MAX_BULK_STATUS_USERS} users at a time"),
         ));
     }
     let reason = valid_status_reason(new_status, req.reason.as_deref()).map_err(|_| {
-        ApiError::bad_request(
-            "invalid_reason",
+        ApiError::from_code(
+            ErrorCode::InvalidReason,
             "A suspension needs a reason of at most 500 characters",
         )
     })?;
@@ -480,11 +480,15 @@ async fn apply_user_status(
     admin_id: Uuid,
     user_id: String,
     req: UpdateStatusRequest,
-) -> Result<Json<AdminActionResponse>, StatusFailure> {
-    let user_uuid = Uuid::parse_str(&user_id).map_err(|_| StatusCode::BAD_REQUEST)?;
+) -> Result<Json<AdminActionResponse>, ApiError> {
+    let user_uuid = Uuid::parse_str(&user_id)
+        .map_err(|_| ApiError::from_code(ErrorCode::InvalidId, "Invalid user id"))?;
 
     if user_uuid == admin_id {
-        return Err(StatusCode::FORBIDDEN.into());
+        return Err(ApiError::from_code(
+            ErrorCode::OwnAccount,
+            "You cannot change your own status",
+        ));
     }
 
     let user = state
@@ -492,26 +496,36 @@ async fn apply_user_status(
         .users()
         .get(user_uuid)
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-        .ok_or(StatusCode::NOT_FOUND)?;
+        .map_err(|_| ApiError::internal())?
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
 
     let admin = state
         .storage
         .users()
         .get(admin_id)
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-        .ok_or(StatusCode::UNAUTHORIZED)?;
+        .map_err(|_| ApiError::internal())?
+        .ok_or_else(|| {
+            ApiError::from_code(
+                ErrorCode::SessionUserNotFound,
+                "The signed-in administrator no longer exists",
+            )
+        })?;
 
     // The same ceiling as the other user writes: only a super admin changes another
     // administrator (an Admin can no longer suspend an Admin), and an erased account is not
     // reactivated.
-    super::admin_users::check_target(&admin, &user, true).map_err(|e| e.status())?;
+    super::admin_users::check_target(&admin, &user, true)?;
 
     let new_status = match req.status.to_lowercase().as_str() {
         "active" => UserStatus::Active,
         "suspended" => UserStatus::Suspended,
-        _ => return Err(StatusCode::BAD_REQUEST.into()),
+        _ => {
+            return Err(ApiError::from_code(
+                ErrorCode::InvalidStatus,
+                "status must be \"suspended\" or \"active\"",
+            ))
+        }
     };
 
     let reason = valid_status_reason(new_status, req.reason.as_deref())?;
@@ -528,45 +542,26 @@ async fn apply_user_status(
 fn valid_status_reason(
     new_status: UserStatus,
     raw: Option<&str>,
-) -> Result<Option<&str>, StatusCode> {
+) -> Result<Option<&str>, ApiError> {
     let reason = raw.map(str::trim).filter(|r| !r.is_empty());
     if new_status == UserStatus::Suspended {
-        let r = reason.ok_or(StatusCode::BAD_REQUEST)?;
+        let r = reason.ok_or_else(|| {
+            ApiError::from_code(ErrorCode::InvalidReason, "A suspension needs a reason")
+        })?;
         if r.chars().count() > super::admin_users::MAX_REASON_CHARS {
-            return Err(StatusCode::BAD_REQUEST);
+            return Err(ApiError::from_code(
+                ErrorCode::InvalidReason,
+                "A suspension needs a reason of at most 500 characters",
+            ));
         }
     }
     Ok(reason)
 }
 
-/// Why a status write did not happen: a bare status (the route's old answers) or the last-owner
-/// rule (`409 last_owner`).
-#[derive(Debug)]
-enum StatusFailure {
-    Status(StatusCode),
-    LastOwner,
-}
-
-impl From<StatusCode> for StatusFailure {
-    fn from(status: StatusCode) -> Self {
-        Self::Status(status)
-    }
-}
-
-impl axum::response::IntoResponse for StatusFailure {
-    fn into_response(self) -> axum::response::Response {
-        match self {
-            Self::Status(status) => status.into_response(),
-            Self::LastOwner => last_owner().into_response(),
-        }
-    }
-}
-
 /// `409 last_owner`: the write would leave the console with no active Owner (design A.5).
 pub(super) fn last_owner() -> ApiError {
-    ApiError::coded(
-        StatusCode::CONFLICT,
-        "last_owner",
+    ApiError::from_code(
+        ErrorCode::LastOwner,
         "The last active owner of the console cannot be demoted or suspended",
     )
 }
@@ -583,9 +578,12 @@ async fn store_user_status(
     user: lullaby_common::User,
     new_status: UserStatus,
     reason: Option<&str>,
-) -> Result<(), StatusFailure> {
+) -> Result<(), ApiError> {
     if new_status == UserStatus::Suspended && reason.is_none() {
-        return Err(StatusCode::BAD_REQUEST.into());
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidReason,
+            "A suspension needs a reason",
+        ));
     }
     let outcome = state
         .storage
@@ -594,19 +592,29 @@ async fn store_user_status(
         .await
         .map_err(|e| {
             tracing::error!(user_id = %user.id, error = %e, "Writing the status failed");
-            StatusCode::INTERNAL_SERVER_ERROR
+            ApiError::internal()
         })?
         .into_iter()
         .next()
         .map(|(_, outcome)| outcome);
     match outcome {
         Some(GuardedWrite::Written) => {}
-        Some(GuardedWrite::LastOwner) => return Err(StatusFailure::LastOwner),
+        Some(GuardedWrite::LastOwner) => return Err(last_owner()),
         Some(GuardedWrite::NotFound | GuardedWrite::NotEligible(_)) | None => {
-            return Err(StatusCode::NOT_FOUND.into())
+            return Err(ApiError::from_code(
+                ErrorCode::UserNotFound,
+                "User not found",
+            ))
         }
     }
-    finish_status_write(state, headers, admin_id, user.id, new_status, reason).await?;
+    finish_status_write(state, headers, admin_id, user.id, new_status, reason)
+        .await
+        .map_err(|status| match status {
+            StatusCode::BAD_REQUEST => {
+                ApiError::from_code(ErrorCode::InvalidReason, "A suspension needs a reason")
+            }
+            _ => ApiError::internal(),
+        })?;
     Ok(())
 }
 
@@ -770,28 +778,26 @@ pub async fn update_user_role(
     Json(req): Json<UpdateRoleRequest>,
 ) -> Result<Json<RoleChangeResponse>, ApiError> {
     let user_uuid = Uuid::parse_str(&user_id)
-        .map_err(|_| ApiError::bad_request("invalid_id", "Invalid user id"))?;
+        .map_err(|_| ApiError::from_code(ErrorCode::InvalidId, "Invalid user id"))?;
 
     if user_uuid == admin_id {
-        return Err(ApiError::coded(
-            StatusCode::FORBIDDEN,
-            "own_account",
+        return Err(ApiError::from_code(
+            ErrorCode::OwnAccount,
             "You cannot change your own role",
         ));
     }
 
     let admin = super::admin_users::acting_admin(&state, admin_id).await?;
     if admin.console_role() != Some(ConsoleRole::Owner) {
-        return Err(ApiError::forbidden(
-            "super_admin_required",
+        return Err(ApiError::from_code(
+            ErrorCode::SuperAdminRequired,
             "Only an owner can change roles",
         ));
     }
 
     let new_role = UserRole::parse_wire(&req.role).ok_or_else(|| {
-        ApiError::coded(
-            StatusCode::BAD_REQUEST,
-            "invalid_role",
+        ApiError::from_code(
+            ErrorCode::InvalidRole,
             "role must be user, read_only, support, admin or owner",
         )
     })?;
@@ -801,15 +807,11 @@ pub async fn update_user_role(
         .users()
         .get(user_uuid)
         .await?
-        .ok_or_else(|| ApiError::not_found("user_not_found", "User not found"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
 
     if new_role != UserRole::User {
         if let Some(why) = console_role_ineligibility(&state, &user).await? {
-            return Err(ApiError::coded(
-                StatusCode::BAD_REQUEST,
-                "not_eligible",
-                why,
-            ));
+            return Err(ApiError::from_code(ErrorCode::NotEligible, why));
         }
     }
 
@@ -823,14 +825,13 @@ pub async fn update_user_role(
         GuardedWrite::LastOwner => return Err(last_owner()),
         // Decided again under the row lock: the account changed after the check above.
         GuardedWrite::NotEligible(why) => {
-            return Err(ApiError::coded(
-                StatusCode::BAD_REQUEST,
-                "not_eligible",
-                why,
-            ))
+            return Err(ApiError::from_code(ErrorCode::NotEligible, why))
         }
         GuardedWrite::NotFound => {
-            return Err(ApiError::not_found("user_not_found", "User not found"))
+            return Err(ApiError::from_code(
+                ErrorCode::UserNotFound,
+                "User not found",
+            ))
         }
     };
 
@@ -896,15 +897,15 @@ pub async fn set_user_minor(
     Json(req): Json<SetMinorRequest>,
 ) -> Result<Json<SetMinorResponse>, ApiError> {
     if !req.is_minor && req.guardian_user_id.is_some() {
-        return Err(ApiError::bad_request(
-            "guardian_without_minor",
+        return Err(ApiError::from_code(
+            ErrorCode::GuardianWithoutMinor,
             "guardian_user_id only goes with is_minor: true",
         ));
     }
     if let Some(guardian_id) = req.guardian_user_id {
         if guardian_id == user_id {
-            return Err(ApiError::bad_request(
-                "invalid_guardian",
+            return Err(ApiError::from_code(
+                ErrorCode::InvalidGuardian,
                 "A user cannot be their own guardian",
             ));
         }
@@ -912,8 +913,8 @@ pub async fn set_user_minor(
         match guardian {
             Some(g) if g.status == UserStatus::Active && !g.is_minor => {}
             _ => {
-                return Err(ApiError::bad_request(
-                    "invalid_guardian",
+                return Err(ApiError::from_code(
+                    ErrorCode::InvalidGuardian,
                     "The guardian must be an active adult account",
                 ))
             }
@@ -926,7 +927,10 @@ pub async fn set_user_minor(
         .set_minor(user_id, req.is_minor, req.guardian_user_id)
         .await?;
     if !found {
-        return Err(ApiError::not_found("user_not_found", "User not found"));
+        return Err(ApiError::from_code(
+            ErrorCode::UserNotFound,
+            "User not found",
+        ));
     }
 
     let event = AuditEvent::new(key::USER_MINOR_UPDATED)
@@ -952,24 +956,25 @@ pub async fn get_audit_logs(
     State(state): State<AppState>,
     Extension(admin_id): Extension<Uuid>,
     Query(query): Query<AuditLogsQuery>,
-) -> Result<Json<AuditLogsResponse>, StatusCode> {
+) -> Result<Json<AuditLogsResponse>, ApiError> {
     let limit = query.limit.unwrap_or(100).min(500);
 
     let logs = if let Some(user_id_str) = query.user_id {
-        let user_uuid = Uuid::parse_str(&user_id_str).map_err(|_| StatusCode::BAD_REQUEST)?;
+        let user_uuid = Uuid::parse_str(&user_id_str)
+            .map_err(|_| ApiError::from_code(ErrorCode::InvalidId, "Invalid user id"))?;
         state
             .storage
             .audit()
             .get_user_audit_logs(user_uuid, limit)
             .await
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+            .map_err(|_| ApiError::internal())?
     } else {
         state
             .storage
             .audit()
             .get_user_audit_logs(admin_id, limit)
             .await
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+            .map_err(|_| ApiError::internal())?
     };
 
     let log_views: Vec<AuditLogView> = logs
@@ -1009,11 +1014,15 @@ pub async fn delete_user(
     Extension(admin_id): Extension<Uuid>,
     headers: axum::http::HeaderMap,
     Path(user_id): Path<String>,
-) -> Result<Json<AdminActionResponse>, StatusCode> {
-    let user_uuid = Uuid::parse_str(&user_id).map_err(|_| StatusCode::BAD_REQUEST)?;
+) -> Result<Json<AdminActionResponse>, ApiError> {
+    let user_uuid = Uuid::parse_str(&user_id)
+        .map_err(|_| ApiError::from_code(ErrorCode::InvalidId, "Invalid user id"))?;
 
     if user_uuid == admin_id {
-        return Err(StatusCode::FORBIDDEN);
+        return Err(ApiError::from_code(
+            ErrorCode::OwnAccount,
+            "You cannot delete your own account here",
+        ));
     }
 
     let admin = state
@@ -1021,11 +1030,19 @@ pub async fn delete_user(
         .users()
         .get(admin_id)
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-        .ok_or(StatusCode::UNAUTHORIZED)?;
+        .map_err(|_| ApiError::internal())?
+        .ok_or_else(|| {
+            ApiError::from_code(
+                ErrorCode::SessionUserNotFound,
+                "The signed-in administrator no longer exists",
+            )
+        })?;
 
     if admin.console_role() != Some(ConsoleRole::Owner) {
-        return Err(StatusCode::FORBIDDEN);
+        return Err(ApiError::from_code(
+            ErrorCode::OwnerRequired,
+            "Only an owner can delete a user",
+        ));
     }
 
     let user = state
@@ -1033,11 +1050,14 @@ pub async fn delete_user(
         .users()
         .get(user_uuid)
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-        .ok_or(StatusCode::NOT_FOUND)?;
+        .map_err(|_| ApiError::internal())?
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
 
     if user.console_role() == Some(ConsoleRole::Owner) {
-        return Err(StatusCode::FORBIDDEN);
+        return Err(ApiError::from_code(
+            ErrorCode::OwnerRequired,
+            "An owner account cannot be deleted",
+        ));
     }
 
     let _ = state
@@ -1061,7 +1081,7 @@ pub async fn delete_user(
         .users()
         .delete(user_uuid)
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        .map_err(|_| ApiError::internal())?;
 
     super::console_audit::record(
         &state,
@@ -1096,7 +1116,7 @@ pub async fn unlock_user(
     Path(user_id): Path<String>,
 ) -> Result<Json<AdminActionResponse>, ApiError> {
     let user_uuid = Uuid::parse_str(&user_id)
-        .map_err(|_| ApiError::bad_request("invalid_id", "Invalid user id"))?;
+        .map_err(|_| ApiError::from_code(ErrorCode::InvalidId, "Invalid user id"))?;
 
     let mut user = super::admin_users::authorize(&state, admin_id, user_uuid, false).await?;
 

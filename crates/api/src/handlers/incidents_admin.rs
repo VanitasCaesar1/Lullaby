@@ -38,7 +38,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::consents::record_event;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::sanitize;
 use crate::AppState;
 
@@ -102,8 +102,8 @@ fn check_severity(severity: &str) -> Result<(), ApiError> {
     if is_valid_severity(severity) {
         Ok(())
     } else {
-        Err(ApiError::bad_request(
-            "invalid_severity",
+        Err(ApiError::from_code(
+            ErrorCode::InvalidSeverity,
             format!("severity must be one of {}", SEVERITIES.join(", ")),
         ))
     }
@@ -112,8 +112,8 @@ fn check_severity(severity: &str) -> Result<(), ApiError> {
 fn clean_title(title: &str) -> Result<String, ApiError> {
     let title = sanitize::clean(title);
     if title.is_empty() || title.chars().count() > MAX_TITLE_CHARS {
-        return Err(ApiError::bad_request(
-            "invalid_title",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidTitle,
             format!("title is required and at most {MAX_TITLE_CHARS} characters"),
         ));
     }
@@ -123,8 +123,8 @@ fn clean_title(title: &str) -> Result<String, ApiError> {
 fn clean_summary(summary: &str) -> Result<String, ApiError> {
     let summary = sanitize::clean(summary);
     if summary.chars().count() > MAX_SUMMARY_CHARS {
-        return Err(ApiError::bad_request(
-            "invalid_summary",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidSummary,
             format!("summary is at most {MAX_SUMMARY_CHARS} characters"),
         ));
     }
@@ -133,8 +133,8 @@ fn clean_summary(summary: &str) -> Result<String, ApiError> {
 
 fn check_count(count: Option<i32>) -> Result<(), ApiError> {
     if count.is_some_and(|c| c < 0) {
-        return Err(ApiError::bad_request(
-            "invalid_affected_user_count",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidAffectedUserCount,
             "affected_user_count cannot be negative",
         ));
     }
@@ -148,8 +148,8 @@ fn check_not_future(
     now: DateTime<Utc>,
 ) -> Result<(), ApiError> {
     if at > now + Duration::minutes(FUTURE_SLACK_MINUTES) {
-        return Err(ApiError::bad_request(
-            "invalid_timestamp",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidTimestamp,
             format!("{name} is in the future"),
         ));
     }
@@ -298,8 +298,8 @@ impl UpdateIncidentRequest {
         ] {
             let Some(at) = at else { continue };
             if at < detected_at {
-                return Err(ApiError::bad_request(
-                    "invalid_timestamp",
+                return Err(ApiError::from_code(
+                    ErrorCode::InvalidTimestamp,
                     format!("{name} cannot be earlier than detected_at"),
                 ));
             }
@@ -332,20 +332,20 @@ pub async fn update_incident(
     let existing = store
         .get(id)
         .await?
-        .ok_or_else(|| ApiError::not_found("incident_not_found", "Incident not found"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::IncidentNotFound, "Incident not found"))?;
     let now = Utc::now();
     let update = req.into_update(existing.detected_at, now)?;
     let fields = update.field_names();
     if fields.is_empty() {
-        return Err(ApiError::bad_request(
-            "nothing_to_update",
+        return Err(ApiError::from_code(
+            ErrorCode::NothingToUpdate,
             "send at least one field to change",
         ));
     }
     let incident = store
         .update(id, &update)
         .await?
-        .ok_or_else(|| ApiError::not_found("incident_not_found", "Incident not found"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::IncidentNotFound, "Incident not found"))?;
 
     let event = AuditEvent::new(key::INCIDENT_UPDATED)
         .actor(AuditActor::admin(admin))

@@ -9,12 +9,13 @@ import { Button } from '@/components/shadcn/button'
 import { TextAction } from '@/components/soft/soft-kit'
 import { BackButton, OtherWays, OtpField, StepHeader, SubmitButton } from '@/pages/auth/signin-parts'
 import { ApiError } from '@/lib/api'
-import { codeOf, friendlyError, linkEmailCode, linkPasskeyOptions, linkVerify } from '@/lib/api-helpers'
+import { linkEmailCode, linkPasskeyOptions, linkVerify } from '@/lib/api-helpers'
 import { readSsoFlow } from '@/lib/oauth'
 import { ssoRestartPath } from '@/lib/returnTo'
 import { parseSsoHash, ssoErrorText, ssoNotFinished } from '@/lib/ssoErrors'
 import { tr } from '@/lib/i18n'
 import { parsePublicKeyOptions, serializeAssertionForServer } from '@/lib/webauthn'
+import { describeError, errorCode } from '@/lib/errors'
 
 /**
  * `/sign-in/sso-confirm#p=<secret>`: the first-link proof. The organization's sign-in
@@ -32,8 +33,8 @@ type View = 'menu' | 'totp' | 'email'
 const TERMINAL = new Set(['proof_pending_expired', 'proof_attempts_exceeded', 'sso_link_paused', 'invalid_handoff'])
 
 function proofErrorCode(err: unknown): string | null {
-  const code = codeOf(err)
-  if (err instanceof ApiError && (code === 'invalid_proof' || TERMINAL.has(code))) return code
+  const code = errorCode(err)
+  if (code && (code === 'invalid_proof' || TERMINAL.has(code))) return code
   return null
 }
 
@@ -61,7 +62,7 @@ export function SsoConfirm() {
 
   if (ended !== null) {
     return (
-      <StatusCard
+      <StatusCard page="sign-in"
         status="error"
         title={ssoNotFinished()}
         message={ssoErrorText(ended)}
@@ -78,7 +79,7 @@ export function SsoConfirm() {
       setEnded(known)
       return
     }
-    setError(known ? ssoErrorText(known) : friendlyError(err))
+    setError(known ? ssoErrorText(known) : describeError(err))
     setPending(false)
   }
 
@@ -151,7 +152,7 @@ export function SsoConfirm() {
 
   if (view === 'menu') {
     return (
-      <SignInFrame>
+      <SignInFrame page="sign-in">
         <StepHeader title={tr('sso.confirm_title', "Confirm it's you")}>
           {tr('sso.confirm_body', "Your organization's sign-in matched an account that uses your address. Prove the account is yours, and the two are linked.")}
         </StepHeader>
@@ -178,7 +179,7 @@ export function SsoConfirm() {
 
   const email = view === 'email'
   return (
-    <SignInFrame>
+    <SignInFrame page="sign-in">
       <BackButton onClick={() => { setView('menu'); setCode(''); setError('') }} />
       <StepHeader title={email ? tr('sso.enter_emailed_code', "Enter the emailed code") : tr('sso.enter_authenticator_code', "Enter your authenticator code")}>
         {email

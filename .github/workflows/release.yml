@@ -5,6 +5,9 @@
 # CI's (fmt, clippy, the unit tests, the web typecheck and tests); the database-backed suite runs
 # in ci.yml on the tagged commit.
 #
+# A tag is built only if its commit passed the full browser matrix (the `e2e-full` job of ci.yml on main) and no
+# CUJ spec is marked `test.fixme` (docs/designs/flows-and-contracts.md section 5.3).
+#
 # How to cut a release: docs/src/getting-started/upgrading.md ("Making a release").
 name: Release
 
@@ -14,6 +17,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -46,6 +50,37 @@ jobs:
           grep -q "^## $tag" CHANGELOG.md || { echo "CHANGELOG.md has no '## $tag' section" >&2; exit 1; }
           echo "version=$tag" >> "$GITHUB_OUTPUT"
           echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - name: No critical-user-journey spec is marked test.fixme
+        run: |
+          if grep -rnE 'test\.fixme\([[:space:]]*.CUJ' web/e2e; then
+            echo "a CUJ spec is marked test.fixme: fix it before releasing" >&2
+            exit 1
+          fi
+
+      - name: The commit passed the full browser matrix
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # `e2e-full` runs on the push of the commit to main. Wait up to 60 minutes (twice the 30-minute budget of
+          # the matrix) for its result, and fail when it is not a success or no run appears in time.
+          deadline=$(( $(date +%s) + 3600 ))
+          while :; do
+            result=""
+            for run in $(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --json databaseId --jq '.[].databaseId'); do
+              job="$(gh run view "$run" --repo "$GITHUB_REPOSITORY" --json jobs --jq '.jobs[] | select(.name == "e2e-full") | .status + ":" + (.conclusion // "")' || true)"
+              [ -n "$job" ] && result="$job" && break
+            done
+            case "$result" in
+              completed:success) echo "e2e-full passed on $GITHUB_SHA"; exit 0 ;;
+              completed:*) echo "e2e-full did not succeed on $GITHUB_SHA ($result)" >&2; exit 1 ;;
+            esac
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "no finished e2e-full run for $GITHUB_SHA within 60 minutes (last seen: ${result:-none})" >&2
+              exit 1
+            fi
+            sleep 60
+          done
 
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3

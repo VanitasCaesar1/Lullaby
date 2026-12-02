@@ -7,12 +7,15 @@ mod branding_routes_tests;
 mod branding_runtime;
 mod client_bootstrap;
 mod client_ip;
+#[cfg(test)]
+mod contracts_tests;
 mod cookies;
 #[cfg(test)]
 mod developer_tests;
 #[cfg(test)]
 mod docs_tests;
 mod error;
+mod error_code;
 mod handlers;
 #[cfg(test)]
 mod jwt_template_routes_tests;
@@ -50,6 +53,7 @@ mod scim_worker;
 #[cfg(test)]
 mod security_flow_tests;
 mod security_headers;
+mod sign_in_counters;
 #[cfg(test)]
 mod signing_keys_routes_tests;
 #[cfg(test)]

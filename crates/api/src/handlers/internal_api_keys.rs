@@ -28,7 +28,7 @@ use lullaby_core::api_key::{self, SecretKind};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// Longest key the route looks at. A real key is 80 characters; anything longer is not one.
@@ -60,11 +60,7 @@ fn invalid() -> Response {
 
 fn unavailable(what: &str, e: impl std::fmt::Display) -> ApiError {
     tracing::error!(error = %e, step = what, "API key verification failed closed");
-    ApiError::coded(
-        StatusCode::SERVICE_UNAVAILABLE,
-        "service_unavailable",
-        "Temporarily unavailable",
-    )
+    ApiError::from_code(ErrorCode::TemporarilyUnavailable, "Temporarily unavailable")
 }
 
 /// POST /internal/api-keys/verify: is this organization API key good?
@@ -76,11 +72,11 @@ fn unavailable(what: &str, e: impl std::fmt::Display) -> ApiError {
     request_body = VerifyRequest,
     responses(
         (status = 200, description = "`valid: true` with the key's facts, or `valid: false`", body = VerifyResponse),
-        (status = 400, description = "Bad body", body = crate::openapi::ApiErrorCoded),
-        (status = 503, description = "Unavailable (never `valid: false`)", body = crate::openapi::ApiErrorCoded),
-        (status = 401, response = crate::openapi::EmptyRefusal),
-        (status = 403, response = crate::openapi::EmptyRefusal),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "Bad body", body = crate::openapi::ErrorBody),
+        (status = 503, description = "Unavailable (never `valid: false`)", body = crate::openapi::ErrorBody),
+        (status = 401, body = crate::openapi::ErrorBody),
+        (status = 403, body = crate::openapi::ErrorBody),
+        (status = 429, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -89,11 +85,7 @@ pub async fn verify(
     body: Result<Json<VerifyRequest>, JsonRejection>,
 ) -> Result<Response, ApiError> {
     let Json(request) = body.map_err(|_| {
-        ApiError::coded(
-            StatusCode::BAD_REQUEST,
-            "invalid_request",
-            "The request body is not valid",
-        )
+        ApiError::from_code(ErrorCode::InvalidRequest, "The request body is not valid")
     })?;
     let marker = state.config.deployment.key_marker();
     let parsed = if request.key.chars().count() > MAX_KEY_CHARS {

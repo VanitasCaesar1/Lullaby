@@ -50,6 +50,7 @@
 - [Languages](./advanced/languages.md)
 - [SMS and email delivery](./advanced/messaging.md)
 - [Test mode](./advanced/test-mode.md)
+- [Sign-in counters](./advanced/telemetry.md)
 - [OpenFGA mirror](./advanced/openfga.md)
 - [Abuse protection](./advanced/protection.md)
 - [Rate limiting](./advanced/rate-limiting.md)
@@ -85,8 +86,10 @@
 
 # Reference
 
+- [Compatibility promise](./reference/compatibility.md)
 - [Error codes](./reference/errors.md)
 - [Response formats](./reference/responses.md)
+- [Hosted sign-in flows](./reference/flows.md)
 - [Security](./reference/security.md)
 - [Database and migrations](./reference/database.md)
 

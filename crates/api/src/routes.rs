@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use axum::{
     body::Body,
-    http::{header, HeaderMap, HeaderName, HeaderValue, Method, Request, StatusCode, Uri},
+    http::{header, HeaderMap, HeaderName, HeaderValue, Method, Request, Uri},
     middleware,
     response::{Html, IntoResponse, Response},
     routing::MethodRouter,
@@ -183,7 +183,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
         // Device Authorization Grant (RFC 8628)
         .post("/device/code", handlers::device_code)
         .post("/device/token", handlers::device_token)
-        // GET /device is handled by the SPA (SolidJS DevicePage)
+        // GET /device is handled by the SPA (the web app's device page)
         .get("/device/status", handlers::device_status)
         .post("/device/authorize", handlers::device_authorize)
         // Passkey login (passwordless)
@@ -1747,15 +1747,24 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
         .merge(api_key_routes)
         .merge(events_routes)
         .merge(developer_routes)
-        .merge(userinfo_route)
-        .with_state(state);
+        .merge(userinfo_route);
+    // The sign-in counters (`sign_in_counters.rs`): a layer over the routes `recorded` lists, and
+    // none at all when `[telemetry] sign_in_counters` is off.
+    let router = match crate::sign_in_counters::plan(&state, &recorded) {
+        Some(plan) => router.layer(middleware::from_fn_with_state(
+            plan,
+            crate::sign_in_counters::layer,
+        )),
+        None => router,
+    }
+    .with_state(state);
     (router, recorded)
 }
 
 /// Assemble the full application: API routes, SPA/static fallback, and the
 /// security-header / request-id / CORS / trace layers.
 ///
-/// Several POST-only API routes share their path with a SolidJS SPA page
+/// Several POST-only API routes share their path with a page of the web app
 /// (`/login`, `/register`, `/password/reset/:token`, ...). A browser GET on
 /// those paths would otherwise answer 405, so the method-not-allowed fallback
 /// serves `index.html` for GET/HEAD and a JSON 405 for everything else.
@@ -1789,7 +1798,7 @@ pub async fn build_app(state: AppState, static_dir: &Path) -> Router {
                 HeaderName::from_static("x-request-id"),
                 HeaderName::from_static("idempotency-key"),
                 HeaderName::from_static("x-installation-id"),
-                HeaderName::from_static("x-lullaby-step-up"),
+                HeaderName::from_static(lullaby_common::headers::STEP_UP),
                 HeaderName::from_static("x-device-name"),
                 HeaderName::from_static("x-device-os"),
             ])
@@ -1918,15 +1927,15 @@ async fn method_not_allowed(
     if (method == Method::GET || method == Method::HEAD) && accepts_html(&headers) {
         return crate::brand_page::serve(state, &index, &method, &uri, &headers).await;
     }
-    (
-        StatusCode::METHOD_NOT_ALLOWED,
-        [
-            (header::CONTENT_TYPE, "application/json"),
-            (header::VARY, "Accept"),
-        ],
-        r#"{"error":"method_not_allowed"}"#,
+    let mut response = crate::error::ApiError::from_code(
+        crate::error::ErrorCode::MethodNotAllowed,
+        "This method is not allowed here",
     )
-        .into_response()
+    .into_response();
+    response
+        .headers_mut()
+        .insert(header::VARY, axum::http::HeaderValue::from_static("Accept"));
+    response
 }
 
 async fn health_check() -> &'static str {

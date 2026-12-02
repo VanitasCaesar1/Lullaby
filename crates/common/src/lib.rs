@@ -13,6 +13,7 @@ pub mod email_i18n;
 pub mod error;
 pub mod factor;
 pub mod group;
+pub mod headers;
 pub mod html;
 pub mod i18n;
 pub mod jwt_template;

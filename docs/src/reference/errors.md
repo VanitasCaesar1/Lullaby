@@ -1,78 +1,625 @@
-# Error Codes
+# Error codes
 
-Lullaby returns consistent error responses across all endpoints.
+<!-- Generated from `ErrorCode` in crates/api/src/error_code.rs by the test `the_error_reference_is_generated` in crates/api/src/docs_tests.rs. Do not edit by hand: change the code list, then run `UPDATE_DOCS=1 cargo test -p lullaby-api the_error_reference_is_generated`. -->
 
-## Error Response Format
+## The shape
+
+Every route answers every error in one shape:
 
 ```json
-{
-  "error": "error_code",
-  "message": "Human-readable description",
-  "details": {}  // Optional additional info
-}
+{ "error": "account_locked", "message": "This account is locked for 120 seconds.", "retry_after": 120 }
 ```
 
-## Authentication Errors
+- `error` is a stable code from the table below. Its meaning never changes, and its HTTP status is fixed by the code. Branch on it.
+- `message` is English, for logs and developers. Never branch on it, and don't show it to people.
+- `retry_after` appears only on the codes listed next.
 
-| Code | HTTP Status | Description |
-|------|-------------|-------------|
-| `invalid_credentials` | 401 | Wrong email or password |
-| `account_locked` | 403 | Too many failed login attempts |
-| `account_suspended` | 403 | Account suspended by admin |
-| `account_deleted` | 403 | Account has been deleted |
-| `email_not_verified` | 403 | Email verification required |
-| `2fa_required` | 403 | Two-factor authentication needed |
-| `invalid_2fa_code` | 401 | Wrong TOTP or backup code |
-| `session_expired` | 401 | Session has expired |
-| `phone_sign_in_stale` | 403 | A code to a phone number unused for longer than `stale_phone_days`; sign in another way ([Sign-in methods](../concepts/sign-in-methods.md#a-number-unused-for-a-long-time)) |
+See [Response formats](responses.md) for what the shape covers.
 
-## Token Errors
+## `retry_after`
 
-| Code | HTTP Status | Description |
-|------|-------------|-------------|
-| `invalid_token` | 401 | Token is malformed or invalid |
-| `token_expired` | 401 | Token has expired |
-| `token_revoked` | 401 | Token was revoked |
-| `insufficient_scope` | 403 | Token lacks required scope |
+These codes carry `retry_after` (seconds) in the body, together with the `Retry-After` header:
 
-## OAuth Errors
+- `account_locked`
+- `rate_limited`
+- `setup_fresh_locked`
+- `setup_link_issue_limit`
+- `setup_link_locked`
+- `sp_key_rate_limited`
+- `sso_test_budget`
 
-| Code | HTTP Status | Description |
-|------|-------------|-------------|
-| `invalid_client` | 401 | Unknown client_id |
-| `invalid_redirect_uri` | 400 | Redirect URI not registered (authorize), or refused at registration (RFC 7591; see [OAuth clients](../advanced/custom-clients.md#redirect-uris)) |
-| `invalid_grant` | 400 | Authorization code invalid |
-| `invalid_scope` | 400 | Requested scope not allowed |
-| `invalid_pkce` | 400 | PKCE verification failed |
-| `unsupported_grant_type` | 400 | Grant type not supported |
+The throttles are described in [Rate limiting](../advanced/rate-limiting.md).
 
-## Validation Errors
+## Exceptions
 
-| Code | HTTP Status | Description |
-|------|-------------|-------------|
-| `invalid_email` | 400 | Email format invalid |
-| `weak_password` | 400 | Password doesn't meet requirements |
-| `user_exists` | 409 | Email already registered |
-| `invalid_request` | 400 | Missing or invalid parameters |
+Three surfaces keep their own shape:
 
-## Rate Limiting
+- OAuth endpoints (`/token`, `/par`, introspection, revocation, dynamic registration) answer RFC 6749's `{"error": "...", "error_description": "..."}`.
+- SCIM (`/scim/v2/*`) answers RFC 7644's error shape.
+- `/v1/security/*` answers a nested `{"error": {"code": "...", "message": "..."}}`.
 
-| Code | HTTP Status | Description |
-|------|-------------|-------------|
-| `rate_limited` | 429 | Too many requests |
+## Codes
 
-Response includes retry information:
-```json
-{
-  "error": "rate_limited",
-  "message": "Too many requests",
-  "retry_after": 60
-}
-```
+The audience says who reads the code: `hosted` is the sign-in pages and `account` the signed-in account pages (both have text in every language the web app ships), `admin` the console and the management API (English only).
 
-## Server Errors
+| Code | Status | Audience | Meaning |
+|---|---|---|---|
+| `account_erased` | 409 | admin | This account was erased. |
+| `account_inactive` | 401 | hosted | The account was deleted or merged and can no longer sign in. |
+| `account_locked` | 403 | hosted | The account is temporarily locked after too many failed password sign-ins. |
+| `account_merged` | 409 | admin | This account was merged into another account. |
+| `account_not_active` | 403 | hosted | The account is not active (suspended, merged or deleted). |
+| `account_not_linked` | 403 | hosted | No account is linked to this upstream identity. |
+| `account_suspended` | 403 | hosted | The account is suspended. |
+| `account_unavailable` | 401 | hosted | The account behind the token is not available (suspended, merged or deleted). |
+| `admin_custom_roles_held` | 409 | admin | The admin still holds custom roles that must be moved first. |
+| `admin_mfa_required` | 403 | admin | The administrator account has no second factor. |
+| `admin_mfa_sign_in_required` | 403 | admin | The console session was not signed in with a second factor. |
+| `administrative_role_not_allowed` | 400 | admin | Auto-join cannot grant administrative roles. |
+| `administrative_role_not_invitable` | 400 | admin | Administrative roles cannot be given by invitation. |
+| `already_carried` | 409 | admin | The links of this change were already carried over. |
+| `already_linked` | 409 | hosted | The upstream identity is already linked to another account. |
+| `already_signed_in` | 409 | admin | This person has already signed in. |
+| `already_the_owner` | 400 | admin | That member already owns the organization. |
+| `already_verified` | 409 | account | This email address is already verified. |
+| `api_key_limit_reached` | 409 | admin | This organization already has the most live API keys. Revoke one first. |
+| `api_key_not_found` | 404 | account | API key not found. |
+| `api_keys_not_available` | 501 | account | API keys are not available yet. |
+| `asset_in_use` | 409 | admin | Branding uses this file; remove it from the branding first. |
+| `asset_not_found` | 404 | admin | No such file. |
+| `auto_provision_enabled` | 409 | admin | Turn off automatic accounts in the sign-in policy first: the directory decides who gets a seat. |
+| `auto_provisioning_disabled` | 403 | hosted | The person has no account here and the organization does not create accounts at first sign-in. |
+| `bearer_token_required_for_mode` | 401 | hosted | mode=link needs a bearer token. |
+| `built_in` | 409 | admin | Built-in roles and scopes cannot be deleted. |
+| `cannot_grant_unheld_scope` | 403 | admin | A role with permissions the caller does not hold cannot be assigned. |
+| `cannot_impersonate_self` | 400 | admin | You cannot impersonate yourself. |
+| `cannot_merge_with_self` | 400 | account | Cannot merge an account with itself. |
+| `cannot_remove_the_organization_owner` | 403 | admin | The organization owner cannot be removed. |
+| `captcha_failed` | 403 | hosted | The captcha token was rejected or could not be verified. |
+| `captcha_not_configured` | 400 | admin | Captcha cannot be enabled without a configured provider. |
+| `captcha_required` | 403 | hosted | A captcha token is required for this request and none was sent. |
+| `catalog_full` | 409 | admin | The most roles or scopes of this kind are defined already. |
+| `client_id_reserved` | 400 | admin | That client id is reserved. |
+| `client_id_taken` | 409 | admin | A client with that id already exists. |
+| `client_not_found` | 404 | admin | Client not found. |
+| `client_type_immutable` | 400 | admin | A client cannot change between public and confidential; create a new client. |
+| `cname_verification_unavailable` | 400 | admin | CNAME domain verification is not available on this server. |
+| `code_attempts_exceeded` | 400 | hosted | Too many wrong guesses burned the code; request a new one. |
+| `code_expired` | 400 | hosted | A one-time code has expired, was never requested, or cannot be found; ask for a new one. |
+| `code_send_failed` | 503 | hosted | The one-time code could not be sent right now; try again shortly. |
+| `consent_not_found` | 404 | account | There is no active consent for this purpose. |
+| `consent_notice_changed` | 409 | account | The notice was replaced; read the current one. |
+| `consent_notice_not_found` | 404 | account | There is no notice for this purpose. |
+| `consent_required` | 403 | hosted | The user must grant consent to this client before a code is issued. |
+| `console_role_required` | 403 | admin | The console role is not enough. |
+| `console_session_required` | 401 | admin | A console session is required. |
+| `contact_required` | 400 | admin | The account needs an email address, a phone number, or both. |
+| `contact_taken` | 409 | admin | That email or phone number already belongs to another account. |
+| `contrast_too_low` | 400 | admin | The brand colours do not have enough contrast. |
+| `credential_limit_reached` | 409 | admin | This app already has two live credentials. Revoke one first. |
+| `credential_not_found` | 404 | account | Credential not found. |
+| `credential_not_verified` | 400 | account | Only a verified credential can be made primary. |
+| `csrf_mismatch` | 400 | hosted | The sign-in was not started in this browser. |
+| `cursor_expired` | 410 | admin | The cursor is older than the audit log is kept; restart with range_start. |
+| `custom_role_not_allowed` | 400 | admin | Auto-join grants template roles only. |
+| `delivery_not_found` | 404 | admin | Delivery not found. |
+| `developer_api_unavailable` | 503 | admin | The developer API is temporarily unavailable. |
+| `device_code_expired` | 400 | hosted | This code has expired. |
+| `device_code_used` | 400 | hosted | This code has already been used. |
+| `device_sign_in_required` | 401 | hosted | You must be signed in to authorize a device. |
+| `directory_admin_cannot_pause` | 403 | admin | Only an owner can pause the directory. |
+| `directory_authoritative` | 409 | admin | The directory decides who gets a seat, so automatic accounts and auto-join are off. |
+| `directory_authoritative_owner` | 409 | admin | The organization's identity provider decides its members: an owner is made from the console. |
+| `directory_exists` | 409 | admin | This organization already has a directory. |
+| `directory_not_found` | 404 | admin | This organization has no directory. |
+| `directory_not_observing` | 409 | admin | Directory sync is already switched on for this organization. Ask an owner for a token. |
+| `discovery_failed` | 400 | admin | The provider's OpenID configuration could not be read. |
+| `domain_already_added` | 409 | admin | The domain is already on the organization. |
+| `domain_already_claimed` | 409 | admin | The domain is already claimed. |
+| `domain_changed` | 409 | admin | The domain changed. Reload it and try again. |
+| `domain_claimed_elsewhere` | 409 | admin | Another organization has already verified this domain. |
+| `domain_is_mailbox_provider` | 400 | admin | The domain is a shared mailbox provider. |
+| `domain_not_allowed` | 403 | hosted | The email domain is not allowed for this upstream provider. |
+| `domain_not_approved` | 400 | admin | Only an approved domain of the organization can be enforced. |
+| `domain_not_registrable` | 400 | admin | The domain is a public suffix or a single label. |
+| `domain_not_removable` | 409 | admin | Only an unverified domain that this link added can be removed. |
+| `domain_not_verified` | 409 | admin | The domain must be verified before it can be approved. |
+| `domain_verification_not_found` | 404 | admin | No such domain verification. |
+| `draft_changed` | 409 | admin | The draft changed. Reload it and try again. |
+| `draft_not_editing` | 409 | admin | The draft was already sent to the owners. Only an owner can discard it. |
+| `draft_not_found` | 404 | admin | There is no pending draft. |
+| `draft_not_submitted` | 409 | admin | The draft must be submitted for approval first. |
+| `draft_not_tested` | 409 | admin | The draft needs a successful test sign-in first. |
+| `draft_version_mismatch` | 412 | admin | The draft changed. Reload it and try again. |
+| `draft_version_required` | 428 | admin | The draft write needs its version in If-Match. |
+| `dry_run_required` | 409 | admin | Look at a dry run of the directory switch first; it counts for 24 hours. |
+| `email_already_in_use` | 409 | account | That email address is already in use. |
+| `email_already_registered` | 409 | hosted | An account with this email address already exists; sign in instead. |
+| `email_not_configured` | 503 | hosted | Email sending is not configured on this server. |
+| `email_not_verified` | 403 | hosted | The email address has not been verified. |
+| `email_required` | 400 | hosted | The upstream provider returned no email. |
+| `email_unchanged` | 400 | account | That is already your current email address. |
+| `email_verification_required` | 400 | hosted | Verify the email address before the next signup step. |
+| `enrol_token_spent` | 401 | hosted | This enrolment link was already used. Sign in again. |
+| `erasure_not_eligible` | 409 | admin | The account cannot be erased until the reason is resolved. |
+| `event_no_longer_available` | 410 | admin | The event behind this delivery is no longer kept, so it cannot be sent again. |
+| `event_not_allowed` | 400 | admin | An organization cannot subscribe to that event. |
+| `events_required` | 400 | admin | A webhook needs at least one event. |
+| `existing_factor_sign_in_required` | 403 | account | The account already has a passkey or authenticator; sign in with it to add another. |
+| `factor_not_anchored` | 403 | account | The passkey or authenticator was added after single sign-on was turned on and cannot approve this. |
+| `factor_proof_required` | 400 | account | Changing sign-in methods needs a passkey or authenticator proof, not a code. |
+| `fresh_code_required` | 403 | admin | The setup action needs a new emailed code first. |
+| `group_not_found` | 404 | admin | Group not found. |
+| `group_owner_required` | 403 | admin | Only the owner can delete a group. |
+| `guardian_required` | 422 | account | A parent or guardian must be linked before the account can consent. |
+| `guardian_without_minor` | 400 | admin | A guardian can only be set on an account marked as a minor. |
+| `handoff_other_tab` | 409 | hosted | The sign-in handoff belongs to another browser tab. |
+| `id_token_missing` | 502 | hosted | The provider returned no ID token. |
+| `id_token_validation_failed` | 400 | hosted | The provider ID token failed validation. |
+| `idempotency_conflict` | 409 | admin | This idempotency key was used for another identity. |
+| `identifier_already_linked` | 409 | account | This email address or phone number is already linked to another account. |
+| `identifier_required` | 400 | hosted | An identifier (phone number or email address) is required. |
+| `idp_mfa_required` | 403 | hosted | The organization requires a second factor at its identity provider. |
+| `idp_mfa_unproven` | 409 | admin | Nothing shows the organization's identity provider asks for a second factor. |
+| `idp_reauth_not_fresh` | 403 | account | The identity provider did not confirm a fresh authentication. |
+| `impersonation_disabled` | 403 | admin | Admin impersonation is disabled. |
+| `impersonation_not_allowed` | 401 | account | Impersonation tokens cannot be used here. |
+| `impersonation_read_only` | 403 | admin | An impersonation session can only read. |
+| `impersonation_session_not_found` | 404 | admin | Session not found or already ended. |
+| `impersonation_target_is_admin` | 403 | admin | Administrators cannot be impersonated. |
+| `incident_not_found` | 404 | admin | Incident not found. |
+| `insufficient_group_role` | 403 | admin | Your role in this group does not allow this. |
+| `insufficient_organization_scope` | 403 | admin | The caller lacks the organization permission this action needs. |
+| `insufficient_scope` | 403 | admin | The developer credential lacks the scope this route needs. |
+| `intent_not_allowed` | 403 | admin | The setup link does not allow this step. |
+| `intent_unavailable` | 400 | admin | That step is not available yet. |
+| `internal_error` | 500 | hosted | An unexpected server error; the cause is only in the logs. |
+| `invalid_access_token` | 401 | hosted | The bearer access token is invalid or expired. |
+| `invalid_affected_user_count` | 400 | admin | The affected user count cannot be negative. |
+| `invalid_api_credential` | 401 | admin | The developer API credential is missing, invalid, expired or revoked. |
+| `invalid_asset` | 400 | admin | The file is not an allowed branding asset. |
+| `invalid_attribute_mapping` | 400 | admin | Attribute names must be 1 to 512 characters. |
+| `invalid_body` | 400 | admin | The request body is not the shape the route takes. |
+| `invalid_body_hash` | 400 | admin | body_sha256 must be a 64-character hex digest. |
+| `invalid_body_url` | 400 | admin | body_url must be a path starting with / or an https URL. |
+| `invalid_branding` | 400 | admin | The branding settings are not valid. |
+| `invalid_channel` | 400 | account | The consent channel is not web or mobile. |
+| `invalid_claim` | 400 | account | This confirmation is no longer valid. Start again. |
+| `invalid_claim_mapping` | 400 | admin | Claim names must be 1 to 128 characters. |
+| `invalid_classes` | 400 | admin | The list of account classes is empty or has an unknown class. |
+| `invalid_client` | 400 | hosted | The client is unknown. |
+| `invalid_client_id` | 400 | hosted | The client_id is not a registered client. |
+| `invalid_code` | 400 | hosted | A one-time code (SMS, email, authenticator app or backup code) is wrong. |
+| `invalid_confirmation_link` | 400 | account | This confirmation link is invalid or has expired. |
+| `invalid_credential` | 400 | hosted | The passkey (WebAuthn) credential could not be parsed or is invalid. |
+| `invalid_credential_type` | 400 | account | The credential type is not valid. |
+| `invalid_credentials` | 401 | hosted | The identifier and password do not match (or the account has no usable password). |
+| `invalid_current_code` | 401 | account | The current authenticator or backup code supplied to authorise an MFA change is wrong. |
+| `invalid_days` | 400 | admin | A setup link lasts 1 to 30 days. |
+| `invalid_default_role` | 400 | admin | The default role of a new member can only be member. |
+| `invalid_description` | 400 | admin | The description is too long or has control characters. |
+| `invalid_details` | 400 | account | The rights-request details are not a small JSON object. |
+| `invalid_display_name` | 400 | admin | A display name is 1 to 60 characters. |
+| `invalid_domain` | 400 | admin | The value is not a usable domain name. |
+| `invalid_email` | 400 | hosted | The value is not a valid email address. |
+| `invalid_endpoint` | 400 | admin | The log-stream endpoint is not an allowed address. |
+| `invalid_expiry` | 400 | admin | The invitation expiry is out of range. |
+| `invalid_export_format` | 400 | admin | The export format is not csv or json. |
+| `invalid_filter` | 400 | admin | A list filter value is unknown or too long. |
+| `invalid_grant` | 400 | hosted | An OAuth grant (code, refresh token or verifier) is invalid or expired. |
+| `invalid_grants_admin` | 400 | admin | Only the administrator role can be given through a group that grants administration. |
+| `invalid_granularity` | 400 | admin | The analytics granularity is not day or month. |
+| `invalid_guardian` | 400 | admin | A user cannot be their own guardian. |
+| `invalid_handoff` | 400 | hosted | The sign-in handoff is no longer valid. |
+| `invalid_id` | 400 | admin | An id in the path or body is not a valid id. |
+| `invalid_identifier` | 400 | hosted | The value is not a usable phone number or email address. |
+| `invalid_identifier_type` | 400 | account | The merge identifier type is not phone or email. |
+| `invalid_identifiers` | 400 | admin | The invitation list must hold 1 to 20 identifiers. |
+| `invalid_idp_initiated_client` | 400 | admin | IdP-initiated sign-in needs a client. |
+| `invalid_idp_metadata` | 400 | admin | The IdP metadata cannot be used. |
+| `invalid_idp_slo_url` | 400 | admin | The IdP logout URL must be an https address with no user name or fragment. |
+| `invalid_intent` | 400 | admin | A setup link names a step that does not exist or too many steps. |
+| `invalid_json` | 400 | admin | custom_data and branding must be small JSON objects. |
+| `invalid_kid` | 400 | admin | Not a signing key id. |
+| `invalid_kind` | 400 | account | The rights-request kind is not one of the five allowed. |
+| `invalid_label` | 400 | admin | A label is at most 80 characters. |
+| `invalid_language` | 400 | account | The language tag is malformed. |
+| `invalid_management_key` | 401 | admin | The management key is missing, invalid, expired or revoked. |
+| `invalid_max_sessions` | 400 | admin | max_sessions_per_user is not 1 to 100. |
+| `invalid_merge_id` | 400 | account | Invalid merge_id. |
+| `invalid_messaging_settings` | 400 | admin | The messaging settings are not valid. |
+| `invalid_metadata` | 400 | admin | Metadata must be a JSON object of at most 16 KiB. |
+| `invalid_metadata_url` | 400 | admin | The metadata URL is not allowed. |
+| `invalid_mfa_context_classes` | 400 | admin | The authentication context class list is too long or has a bad entry. |
+| `invalid_mode` | 400 | hosted | The upstream mode is not login or link. |
+| `invalid_name` | 400 | hosted | The name is empty, too long or not plain text. |
+| `invalid_oidc_client_id` | 400 | admin | The client id must be 1 to 512 characters. |
+| `invalid_oidc_endpoint` | 400 | admin | Endpoints must be https URLs. |
+| `invalid_oidc_issuer` | 400 | admin | The issuer must be an https URL without a query or fragment. |
+| `invalid_oidc_scopes` | 400 | admin | Scopes must be 1 to 128 characters without spaces, and at most 50. |
+| `invalid_oidc_secret` | 400 | admin | The client secret is too long. |
+| `invalid_or_expired_link` | 401 | hosted | A magic link or its token is invalid, already used or expired. |
+| `invalid_or_expired_request_uri` | 400 | admin | The authorize request_uri is invalid or expired. |
+| `invalid_or_expired_session` | 400 | account | The passkey registration session is invalid or expired. |
+| `invalid_or_expired_state` | 400 | hosted | The sign-in state is invalid or expired. |
+| `invalid_organization` | 400 | account | Organization not found. |
+| `invalid_organization_id` | 400 | account | Invalid org_id format. |
+| `invalid_passkey_session` | 401 | hosted | The passkey ceremony state is missing, invalid or expired. |
+| `invalid_phone_number` | 400 | hosted | The value is not a valid phone number in E.164 format. |
+| `invalid_private_metadata` | 400 | admin | The metadata must be a JSON object. |
+| `invalid_profile` | 400 | account | The name, picture address or recovery email is not valid. |
+| `invalid_proof` | 400 | hosted | The proof did not confirm the account. |
+| `invalid_provider` | 400 | admin | The upstream provider definition is invalid. |
+| `invalid_public_metadata` | 400 | admin | The metadata must be a JSON object. |
+| `invalid_purpose` | 400 | account | The consent purpose is malformed. |
+| `invalid_range` | 400 | admin | The date range is not valid. |
+| `invalid_reason` | 400 | admin | A required reason is missing or too long. |
+| `invalid_redirect_uri` | 400 | hosted | The redirect_uri is not registered for this client. |
+| `invalid_redirect_uris` | 400 | admin | A redirect URI is not valid for this kind of client. |
+| `invalid_refresh_token` | 401 | hosted | The refresh token is unknown or already rotated. |
+| `invalid_registration` | 400 | hosted | The registration request failed field validation (email, password length or name length). |
+| `invalid_request` | 400 | hosted | A request parameter is malformed (too long, bad id_token, missing nonce). |
+| `invalid_reset_token` | 404 | hosted | A password-reset link token is unknown or already used. |
+| `invalid_response` | 400 | admin | The response to a rights request is too long. |
+| `invalid_resume_state` | 409 | admin | A paused directory resumes to the state it had. |
+| `invalid_return_to` | 400 | account | return_to is not a path on this site. |
+| `invalid_role` | 400 | admin | The console role is not one of user, read_only, support, admin or owner. |
+| `invalid_role_name` | 400 | admin | A role name is 1 to 60 characters and a description at most 300. |
+| `invalid_role_scope` | 400 | admin | That scope is not one this organization's roles may carry. |
+| `invalid_role_slug` | 400 | admin | A role slug is 2 to 40 lower-case letters, digits and single hyphens. |
+| `invalid_saml_certificate` | 400 | admin | The IdP certificate is not a valid PEM certificate. |
+| `invalid_saml_config` | 400 | admin | The IdP entity id is missing or too long. |
+| `invalid_saml_source` | 400 | admin | The SAML setup must give exactly one of metadata URL, metadata XML or the manual fields. |
+| `invalid_scope` | 400 | hosted | The requested scope is not allowed for this client. |
+| `invalid_scope_name` | 400 | admin | A scope name is lowercase words joined by colons, like projects:write. |
+| `invalid_scopes` | 400 | admin | The scope list is empty, too long or has a scope the key cannot hold. |
+| `invalid_seat_rule` | 400 | admin | The seat rule is not mapped_groups or all. |
+| `invalid_secret` | 400 | admin | The key is 1 to 512 visible characters. |
+| `invalid_session` | 401 | account | The browser session cookie is missing or no longer valid. |
+| `invalid_session_cap` | 400 | admin | The session cap is 1 to 720 hours and the idle limit 5 to 1440 minutes, or 0 for none. |
+| `invalid_session_id` | 400 | account | Invalid session id. |
+| `invalid_settings` | 400 | admin | The settings are not a valid object for this channel or stream. |
+| `invalid_severity` | 400 | admin | The incident severity is not an allowed value. |
+| `invalid_sign_in_experience` | 400 | admin | The body is not a valid sign-in experience. |
+| `invalid_slug` | 400 | admin | The slug is not 3 to 63 lowercase letters, digits or dashes. |
+| `invalid_state` | 400 | admin | The directory state is not observing, authoritative or paused. |
+| `invalid_state_change` | 409 | admin | That change is not possible. |
+| `invalid_status` | 400 | admin | The status filter or value is not one this route knows. |
+| `invalid_subject` | 401 | account | The token does not name a user. |
+| `invalid_summary` | 400 | admin | The incident summary is too long. |
+| `invalid_test_recipient` | 400 | admin | The test message address is not an email address or phone number. |
+| `invalid_test_target` | 400 | admin | The SSO test target is not draft or live. |
+| `invalid_timestamp` | 400 | admin | A time is in the future or earlier than it may be. |
+| `invalid_title` | 400 | admin | The notice title is too long. |
+| `invalid_token` | 400 | hosted | A recovery link token is unknown, spent or expired. |
+| `invalid_url` | 400 | admin | The value must be an https URL (or an uploaded asset) without credentials, spaces or control characters. |
+| `invalid_verification_link` | 400 | account | This verification link is invalid or has expired. |
+| `invalid_webhook_secret` | 400 | admin | The webhook secret is not 16 to 256 characters. |
+| `invalid_webhook_url` | 400 | admin | The request is not valid. |
+| `invitation_already_pending` | 409 | admin | The person already has a pending invitation. |
+| `invitation_for_another_account` | 403 | account | The invitation was sent to a different account. |
+| `invitation_not_found` | 404 | account | No such invitation (or it is no longer pending). |
+| `jit_enabled` | 409 | admin | Auto-join by email domain must be turned off before the directory takes over seats. |
+| `job_not_found` | 404 | admin | No such erasure job. |
+| `job_not_pending` | 409 | admin | The erasure job is already executed or cancelled. |
+| `key_change_closed` | 409 | admin | This change was superseded or the connection was removed; its links can no longer be carried over. |
+| `last_owner` | 409 | admin | The last active owner of the console cannot be demoted or suspended. |
+| `last_sign_in_method` | 400 | account | The last remaining sign-in method cannot be removed. |
+| `ldap_config_not_found` | 404 | admin | LDAP is not configured. |
+| `ldap_not_configured` | 400 | hosted | LDAP sign-in is not configured or is turned off. |
+| `legal_basis_required` | 400 | admin | A legal basis is required for a data class that has no policy yet. |
+| `link_state_missing_user` | 400 | hosted | The link state names no user. |
+| `log_stream_not_found` | 404 | admin | Log stream not found. |
+| `machine_app_disabled` | 409 | admin | This machine app is disabled. |
+| `machine_app_limit_reached` | 409 | admin | This organization already has the most machine apps. Disable one first. |
+| `machine_app_not_found` | 404 | admin | No such machine app. |
+| `management_key_limit` | 409 | admin | At most 10 live management keys; revoke one first. |
+| `management_key_not_allowed` | 403 | admin | A management key cannot do this. |
+| `management_key_not_found` | 404 | admin | Management key not found. |
+| `mapping_not_found` | 404 | admin | No such mapping. |
+| `member_not_found` | 404 | admin | No such organization member. |
+| `member_target_required` | 400 | admin | Send exactly one of user_id, email or phone. |
+| `membership_not_found` | 404 | admin | You are not a member of this organization. |
+| `membership_suspended` | 403 | account | The membership of the organization is suspended. |
+| `merge_closed` | 409 | account | This merge is already closed. |
+| `merge_code_expired` | 401 | account | That code has expired or was already used. Start the merge again to get a new one. |
+| `merge_code_rejected` | 401 | account | Incorrect or expired code. Check it and try again. |
+| `merge_code_required` | 400 | account | A code is required to confirm the merge. |
+| `merge_code_unavailable` | 503 | account | Verification codes are temporarily unavailable. Try again shortly. |
+| `merge_donor_has_console_role` | 409 | account | That account holds a console role and cannot be merged. An owner must remove the role first. |
+| `merge_donor_unverified` | 400 | account | That account has no verified email or phone to confirm the merge with. |
+| `merge_not_found` | 404 | account | Merge not found. |
+| `merge_not_yours` | 403 | account | This merge does not belong to you. |
+| `merge_session_mismatch` | 403 | account | This merge was started in another session. Start it again here to get a new code. |
+| `metadata_fetch_failed` | 502 | admin | The IdP metadata could not be fetched. |
+| `metadata_required` | 400 | admin | The request gave neither public nor private metadata. |
+| `method_disabled` | 403 | hosted | This sign-in or sign-up method is turned off in the sign-in experience. |
+| `mfa_attempts_exceeded` | 429 | hosted | The second-factor challenge took too many wrong answers; sign in again. |
+| `mfa_expired` | 401 | hosted | The second-factor challenge token is invalid or has expired; start the sign-in again. |
+| `mfa_required_for_organization` | 403 | hosted | The organization requires a second factor and this session has none. |
+| `missing_authorization_code` | 400 | hosted | The callback has no authorization code. |
+| `missing_state` | 400 | hosted | The callback has no state. |
+| `name_too_long` | 400 | admin | The name is too long. |
+| `next_key_exists` | 409 | admin | A next key is already published: promote or cancel it first. |
+| `no_account` | 404 | hosted | No account matches the email address, phone number or identifier. |
+| `no_backup_codes` | 400 | account | The account has no unused backup codes. |
+| `no_email` | 400 | admin | There is no email to mark verified. |
+| `no_key_change` | 404 | admin | There is no change of identity provider. |
+| `no_live_link` | 409 | admin | No one has signed in through the identity provider yet. |
+| `no_mappings` | 409 | admin | The directory needs at least one group mapped to a role first. |
+| `no_next_key` | 409 | admin | There is no next key to promote. |
+| `no_owner` | 409 | admin | The organization has no owner with an active seat. |
+| `no_passkeys` | 400 | hosted | The account has no registered passkeys. |
+| `no_password` | 400 | hosted | The account has no password set; sign in another way. |
+| `no_phone` | 400 | admin | There is no phone to mark verified. |
+| `no_setup_link` | 404 | admin | There is no setup link to revoke. |
+| `no_signing_key_left` | 409 | admin | Revoking the active key needs a replacement: ask for one with replace. |
+| `no_users` | 400 | admin | The request names no users. |
+| `no_verified_email` | 409 | hosted | The account has no verified email address that can receive a link. |
+| `not_a_group_member` | 403 | admin | You are not a member of this group. |
+| `not_an_organization_member` | 403 | account | The caller is not a member of this organization. |
+| `not_an_organization_webhook` | 400 | admin | The suspended flag only applies to an organization webhook. |
+| `not_an_sso_session` | 400 | account | Only a session signed in through your organization re-authenticates there. |
+| `not_eligible` | 400 | admin | This account cannot be given a console role until the reason is resolved. |
+| `not_erased` | 404 | admin | This identity has no executed erasure. |
+| `not_your_api_key` | 403 | account | Not your API key. |
+| `not_your_device` | 403 | account | Not your device. |
+| `not_your_session` | 403 | account | Not your session. |
+| `nothing_saved` | 404 | admin | No provider is saved for this channel; it already runs from the environment. |
+| `nothing_to_change` | 400 | admin | The request changes nothing. |
+| `nothing_to_update` | 400 | admin | The request names no field to change. |
+| `notice_conflict` | 409 | admin | A notice with these details already exists. |
+| `oidc_discovery_failed` | 400 | admin | The provider's OpenID configuration could not be read. |
+| `oidc_email_missing` | 400 | hosted | The identity provider did not send a usable e-mail address. |
+| `oidc_multi_tenant_issuer` | 400 | admin | The issuer admits every tenant; use the tenant issuer. |
+| `oidc_not_configured` | 400 | hosted | OIDC is not configured. |
+| `oidc_provider_error` | 400 | hosted | The identity provider did not complete the sign-in. |
+| `oidc_provider_unavailable` | 502 | hosted | The identity provider is unavailable. |
+| `openfga_not_configured` | 409 | admin | OpenFGA is not configured on this server. |
+| `org_policy_unavailable` | 503 | hosted | The organization's sign-in policy could not be read, so the sign-in is refused. |
+| `org_webhook_read_only` | 403 | admin | This webhook belongs to an organization. You can suspend, lift or delete it, not change it. |
+| `organization_archived` | 409 | admin | The organization is archived. |
+| `organization_conflict` | 409 | admin | An organization with this id exists with another name or parent. |
+| `organization_has_children` | 409 | admin | The organization still has child organizations. |
+| `organization_not_active` | 409 | admin | The organization is not active. |
+| `organization_not_archived` | 409 | admin | Only an archived organization can be restored. |
+| `organization_not_found` | 404 | hosted | No such organization. |
+| `organization_required` | 400 | account | The request must name an organization. |
+| `origin_refused` | 403 | hosted | A cookie-authenticated request came from an origin that is not allowed. |
+| `otp_not_found` | 401 | account | No code is pending for this phone number. |
+| `otp_send_failed` | 502 | account | The one-time code could not be sent. |
+| `otp_unavailable` | 503 | hosted | The pending-code store is unavailable, so a code cannot be sent or checked right now. |
+| `outbox_row_not_failed` | 404 | admin | No failed outbox row with that id. |
+| `own_account` | 403 | admin | The action is not allowed on your own account. |
+| `owner_mapping_not_allowed` | 400 | admin | A directory group can never make someone an owner. |
+| `owner_must_keep_owner_role` | 409 | admin | The organization owner must keep the owner role. |
+| `owner_must_transfer` | 409 | admin | The owner cannot leave. Transfer ownership to another member first. |
+| `owner_or_admin_required` | 403 | admin | Only an owner or admin of the organization may do this. |
+| `owner_required` | 403 | admin | Only an owner of the organization may do this. |
+| `owner_scope_required` | 409 | admin | The owner role always holds every built-in scope. |
+| `owner_stranded` | 409 | admin | An owner would be locked out if single sign-on went down. |
+| `ownership_changed` | 409 | admin | Ownership changed while this request ran. Reload and try again. |
+| `parent_archived` | 409 | admin | The parent organization is archived and must be restored first. |
+| `parent_not_active` | 409 | admin | The parent organization is not active. |
+| `parent_not_found` | 404 | admin | No such parent organization. |
+| `passkey_already_registered` | 409 | account | This passkey is already registered. |
+| `passkey_not_found` | 404 | account | No such passkey on this account. |
+| `passkey_verification_failed` | 401 | hosted | The passkey assertion could not be verified. |
+| `password_already_set` | 409 | account | The account already has a password; use change password. |
+| `password_and_invite` | 400 | admin | A new user cannot get both a password and an invitation. |
+| `password_breached` | 400 | account | That password has appeared in a known data breach. Choose another. |
+| `password_change_expired` | 400 | hosted | The forced password-change token is unknown, spent or expired; sign in again. |
+| `password_change_unavailable` | 503 | hosted | The password-change token could not be stored; try again shortly. |
+| `password_expired` | 403 | hosted | The password has expired and must be reset. |
+| `password_login_disabled` | 403 | hosted | The organization has turned password sign-in off. |
+| `password_policy` | 400 | hosted | The new password breaks the password policy or is a known-breached password; the message lists the rules joined with ";". |
+| `password_required` | 400 | hosted | A password must be set before the signup can finish. |
+| `password_reused` | 400 | hosted | The new password is the same as the current one. |
+| `phone_mismatch` | 400 | hosted | The code was requested for a different phone number. |
+| `phone_not_configured` | 503 | hosted | Phone (SMS) sign-in is not configured on this server. |
+| `phone_number_rejected` | 400 | hosted | The SMS provider rejected the phone number; check it and try again. |
+| `phone_required` | 400 | admin | This account has no email, so its phone cannot be removed. |
+| `phone_sign_in_stale` | 403 | hosted | A code to a phone number unused for longer than the deployment's period no longer signs in or resets a password alone; sign in another way. |
+| `platform_staff_on_domain` | 409 | admin | A platform staff account sits on an enforced domain and needs confirming. |
+| `policy_changed` | 409 | admin | The policy changed under this request; reload and retry. |
+| `precondition_required` | 428 | admin | The write needs the role version in If-Match. |
+| `private_metadata_too_large` | 413 | admin | The metadata is too large. |
+| `proof_attempts_exceeded` | 429 | hosted | Too many attempts. Try again later. |
+| `proof_invalid` | 403 | account | The step-up proof is invalid, spent or not for this purpose. |
+| `proof_pending_expired` | 410 | hosted | The SSO link proof took too long. |
+| `protection_unavailable` | 503 | hosted | A security check (lockout book or attempt counter) could not be read, so the request is refused. |
+| `provider_already_linked` | 409 | hosted | The account already has an identity for this provider. |
+| `provider_error` | 400 | hosted | The identity provider returned an error or the user cancelled. |
+| `provider_not_configured` | 503 | hosted | The upstream provider is not configured. |
+| `provider_unavailable` | 502 | hosted | The identity provider could not be reached. |
+| `public_client_has_no_secret` | 400 | admin | Public clients do not have secrets. |
+| `public_mail_domain` | 400 | admin | Public mail providers cannot be used for auto-join. |
+| `public_metadata_too_large` | 413 | admin | The metadata is too large. |
+| `rate_limit_unavailable` | 503 | account | Phone verification is temporarily unavailable. Try again shortly. |
+| `rate_limited` | 429 | hosted | Too many requests; wait retry_after seconds before trying again. |
+| `reauth_channel_unavailable` | 503 | account | Verification codes are temporarily unavailable. Try again shortly. |
+| `reauth_failed` | 401 | account | We could not verify it is you. Check and try again. |
+| `reauth_not_available` | 403 | account | The account has nothing to prove with for this re-authentication (403). |
+| `reauth_password_account` | 400 | account | This account uses a password. Enter your password to change email. |
+| `reauth_required` | 400 | account | Confirm it is you to continue. |
+| `reauth_unavailable` | 400 | account | The account has no verified phone, email or password to prove it is the owner (400). |
+| `reconcile_run_not_found` | 404 | admin | No such reconcile run. |
+| `reconcile_running` | 409 | admin | A reconcile is already running. |
+| `recovery_contact_fields_required` | 400 | account | A recovery contact needs a phone number, a name and a relationship. |
+| `recovery_contact_limit` | 400 | account | At most 3 recovery contacts are allowed. |
+| `recovery_contact_not_found` | 404 | account | Contact not found. |
+| `refresh_session_expired` | 401 | hosted | The session behind a refresh token has expired. |
+| `refresh_unavailable` | 503 | admin | Fetching or refreshing is temporarily unavailable. |
+| `registration_disabled` | 404 | hosted | Direct password registration is switched off; sign up with an emailed code. |
+| `registration_failed` | 400 | account | Passkey registration could not be completed. |
+| `reserved_name` | 400 | admin | Scope names starting with org: are reserved. |
+| `reserved_slug` | 400 | admin | That slug is reserved: it names a template role or starts with custom. |
+| `reset_link_expired` | 410 | hosted | A password-reset link has expired. |
+| `response_required` | 400 | admin | A rejection needs a response saying why. |
+| `retired_key_pending` | 409 | admin | The previous key is still kept for decryption. Wait for it to be wiped, or revoke the keys. |
+| `revocation_not_enabled` | 409 | admin | Revoking a signing key is not enabled on production yet. |
+| `rights_request_closed` | 409 | admin | The request is already closed. |
+| `rights_request_not_found` | 404 | admin | Rights request not found. |
+| `role_changed` | 412 | admin | The role changed since it was read. |
+| `role_delegated` | 409 | admin | A directory group or a pending invitation hands out this role, so it cannot gain an administrative scope. |
+| `role_exists` | 409 | admin | That role exists already. |
+| `role_in_use` | 409 | admin | Members hold this role; remove it from them first. |
+| `role_limit` | 409 | admin | An organization may have at most 20 custom roles. |
+| `role_not_found` | 404 | admin | Role not found. |
+| `role_slug_taken` | 409 | admin | This organization already has a role with that slug. |
+| `roles_required` | 400 | admin | At least one role is required. |
+| `rotation_in_progress` | 409 | admin | A new signing key is already waiting to become active. |
+| `saml_assertion_replayed` | 400 | hosted | SAML assertion already used. |
+| `saml_certificate_expired` | 400 | admin | The IdP signing certificate has expired. |
+| `saml_config_invalid` | 400 | hosted | SAML is not configured correctly. |
+| `saml_email_missing` | 400 | hosted | The identity provider did not send a usable e-mail address. |
+| `saml_entity_id_changed` | 400 | admin | The IdP entity id in the metadata changed; configure SAML again. |
+| `saml_idp_initiated_disabled` | 400 | hosted | IdP-initiated sign-in is not enabled. |
+| `saml_no_metadata_url` | 400 | admin | This SAML setup was not made from a metadata URL. |
+| `saml_not_configured` | 400 | hosted | SAML is not configured. |
+| `saml_validation_failed` | 400 | hosted | SAML validation failed. |
+| `scim_unavailable` | 409 | admin | Directory sync is not available yet. |
+| `scope_exists` | 409 | admin | That scope exists already. |
+| `scope_in_use` | 409 | admin | Custom roles carry this scope; they need it to stay on a template role. |
+| `scope_not_found` | 404 | admin | No such scope. |
+| `seat_required` | 403 | admin | Only a seat holder of the organization may do this. |
+| `secret_required_for_new_endpoint` | 400 | admin | A new endpoint needs a new key. |
+| `secrets_master_key_required` | 409 | admin | SECRETS_MASTER_KEYS is not set: signing keys are stored only when they can be sealed. |
+| `secrets_not_configured` | 409 | admin | SECRETS_MASTER_KEYS is not set; there is no key to rotate to. |
+| `send_failed` | 502 | hosted | The sign-in link email could not be sent. |
+| `session_binding_mismatch` | 401 | admin | This session is not bound to this device. |
+| `session_expired` | 400 | hosted | The passkey ceremony session expired. |
+| `session_not_found` | 404 | account | Session not found. |
+| `session_required` | 401 | account | A fresh sign-in is needed to continue. |
+| `session_revoked` | 401 | hosted | The session behind a refresh token has been revoked. |
+| `session_user_not_found` | 401 | hosted | The signed-in or in-progress session belongs to an account that no longer exists. |
+| `setup_code_invalid` | 401 | admin | That code is not right. |
+| `setup_domain_limit` | 409 | admin | A setup link can add up to 10 domains. |
+| `setup_fresh_locked` | 429 | admin | Too many wrong fresh codes for this setup link; wait an hour. |
+| `setup_link_conflict` | 409 | admin | A setup link was just issued for this organization. Reload and try again. |
+| `setup_link_issue_limit` | 429 | admin | Too many setup links issued today. |
+| `setup_link_locked` | 429 | admin | Too many wrong codes: the setup link is locked for a while. |
+| `setup_link_test_draft_only` | 403 | admin | A setup link can test the draft, not the live connection. |
+| `setup_link_tokens_live` | 409 | admin | A token made through a setup link is still live. |
+| `setup_link_unavailable` | 410 | admin | The setup link was revoked, finished or expired. |
+| `setup_mail_unavailable` | 503 | admin | The code could not be sent. Try again later. |
+| `setup_scim_token_limit` | 429 | admin | This setup link has made all the tokens it can. Ask an owner for a new link. |
+| `setup_session_required` | 401 | admin | The setup link must be opened again. |
+| `sign_in_experience_unavailable` | 503 | hosted | The sign-in experience row could not be read, so the gate fails closed. |
+| `signing_key_not_found` | 404 | admin | No such signing key. |
+| `signing_key_not_revocable` | 409 | admin | That key is already expired or revoked. |
+| `signing_key_state_changed` | 409 | admin | The signing keys changed while this ran; read them again and retry. |
+| `signing_unavailable` | 503 | admin | Sign-in is temporarily unavailable. Try again shortly. |
+| `signup_session_expired` | 400 | hosted | The signup session expired; start again. |
+| `slug_already_taken` | 409 | admin | The slug is already taken. |
+| `slug_locked_by_sso` | 409 | admin | Remove single sign-on before changing the slug. |
+| `social_account_in_use` | 409 | hosted | This social account is already linked to another user. |
+| `social_account_not_linked` | 404 | account | The social provider is not linked to this account. |
+| `social_email_in_use` | 409 | account | The provider email already belongs to another account. |
+| `social_email_missing` | 400 | hosted | The social provider did not return an email address. |
+| `social_provider_not_configured` | 400 | hosted | This social sign-in provider is not configured on this server. |
+| `social_token_invalid` | 401 | hosted | The Google or Apple identity token was rejected. |
+| `sp_key_missing` | 409 | admin | This connection has no SP key yet: prepare it first. |
+| `sp_key_rate_limited` | 429 | admin | Too many SP key changes for this organization this hour. |
+| `sp_key_unusable` | 409 | admin | This connection's SP key cannot be used; rotate or revoke it. |
+| `sso_account_inactive` | 403 | hosted | The account signing in through single sign-on is not active. |
+| `sso_busy` | 503 | hosted | Too many single sign-on attempts for this organization at once; try again in a few minutes. |
+| `sso_config_not_found` | 404 | admin | The organization has no SSO configuration to read. |
+| `sso_deprovisioned` | 403 | hosted | Your organization has removed your access. |
+| `sso_domain_not_allowed` | 403 | hosted | This e-mail domain is not allowed for this organization. |
+| `sso_email_missing` | 403 | hosted | The organization's identity provider sent no email address. |
+| `sso_email_unverified` | 403 | hosted | The identity provider has not verified this e-mail address. |
+| `sso_enforced` | 409 | admin | SSO is enforced, so it cannot be removed. |
+| `sso_failed` | 403 | account | Sign-in through the organization failed for a reason that is not shown to the person. |
+| `sso_invalid_state` | 403 | hosted | The single sign-on attempt expired or was opened in another browser; start again. |
+| `sso_link_ambiguous` | 403 | hosted | This address belongs to more than one account. |
+| `sso_link_not_found` | 404 | account | The account is not linked to that organization's sign-in. |
+| `sso_link_paused` | 503 | hosted | Linking accounts to your organization's sign-in is paused for now. |
+| `sso_link_unverified` | 403 | hosted | This address belongs to an account that has not verified it. |
+| `sso_membership_suspended` | 403 | hosted | The person's membership of the organization is suspended. |
+| `sso_not_configured` | 400 | hosted | The organization has no SSO connection configured. |
+| `sso_not_live` | 409 | admin | No single sign-on connection is live yet. |
+| `sso_not_member` | 403 | hosted | The person is not a member of the organization and cannot be added automatically. |
+| `sso_not_provisioned` | 403 | hosted | Your organization has not set you up to sign in here. |
+| `sso_not_tested` | 409 | admin | The live connection has no recent successful test sign-in. |
+| `sso_provider_error` | 403 | hosted | The organization's identity provider did not finish the sign-in. |
+| `sso_required` | 403 | hosted | The organization requires single sign-on; use the organization's SSO. |
+| `sso_session_org_bound` | 403 | hosted | A session signed in through an organization identity provider cannot do this. |
+| `sso_subject_missing` | 400 | hosted | The identity provider did not send the user id attribute. |
+| `sso_test_budget` | 429 | admin | The hourly budget of SSO test sign-ins is spent. |
+| `sso_unavailable` | 503 | hosted | Single sign-on is not available on this server. |
+| `state_changed` | 409 | admin | The directory changed while you were working. Reload and try again. |
+| `state_missing_redirect_uri` | 400 | hosted | The state carries no redirect_uri. |
+| `state_provider_mismatch` | 400 | hosted | The state belongs to a different provider. |
+| `step_up_failed` | 401 | account | We could not verify it is you. Check and try again. |
+| `step_up_required` | 403 | admin | A fresh step-up proof is needed for this action. |
+| `super_admin_required` | 403 | admin | Only an owner can change another administrator. |
+| `target_not_a_member` | 403 | hosted | The person is not a member of the organization. |
+| `target_not_active_member` | 409 | admin | The new owner must be an active member of the organization. |
+| `template_invalid` | 400 | admin | The template is not valid. |
+| `template_not_found` | 404 | admin | This application has no template. |
+| `template_too_large` | 400 | admin | The template is over 4 KiB. |
+| `template_version_mismatch` | 409 | admin | The template changed since you read it; read it again and retry. |
+| `temporarily_unavailable` | 503 | account | A service this route depends on is down; try again shortly. |
+| `terms_required` | 403 | hosted | The current terms must be accepted before this action. |
+| `test_address_required` | 400 | hosted | This route only creates test accounts on a .invalid address. |
+| `token_exchange_failed` | 502 | hosted | The provider's token endpoint refused the code exchange. |
+| `token_limit` | 409 | admin | A directory holds at most two live tokens. |
+| `token_not_found` | 404 | admin | No such live token for this directory. |
+| `too_many_assets` | 409 | admin | The deployment holds the most files allowed; delete one that is not in use. |
+| `too_many_domains` | 400 | admin | Too many auto-join domains. |
+| `too_many_open_requests` | 429 | account | You have too many open requests; wait for them to be answered. |
+| `too_many_roles` | 400 | admin | Too many roles. |
+| `too_many_scopes` | 400 | admin | A role holds at most 50 scopes. |
+| `too_many_users` | 400 | admin | Too many users in one request. |
+| `totp_code_required` | 409 | account | Authenticator setup again needs a current code. |
+| `totp_not_enabled` | 400 | hosted | The authenticator app (TOTP) is not enabled on this account. |
+| `totp_not_found` | 404 | admin | This account has no authenticator app. |
+| `totp_not_set_up` | 400 | account | TOTP setup was not started. |
+| `totp_setup_changed` | 409 | account | The authenticator setup changed under this request; start again. |
+| `totp_setup_expired` | 400 | account | The authenticator setup expired; start again. |
+| `transient_name_id_needs_id` | 400 | admin | A transient NameID changes at every sign-in: map the user id attribute (attribute_mapping.id). |
+| `two_factor_not_enabled` | 400 | account | No second factor is enabled on this account. |
+| `unknown_channel` | 404 | admin | The channel is email or sms. |
+| `unknown_data_class` | 404 | admin | No such data class. |
+| `unknown_hook_event` | 400 | admin | An event name is not in the hook event catalogue. |
+| `unknown_messaging_provider` | 400 | admin | The email provider is resend, smtp, webhook or log. |
+| `unknown_provider` | 404 | hosted | No such upstream provider. |
+| `unknown_role` | 400 | admin | No such role. |
+| `unknown_scope` | 400 | admin | No such scope. |
+| `unknown_secret` | 400 | admin | The provider takes no secret with that name. |
+| `unsupported_credential_type` | 400 | account | Only phone and email credentials can be added. |
+| `unsupported_identifier_type` | 400 | account | Only phone or email identifiers are supported for a merge. |
+| `unsupported_mfa_method` | 400 | hosted | The second-factor method is not one the server supports. |
+| `unsupported_provider` | 400 | hosted | The social provider is not google or apple. |
+| `unsupported_response_type` | 400 | admin | The response_type is not supported. |
+| `use_custom_role_ids` | 400 | admin | Custom roles are given by custom_role_ids, not by name. |
+| `use_email_change_flow` | 400 | account | To use a different email address, start from the email change flow. |
+| `use_transfer_ownership` | 400 | admin | Ownership moves with transfer-ownership. |
+| `user_is_already_a_member` | 409 | admin | The user is already a member of the organization. |
+| `user_mismatch` | 403 | hosted | The passkey ceremony belongs to a different user. |
+| `user_not_found` | 404 | hosted | No user matches the id or token holder (account routes). |
+| `validation_failed` | 400 | admin | A coarse request-validation failure from lullaby_common::Error::Validation; the message varies. |
+| `verification_link_not_found` | 404 | account | This verification link is invalid or has expired. |
+| `verification_unavailable` | 503 | admin | Domain verification is temporarily unavailable. |
+| `webhook_disabled` | 409 | admin | This webhook is turned off. |
+| `webhook_limit_reached` | 409 | admin | This organization already has the most webhooks. Delete one first. |
+| `webhook_not_found` | 404 | admin | Webhook not found. |
+| `webhook_suspended` | 409 | admin | This webhook is suspended. Ask your administrator to lift the suspension. |
+| `writer_disabled` | 409 | admin | The OpenFGA mirror does not write ([openfga] write = false). |
+| `wrong_password` | 401 | account | The current password is wrong. |
 
-| Code | HTTP Status | Description |
-|------|-------------|-------------|
-| `internal_error` | 500 | Unexpected server error |
-| `service_unavailable` | 503 | Service temporarily unavailable |
+## Reserved codes
+
+These are sent only by the layer that answers a request no handler took (a bodiless refusal), or only in an OAuth redirect to the app. A handler never sends them in a JSON body.
+
+| Code | Status | Meaning |
+|---|---|---|
+| `account_selection_required` | 302 | OAuth redirect error: the user must pick an account; never a JSON body. |
+| `forbidden` | 403 | Bodiless 403 from middleware (reserved). |
+| `interaction_required` | 302 | OAuth redirect error: the user must interact (for example a second factor); never a JSON body. |
+| `method_not_allowed` | 405 | Bodiless 405 (reserved). |
+| `not_found` | 404 | Bodiless 404 (reserved). |
+| `request_not_supported` | 302 | OAuth redirect error: the request object is not supported; never a JSON body. |
+| `service_unavailable` | 503 | Bodiless 503 (reserved). |
+| `unauthorized` | 401 | Bodiless 401 from middleware (reserved: never sent by a handler). |

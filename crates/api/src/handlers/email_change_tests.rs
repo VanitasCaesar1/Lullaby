@@ -219,7 +219,8 @@ async fn an_account_with_nothing_to_prove_with_is_told_what_to_do_without_naming
     ] {
         let res = post(&app, uri, &token, body).await;
         assert_eq!(res.status, StatusCode::BAD_REQUEST, "{uri}: {}", res.text());
-        let message = res.json()["error"].as_str().unwrap().to_string();
+        assert_eq!(res.json()["error"], "reauth_unavailable", "{uri}");
+        let message = res.json()["message"].as_str().unwrap().to_string();
         assert!(message.contains("Set a password"), "{message}");
         let lower = message.to_lowercase();
         assert!(

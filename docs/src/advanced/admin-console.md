@@ -52,7 +52,9 @@ cookie and by the server only as a hash. Every console request:
 
 - **Administrators need a second factor.** Without an authenticator app or a passkey the console answers
   `403 admin_mfa_required`; a session that was not signed in with one gets `403 admin_mfa_sign_in_required`. The
-  enrolment and account routes stay open, so an administrator can always enrol a factor and sign in again with it.
+  enrolment and account routes stay open, so an administrator can always enrol a factor. The session that enrols a
+  user-verified passkey, or an authenticator app (its code is verified), records it and keeps the console; other
+  sessions of the account sign in again with the factor.
   `ADMIN_MFA_REQUIRED=false` is an emergency switch, not a setting.
 - **Destructive actions need a step-up proof** (`console_*` purposes, see [Step-up](../concepts/step-up.md)): deleting
   or suspending a user, deleting a client or an organization, rotating a secret or a signing key, ending sessions,

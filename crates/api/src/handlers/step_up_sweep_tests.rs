@@ -16,7 +16,7 @@ use lullaby_core::JwtService;
 use serde_json::json;
 use uuid::Uuid;
 
-use super::console_guard::{ConsolePurpose, STEP_UP_HEADER, STEP_UP_REQUIRED};
+use super::console_guard::{ConsolePurpose, STEP_UP_HEADER, STEP_UP_MESSAGE, STEP_UP_REQUIRED};
 use crate::middleware::suspension_tests::{make_user, session_token};
 use crate::test_support::{app_for, send, test_database_url, test_state, test_state_with};
 
@@ -237,7 +237,7 @@ async fn every_always_gated_write_refuses_without_a_proof() {
         let res = send(&app, send_it(None)).await;
         assert!(
             res.status == StatusCode::FORBIDDEN
-                && res.json() == json!({ "error": STEP_UP_REQUIRED }),
+                && res.json() == json!({ "error": STEP_UP_REQUIRED, "message": STEP_UP_MESSAGE }),
             "{method} {path} without a proof: {} {}",
             res.status,
             res.text()
@@ -258,7 +258,7 @@ async fn every_always_gated_write_refuses_without_a_proof() {
         let res = send(&app, send_it(Some(&wrong))).await;
         assert!(
             res.status == StatusCode::FORBIDDEN
-                && res.json() == json!({ "error": STEP_UP_REQUIRED }),
+                && res.json() == json!({ "error": STEP_UP_REQUIRED, "message": STEP_UP_MESSAGE }),
             "{method} {path} with a proof for another purpose: {} {}",
             res.status,
             res.text()

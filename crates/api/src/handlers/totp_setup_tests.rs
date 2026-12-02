@@ -105,7 +105,8 @@ async fn enabled_account_without_a_code_is_refused_and_unchanged() {
     ] {
         let res = setup(&env, body.clone()).await;
         assert_eq!(res.status, StatusCode::CONFLICT, "body {body:?}");
-        assert_eq!(res.json()["error"], REFUSED);
+        assert_eq!(res.json()["error"], "totp_code_required");
+        assert_eq!(res.json()["message"], REFUSED);
         assert_untouched(&reload(&env).await, &env);
     }
 
@@ -144,7 +145,8 @@ async fn a_backup_code_authorizes_setup_once() {
     // does not either).
     let again = setup(&env, Some(json!({"code": BACKUP}))).await;
     assert_eq!(again.status, StatusCode::CONFLICT);
-    assert_eq!(again.json()["error"], REFUSED);
+    assert_eq!(again.json()["error"], "totp_code_required");
+    assert_eq!(again.json()["message"], REFUSED);
 
     cleanup(&env).await;
 }
@@ -183,7 +185,7 @@ async fn an_authenticator_code_is_accepted_once() {
 
     assert_eq!(verify(&env, &code).await.status, StatusCode::OK);
     let again = verify(&env, &code).await;
-    assert_eq!(again.status, StatusCode::UNAUTHORIZED, "{}", again.text());
+    assert_eq!(again.status, StatusCode::BAD_REQUEST, "{}", again.text());
 
     // Nor does the used code authorize anything else, such as replacing the factor.
     let res = setup(&env, Some(json!({ "code": code }))).await;

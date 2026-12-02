@@ -27,6 +27,14 @@ const FILES = [
   ...readdirSync(resolve(__dirname, '..', 'pages', 'auth'))
     .filter((f) => f.endsWith('.tsx') && !f.includes('.test.'))
     .map((f) => `src/pages/auth/${f}`),
+  // The step components (`readdirSync` does not descend into subdirectories, so the steps are listed on their own) and
+  // the flow definitions, whose calls give the words a refusal or a lost state shows.
+  ...readdirSync(resolve(__dirname, '..', 'pages', 'auth', 'steps'))
+    .filter((f) => f.endsWith('.tsx') && !f.includes('.test.'))
+    .map((f) => `src/pages/auth/steps/${f}`),
+  ...readdirSync(resolve(__dirname, '..', 'flows'))
+    .filter((f) => f.endsWith('.ts') && !f.includes('.test.'))
+    .map((f) => `src/flows/${f}`),
   'src/lib/sign-in-options.ts',
   'src/lib/api-helpers.ts',
   'src/lib/captcha-gate.ts',
@@ -73,7 +81,8 @@ describe('catalogues', () => {
 
   it('the catalogues hold only the keys the hosted pages use', () => {
     const used = usedKeys()
-    expect(Object.keys(CATALOGUES.en).filter((k) => !used.has(k))).toEqual([])
+    // `error.<code>` keys are looked up by the server's code (lib/errors.ts), not by a `tr()` call.
+    expect(Object.keys(CATALOGUES.en).filter((k) => !k.startsWith('error.') && !used.has(k))).toEqual([])
   })
 
   it('every catalogue has the same keys and the same placeholders', () => {
@@ -85,6 +94,27 @@ describe('catalogues', () => {
         if (CATALOGUES.en[k]) expect(CATALOGUES[l][k].trim(), `${l}: ${k} is empty`).not.toBe('')
       }
     }
+  })
+})
+
+describe('error codes', () => {
+  /** `contracts/errors.json`, written from `ErrorCode::ALL` by the docs test (docs/designs/flows-and-contracts.md, §3.2 and §4). */
+  const codes: { code: string; status: number; audience: string }[] = JSON.parse(
+    readFileSync(resolve(__dirname, '..', '..', '..', 'contracts', 'errors.json'), 'utf8'),
+  )
+
+  it('every code the hosted pages or the account pages show has text in every catalogue', () => {
+    expect(codes.length).toBeGreaterThan(0)
+    const shown = codes.filter((c) => c.audience === 'hosted' || c.audience === 'account')
+    expect(shown.length).toBeGreaterThan(0)
+    const missing: string[] = []
+    for (const { code } of shown) {
+      for (const l of LOCALES) {
+        const text = CATALOGUES[l][`error.${code}`]
+        if (typeof text !== 'string' || text.trim() === '') missing.push(`${l}: error.${code}`)
+      }
+    }
+    expect(missing).toEqual([])
   })
 })
 

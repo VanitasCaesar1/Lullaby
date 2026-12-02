@@ -402,7 +402,7 @@ async fn an_owner_without_a_seat_signs_in_with_the_password_and_an_anchored_app(
 
     // A wrong app code does not either.
     let res = fx.mfa(&mfa_token, "totp", "000000").await;
-    assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
+    assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
 
     // The app does.
     let code = TotpService::generate_current(&secret, &owner.email, "Lullaby").unwrap();

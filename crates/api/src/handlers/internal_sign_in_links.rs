@@ -18,7 +18,6 @@
 
 use axum::{
     extract::{rejection::JsonRejection, State},
-    http::StatusCode,
     Extension, Json,
 };
 use lullaby_common::audit::{key, AuditActor, AuditEvent, AuditTarget};
@@ -26,7 +25,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::middleware::ServiceClient;
 use crate::AppState;
 
@@ -44,7 +43,7 @@ pub struct SignInLinkRequest {
 }
 
 fn invalid(message: &'static str) -> ApiError {
-    ApiError::coded(StatusCode::BAD_REQUEST, "invalid_request", message)
+    ApiError::from_code(ErrorCode::InvalidRequest, message)
 }
 
 /// A field that rides in the link: absent, or 1 to 128 characters.
@@ -73,7 +72,7 @@ pub async fn send_sign_in_link(
         .users()
         .get(req.user_id)
         .await?
-        .ok_or_else(|| ApiError::coded(StatusCode::NOT_FOUND, "user_not_found", "No such user"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "No such user"))?;
     super::magic_link::send_sign_in_link(&state, &user, client_id, app_source).await?;
 
     let event = AuditEvent::new(key::USER_SIGN_IN_LINK_SENT)

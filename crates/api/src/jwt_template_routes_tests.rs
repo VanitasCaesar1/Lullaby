@@ -192,7 +192,12 @@ impl Fx {
 }
 
 fn is_step_up_refusal(res: &TestResponse) -> bool {
-    res.status == StatusCode::FORBIDDEN && res.json() == json!({ "error": "step_up_required" })
+    res.status == StatusCode::FORBIDDEN
+        && res.json()
+            == json!({
+                "error": "step_up_required",
+                "message": crate::handlers::console_guard::STEP_UP_MESSAGE,
+            })
 }
 
 fn claims() -> Value {

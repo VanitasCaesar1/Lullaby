@@ -16,10 +16,10 @@ use crate::test_support::{
     app_for, request_json_with, test_database_url, test_redis, test_state_with_cache,
 };
 
-type Inbox = Arc<Mutex<Vec<(HeaderMap, Vec<u8>)>>>;
+pub(super) type Inbox = Arc<Mutex<Vec<(HeaderMap, Vec<u8>)>>>;
 
 /// A gateway on 127.0.0.1 that records each POST and answers `status`.
-async fn gateway(status: StatusCode) -> (String, Inbox) {
+pub(super) async fn gateway(status: StatusCode) -> (String, Inbox) {
     let inbox: Inbox = Arc::default();
     let app = Router::new()
         .route(
@@ -40,7 +40,7 @@ async fn gateway(status: StatusCode) -> (String, Inbox) {
     (base, inbox)
 }
 
-const SECRET: &str = "a-test-signing-secret-of-32-bytes!!";
+pub(super) const SECRET: &str = "a-test-signing-secret-of-32-bytes!!";
 
 /// An address of this test's own: the per-address limit on new accounts is shared by every test
 /// that sends none.
@@ -123,7 +123,7 @@ async fn a_code_the_gateway_delivered_signs_in_once() {
         &[("x-real-ip", ip)],
     )
     .await;
-    assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
+    assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
 
     let res = request_json_with(
         &app,
@@ -145,7 +145,7 @@ async fn a_code_the_gateway_delivered_signs_in_once() {
         &[("x-real-ip", ip)],
     )
     .await;
-    assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
+    assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
 
     if let Ok(Some(user)) = state.storage.users().get_by_phone(&phone).await {
         let _ = state.storage.users().delete(user.id).await;

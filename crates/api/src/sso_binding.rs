@@ -7,7 +7,7 @@
 use lullaby_common::{MemberRole, Organization, OrganizationRole, Session};
 use uuid::Uuid;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// The refusal every bound-session check answers: `403 sso_session_org_bound`.
@@ -105,9 +105,8 @@ pub fn current_is_bound() -> bool {
 
 /// `403 sso_session_org_bound`.
 pub fn org_bound() -> ApiError {
-    ApiError::coded(
-        axum::http::StatusCode::FORBIDDEN,
-        SSO_SESSION_ORG_BOUND,
+    ApiError::from_code(
+        ErrorCode::SsoSessionOrgBound,
         "This session is signed in through your organization's identity provider and cannot do this",
     )
 }

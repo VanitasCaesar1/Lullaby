@@ -13,6 +13,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::login::{gate_from, GateRoute};
+use crate::error::ErrorCode;
 use crate::test_support::{
     app_for, request_json, request_json_with, test_database_url, test_state_with,
     test_state_with_redis,
@@ -67,35 +68,27 @@ async fn lock(state: &AppState, user: &User) {
 fn gate_from_read_error_is_503() {
     let err = || Err(lullaby_common::Error::Storage("boom".into()));
     let refusal = gate_from(err(), true, GateRoute::Password).unwrap_err();
-    assert_eq!(refusal.status, StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(refusal.error, "Service unavailable");
+    assert_eq!(refusal.code, ErrorCode::ProtectionUnavailable);
+    assert_eq!(refusal.code.status(), StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(refusal.retry_after, None);
     // `/login/phone` keeps the 500 it always had.
     let refusal = gate_from(err(), true, GateRoute::Phone).unwrap_err();
-    assert_eq!(refusal.status, StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(refusal.error, "Internal error");
+    assert_eq!(refusal.code, ErrorCode::InternalError);
+    assert_eq!(refusal.code.status(), StatusCode::INTERNAL_SERVER_ERROR);
 }
 
 #[test]
 fn gate_from_locked_has_retry_after() {
     let refusal = gate_from(Ok(Some(locked_row(1, 0))), true, GateRoute::Password).unwrap_err();
-    assert_eq!(refusal.status, StatusCode::FORBIDDEN);
+    assert_eq!(refusal.code, ErrorCode::AccountLocked);
+    assert_eq!(refusal.code.status(), StatusCode::FORBIDDEN);
     let wait = refusal.retry_after.expect("Retry-After");
     assert!((58..=60).contains(&wait), "{wait}");
-    assert!(
-        refusal
-            .error
-            .starts_with("Account is temporarily locked. Try again in "),
-        "{}",
-        refusal.error
-    );
 
     let refusal = gate_from(Ok(Some(locked_row(2, 0))), true, GateRoute::Phone).unwrap_err();
-    assert_eq!(refusal.status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(refusal.code, ErrorCode::RateLimited);
+    assert_eq!(refusal.code.status(), StatusCode::TOO_MANY_REQUESTS);
     assert!(refusal.retry_after.is_some());
-    assert!(refusal
-        .error
-        .starts_with("Account temporarily locked. Try again in "));
 }
 
 #[test]
@@ -137,10 +130,8 @@ async fn locked_login_has_retry_after() {
     )
     .await;
     assert_eq!(res.status, StatusCode::FORBIDDEN, "{}", res.text());
-    assert!(res.json()["error"]
-        .as_str()
-        .unwrap()
-        .starts_with("Account is temporarily locked. Try again in "));
+    assert_eq!(res.json()["error"], "account_locked");
+    let body_wait = res.json()["retry_after"].as_u64().expect("retry_after");
     let wait: u64 = res
         .headers
         .get(header::RETRY_AFTER)
@@ -150,6 +141,7 @@ async fn locked_login_has_retry_after() {
         .parse()
         .unwrap();
     assert!((1..=60).contains(&wait), "{wait}");
+    assert_eq!(body_wait, wait);
     assert!(res.json().get("access_token").is_none());
 
     // Negative control: with the flag off the very same request signs in.
@@ -184,10 +176,8 @@ async fn phone_login_refuses_a_locked_account_with_retry_after() {
     )
     .await;
     assert_eq!(res.status, StatusCode::TOO_MANY_REQUESTS, "{}", res.text());
-    assert!(res.json()["error"]
-        .as_str()
-        .unwrap()
-        .starts_with("Account temporarily locked. Try again in "));
+    assert_eq!(res.json()["error"], "rate_limited");
+    assert!(res.json()["retry_after"].as_u64().is_some());
     assert!(res.headers.get(header::RETRY_AFTER).is_some());
     state.storage.users().delete(user.id).await.unwrap();
 }
@@ -543,7 +533,7 @@ async fn wrong_codes_across_fresh_challenges_lock_a_password_first_account() {
         let res = wrong_code(&app, &token).await;
         assert_eq!(
             res.status,
-            StatusCode::UNAUTHORIZED,
+            StatusCode::BAD_REQUEST,
             "round {n}: {}",
             res.text()
         );
@@ -595,7 +585,7 @@ async fn wrong_codes_on_a_phone_code_challenge_do_not_lock() {
             .await
             .unwrap();
         let res = wrong_code(&app, challenge.mfa_token.as_deref().unwrap()).await;
-        assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
+        assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
     }
     assert!(
         book(&state, &user).await.is_none(),
@@ -631,7 +621,7 @@ async fn a_locked_account_refuses_a_password_first_challenge_and_not_a_code_firs
     assert_eq!(res.status, StatusCode::FORBIDDEN, "{}", res.text());
     assert!(res.headers.get(header::RETRY_AFTER).is_some());
     let res = wrong_code(&app, phone_first.mfa_token.as_deref().unwrap()).await;
-    assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
+    assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
 
     // The passkey second step is gated the same way.
     let res = request_json(
@@ -714,20 +704,18 @@ async fn mfa_attempt_counter_is_atomic() {
             })
         })
         .collect();
-    // A request is either one of the five codes checked (`Invalid TOTP code`) or refused
+    // A request is either one of the five codes checked (`400 invalid_code`) or refused
     // without its code being looked at: `429` when it counted past the cap while the challenge
-    // was still there, or `401 Invalid or expired MFA token` when it arrived after the sixth
+    // was still there, or `401 mfa_expired` when it arrived after the sixth
     // attempt had burned the challenge (it never reaches the counter). Both refusals are the
     // cap at work, so they are counted together.
     let mut wrong = 0;
     let mut refused = 0;
     for call in calls {
         match call.await.unwrap() {
-            (StatusCode::UNAUTHORIZED, Some(e)) if e == "Invalid TOTP code" => wrong += 1,
+            (StatusCode::BAD_REQUEST, Some(e)) if e == "invalid_code" => wrong += 1,
             (StatusCode::TOO_MANY_REQUESTS, _) => refused += 1,
-            (StatusCode::UNAUTHORIZED, Some(e)) if e == "Invalid or expired MFA token" => {
-                refused += 1
-            }
+            (StatusCode::UNAUTHORIZED, Some(e)) if e == "mfa_expired" => refused += 1,
             other => panic!("unexpected {other:?}"),
         }
     }
@@ -756,7 +744,10 @@ async fn mfa_attempts_without_a_cache_is_503() {
         "{}",
         res.text()
     );
-    assert_eq!(res.json(), json!({ "error": "Service unavailable" }));
+    assert_eq!(
+        res.json(),
+        json!({ "error": "protection_unavailable", "message": "Service unavailable" })
+    );
     state.storage.users().delete(user.id).await.unwrap();
 }
 

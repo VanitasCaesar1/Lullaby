@@ -283,6 +283,13 @@ fn code(res: &TestResponse) -> String {
     res.json()["error"].as_str().unwrap_or_default().to_string()
 }
 
+fn message(res: &TestResponse) -> String {
+    res.json()["message"]
+        .as_str()
+        .unwrap_or_default()
+        .to_string()
+}
+
 const PLAIN: [&str; 3] = [
     "test:reports:read",
     "test:records:read",
@@ -317,9 +324,9 @@ async fn an_admin_creates_a_role_without_administrative_scopes_with_no_proof() {
     for (slug, scopes, expect) in [
         ("owner", &PLAIN[..], "reserved_slug"),
         ("custom-x", &PLAIN[..], "reserved_slug"),
-        ("Bad Slug", &PLAIN[..], "invalid_slug"),
-        ("no-scopes", &[][..], "invalid_scope"),
-        ("made-up", &["org:nothing:read"][..], "invalid_scope"),
+        ("Bad Slug", &PLAIN[..], "invalid_role_slug"),
+        ("no-scopes", &[][..], "invalid_role_scope"),
+        ("made-up", &["org:nothing:read"][..], "invalid_role_scope"),
     ] {
         let res = f.create(&f.admin, slug, scopes, false).await;
         assert_eq!(
@@ -333,7 +340,7 @@ async fn an_admin_creates_a_role_without_administrative_scopes_with_no_proof() {
     let res = f.create(&f.admin, "front-desk", &PLAIN, false).await;
     assert_eq!(
         (res.status, code(&res).as_str()),
-        (StatusCode::CONFLICT, "slug_taken")
+        (StatusCode::CONFLICT, "role_slug_taken")
     );
     // The roles are listed with the scopes (and the template roles stay in `roles`).
     let res = f.call(&f.member, Method::GET, "/scopes", None, None).await;
@@ -393,7 +400,7 @@ async fn an_administrative_scope_needs_role_authority_and_a_proof() {
             Some(json!({"slug": "BAD", "display_name": "S", "scopes": scopes})),
         )
         .await;
-    assert_eq!(code(&bad), "invalid_slug");
+    assert_eq!(code(&bad), "invalid_role_slug");
     let good = f
         .call(
             &f.owner,
@@ -858,7 +865,7 @@ async fn a_refused_administrative_write_leaves_the_owners_proof_unspent() {
         .call(&f.owner, Method::POST, "/roles", Some(&proof), body("ops"))
         .await;
     assert_eq!(res.status, StatusCode::CONFLICT, "{}", res.text());
-    assert_eq!(code(&res), "slug_taken");
+    assert_eq!(code(&res), "role_slug_taken");
     let res = f
         .call(
             &f.owner,
@@ -1375,8 +1382,8 @@ async fn at_least_one_role_of_either_kind_is_required_over_the_route() {
     ] {
         let res = f.assign(&f.admin, &f.member, false, body).await;
         assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
-        // This route's errors are plain: the message is the body.
-        assert_eq!(code(&res), "At least one role is required");
+        assert_eq!(code(&res), "roles_required");
+        assert_eq!(message(&res), "At least one role is required");
     }
     f.cleanup().await;
 }
@@ -1396,7 +1403,8 @@ async fn max_roles_per_request_counts_template_and_custom() {
         )
         .await;
     assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
-    assert_eq!(res.json()["error"], "Too many roles");
+    assert_eq!(res.json()["error"], "too_many_roles");
+    assert_eq!(res.json()["message"], "Too many roles");
     f.cleanup().await;
 }
 
@@ -1617,8 +1625,9 @@ async fn removing_a_privileged_custom_role_needs_the_scopes_of_the_caller() {
         )
         .await;
     assert_eq!(res.status, StatusCode::FORBIDDEN, "{}", res.text());
+    assert_eq!(code(&res), "cannot_grant_unheld_scope");
     assert_eq!(
-        code(&res),
+        message(&res),
         "You cannot assign roles with permissions you do not hold"
     );
     // The target keeps the role.
@@ -1713,7 +1722,8 @@ async fn invitation_rules_for_custom_roles() {
         .invite(&f.admin, json!({"identifier": email, "kind": "email"}))
         .await;
     assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
-    assert_eq!(code(&res), "At least one role is required");
+    assert_eq!(code(&res), "roles_required");
+    assert_eq!(message(&res), "At least one role is required");
     // A role of another organization, or none: 404.
     let res = f
         .invite(
@@ -1742,7 +1752,8 @@ async fn invitation_rules_for_custom_roles() {
             json!({"identifier": email, "kind": "email", "custom_role_ids": many}),
         )
         .await;
-    assert_eq!(res.json()["error"], "Too many roles");
+    assert_eq!(res.json()["error"], "too_many_roles");
+    assert_eq!(res.json()["message"], "Too many roles");
     // The caller must hold every scope of the role: a member with settings:write alone cannot
     // invite with a role that carries record scopes they lack... they cannot invite at all
     // without a manage scope.

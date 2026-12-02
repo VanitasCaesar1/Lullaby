@@ -13,7 +13,7 @@ import {
   UNAVAILABLE_TEXT, spKeyProofPurpose, type SpKeyAction, type SpKeyActor,
 } from '@/lib/samlSp'
 import { Download, KeyRound, Link, RefreshCw } from 'lucide-react'
-import { ApiError } from '@/lib/api'
+import { errorCode } from '@/lib/errors'
 import { safeUrl } from '@/lib/safeUrl'
 import { ConfirmDialog, CopyButton, Field, SelectField, ToggleRow } from './shared'
 
@@ -165,7 +165,7 @@ export default function SamlSettings({
       onChanged()
     } catch (err) {
       // The server's `error` is the machine code of the refusal (`retired_key_pending`, ...).
-      const code = err instanceof ApiError ? err.message : ''
+      const code = errorCode(err) ?? ''
       setError(spKeyErrorText(code) ?? adminErrorText(err))
     } finally { setBusy(false) }
   }

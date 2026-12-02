@@ -9,13 +9,12 @@
 
 use axum::{
     extract::{Path, State},
-    http::StatusCode,
     Extension, Json,
 };
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::middleware::ServiceClient;
 use crate::AppState;
 
@@ -28,17 +27,18 @@ pub async fn get_user(
     let user_id = match Uuid::parse_str(&user_id) {
         Ok(id) if !id.is_nil() => id,
         _ => {
-            return Err(ApiError::coded(
-                StatusCode::BAD_REQUEST,
-                "invalid_request",
+            return Err(ApiError::from_code(
+                ErrorCode::InvalidRequest,
                 "user_id must be a UUID",
             ))
         }
     };
-    let user =
-        state.storage.users().get(user_id).await?.ok_or_else(|| {
-            ApiError::coded(StatusCode::NOT_FOUND, "user_not_found", "No such user")
-        })?;
+    let user = state
+        .storage
+        .users()
+        .get(user_id)
+        .await?
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "No such user"))?;
     let global_roles = state
         .storage
         .authz_outbox()

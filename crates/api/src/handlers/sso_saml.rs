@@ -65,7 +65,7 @@ use super::sso::{
     pending_redirect, record_sso_sign_in, require_enabled, require_org_admin, FetchBudget, Start,
 };
 use super::sso_flow::{sign_in, Attempt, LinkKey, Outcome};
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// The SP metadata lists an encryption `KeyDescriptor` only when assertions can be decrypted: an
@@ -195,8 +195,8 @@ fn source_of(req: &ConfigureSamlRequest) -> Result<Source, ApiError> {
     }
     match found.as_slice() {
         [one] => Ok(*one),
-        _ => Err(ApiError::bad_request(
-            "invalid_saml_source",
+        _ => Err(ApiError::from_code(
+            ErrorCode::InvalidSamlSource,
             "Give exactly one of metadata_url, metadata_xml, or the manual IdP fields",
         )),
     }
@@ -205,24 +205,27 @@ fn source_of(req: &ConfigureSamlRequest) -> Result<Source, ApiError> {
 /// An error from the metadata fetch or parse, worded for the administrator who configures SAML.
 fn metadata_error(err: SamlError) -> ApiError {
     match err {
-        SamlError::UrlRefused(why) => ApiError::bad_request(
-            "invalid_metadata_url",
+        SamlError::UrlRefused(why) => ApiError::from_code(
+            ErrorCode::InvalidMetadataUrl,
             format!("The metadata URL is not allowed: {why}"),
         ),
         SamlError::Fetch(_) => {
             tracing::warn!(error = %err, "SAML metadata fetch failed");
-            ApiError::bad_gateway(
-                "metadata_fetch_failed",
+            ApiError::from_code(
+                ErrorCode::MetadataFetchFailed,
                 "The IdP metadata could not be fetched",
             )
         }
-        SamlError::Metadata(why) => ApiError::bad_request(
-            "invalid_idp_metadata",
+        SamlError::Metadata(why) => ApiError::from_code(
+            ErrorCode::InvalidIdpMetadata,
             format!("The IdP metadata cannot be used: {why}"),
         ),
         other => {
             tracing::warn!(error = %other, "SAML metadata rejected");
-            ApiError::bad_request("invalid_idp_metadata", "The IdP metadata cannot be used")
+            ApiError::from_code(
+                ErrorCode::InvalidIdpMetadata,
+                "The IdP metadata cannot be used",
+            )
         }
     }
 }
@@ -241,8 +244,8 @@ async fn idp_from_request(
         Source::MetadataXml => {
             let xml = present(&req.metadata_xml).unwrap_or_default();
             if xml.len() > MAX_METADATA_BYTES {
-                return Err(ApiError::bad_request(
-                    "invalid_idp_metadata",
+                return Err(ApiError::from_code(
+                    ErrorCode::InvalidIdpMetadata,
                     "The IdP metadata is too large",
                 ));
             }
@@ -251,16 +254,16 @@ async fn idp_from_request(
         }
         Source::Manual => {
             let missing = || {
-                ApiError::bad_request(
-                    "invalid_saml_source",
+                ApiError::from_code(
+                    ErrorCode::InvalidSamlSource,
                     "Manual SAML setup needs idp_entity_id, idp_sso_url and idp_certificate",
                 )
             };
             let slo_url = match present(&req.idp_slo_url) {
                 Some(url) => {
                     saml::validate_https_endpoint(url).map_err(|_| {
-                        ApiError::bad_request(
-                            "invalid_idp_slo_url",
+                        ApiError::from_code(
+                            ErrorCode::InvalidIdpSloUrl,
                             "The IdP logout URL must be an https address with no user name or fragment",
                         )
                     })?;
@@ -290,8 +293,8 @@ async fn idp_from_request(
 fn usable_certificates(pems: &[String]) -> Result<Vec<String>, ApiError> {
     let refs: Vec<&str> = pems.iter().map(String::as_str).collect();
     let normalized = saml::normalize_certificates(&refs).map_err(|_| {
-        ApiError::bad_request(
-            "invalid_saml_certificate",
+        ApiError::from_code(
+            ErrorCode::InvalidSamlCertificate,
             "The IdP certificate is not a valid PEM certificate",
         )
     })?;
@@ -299,8 +302,8 @@ fn usable_certificates(pems: &[String]) -> Result<Vec<String>, ApiError> {
     let mut valid = Vec::new();
     for pem in normalized {
         let expiry = saml::earliest_expiry(&[pem.as_str()]).map_err(|_| {
-            ApiError::bad_request(
-                "invalid_saml_certificate",
+            ApiError::from_code(
+                ErrorCode::InvalidSamlCertificate,
                 "The IdP certificate is not a valid PEM certificate",
             )
         })?;
@@ -309,8 +312,8 @@ fn usable_certificates(pems: &[String]) -> Result<Vec<String>, ApiError> {
         }
     }
     if valid.is_empty() {
-        return Err(ApiError::bad_request(
-            "saml_certificate_expired",
+        return Err(ApiError::from_code(
+            ErrorCode::SamlCertificateExpired,
             "The IdP signing certificate has expired",
         ));
     }
@@ -343,8 +346,8 @@ fn validate_mapping(mapping: &SamlAttributeMapping) -> Result<(), ApiError> {
             .flatten()
             .any(|n| n.len() > 512 || n.chars().any(char::is_control));
     if bad {
-        return Err(ApiError::bad_request(
-            "invalid_attribute_mapping",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidAttributeMapping,
             "Attribute names must be 1 to 512 characters",
         ));
     }
@@ -405,13 +408,13 @@ async fn build_config(
     let allow_idp_initiated = req.allow_idp_initiated.unwrap_or(false);
     let client_id = present(&req.idp_initiated_client_id).map(str::to_string);
     let idp_initiated_client_id = if allow_idp_initiated {
-        let client_id = client_id.ok_or(ApiError::bad_request(
-            "invalid_idp_initiated_client",
+        let client_id = client_id.ok_or(ApiError::from_code(
+            ErrorCode::InvalidIdpInitiatedClient,
             "IdP-initiated sign-in needs a client",
         ))?;
         if client_redirect_uri(state, &client_id).await?.is_none() {
-            return Err(ApiError::bad_request(
-                "invalid_idp_initiated_client",
+            return Err(ApiError::from_code(
+                ErrorCode::InvalidIdpInitiatedClient,
                 "The client for IdP-initiated sign-in must be registered and have a redirect URI",
             ));
         }
@@ -468,25 +471,25 @@ async fn build_config(
         .as_deref()
         .is_some_and(|a| !a.trim().is_empty());
     if matches!(config.name_id_format, NameIdFormat::Transient) && !id_mapped {
-        return Err(ApiError::bad_request(
-            "transient_name_id_needs_id",
+        return Err(ApiError::from_code(
+            ErrorCode::TransientNameIdNeedsId,
             "A transient NameID changes at every sign-in: map the user id attribute (attribute_mapping.id)",
         ));
     }
     if config.idp_entity_id.is_empty() || config.idp_entity_id.len() > 1024 {
-        return Err(ApiError::bad_request(
-            "invalid_saml_config",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidSamlConfig,
             "The IdP entity id is missing or too long",
         ));
     }
     SamlSp::from_config(&config, base_url(state), &org.slug, keys).map_err(|e| match e {
-        SamlError::Config(why) | SamlError::Certificate(why) => ApiError::bad_request(
-            "invalid_saml_config",
+        SamlError::Config(why) | SamlError::Certificate(why) => ApiError::from_code(
+            ErrorCode::InvalidSamlConfig,
             format!("Invalid SAML settings: {why}"),
         ),
         other => {
             tracing::warn!(org_id = %org.id, error = %other, "SAML config refused");
-            ApiError::bad_request("invalid_saml_config", "Invalid SAML settings")
+            ApiError::from_code(ErrorCode::InvalidSamlConfig, "Invalid SAML settings")
         }
     })?;
     Ok((config, notes))
@@ -586,9 +589,8 @@ pub(super) async fn sp_key_json_as(
 
 /// `409 secrets_master_key_required`, as the signing-key handler answers it.
 fn master_key_required() -> ApiError {
-    ApiError::coded(
-        StatusCode::CONFLICT,
-        "secrets_master_key_required",
+    ApiError::from_code(
+        ErrorCode::SecretsMasterKeyRequired,
         "This server cannot hold a signing key: SECRETS_MASTER_KEYS is not set",
     )
 }
@@ -596,9 +598,8 @@ fn master_key_required() -> ApiError {
 fn key_error(org_id: Uuid, err: SpKeyError) -> ApiError {
     match err {
         SpKeyError::Unavailable => master_key_required(),
-        SpKeyError::Unusable => ApiError::coded(
-            StatusCode::CONFLICT,
-            "sp_key_unusable",
+        SpKeyError::Unusable => ApiError::from_code(
+            ErrorCode::SpKeyUnusable,
             "This connection's SP key cannot be used; rotate or revoke it",
         ),
         SpKeyError::Generation => {
@@ -786,21 +787,21 @@ pub(super) async fn refresh_saml_metadata_core(
     let draft = state.storage.sso_drafts().get(org.id).await?;
     let expected = precondition(draft.as_ref().map(|d| d.version), if_match)?;
     let Some(previous) = saml_base(org, draft.as_ref()) else {
-        return Err(ApiError::bad_request(
-            "saml_not_configured",
+        return Err(ApiError::from_code(
+            ErrorCode::SamlNotConfigured,
             "SAML is not configured",
         ));
     };
-    let url = previous.metadata_url.clone().ok_or(ApiError::bad_request(
-        "saml_no_metadata_url",
+    let url = previous.metadata_url.clone().ok_or(ApiError::from_code(
+        ErrorCode::SamlNoMetadataUrl,
         "This SAML setup was not made from a metadata URL",
     ))?;
     claim_fetch(state, "saml", org.id, fetch).await?;
     let xml = fetch_metadata(&url).await.map_err(metadata_error)?;
     let meta = parse_idp_metadata(&xml).map_err(metadata_error)?;
     if meta.entity_id != previous.idp_entity_id {
-        return Err(ApiError::bad_request(
-            "saml_entity_id_changed",
+        return Err(ApiError::from_code(
+            ErrorCode::SamlEntityIdChanged,
             "The IdP entity id in the metadata changed; configure SAML again",
         ));
     }
@@ -892,8 +893,8 @@ pub async fn saml_metadata(
         .organizations()
         .get_organization_by_slug(&org_slug)
         .await?
-        .ok_or(ApiError::not_found(
-            "organization_not_found",
+        .ok_or(ApiError::from_code(
+            ErrorCode::OrganizationNotFound,
             "Organization not found",
         ))?;
     let live = match &org.sso_config {
@@ -994,7 +995,10 @@ async fn sp_for(
     })?;
     SamlSp::from_config(config, base_url(state), &org.slug, keys.as_deref()).map_err(|e| {
         tracing::warn!(org_id = %org.id, error = %e, "SAML config cannot build a service provider");
-        ApiError::bad_request("saml_config_invalid", "SAML is not configured correctly")
+        ApiError::from_code(
+            ErrorCode::SamlConfigInvalid,
+            "SAML is not configured correctly",
+        )
     })
 }
 
@@ -1122,8 +1126,8 @@ async fn claim_assertion(
         Ok(false) => Ok(Claim::Replayed),
         Err(e) => {
             tracing::error!(org_id = %org_id, error = %e, "SAML replay guard unavailable");
-            Err(ApiError::unavailable(
-                "service_unavailable",
+            Err(ApiError::from_code(
+                ErrorCode::TemporarilyUnavailable,
                 "Sign-in is temporarily unavailable",
             ))
         }
@@ -1220,8 +1224,8 @@ fn link_key(
     let missing = || {
         (
             "subject_missing",
-            ApiError::bad_request(
-                "sso_subject_missing",
+            ApiError::from_code(
+                ErrorCode::SsoSubjectMissing,
                 "The identity provider did not send the user id attribute",
             ),
         )
@@ -1248,7 +1252,10 @@ fn link_key(
     // The connection's key, derived as an approval derives it, so the two never disagree.
     let idp_key = super::sso_key::saml_idp_key(config).ok_or((
         "idp_key_invalid",
-        ApiError::bad_request("saml_config_invalid", "SAML is not configured correctly"),
+        ApiError::from_code(
+            ErrorCode::SamlConfigInvalid,
+            "SAML is not configured correctly",
+        ),
     ))?;
     Ok(LinkKey {
         idp_key,
@@ -1469,8 +1476,8 @@ async fn acs(
     let org = org_store
         .get_organization_by_slug(org_slug)
         .await?
-        .ok_or(ApiError::not_found(
-            "organization_not_found",
+        .ok_or(ApiError::from_code(
+            ErrorCode::OrganizationNotFound,
             "Organization not found",
         ))?;
     super::organizations::require_active_for_sign_in(&org)?;
@@ -1479,8 +1486,8 @@ async fn acs(
         _ => None,
     };
     if !is_test && live.is_none() {
-        return Err(ApiError::bad_request(
-            "saml_not_configured",
+        return Err(ApiError::from_code(
+            ErrorCode::SamlNotConfigured,
             "SAML not configured",
         ));
     }
@@ -1512,8 +1519,8 @@ async fn acs(
             };
             &under_test
         }
-        None => live.ok_or(ApiError::bad_request(
-            "saml_not_configured",
+        None => live.ok_or(ApiError::from_code(
+            ErrorCode::SamlNotConfigured,
             "SAML not configured",
         ))?,
     };
@@ -1535,7 +1542,8 @@ async fn acs(
         Err(e) => {
             tracing::warn!(org_id = %org.id, error = %e, "SAML response rejected");
             let (reason, detail) = refusal_reason(&e, encrypted_hint);
-            let err = ApiError::bad_request("saml_validation_failed", "SAML validation failed");
+            let err =
+                ApiError::from_code(ErrorCode::SamlValidationFailed, "SAML validation failed");
             // A refused encryption names the algorithms asked for (key transport and data cipher
             // identifiers, no key material), in the audit row and in the admin's test result.
             let algorithms = detail
@@ -1575,7 +1583,10 @@ async fn acs(
                 test.as_ref(),
                 "assertion_replayed",
                 Some(&assertion_id),
-                ApiError::bad_request("saml_assertion_replayed", "SAML assertion already used"),
+                ApiError::from_code(
+                    ErrorCode::SamlAssertionReplayed,
+                    "SAML assertion already used",
+                ),
             )
             .await
         }
@@ -1601,8 +1612,8 @@ async fn acs(
             test.as_ref(),
             "email_missing",
             Some(&assertion_id),
-            ApiError::bad_request(
-                "saml_email_missing",
+            ApiError::from_code(
+                ErrorCode::SamlEmailMissing,
                 "The identity provider did not send a usable e-mail address",
             ),
         )
@@ -1749,7 +1760,7 @@ async fn start_mode(
                 org.id,
                 "state_wrong_organization",
                 None,
-                ApiError::bad_request("invalid_or_expired_state", "Invalid or expired state"),
+                ApiError::from_code(ErrorCode::InvalidOrExpiredState, "Invalid or expired state"),
             )
             .await);
         }
@@ -1764,7 +1775,7 @@ async fn start_mode(
                 org.id,
                 "browser_mismatch",
                 None,
-                ApiError::bad_request("invalid_or_expired_state", "Invalid or expired state"),
+                ApiError::from_code(ErrorCode::InvalidOrExpiredState, "Invalid or expired state"),
             )
             .await);
         }
@@ -1781,7 +1792,7 @@ async fn start_mode(
                 org.id,
                 "state_without_request",
                 None,
-                ApiError::bad_request("invalid_or_expired_state", "Invalid or expired state"),
+                ApiError::from_code(ErrorCode::InvalidOrExpiredState, "Invalid or expired state"),
             )
             .await),
         };
@@ -1794,8 +1805,8 @@ async fn start_mode(
         "idp_initiated_disabled"
     };
     let disabled = || {
-        ApiError::bad_request(
-            "saml_idp_initiated_disabled",
+        ApiError::from_code(
+            ErrorCode::SamlIdpInitiatedDisabled,
             "IdP-initiated sign-in is not enabled",
         )
     };

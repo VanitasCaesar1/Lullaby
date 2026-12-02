@@ -190,7 +190,14 @@ async fn list(env: &Env, who: &Person, org: &Org) -> TestResponse {
 
 fn assert_error(res: &TestResponse, status: StatusCode, message: &str) {
     assert_eq!(res.status, status, "{}", res.text());
-    assert_eq!(res.json()["error"], message, "{}", res.text());
+    // The wire body is `{"error": "<code>", "message": "<English>"}`.
+    assert_eq!(res.json()["message"], message, "{}", res.text());
+    let code = res.json()["error"].as_str().unwrap_or_default().to_string();
+    assert!(
+        !code.is_empty() && !code.contains(' '),
+        "error should be a code: {}",
+        res.text()
+    );
 }
 
 fn assert_pending(res: &TestResponse, detail: &str) {

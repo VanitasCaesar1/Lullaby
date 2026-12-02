@@ -19,7 +19,6 @@
 //!   having no way back.
 //! - `default_role` cannot become `owner` or `admin` (`400 invalid_default_role`).
 
-use axum::http::StatusCode;
 use lullaby_common::factor::UserFactors;
 use lullaby_common::{MemberRole, Organization, OrganizationSettings, User, UserStatus};
 use serde::Deserialize;
@@ -28,7 +27,7 @@ use uuid::Uuid;
 use super::factor_anchor::{
     anchor_context, is_anchored, load_user_factors, AnchorContext, FactorId,
 };
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// Whether the account holds a credential that signs it in despite enforced SSO: an
@@ -121,9 +120,8 @@ pub(crate) async fn guard_settings_change(
             || org.owner_id == user_id
             || super::organizations::holds_owner_seat(state, org.id, user_id).await?;
         if !owner {
-            return Err(ApiError::coded(
-                StatusCode::FORBIDDEN,
-                "owner_required",
+            return Err(ApiError::from_code(
+                ErrorCode::OwnerRequired,
                 "Only an owner can change how members sign in",
             ));
         }

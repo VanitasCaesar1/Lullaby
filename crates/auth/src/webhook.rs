@@ -341,13 +341,16 @@ impl WebhookService {
         };
         let sent = request
             .header("Content-Type", "application/json")
-            .header("webhook-id", &id)
-            .header("webhook-timestamp", timestamp.to_string())
-            .header("webhook-signature", signature)
+            .header(lullaby_common::headers::WEBHOOK_ID, &id)
+            .header(
+                lullaby_common::headers::WEBHOOK_TIMESTAMP,
+                timestamp.to_string(),
+            )
+            .header(lullaby_common::headers::WEBHOOK_SIGNATURE, signature)
             // Deprecated; see the module docs.
-            .header("X-Lullaby-Signature", legacy)
-            .header("X-Lullaby-Event", &claim.event_type)
-            .header("X-Lullaby-Delivery", &id)
+            .header(lullaby_common::headers::LEGACY_SIGNATURE, legacy)
+            .header(lullaby_common::headers::LEGACY_EVENT, &claim.event_type)
+            .header(lullaby_common::headers::LEGACY_DELIVERY, &id)
             .body(body)
             .send()
             .await;

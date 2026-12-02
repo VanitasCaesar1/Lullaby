@@ -301,7 +301,7 @@ one; only the person's mailbox sees the link. `client_id` and `app_source` (1 to
 ride in the link and are carried to `POST /magic-link/verify`, as for the public send.
 
 Any machine client holding the scope may call it. Refusals, each with its code in
-`{error, message}`: `404 user_not_found`; `409 account_not_active` (suspended, merged or erased);
+`{error, message}`: `404 user_not_found`; `403 account_not_active` (suspended, merged or erased);
 `409 no_verified_email` (no verified address that opens that account); `403 method_disabled`
 (magic links are off in the sign-in experience); `429 rate_limited`; `503 email_not_configured`;
 `502 send_failed`; `400 invalid_request`. It shares the strict internal bucket (30 a minute per
@@ -446,10 +446,11 @@ const { data } = await identify({ client: auth.client, body: { identifier }, thr
 
 - **Errors.** A failed call rejects with `AuthApiError` (with `throwOnError: true`). Its `kind` says
   which body arrived: `nested` (`{error: {code, message}}`, the account-deletion routes), `coded`
-  (`{error: code, message}`), `oauth` (`{error, error_description}`), `plain` (`{error: message}`,
-  no code), `empty` (no body: a 401, 403 or 429 from a middleware layer; `retryAfterSeconds` is
-  read from `Retry-After`) or `unknown`. An OAuth error without a description has the plain
-  shape and reads as `plain`.
+  (`{error: code, message, retry_after?}`, the shape every route uses), `oauth` (`{error, error_description}`),
+  `plain` (`{error: message}`, no code; only older servers send it), `empty` (no body; current servers always
+  send a code, so this is only an old server or a proxy, and `retryAfterSeconds` is read from `Retry-After`) or
+  `unknown`. An OAuth error without a description has the plain shape and reads as `plain`. See
+  [Response formats](../reference/responses.md#errors).
 - **Refresh.** `auth.refresh()` is single-flight: callers that arrive while a refresh runs share
   it. A request that carries `X-Lullaby-Client` (the client sends it unless `clientHeader: false`)
   and meets `401 token_stale` is answered with one refresh and one retry; the retry's answer is

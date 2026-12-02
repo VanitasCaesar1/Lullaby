@@ -9,9 +9,8 @@ use lullaby_core::JwtService;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
-
-use super::register::ErrorResponse;
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct CreateClientRequest {
@@ -50,11 +49,11 @@ const MAX_SESSIONS_PER_USER_LIMIT: i32 = 100;
 
 impl ClientSessionSettings {
     /// Apply the settings present to `client`, refusing a cap outside 1 to 100.
-    fn apply(&self, client: &mut OAuthClient) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
+    fn apply(&self, client: &mut OAuthClient) -> Result<(), ApiError> {
         if let Some(max) = self.max_sessions_per_user {
             if !(1..=MAX_SESSIONS_PER_USER_LIMIT).contains(&max) {
-                return Err(client_error(
-                    StatusCode::BAD_REQUEST,
+                return Err(ApiError::from_code(
+                    ErrorCode::InvalidMaxSessions,
                     "max_sessions_per_user must be 1 to 100",
                 ));
             }
@@ -157,9 +156,9 @@ impl ClientInfo {
     request_body = CreateClientRequest,
     responses(
         (status = 200, description = "The client; a confidential client's secret is shown this once", body = CreateClientResponse),
-        (status = 400, description = "A refused field, e.g. `redirect_uris[0] has a fragment (#)`", body = crate::openapi::ApiErrorPlain),
+        (status = 400, description = "A refused field, e.g. `redirect_uris[0] has a fragment (#)`", body = crate::openapi::ErrorBody),
         (status = 403, description = "step_up_required (a first-party client), insufficient_scope, management_key_not_allowed"),
-        (status = 409, description = "The id exists", body = crate::openapi::ApiErrorPlain),
+        (status = 409, description = "The id exists", body = crate::openapi::ErrorBody),
     ),
     security(("management_key" = []))
 )]
@@ -169,22 +168,19 @@ pub async fn create_client(
     headers: axum::http::HeaderMap,
     step_up: super::console_guard::StepUp,
     Json(req): Json<CreateClientRequest>,
-) -> Result<Json<CreateClientResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<CreateClientResponse>, ApiError> {
     // A first-party client skips consent and may sign people in directly: creating one needs a
     // proof. Spent first, so a refused caller learns nothing about which ids exist.
     if req.first_party == Some(true) {
         step_up
             .require(&state, super::console_guard::ConsolePurpose::ClientChange)
-            .await
-            .map_err(super::sign_in_experience::plain_error)?;
+            .await?;
     }
     // `m2m_` ids and `lullaby-api` belong to organizations' machine apps and their tokens.
     if lullaby_common::oauth::is_reserved_client_id(&req.client_id) {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "That client id is reserved".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::ClientIdReserved,
+            "That client id is reserved",
         ));
     }
     // Check if client already exists
@@ -197,11 +193,9 @@ pub async fn create_client(
         .flatten()
         .is_some()
     {
-        return Err((
-            StatusCode::CONFLICT,
-            Json(ErrorResponse {
-                error: "Client ID already exists".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::ClientIdTaken,
+            "Client ID already exists",
         ));
     }
 
@@ -240,12 +234,7 @@ pub async fn create_client(
 
     state.storage.clients().upsert(&client).await.map_err(|e| {
         tracing::error!("Failed to create client: {}", e);
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "Failed to create client".to_string(),
-            }),
-        )
+        ApiError::internal()
     })?;
 
     state.jwt_service.add_expected_audience(&client.id);
@@ -297,15 +286,10 @@ pub async fn create_client(
 )]
 pub async fn list_clients(
     State(state): State<AppState>,
-) -> Result<Json<Vec<ClientInfo>>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<Vec<ClientInfo>>, ApiError> {
     let clients = state.storage.clients().list().await.map_err(|e| {
         tracing::error!("Failed to list clients: {}", e);
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "Failed to list clients".to_string(),
-            }),
-        )
+        ApiError::internal()
     })?;
 
     let client_infos: Vec<ClientInfo> = clients
@@ -324,14 +308,14 @@ pub async fn list_clients(
     params(("client_id" = String, Path)),
     responses(
         (status = 200, description = "The client", body = ClientInfo),
-        (status = 404, description = "No such client", body = crate::openapi::ApiErrorPlain),
+        (status = 404, description = "No such client", body = crate::openapi::ErrorBody),
     ),
     security(("management_key" = []))
 )]
 pub async fn get_client(
     State(state): State<AppState>,
     Path(client_id): Path<String>,
-) -> Result<Json<ClientInfo>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<ClientInfo>, ApiError> {
     let client = state
         .storage
         .clients()
@@ -339,21 +323,9 @@ pub async fn get_client(
         .await
         .map_err(|e| {
             tracing::error!("Failed to get client: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to get client".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?
-        .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(ErrorResponse {
-                    error: "Client not found".to_string(),
-                }),
-            )
-        })?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::ClientNotFound, "Client not found"))?;
 
     Ok(Json(ClientInfo::of(&state, client)))
 }
@@ -376,37 +348,25 @@ pub struct UpdateClientRequest {
     pub sessions: ClientSessionSettings,
 }
 
-fn client_error(status: StatusCode, msg: &str) -> (StatusCode, Json<ErrorResponse>) {
-    (
-        status,
-        Json(ErrorResponse {
-            error: msg.to_string(),
-        }),
-    )
-}
-
 /// The client's redirect URIs (and post-logout redirect URIs) checked against the rules for its kind
 /// ([`lullaby_common::redirect_uri::validate`]): a 400 naming the first refused one.
-fn check_redirect_uris(
-    state: &AppState,
-    client: &OAuthClient,
-) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
+fn check_redirect_uris(state: &AppState, client: &OAuthClient) -> Result<(), ApiError> {
     let development = crate::branding_runtime::is_development(state);
     lullaby_common::redirect_uri::validate_all(
         &client.redirect_uris,
         client.redirect_class(),
         development,
     )
-    .map_err(|msg| client_error(StatusCode::BAD_REQUEST, &msg))?;
+    .map_err(|msg| ApiError::from_code(ErrorCode::InvalidRedirectUris, msg))?;
     lullaby_common::redirect_uri::validate_all(
         &client.post_logout_redirect_uris,
         client.redirect_class(),
         development,
     )
     .map_err(|msg| {
-        client_error(
-            StatusCode::BAD_REQUEST,
-            &msg.replacen("redirect_uris", "post_logout_redirect_uris", 1),
+        ApiError::from_code(
+            ErrorCode::InvalidRedirectUris,
+            msg.replacen("redirect_uris", "post_logout_redirect_uris", 1),
         )
     })
 }
@@ -419,16 +379,13 @@ fn optional_url(
     state: &AppState,
     v: &Option<String>,
     what: &str,
-) -> Result<Option<String>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Option<String>, ApiError> {
     match v.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
         None => Ok(None),
         Some(u) if crate::branding_runtime::display_url_ok(state, u) => Ok(Some(u.to_string())),
-        Some(_) => Err(client_error(
-            StatusCode::BAD_REQUEST,
-            &format!(
+        Some(_) => Err(ApiError::from_code(ErrorCode::InvalidUrl, format!(
                 "{what} must be an https URL (or an uploaded asset) without credentials, spaces or control characters"
-            ),
-        )),
+            ))),
     }
 }
 
@@ -441,9 +398,9 @@ fn optional_url(
     request_body = UpdateClientRequest,
     responses(
         (status = 200, description = "The client as stored", body = ClientInfo),
-        (status = 400, description = "A refused field", body = crate::openapi::ApiErrorPlain),
+        (status = 400, description = "A refused field", body = crate::openapi::ErrorBody),
         (status = 403, description = "step_up_required (console), insufficient_scope (key)"),
-        (status = 404, description = "No such client", body = crate::openapi::ApiErrorPlain),
+        (status = 404, description = "No such client", body = crate::openapi::ErrorBody),
     ),
     security(("management_key" = []))
 )]
@@ -456,7 +413,7 @@ pub async fn update_client(
     headers: axum::http::HeaderMap,
     Path(client_id): Path<String>,
     Json(req): Json<UpdateClientRequest>,
-) -> Result<Json<ClientInfo>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<ClientInfo>, ApiError> {
     let mut client = state
         .storage
         .clients()
@@ -464,14 +421,14 @@ pub async fn update_client(
         .await
         .map_err(|e| {
             tracing::error!("Failed to get client: {}", e);
-            client_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to get client")
+            ApiError::internal()
         })?
-        .ok_or_else(|| client_error(StatusCode::NOT_FOUND, "Client not found"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::ClientNotFound, "Client not found"))?;
 
     let name = req.name.trim();
     if name.is_empty() || name.chars().count() > 200 {
-        return Err(client_error(
-            StatusCode::BAD_REQUEST,
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidName,
             "name must be 1 to 200 characters",
         ));
     }
@@ -481,8 +438,8 @@ pub async fn update_client(
             .iter()
             .any(|s| s.is_empty() || s.contains(char::is_whitespace))
     {
-        return Err(client_error(
-            StatusCode::BAD_REQUEST,
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidScopes,
             "scopes must be non-empty names without spaces",
         ));
     }
@@ -491,8 +448,8 @@ pub async fn update_client(
         ClientType::Confidential => "confidential",
     };
     if req.client_type.as_deref().is_some_and(|t| t != stored_type) {
-        return Err(client_error(
-            StatusCode::BAD_REQUEST,
+        return Err(ApiError::from_code(
+            ErrorCode::ClientTypeImmutable,
             "client_type cannot be changed; create a new client instead",
         ));
     }
@@ -518,7 +475,7 @@ pub async fn update_client(
 
     state.storage.clients().upsert(&client).await.map_err(|e| {
         tracing::error!("Failed to update client: {}", e);
-        client_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to update client")
+        ApiError::internal()
     })?;
     tracing::info!(client_id = %client_id, admin_id = %admin_id, "OAuth client updated");
 
@@ -548,7 +505,7 @@ pub async fn delete_client(
     Extension(admin_id): Extension<Uuid>,
     headers: axum::http::HeaderMap,
     Path(client_id): Path<String>,
-) -> Result<StatusCode, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<StatusCode, ApiError> {
     state
         .storage
         .clients()
@@ -556,12 +513,7 @@ pub async fn delete_client(
         .await
         .map_err(|e| {
             tracing::error!("Failed to delete client: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to delete client".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     // Audit: OAuth client deleted, by the admin who made the call
@@ -590,8 +542,8 @@ pub async fn delete_client(
     params(("client_id" = String, Path)),
     responses(
         (status = 200, description = "The new secret, shown this once", body = RotateSecretResponse),
-        (status = 400, description = "A public client has no secret", body = crate::openapi::ApiErrorPlain),
-        (status = 404, description = "No such client", body = crate::openapi::ApiErrorPlain),
+        (status = 400, description = "A public client has no secret", body = crate::openapi::ErrorBody),
+        (status = 404, description = "No such client", body = crate::openapi::ErrorBody),
     ),
     security(("management_key" = []))
 )]
@@ -600,7 +552,7 @@ pub async fn rotate_client_secret(
     Extension(admin_id): Extension<Uuid>,
     headers: axum::http::HeaderMap,
     Path(client_id): Path<String>,
-) -> Result<Json<RotateSecretResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<RotateSecretResponse>, ApiError> {
     // Get existing client
     let mut client = state
         .storage
@@ -609,29 +561,15 @@ pub async fn rotate_client_secret(
         .await
         .map_err(|e| {
             tracing::error!("Failed to get client: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to get client".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?
-        .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(ErrorResponse {
-                    error: "Client not found".to_string(),
-                }),
-            )
-        })?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::ClientNotFound, "Client not found"))?;
 
     // Only confidential clients have secrets
     if client.client_type != ClientType::Confidential {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Public clients do not have secrets".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::PublicClientHasNoSecret,
+            "Public clients do not have secrets",
         ));
     }
 
@@ -643,12 +581,7 @@ pub async fn rotate_client_secret(
     client.secret_hash = Some(new_hash);
     state.storage.clients().upsert(&client).await.map_err(|e| {
         tracing::error!("Failed to rotate client secret: {}", e);
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "Failed to rotate secret".to_string(),
-            }),
-        )
+        ApiError::internal()
     })?;
 
     tracing::info!(client_id = %client_id, "Client secret rotated");

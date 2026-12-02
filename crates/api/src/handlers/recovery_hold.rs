@@ -30,7 +30,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::security_alert::{self, AlertKind};
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// How long the removal of the factors waits.
@@ -245,7 +245,8 @@ async fn announce_cancel(state: &AppState, done: &lullaby_storage::RecoveryCance
     .await;
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, utoipa::ToSchema)]
+#[schema(as = RecoveryHoldCancelRequest)]
 pub struct CancelRequest {
     /// The token of the link in a recovery notice.
     pub token: String,
@@ -254,13 +255,28 @@ pub struct CancelRequest {
 /// POST /recovery/hold/cancel: "this was not me", from the link in a recovery notice. Public (the
 /// owner may be signed in nowhere); the token is 256 random bits that only the e-mail carries.
 /// Cancels the account's hold and every open recovery attempt.
+#[utoipa::path(
+    post,
+    path = "/recovery/hold/cancel",
+    tag = "Recovery",
+    operation_id = "recovery_hold_cancel_by_link",
+    request_body = CancelRequest,
+    responses(
+        (status = 200, description = "The hold and every open recovery attempt are cancelled", body = crate::openapi::CancelledResponse),
+        (status = 400, description = "The link is invalid or has expired", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
+    )
+)]
 pub async fn cancel_by_link(
     State(state): State<AppState>,
     Json(req): Json<CancelRequest>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let token = req.token.trim();
     if token.is_empty() || token.len() > 128 {
-        return Err(ApiError::bad_request("invalid_token", "invalid_token"));
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidToken,
+            "This link is invalid or has expired",
+        ));
     }
     let done = state
         .storage
@@ -268,7 +284,12 @@ pub async fn cancel_by_link(
         .cancel_recovery_by_token(token)
         .await
         .map_err(ApiError::internal_from)?
-        .ok_or_else(|| ApiError::bad_request("invalid_token", "invalid_token"))?;
+        .ok_or_else(|| {
+            ApiError::from_code(
+                ErrorCode::InvalidToken,
+                "This link is invalid or has expired",
+            )
+        })?;
     announce_cancel(&state, &done).await;
     Ok(Json(serde_json::json!({ "cancelled": true })))
 }
@@ -290,8 +311,8 @@ pub struct HoldStatus {
     operation_id = "recovery_hold_status",
     responses(
         (status = 200, description = "Whether the removal of the passkeys, authenticator app and backup codes is on hold, and until when", body = HoldStatus),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -320,8 +341,8 @@ pub async fn account_hold_status(
     operation_id = "recovery_hold_cancel",
     responses(
         (status = 200, description = "The hold and every open recovery of the account were cancelled (also when there was none)", body = crate::openapi::CancelledResponse),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]

@@ -7,7 +7,7 @@ import { Button } from '@/components/shadcn/button'
 import { ConfirmDialog, ListSkeleton } from '@/components/dashboard/shared'
 import { Card, EmptyState, SoftList, SoftListRow, SoftSection, StatusDot, TintTag } from '@/components/soft/soft-kit'
 import { fmt } from '@/lib/utils'
-import { describeError } from '@/lib/errors'
+import { describeError, errorCode } from '@/lib/errors'
 import { Fingerprint, KeyRound, Mail, Phone, ShieldCheck, Smartphone, Globe } from 'lucide-react'
 
 type Pending =
@@ -55,7 +55,7 @@ export function SecurityTab({
   const run = async (work: () => Promise<void>) => {
     setBusy(true); setActionError('')
     try { await work(); setPending(null) } catch (err: any) {
-      setActionError((pending?.kind === 'sign-in-link' ? signInLinkRefusal(err) : undefined) ?? (err?.message === 'step_up_required' ? describeError(err) : err?.status === 403
+      setActionError((pending?.kind === 'sign-in-link' ? signInLinkRefusal(err) : undefined) ?? (errorCode(err) === 'step_up_required' ? describeError(err) : err?.status === 403
         ? "Not allowed. You can't change your own security here, and only a super admin can change another administrator."
         : err?.status === 503 ? "Email sending isn't configured here." : err?.message || 'The action failed.'))
     } finally { setBusy(false) }

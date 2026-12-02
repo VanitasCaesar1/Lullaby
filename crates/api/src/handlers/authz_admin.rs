@@ -36,7 +36,7 @@ use lullaby_storage::authz_outbox::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 const AUDIT_REQUEUED: &str = "Admin.AuthzOutbox.Requeued";
@@ -106,8 +106,8 @@ pub async fn retry_outbox_row(
     Path(id): Path<i64>,
 ) -> Result<StatusCode, ApiError> {
     if !state.storage.authz_outbox().requeue_failed(id).await? {
-        return Err(ApiError::not_found(
-            "outbox_row_not_failed",
+        return Err(ApiError::from_code(
+            ErrorCode::OutboxRowNotFailed,
             "No failed outbox row with that id",
         ));
     }
@@ -146,18 +146,21 @@ pub async fn start_reconcile(
         ReconcileRequest::default()
     } else {
         serde_json::from_slice(&body).map_err(|_| {
-            ApiError::bad_request("invalid_body", "Body must be {\"dry_run\": true|false}")
+            ApiError::from_code(
+                ErrorCode::InvalidBody,
+                "Body must be {\"dry_run\": true|false}",
+            )
         })?
     };
     let Some(settings) = state.openfga.clone() else {
-        return Err(ApiError::conflict(
-            "openfga_not_configured",
+        return Err(ApiError::from_code(
+            ErrorCode::OpenfgaNotConfigured,
             "OpenFGA is not configured on this server ([openfga])",
         ));
     };
     if !request.dry_run && !settings.write {
-        return Err(ApiError::conflict(
-            "writer_disabled",
+        return Err(ApiError::from_code(
+            ErrorCode::WriterDisabled,
             "The OpenFGA mirror does not write ([openfga] write = false)",
         ));
     }
@@ -189,8 +192,8 @@ async fn start(
         .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
         .is_err()
     {
-        return Err(ApiError::conflict(
-            "reconcile_running",
+        return Err(ApiError::from_code(
+            ErrorCode::ReconcileRunning,
             "A reconcile is already running",
         ));
     }
@@ -221,8 +224,8 @@ async fn start(
     _settings: &lullaby_common::openfga::OpenFgaSettings,
     _dry_run: bool,
 ) -> Result<(StatusCode, Json<ReconcileStarted>), ApiError> {
-    Err(ApiError::conflict(
-        "openfga_not_configured",
+    Err(ApiError::from_code(
+        ErrorCode::OpenfgaNotConfigured,
         "This build has no OpenFGA support (cargo feature `openfga`)",
     ))
 }
@@ -260,7 +263,8 @@ pub async fn reconcile_run(
     Path(id): Path<String>,
 ) -> Result<Json<ReconcileRunReport>, ApiError> {
     let store = state.storage.authz_outbox();
-    let not_found = || ApiError::not_found("reconcile_run_not_found", "No such reconcile run");
+    let not_found =
+        || ApiError::from_code(ErrorCode::ReconcileRunNotFound, "No such reconcile run");
     let id = if id == "latest" {
         store
             .latest_reconcile_run_id()
@@ -330,8 +334,9 @@ mod tests {
 
         let res = authed(&app, Method::POST, "/admin/authz/reconcile", &token, None).await;
         assert_eq!(res.status, StatusCode::CONFLICT, "{}", res.text());
+        assert_eq!(res.json()["error"], "openfga_not_configured");
         assert_eq!(
-            res.json()["error"],
+            res.json()["message"],
             "OpenFGA is not configured on this server ([openfga])"
         );
 

@@ -21,8 +21,31 @@ app's bad credentials at `/token` 10 in 15 minutes per client and address.
 
 ## When a limit is hit
 
-The answer is `429 Too Many Requests` with a `Retry-After` header (seconds until the window ends) and no body.
-Clients should wait that long; the TypeScript client exposes it as `retryAfterSeconds`.
+The answer is `429 Too Many Requests` with the usual error body and a `Retry-After` header (seconds until the window
+ends):
+
+```http
+HTTP/1.1 429 Too Many Requests
+Retry-After: 37
+
+{"error": "rate_limited", "message": "Too many requests", "retry_after": 37}
+```
+
+`retry_after` and `Retry-After` are the same number. Clients should wait that long; the TypeScript client exposes it
+as `retryAfterSeconds`. Branch on `error`, not on `message`.
+
+Some throttles have a code of their own, with the same body and the same `retry_after`:
+
+| Code | Meaning |
+|---|---|
+| `setup_link_locked` | Too many wrong codes on a setup link; it is locked for a while |
+| `setup_link_issue_limit` | Too many setup links issued today |
+| `sso_test_budget` | The hourly budget of SSO test sign-ins is spent |
+| `sp_key_rate_limited` | Too many SP key changes for an organization this hour |
+
+A second-factor challenge burned by wrong answers is `429 mfa_attempts_exceeded`; sign in again (no `retry_after`).
+A rejected request that left a layer without a body (a rate limit from middleware) is given its code too, so every
+`429` has a body. The full list is on [Error codes](../reference/errors.md).
 
 ```javascript
 async function withRetry(doRequest) {
@@ -40,4 +63,5 @@ The client address is read from forwarding headers only from a trusted proxy (`T
 [Abuse protection](protection.md#trusted-proxies). Without that, every request seems to come from the proxy and shares
 one budget.
 
+A lockout is `403 account_locked` on password sign-in and `429 rate_limited` on `/login/phone`, each with `retry_after`.
 Lockouts, captcha and stuffing detection are on [Abuse protection](protection.md).

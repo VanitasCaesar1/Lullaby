@@ -118,8 +118,7 @@ async fn console(app: &Router, secret: &str) -> TestResponse {
 }
 
 fn is_sign_in_again(res: &TestResponse) -> bool {
-    res.status == StatusCode::FORBIDDEN
-        && res.json() == json!({ "error": ADMIN_MFA_SIGN_IN_REQUIRED })
+    res.status == StatusCode::FORBIDDEN && res.json()["error"] == ADMIN_MFA_SIGN_IN_REQUIRED
 }
 
 /// A session with no recorded sign-in (what `migrate` stored, and what a code, link, SSO or
@@ -472,4 +471,269 @@ async fn ldap_sign_in_applies_the_mfa_policy_and_the_account_rules() {
     for id in [admin.id, suspended.id] {
         let _ = state.storage.users().delete(id).await;
     }
+}
+
+// ── Enrolling a factor in a session records it on that session ──────────────────────────────
+
+use crate::test_support::TEST_ORIGIN;
+
+/// The stored `amr` of a browser session.
+async fn stored_amr(state: &AppState, session: uuid::Uuid) -> Vec<String> {
+    state
+        .storage
+        .sessions()
+        .get(session)
+        .await
+        .unwrap()
+        .expect("the session")
+        .assurance
+        .amr
+}
+
+/// Enrol a user-verified passkey through the routes, as the browser session `cookie` of `user`.
+async fn enrol_passkey_with_cookie(app: &Router, cookie: &str) -> TestResponse {
+    let start = cookie_request(
+        app,
+        Method::POST,
+        "/2fa/passkey/register/start",
+        cookie,
+        Some(TEST_ORIGIN),
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(start.status, StatusCode::OK, "{}", start.text());
+    let start: Value = start.json();
+    let origin = webauthn_rs::prelude::Url::parse(ORIGIN).unwrap();
+    let created = WebauthnAuthenticator::new(SoftPasskey::new(true))
+        .do_registration(
+            origin,
+            serde_json::from_value(start["challenge"].clone()).unwrap(),
+        )
+        .unwrap();
+    cookie_request(
+        app,
+        Method::POST,
+        "/2fa/passkey/register/finish",
+        cookie,
+        Some(TEST_ORIGIN),
+        Some(json!({
+            "session_id": start["session_id"],
+            "name": "Soft key",
+            "credential": serde_json::to_value(&created).unwrap(),
+        })),
+    )
+    .await
+}
+
+/// An administrator with no factor signs in with a password on a browser session and enrols a
+/// passkey in it. Before the fix the next console request was `403 admin_mfa_sign_in_required`
+/// and the console signed them out. Another session of the same account gains nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_admin_who_enrols_a_passkey_keeps_the_console_in_that_session_only() {
+    if test_database_url().is_none() {
+        return;
+    }
+    let state = strict_state().await;
+    let app = app_for(state.clone()).await;
+    let admin = make_user(&state, UserStatus::Active, UserRole::Admin).await;
+    let (cookie, session) = browser_session_signed_in_with(&state, &admin, &["password"]).await;
+    let (other, other_session) =
+        browser_session_signed_in_with(&state, &admin, &["password"]).await;
+
+    let res = console(&app, &cookie).await;
+    assert_eq!(res.status, StatusCode::FORBIDDEN, "{}", res.text());
+    assert_eq!(
+        res.json()["error"],
+        super::console_guard::ADMIN_MFA_REQUIRED
+    );
+
+    let res = enrol_passkey_with_cookie(&app, &cookie).await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+
+    let res = console(&app, &cookie).await;
+    assert_eq!(res.status, StatusCode::OK, "{} {}", res.status, res.text());
+    let amr = stored_amr(&state, session).await;
+    assert!(
+        ["password", "passkey", "uv", "mfa"]
+            .iter()
+            .all(|m| amr.iter().any(|a| a == m)),
+        "{amr:?}"
+    );
+
+    // Another session of the account is not upgraded: it still has to sign in with the factor.
+    assert_eq!(stored_amr(&state, other_session).await, vec!["password"]);
+    assert!(is_sign_in_again(&console(&app, &other).await));
+
+    let _ = state.storage.users().delete(admin.id).await;
+}
+
+/// The same for an authenticator app: the code of the new app was verified at enable.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_admin_who_enables_an_authenticator_app_keeps_the_console_in_that_session_only() {
+    if test_database_url().is_none() {
+        return;
+    }
+    let state = strict_state().await;
+    let app = app_for(state.clone()).await;
+    let admin = make_user(&state, UserStatus::Active, UserRole::Admin).await;
+    let (cookie, session) = browser_session_signed_in_with(&state, &admin, &["password"]).await;
+    let (other, other_session) =
+        browser_session_signed_in_with(&state, &admin, &["password"]).await;
+
+    let res = cookie_request(
+        &app,
+        Method::POST,
+        "/2fa/totp/setup",
+        &cookie,
+        Some(TEST_ORIGIN),
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    let secret = res.json()["secret"].as_str().unwrap().to_string();
+    let product = crate::branding_runtime::product_name(&state);
+    let code =
+        lullaby_core::TotpService::generate_current(&secret, &admin.email, &product).unwrap();
+    // A wrong code enrols nothing and upgrades nothing.
+    let res = cookie_request(
+        &app,
+        Method::POST,
+        "/2fa/totp/enable",
+        &cookie,
+        Some(TEST_ORIGIN),
+        Some(json!({ "code": "000000" })),
+    )
+    .await;
+    assert_ne!(res.status, StatusCode::OK);
+    assert_eq!(stored_amr(&state, session).await, vec!["password"]);
+
+    let res = cookie_request(
+        &app,
+        Method::POST,
+        "/2fa/totp/enable",
+        &cookie,
+        Some(TEST_ORIGIN),
+        Some(json!({ "code": code })),
+    )
+    .await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+
+    let res = console(&app, &cookie).await;
+    assert_eq!(res.status, StatusCode::OK, "{} {}", res.status, res.text());
+    assert_eq!(stored_amr(&state, other_session).await, vec!["password"]);
+    assert!(is_sign_in_again(&console(&app, &other).await));
+
+    let _ = state.storage.users().delete(admin.id).await;
+}
+
+/// An enrolment-only token (the sign-in's forced enrolment) has no session: enrolling with it
+/// upgrades none of the account's sessions.
+#[tokio::test(flavor = "multi_thread")]
+async fn enrolling_with_an_enrolment_token_upgrades_no_session() {
+    if test_database_url().is_none() {
+        return;
+    }
+    let mut state = strict_state().await;
+    let Some(_redis) = crate::test_support::give_redis(&mut state).await else {
+        return;
+    };
+    let _row = crate::handlers::sign_in_experience::tests::ROW_LOCK
+        .lock()
+        .await;
+    let app = app_for(state.clone()).await;
+    let admin = make_user(&state, UserStatus::Active, UserRole::Admin).await;
+    let (cookie, session) = browser_session_signed_in_with(&state, &admin, &["password"]).await;
+
+    let challenge = super::mfa_policy::create_enrollment_challenge(&state, &admin, "password")
+        .await
+        .unwrap();
+    let token = challenge.mfa_token.clone().expect("an enrolment token");
+    let bearer = |uri: &'static str, body: Value| {
+        let req = Request::builder()
+            .method(Method::POST)
+            .uri(uri)
+            .header(header::AUTHORIZATION, format!("Bearer {token}"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap();
+        send(&app, req)
+    };
+    let res = bearer("/2fa/totp/setup", json!({})).await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+    let secret = res.json()["secret"].as_str().unwrap().to_string();
+    let product = crate::branding_runtime::product_name(&state);
+    let code =
+        lullaby_core::TotpService::generate_current(&secret, &admin.email, &product).unwrap();
+    let res = bearer("/2fa/totp/enable", json!({ "code": code })).await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+
+    assert_eq!(stored_amr(&state, session).await, vec!["password"]);
+    assert!(is_sign_in_again(&console(&app, &cookie).await));
+    let _ = state.storage.users().delete(admin.id).await;
+}
+
+/// The storage rule behind it: only a live, unbound session of that account changes.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_session_amr_is_raised_only_for_a_live_unbound_session_of_the_account() {
+    if test_database_url().is_none() {
+        return;
+    }
+    let state = strict_state().await;
+    let user = make_user(&state, UserStatus::Active, UserRole::User).await;
+    let stranger = make_user(&state, UserStatus::Active, UserRole::User).await;
+    let sessions = state.storage.sessions();
+    let methods = vec!["totp".to_string()];
+
+    let (_, live) = browser_session_signed_in_with(&state, &user, &["password"]).await;
+    assert_eq!(
+        sessions
+            .add_session_amr(live, stranger.id, &methods)
+            .await
+            .unwrap(),
+        None,
+        "another account's id changes nothing"
+    );
+    assert_eq!(stored_amr(&state, live).await, vec!["password"]);
+
+    let (_, bound) = browser_session_signed_in_with(&state, &user, &["password"]).await;
+    crate::test_support::bind_session(bound, uuid::Uuid::new_v4()).await;
+    assert_eq!(
+        sessions
+            .add_session_amr(bound, user.id, &methods)
+            .await
+            .unwrap(),
+        None,
+        "an SSO-bound session is never raised"
+    );
+    assert_eq!(stored_amr(&state, bound).await, vec!["password"]);
+
+    let (_, revoked) = browser_session_signed_in_with(&state, &user, &["password"]).await;
+    sessions.revoke_session(revoked).await.unwrap();
+    assert_eq!(
+        sessions
+            .add_session_amr(revoked, user.id, &methods)
+            .await
+            .unwrap(),
+        None
+    );
+
+    let raised = sessions
+        .add_session_amr(live, user.id, &methods)
+        .await
+        .unwrap()
+        .expect("raised");
+    assert_eq!(raised, vec!["password", "totp", "mfa"]);
+    assert_eq!(stored_amr(&state, live).await, raised);
+    // Idempotent.
+    assert_eq!(
+        sessions
+            .add_session_amr(live, user.id, &methods)
+            .await
+            .unwrap()
+            .unwrap(),
+        raised
+    );
+
+    let _ = state.storage.users().delete(user.id).await;
+    let _ = state.storage.users().delete(stranger.id).await;
 }

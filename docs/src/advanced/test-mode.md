@@ -8,6 +8,7 @@ production.
 [test_mode]
 identifiers = ["*+test@example.com", "review@example.com", "+9100000000*"]   # TEST_MODE_IDENTIFIERS (comma-separated)
 code = "424242"                                              # TEST_MODE_CODE, six digits
+allow_loopback_http_issuer = false                           # TEST_MODE_ALLOW_LOOPBACK_HTTP_ISSUER
 ```
 
 - An address matching one of `identifiers` (`*` matches any run of characters; case does not matter) gets `code` as
@@ -24,7 +25,12 @@ code = "424242"                                              # TEST_MODE_CODE, s
 - Each use is audited: `TestMode.CodeUsed` with `step` (`send` or `verify`), `purpose` and the address's or number's
   SHA-256 (`identifier_sha256`; for a number, of its stored form), never the value itself; an SMS use also carries
   `channel: "sms"`. The log warns at boot that test mode is on.
-- **The server refuses to start** with test mode set when `DEPLOYMENT_NAME=production`, and when the code is not six
+- `allow_loopback_http_issuer` (default `false`, env `TEST_MODE_ALLOW_LOOPBACK_HTTP_ISSUER`) lets an organization's
+  OpenID Connect provider be an `http://` issuer, such as a second Lullaby on `http://127.0.0.1`. It exists for the
+  browser test suite's stub identity provider, needs no identifiers or code, and with it off the organization SSO
+  route accepts `https` issuers only.
+- **The server refuses to start** with test mode set (`allow_loopback_http_issuer` included) when
+  `DEPLOYMENT_NAME=production`, and when the code is not six
   digits or an identifier is neither an email pattern nor a phone pattern. A phone pattern needs at least six digits
   so that one pattern can't catch a whole country's real numbers.
 

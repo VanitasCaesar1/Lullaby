@@ -14,7 +14,7 @@
 //!
 //! Enforcement helpers used by the other handlers live here too:
 //! - [`require_method`]: the method gate. A disabled method is `403 {"error":"method_disabled"}`
-//!   in the calling endpoint's own error shape (see [`plain_error`] for the common one). If the
+//!   in the one error shape. If the
 //!   row cannot be read the gate fails closed with 503, because an unreadable row must not turn
 //!   a disabled method back on.
 //! - [`require_captcha`]: bot protection on the public start endpoints. When the row's captcha
@@ -26,7 +26,7 @@
 
 use axum::{
     extract::{Path, State},
-    http::{HeaderMap, StatusCode},
+    http::HeaderMap,
     Extension, Json,
 };
 use lullaby_common::audit::AuditTarget;
@@ -36,12 +36,8 @@ use lullaby_common::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::register::ErrorResponse;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
-
-/// Wire code and message of a disabled method. Every endpoint answers with the same text.
-pub(crate) const METHOD_DISABLED: &str = "method_disabled";
 
 /// The kind of identifier a sign-in or sign-up method uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -110,20 +106,22 @@ pub(crate) async fn require_method(state: &AppState, method: Method<'_>) -> Resu
         .await
         .map_err(|e| {
             tracing::error!(error = %e, "sign_in_experience unavailable; refusing sign-in method");
-            ApiError::unavailable("sign_in_experience_unavailable", "Service unavailable")
+            ApiError::from_code(
+                ErrorCode::SignInExperienceUnavailable,
+                "Service unavailable",
+            )
         })?;
     if is_allowed(&exp, method) {
         Ok(())
     } else {
         tracing::info!(method = ?method, "Sign-in method is disabled");
-        Err(ApiError::forbidden(METHOD_DISABLED, METHOD_DISABLED))
+        Err(ApiError::from_code(
+            ErrorCode::MethodDisabled,
+            "This sign-in method is turned off",
+        ))
     }
 }
 
-/// Wire code of a start request that needs a captcha token and carried none.
-pub(crate) const CAPTCHA_REQUIRED: &str = "captcha_required";
-/// Wire code of a captcha token that was rejected, or could not be checked.
-pub(crate) const CAPTCHA_FAILED: &str = "captcha_failed";
 /// Longest `captcha_token` forwarded to Cloudflare (their documented maximum is 2048).
 const MAX_CAPTCHA_TOKEN_LEN: usize = 2048;
 /// Longest `client_id` looked up for the native exemption.
@@ -202,7 +200,10 @@ pub(crate) async fn require_captcha(
         .await
         .map_err(|e| {
             tracing::error!(error = %e, "sign_in_experience unavailable; refusing start request");
-            ApiError::unavailable("sign_in_experience_unavailable", "Service unavailable")
+            ApiError::from_code(
+                ErrorCode::SignInExperienceUnavailable,
+                "Service unavailable",
+            )
         })?;
     if !exp.captcha.is_enforced() {
         return Ok(());
@@ -213,14 +214,23 @@ pub(crate) async fn require_captcha(
 
     let token = captcha_token.map(str::trim).unwrap_or_default();
     if token.is_empty() {
-        return Err(ApiError::forbidden(CAPTCHA_REQUIRED, CAPTCHA_REQUIRED));
+        return Err(ApiError::from_code(
+            ErrorCode::CaptchaRequired,
+            "A captcha token is required",
+        ));
     }
     if token.len() > MAX_CAPTCHA_TOKEN_LEN {
-        return Err(ApiError::forbidden(CAPTCHA_FAILED, CAPTCHA_FAILED));
+        return Err(ApiError::from_code(
+            ErrorCode::CaptchaFailed,
+            "The captcha check failed",
+        ));
     }
     let Some(verifier) = state.captcha_verifier.as_ref() else {
         tracing::error!("captcha provider is turnstile but TURNSTILE_SECRET is not set");
-        return Err(ApiError::forbidden(CAPTCHA_FAILED, CAPTCHA_FAILED));
+        return Err(ApiError::from_code(
+            ErrorCode::CaptchaFailed,
+            "The captcha check failed",
+        ));
     };
     let remote_ip = super::login::extract_ip(headers);
     let remote_ip = remote_ip
@@ -231,14 +241,20 @@ pub(crate) async fn require_captcha(
         Ok(true) => Ok(()),
         Ok(false) => {
             tracing::info!("Captcha token rejected");
-            Err(ApiError::forbidden(CAPTCHA_FAILED, CAPTCHA_FAILED))
+            Err(ApiError::from_code(
+                ErrorCode::CaptchaFailed,
+                "The captcha check failed",
+            ))
         }
         Err(e) => {
             tracing::warn!(
                 error_class = e.class(),
                 "Captcha verification failed; refusing"
             );
-            Err(ApiError::forbidden(CAPTCHA_FAILED, CAPTCHA_FAILED))
+            Err(ApiError::from_code(
+                ErrorCode::CaptchaFailed,
+                "The captcha check failed",
+            ))
         }
     }
 }
@@ -288,17 +304,6 @@ pub(crate) async fn require_captcha_if_risky(
             require_captcha_always(state, headers, client_id, captcha_token).await
         }
     }
-}
-
-/// An [`ApiError`] in the `(StatusCode, Json<ErrorResponse>)` shape most older handlers return.
-/// Both bodies are `{"error": "<message>"}`.
-pub(crate) fn plain_error(e: ApiError) -> (StatusCode, Json<ErrorResponse>) {
-    (
-        e.status(),
-        Json(ErrorResponse {
-            error: e.message().to_string(),
-        }),
-    )
 }
 
 /// The password policy to enforce: the `sign_in_experience` row, or the config policy when the
@@ -438,8 +443,8 @@ pub async fn admin_put_sign_in_experience(
     Json(body): Json<serde_json::Value>,
 ) -> Result<Json<SignInExperience>, ApiError> {
     let exp: SignInExperience = serde_json::from_value(body).map_err(|_| {
-        ApiError::bad_request(
-            "invalid_sign_in_experience",
+        ApiError::from_code(
+            ErrorCode::InvalidSignInExperience,
             "Body is not a valid sign-in experience",
         )
     })?;
@@ -447,9 +452,9 @@ pub async fn admin_put_sign_in_experience(
     // Turning bot protection on without the secret would lock every web sign-in out.
     if exp.captcha.is_enforced() && state.captcha_verifier.is_none() {
         tracing::warn!("Refusing captcha provider turnstile: TURNSTILE_SECRET is not set");
-        return Err(ApiError::bad_request(
-            "captcha_not_configured",
-            "captcha_not_configured",
+        return Err(ApiError::from_code(
+            ErrorCode::CaptchaNotConfigured,
+            "Captcha cannot be enabled without a configured provider",
         ));
     }
 
@@ -490,12 +495,11 @@ pub async fn admin_set_org_mfa_required(
             .get_organization(org_id)
             .await?
             .ok_or_else(|| {
-                ApiError::not_found("organization_not_found", "Organization not found")
+                ApiError::from_code(ErrorCode::OrganizationNotFound, "Organization not found")
             })?;
         if !org.is_mfa_required && !super::sso_mfa::idp_mfa_proven(&state, &org).await? {
-            return Err(ApiError::coded(
-                axum::http::StatusCode::CONFLICT,
-                "idp_mfa_unproven",
+            return Err(ApiError::from_code(
+                ErrorCode::IdpMfaUnproven,
                 "Nothing shows the organization's identity provider asks for a second factor. \
                  Run a test sign-in that uses one, have an owner attest it on the connection, or \
                  send confirm_lockout to turn the requirement on anyway",
@@ -508,8 +512,8 @@ pub async fn admin_set_org_mfa_required(
         .set_mfa_required(org_id, req.required)
         .await?;
     if !found {
-        return Err(ApiError::not_found(
-            "organization_not_found",
+        return Err(ApiError::from_code(
+            ErrorCode::OrganizationNotFound,
             "Organization not found",
         ));
     }
@@ -1046,7 +1050,8 @@ pub(crate) mod tests {
 
         // Phone code off; email code stays on.
         put_row(&app, &token, &state, |e| *e = email_only_no_code()).await;
-        let disabled = json!({"error": "method_disabled"});
+        let disabled =
+            json!({"error": "method_disabled", "message": "This sign-in method is turned off"});
         for (uri, body) in [
             ("/otp/send", &phone),
             ("/phone/otp/request", &json!({"phone": "+919876543210"})),
@@ -1174,7 +1179,7 @@ pub(crate) mod tests {
         let res = request_json(&app, Method::POST, "/register", &short).await;
         assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
         assert!(
-            res.json()["error"]
+            res.json()["message"]
                 .as_str()
                 .unwrap()
                 .contains("at least 12"),
@@ -1237,7 +1242,10 @@ pub(crate) mod tests {
             "{}",
             res.text()
         );
-        assert_eq!(res.json(), json!({"error": "Service unavailable"}));
+        assert_eq!(
+            res.json(),
+            json!({"error": "sign_in_experience_unavailable", "message": "Service unavailable"})
+        );
 
         // Method gate: unreadable row means 503, never "allowed".
         let res = request_json(
@@ -1248,7 +1256,10 @@ pub(crate) mod tests {
         )
         .await;
         assert_eq!(res.status, StatusCode::SERVICE_UNAVAILABLE);
-        assert_eq!(res.json(), json!({"error": "Service unavailable"}));
+        assert_eq!(
+            res.json(),
+            json!({"error": "sign_in_experience_unavailable", "message": "Service unavailable"})
+        );
     }
 
     /// B6, QB11: over a live connection not known to ask for a second factor, turning MFA on is
@@ -1662,8 +1673,10 @@ mod captcha_tests {
                 (admin_token.clone(), native_id.clone(), spa_id.clone());
             let original = original.clone();
             async move {
-                let required = json!({"error": "captcha_required"});
-                let failed = json!({"error": "captcha_failed"});
+                let required =
+                    json!({"error": "captcha_required", "message": "A captcha token is required"});
+                let failed =
+                    json!({"error": "captcha_failed", "message": "The captcha check failed"});
                 let hits = |forms: &Forms| forms.lock().unwrap().len();
 
                 // Provider none: nothing changes and Turnstile is never called.

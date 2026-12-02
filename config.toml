@@ -38,6 +38,7 @@ password_min_length = 8
 max_login_attempts = 5
 lockout_duration_secs = 900
 otp_ttl_secs = 300
+mfa_challenge_ttl_secs = 300
 require_email_verification = false   # true: protected routes need a verified email
 # admin_mfa_required = true          # ADMIN_MFA_REQUIRED; console needs a second factor
 # console_step_up_required = true    # CONSOLE_STEP_UP_REQUIRED; destructive console actions need a proof
@@ -174,6 +175,12 @@ enabled = false
 # [test_mode]
 # identifiers = ["*+test@example.com"]
 # code = "424242"
+
+# Sign-in counters (docs/src/advanced/telemetry.md): `lullaby_auth_requests_total` and
+# `lullaby_sign_ins_total` on /metrics, by route, outcome and client. No identifiers, addresses or
+# free text; the counts stay in this deployment. On by default.
+[telemetry]
+sign_in_counters = true  # TELEMETRY_SIGN_IN_COUNTERS
 
 # Organization domain verification. TXT records at _lullaby-verification.<domain> and the file
 # https://<domain>/.well-known/lullaby-verification.txt need no setting. The CNAME method points

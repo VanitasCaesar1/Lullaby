@@ -107,7 +107,19 @@ async fn env_with_cache() -> Option<Env> {
 }
 
 async fn build_env(cache: lullaby_storage::CacheStore, redis: Option<TestRedis>) -> Env {
-    let state = test_state_with_cache(cache, |c| c.security.detect_suspicious_logins = true).await;
+    build_env_with(cache, redis, |_| {}).await
+}
+
+async fn build_env_with(
+    cache: lullaby_storage::CacheStore,
+    redis: Option<TestRedis>,
+    tweak: impl FnOnce(&mut lullaby_common::Config),
+) -> Env {
+    let state = test_state_with_cache(cache, |c| {
+        c.security.detect_suspicious_logins = true;
+        tweak(c);
+    })
+    .await;
     let stub = spawn_stub(crate::test_support::stub_idp_key()).await;
     let app = app_for(state.clone()).await;
     Env {
@@ -402,7 +414,14 @@ async fn callback_with_code(env: &Env, slug: &str, state_id: &str) -> TestRespon
 
 fn assert_error(res: &TestResponse, status: StatusCode, message: &str) {
     assert_eq!(res.status, status, "{}", res.text());
-    assert_eq!(res.json()["error"], message, "{}", res.text());
+    // The wire body is `{"error": "<code>", "message": "<English>"}`.
+    assert_eq!(res.json()["message"], message, "{}", res.text());
+    let code = res.json()["error"].as_str().unwrap_or_default().to_string();
+    assert!(
+        !code.is_empty() && !code.contains(' '),
+        "error should be a code: {}",
+        res.text()
+    );
 }
 
 /// A refused browser navigation: a 303 to the hosted page with the public code in the fragment
@@ -683,7 +702,10 @@ async fn configure_refuses_what_it_must_and_the_http_issuer_in_particular() {
             res.text()
         );
         assert!(
-            res.json()["error"].as_str().unwrap().contains("https URL"),
+            res.json()["message"]
+                .as_str()
+                .unwrap()
+                .contains("https URL"),
             "{issuer}"
         );
     }
@@ -734,6 +756,62 @@ async fn configure_refuses_what_it_must_and_the_http_issuer_in_particular() {
         .unwrap();
     assert!(org.sso_config.is_none());
     fx.cleanup(&env).await;
+}
+
+/// `[test_mode] allow_loopback_http_issuer`: the route takes the stub's `http://127.0.0.1`
+/// issuer when it is on and the deployment is not production, and refuses it otherwise.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_route_takes_a_loopback_http_issuer_only_when_test_mode_allows_it() {
+    use lullaby_common::config::DeploymentName;
+    if test_database_url().is_none() {
+        return;
+    }
+    for (allow, production) in [(true, false), (false, false), (true, true)] {
+        let cache = lullaby_storage::CacheStore::connect(&lullaby_common::CacheConfig {
+            enabled: false,
+            ..lullaby_common::CacheConfig::default()
+        })
+        .await;
+        let env = build_env_with(cache, None, |c| {
+            c.test_mode.allow_loopback_http_issuer = allow;
+            if production {
+                c.deployment.name = Some(DeploymentName::Production);
+            }
+        })
+        .await;
+        let fx = fixture(
+            &env,
+            OrgOpts {
+                unconfigured: true,
+                ..OrgOpts::default()
+            },
+        )
+        .await;
+        let res = authed(
+            &env.app,
+            Method::POST,
+            &format!("/organizations/{}/sso/oidc", fx.org.id),
+            &fx.owner_token,
+            Some(&json!({ "issuer": env.stub.base, "client_id": fx.idp_client, "client_secret": SECRET })),
+        )
+        .await;
+        if allow && !production {
+            assert_eq!(res.status, StatusCode::OK, "allowed: {}", res.text());
+            assert_eq!(res.json()["issuer"], env.stub.base.as_str());
+        } else {
+            assert_eq!(
+                res.status,
+                StatusCode::BAD_REQUEST,
+                "allow={allow} production={production}: {}",
+                res.text()
+            );
+            assert!(res.json()["message"]
+                .as_str()
+                .unwrap()
+                .contains("https URL"));
+        }
+        fx.cleanup(&env).await;
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

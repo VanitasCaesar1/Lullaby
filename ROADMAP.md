@@ -2,7 +2,10 @@
 
 Where Lullaby stands and what is left before a 1.0 release. A 1.0 means: someone who has never seen the code can deploy
 it from a published artifact, connect their apps, rely on the wire formats not changing under them, and upgrade to the
-next release without losing data.
+next release without losing data. The compatibility promise is the gate: from 1.0 `docs/src/reference/compatibility.md`
+applies as written (names leave only through `contracts/deprecations.toml`, a major release and 90 days; error codes are
+never renamed; behaviour changes ship behind switches), so every item under "Before 1.0" that changes a public name
+or shape lands first.
 
 ## Where it stands
 
@@ -13,6 +16,22 @@ database-backed test suite, and `scripts/smoke.sh` drives a real server end to e
 Owner, the console session, authorization code with PKCE, refresh, introspection, revocation and what it
 refuses afterwards, a machine client).
 Nothing in the code or the seeded data is tied to one company, country or provider.
+
+Done for 1.0 (28 Nov 2026), from `docs/designs/flows-and-contracts.md`:
+
+- **One error shape.** Every route answers errors as `{error, message, retry_after?}` with a code from the one list
+  (`ErrorCode`, `contracts/errors.json`, `docs/src/reference/errors.md`); the hosted pages read codes, not words.
+- **The contract registry.** `contracts/` lists the public names (authorize parameters, webhook events and the payload
+  schema of each, headers, token claims, scopes and discovery fields, CSS names, tokens, metrics, hosted pages,
+  auth-client exports), checked in CI, with `deprecations.toml`, `oasdiff` on the OpenAPI documents, and the promise
+  written in `docs/src/reference/compatibility.md` and `docs/src/getting-started/upgrading.md`.
+- **Flow definitions and the browser suite.** The hosted pages run from flow definitions (`docs/src/reference/flows.md`),
+  guarded by a Playwright suite against a real server.
+- **Sign-in counters** in `/metrics`, and the sign-up and magic-link MFA step.
+
+Still open from that design before the freeze: `config.txt` (config keys and environment variables) and `branding.txt`,
+which need a typed key list first; typed per-event webhook `metadata`; the server code that emits deprecation warnings
+(built with the first real entry); the legacy webhook headers through a deprecation.
 
 Done for 1.0 (27 Nov 2026):
 
@@ -80,7 +99,8 @@ Done for 1.0 (27 Nov 2026):
   IdP re-authentication.
 - **Legacy surfaces.** The `X-Lullaby-Signature`, `X-Lullaby-Event` and `X-Lullaby-Delivery` webhook headers (superseded
   by Standard Webhooks), the HS256 access-token path (RS256 is what production uses), and personal API keys (they answer
-  `501`; organization API keys are the real ones) should be removed before the wire format freezes.
+  `501`; organization API keys are the real ones) should be removed before the wire format freezes, each through a `contracts/deprecations.toml` entry (the legacy webhook
+  headers are in `contracts/headers.txt`).
 - **A security review by someone outside the project**, and `cargo audit` / `npm audit` clean at release time.
 
 ### Product

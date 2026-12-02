@@ -242,8 +242,9 @@ async fn the_console_client_api_applies_the_same_rules() {
                 "{client_type} {why}: {}",
                 res.text()
             );
+            assert_eq!(res.json()["error"], "invalid_redirect_uris", "{why}");
             assert!(
-                res.json()["error"]
+                res.json()["message"]
                     .as_str()
                     .is_some_and(|e| e.starts_with("redirect_uris[0] ")),
                 "{why}: {}",

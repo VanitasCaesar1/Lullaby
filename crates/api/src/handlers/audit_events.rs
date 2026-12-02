@@ -33,7 +33,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::organizations::require_member;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// The scope that lets an organization member read the organization's audit log.
@@ -137,8 +137,8 @@ async fn authorize_organization_audit(
     // Members (own or ancestor membership) and global admins pass this; the scope check follows.
     let access = require_member(state, caller, org_id).await?;
     if !access.is_admin && !access.scopes.iter().any(|s| s == ORG_AUDIT_SCOPE) {
-        return Err(ApiError::forbidden(
-            "insufficient_organization_scope",
+        return Err(ApiError::from_code(
+            ErrorCode::InsufficientOrganizationScope,
             "You do not have permission to do that in this organization",
         ));
     }
@@ -148,7 +148,9 @@ async fn authorize_organization_audit(
         .organizations()
         .get_organization(org_id)
         .await?
-        .ok_or_else(|| ApiError::not_found("organization_not_found", "Organization not found"))?;
+        .ok_or_else(|| {
+            ApiError::from_code(ErrorCode::OrganizationNotFound, "Organization not found")
+        })?;
     Ok(())
 }
 
@@ -205,8 +207,8 @@ impl ExportQuery {
             None | Some("json") => ExportFormat::Json,
             Some("csv") => ExportFormat::Csv,
             Some(_) => {
-                return Err(ApiError::bad_request(
-                    "invalid_export_format",
+                return Err(ApiError::from_code(
+                    ErrorCode::InvalidExportFormat,
                     "format must be csv or json",
                 ))
             }

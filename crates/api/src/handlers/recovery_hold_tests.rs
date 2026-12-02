@@ -419,7 +419,10 @@ async fn complete_counts_the_rungs_again_against_the_account_as_it_is_now() {
     let (status, body) = complete(&h, &token).await;
     assert_eq!(
         (status, body),
-        (StatusCode::BAD_REQUEST, json!({ "error": "invalid_token" }))
+        (
+            StatusCode::BAD_REQUEST,
+            json!({ "error": "invalid_token", "message": "This link is invalid or has expired" })
+        )
     );
     let after = stored(&h, &user).await;
     assert!(PasswordService::verify("Old-password-41!", &after.password_hash).unwrap());

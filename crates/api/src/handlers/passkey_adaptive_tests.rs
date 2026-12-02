@@ -86,10 +86,22 @@ async fn user_with_passkey(
     state: &AppState,
     totp: bool,
 ) -> (User, WebauthnAuthenticator<SoftPasskey>) {
-    let mut user = User::new(
+    user_with_passkey_at(
+        state,
+        totp,
         format!("passkey-adaptive-{}@example.invalid", Uuid::new_v4()),
-        String::new(),
-    );
+    )
+    .await
+}
+
+/// [`user_with_passkey`] for the given address (the MFA policy tests put it on an
+/// organization's domain).
+pub(super) async fn user_with_passkey_at(
+    state: &AppState,
+    totp: bool,
+    email: String,
+) -> (User, WebauthnAuthenticator<SoftPasskey>) {
+    let mut user = User::new(email, String::new());
     user.email_verified = true;
     state.storage.users().create(&user).await.unwrap();
     let origin = webauthn_rs::prelude::Url::parse("http://localhost:3005").unwrap();
@@ -152,13 +164,24 @@ async fn passkey_sign_in(
     ip: &str,
     supports: Option<&[&str]>,
 ) -> crate::test_support::TestResponse {
+    passkey_sign_in_on(&fx.app, user, authenticator, ip, supports).await
+}
+
+/// [`passkey_sign_in`] on any router, as client `test-native` (the caller registers that audience).
+pub(super) async fn passkey_sign_in_on(
+    app: &axum::Router,
+    user: &User,
+    authenticator: &mut WebauthnAuthenticator<SoftPasskey>,
+    ip: &str,
+    supports: Option<&[&str]>,
+) -> crate::test_support::TestResponse {
     let origin = webauthn_rs::prelude::Url::parse("http://localhost:3005").unwrap();
     let mut start_body = json!({"identifier": user.email});
     if let Some(supports) = supports {
         start_body["supports"] = json!(supports);
     }
     let start = request_json_with(
-        &fx.app,
+        app,
         Method::POST,
         "/login/passkey/start",
         &start_body,
@@ -174,7 +197,7 @@ async fn passkey_sign_in(
         )
         .unwrap();
     request_json_with(
-        &fx.app,
+        app,
         Method::POST,
         "/login/passkey/finish",
         &json!({

@@ -139,9 +139,9 @@ where
 }
 
 fn flatten(
-    r: Result<(User, bool), (StatusCode, axum::Json<super::register::ErrorResponse>)>,
+    r: Result<(User, bool), crate::error::ApiError>,
 ) -> Result<(User, bool), (StatusCode, String)> {
-    r.map_err(|(status, body)| (status, body.0.error))
+    r.map_err(|e| (e.status(), e.code().to_string()))
 }
 
 #[tokio::test(flavor = "multi_thread")]

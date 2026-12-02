@@ -177,10 +177,41 @@ pub struct Config {
     /// See [`TestModeConfig`].
     #[serde(default)]
     pub test_mode: TestModeConfig,
+    /// What the server counts about sign-ins (`[telemetry]`).
+    #[serde(default)]
+    pub telemetry: TelemetryConfig,
     /// Which deployment this process is (`DEPLOYMENT_NAME`, `PEER_CONSOLE_URL`). Environment
     /// only; `config.toml` cannot set it.
     #[serde(skip)]
     pub deployment: DeploymentConfig,
+}
+
+/// What the server counts about sign-ins (`[telemetry]`, docs/src/advanced/telemetry.md).
+/// Counts stay in this deployment: they are read from `/metrics` and go nowhere else.
+#[derive(Debug, Clone, Deserialize)]
+pub struct TelemetryConfig {
+    /// Count requests on the sign-in routes and completed sign-ins by route, outcome and client
+    /// (`lullaby_auth_requests_total`, `lullaby_sign_ins_total`). On by default.
+    /// Env: `TELEMETRY_SIGN_IN_COUNTERS`.
+    #[serde(default = "default_true")]
+    pub sign_in_counters: bool,
+}
+
+impl Default for TelemetryConfig {
+    fn default() -> Self {
+        Self {
+            sign_in_counters: true,
+        }
+    }
+}
+
+impl TelemetryConfig {
+    /// Apply `TELEMETRY_SIGN_IN_COUNTERS` (unset or not a boolean leaves the file's value).
+    pub fn apply_env(&mut self, env: &dyn Fn(&str) -> Option<String>) {
+        if let Some(v) = env_flag(env, "TELEMETRY_SIGN_IN_COUNTERS") {
+            self.sign_in_counters = v;
+        }
+    }
 }
 
 /// Test mode (`[test_mode]`, docs/src/advanced/test-mode.md): on a deployment that is not
@@ -200,6 +231,11 @@ pub struct TestModeConfig {
     /// The fixed code, six digits. Env: `TEST_MODE_CODE`.
     #[serde(default)]
     pub code: Option<String>,
+    /// Let an organization's OpenID Connect provider be an `http://` issuer (a second Lullaby on
+    /// loopback), for the browser suite. Off by default; refused on production. Env:
+    /// `TEST_MODE_ALLOW_LOOPBACK_HTTP_ISSUER`.
+    #[serde(default)]
+    pub allow_loopback_http_issuer: bool,
 }
 
 impl TestModeConfig {
@@ -208,7 +244,8 @@ impl TestModeConfig {
         !self.identifiers.is_empty()
     }
 
-    /// `TEST_MODE_IDENTIFIERS` and `TEST_MODE_CODE` replace the file's values when set.
+    /// `TEST_MODE_IDENTIFIERS`, `TEST_MODE_CODE` and `TEST_MODE_ALLOW_LOOPBACK_HTTP_ISSUER`
+    /// replace the file's values when set.
     pub fn apply_env(&mut self, env: &dyn Fn(&str) -> Option<String>) {
         if let Some(v) = env("TEST_MODE_IDENTIFIERS").filter(|v| !v.trim().is_empty()) {
             self.identifiers = v
@@ -219,6 +256,9 @@ impl TestModeConfig {
         }
         if let Some(v) = env("TEST_MODE_CODE").filter(|v| !v.trim().is_empty()) {
             self.code = Some(v.trim().to_string());
+        }
+        if let Some(v) = env_flag(env, "TEST_MODE_ALLOW_LOOPBACK_HTTP_ISSUER") {
+            self.allow_loopback_http_issuer = v;
         }
     }
 
@@ -250,15 +290,19 @@ impl TestModeConfig {
     /// that is not six digits, or an identifier that is not an address pattern.
     pub fn problems(&self, production: bool) -> Vec<String> {
         let mut out = Vec::new();
-        if !self.is_enabled() && self.code.is_none() {
+        if !self.is_enabled() && self.code.is_none() && !self.allow_loopback_http_issuer {
             return out;
         }
         if production {
             out.push(
                 "[test_mode] is set on the production deployment (DEPLOYMENT_NAME=production): \
-                 remove it (TEST_MODE_IDENTIFIERS, TEST_MODE_CODE)"
+                 remove it (TEST_MODE_IDENTIFIERS, TEST_MODE_CODE, \
+                 TEST_MODE_ALLOW_LOOPBACK_HTTP_ISSUER)"
                     .to_string(),
             );
+            return out;
+        }
+        if !self.is_enabled() && self.code.is_none() {
             return out;
         }
         if !self.is_enabled() {
@@ -765,6 +809,10 @@ pub struct SecurityConfig {
     pub lockout_duration_secs: u64,
     #[serde(default = "default_otp_ttl")]
     pub otp_ttl_secs: u64,
+    /// How long an MFA challenge (and its attempt counter and notes) lives after the first
+    /// factor. The browser suite sets it short.
+    #[serde(default = "default_mfa_challenge_ttl")]
+    pub mfa_challenge_ttl_secs: u64,
     /// When true, protected endpoints reject users who haven't verified their email
     #[serde(default)]
     pub require_email_verification: bool,
@@ -846,6 +894,10 @@ pub struct KeyConfig {
 }
 
 fn default_otp_ttl() -> u64 {
+    300 // 5 minutes
+}
+
+fn default_mfa_challenge_ttl() -> u64 {
     300 // 5 minutes
 }
 
@@ -1063,6 +1115,7 @@ impl Config {
         config.sms.apply_env(&|k| std::env::var(k).ok());
         config.email.apply_env(&|k| std::env::var(k).ok());
         config.test_mode.apply_env(&|k| std::env::var(k).ok());
+        config.telemetry.apply_env(&|k| std::env::var(k).ok());
         config.apply_branding_defaults();
 
         Ok(config)
@@ -1098,6 +1151,12 @@ impl Config {
         problems.extend(self.incidents.problems());
         problems.extend(self.test_mode.problems(production));
         problems
+    }
+
+    /// Whether an organization's OIDC issuer may be `http://` (`[test_mode]
+    /// allow_loopback_http_issuer`). Never on the production deployment, whatever the setting.
+    pub fn loopback_http_issuer_allowed(&self) -> bool {
+        self.test_mode.allow_loopback_http_issuer && !self.deployment.is_production()
     }
 
     /// True when `LULLABY_ALLOW_INSECURE` is set to `1` or `true`. Local Docker runs
@@ -1757,6 +1816,36 @@ lockout_duration_secs = 900
     }
 
     #[test]
+    fn sign_in_counters_are_on_by_default_and_the_file_and_env_turn_them_off() {
+        let c: Config = toml::from_str(BASE).expect("base config parses");
+        assert!(c.telemetry.sign_in_counters, "on by default");
+
+        let off: Config =
+            toml::from_str(&format!("{BASE}\n[telemetry]\nsign_in_counters = false\n"))
+                .expect("parses");
+        assert!(!off.telemetry.sign_in_counters, "the file turns them off");
+        let empty: Config = toml::from_str(&format!("{BASE}\n[telemetry]\n")).expect("parses");
+        assert!(
+            empty.telemetry.sign_in_counters,
+            "an empty table keeps the default"
+        );
+
+        // The environment wins over the file, in both directions; a typo changes nothing.
+        let mut t = off.telemetry.clone();
+        t.apply_env(&env_of(&[("TELEMETRY_SIGN_IN_COUNTERS", "on")]));
+        assert!(t.sign_in_counters);
+        let mut t = c.telemetry.clone();
+        t.apply_env(&env_of(&[("TELEMETRY_SIGN_IN_COUNTERS", "off")]));
+        assert!(!t.sign_in_counters);
+        let mut t = c.telemetry.clone();
+        t.apply_env(&env_of(&[("TELEMETRY_SIGN_IN_COUNTERS", "maybe")]));
+        assert!(
+            t.sign_in_counters,
+            "a value that is not a boolean is ignored"
+        );
+    }
+
+    #[test]
     fn test_mode_phone_patterns_match_the_normalised_number() {
         let mut t = TestModeConfig::default();
         t.apply_env(&env_of(&[
@@ -1801,6 +1890,7 @@ lockout_duration_secs = 900
         let phones_only = TestModeConfig {
             identifiers: vec!["+9100000000*".into()],
             code: Some("424242".into()),
+            ..Default::default()
         };
         assert!(phones_only.problems(false).is_empty());
         assert_eq!(phones_only.problems(true).len(), 1);
@@ -1821,6 +1911,7 @@ lockout_duration_secs = 900
             let t = TestModeConfig {
                 identifiers: vec![bad.into()],
                 code: Some("424242".into()),
+                ..Default::default()
             };
             assert!(!t.problems(false).is_empty(), "{bad} must be refused");
         }
@@ -1833,6 +1924,7 @@ lockout_duration_secs = 900
             let t = TestModeConfig {
                 identifiers: vec![good.into()],
                 code: Some("424242".into()),
+                ..Default::default()
             };
             assert!(
                 t.problems(false).is_empty(),
@@ -1877,6 +1969,7 @@ lockout_duration_secs = 900
             let bad = TestModeConfig {
                 identifiers: ids.iter().map(|s| s.to_string()).collect(),
                 code: Some(code.into()),
+                ..Default::default()
             };
             assert!(!bad.problems(false).is_empty(), "{code} {ids:?}");
         }
@@ -1888,6 +1981,47 @@ lockout_duration_secs = 900
             parsed.test_mode.code_for("a+test@example.com"),
             Some("000000")
         );
+    }
+
+    #[test]
+    fn loopback_http_issuer_is_off_by_default_and_refused_on_production() {
+        let c: Config = toml::from_str(BASE).expect("base config parses");
+        assert!(!c.test_mode.allow_loopback_http_issuer);
+        assert!(!c.loopback_http_issuer_allowed());
+        assert!(c.messaging_problems().is_empty());
+
+        let mut t = TestModeConfig::default();
+        t.apply_env(&env_of(&[(
+            "TEST_MODE_ALLOW_LOOPBACK_HTTP_ISSUER",
+            "maybe",
+        )]));
+        assert!(!t.allow_loopback_http_issuer, "a typo flips nothing");
+        t.apply_env(&env_of(&[("TEST_MODE_ALLOW_LOOPBACK_HTTP_ISSUER", "true")]));
+        assert!(t.allow_loopback_http_issuer);
+        assert!(t.problems(false).is_empty(), "{:?}", t.problems(false));
+        let on_production = t.problems(true);
+        assert_eq!(on_production.len(), 1, "{on_production:?}");
+        assert!(on_production[0].contains("production"));
+
+        let mut c: Config = toml::from_str(&format!(
+            "{BASE}\n[test_mode]\nallow_loopback_http_issuer = true\n"
+        ))
+        .expect("config parses");
+        assert!(c.loopback_http_issuer_allowed());
+        assert!(c.messaging_problems().is_empty());
+        c.deployment.name = Some(DeploymentName::Production);
+        assert!(!c.loopback_http_issuer_allowed(), "never on production");
+        assert!(!c.messaging_problems().is_empty(), "boot refuses it");
+    }
+
+    #[test]
+    fn mfa_challenge_ttl_defaults_to_five_minutes_and_can_be_set() {
+        let c: Config = toml::from_str(BASE).expect("base config parses");
+        assert_eq!(c.security.mfa_challenge_ttl_secs, 300);
+        let c: Config =
+            toml::from_str(&BASE.replace("[security]", "[security]\nmfa_challenge_ttl_secs = 7"))
+                .expect("config parses");
+        assert_eq!(c.security.mfa_challenge_ttl_secs, 7);
     }
 
     #[test]

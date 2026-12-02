@@ -179,7 +179,8 @@ async fn a_test_number_signs_up_and_in_with_the_fixed_code_and_the_webhook_is_ne
         &[("x-real-ip", ip)],
     )
     .await;
-    assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
+    assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
+    assert_eq!(res.json()["error"], "invalid_code");
     assert!(calls.lock().unwrap().is_empty());
 }
 
@@ -250,6 +251,6 @@ async fn any_other_number_still_goes_to_the_provider() {
         &[("x-real-ip", ip)],
     )
     .await;
-    assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
+    assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
     assert!(steps(&other).await.is_empty());
 }

@@ -1,11 +1,12 @@
-use axum::{extract::State, http::StatusCode, Extension, Json};
+use axum::{extract::State, Extension, Json};
 use lullaby_core::{generate_backup_codes, hash_backup_code, verify_backup_code};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::{error::ApiError, AppState};
-
-use super::register::ErrorResponse;
+use crate::{
+    error::{ApiError, ErrorCode},
+    AppState,
+};
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct BackupCodeVerifyRequest {
@@ -27,10 +28,10 @@ pub struct BackupCodesResponse {
     request_body = BackupCodeVerifyRequest,
     responses(
         (status = 200, description = "The backup code was valid and is now spent", body = crate::openapi::BackupVerifyResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 401, description = "Invalid backup code", body = crate::openapi::ApiErrorPlain),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Invalid backup code", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -38,7 +39,7 @@ pub async fn backup_verify(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
     Json(req): Json<BackupCodeVerifyRequest>,
-) -> Result<Json<serde_json::Value>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<serde_json::Value>, ApiError> {
     let mut user = state
         .storage
         .users()
@@ -46,40 +47,20 @@ pub async fn backup_verify(
         .await
         .map_err(|e| {
             tracing::error!("Failed to get user: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?
-        .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(ErrorResponse {
-                    error: "User not found".to_string(),
-                }),
-            )
-        })?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
 
     if user.backup_codes.is_empty() {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "No backup codes available".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::NoBackupCodes,
+            "No backup codes available",
         ));
     }
 
     // Find and consume the backup code
-    let idx = verify_backup_code(&req.code, &user.backup_codes).ok_or_else(|| {
-        (
-            StatusCode::UNAUTHORIZED,
-            Json(ErrorResponse {
-                error: "Invalid backup code".to_string(),
-            }),
-        )
-    })?;
+    let idx = verify_backup_code(&req.code, &user.backup_codes)
+        .ok_or_else(|| ApiError::from_code(ErrorCode::InvalidCode, "Invalid backup code"))?;
 
     // Spend the code in one locked rewrite: of two requests presenting it at once, one wins.
     let stored_hash = user.backup_codes.remove(idx);
@@ -90,19 +71,12 @@ pub async fn backup_verify(
         .await
         .map_err(|e| {
             tracing::error!("Failed to consume backup code: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to consume backup code".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
     if !spent {
-        return Err((
-            StatusCode::UNAUTHORIZED,
-            Json(ErrorResponse {
-                error: "Invalid backup code".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidCode,
+            "Invalid backup code",
         ));
     }
 
@@ -148,13 +122,13 @@ pub struct BackupRegenerateRequest {
     request_body = Option<BackupRegenerateRequest>,
     responses(
         (status = 200, description = "Success", body = BackupCodesResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 401, description = "Wrong code", body = crate::openapi::ApiErrorPlain),
-        (status = 403, description = "No code and no `mfa_change` step-up proof (`error: step_up_required`, `purpose: mfa_change`)", body = crate::openapi::ApiErrorPlain),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 429, description = "Too many code attempts", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Wrong code", body = crate::openapi::ErrorBody),
+        (status = 403, description = "No code and no `mfa_change` step-up proof (`error: step_up_required`, `purpose: mfa_change`)", body = crate::openapi::ErrorBody),
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many code attempts", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -171,12 +145,12 @@ pub async fn backup_regenerate(
         .get(user_id)
         .await
         .map_err(ApiError::internal_from)?
-        .ok_or_else(|| ApiError::not_found("user_not_found", "User not found"))?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
 
     // Must have 2FA enabled to regenerate backup codes
     if !user.has_2fa_enabled() {
-        return Err(ApiError::bad_request(
-            "two_factor_not_enabled",
+        return Err(ApiError::from_code(
+            ErrorCode::TwoFactorNotEnabled,
             "2FA not enabled",
         ));
     }
@@ -201,8 +175,8 @@ pub async fn backup_regenerate(
         .await
         .map_err(ApiError::internal_from)?;
     if !replaced {
-        return Err(ApiError::bad_request(
-            "two_factor_not_enabled",
+        return Err(ApiError::from_code(
+            ErrorCode::TwoFactorNotEnabled,
             "2FA not enabled",
         ));
     }
@@ -229,15 +203,15 @@ pub async fn backup_regenerate(
     operation_id = "backup_count",
     responses(
         (status = 200, description = "Backup codes left", body = crate::openapi::CountResponse),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain)
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
 pub async fn backup_count(
     State(state): State<AppState>,
     Extension(user_id): Extension<Uuid>,
-) -> Result<Json<serde_json::Value>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<serde_json::Value>, ApiError> {
     let user = state
         .storage
         .users()
@@ -245,21 +219,9 @@ pub async fn backup_count(
         .await
         .map_err(|e| {
             tracing::error!("Failed to get user: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?
-        .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(ErrorResponse {
-                    error: "User not found".to_string(),
-                }),
-            )
-        })?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
 
     Ok(Json(serde_json::json!({
         "count": user.backup_codes.len()

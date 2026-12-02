@@ -32,7 +32,7 @@ use uuid::Uuid;
 
 use super::branding_admin::{check_assets_exist, invalid, object, parse_settings};
 use crate::branding_runtime;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// What the console and the account center show for an organization's branding.
@@ -53,7 +53,7 @@ pub struct OrgBrandingView {
 }
 
 fn not_found() -> ApiError {
-    ApiError::not_found("organization_not_found", "Organization not found").into_coded()
+    ApiError::from_code(ErrorCode::OrganizationNotFound, "Organization not found")
 }
 
 async fn view(state: &AppState, org_id: Uuid) -> Result<OrgBrandingView, ApiError> {

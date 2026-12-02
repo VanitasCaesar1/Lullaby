@@ -9,7 +9,7 @@
 
 use super::org_sign_in::{require_org_sign_in_by_phone, SignInError};
 use axum::http::HeaderMap;
-use axum::{extract::State, http::StatusCode, Json};
+use axum::{extract::State, Json};
 use chrono::Utc;
 use lullaby_common::OtpAction;
 use lullaby_core::JwtService;
@@ -19,7 +19,7 @@ use uuid::Uuid;
 
 use super::adaptive_mfa::SignInContext;
 use super::mfa_policy::{passwordless_second_factor, SignInOutcome};
-use super::register::ErrorResponse;
+use crate::error::{ApiError, ErrorCode};
 use crate::protection::{self, Ctx, Who};
 use crate::AppState;
 
@@ -65,17 +65,18 @@ pub(crate) fn sms_budget_key(phone: &str) -> String {
     request_body = OtpSendRequest,
     responses(
         (status = 200, description = "Success", body = OtpSendResponse),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 429, description = "Too many requests", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
-        (status = 503, description = "Unavailable", body = crate::openapi::ApiErrorPlain)
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 503, description = "Unavailable", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn otp_send(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(mut req): Json<OtpSendRequest>,
-) -> Result<Json<OtpSendResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<OtpSendResponse>, ApiError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     req.identifier = phone_input(&req.identifier);
     super::sign_in_experience::require_captcha(
         &state,
@@ -83,33 +84,26 @@ pub async fn otp_send(
         req.client_id.as_deref(),
         req.captcha_token.as_deref(),
     )
-    .await
-    .map_err(super::sign_in_experience::plain_error)?;
+    .await?;
     super::sign_in_experience::require_method(
         &state,
         super::sign_in_experience::Method::Code(super::sign_in_experience::Identifier::Phone),
     )
-    .await
-    .map_err(super::sign_in_experience::plain_error)?;
+    .await?;
     let phone = req.identifier.trim().to_string();
 
     // Must be a phone number (starts with +)
     if !phone.starts_with('+') {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Identifier must be a phone number in E.164 format (+14155552671)"
-                    .to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidPhoneNumber,
+            "Identifier must be a phone number in E.164 format (+14155552671)",
         ));
     }
 
     if !is_valid_phone(&phone) {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Invalid phone number format".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidPhoneNumber,
+            "Invalid phone number format",
         ));
     }
 
@@ -118,11 +112,9 @@ pub async fn otp_send(
 
     // A number in test mode works with SMS off: its code is never sent.
     if !state.sms_service.is_enabled() && !super::test_mode::phone_in_test_mode(&state, &phone) {
-        return Err((
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(ErrorResponse {
-                error: "Phone authentication is not configured".to_string(),
-            }),
+        return Err(ApiError::from_code(
+            ErrorCode::PhoneNotConfigured,
+            "Phone authentication is not configured",
         ));
     }
 
@@ -136,22 +128,16 @@ pub async fn otp_send(
             .await
             .map_err(|e| {
                 tracing::error!("Phone rate limit check failed: {}", e);
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse {
-                        error: "Internal error".to_string(),
-                    }),
-                )
+                ApiError::internal()
             })?;
 
         if !allowed {
             super::phone::audit_message_rate_limited(&state, "sms").await;
-            return Err((
-                StatusCode::TOO_MANY_REQUESTS,
-                Json(ErrorResponse {
-                    error: "Too many OTP requests. Please wait a few minutes.".to_string(),
-                }),
-            ));
+            return Err(ApiError::from_code(
+                ErrorCode::RateLimited,
+                "Too many OTP requests. Please wait a few minutes.",
+            )
+            .with_retry_after(SMS_BUDGET_WINDOW_SECS));
         }
     }
 
@@ -183,30 +169,23 @@ pub async fn otp_send(
         // user on a code screen with nothing to verify.
         Err(e) if e == lullaby_core::sms::OTP_STORAGE_UNAVAILABLE => {
             tracing::error!(phone = %phone_tail(&phone), "OTP send aborted: pending-OTP storage unavailable");
-            Err((
-                StatusCode::SERVICE_UNAVAILABLE,
-                Json(ErrorResponse {
-                    error: "Could not send code right now. Please try again shortly.".to_string(),
-                }),
+            Err(ApiError::from_code(
+                ErrorCode::OtpUnavailable,
+                "Verification codes are temporarily unavailable. Try again shortly.",
             ))
         }
         Err(e) if e.contains("(code: 4") => {
             tracing::error!(phone = %phone_tail(&phone), "OTP send rejected by provider: {}", e);
-            Err((
-                StatusCode::BAD_REQUEST,
-                Json(ErrorResponse {
-                    error: "We couldn't send a code to this number. Check it and try again."
-                        .to_string(),
-                }),
+            Err(ApiError::from_code(
+                ErrorCode::PhoneNumberRejected,
+                "We couldn't send a code to this number. Check it and try again.",
             ))
         }
         Err(e) => {
             tracing::error!(phone = %phone_tail(&phone), "Failed to send OTP: {}", e);
-            Err((
-                StatusCode::SERVICE_UNAVAILABLE,
-                Json(ErrorResponse {
-                    error: "Could not send code right now. Please try again shortly.".to_string(),
-                }),
+            Err(ApiError::from_code(
+                ErrorCode::CodeSendFailed,
+                "Could not send code right now. Please try again shortly.",
             ))
         }
     }
@@ -271,11 +250,11 @@ pub struct OtpVerifyResponse {
     request_body = OtpVerifyRequest,
     responses(
         (status = 200, description = "Success", body = SignInOutcome<OtpVerifyResponse>),
-        (status = 400, description = "Bad request", body = crate::openapi::ApiErrorPlain),
-        (status = 401, description = "Unauthorized", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
+        (status = 400, description = "Bad request", body = crate::openapi::ErrorBody),
+        (status = 401, description = "Unauthorized", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
         (status = 403, description = "Refused", body = crate::handlers::org_sign_in::OrgSignInRefusal),
-        (status = 429, response = crate::openapi::EmptyRefusal)
+        (status = 429, description = "Too many requests", body = crate::openapi::ErrorBody)
     )
 )]
 pub async fn otp_verify(
@@ -283,20 +262,19 @@ pub async fn otp_verify(
     headers: HeaderMap,
     Json(mut req): Json<OtpVerifyRequest>,
 ) -> Result<Json<SignInOutcome<OtpVerifyResponse>>, SignInError> {
+    crate::sign_in_counters::note_client(req.client_id.as_deref());
     req.identifier = phone_input(&req.identifier);
     let phone = req.identifier.trim().to_string();
 
     if !phone.starts_with('+') || !is_valid_phone(&phone) {
-        return Err(SignInError::from((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Invalid phone number".to_string(),
-            }),
+        return Err(SignInError::from(ApiError::from_code(
+            ErrorCode::InvalidPhoneNumber,
+            "Invalid phone number",
         )));
     }
 
     let Some(code) = req.code.as_deref() else {
-        return Err(plain(StatusCode::BAD_REQUEST, "Invalid OTP code"));
+        return Err(ApiError::from_code(ErrorCode::InvalidCode, "Invalid OTP code").into());
     };
     check_code(&state, &headers, &phone, code).await?;
 
@@ -315,7 +293,7 @@ pub(super) async fn sign_in_proven(
     // before the login is resolved, which marks it used (`super::stale_phone`).
     super::stale_phone::check_sign_in(state, headers, phone)
         .await
-        .map_err(SignInError::StalePhone)?;
+        .map_err(|refusal| SignInError::from(ApiError::from(refusal)))?;
 
     // Resolve user (same logic as phone.rs verify_otp)
     let phone_normalized = phone.to_string();
@@ -366,12 +344,7 @@ pub(super) async fn sign_in_proven(
         )
         .map_err(|e| {
             tracing::error!("Failed to create access token: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to create session".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     let refresh_token = state.jwt_service.create_refresh_token();
@@ -416,12 +389,7 @@ pub(super) async fn sign_in_proven(
         .await
         .map_err(|e| {
             tracing::error!("Failed to create session: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to create session".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     tracing::info!(user_id = %user.id, session_id = %session.id, "User logged in via unified OTP");
@@ -455,16 +423,6 @@ pub(super) async fn sign_in_proven(
 // Helpers
 // ============================================================================
 
-/// A plain `{"error": message}` refusal of `/otp/verify`.
-fn plain(status: StatusCode, message: &str) -> SignInError {
-    SignInError::from((
-        status,
-        Json(ErrorResponse {
-            error: message.to_string(),
-        }),
-    ))
-}
-
 /// Check the 6-digit code against the pending SMS code for `phone`: `Ok` when it is right.
 async fn check_code(
     state: &AppState,
@@ -474,11 +432,9 @@ async fn check_code(
 ) -> Result<(), SignInError> {
     let code = code.trim();
     if code.len() != 6 || !code.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(SignInError::from((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Invalid OTP code".to_string(),
-            }),
+        return Err(SignInError::from(ApiError::from_code(
+            ErrorCode::InvalidCode,
+            "Invalid OTP code",
         )));
     }
 
@@ -491,11 +447,9 @@ async fn check_code(
         Some(p) => p.request_id.to_string(),
         None => {
             tracing::warn!(phone = %phone_tail(phone), "OTP verify: no pending OTP (expired, never stored, or phone mismatch)");
-            return Err(SignInError::from((
-                StatusCode::UNAUTHORIZED,
-                Json(ErrorResponse {
-                    error: "No active code for this number. Request a new one.".to_string(),
-                }),
+            return Err(SignInError::from(ApiError::from_code(
+                ErrorCode::CodeExpired,
+                "No active code for this number. Request a new one.",
             )));
         }
     };
@@ -518,23 +472,7 @@ async fn check_code(
             if is_wrong_code(&e) {
                 protection::code_failed(state, &ctx, Who::Identifier(phone)).await;
             }
-            // Our own failure (storage, cache, the SMS provider) is a retryable 503
-            // `otp_unavailable`, as `/email/otp/verify` answers it, so a client never
-            // tells the person their correct code was wrong.
-            if is_verify_outage(&e) {
-                return Err(SignInError::from((
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    Json(ErrorResponse {
-                        error: "otp_unavailable".to_string(),
-                    }),
-                )));
-            }
-            return Err(SignInError::from((
-                StatusCode::UNAUTHORIZED,
-                Json(ErrorResponse {
-                    error: client_safe_verify_error(&e).to_string(),
-                }),
-            )));
+            return Err(client_safe_verify_error(&e).into());
         }
     };
 
@@ -551,11 +489,9 @@ async fn check_code(
         .with_login_method(lullaby_common::LoginMethod::PhoneOtp);
         let _ = state.storage.audit().record_login(&attempt).await;
 
-        return Err(SignInError::from((
-            StatusCode::UNAUTHORIZED,
-            Json(ErrorResponse {
-                error: "Invalid OTP code".to_string(),
-            }),
+        return Err(SignInError::from(ApiError::from_code(
+            ErrorCode::InvalidCode,
+            "Invalid OTP code",
         )));
     }
 
@@ -598,7 +534,7 @@ pub(super) async fn resolve_or_create_user(
     phone: &str,
     phone_normalized: &str,
     headers: &HeaderMap,
-) -> Result<(lullaby_common::User, bool), (StatusCode, Json<ErrorResponse>)> {
+) -> Result<(lullaby_common::User, bool), ApiError> {
     // 0. Settle who owns the number before looking it up: no unproven claim may answer.
     super::proven_identifier::settle_proven(
         state,
@@ -610,12 +546,7 @@ pub(super) async fn resolve_or_create_user(
     .await
     .map_err(|e| {
         tracing::error!("settle proven phone failed: {}", e);
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "Internal error".to_string(),
-            }),
-        )
+        ApiError::internal()
     })?;
 
     // 1. Check credential store
@@ -637,24 +568,14 @@ pub(super) async fn resolve_or_create_user(
                     return Ok((user, false));
                 }
                 _ => {
-                    return Err((
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        Json(ErrorResponse {
-                            error: "Internal error".to_string(),
-                        }),
-                    ));
+                    return Err(ApiError::internal());
                 }
             }
         }
         Ok(None) => { /* fall through to legacy + new user */ }
         Err(e) => {
             tracing::error!("Credential store error: {}", e);
-            return Err((
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            ));
+            return Err(ApiError::internal());
         }
     }
 
@@ -691,12 +612,7 @@ pub(super) async fn resolve_or_create_user(
             let user = lullaby_common::User::new_with_phone(phone.to_string());
             state.storage.users().create(&user).await.map_err(|e| {
                 tracing::error!("Failed to create user: {}", e);
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse {
-                        error: "Failed to create account".to_string(),
-                    }),
-                )
+                ApiError::internal()
             })?;
 
             let cred = lullaby_common::Credential {
@@ -724,12 +640,7 @@ pub(super) async fn resolve_or_create_user(
         }
         Err(e) => {
             tracing::error!("Database error: {}", e);
-            Err((
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            ))
+            Err(ApiError::internal())
         }
     }
 }
@@ -738,7 +649,7 @@ pub(super) async fn resolve_or_create_user(
 async fn check_account_creation_limit(
     state: &AppState,
     headers: &HeaderMap,
-) -> Result<(), (StatusCode, Json<ErrorResponse>)> {
+) -> Result<(), ApiError> {
     let client_ip = super::login::extract_ip(headers);
 
     let creation_key = format!("account_create_ip:{}", client_ip);
@@ -749,62 +660,51 @@ async fn check_account_creation_limit(
         .await
         .map_err(|e| {
             tracing::error!("Account creation rate limit check failed: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     if !allowed {
-        return Err((
-            StatusCode::TOO_MANY_REQUESTS,
-            Json(ErrorResponse {
-                error: "Too many new accounts created. Please try again later.".to_string(),
-            }),
-        ));
+        return Err(ApiError::from_code(
+            ErrorCode::RateLimited,
+            "Too many new accounts created. Please try again later.",
+        )
+        .with_retry_after(3600));
     }
     Ok(())
 }
 
 /// Refuse a suspended (`403 account_suspended`) or deleted (`401`) account the way the auth
-/// middleware does, in the `{"error": ...}` shape these handlers answer with.
+/// middleware does, in the one error shape.
 pub(super) fn refuse_inactive(
     user: lullaby_common::User,
-) -> Result<lullaby_common::User, (StatusCode, Json<ErrorResponse>)> {
-    super::ensure_user_active(user).map_err(|e| {
-        (
-            e.status(),
-            Json(ErrorResponse {
-                error: e.message().to_string(),
-            }),
-        )
-    })
+) -> Result<lullaby_common::User, ApiError> {
+    super::ensure_user_active(user)
 }
 
 /// `SmsService::verify_otp` returns plain strings. A few are written for the
 /// caller; the rest wrap cache, serde or provider errors ("Cache error: ...",
 /// "OTP validation failed: ..."). Only the known caller-facing texts are
 /// returned as is; everything else becomes a fixed message.
-pub(super) fn client_safe_verify_error(raw: &str) -> &'static str {
+pub(super) fn client_safe_verify_error(raw: &str) -> ApiError {
     match raw {
-        "Invalid OTP code" => "Invalid OTP code",
-        "OTP request not found or expired" => "OTP request not found or expired",
-        "OTP has expired" => "OTP has expired",
-        "Phone number mismatch" => "Phone number mismatch",
-        "Too many attempts. Request a new code." => "Too many attempts. Request a new code.",
-        _ => VERIFY_OUTAGE_TEXT,
+        "Invalid OTP code" => ApiError::from_code(ErrorCode::InvalidCode, "Invalid OTP code"),
+        "OTP request not found or expired" => {
+            ApiError::from_code(ErrorCode::CodeExpired, "OTP request not found or expired")
+        }
+        "OTP has expired" => ApiError::from_code(ErrorCode::CodeExpired, "OTP has expired"),
+        "Phone number mismatch" => {
+            ApiError::from_code(ErrorCode::PhoneMismatch, "Phone number mismatch")
+        }
+        "Too many attempts. Request a new code." => ApiError::from_code(
+            ErrorCode::CodeAttemptsExceeded,
+            "Too many attempts. Request a new code.",
+        ),
+        _ => ApiError::from_code(
+            ErrorCode::OtpUnavailable,
+            "Could not verify the code right now. Please try again shortly.",
+        ),
     }
 }
-
-/// Whether a failed OTP check was Lullaby's own failure (storage, cache, serde, the SMS
-/// provider) rather than anything about the code: every error without caller-facing text.
-pub(super) fn is_verify_outage(raw: &str) -> bool {
-    client_safe_verify_error(raw) == VERIFY_OUTAGE_TEXT
-}
-
-const VERIFY_OUTAGE_TEXT: &str = "Could not verify the code right now. Please try again shortly.";
 
 /// Whether a failed OTP check was a wrong code (or the guess that burned the code), as opposed to
 /// a missing or expired request or an outage. Only a wrong code is counted by the protection
@@ -868,8 +768,9 @@ mod tests {
             &serde_json::json!({ "identifier": phone, "code": "123456" }),
         )
         .await;
-        assert_eq!(res.status, StatusCode::UNAUTHORIZED, "{}", res.text());
-        assert_eq!(res.json()["error"], "OTP request not found or expired");
+        assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
+        assert_eq!(res.json()["error"], "code_expired");
+        assert_eq!(res.json()["message"], "OTP request not found or expired");
         // Refused before the provider and before the guess counter.
         assert_eq!(
             redis
@@ -954,7 +855,7 @@ mod tests {
             "OTP has expired",
             "Too many attempts. Request a new code.",
         ] {
-            assert_eq!(super::client_safe_verify_error(known), known);
+            assert_eq!(super::client_safe_verify_error(known).message(), known);
         }
         for raw in [
             "Cache error: connection refused 10.0.0.4:6379",
@@ -963,11 +864,11 @@ mod tests {
             "OTP storage not available",
         ] {
             let got = super::client_safe_verify_error(raw);
+            assert_eq!(got.error_code(), crate::error::ErrorCode::OtpUnavailable);
             assert_eq!(
-                got,
+                got.message(),
                 "Could not verify the code right now. Please try again shortly."
             );
-            assert!(super::is_verify_outage(raw), "{raw}");
         }
         for code_problem in [
             "Invalid OTP code",
@@ -976,7 +877,12 @@ mod tests {
             "Phone number mismatch",
             "Too many attempts. Request a new code.",
         ] {
-            assert!(!super::is_verify_outage(code_problem), "{code_problem}");
+            // A problem with the code is the caller's, never Lullaby's outage (503).
+            assert_ne!(
+                super::client_safe_verify_error(code_problem).error_code(),
+                crate::error::ErrorCode::OtpUnavailable,
+                "{code_problem}"
+            );
         }
     }
 

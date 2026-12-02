@@ -13,11 +13,28 @@ use crate::AppState;
 /// The `403` every token-authenticated route sends for a suspended account.
 fn account_suspended() -> Response {
     use axum::response::IntoResponse;
-    (
-        StatusCode::FORBIDDEN,
-        axum::Json(serde_json::json!({ "error": crate::handlers::ACCOUNT_SUSPENDED })),
+    crate::error::ApiError::from_code(
+        crate::error::ErrorCode::AccountSuspended,
+        "This account is suspended",
     )
-        .into_response()
+    .into_response()
+}
+
+/// `401 invalid_access_token`: the one answer to a bearer token that is missing, invalid, or no
+/// longer backed by a live account and session.
+fn invalid_access_token() -> crate::error::ApiError {
+    crate::error::ApiError::from_code(
+        crate::error::ErrorCode::InvalidAccessToken,
+        "The access token is missing, invalid or no longer valid",
+    )
+}
+
+/// `401 session_binding_mismatch`: the request's device fingerprint is not one of the session's.
+fn session_binding_mismatch() -> crate::error::ApiError {
+    crate::error::ApiError::from_code(
+        crate::error::ErrorCode::SessionBindingMismatch,
+        "This session is not bound to this device",
+    )
 }
 
 /// What [`bearer_checks`] needs from the request, taken before any `await` (a `&Request` is not
@@ -52,17 +69,20 @@ impl RequestFacts {
 async fn require_live_impersonation(
     state: &AppState,
     claims: &lullaby_core::Claims,
-) -> Result<(), StatusCode> {
+) -> Result<(), crate::error::ApiError> {
     use crate::handlers::impersonate::{impersonation_is_live, is_impersonation};
     if !is_impersonation(claims) {
         return Ok(());
     }
     match impersonation_is_live(state, claims).await {
         Ok(true) => Ok(()),
-        Ok(false) => Err(StatusCode::UNAUTHORIZED),
+        Ok(false) => Err(crate::error::ApiError::from_code(
+            crate::error::ErrorCode::InvalidAccessToken,
+            "The impersonation session has ended",
+        )),
         Err(e) => {
             tracing::error!(error = %e, "Impersonation session lookup failed");
-            Err(StatusCode::INTERNAL_SERVER_ERROR)
+            Err(crate::error::ApiError::internal())
         }
     }
 }
@@ -92,7 +112,7 @@ pub(crate) async fn token_standing(
     state: &AppState,
     claims: &lullaby_core::Claims,
     user_id: Uuid,
-) -> Result<TokenStanding, StatusCode> {
+) -> Result<TokenStanding, crate::error::ApiError> {
     // JWTs remain cryptographically valid until expiry. Consult the identity
     // tombstone on every authenticated request so a final deletion cannot
     // continue through account APIs with an already-issued access token.
@@ -101,24 +121,24 @@ pub(crate) async fn token_standing(
         .users()
         .get(user_id)
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-        .ok_or(StatusCode::UNAUTHORIZED)?;
+        .map_err(|_| crate::error::ApiError::internal())?
+        .ok_or_else(invalid_access_token)?;
     if user.status.is_retired() {
-        return Err(StatusCode::UNAUTHORIZED);
+        return Err(invalid_access_token());
     }
 
     let mut binding = SessionBinding::none();
     if let Some(session_id) = claims.sid.as_deref() {
-        let session_id = Uuid::parse_str(session_id).map_err(|_| StatusCode::UNAUTHORIZED)?;
+        let session_id = Uuid::parse_str(session_id).map_err(|_| invalid_access_token())?;
         let session = state
             .storage
             .sessions()
             .get(session_id)
             .await
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-            .ok_or(StatusCode::UNAUTHORIZED)?;
+            .map_err(|_| crate::error::ApiError::internal())?
+            .ok_or_else(invalid_access_token)?;
         if session.user_id != user_id || session.is_revoked || session.is_expired() {
-            return Err(StatusCode::UNAUTHORIZED);
+            return Err(invalid_access_token());
         }
         binding = SessionBinding::of_session(&session);
     }
@@ -149,7 +169,7 @@ enum BearerGate {
 /// treated the same on every bearer route.
 ///
 /// - `401`: as [`token_standing`].
-/// - `403 {"error":"account_suspended"}` (as `Respond`): the account is suspended.
+/// - `403 {"error":"account_suspended","message":...}` (as `Respond`): the account is suspended.
 /// - `403`: an impersonation token on a write.
 /// - `500`: a lookup failed (nothing is let through).
 async fn bearer_checks(
@@ -157,7 +177,7 @@ async fn bearer_checks(
     request: RequestFacts,
     claims: &lullaby_core::Claims,
     user_id: Uuid,
-) -> Result<BearerGate, StatusCode> {
+) -> Result<BearerGate, crate::error::ApiError> {
     let (user, binding) = match token_standing(state, claims, user_id).await? {
         TokenStanding::Live(user, binding) => (user, binding),
         TokenStanding::Suspended => return Ok(BearerGate::Respond(account_suspended())),
@@ -173,7 +193,10 @@ async fn bearer_checks(
                 method = %request.method,
                 "Impersonation token blocked from non-read action"
             );
-            return Err(StatusCode::FORBIDDEN);
+            return Err(crate::error::ApiError::from_code(
+                crate::error::ErrorCode::ImpersonationReadOnly,
+                "An impersonation session can only read",
+            ));
         }
     }
 
@@ -195,36 +218,41 @@ pub enum Credential {
 /// `401 {"error":"console_session_required"}`: a console route does not take a bearer token.
 fn console_session_required() -> Response {
     use axum::response::IntoResponse;
-    (
-        StatusCode::UNAUTHORIZED,
-        axum::Json(serde_json::json!({ "error": "console_session_required" })),
+    crate::error::ApiError::from_code(
+        crate::error::ErrorCode::ConsoleSessionRequired,
+        "A console session is required",
     )
-        .into_response()
+    .into_response()
 }
 
 /// `403 {"error":"console_role_required"}`.
 fn console_role_required() -> Response {
     use axum::response::IntoResponse;
-    (
-        StatusCode::FORBIDDEN,
-        axum::Json(serde_json::json!({ "error": "console_role_required" })),
+    crate::error::ApiError::from_code(
+        crate::error::ErrorCode::ConsoleRoleRequired,
+        "Your console role is not enough for this",
     )
-        .into_response()
+    .into_response()
 }
 
 /// The answer to a cookie that did not authenticate a request.
-fn browser_refusal(error: crate::web_session::BrowserAuthError) -> Result<Response, StatusCode> {
+fn browser_refusal(
+    error: crate::web_session::BrowserAuthError,
+) -> Result<Response, crate::error::ApiError> {
     use crate::web_session::BrowserAuthError as E;
     use axum::response::IntoResponse;
     match error {
-        E::NoCookie | E::Unauthorized => Err(StatusCode::UNAUTHORIZED),
-        E::OriginRefused => Ok((
-            StatusCode::FORBIDDEN,
-            axum::Json(serde_json::json!({ "error": crate::web_session::ORIGIN_REFUSED })),
+        E::NoCookie | E::Unauthorized => Err(crate::error::ApiError::from_code(
+            crate::error::ErrorCode::InvalidSession,
+            "The session cookie is missing or no longer valid",
+        )),
+        E::OriginRefused => Ok(crate::error::ApiError::from_code(
+            crate::error::ErrorCode::OriginRefused,
+            "The request came from an origin that is not allowed",
         )
-            .into_response()),
+        .into_response()),
         E::Suspended => Ok(account_suspended()),
-        E::Internal => Err(StatusCode::INTERNAL_SERVER_ERROR),
+        E::Internal => Err(crate::error::ApiError::internal()),
     }
 }
 
@@ -239,7 +267,7 @@ pub async fn auth_middleware(
     State(state): State<AppState>,
     mut request: Request,
     next: Next,
-) -> Result<Response, StatusCode> {
+) -> Result<Response, crate::error::ApiError> {
     if !request
         .headers()
         .contains_key(axum::http::header::AUTHORIZATION)
@@ -271,14 +299,14 @@ pub async fn auth_middleware(
 
     let token = match auth_header {
         Some(h) if h.starts_with("Bearer ") => &h[7..],
-        _ => return Err(StatusCode::UNAUTHORIZED),
+        _ => return Err(invalid_access_token()),
     };
 
     let claims = match state.verify_bearer(token).await {
         Ok(claims) => claims,
         Err(lullaby_common::Error::Storage(e)) => {
             tracing::error!(error = %e, "Access token revocation lookup failed");
-            return Err(StatusCode::INTERNAL_SERVER_ERROR);
+            return Err(crate::error::ApiError::internal());
         }
         Err(_) => {
             // Not an access token. On the four enrollment routes it may be the enrollment token
@@ -287,7 +315,7 @@ pub async fn auth_middleware(
                 request.method(),
                 request.uri().path(),
             ) else {
-                return Err(StatusCode::UNAUTHORIZED);
+                return Err(invalid_access_token());
             };
             // The enrolment-only token of a refused SSO phone-code sign-in has its
             // own shape and its own store; it adds a scope the finishing handler spends.
@@ -295,8 +323,8 @@ pub async fn auth_middleware(
                 Some(
                     crate::handlers::sso_enrol::resolve(&state, token, factor)
                         .await
-                        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-                        .ok_or(StatusCode::UNAUTHORIZED)?,
+                        .map_err(|_| crate::error::ApiError::internal())?
+                        .ok_or_else(invalid_access_token)?,
                 )
             } else {
                 None
@@ -306,8 +334,8 @@ pub async fn auth_middleware(
                 None => {
                     crate::handlers::mfa_policy::resolve_enrollment_token(&state, token, factor)
                         .await
-                        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-                        .ok_or(StatusCode::UNAUTHORIZED)?
+                        .map_err(|_| crate::error::ApiError::internal())?
+                        .ok_or_else(invalid_access_token)?
                 }
             };
             // The enrollment scope names a user without a JWT: load them and refuse an account
@@ -317,13 +345,13 @@ pub async fn auth_middleware(
                 .users()
                 .get(user_id)
                 .await
-                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-                .ok_or(StatusCode::UNAUTHORIZED)?;
+                .map_err(|_| crate::error::ApiError::internal())?
+                .ok_or_else(invalid_access_token)?;
             match user.status {
                 lullaby_common::UserStatus::Active => {}
                 lullaby_common::UserStatus::Suspended => return Ok(account_suspended()),
                 lullaby_common::UserStatus::Deleted | lullaby_common::UserStatus::Merged => {
-                    return Err(StatusCode::UNAUTHORIZED)
+                    return Err(invalid_access_token())
                 }
             }
             request.extensions_mut().insert(user_id);
@@ -337,9 +365,12 @@ pub async fn auth_middleware(
     // An organization machine app's token has `sub = m2m:<client id>` and its own issuer, so
     // `verify_access_token` refused it above; this is the second line.
     if is_m2m_subject(&claims.sub) {
-        return Err(StatusCode::UNAUTHORIZED);
+        return Err(crate::error::ApiError::from_code(
+            crate::error::ErrorCode::InvalidAccessToken,
+            "A machine token cannot call this route",
+        ));
     }
-    let user_id = Uuid::parse_str(&claims.sub).map_err(|_| StatusCode::UNAUTHORIZED)?;
+    let user_id = Uuid::parse_str(&claims.sub).map_err(|_| invalid_access_token())?;
     let (user, binding) =
         match bearer_checks(&state, RequestFacts::of(&request), &claims, user_id).await? {
             BearerGate::Pass(user, binding) => (user, binding),
@@ -368,7 +399,7 @@ async fn finish_authenticated(
     claims: lullaby_core::Claims,
     credential: Credential,
     binding: SessionBinding,
-) -> Result<Response, StatusCode> {
+) -> Result<Response, crate::error::ApiError> {
     let user_id = user.id;
 
     // A session bound to an organization's IdP: deny by default. The declared
@@ -414,7 +445,10 @@ async fn finish_authenticated(
             Ok(_) => {}
             Err(e) => {
                 tracing::error!(user_id = %user_id, error = %e, "Failed to cancel pending erasure");
-                return Err(StatusCode::SERVICE_UNAVAILABLE);
+                return Err(crate::error::ApiError::from_code(
+                    crate::error::ErrorCode::TemporarilyUnavailable,
+                    "Temporarily unavailable",
+                ));
             }
         }
     }
@@ -424,7 +458,10 @@ async fn finish_authenticated(
         && !user.email_verified
         && !user.is_phone_only()
     {
-        return Err(StatusCode::FORBIDDEN);
+        return Err(crate::error::ApiError::from_code(
+            crate::error::ErrorCode::EmailNotVerified,
+            "Verify your email address to continue",
+        ));
     }
 
     // Session binding: verify device fingerprint if enabled
@@ -444,13 +481,13 @@ async fn finish_authenticated(
                     .unwrap_or(false);
                 if !has_match {
                     tracing::warn!(user_id = %user_id, "Session binding mismatch — rejecting request");
-                    return Err(StatusCode::UNAUTHORIZED);
+                    return Err(session_binding_mismatch());
                 }
             }
             None => {
                 // Fingerprint header missing but session binding is enforced — reject
                 tracing::warn!(user_id = %user_id, "Session binding enforced but X-Device-Fingerprint header missing");
-                return Err(StatusCode::UNAUTHORIZED);
+                return Err(session_binding_mismatch());
             }
         }
     }
@@ -496,7 +533,7 @@ pub async fn admin_middleware(
     State(state): State<AppState>,
     mut request: Request,
     next: Next,
-) -> Result<Response, StatusCode> {
+) -> Result<Response, crate::error::ApiError> {
     // A management key is the one bearer a console route takes (`management_keys.rs`).
     let key = request
         .headers()
@@ -597,9 +634,9 @@ pub async fn setup_origin_layer(
             path = %crate::security_headers::loggable_path(&request),
             "Cross-origin setup request refused"
         );
-        return crate::error::ApiError::forbidden(
-            crate::web_session::ORIGIN_REFUSED,
-            crate::web_session::ORIGIN_REFUSED,
+        return crate::error::ApiError::from_code(
+            crate::error::ErrorCode::OriginRefused,
+            "The request came from an origin that is not allowed",
         )
         .into_response();
     }
@@ -624,9 +661,8 @@ pub async fn setup_middleware(
     use crate::handlers::setup_portal::{required_intent, SetupContext};
     use axum::response::IntoResponse;
     let session_required = || {
-        crate::error::ApiError::coded(
-            StatusCode::UNAUTHORIZED,
-            "setup_session_required",
+        crate::error::ApiError::from_code(
+            crate::error::ErrorCode::SetupSessionRequired,
             "Open the setup link again to continue",
         )
         .into_response()
@@ -656,18 +692,16 @@ pub async fn setup_middleware(
     if !link.is_live(chrono::Utc::now()) {
         // A session of a revoked, expired or completed link: `401`, where the public routes
         // answer a link that is gone with `410`.
-        return crate::error::ApiError::coded(
-            StatusCode::UNAUTHORIZED,
-            "setup_link_unavailable",
+        return crate::error::ApiError::from_code(
+            crate::error::ErrorCode::SetupLinkUnavailable,
             "This setup link is no longer available",
         )
         .into_response();
     }
     if let Some(intent) = required_intent(request.uri().path()) {
         if !link.has_intent(intent) {
-            return crate::error::ApiError::coded(
-                StatusCode::FORBIDDEN,
-                "intent_not_allowed",
+            return crate::error::ApiError::from_code(
+                crate::error::ErrorCode::IntentNotAllowed,
                 "This setup link does not allow that step",
             )
             .into_response();
@@ -723,7 +757,10 @@ pub async fn userinfo_middleware(
     }
     let user_id = Uuid::parse_str(&claims.sub).map_err(|_| StatusCode::UNAUTHORIZED)?;
     let token = token.to_string();
-    match bearer_checks(&state, RequestFacts::of(&request), &claims, user_id).await? {
+    match bearer_checks(&state, RequestFacts::of(&request), &claims, user_id)
+        .await
+        .map_err(|e| e.status())?
+    {
         BearerGate::Pass(..) => {}
         BearerGate::Respond(response) => return Ok(response),
     }
@@ -866,7 +903,7 @@ pub async fn service_middleware(
     State(auth): State<ServiceAuth>,
     mut request: Request,
     next: Next,
-) -> Result<Response, StatusCode> {
+) -> Result<Response, crate::error::ApiError> {
     let state = &auth.state;
     let token = match request
         .headers()
@@ -874,30 +911,33 @@ pub async fn service_middleware(
         .and_then(|h| h.to_str().ok())
     {
         Some(h) if h.starts_with("Bearer ") => &h[7..],
-        _ => return Err(StatusCode::UNAUTHORIZED),
+        _ => return Err(invalid_access_token()),
     };
     // The signature and claims; the token's record, read below, is the revocation check.
     let claims = state
         .verify_bearer_signature(token)
         .await
-        .map_err(|_| StatusCode::UNAUTHORIZED)?;
+        .map_err(|_| invalid_access_token())?;
 
     let machine_sub = Uuid::parse_str(&claims.sub).is_ok_and(|id| id.is_nil());
     let client_id = match claims.aud.as_deref() {
         Some([one]) => one.as_str(),
-        _ => return Err(StatusCode::UNAUTHORIZED),
+        _ => return Err(invalid_access_token()),
     };
     if !machine_sub
         || claims.sid.is_some()
         || claims.act.is_some()
         || claims.impersonator_id.is_some()
     {
-        return Err(StatusCode::UNAUTHORIZED);
+        return Err(invalid_access_token());
     }
 
     let unavailable = |what: &str, e: lullaby_common::Error| {
         tracing::error!(error = %e, step = what, "Service authentication failed closed");
-        StatusCode::SERVICE_UNAVAILABLE
+        crate::error::ApiError::from_code(
+            crate::error::ErrorCode::TemporarilyUnavailable,
+            "Temporarily unavailable",
+        )
     };
     let client = state
         .storage
@@ -906,14 +946,14 @@ pub async fn service_middleware(
         .await
         .map_err(|e| unavailable("client lookup", e))?
         .filter(is_machine_client)
-        .ok_or(StatusCode::UNAUTHORIZED)?;
+        .ok_or_else(invalid_access_token)?;
     let record = state
         .storage
         .tokens()
         .get(&JwtService::hash_refresh_token(token))
         .await
         .map_err(|e| unavailable("token lookup", e))?
-        .ok_or(StatusCode::UNAUTHORIZED)?;
+        .ok_or_else(invalid_access_token)?;
 
     let held: Vec<&'static str> = auth
         .accepted_scopes
@@ -931,7 +971,7 @@ pub async fn service_middleware(
         && !held.is_empty();
     if !allowed {
         tracing::warn!(client_id = %client.id, scopes = ?auth.accepted_scopes, "Service token refused");
-        return Err(StatusCode::UNAUTHORIZED);
+        return Err(invalid_access_token());
     }
 
     request.extensions_mut().insert(ServiceClient(client.id));
@@ -1022,18 +1062,16 @@ mod developer {
     const MAX_DEVELOPER_KEY_CHARS: usize = 200;
 
     fn developer_unauthorized() -> crate::error::ApiError {
-        crate::error::ApiError::coded(
-            StatusCode::UNAUTHORIZED,
-            "invalid_credential",
+        crate::error::ApiError::from_code(
+            crate::error::ErrorCode::InvalidApiCredential,
             "The credential is missing, invalid, expired or revoked",
         )
     }
 
     fn developer_unavailable(what: &str, e: impl std::fmt::Display) -> crate::error::ApiError {
         tracing::error!(error = %e, step = what, "Developer authentication failed closed");
-        crate::error::ApiError::coded(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "service_unavailable",
+        crate::error::ApiError::from_code(
+            crate::error::ErrorCode::TemporarilyUnavailable,
             "Temporarily unavailable",
         )
     }
@@ -1089,9 +1127,8 @@ mod developer {
             ));
         }
         if !caller.scopes.iter().any(|s| s == auth.required_scope) {
-            return Err(crate::error::ApiError::coded(
-                StatusCode::FORBIDDEN,
-                "insufficient_scope",
+            return Err(crate::error::ApiError::from_code(
+                crate::error::ErrorCode::InsufficientScope,
                 "The credential does not hold the scope this route needs",
             )
             .into_response());
@@ -1344,7 +1381,10 @@ pub(crate) mod suspension_tests {
 
     fn assert_suspended(res: &TestResponse) {
         assert_eq!(res.status, StatusCode::FORBIDDEN, "{}", res.text());
-        assert_eq!(res.json(), json!({ "error": "account_suspended" }));
+        assert_eq!(
+            res.json(),
+            json!({ "error": "account_suspended", "message": "This account is suspended" })
+        );
     }
 
     #[tokio::test(flavor = "multi_thread")]

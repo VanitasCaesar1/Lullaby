@@ -89,7 +89,7 @@ pub struct AccountActivityResponse {
     params(ActivityQuery),
     responses(
         (status = 200, description = "Success", body = AccountActivityResponse),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 401, description = "Refused", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -320,7 +320,10 @@ mod tests {
 
         assert_eq!(res.status, StatusCode::INTERNAL_SERVER_ERROR);
         assert!(res.content_type().starts_with("application/json"));
-        assert_eq!(res.json(), serde_json::json!({ "error": "Internal error" }));
+        assert_eq!(
+            res.json(),
+            serde_json::json!({ "error": "internal_error", "message": "Internal error" })
+        );
         let text = res.text().to_lowercase();
         for leak in [
             "sql",

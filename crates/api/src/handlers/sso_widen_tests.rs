@@ -206,7 +206,7 @@ async fn the_anchored_purposes_are_minted_only_by_an_anchored_factor() {
     // The organization must be named, and must exist.
     for (organization_id, code) in [
         (None, "organization_required"),
-        (Some(Uuid::new_v4()), "organization_not_found"),
+        (Some(Uuid::new_v4()), "invalid_organization"),
     ] {
         let refused = step_up(
             &state,

@@ -31,7 +31,7 @@ use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use super::factor_anchor::{is_anchored_for_org, phone_factor_ref, FactorId};
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// What every token starts with.
@@ -179,9 +179,8 @@ pub(crate) async fn spend(state: &AppState, scope: &EnrolmentScope) -> Result<bo
 
 /// The refusal of a finish route whose token was spent by a concurrent request.
 pub(crate) fn spent() -> ApiError {
-    ApiError::coded(
-        axum::http::StatusCode::UNAUTHORIZED,
-        "enrol_token_spent",
+    ApiError::from_code(
+        ErrorCode::EnrolTokenSpent,
         "This enrolment link was already used. Sign in again.",
     )
 }

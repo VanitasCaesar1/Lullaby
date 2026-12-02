@@ -46,7 +46,8 @@ now, not who put it on the login. `stale_phone_days` (unset by default, otherwis
 - `/otp/verify` and `/phone/otp/verify` answer `403` with `{"error": "phone_sign_in_stale", "message": "...",
   "email_hint": "a***@example.com"}`. The hint is the login's verified email, masked, and is left out when it has none.
   An app offers email sign-in with it, or points to support without it. Nothing changes on the login.
-- The SMS password reset refuses to set a password (`403`), and the recovery ladder doesn't count the phone.
+- The SMS password reset refuses to set a password (`403 phone_sign_in_stale`, without a hint), and the recovery
+  ladder doesn't count the phone.
 
 A number's last use is the newest of its verification and the last activity of the sessions it signed in, so a login
 kept signed in by phone never goes stale. A login with an authenticator app keeps its authenticator step instead. An

@@ -165,6 +165,12 @@ like), backslash escapes, `<`, and hiding or shrinking the security notices and 
 check refuses rather than rewrites (`400 invalid_branding` with `css_issues: [{"line", "found", "message",
 "replacement"}]`).
 
+**Scoping a rule to one page.** The root also carries `data-lx-page`, the page that is shown: `sign-in`, `sign-up`,
+`mfa`, `recovery`, `consent`, `device`, `invitation`, `org-setup`, `magic-link` or `signed-out` (the last is reserved).
+It is accepted only before a part selector: `[data-lx-page="sign-in"] [data-lx-part="panel"] { ... }`. Alone as the
+last selector it is refused, since `[data-lx-page="sign-in"] { display: none }` would hide the whole page. Which pages
+run which steps is in [Hosted sign-in flows](../reference/flows.md).
+
 **A stylesheet from before the part names** (contract 1) keeps working, with warnings: the older `.sf__*` classes and
 `[data-brand-part]` hooks stay for that release. Rewrite each warned rule to the part it names (`.sf__card` becomes
 `[data-lx-part="card"]`, `.sf__message` becomes `[data-lx-part="message"]`); the first save that uses only part

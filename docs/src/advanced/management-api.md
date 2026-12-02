@@ -87,7 +87,7 @@ Reads are not audited (as in the console), but each use moves the key's `last_us
 ## Rate limits
 
 A key request counts against the console's per-address budget (30 requests a minute) and against the key's own,
-120 requests a minute; past either it answers `429` with `Retry-After`.
+120 requests a minute; past either it answers `429 rate_limited` with `retry_after` and `Retry-After` (see [Rate limiting](rate-limiting.md#when-a-limit-is-hit)).
 
 ## Example: an application as code
 

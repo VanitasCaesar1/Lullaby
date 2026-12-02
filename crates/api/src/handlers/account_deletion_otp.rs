@@ -399,7 +399,7 @@ pub struct DeletionMethodsResponse {
     operation_id = "deletion_methods",
     responses(
         (status = 200, description = "Success", body = DeletionMethodsResponse),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 401, description = "Refused", body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]

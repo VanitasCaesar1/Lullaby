@@ -135,7 +135,10 @@ mod tests {
     fn assert_redacted(res: &TestResponse) {
         assert_eq!(res.status, StatusCode::INTERNAL_SERVER_ERROR);
         assert!(res.content_type().starts_with("application/json"));
-        assert_eq!(res.json(), serde_json::json!({ "error": "Internal error" }));
+        assert_eq!(
+            res.json(),
+            serde_json::json!({ "error": "internal_error", "message": "Internal error" })
+        );
         let text = res.text().to_lowercase();
         for leak in [
             "sql",

@@ -4,16 +4,12 @@
 //! Issues a new access token with the selected org's role and permissions.
 //! Used by people who belong to several organizations.
 
-use axum::{
-    extract::State,
-    http::{HeaderMap, StatusCode},
-    Extension, Json,
-};
+use axum::{extract::State, http::HeaderMap, Extension, Json};
 use lullaby_core::Claims;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::register::ErrorResponse;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 #[derive(Debug, Deserialize)]
@@ -47,21 +43,10 @@ pub struct ActiveOrgInfo {
 }
 
 /// `403 sso_session_org_bound`.
-fn bound_refusal() -> (StatusCode, Json<ErrorResponse>) {
-    (
-        StatusCode::FORBIDDEN,
-        Json(ErrorResponse {
-            error: crate::sso_binding::SSO_SESSION_ORG_BOUND.to_string(),
-        }),
-    )
-}
-
-fn plain(e: crate::error::ApiError) -> (StatusCode, Json<ErrorResponse>) {
-    (
-        e.status(),
-        Json(ErrorResponse {
-            error: e.message().to_string(),
-        }),
+fn bound_refusal() -> ApiError {
+    ApiError::from_code(
+        ErrorCode::SsoSessionOrgBound,
+        "This session is signed in through your organization's identity provider and cannot do this",
     )
 }
 
@@ -76,8 +61,8 @@ async fn widen_session(
     user_id: Uuid,
     session_id: Uuid,
     bound_org: Option<Uuid>,
-) -> Result<String, (StatusCode, Json<ErrorResponse>)> {
-    let internal = |e: lullaby_common::Error| plain(crate::error::ApiError::from(e));
+) -> Result<String, ApiError> {
+    let internal = |e: lullaby_common::Error| ApiError::from(e);
     let mut tx = state.storage.begin().await.map_err(internal)?;
     let spent = super::step_up::spend_account_proof_in(
         state,
@@ -87,8 +72,7 @@ async fn widen_session(
         session_id,
         "sso_session_widen",
     )
-    .await
-    .map_err(plain)?;
+    .await?;
     let method = spent
         .method
         .filter(|m| m == "passkey" || m == "totp")
@@ -102,11 +86,9 @@ async fn widen_session(
     if !cleared {
         return Err(bound_refusal());
     }
-    tx.commit().await.map_err(|e| {
-        plain(crate::error::ApiError::internal_from(format!(
-            "widening commit failed: {e}"
-        )))
-    })?;
+    tx.commit()
+        .await
+        .map_err(|e| ApiError::internal_from(format!("widening commit failed: {e}")))?;
     if let Some(org) = match bound_org {
         Some(id) => state
             .storage
@@ -156,14 +138,9 @@ pub async fn switch_org(
     Extension(binding): Extension<crate::sso_binding::SessionBinding>,
     headers: HeaderMap,
     Json(req): Json<SwitchOrgRequest>,
-) -> Result<Json<SwitchOrgResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<SwitchOrgResponse>, ApiError> {
     let org_id = Uuid::parse_str(&req.org_id).map_err(|_| {
-        (
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "Invalid org_id format".to_string(),
-            }),
-        )
+        ApiError::from_code(ErrorCode::InvalidOrganizationId, "Invalid org_id format")
     })?;
 
     // A session signed in through an organization's IdP stays in that organization: another one
@@ -182,19 +159,12 @@ pub async fn switch_org(
         .await
         .map_err(|e| {
             tracing::error!("Failed to check org membership: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?
         .ok_or_else(|| {
-            (
-                StatusCode::FORBIDDEN,
-                Json(ErrorResponse {
-                    error: "You are not a member of this organization".to_string(),
-                }),
+            ApiError::from_code(
+                ErrorCode::NotAnOrganizationMember,
+                "You are not a member of this organization",
             )
         })?;
 
@@ -203,11 +173,9 @@ pub async fn switch_org(
         .as_deref()
         .and_then(|sid| Uuid::parse_str(sid).ok())
         .ok_or_else(|| {
-            (
-                StatusCode::UNAUTHORIZED,
-                Json(ErrorResponse {
-                    error: "Please sign in again to switch organizations".to_string(),
-                }),
+            ApiError::from_code(
+                ErrorCode::SessionRequired,
+                "Please sign in again to switch organizations",
             )
         })?;
 
@@ -234,47 +202,23 @@ pub async fn switch_org(
         .await
         .map_err(|e| {
             tracing::error!("Failed to get user: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?
-        .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(ErrorResponse {
-                    error: "User not found".to_string(),
-                }),
-            )
-        })?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
 
     let session = state
         .storage
         .sessions()
         .get(session_id)
         .await
-        .map_err(|_| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".into(),
-                }),
-            )
-        })?
+        .map_err(|_| ApiError::internal())?
         .filter(|session| {
             session.user_id == user_id
                 && !session.is_revoked
                 && session.expires_at > chrono::Utc::now()
         })
         .ok_or_else(|| {
-            (
-                StatusCode::UNAUTHORIZED,
-                Json(ErrorResponse {
-                    error: "Session is no longer active".into(),
-                }),
-            )
+            ApiError::from_code(ErrorCode::InvalidSession, "Session is no longer active")
         })?;
 
     // Build RBAC claims with org context (global roles, tenants, active org and its
@@ -294,11 +238,9 @@ pub async fn switch_org(
         .as_ref()
         .and_then(|c| c.active_org.clone())
         .ok_or_else(|| {
-            (
-                StatusCode::FORBIDDEN,
-                Json(ErrorResponse {
-                    error: "You are not a member of this organization".to_string(),
-                }),
+            ApiError::from_code(
+                ErrorCode::NotAnOrganizationMember,
+                "You are not a member of this organization",
             )
         })?;
 
@@ -312,12 +254,7 @@ pub async fn switch_org(
             .await
             .map_err(|e| {
                 tracing::error!("Failed to store the active organization: {}", e);
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(ErrorResponse {
-                        error: "Internal error".to_string(),
-                    }),
-                )
+                ApiError::internal()
             })?;
         let audit =
             lullaby_common::AuditLog::new(user_id, lullaby_common::AuditAction::OrgSwitched)
@@ -353,12 +290,7 @@ pub async fn switch_org(
         )
         .map_err(|e| {
             tracing::error!("Failed to create access token: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Failed to create token".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?;
 
     tracing::info!(

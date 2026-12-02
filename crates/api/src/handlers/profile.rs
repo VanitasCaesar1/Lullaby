@@ -1,4 +1,4 @@
-use axum::{extract::State, http::StatusCode, Extension, Json};
+use axum::{extract::State, Extension, Json};
 use lullaby_core::jwt::{LullabyActiveOrg, LullabyTenant};
 use lullaby_core::Claims;
 use serde::Serialize;
@@ -8,7 +8,7 @@ use crate::middleware::Credential;
 use crate::sso_binding::SessionBinding;
 use crate::AppState;
 
-use super::register::ErrorResponse;
+use crate::error::{ApiError, ErrorCode};
 
 #[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct LinkedSocialSummary {
@@ -111,9 +111,9 @@ pub struct SecurityAlertsResponse {
     operation_id = "get_profile",
     responses(
         (status = 200, description = "Success", body = ProfileResponse),
-        (status = 404, description = "Not found", body = crate::openapi::ApiErrorPlain),
-        (status = 500, description = "Server error", body = crate::openapi::ApiErrorPlain),
-        (status = 401, response = crate::openapi::EmptyRefusal)
+        (status = 404, description = "Not found", body = crate::openapi::ErrorBody),
+        (status = 500, description = "Server error", body = crate::openapi::ErrorBody),
+        (status = 401, body = crate::openapi::ErrorBody)
     ),
     security(("bearer" = []))
 )]
@@ -123,7 +123,7 @@ pub async fn get_profile(
     credential: Option<Extension<Credential>>,
     claims: Option<Extension<Claims>>,
     Extension(binding): Extension<SessionBinding>,
-) -> Result<Json<ProfileResponse>, (StatusCode, Json<ErrorResponse>)> {
+) -> Result<Json<ProfileResponse>, ApiError> {
     let user = state
         .storage
         .users()
@@ -131,21 +131,9 @@ pub async fn get_profile(
         .await
         .map_err(|e| {
             tracing::error!("Failed to get user: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: "Internal error".to_string(),
-                }),
-            )
+            ApiError::internal()
         })?
-        .ok_or_else(|| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(ErrorResponse {
-                    error: "User not found".to_string(),
-                }),
-            )
-        })?;
+        .ok_or_else(|| ApiError::from_code(ErrorCode::UserNotFound, "User not found"))?;
 
     let linked_social = state
         .storage

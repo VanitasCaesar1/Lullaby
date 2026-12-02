@@ -57,7 +57,7 @@ fn render_sso_start_capped(out: &mut String) {
 /// GET /metrics — Prometheus metrics endpoint
 pub async fn prometheus_metrics(
     State(state): State<AppState>,
-) -> Result<impl IntoResponse, StatusCode> {
+) -> Result<impl IntoResponse, crate::error::ApiError> {
     let mut output = String::with_capacity(4096);
 
     // ── User metrics ──────────────────────────────────────────────────────
@@ -167,7 +167,7 @@ pub async fn prometheus_metrics(
     // ── Session metrics ───────────────────────────────────────────────────
     let active_sessions = state.storage.sessions().count_active().await.map_err(|e| {
         tracing::error!(error = %e, "Failed to count active sessions for metrics");
-        StatusCode::INTERNAL_SERVER_ERROR
+        crate::error::ApiError::internal()
     })?;
     prom_gauge(
         &mut output,
@@ -188,7 +188,10 @@ pub async fn prometheus_metrics(
     // ── Server info ───────────────────────────────────────────────────────
     output.push_str("# HELP lullaby_info Lullaby server information\n");
     output.push_str("# TYPE lullaby_info gauge\n");
-    output.push_str("lullaby_info{version=\"1.0.0\"} 1\n\n");
+    output.push_str(&format!(
+        "lullaby_info{{version=\"{}\"}} 1\n\n",
+        env!("CARGO_PKG_VERSION")
+    ));
 
     // ── Login metrics (last 24h) ──────────────────────────────────────────
     if let Ok(login_stats) = state.storage.audit().login_stats_24h().await {
@@ -245,6 +248,7 @@ pub async fn prometheus_metrics(
     }
 
     render_sso_start_capped(&mut output);
+    crate::sign_in_counters::render(&mut output);
     crate::scim::metrics::render(&state, &mut output).await;
 
     prom_gauge(
@@ -274,4 +278,37 @@ fn prom_gauge_labeled(out: &mut String, name: &str, help: &str, labels: &[(&str,
         out.push_str(&format!("{}{{{}=\"{}\"}} {}\n", name, key, val, num));
     }
     out.push('\n');
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::http::{Method, StatusCode};
+    use lullaby_common::UserRole;
+
+    use crate::handlers::sign_in_experience::tests::{authed, user_with_token};
+    use crate::test_support::{app_for, test_database_url, test_state};
+
+    /// DB-backed: returns at once when `LULLABY_TEST_DATABASE_URL` is unset.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_info_gauge_carries_the_crate_version() {
+        if test_database_url().is_none() {
+            return;
+        }
+        let state = test_state().await;
+        let app = app_for(state.clone()).await;
+        let (admin, token) = user_with_token(&state, UserRole::SuperAdmin).await;
+        let res = authed(&app, Method::GET, "/metrics", &token, None).await;
+        let _ = state.storage.users().delete(admin.id).await;
+        assert_eq!(res.status, StatusCode::OK, "{}", res.text());
+        let want = format!(
+            "lullaby_info{{version=\"{}\"}} 1\n",
+            env!("CARGO_PKG_VERSION")
+        );
+        let text = res.text();
+        assert!(text.contains(&want), "{want} missing from the metrics");
+        assert!(
+            !text.contains("version=\"1.0.0\""),
+            "the hard-coded version is back"
+        );
+    }
 }

@@ -33,7 +33,7 @@ use uuid::Uuid;
 use super::security_alert::{Alert, AlertKind, Scope};
 use super::sso_approval::{require_owner, session_of};
 use super::sso_draft::Actor;
-use crate::error::ApiError;
+use crate::error::{ApiError, ErrorCode};
 use crate::AppState;
 
 /// The proof purpose of creating a directory or a token and of revoking a token.
@@ -49,9 +49,8 @@ pub(super) fn require_enabled(state: &AppState) -> Result<(), ApiError> {
     if state.config.security.scim_enabled {
         Ok(())
     } else {
-        Err(ApiError::coded(
-            StatusCode::CONFLICT,
-            "scim_unavailable",
+        Err(ApiError::from_code(
+            ErrorCode::ScimUnavailable,
             "Directory sync is not available yet",
         ))
     }
@@ -67,18 +66,13 @@ pub(super) async fn org_of(
         .get_organization(org_id)
         .await?
         .ok_or_else(|| {
-            ApiError::coded(
-                StatusCode::NOT_FOUND,
-                "organization_not_found",
-                "Organization not found",
-            )
+            ApiError::from_code(ErrorCode::OrganizationNotFound, "Organization not found")
         })
 }
 
 pub(super) fn directory_not_found() -> ApiError {
-    ApiError::coded(
-        StatusCode::NOT_FOUND,
-        "directory_not_found",
+    ApiError::from_code(
+        ErrorCode::DirectoryNotFound,
         "This organization has no directory",
     )
 }
@@ -113,14 +107,12 @@ pub(crate) async fn create_directory(
                 extra: json!({}),
             },
         )),
-        Err(CreateDirectoryError::Exists) => Err(ApiError::coded(
-            StatusCode::CONFLICT,
-            "directory_exists",
+        Err(CreateDirectoryError::Exists) => Err(ApiError::from_code(
+            ErrorCode::DirectoryExists,
             "This organization already has a directory",
         )),
-        Err(CreateDirectoryError::OrganizationNotFound) => Err(ApiError::coded(
-            StatusCode::NOT_FOUND,
-            "organization_not_found",
+        Err(CreateDirectoryError::OrganizationNotFound) => Err(ApiError::from_code(
+            ErrorCode::OrganizationNotFound,
             "Organization not found",
         )),
         Err(CreateDirectoryError::Storage(e)) => Err(e.into()),
@@ -140,9 +132,8 @@ pub(crate) fn clean_label(raw: Option<&str>) -> Result<Option<String>, ApiError>
         return Ok(None);
     };
     if raw.chars().count() > MAX_LABEL_CHARS || raw.chars().any(char::is_control) {
-        return Err(ApiError::coded(
-            StatusCode::BAD_REQUEST,
-            "invalid_label",
+        return Err(ApiError::from_code(
+            ErrorCode::InvalidLabel,
             "A label is at most 80 characters",
         ));
     }
@@ -180,19 +171,16 @@ pub(crate) async fn create_token(
                 extra: json!({}),
             },
         )),
-        Err(CreateTokenError::TooMany) => Err(ApiError::coded(
-            StatusCode::CONFLICT,
-            "token_limit",
+        Err(CreateTokenError::TooMany) => Err(ApiError::from_code(
+            ErrorCode::TokenLimit,
             "A directory holds two tokens at most. Revoke one first",
         )),
-        Err(CreateTokenError::LinkLimit) => Err(ApiError::coded(
-            StatusCode::TOO_MANY_REQUESTS,
-            "setup_scim_token_limit",
+        Err(CreateTokenError::LinkLimit) => Err(ApiError::from_code(
+            ErrorCode::SetupScimTokenLimit,
             "This setup link has made all the tokens it can. Ask an owner for a new link",
         )),
-        Err(CreateTokenError::NotObserving) => Err(ApiError::coded(
-            StatusCode::CONFLICT,
-            "directory_not_observing",
+        Err(CreateTokenError::NotObserving) => Err(ApiError::from_code(
+            ErrorCode::DirectoryNotObserving,
             "Directory sync is already switched on for this organization. Ask an owner for a token",
         )),
         Err(CreateTokenError::LinkNotLive) => Err(super::setup_portal::link_unavailable()),
@@ -227,9 +215,8 @@ pub(crate) async fn revoke_token(
                 extra: json!({}),
             },
         )),
-        None => Err(ApiError::coded(
-            StatusCode::NOT_FOUND,
-            "token_not_found",
+        None => Err(ApiError::from_code(
+            ErrorCode::TokenNotFound,
             "No such live token for this directory",
         )),
     }
@@ -347,9 +334,8 @@ pub async fn create_directory_route(
         .await?
         .is_some()
     {
-        return Err(ApiError::coded(
-            StatusCode::CONFLICT,
-            "directory_exists",
+        return Err(ApiError::from_code(
+            ErrorCode::DirectoryExists,
             "This organization already has a directory",
         ));
     }
@@ -441,9 +427,8 @@ pub async fn create_token_route(
         .filter(|t| t.revoked_at.is_none())
         .count();
     if live as i64 >= lullaby_storage::scim::MAX_LIVE_TOKENS {
-        return Err(ApiError::coded(
-            StatusCode::CONFLICT,
-            "token_limit",
+        return Err(ApiError::from_code(
+            ErrorCode::TokenLimit,
             "A directory holds two tokens at most. Revoke one first",
         ));
     }
