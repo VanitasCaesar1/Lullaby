@@ -1,4 +1,5 @@
-//! Test mode (`[test_mode]`, docs/src/advanced/test-mode.md): the audit of each use. The fixed
+//! Test mode (`[test_mode]`, docs/src/advanced/test-mode.md): the audit of each use, for sign-in,
+//! sign-up and re-authentication codes. The fixed
 //! codes themselves are `EmailOtpService`'s and `SmsService`'s (`with_test_mode`); boot refuses
 //! test mode on production.
 
@@ -16,6 +17,18 @@ pub(super) async fn audit_use(
     purpose: EmailOtpPurpose,
     step: &str,
 ) {
+    audit_email_use(state, Some(headers), email, purpose, step).await;
+}
+
+/// [`audit_use`] for a route that has no request at hand (a re-authentication code sent or
+/// checked deep in a flow): the event then has no IP or user agent.
+pub(super) async fn audit_email_use(
+    state: &AppState,
+    headers: Option<&axum::http::HeaderMap>,
+    email: &str,
+    purpose: EmailOtpPurpose,
+    step: &str,
+) {
     let event = AuditEvent::new(key::TEST_MODE_CODE_USED)
         .actor(AuditActor::system("test_mode"))
         .metadata(serde_json::json!({
@@ -28,7 +41,32 @@ pub(super) async fn audit_use(
         purpose = purpose.as_str(),
         "Test-mode email code used"
     );
-    super::console_audit::record(state, super::console_audit::with_request(event, headers)).await;
+    record(state, event, headers).await;
+}
+
+async fn record(state: &AppState, event: AuditEvent, headers: Option<&axum::http::HeaderMap>) {
+    let event = match headers {
+        Some(headers) => super::console_audit::with_request(event, headers),
+        None => event,
+    };
+    super::console_audit::record(state, event).await;
+}
+
+/// Whether a re-authentication code to `email` is test mode's fixed code.
+pub(super) fn email_reauth_in_test_mode(state: &AppState, email: &str) -> bool {
+    state
+        .email_otp_service
+        .test_mode_code(email, EmailOtpPurpose::Reauth)
+        .is_some()
+}
+
+/// Whether a re-authentication code to `phone` (`OtpAction::Verify`: step-up, re-auth, a phone
+/// being attached, account deletion, merge) is test mode's fixed code.
+pub(super) fn phone_reauth_in_test_mode(state: &AppState, phone: &str) -> bool {
+    state
+        .sms_service
+        .test_mode_code(phone, lullaby_common::OtpAction::Verify)
+        .is_some()
 }
 
 /// Whether `phone` gets the test-mode code for a sign-in or a sign-up (the SMS path).
@@ -39,12 +77,24 @@ pub(super) fn phone_in_test_mode(state: &AppState, phone: &str) -> bool {
         .any(|a| state.sms_service.test_mode_code(phone, a).is_some())
 }
 
-/// [`audit_use`] for a phone number: `step` is `send` or `verify`; the number is kept as a
-/// SHA-256 of its stored form, never in clear.
+/// [`audit_use`] for a phone number's sign-in or sign-up code: `step` is `send` or `verify`; the
+/// number is kept as a SHA-256 of its stored form, never in clear.
 pub(super) async fn audit_phone_use(
     state: &AppState,
     headers: &axum::http::HeaderMap,
     phone: &str,
+    step: &str,
+) {
+    audit_sms_use(state, Some(headers), phone, "sign_in", step).await;
+}
+
+/// [`audit_phone_use`] for any `purpose` (`sign_in`, `reauth`, `phone_attach`,
+/// `account_deletion`, `merge`), with or without the request.
+pub(super) async fn audit_sms_use(
+    state: &AppState,
+    headers: Option<&axum::http::HeaderMap>,
+    phone: &str,
+    purpose: &str,
     step: &str,
 ) {
     let number =
@@ -53,10 +103,10 @@ pub(super) async fn audit_phone_use(
         .actor(AuditActor::system("test_mode"))
         .metadata(serde_json::json!({
             "step": step,
-            "purpose": "sign_in",
+            "purpose": purpose,
             "channel": "sms",
             "identifier_sha256": lullaby_common::sha256_hex(&number),
         }));
-    tracing::warn!(step, "Test-mode SMS code used");
-    super::console_audit::record(state, super::console_audit::with_request(event, headers)).await;
+    tracing::warn!(step, purpose, "Test-mode SMS code used");
+    record(state, event, headers).await;
 }

@@ -298,6 +298,13 @@ pub(crate) async fn verify_code(
             return Err(failed());
         }
     }
+    let test_mode = match channel {
+        ReauthChannel::Sms => super::test_mode::phone_reauth_in_test_mode(state, &destination),
+        ReauthChannel::Email => super::test_mode::email_reauth_in_test_mode(state, &destination),
+    };
+    if test_mode {
+        audit_test_mode(state, channel, &destination, "verify").await;
+    }
 
     // Spend it: of two concurrent requests that both passed verification, one wins the claim.
     // Without a cache there is no atomic claim, so refuse (the OTP services need one anyway).
@@ -420,6 +427,26 @@ pub(crate) async fn send_code_email_first(
     send_code_to(state, user, to).await
 }
 
+/// `TestMode.CodeUsed` for a re-auth code to a test-mode address or number (`purpose`
+/// `reauth`).
+async fn audit_test_mode(state: &AppState, channel: ReauthChannel, destination: &str, step: &str) {
+    match channel {
+        ReauthChannel::Sms => {
+            super::test_mode::audit_sms_use(state, None, destination, "reauth", step).await;
+        }
+        ReauthChannel::Email => {
+            super::test_mode::audit_email_use(
+                state,
+                None,
+                destination,
+                lullaby_core::EmailOtpPurpose::Reauth,
+                step,
+            )
+            .await;
+        }
+    }
+}
+
 async fn send_code_to(
     state: &AppState,
     user: &User,
@@ -433,10 +460,16 @@ async fn send_code_to(
             "Verification codes are temporarily unavailable. Try again shortly.",
         )
     };
-    let enabled = match channel {
-        ReauthChannel::Sms => state.sms_service.is_enabled(),
-        ReauthChannel::Email => state.email_otp_service.is_enabled(),
+    // A test-mode address or number gets the fixed code with its channel off, as at sign-in.
+    let test_mode = match channel {
+        ReauthChannel::Sms => super::test_mode::phone_reauth_in_test_mode(state, &destination),
+        ReauthChannel::Email => super::test_mode::email_reauth_in_test_mode(state, &destination),
     };
+    let enabled = test_mode
+        || match channel {
+            ReauthChannel::Sms => state.sms_service.is_enabled(),
+            ReauthChannel::Email => state.email_otp_service.is_enabled(),
+        };
     if !enabled {
         return Err(channel_down());
     }
@@ -479,6 +512,9 @@ async fn send_code_to(
             (id.to_string(), mask_email(&destination))
         }
     };
+    if test_mode {
+        audit_test_mode(state, channel, &destination, "send").await;
+    }
 
     let binding = ReauthOtpBinding {
         user_id,

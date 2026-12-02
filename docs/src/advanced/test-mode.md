@@ -20,11 +20,16 @@ allow_loopback_http_issuer = false                           # TEST_MODE_ALLOW_L
   `+91 00000 00001` and `+910000000001` are the same number. No SMS is sent and no provider is asked to send or check
   the code: not Message Central (whose VerifyNow normally makes and checks codes itself), not the webhook, none. It
   works with SMS off. Every other number goes to the provider as usual.
-- Only sign-in and sign-up codes: re-authentication, recovery, password reset, attaching a phone, account merge, SSO
-  linking and setup-link codes are always real.
+- Re-authentication codes get `code` too, so an app's sensitive flows can be tested without a mailbox or a phone: the
+  code a step-up or re-auth sends (`/account/step-up/otp`, `/account/reauth/otp`), the code to a phone being attached
+  (`/phone/attach/*`), the account-deletion code and an account merge's SMS code. Sign-in already gives a test login
+  to whoever knows `code`, so these add nothing to what it opens. Recovery, password reset, SSO linking, a merge's
+  email code and setup-link codes are always real.
 - Each use is audited: `TestMode.CodeUsed` with `step` (`send` or `verify`), `purpose` and the address's or number's
   SHA-256 (`identifier_sha256`; for a number, of its stored form), never the value itself; an SMS use also carries
-  `channel: "sms"`. The log warns at boot that test mode is on.
+  `channel: "sms"`. An SMS use's `purpose` is `sign_in`, `reauth`, `phone_attach`, `account_deletion` or `merge`; an
+  email use's is the code's purpose (`sign_in`, `sign_up`, `reauth`). A re-authentication use may have no IP or user
+  agent: some of those codes are sent deep in a flow, with no request at hand. The log warns at boot that test mode is on.
 - `allow_loopback_http_issuer` (default `false`, env `TEST_MODE_ALLOW_LOOPBACK_HTTP_ISSUER`) lets an organization's
   OpenID Connect provider be an `http://` issuer, such as a second Lullaby on `http://127.0.0.1`. It exists for the
   browser test suite's stub identity provider, needs no identifiers or code, and with it off the organization SSO

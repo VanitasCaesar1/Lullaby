@@ -223,7 +223,8 @@ pub struct SmsService {
     product_name: RwLock<String>,
     cache: Option<Arc<CacheStore>>,
     observer: Option<Arc<dyn DeliveryObserver>>,
-    /// `[test_mode]`: fixed sign-in and sign-up codes for matching numbers, never sent.
+    /// `[test_mode]`: fixed sign-in, sign-up and re-authentication codes for matching numbers, never
+    /// sent.
     test_mode: Option<Arc<lullaby_common::config::TestModeConfig>>,
 }
 
@@ -240,17 +241,22 @@ impl SmsService {
         }
     }
 
-    /// Turn on test mode (`[test_mode]`; the caller has refused it on production): a sign-in or
-    /// sign-up code for a matching number is the fixed code, made and checked here; no provider
+    /// Turn on test mode (`[test_mode]`; the caller has refused it on production): a sign-in,
+    /// sign-up or re-authentication code for a matching number is the fixed code, made and checked here; no provider
     /// (Message Central, the webhook or any other) is asked to send or check it.
     pub fn with_test_mode(mut self, test_mode: lullaby_common::config::TestModeConfig) -> Self {
         self.test_mode = test_mode.is_enabled().then(|| Arc::new(test_mode));
         self
     }
 
-    /// The fixed test-mode code `phone` gets for `action`, if any (sign-in and sign-up only).
+    /// The fixed test-mode code `phone` gets for `action`, if any: sign-in, sign-up and
+    /// re-authentication (`Verify`: step-up, re-auth, a phone being attached, account deletion and
+    /// merge). A password reset or a recovery code is always real.
     pub fn test_mode_code(&self, phone: &str, action: OtpAction) -> Option<String> {
-        if !matches!(action, OtpAction::Login | OtpAction::Register) {
+        if !matches!(
+            action,
+            OtpAction::Login | OtpAction::Register | OtpAction::Verify
+        ) {
             return None;
         }
         self.test_mode
@@ -627,6 +633,35 @@ impl SmsService {
 
 #[cfg(test)]
 mod tests {
+
+    /// Test mode gives the fixed code to sign-in, sign-up and re-authentication codes; a password
+    /// reset or a recovery code is always real.
+    #[test]
+    fn test_mode_covers_sign_in_sign_up_and_re_authentication_only() {
+        let svc = SmsService::new(SmsConfig::default(), "Acme").with_test_mode(
+            lullaby_common::config::TestModeConfig {
+                identifiers: vec!["+9100000*".into()],
+                code: Some("424242".into()),
+                ..Default::default()
+            },
+        );
+        for action in [OtpAction::Login, OtpAction::Register, OtpAction::Verify] {
+            assert_eq!(
+                svc.test_mode_code("+910000012345", action).as_deref(),
+                Some("424242"),
+                "{action:?}"
+            );
+        }
+        for action in [OtpAction::PasswordReset, OtpAction::Recovery] {
+            assert_eq!(
+                svc.test_mode_code("+910000012345", action),
+                None,
+                "{action:?}"
+            );
+        }
+        assert_eq!(svc.test_mode_code("+919876543210", OtpAction::Verify), None);
+    }
+
     use super::*;
     use lullaby_common::CacheConfig;
 

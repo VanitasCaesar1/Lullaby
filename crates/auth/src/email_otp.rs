@@ -144,7 +144,8 @@ pub struct EmailOtpService {
     otp_length: u32,
     otp_expiry_secs: u64,
     max_attempts: u32,
-    /// `[test_mode]`: fixed sign-in and sign-up codes for matching addresses, never mailed.
+    /// `[test_mode]`: fixed sign-in, sign-up and re-authentication codes for matching addresses,
+    /// never mailed.
     test_mode: Option<Arc<lullaby_common::config::TestModeConfig>>,
 }
 
@@ -160,16 +161,20 @@ impl EmailOtpService {
         }
     }
 
-    /// Turn on test mode (`[test_mode]`; the caller has refused it on production): a sign-in or
-    /// sign-up code for a matching address is the fixed code and is not sent.
+    /// Turn on test mode (`[test_mode]`; the caller has refused it on production): a sign-in,
+    /// sign-up or re-authentication code for a matching address is the fixed code and is not sent.
     pub fn with_test_mode(mut self, test_mode: lullaby_common::config::TestModeConfig) -> Self {
         self.test_mode = test_mode.is_enabled().then(|| Arc::new(test_mode));
         self
     }
 
-    /// The fixed test-mode code `email` gets for `purpose`, if any (sign-in and sign-up only).
+    /// The fixed test-mode code `email` gets for `purpose`, if any: sign-in, sign-up and
+    /// re-authentication. Recovery, SSO-link, merge and setup-link codes are always real.
     pub fn test_mode_code(&self, email: &str, purpose: EmailOtpPurpose) -> Option<String> {
-        if !matches!(purpose, EmailOtpPurpose::SignIn | EmailOtpPurpose::SignUp) {
+        if !matches!(
+            purpose,
+            EmailOtpPurpose::SignIn | EmailOtpPurpose::SignUp | EmailOtpPurpose::Reauth
+        ) {
             return None;
         }
         self.test_mode
@@ -482,6 +487,47 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
 
 #[cfg(test)]
 mod tests {
+
+    /// Test mode gives the fixed code to sign-in, sign-up and re-authentication codes; recovery,
+    /// SSO-link, merge and setup-link codes are always real.
+    #[test]
+    fn test_mode_covers_sign_in_sign_up_and_re_authentication_only() {
+        let svc = EmailOtpService::new(enabled_email_service(), 600).with_test_mode(
+            lullaby_common::config::TestModeConfig {
+                identifiers: vec!["*+qa@example.invalid".into()],
+                code: Some("424242".into()),
+                ..Default::default()
+            },
+        );
+        for purpose in [
+            EmailOtpPurpose::SignIn,
+            EmailOtpPurpose::SignUp,
+            EmailOtpPurpose::Reauth,
+        ] {
+            assert_eq!(
+                svc.test_mode_code("a+qa@example.invalid", purpose)
+                    .as_deref(),
+                Some("424242"),
+                "{purpose:?}"
+            );
+        }
+        for purpose in [
+            EmailOtpPurpose::Recovery,
+            EmailOtpPurpose::SsoLink,
+            EmailOtpPurpose::Merge,
+        ] {
+            assert_eq!(
+                svc.test_mode_code("a+qa@example.invalid", purpose),
+                None,
+                "{purpose:?}"
+            );
+        }
+        assert_eq!(
+            svc.test_mode_code("a@example.invalid", EmailOtpPurpose::Reauth),
+            None
+        );
+    }
+
     use super::*;
     use lullaby_common::{CacheConfig, EmailConfig};
 

@@ -254,3 +254,105 @@ async fn any_other_number_still_goes_to_the_provider() {
     assert_eq!(res.status, StatusCode::BAD_REQUEST, "{}", res.text());
     assert!(steps(&other).await.is_empty());
 }
+
+/// The audited uses of test mode for `number`, as `purpose:step`.
+async fn uses(number: &str) -> Vec<String> {
+    let pool = sqlx::PgPool::connect(&test_database_url().unwrap())
+        .await
+        .unwrap();
+    let rows: Vec<(String, String)> = sqlx::query_as(
+        "SELECT metadata->>'purpose', metadata->>'step' FROM audit_logs WHERE key = 'TestMode.CodeUsed' \
+         AND metadata->>'identifier_sha256' = $1 ORDER BY timestamp",
+    )
+    .bind(lullaby_common::sha256_hex(number))
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    rows.into_iter()
+        .map(|(purpose, step)| format!("{purpose}:{step}"))
+        .collect()
+}
+
+/// A test number's step-up code is the fixed code too (a re-authentication code, `Verify`), so an
+/// app's step-up and phone-change flows can be tested without a phone: no provider is asked, each
+/// use is audited with its purpose, and a wrong code still fails.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_test_numbers_step_up_code_is_the_fixed_code_and_is_audited() {
+    let (base, calls) = provider().await;
+    let Some((_redis, app)) = app(&base, None).await else {
+        return;
+    };
+    let own = own_ip();
+    let ip = own.as_str();
+    let (_, number) = test_number();
+    let signed_in = sign_in(&app, &number, ip).await;
+    assert_eq!(signed_in.status, StatusCode::OK, "{}", signed_in.text());
+    let bearer = format!(
+        "Bearer {}",
+        signed_in.json()["access_token"].as_str().unwrap()
+    );
+    let auth = [("x-real-ip", ip), ("authorization", bearer.as_str())];
+
+    let sent = request_json_with(
+        &app,
+        Method::POST,
+        "/account/step-up/otp",
+        &json!({}),
+        &auth,
+    )
+    .await;
+    assert_eq!(sent.status, StatusCode::OK, "{}", sent.text());
+    assert_eq!(sent.json()["channel"], "sms", "{}", sent.text());
+    let request_id = sent.json()["request_id"].as_str().unwrap().to_string();
+
+    let wrong = request_json_with(
+        &app,
+        Method::POST,
+        "/account/step-up",
+        &json!({ "purpose": "account_delete", "method": "otp", "request_id": request_id, "otp": "000000" }),
+        &auth,
+    )
+    .await;
+    assert_eq!(wrong.status, StatusCode::UNAUTHORIZED, "{}", wrong.text());
+
+    let sent = request_json_with(
+        &app,
+        Method::POST,
+        "/account/step-up/otp",
+        &json!({}),
+        &auth,
+    )
+    .await;
+    assert_eq!(sent.status, StatusCode::OK, "{}", sent.text());
+    let request_id = sent.json()["request_id"].as_str().unwrap().to_string();
+    let proved = request_json_with(
+        &app,
+        Method::POST,
+        "/account/step-up",
+        &json!({ "purpose": "account_delete", "method": "otp", "request_id": request_id, "otp": CODE }),
+        &auth,
+    )
+    .await;
+    assert!(proved.status.is_success(), "{}", proved.text());
+    assert!(
+        proved.json()["proof_token"].is_string(),
+        "{}",
+        proved.text()
+    );
+
+    assert!(
+        calls.lock().unwrap().is_empty(),
+        "the provider was called: {:?}",
+        calls.lock().unwrap()
+    );
+    assert_eq!(
+        uses(&number).await,
+        [
+            "sign_in:send",
+            "sign_in:verify",
+            "reauth:send",
+            "reauth:send",
+            "reauth:verify"
+        ]
+    );
+}

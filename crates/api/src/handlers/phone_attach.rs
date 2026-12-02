@@ -257,7 +257,9 @@ pub async fn phone_attach_send(
         }
     }
 
-    if !state.sms_service.is_enabled() {
+    // A test-mode number gets the fixed code with SMS off, as at sign-in.
+    let test_mode = super::test_mode::phone_reauth_in_test_mode(&state, &phone);
+    if !state.sms_service.is_enabled() && !test_mode {
         return Err(ApiError::from_code(
             ErrorCode::PhoneNotConfigured,
             "Phone authentication is not configured",
@@ -295,10 +297,15 @@ pub async fn phone_attach_send(
         )
         .await
     {
-        Ok(pending) => Ok(Json(PhoneAttachSendResponse {
-            request_id: pending.request_id.to_string(),
-            message: "OTP sent".into(),
-        })),
+        Ok(pending) => {
+            if pending.test_mode {
+                super::test_mode::audit_sms_use(&state, None, &phone, "phone_attach", "send").await;
+            }
+            Ok(Json(PhoneAttachSendResponse {
+                request_id: pending.request_id.to_string(),
+                message: "OTP sent".into(),
+            }))
+        }
         Err(e) => {
             tracing::error!(user_id = %user_id, "phone attach OTP send failed: {}", e);
             Err(ApiError::from_code(
@@ -405,6 +412,10 @@ pub async fn phone_attach_verify(
             ErrorCode::InvalidCode,
             "Invalid OTP code",
         ));
+    }
+    if super::test_mode::phone_reauth_in_test_mode(&state, &phone) {
+        super::test_mode::audit_sms_use(&state, Some(&headers), &phone, "phone_attach", "verify")
+            .await;
     }
 
     let attachment = super::factor_anchor::phone_attachment(

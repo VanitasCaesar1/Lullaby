@@ -257,6 +257,18 @@ pub async fn start_deletion_otp(
             .await;
         return Err(CodedError::unavailable());
     };
+    if let DeletionOtpDestination::Sms { phone_e164 } = &destination {
+        if super::test_mode::phone_reauth_in_test_mode(&state, phone_e164) {
+            super::test_mode::audit_sms_use(
+                &state,
+                Some(&headers),
+                phone_e164,
+                "account_deletion",
+                "send",
+            )
+            .await;
+        }
+    }
     if !state
         .storage
         .account_deletion()
@@ -353,6 +365,14 @@ pub async fn verify_deletion_otp(
     };
     if !verified {
         return Err(error(StatusCode::UNAUTHORIZED, "invalid_code"));
+    }
+    if challenge.channel != "email" {
+        if let Some(phone) = challenge.phone_e164.as_deref() {
+            if super::test_mode::phone_reauth_in_test_mode(&state, phone) {
+                super::test_mode::audit_sms_use(&state, None, phone, "account_deletion", "verify")
+                    .await;
+            }
+        }
     }
 
     let proof = opaque("dpr_");

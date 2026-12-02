@@ -686,6 +686,11 @@ async fn send_donor_code(
             )
         }
     })?;
+    if binding.channel == CodeChannel::Sms
+        && super::test_mode::phone_reauth_in_test_mode(state, &binding.destination)
+    {
+        super::test_mode::audit_sms_use(state, None, &binding.destination, "merge", "send").await;
+    }
     let json = serde_json::to_string(&binding).map_err(|e| internal("merge binding", e))?;
     state
         .storage
@@ -770,6 +775,11 @@ async fn verify_donor_code(
                 CODE_REJECTED,
             ));
         }
+    }
+    if binding.channel == CodeChannel::Sms
+        && super::test_mode::phone_reauth_in_test_mode(state, &binding.destination)
+    {
+        super::test_mode::audit_sms_use(state, None, &binding.destination, "merge", "verify").await;
     }
 
     // Spend it: of two concurrent confirms that both passed the check, one wins the binding.
