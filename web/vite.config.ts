@@ -1,27 +1,35 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { resolve } from 'path'
+import { resolve } from 'node:path'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
-    alias: { '@': resolve(__dirname, 'src') },
+    alias: { '@': resolve(import.meta.dirname, 'src') },
   },
   build: {
     outDir: '../static',
     emptyOutDir: false,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        // react-dom was landing in the entry chunk (the object form only follows each package's main file), so
-        // every deploy re-downloaded it. One stable vendor chunk is cached across deploys.
-        manualChunks(id: string) {
-          if (/node_modules\/(react|react-dom|scheduler|react-router)\//.test(id)) return 'react-vendor'
-          // The flow code (the hook and the definitions) is one chunk, loaded with the first page that runs a flow.
-          // Rollup adds to a manual chunk the modules only it imports (the step components, a few helpers), so the
-          // built chunk is larger than the flow code: `check:size` measures the flow code itself
-          // (docs/designs/flows-and-contracts.md, Non-Functional Requirements, and scripts/check-flow-size.mjs).
-          if (/\/src\/flows\//.test(id)) return 'flows'
+        codeSplitting: {
+          groups: [
+            // react-dom was landing in the entry chunk, so every deploy re-downloaded it. One stable vendor chunk is
+            // cached across deploys.
+            {
+              name: 'react-vendor',
+              test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/,
+              priority: 2,
+            },
+            // The flow code (the hook and the definitions) is one chunk, loaded with the first page that runs a flow
+            // (the sign-in page, so the entry preloads it). Rolldown adds the group's dependencies to the chunk (the
+            // step components and the UI they share), so the built chunk is much larger than the flow code; turning
+            // that off splits it into dozens of small chunks with no fewer bytes on sign-in. `check:size` measures the
+            // flow code itself (docs/designs/flows-and-contracts.md, Non-Functional Requirements, and
+            // scripts/check-flow-size.mjs).
+            { name: 'flows', test: /[\\/]src[\\/]flows[\\/]/, priority: 1 },
+          ],
         },
       },
     },

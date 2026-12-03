@@ -28,7 +28,7 @@ async function loadDefinitions() {
     server: { middlewareMode: true, hmr: false, watch: null },
     optimizeDeps: { noDiscovery: true, include: [] },
     resolve: { alias: { '@': path.join(webRoot, 'src') } },
-    esbuild: { jsx: 'automatic' },
+    oxc: { jsx: { runtime: 'automatic' } },
   })
   try {
     const { FLOW_LIST } = await server.ssrLoadModule('/src/flows/index.ts')

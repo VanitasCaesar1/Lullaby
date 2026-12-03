@@ -100,6 +100,8 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
   "Create account" for a client with `passwordless_sign_up`.
 - `APPLE_BUNDLE_ID`, `GOOGLE_IOS_CLIENT_ID` and `GOOGLE_ANDROID_CLIENT_ID` take comma-separated lists (an app ships
   several bundle ids).
+- `web/` builds with Vite 8 (Rolldown and Oxc) instead of Vite 6, with `@vitejs/plugin-react` 6 and Tailwind CSS
+  4.3. The chunks the sign-in page loads are the same four, at the same size.
 
 ### Fixed
 

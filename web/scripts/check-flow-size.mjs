@@ -8,9 +8,9 @@
 //
 // What is measured: `src/flows/` bundled and minified as the production build does it, with everything outside it left
 // out (React, the router, `@/lib`, the step components): the code the flows add. The built `flows-*.js` chunk of
-// `vite.config.ts` is not that number, because Rollup also puts into a manual chunk the modules only it imports (the
-// step components and a few helpers); this script reports the chunk's size next to it, and fails when pages import the
-// flows and the build made no such chunk (the chunk rule stopped matching).
+// `vite.config.ts` is not that number, because Rolldown also puts into a chunk group the modules it depends on (the
+// step components and the UI they share); this script reports the chunk's size next to it, and fails when pages import
+// the flows and the build made no such chunk (the chunk rule stopped matching).
 //
 // The limit is a reviewed edit, never an automatic one: change LIMIT_BYTES in a commit that says why.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
@@ -55,9 +55,9 @@ async function measureFlowCode() {
     logLevel: 'silent',
     build: {
       write: false,
-      minify: 'esbuild',
+      minify: 'oxc',
       lib: { entry: { useFlow: entries.useFlow, index: entries.index }, formats: ['es'] },
-      rollupOptions: {
+      rolldownOptions: {
         // A relative import is inside `src/flows/`; every other import (a package, `@/…`) is not the flow code.
         external: (id) => !id.startsWith('.') && !path.isAbsolute(id),
       },
@@ -104,10 +104,10 @@ console.log(`flow code: ${kb(bytes)} gzipped over ${files} files (limit ${kb(LIM
 
 const built = chunks(dist)
 for (const file of built) {
-  console.log(`built chunk ${path.basename(file)}: ${kb(gzipSync(readFileSync(file), { level: 9 }).length)} gzipped (the flow code and the modules only it imports)`)
+  console.log(`built chunk ${path.basename(file)}: ${kb(gzipSync(readFileSync(file), { level: 9 }).length)} gzipped (the flow code and the modules it depends on)`)
 }
 if (built.length === 0 && pagesImportFlows()) {
-  console.error('check-flow-size: pages import the flows but the build has no flows-*.js chunk. Check manualChunks in vite.config.ts.')
+  console.error('check-flow-size: pages import the flows but the build has no flows-*.js chunk. Check codeSplitting in vite.config.ts.')
   process.exit(1)
 }
 if (bytes > LIMIT_BYTES) {
