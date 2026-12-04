@@ -98,7 +98,7 @@ The routes people sign in through use the plain shape:
 - Rewording a server message changes what the sign-in page does, and no test notices. The person sees those messages
   in English whatever their language.
 
-Borrro's phone app, the first integrator, does the same: it matches Lullaby's English with regular expressions. It
+The first integrator's phone app does the same: it matches Lullaby's English with regular expressions. It
 hasn't shipped its move to Lullaby yet.
 
 ### Contracts drift because nothing checks them
@@ -128,7 +128,7 @@ hasn't shipped its move to Lullaby yet.
 
 ### Why now
 
-Borrro signs everyone in through Lullaby, and other integrators will follow at 1.0. Each gap costs little to fix while
+The first integrator signs everyone in through Lullaby, and other integrators will follow at 1.0. Each gap costs little to fix while
 there is one integrator, and a lot once integrators depend on today's accidents: the refresh behaviour, the English
 messages, a parameter that happens to work.
 
@@ -197,7 +197,7 @@ messages, a parameter that happens to work.
     parameters in §2, server-side terms enforcement, and the magic-link MFA step, which close existing gaps.
 *   **Moving the console's pages onto flow definitions.** The console is a tool. It gets the error contract (Goal 3)
     in English only.
-*   **Native SDK screens and embeddable components.** Apps such as Borrro's draw their own screens. Their contract is
+*   **Native SDK screens and embeddable components.** Native apps draw their own screens. Their contract is
     the API, which Goals 3 to 5 cover, and the sign-in counters count their calls too.
 *   **Moving the consent and signed-out pages into the React frame.** `design-system.md` Phase 4 does this. This work
     depends on it and puts consent on a definition only afterwards.
@@ -538,7 +538,7 @@ adds only the server forwarding and the `no-referrer` header (`security_headers.
 - whether it carries `retry_after`;
 - its audience: `hosted`, `account` or `admin`. A code's audience comes from the route that sends it.
 
-The codes the hosted pages, the flows and Borrro branch on:
+The codes the hosted pages, the flows and the first integrator branch on:
 
 | Code | Status | `retry_after` | Audience |
 |---|---|---|---|
@@ -567,7 +567,7 @@ A blank status is the one status that code's routes send today (the first rule b
 - Coarse labels (`validation_failed`, `forbidden`) are split before 1.0 wherever a hosted page needs a precise
   message. `unauthorized` is reserved for bodiless refusals from middleware: handlers that send a 401 with their own
   reason use that reason's code.
-- Codes Borrro already uses keep their spelling: `method_disabled`, `captcha_required`, `sso_required`,
+- Codes the first integrator already uses keep their spelling: `method_disabled`, `captcha_required`, `sso_required`,
   `otp_unavailable`, `password_login_disabled`.
 - From 1.0, a code is never renamed, and a minor release adds a code only for a new situation (§4.3). The splits above
   happen before 1.0.
@@ -598,8 +598,8 @@ integrators before 1.0, and the first-party clients change with it:
 - `@lullaby/auth-client` reads both shapes until 0.6.0 (it is 0.4.0 today). Its `isTokenRefusal` accepts the old 401
   body and the new one, and a test replays both. The new match requires the keys to be exactly `{error, message}`
   with `error === "unauthorized"`.
-- Borrro's app reads codes before its move to Lullaby ships. Its regular expressions (`borrro-mobile/…/helpers.ts`)
-  are replaced, mapped from the table in §3.2, and a test in Borrro replays Lullaby's error answers.
+- The first integrator's app reads codes before its move to Lullaby ships. Its regular expressions are replaced,
+  mapped from the table in §3.2, and a test in that app replays Lullaby's error answers.
 - The auth-client fallback is removed in auth-client 0.6.0.
 
 ### 4. The contract registry
@@ -762,7 +762,7 @@ steps call no route at all. The web's step ids stay internal and free to change.
 - `lullaby_auth_requests_total{route,outcome,client}` counts requests on the sign-in and account routes. `outcome` is
   `ok`, a 2xx outcome (§1.1) or an `ErrorCode`.
 - `lullaby_sign_ins_total{route,client}` counts completed sign-ins on the routes that issue tokens or a web session.
-  Native routes are included, so Borrro's sign-ins count even though they never load the hosted pages.
+  Native routes are included, so a native app's sign-ins count even though they never load the hosted pages.
 - **`route`** comes from `route_policy.rs`'s `ClassedRoutes` record, the declared table that already lists every
   route. There is no third list.
 - **`client`** is the `client_id` of a client the operator registered, `dynamic` for a client created by dynamic
@@ -856,8 +856,8 @@ and `css.rs` is at `CONTRACT_VERSION` 2.
 | E | **Phase 5:** consent, recovery, device and organization setup on definitions; the before-1.0 registry lists (§4.1); the compatibility docs | after C | Consent and the signed-out page are already in the React frame (design-system Phase 4). |
 
 - Each phase ends green: the existing gates, the contract check and, from B onward, the browser suite.
-- Each phase reaches the operator's development deployment before a release. For Borrro, that is
-  `id-dev.borrro.com` before `id.borrro.com`.
+- Each phase reaches the operator's development deployment before a release. For the first
+  integrator, that is its development identity host before its production one.
 
 --------------------------------------------------------------------------------
 
@@ -1032,7 +1032,7 @@ and `css.rs` is at `CONTRACT_VERSION` 2.
 | CI time grows with the matrix | Slow pull requests | PR subset with 4 shards (≤ 10 min); full matrix on main (≤ 30 min) | §5.3 |
 | Metric cardinality | `/metrics` grows without bound | `route` from the declared route record, `outcome` from `ErrorCode`; `client` is a registered `client_id`, `dynamic` or `none` | §6.1 |
 | Collision with the design-system build | Conflicting rewrites of `UniversalLogin.tsx` | The fixed order of work | §9 |
-| The pre-1.0 error-shape change | First-party clients break | auth-client reads both shapes until 0.6.0; Borrro reads codes before its move ships; each batch ships server and web together | §3.4 |
+| The pre-1.0 error-shape change | First-party clients break | auth-client reads both shapes until 0.6.0; the first integrator reads codes before its move ships; each batch ships server and web together | §3.4 |
 | A hosted page left open across an upgrade | Wrong messages, lost steps | Hashed assets (a reload fixes it); generic fallback text for unknown codes; versioned `history.state` | §8 |
 | Email addresses in URLs and logs | Personal data in third-party logs | URL stripping (parked copies too), `Referrer-Policy` on `/universal-login` and `/magic/*`, documented redaction | §2, NFRs |
 | The rewrite changes behaviour nobody wrote down | Regressions | The browser suite records today's behaviour before Phase 3 (known bugs marked as expected failures) | §5, §9 |
@@ -1105,8 +1105,8 @@ items 11 and 12 land in one pull request.
       `InternalErasureError`) and the `json!({"error": …})` bodies add their own. Each pull request in 1a–1c lists the
       codes it adds, with status, source site and audience.
     - A code's audience comes from the route that sends it.
-    - The codes the hosted pages and Borrro branch on are named now, with the spelling the server and Borrro already
-      use:
+    - The codes the hosted pages and the first integrator branch on are named now, with the spelling the server and
+      that app already use:
 
       | Code | Status | `retry_after` | Audience |
       |---|---|---|---|
@@ -1505,16 +1505,15 @@ items 11 and 12 land in one pull request.
       from the built files and compares them with `contracts/auth-client.txt`, with `UPDATE_CONTRACTS=1` to write it.
     - `CHANGELOG.md` records 0.5.0 and states that the old-body fallback is removed in 0.6.0.
 
-#### 25. Borrro (separate repository, `borrro-mobile/`; before Borrro's move to Lullaby ships)
+#### 25. The first integrator's app (separate repository; before its move to Lullaby ships)
 *   **Type / Scope:** first-party client.
 *   **Proposed Changes:**
-    - `borrro-mobile/src/features/auth/flow/helpers.ts`: `codeOf` maps `LullabyError.error` (which already holds
-      Lullaby's `error` field) to Borrro's `AuthErrorCode` by item 1's table, and `PATTERNS` is deleted. It starts after
-      batch 1a lands, because 1a sends the codes. Borrro's extra codes (`captcha_failed`,
+    - The app's auth helpers: `codeOf` maps `LullabyError.error` (which already holds Lullaby's `error` field) to the
+      app's own error codes by item 1's table, and the English patterns are deleted. It starts after batch 1a lands,
+      because 1a sends the codes. The app's extra codes (`captcha_failed`,
       `social_provider_not_configured`, `invalid_grant`) are in that table.
     - `helpers.test.ts` replays Lullaby's error answers through its `refusal` helper, with the new bodies.
-    - The work is tracked in Borrro's `brain/` auth notes (`brain/02 Architecture/Auth and identity.md`), linked from
-      this item.
+    - The work is tracked in that app's repository.
 
 ### Phase 2: The browser suite (order B)
 
@@ -1895,9 +1894,9 @@ items 11 and 12 land in one pull request.
     - `scripts/smoke.sh` (with `LULLABY_SMOKE_DATABASE_URL=postgres://localhost/lullaby_test_smoke`) and `scripts/e2e.sh`;
     - the browser suite: `cd web && E2E_MATRIX=pr npm run e2e` on pull requests and `E2E_MATRIX=full npm run e2e` on
       `main`. All six projects pass, and no CUJ spec is `fixme`, before a release.
-*   **On the operator's development deployment** (Borrro: `id-dev.borrro.com`):
+*   **On the operator's development deployment**:
     - walk CUJs 1–5 and 7 by hand once (CUJ 6 comes from the CI run of the full matrix);
-    - sign in from Borrro's app, which maps codes and no longer matches English;
+    - sign in from the first integrator's app, which maps codes and no longer matches English;
     - read `lullaby_auth_requests_total` and `lullaby_sign_ins_total` from `/metrics`.
 *   **Success measures after release:**
     - In the six months after release, no bug report on the hosted pages is traced to two pages finishing a sign-in
