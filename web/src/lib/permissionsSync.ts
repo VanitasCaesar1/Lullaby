@@ -3,7 +3,7 @@
  * (`pages/dashboard/PermissionsSync.tsx`) is thin; the shapes of the server's answers, how a run
  * reads, which relations are the risk and when polling has seen the new run live here, so they are
  * tested without a DOM. Server side: `crates/api/src/handlers/authz_admin.rs`; the mapping and the
- * order to turn the mirror on are in `docs/src/advanced/openfga.md`. The page shows only when the
+ * order to turn the mirror on are in `site/content/docs/operations/openfga.mdx`. The page shows only when the
  * server has the mirror configured (it names the `authz.*` capabilities only then).
  */
 import type { TagTone } from '@/components/soft/soft-kit'
@@ -144,7 +144,7 @@ export function runVerdict(run: ReconcileRun): { tone: 'positive' | 'warning' | 
   return { tone: 'positive', text: 'OpenFGA and the tables agree.' }
 }
 
-/** The steps from `docs/src/advanced/openfga.md` "Turning the mirror on", in plain words. Read-only text. */
+/** The steps from `site/content/docs/operations/openfga.mdx` "Turning the mirror on", in plain words. Read-only text. */
 export const WRITER_CHECKLIST: ReadonlyArray<{ title: string; detail: string }> = [
   {
     title: 'Run the report-only check with the writer still off',

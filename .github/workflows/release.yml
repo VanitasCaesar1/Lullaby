@@ -8,7 +8,7 @@
 # A tag is built only if its commit passed the full browser matrix (the `e2e-full` job of ci.yml on main) and no
 # CUJ spec is marked `test.fixme` (docs/designs/flows-and-contracts.md section 5.3).
 #
-# How to cut a release: docs/src/getting-started/upgrading.md ("Making a release").
+# How to cut a release: site/content/docs/getting-started/upgrading.mdx ("Making a release").
 name: Release
 
 on:

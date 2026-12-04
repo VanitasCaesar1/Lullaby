@@ -1,4 +1,4 @@
-//! Abuse protection: the keyed hashes behind every counter (`docs/src/advanced/protection.md`).
+//! Abuse protection: the keyed hashes behind every counter (`site/content/docs/operations/protection.mdx`).
 //!
 //! A counter key or set member is `HMAC-SHA-256(PROTECTION_KEY, domain || 0x00 || value)`
 //! truncated to 16 hex characters, so a stolen cache or log cannot be brute-forced back to an

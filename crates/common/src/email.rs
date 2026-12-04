@@ -39,7 +39,7 @@ impl EmailProviderKind {
     }
 }
 
-/// Email configuration (`[email]`). See `docs/src/advanced/messaging.md`.
+/// Email configuration (`[email]`). See `site/content/docs/operations/messaging.mdx`.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct EmailConfig {
     /// Which provider sends mail (`EMAIL_PROVIDER`). Unset: Resend when `RESEND_API_KEY` is set,

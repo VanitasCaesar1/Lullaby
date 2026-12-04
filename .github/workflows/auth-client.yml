@@ -1,7 +1,7 @@
 # Builds and tests packages/auth-client (`@lullaby/auth-client`) and packs it. Manual only: no
 # publish target is decided yet, so the default run is `npm publish --dry-run`; a real publish
 # needs `publish: true` and an `NPM_TOKEN` secret allowed to publish the `@lullaby` scope.
-# (Docs: docs/src/guides/developer-guide.md, "TypeScript client and OpenAPI".)
+# (Docs: site/content/docs/guides/developer-guide.mdx, "TypeScript client and OpenAPI".)
 name: auth-client (manual)
 
 on:

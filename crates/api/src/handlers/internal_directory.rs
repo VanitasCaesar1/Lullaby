@@ -1,5 +1,5 @@
 //! The machine directory: a machine client provisions organizations, memberships and global
-//! roles by id (`docs/src/advanced/machine-clients.md`). Every change reaches the token claims
+//! roles by id (`site/content/docs/clients/machine-clients.mdx`). Every change reaches the token claims
 //! and, when the OpenFGA mirror is on, its queue (`authz_sync.rs`) as a console change would. Every call is
 //! idempotent: repeating it changes nothing and audits nothing.
 //!

@@ -229,7 +229,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             crate::ratelimit::public_rate_limit_middleware,
         ));
 
-    // The browser session of the Lullaby web app (docs/src/advanced/admin-console.md): the strict
+    // The browser session of the Lullaby web app (site/content/docs/operations/admin-console.mdx): the strict
     // rate limit on top of the public one, and the same-origin check inside the handlers.
     let web_session_routes = ClassedRoutes::public()
         .post("/web/session", crate::web_session::create_web_session)
@@ -1512,7 +1512,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
                 )),
         );
 
-    // Machine-client routes (`docs/src/advanced/machine-clients.md`): any machine client
+    // Machine-client routes (`site/content/docs/clients/machine-clients.mdx`): any machine client
     // holding the route's scope (`service_middleware`); no client id is special. These share the
     // strict rate limit, which runs first.
     let internal_routes = Router::new()

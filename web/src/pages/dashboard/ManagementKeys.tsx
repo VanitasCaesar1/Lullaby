@@ -20,7 +20,7 @@ import { fmt } from '@/lib/utils'
 
 /**
  * Management keys: bearer credentials for the admin API, for scripts and infrastructure as code
- * (docs/src/advanced/management-api.md). Owner only. Creating one asks the person to confirm it is them; the secret is
+ * (site/content/docs/operations/management-api.mdx). Owner only. Creating one asks the person to confirm it is them; the secret is
  * shown once. A key acts as the Owner who made it, capped at the Admin role and at its scopes.
  */
 export default function ManagementKeys() {

@@ -1,4 +1,4 @@
-//! Data-subject rights requests (`docs/src/advanced/privacy.md`).
+//! Data-subject rights requests (`site/content/docs/operations/privacy.mdx`).
 //!
 //! A person asks for access, correction, erasure, grievance redress or a nomination through
 //! their account; staff work the queue. Every request has a `due_at` 30 days after it was

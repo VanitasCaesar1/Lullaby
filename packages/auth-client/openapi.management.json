@@ -1773,7 +1773,7 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "lsa_<live|dev>_<id>.<secret>",
-        "description": "A management key, or the console's browser session. See docs/src/advanced/management-api.md for the scopes each route needs."
+        "description": "A management key, or the console's browser session. See site/content/docs/operations/management-api.mdx for the scopes each route needs."
       }
     }
   }

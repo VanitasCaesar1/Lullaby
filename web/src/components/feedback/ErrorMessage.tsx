@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 /*
- * The one way to show an error (docs/src/design/components.md, "ErrorMessage").
+ * The one way to show an error (site/content/docs/design/components.mdx, "ErrorMessage").
  *
  * - `block` (the default): a tinted danger card, for an error about a whole form, step or action.
  * - `inline`: one line of danger text under a field. Give it an `id` and point the field's `aria-describedby` at it
@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
  * keeps an empty alert region mounted so an error that arrives later is announced even where a screen reader
  * ignores newly inserted alerts.
  *
- * Copy: "Couldn't [do the thing]." then what to do (docs/src/design/content.md).
+ * Copy: "Couldn't [do the thing]." then what to do (site/content/docs/design/content.mdx).
  */
 export function ErrorMessage({
   error,

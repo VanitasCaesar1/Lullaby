@@ -1,4 +1,4 @@
-//! Erasure of inactive accounts with notice and proof (`docs/src/advanced/privacy.md`, "Retention" and
+//! Erasure of inactive accounts with notice and proof (`site/content/docs/operations/privacy.mdx`, "Retention" and
 //! "Erasure"). Off until an operator gives `inactive_accounts` a period.
 //!
 //! Life of a job:

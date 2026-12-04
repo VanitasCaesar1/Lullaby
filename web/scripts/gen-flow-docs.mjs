@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Writes docs/src/reference/flows.md from the flow definitions (docs/designs/flows-and-contracts.md §1.5, item 41):
-// one plain-text diagram per flow (the mdBook has no Mermaid preprocessor), the exceptions to the defaults, the public
+// Writes site/content/docs/reference/flows.mdx from the flow definitions (docs/designs/flows-and-contracts.md §1.5, item 41):
+// one plain-text diagram per flow, the exceptions to the defaults, the public
 // page ids, and the server routes each flow calls, all read from `web/src/flows/`.
 //
 //   node scripts/gen-flow-docs.mjs            write the file
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const outFile = path.resolve(webRoot, '..', 'docs', 'src', 'reference', 'flows.md')
+const outFile = path.resolve(webRoot, '..', 'site', 'content', 'docs', 'reference', 'flows.mdx')
 const check = process.argv.includes('--check')
 
 /** `FLOW_LIST` and `PAGE_IDS`, from the sources. */
@@ -137,13 +137,13 @@ function routeTable(flows) {
 function render({ flows, pageIds }) {
   const pageFlows = (id) => flows.filter((f) => f.page === id).map((f) => code(f.id)).join(', ') || 'none yet'
   const out = []
-  out.push('# Hosted sign-in flows', '')
+  out.push('---', 'title: "Hosted sign-in flows"', 'description: "The hosted sign-in pages run from flow definitions."', '---', '')
   out.push('<!-- Generated from the flow definitions in web/src/flows/ by web/scripts/gen-flow-docs.mjs. Do not edit by hand: change the definitions, then run `npm run docs:flows` in web/. `npm run check:contracts` fails when this file is out of date. -->', '')
   out.push(
     'The hosted sign-in pages run from flow definitions. A flow is a set of steps; each step says which server route it',
     'calls, where each answer leads, and whether it survives a refresh. This page is the map: one diagram per flow, the',
     'routes each one calls, and the cases where a step differs from the defaults. It is written for an operator reading',
-    'the counters ([Sign-in counters](../advanced/telemetry.md)) or a proxy log, and for a contributor changing a step.',
+    'the counters ([Sign-in counters](../operations/telemetry.mdx)) or a proxy log, and for a contributor changing a step.',
     '',
   )
 
@@ -155,7 +155,7 @@ function render({ flows, pageIds }) {
     '',
     '- **Answers.** `ok` is a 2xx answer that completes the step. `requires_mfa`, `enrollment_required`,',
     '  `password_change_required` and `mfa_prompt` are the other 2xx answers a sign-in can give. A refusal is its error',
-    '  code ([Error codes](./errors.md)). `method:<name>` and `view:<name>` are not server words: the first is the',
+    '  code ([Error codes](./errors.mdx)). `method:<name>` and `view:<name>` are not server words: the first is the',
     '  method an answer allows, the second a sub-view of a step.',
     '- **Endings.** `signed_in` hands over to `finish`, the stage after the token. `continue(flow, step)` hands over to',
     '  another flow. `redirected` leaves for another site: an organization\'s SSO, the app, the account pages.',
@@ -190,7 +190,7 @@ function render({ flows, pageIds }) {
   out.push('## Page ids', '')
   out.push(
     'The page id is public: it is `data-lx-page` on the element that carries `data-lx-part="root"`, so custom CSS can',
-    'scope a part to one page (`[data-lx-page="sign-in"] [data-lx-part="panel"]`; see [Branding](../advanced/branding.md)).',
+    'scope a part to one page (`[data-lx-page="sign-in"] [data-lx-part="panel"]`; see [Branding](../operations/branding.mdx)).',
     'The step id is internal (`data-lx-step` on the card, for the browser suite) and may change in any release.',
     '',
     '| Page id | Flows that carry it |',
@@ -205,7 +205,50 @@ function render({ flows, pageIds }) {
 
   out.push('## Routes by flow', '')
   out.push('Every server route the flows call, from the steps\' definitions.', '', '| Route | Flows |', '|---|---|', ...routeTable(flows), '')
-  return `${out.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd()}\n`
+  return toMdx(`${out.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd()}\n`)
+}
+
+/**
+ * The page is MDX (the documentation site, site/content/docs): outside code fences and code spans, `{`, `}` and `<`
+ * are escaped so MDX reads them as text, `<br>` becomes `<br />`, and a line that is an HTML comment becomes an MDX
+ * comment. The frontmatter at the top is left as it is.
+ */
+function toMdx(markdown) {
+  const lines = markdown.split('\n')
+  let fence = null
+  let frontmatter = lines[0] === '---'
+  return lines
+    .map((line, i) => {
+      if (frontmatter) {
+        if (i > 0 && line === '---') frontmatter = false
+        return line
+      }
+      const open = line.match(/^\s*(`{3,}|~{3,})/)
+      if (fence) {
+        if (open && open[1][0] === fence[0] && open[1].length >= fence.length && line.trim() === open[1]) fence = null
+        return line
+      }
+      if (open) {
+        fence = open[1]
+        return line
+      }
+      const comment = line.match(/^\s*<!--(.*)-->\s*$/)
+      if (comment) return `{/*${comment[1].replaceAll('*/', '* /')}*/}`
+      return line
+        .split(/(`+[^`]*`+)/)
+        .map((part, j) =>
+          j % 2 === 1
+            ? part
+            : part
+                .replace(/<br\s*\/?>/g, '\u0000')
+                .replaceAll('{', '\\{')
+                .replaceAll('}', '\\}')
+                .replaceAll('<', '&lt;')
+                .replaceAll('\u0000', '<br />'),
+        )
+        .join('')
+    })
+    .join('\n')
 }
 
 const generated = render(await loadDefinitions())
@@ -216,10 +259,10 @@ if (check) {
     current = readFileSync(outFile, 'utf8')
   } catch { /* missing: reported below */ }
   if (current !== generated) {
-    console.error('docs/src/reference/flows.md is out of date with web/src/flows/. Run `npm run docs:flows` in web/ and commit the result.')
+    console.error('site/content/docs/reference/flows.mdx is out of date with web/src/flows/. Run `npm run docs:flows` in web/ and commit the result.')
     process.exit(1)
   }
-  console.log('docs/src/reference/flows.md matches the flow definitions')
+  console.log('site/content/docs/reference/flows.mdx matches the flow definitions')
 } else {
   writeFileSync(outFile, generated)
   console.log(`wrote ${path.relative(path.resolve(webRoot, '..'), outFile)}`)

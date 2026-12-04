@@ -3,7 +3,7 @@
 #   docker build -t lullaby .
 #   docker build --build-arg CARGO_FEATURES=openfga -t lullaby .   # with the OpenFGA mirror
 #   docker build --build-arg RUN_CHECKS=0 -t lullaby .             # skip fmt/clippy/tests (local try-out)
-# Example stack: deploy/docker-compose.yml. Configuration: docs/src/getting-started/configuration.md.
+# Example stack: deploy/docker-compose.yml. Configuration: site/content/docs/getting-started/configuration.mdx.
 
 # ── Stage 1: Build the web app (hosted sign-in, account pages, console) ─────
 FROM node:22-alpine AS web-builder
@@ -14,7 +14,7 @@ COPY web/ ./web/
 # generated flow reference.
 COPY contracts/ ./contracts/
 # check:contracts also compares the flow reference with the flow definitions (web/scripts/gen-flow-docs.mjs).
-COPY docs/src/reference/flows.md ./docs/src/reference/flows.md
+COPY site/content/docs/reference/flows.mdx ./site/content/docs/reference/flows.mdx
 RUN mkdir -p static
 WORKDIR /build/web
 RUN npm ci --ignore-scripts
@@ -60,7 +60,7 @@ COPY static/ static/
 COPY packages/auth-client/openapi.json packages/auth-client/openapi.internal.json packages/auth-client/openapi.management.json packages/auth-client/
 
 # Optional cargo features for the binary (the checks run the default features), e.g. `--build-arg CARGO_FEATURES=openfga` for the OpenFGA mirror
-# (docs/src/advanced/openfga.md).
+# (site/content/docs/operations/openfga.mdx).
 ARG CARGO_FEATURES=""
 ARG RUN_CHECKS=1
 # The git commit, compiled into the binary (GET /version, /health/detailed) when given.
@@ -94,7 +94,7 @@ ARG CREATED=""
 LABEL org.opencontainers.image.title="Lullaby" \
       org.opencontainers.image.description="Self-hostable identity and sign-in: OAuth 2.0 / OpenID Connect provider, hosted sign-in pages and admin console" \
       org.opencontainers.image.source="https://github.com/VanitasCaesar1/Lullaby" \
-      org.opencontainers.image.documentation="https://github.com/VanitasCaesar1/Lullaby/tree/main/docs/src" \
+      org.opencontainers.image.documentation="https://vanitascaesar1.github.io/lullaby/docs/" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}" \
       org.opencontainers.image.created="${CREATED}"

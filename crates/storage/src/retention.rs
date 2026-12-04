@@ -1,4 +1,4 @@
-//! Retention schedule as data (`docs/src/advanced/privacy.md`, "Retention").
+//! Retention schedule as data (`site/content/docs/operations/privacy.mdx`, "Retention").
 //!
 //! One row per data class in `retention_policies`: how many days that class is kept, why, and
 //! who last changed it. The retention worker reads the table on every run

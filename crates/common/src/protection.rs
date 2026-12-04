@@ -1,4 +1,4 @@
-//! Abuse protection: the thresholds and the one pure decision (`docs/src/advanced/protection.md`).
+//! Abuse protection: the thresholds and the one pure decision (`site/content/docs/operations/protection.mdx`).
 //!
 //! No crypto, no I/O, no clock: counters come in as numbers and a [`Decision`] comes out, so the
 //! rules a security reviewer cares about (a correct credential is never refused; a code verify
