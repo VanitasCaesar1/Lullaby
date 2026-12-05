@@ -53,10 +53,11 @@ test.describe('the console\'s Fraunces', () => {
     // The shell has loaded: its override is on `:root`, and the console's titles use the full face.
     const title = page.getByRole('heading', { level: 1 })
     await expect(title).toBeVisible()
+    // The shell's stylesheet is its own lazily loaded chunk, so it can land after the title is painted: wait for it.
+    await expect.poll(() => rootDisplay(page)).toContain('Fraunces Lullaby Full')
+    await expect.poll(() => title.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"?Fraunces Lullaby Full"?,/)
     await page.evaluate(() => document.fonts.ready)
-    expect(await rootDisplay(page)).toContain('Fraunces Lullaby Full')
-    expect(await title.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"?Fraunces Lullaby Full"?,/)
-    expect(fonts.some((f) => /fraunces-full\.[0-9a-f]{8}\.woff2$/.test(f))).toBe(true)
+    await expect.poll(() => fonts.some((f) => /fraunces-full\.[0-9a-f]{8}\.woff2$/.test(f))).toBe(true)
 
     // Without a reload, to a hosted page (a client-side route change keeps the shell's CSS in the tab).
     await page.evaluate(() => {
