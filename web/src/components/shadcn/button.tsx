@@ -8,7 +8,7 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground shadow-action hover:bg-[var(--lx-solid-hover)]",
+        default: "bg-[var(--lx-primary)] text-[var(--lx-on-primary)] shadow-action hover:bg-[var(--lx-primary-hover)]",
         outline:
           "bg-[var(--lx-surface)] text-foreground shadow-raised hover:bg-[var(--lx-hover)] aria-expanded:bg-[var(--lx-hover)]",
         secondary:

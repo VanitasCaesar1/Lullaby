@@ -69,7 +69,10 @@ export interface Brand {
   layout: Layout
   corners: Corners
   font: FontId
+  /** The CSS `font-family` for text (the server's `Font::stack`). */
   fontStack: string
+  /** The CSS `font-family` for titles (the server's `Font::display_stack`): Fraunces for the default font, else `fontStack`. */
+  fontDisplayStack: string
   customFontUrl: string | null
   buttonStyle: ButtonStyle
   colorScheme: ColorScheme
@@ -104,15 +107,21 @@ export const DEFAULT_PAGE_DARK = '#070b24' // design-allow: hex (mirrors the ser
 export const DEFAULT_PRIMARY = '#2b3fd0' // design-allow: hex (mirrors the server's DEFAULT_PRIMARY)
 export const DEFAULT_PRIMARY_DARK = '#8fa2ff' // design-allow: hex (mirrors the server's DEFAULT_PRIMARY_DARK)
 
-export const FONT_STACKS: Record<FontId, string> = {
-  default: "'Manrope Variable', ui-sans-serif, system-ui, sans-serif",
-  system: "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
-  humanist: "Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', source-sans-pro, sans-serif",
-  geometric: "Avenir, Montserrat, Corbel, 'URW Gothic', source-sans-pro, sans-serif",
-  serif: "Charter, 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif",
-  rounded: "ui-rounded, 'Hiragino Maru Gothic ProN', Quicksand, Comfortaa, Manjari, 'Arial Rounded MT', 'Arial Rounded MT Bold', Calibri, source-sans-pro, sans-serif",
-  mono: "ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, Consolas, 'DejaVu Sans Mono', monospace",
-  custom: "'Brand Font', 'Manrope Variable', ui-sans-serif, system-ui, sans-serif",
+/** A font choice's stacks as the server sends them (`Font::stack` and `Font::display_stack`): text, and titles. */
+export type FontStacks = { sans: string; display: string }
+
+const DEFAULT_SANS = "'Instrument Sans Variable', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif"
+const choice = (sans: string): FontStacks => ({ sans, display: sans })
+
+export const FONT_STACKS: Record<FontId, FontStacks> = {
+  default: { sans: DEFAULT_SANS, display: "'Fraunces Lullaby', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif" },
+  system: choice("system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"),
+  humanist: choice("Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', source-sans-pro, sans-serif"),
+  geometric: choice("Avenir, Montserrat, Corbel, 'URW Gothic', source-sans-pro, sans-serif"),
+  serif: choice("Charter, 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif"),
+  rounded: choice("ui-rounded, 'Hiragino Maru Gothic ProN', Quicksand, Comfortaa, Manjari, 'Arial Rounded MT', 'Arial Rounded MT Bold', Calibri, source-sans-pro, sans-serif"),
+  mono: choice("ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, Consolas, 'DejaVu Sans Mono', monospace"),
+  custom: choice(`'Brand Font', ${DEFAULT_SANS}`),
 }
 
 export const DEFAULT_BRAND: Brand = {
@@ -139,7 +148,8 @@ export const DEFAULT_BRAND: Brand = {
   layout: 'centered',
   corners: 'rounded',
   font: 'default',
-  fontStack: FONT_STACKS.default,
+  fontStack: FONT_STACKS.default.sans,
+  fontDisplayStack: FONT_STACKS.default.display,
   customFontUrl: null,
   buttonStyle: 'solid',
   colorScheme: 'auto',
@@ -307,7 +317,8 @@ export function parseBrand(body: unknown): Brand | null {
     layout: oneOf<Layout>(b.layout, ['centered', 'split', 'full_bleed'], 'centered'),
     corners: oneOf<Corners>(b.corners, ['square', 'subtle', 'rounded', 'pill'], 'rounded'),
     font: font === 'custom' && !customFontUrl ? 'default' : font,
-    fontStack: FONT_STACKS[font === 'custom' && !customFontUrl ? 'default' : font],
+    fontStack: FONT_STACKS[font === 'custom' && !customFontUrl ? 'default' : font].sans,
+    fontDisplayStack: FONT_STACKS[font === 'custom' && !customFontUrl ? 'default' : font].display,
     customFontUrl,
     buttonStyle: oneOf<ButtonStyle>(b.button_style, ['solid', 'soft', 'outline'], 'solid'),
     colorScheme: oneOf<ColorScheme>(b.color_scheme, ['auto', 'light', 'dark'], 'auto'),
@@ -500,7 +511,13 @@ export function hasOwnGreys(b: Brand): boolean {
 }
 
 export function frameVars(b: Brand): CSSProperties {
-  const vars: Record<string, string> = { '--font-sans': b.fontStack }
+  // The faces are written for the default brand too: once the console's chunk has loaded, `:root` carries the console's
+  // display face, and the frame must still say its own. `--font-sans` stays for operators' custom CSS.
+  const vars: Record<string, string> = {
+    '--lx-font-sans': b.fontStack,
+    '--lx-font-display': b.fontDisplayStack,
+    '--font-sans': b.fontStack,
+  }
   if (b.scales) {
     for (const [suffix, s] of [['', b.scales.light], ['dark-', b.scales.dark]] as const) {
       for (const [hue, scale] of [['accent', s.accent], ['gray', s.gray]] as const) {

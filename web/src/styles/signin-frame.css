@@ -6,7 +6,11 @@
  *   --brand-canvas / --brand-canvas-dark    the page behind the card
  *   --brand-accent                          no longer drawn: the soft look has no gradients, so the glow it made is gone
  *   --b-image                               the split panel's or the full page's image
- *   --font-sans                             the brand's typeface
+ *   --lx-font-sans / --lx-font-display      the brand's typeface for text and for titles (Instrument Sans and Fraunces
+ *                                           unless the brand chose a font; the server and lib/branding.ts write both)
+ *   --font-sans                             the same text stack, kept for operators' custom CSS (one release)
+ *   --lx-primary / -hover / --lx-on-primary the one primary button's fill, hover and label: Lullaby's cream and navy,
+ *                                           or the brand's accent when it has its own (`data-own-greys`; tokens.css)
  * and `data-layout` (centered | split | full_bleed), `data-corners` (square | subtle | rounded | pill), `data-buttons`
  * (solid | soft | outline), `data-density` (compact | default | comfortable), `data-elevation` (raised | flush) and
  * `data-motion` (on | off).
@@ -34,6 +38,10 @@
   --sf-ease: var(--lx-ease-out);
   --sf-shade: var(--lx-gray-12);
   --sf-card-radius: var(--lx-radius-5);
+  /* The text on the soft and outline buttons: the ink of the page for Lullaby's cream and navy primary, the accent's
+     own text for a brand with an accent. Declared here, not in tokens.css: that block is in an earlier layer, so this
+     default would win over it. */
+  --sf-primary-fg: var(--lx-fg);
   container: sf / inline-size;
   position: relative;
   display: flex;
@@ -41,8 +49,9 @@
   overflow: clip;
   background-color: var(--lx-bg);
   color: var(--sf-ink);
-  font-family: var(--font-sans);
+  font-family: var(--lx-font-sans);
 }
+.sf[data-branded][data-own-greys] { --sf-primary-fg: var(--lx-accent-fg); }
 
 /* The page behind the card: the brand's own colour, else its grey step 1 (tokens.css). */
 .sf[data-branded] { background-color: var(--brand-canvas, var(--lx-bg)); }
@@ -247,22 +256,23 @@
 
 /* ── Buttons ─────────────────────────────────────────────────────── */
 /* Soft: a tint of the primary with the primary's own text. Outline: a ring of it. The one primary stays the one
-   action either way. */
+   action either way. A brand without its own accent gets a navy or cream tint and ring that match the solid button;
+   a brand with an accent keeps its accent's (`--sf-primary-fg`, above). */
 .sf[data-buttons='soft'] .sf__card [data-slot='button'][data-variant='default'] {
-  background: color-mix(in srgb, var(--lx-solid) 14%, var(--lx-surface));
+  background: color-mix(in srgb, var(--lx-primary) 14%, var(--lx-surface));
   box-shadow: none;
-  color: var(--lx-accent-fg);
+  color: var(--sf-primary-fg);
 }
 .sf[data-buttons='soft'] .sf__card [data-slot='button'][data-variant='default']:hover {
-  background: color-mix(in srgb, var(--lx-solid) 22%, var(--lx-surface));
+  background: color-mix(in srgb, var(--lx-primary) 22%, var(--lx-surface));
 }
 .sf[data-buttons='outline'] .sf__card [data-slot='button'][data-variant='default'] {
   background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--lx-solid);
-  color: var(--lx-accent-fg);
+  box-shadow: inset 0 0 0 1.5px var(--lx-primary);
+  color: var(--sf-primary-fg);
 }
 .sf[data-buttons='outline'] .sf__card [data-slot='button'][data-variant='default']:hover {
-  background: color-mix(in srgb, var(--lx-solid) 8%, transparent);
+  background: color-mix(in srgb, var(--lx-primary) 8%, transparent);
 }
 
 /* ── The console's preview ───────────────────────────────────────── */
@@ -279,7 +289,7 @@
 .sf__card [data-slot='input'],
 .sf__card [data-slot='input-group'] {
   height: var(--lx-input-height);
-  border: 1px solid var(--lx-border-interactive);
+  border: 1px solid var(--lx-border-strong);
   border-radius: var(--lx-radius-control);
   background: var(--lx-input-bg);
   padding-inline: 1rem;

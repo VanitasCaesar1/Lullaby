@@ -171,7 +171,7 @@ fn mime_of(url: &str) -> Option<&'static str> {
 
 /// The CSS variables of a brand on the hosted sign-in frame (`selector`, `.sf`): its accent and grey scales light and
 /// dark (`--b-accent-1…12`, `--b-accent-dark-1…12`, `--b-gray-*`, their alpha twins and the labels), its page colours
-/// and its font. styles/tokens.css turns them into the frame's `--lx-*` tokens; lib/branding.ts sets the same ones
+/// and its fonts (`--lx-font-sans` and `--lx-font-display`, and `--font-sans` for custom CSS). styles/tokens.css turns them into the frame's `--lx-*` tokens; lib/branding.ts sets the same ones
 /// from the brand data (the console's preview). The console and the account pages get none of this: they always wear
 /// Lullaby's own tokens.
 pub fn frame_vars(b: &ResolvedBrand) -> String {
@@ -201,6 +201,10 @@ pub fn frame_vars(b: &ResolvedBrand) -> String {
     if let Some(a) = &b.colors.accent {
         v.push_str(&format!("--brand-accent:{a};"));
     }
+    // The text and title faces, written for the unbranded default too: the console's own display face is set on `:root`
+    // once its chunk has loaded, and the frame must always say its own. `--font-sans` stays for custom CSS.
+    v.push_str(&format!("--lx-font-sans:{};", b.font_stack));
+    v.push_str(&format!("--lx-font-display:{};", b.font.display_stack()));
     v.push_str(&format!("--font-sans:{};", b.font_stack));
     v
 }
@@ -615,7 +619,11 @@ mod tests {
             },
         );
         assert!(html.contains("<title>Sign in · Acme</title>"), "{html}");
-        assert!(!html.contains("Lullaby"), "{html}");
+        // The title font's family name is the one place the word appears, in the font stack.
+        assert!(
+            !html.replace("Fraunces Lullaby", "").contains("Lullaby"),
+            "{html}"
+        );
         assert_eq!(html.matches("<title>").count(), 1);
         assert!(html.contains(
             r#"<link rel="icon" type="image/png" href="https://cdn.acme.example/icon.png" />"#
@@ -633,6 +641,54 @@ mod tests {
         let data_at = html.find("lullaby-brand-data").unwrap();
         assert!(data_at < html.find("</head>").unwrap());
         assert!(html.contains(r#""layout":"split""#));
+    }
+
+    /// The frame always writes its own text and title faces, for the unbranded default too: once the console's chunk has
+    /// loaded in a tab, `:root` carries the console's display face, and the frame must still say its own.
+    #[test]
+    fn the_frame_writes_its_own_faces_for_the_unbranded_default_and_a_brands_font() {
+        use lullaby_common::branding::Font;
+        let plain = ResolvedBrand::resolve(&BrandingConfig::default(), None, None, BTreeMap::new());
+        let vars = frame_vars(&plain);
+        assert!(
+            vars.contains(&format!("--lx-font-sans:{};", Font::Default.stack())),
+            "{vars}"
+        );
+        assert!(
+            vars.contains(&format!(
+                "--lx-font-display:{};",
+                Font::Default.display_stack()
+            )),
+            "{vars}"
+        );
+        assert!(
+            vars.contains(&format!("--font-sans:{};", Font::Default.stack())),
+            "custom CSS keeps reading --font-sans: {vars}"
+        );
+        assert!(!vars.contains("Manrope"), "{vars}");
+
+        let serif = BrandSettings {
+            look: BrandLook {
+                font: Some(Font::Serif),
+                ..BrandLook::default()
+            },
+            ..Default::default()
+        };
+        let branded = ResolvedBrand::resolve(
+            &BrandingConfig::default(),
+            Some(&serif),
+            None,
+            BTreeMap::new(),
+        );
+        let vars = frame_vars(&branded);
+        assert!(
+            vars.contains(&format!("--lx-font-sans:{};", Font::Serif.stack())),
+            "{vars}"
+        );
+        assert!(
+            vars.contains(&format!("--lx-font-display:{};", Font::Serif.stack())),
+            "a brand's font sets titles too: {vars}"
+        );
     }
 
     #[test]

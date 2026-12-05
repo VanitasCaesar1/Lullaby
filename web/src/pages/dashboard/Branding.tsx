@@ -451,7 +451,7 @@ export default function Branding() {
             <Field label="Motion" hint="Off stops the card's animations. Visitors who ask for less motion never get it either way.">
               <Choices><SegmentedControl label="Motion" items={MOTIONS} value={s.motion ?? under.motion} onChange={(v) => set('motion', v)} /></Choices>
             </Field>
-            <SelectField label="Typeface" value={(s.font ?? under.font) as FontId} options={fonts} hint="System fonts or the bundled Manrope; nothing is loaded from another site." onChange={(v) => set('font', v)} />
+            <SelectField label="Typeface" value={(s.font ?? under.font) as FontId} options={fonts} hint="System fonts, or the bundled Instrument Sans with Fraunces titles; nothing is loaded from another site." onChange={(v) => set('font', v)} />
             {(s.font ?? under.font) === 'custom' ? (
               <AssetField label="Font file" accept=".woff2,.woff,font/woff2,font/woff" value={str('custom_font_url')} error={problems.custom_font_url} hint="WOFF2 or WOFF, at most 1 MB, served by this server." onChange={(v) => set('custom_font_url', v)} />
             ) : null}

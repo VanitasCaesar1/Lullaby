@@ -3,6 +3,8 @@ title: "Branding contract"
 description: "What an operator may change on the hosted pages, how Lullaby turns a few inputs into every colour and size, and the public names custom CSS may target."
 ---
 
+> **Applies from the next release.** This page describes the night design system. Its code is merged, and the release that ships all of it is not cut yet.
+
 What an operator may change on the hosted pages, how Lullaby turns a few inputs into every colour and size, and the
 public names custom CSS may target. This page is the contract; [Branding your sign-in](../operations/branding.mdx) is
 the step-by-step guide.
@@ -38,7 +40,7 @@ the step-by-step guide.
 | `elevation` | `raised`, `flush` | `raised` | no |
 | `motion` | `on`, `off` | `on` | no |
 | `button_style` | `solid`, `soft`, `outline` | `solid` | no |
-| `font`, `custom_font_url` | `default`, `system`, `humanist`, `geometric`, `serif`, `rounded`, `mono`, `custom` (an uploaded WOFF or WOFF2) | `default` (Manrope) | no |
+| `font`, `custom_font_url` | `default`, `system`, `humanist`, `geometric`, `serif`, `rounded`, `mono`, `custom` (an uploaded WOFF or WOFF2) | `default` (Instrument Sans, with Fraunces for titles) | no |
 | `layout`, `background_image_url` | `centered`, `split`, `full_bleed`; an image | `centered` | no |
 | `color_scheme` | `auto`, `light`, `dark` | `auto` | no |
 | `logo_url`, `logo_dark_url`, `icon_url` | an uploaded file or an `https://` address | none | yes |
@@ -47,7 +49,10 @@ the step-by-step guide.
 | `show_powered_by` | boolean | off | no |
 | `custom_css` | a stylesheet, 32 KB | none | no |
 
-`primary_color` is the brand colour itself. `accent_color` is deprecated and ignored: it set the faint glow behind the
+`primary_color` is the brand colour itself, and the primary button's fill: a brand without a colour of its own (a grey
+tint, a font or a logo only) keeps Lullaby's cream and navy primary ([the primary](./colour.mdx#the-primary)). Setting
+exactly `#2b3fd0`, Lullaby's own accent, counts as no accent of one's own. Gold, Lullaby's lit colour, is never on a hosted
+page and no input sets it. `accent_color` is deprecated and ignored: it set the faint glow behind the
 hosted card, and the frame has no gradients now, so nothing draws it. The API still accepts and stores it, so existing
 brands and clients don't break; the console's **Branding** page and an organization's branding no longer show it. The
 page behind the card is the flat `background_color`.
@@ -80,8 +85,10 @@ Each field is taken from the first layer that sets it:
 Unset inherits. An empty string means "none here, don't inherit". Custom CSS doesn't replace: the deployment's
 stylesheet is served, then the app's, then an `https` stylesheet the app's registration names.
 
-Each layer stores the scales generated when it was saved, with the inputs they came from. A page reuses the top
-stored scales whose inputs match the merged look, and generates them otherwise (a lower layer changed since).
+Each layer stores the scales generated when it was saved, with the inputs they came from and the version of the
+generator (`generator`, 1 in this release; a row saved before the field reads as 0). A page reuses the top stored
+scales whose inputs match the merged look and whose generator is current, and generates them otherwise (a lower layer
+changed since, or the generator did). Rows are read differently, not rewritten; the next save stores current scales.
 
 ## What reaches the page
 
@@ -97,13 +104,15 @@ first paint (`frame_vars` in `crates/api/src/brand_page.rs`); the app sets the s
 | `--b-on-solid`, `--b-on-solid-dark` | The label on step 9 |
 | `--brand-canvas`, `--brand-canvas-dark` | The page colours, when set |
 | `--brand-accent` | `accent_color`, when set; deprecated, nothing reads it |
-| `--font-sans` | The font stack |
+| `--lx-font-sans`, `--lx-font-display` | The text and the title font stacks: Instrument Sans and Fraunces by default, the brand's own font for both when it chose one. Written for the default brand too. Like every brand variable they are set on the frame's root inline, so custom CSS can read them but not override them there |
+| `--font-sans` | The text stack, as before (kept for custom CSS) |
 | `--b-image` | The background image (set by the app) |
 
 `tokens.css` turns the `--b-*` scales into the frame's `--lx-accent-*` and `--lx-gray-*`, and declares every token
 derived from them again on the frame, so they resolve against the brand. The frame's root also carries
 `data-layout`, `data-corners`, `data-buttons`, `data-density`, `data-elevation`, `data-motion`, `data-own-greys` (a
-brand with its own grey tint) and `data-image`.
+brand with its own accent: its accent step 9 differs from Lullaby's in either theme; the primary is then the accent, and
+a paper card is white) and `data-image`.
 
 ## Anatomy
 
@@ -262,9 +271,11 @@ rule with the part selector to use instead.
 
 | Old name | Token |
 |---|---|
-| `--primary-fill`, `--primary` | `--lx-solid` |
-| `--on-primary`, `--primary-foreground` | `--lx-on-solid` |
-| `--primary-fill-pressed` | `--lx-solid-hover` |
+| `--primary-fill` | `--lx-primary` (moved in this release from `--lx-solid`: the primary button) |
+| `--primary` | `--lx-solid` |
+| `--on-primary` | `--lx-on-primary` (moved from `--lx-on-solid`) |
+| `--primary-foreground` | `--lx-on-solid` |
+| `--primary-fill-pressed` | `--lx-primary-hover` (moved from `--lx-solid-hover`) |
 | `--primary-text` | `--lx-accent-fg` |
 | `--surface-canvas` | `--lx-bg` |
 | `--surface-raised`, `--soft-card` | `--lx-surface` |

@@ -415,7 +415,9 @@ fn scale(steps: &[Rgb; 12], page: Rgb) -> Scale {
     }
 }
 
-/// The grey's 12 steps: the hue of `source` at a very low chroma (none when `source` is itself neutral). Step 11
+/// The grey's 12 steps: the hue of `source` at a very low chroma (none when `source` is itself neutral). Step 8 (a
+/// bordered input's edge) is nudged until it reaches 3:1 on step 1 in light (a white card is lighter than step 1, so
+/// it passes there too) and on step 3 in dark (the lightest ground a night card made from these greys uses). Step 11
 /// is nudged until it reaches 4.5:1 on step 2, and step 12 until it reaches 7:1 on step 1.
 fn gray_steps(scheme: Scheme, source: Rgb) -> [Rgb; 12] {
     let hue = Oklch::of(source);
@@ -427,6 +429,11 @@ fn gray_steps(scheme: Scheme, source: Rgb) -> [Rgb; 12] {
     let mut steps = curve.map(|l| lch(l, c, hue.h));
     let away = scheme.away_from_page();
     let (step1, step2) = (steps[0], steps[1]);
+    let ground = match scheme {
+        Scheme::Light => steps[0],
+        Scheme::Dark => steps[2],
+    };
+    steps[7] = nudge(curve[7], c, hue.h, away, |s| contrast(s, ground) >= 3.0).0;
     let (step11, l11) = nudge(curve[10], c, hue.h, away, |s| contrast(s, step2) >= 4.5);
     steps[10] = step11;
     // Step 12 stays clearly beyond step 11.
@@ -485,7 +492,8 @@ pub fn generate(scheme: Scheme, accent: Rgb, gray_tint: Option<Rgb>) -> SchemeSc
 }
 
 /// Lullaby's hand-tuned default for both schemes. The solids are the `scales` table in `web/scripts/gen-tokens.mjs`
-/// (keys `accent` and `gray`; a test keeps the two equal); the alpha twins are computed as for a generated brand.
+/// (keys `accent` and `gray`; a test keeps the two equal); the alpha twins are computed as for a generated brand. Night's
+/// grey steps 6, 7, 10, 11 and 12 are the website's: its hairline and strong rule, muted and body text, and cream.
 pub fn default_scales() -> BrandScales {
     fn scheme(accent: [&str; 12], gray: [&str; 12], on_solid: &str) -> SchemeScales {
         let accent = accent.map(rgb);
@@ -515,8 +523,8 @@ pub fn default_scales() -> BrandScales {
                 "#6775b7", "#8fa2ff", "#a2b3fe", "#b6c4fd", "#e9eefe",
             ],
             [
-                "#070b24", "#0b1030", "#171e4a", "#1d2556", "#222b5e", "#1b2250", "#283166",
-                "#6571b4", "#7682c4", "#8590cc", "#aab0d6", "#f4eedf",
+                "#070b24", "#0b1030", "#171e4a", "#1d2556", "#222b5e", "#202542", "#383f61",
+                "#6571b4", "#7682c4", "#949fd4", "#b9c3ef", "#fbf3e0",
             ],
             DARK_INK,
         ),
@@ -870,6 +878,27 @@ mod tests {
         assert_eq!(array("accent", "dark"), defaults.dark.accent.solid);
         assert_eq!(array("gray", "light"), defaults.light.gray.solid);
         assert_eq!(array("gray", "dark"), defaults.dark.gray.solid);
+        // The faces: the table names them once, as one-line string constants, and Font's stacks agree.
+        let constant = |name: &str| -> String {
+            let line = source
+                .lines()
+                .find(|l| l.starts_with(&format!("const {name} = ")))
+                .unwrap_or_else(|| panic!("const {name}"));
+            let value = line.split_once(" = ").expect("a constant").1.trim();
+            value[1..value.len() - 1].to_string()
+        };
+        assert_eq!(constant("fontSans"), super::super::Font::Default.stack());
+        assert_eq!(
+            constant("fontDisplay"),
+            super::super::Font::Default.display_stack()
+        );
+        // The primary is navy (paper) and cream (night) with cream and ink labels: grey steps 12 and 1 of the two schemes.
+        assert_eq!(constant("primaryPaper"), defaults.light.gray.solid[11]);
+        assert_eq!(constant("primaryNight"), defaults.dark.gray.solid[11]);
+        assert_eq!(constant("onPrimaryPaper"), defaults.dark.gray.solid[11]);
+        assert_eq!(constant("onPrimaryNight"), defaults.dark.gray.solid[0]);
+        assert_eq!(constant("litPaper"), "#8a5a12");
+        assert_eq!(constant("litNight"), "#efcf92");
         assert_eq!(
             on_color(hex(&defaults.light.accent.solid[8])),
             defaults.light.on_solid
@@ -942,5 +971,245 @@ mod tests {
         assert_eq!(serde_json::to_value(Scheme::Dark).unwrap(), "dark");
         let back: BrandScales = serde_json::from_value(json).unwrap();
         assert_eq!(back, default_scales());
+    }
+
+    /// What the generator made before step 8 was nudged, for a sample of inputs: every grey step but 8 and every
+    /// accent step must still come out the same (`gray_steps`' nudge moves step 8 and nothing else). Each row is the
+    /// accent input, the grey tint, the scheme, the grey steps without step 8, and the accent steps.
+    #[test]
+    fn the_step_8_nudge_leaves_every_other_generated_step_alone() {
+        let pins: [(&str, Option<&str>, Scheme, &str, &str); 12] = [
+        (
+            "#0f766e",
+            None,
+            Scheme::Light,
+            "#f4fcfb #eff7f6 #e7efee #dfe7e6 #d7dfde #cfd7d6 #c4cccb #888f8e #7e8685 #616867 #1d2322",
+            "#f8fbfa #f0f6f5 #e2eeec #d2e7e4 #c2dfdb #afd3ce #92c3bc #539b93 #0f766e #00675f #1b6861 #0f3531",
+        ),
+        (
+            "#0f766e",
+            None,
+            Scheme::Dark,
+            "#04100f #0a1816 #13211f #1b2a28 #22312f #2b3a38 #394947 #61716f #6e7e7c #a7b9b6 #ddf0ed",
+            "#0a1110 #0f1817 #112926 #143431 #1a3f3b #244d49 #315f5a #4a8780 #0f766e #2d837b #a2d3cc #dff3f1",
+        ),
+        (
+            "#0f766e",
+            Some("#c08040"),
+            Scheme::Light,
+            "#fff9f4 #faf4ef #f1ece7 #e9e4df #e2dcd7 #dad4d0 #cfc9c5 #928d88 #88837f #6a6561 #25211d",
+            "#f8fbfa #f0f6f5 #e2eeec #d2e7e4 #c2dfdb #afd3ce #92c3bc #539b93 #0f766e #00675f #1b6861 #0f3531",
+        ),
+        (
+            "#0f766e",
+            Some("#c08040"),
+            Scheme::Dark,
+            "#130b05 #1b130b #251c14 #2e241c #352c23 #3e352c #4d433a #766b62 #83786e #beb2a7 #f5e9de",
+            "#0a1110 #0f1817 #112926 #143431 #1a3f3b #244d49 #315f5a #4a8780 #0f766e #2d837b #a2d3cc #dff3f1",
+        ),
+        (
+            "#e11d48",
+            None,
+            Scheme::Light,
+            "#fff8f8 #fbf3f3 #f3eaea #ebe3e3 #e3dbdb #dbd3d3 #d0c8c8 #938c8b #898282 #6b6464 #262020",
+            "#fff8f8 #fff1f0 #ffe4e4 #ffd7d7 #ffc7c8 #ffb4b5 #ff9499 #e84e60 #e11d48 #cb0a3d #ab0031 #590818",
+        ),
+        (
+            "#e11d48",
+            None,
+            Scheme::Dark,
+            "#150a0a #1d1112 #271a1b #302323 #372a2a #403333 #4f4141 #796969 #867676 #c1afaf #f8e6e6",
+            "#1a0a0b #240f10 #420f16 #55101a #651622 #79202c #902d39 #c94655 #e11d48 #ed3d58 #ffaeb1 #ffe8e8",
+        ),
+        (
+            "#e11d48",
+            Some("#c08040"),
+            Scheme::Light,
+            "#fff9f4 #faf4ef #f1ece7 #e9e4df #e2dcd7 #dad4d0 #cfc9c5 #928d88 #88837f #6a6561 #25211d",
+            "#fff8f8 #fff1f0 #ffe4e4 #ffd7d7 #ffc7c8 #ffb4b5 #ff9499 #e84e60 #e11d48 #cb0a3d #ab0031 #590818",
+        ),
+        (
+            "#e11d48",
+            Some("#c08040"),
+            Scheme::Dark,
+            "#130b05 #1b130b #251c14 #2e241c #352c23 #3e352c #4d433a #766b62 #83786e #beb2a7 #f5e9de",
+            "#1a0a0b #240f10 #420f16 #55101a #651622 #79202c #902d39 #c94655 #e11d48 #ed3d58 #ffaeb1 #ffe8e8",
+        ),
+        (
+            "#f6e27a",
+            None,
+            Scheme::Light,
+            "#fbfaf4 #f6f5ef #eeede6 #e6e5de #dfddd7 #d7d6cf #cccbc4 #8f8e88 #85847e #676660 #23221d",
+            "#fbfaf7 #f6f5ee #eeecdd #e7e3ca #dfd9b7 #d4cca0 #c3b980 #9d8d36 #f6e27a #e4d270 #695b00 #362e00",
+        ),
+        (
+            "#f6e27a",
+            None,
+            Scheme::Dark,
+            "#0f0d04 #17150a #201e13 #29271b #302e23 #39372b #484539 #706e61 #7d7b6d #b7b5a6 #eeecdd",
+            "#111008 #18160b #292408 #352e05 #40380a #4f4512 #60561e #897b31 #f6e27a #fff1a8 #d4c98f #f4efd7",
+        ),
+        (
+            "#f6e27a",
+            Some("#c08040"),
+            Scheme::Light,
+            "#fff9f4 #faf4ef #f1ece7 #e9e4df #e2dcd7 #dad4d0 #cfc9c5 #928d88 #88837f #6a6561 #25211d",
+            "#fbfaf7 #f6f5ee #eeecdd #e7e3ca #dfd9b7 #d4cca0 #c3b980 #9d8d36 #f6e27a #e4d270 #695b00 #362e00",
+        ),
+        (
+            "#f6e27a",
+            Some("#c08040"),
+            Scheme::Dark,
+            "#130b05 #1b130b #251c14 #2e241c #352c23 #3e352c #4d433a #766b62 #83786e #beb2a7 #f5e9de",
+            "#111008 #18160b #292408 #352e05 #40380a #4f4512 #60561e #897b31 #f6e27a #fff1a8 #d4c98f #f4efd7",
+        ),
+        ];
+        for (raw, tint, scheme, gray, accent) in pins {
+            let s = generate(scheme, hex(raw), tint.map(hex));
+            let ctx = format!("{raw} {tint:?} {scheme:?}");
+            let kept: Vec<&str> = s
+                .gray
+                .solid
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| *i != 7)
+                .map(|(_, h)| h.as_str())
+                .collect();
+            assert_eq!(kept.join(" "), gray, "grey steps, {ctx}");
+            assert_eq!(s.accent.solid.join(" "), accent, "accent steps, {ctx}");
+        }
+    }
+
+    /// Bordered inputs draw grey step 8: it reaches 3:1 on the card (step 1 in light, which a white card is lighter than;
+    /// step 3 in dark, the lightest ground a night card made from the greys uses) for any accent and tint.
+    #[test]
+    fn grey_step_8_reaches_3_to_1_for_a_spread_of_accents_and_tints() {
+        let tints = [
+            None,
+            Some(hex("#f0ede5")),
+            Some(hex("#c08040")),
+            Some(hex("#0f766e")),
+            Some(hex("#e11d48")),
+            Some(hex("#ffffff")),
+            Some(hex("#000000")),
+        ];
+        for raw in AWKWARD.into_iter().chain(["#0f766e", "#e11d48", "#c08040"]) {
+            for tint in tints {
+                let light = generate(Scheme::Light, hex(raw), tint);
+                let g = |i: usize| hex(&light.gray.solid[i - 1]);
+                let ctx = format!("{raw} tint {tint:?}");
+                assert!(contrast(g(8), g(1)) >= 3.0, "light step 8 on 1, {ctx}");
+                assert!(
+                    contrast(g(8), hex("#ffffff")) >= 3.0,
+                    "light step 8 on white, {ctx}"
+                );
+                let dark = generate(Scheme::Dark, hex(raw), tint);
+                let g = |i: usize| hex(&dark.gray.solid[i - 1]);
+                assert!(contrast(g(8), g(3)) >= 3.0, "dark step 8 on 3, {ctx}");
+                assert!(contrast(g(8), g(1)) >= 3.0, "dark step 8 on 1, {ctx}");
+            }
+        }
+    }
+
+    /// The measured pairs of docs/designs/night-design-system.md ("Colour: night and paper"), both themes, each at its
+    /// minimum (4.5 for text, 3 for a mark, a border or a ring). `web/src/styles/tokens.contrast.test.ts` checks the same
+    /// pairs from the generated tokens.css.
+    #[test]
+    fn the_measured_pairs_meet_their_minimums() {
+        let defaults = default_scales();
+        // (name, foreground, background, minimum, the ratio the design records)
+        let pairs: Vec<(&str, Rgb, Rgb, f64, f64)> = {
+            let l = |i: usize| hex(&defaults.light.gray.solid[i - 1]);
+            let d = |i: usize| hex(&defaults.dark.gray.solid[i - 1]);
+            let (la, da) = (
+                |i: usize| hex(&defaults.light.accent.solid[i - 1]),
+                |i: usize| hex(&defaults.dark.accent.solid[i - 1]),
+            );
+            let (paper_card, night_card) = (hex("#fffdf7"), hex(DARK_SURFACE));
+            vec![
+                ("paper fg on ground", l(12), l(1), 4.5, 16.53),
+                ("night fg on ground", d(12), d(1), 4.5, 17.55),
+                ("paper fg on card", l(12), paper_card, 4.5, 17.55),
+                ("night fg on card", d(12), night_card, 4.5, 15.86),
+                ("paper fg-muted on card", l(11), paper_card, 4.5, 7.66),
+                ("night fg-muted on card", d(11), night_card, 4.5, 10.11),
+                ("paper fg-subtle on card", l(10), paper_card, 4.5, 4.79),
+                ("night fg-subtle on card", d(10), night_card, 4.5, 6.82),
+                ("paper lit on ground", hex("#8a5a12"), l(1), 3.0, 5.47),
+                ("night lit on ground", hex("#efcf92"), d(1), 3.0, 12.94),
+                ("paper lit on card", hex("#8a5a12"), paper_card, 3.0, 5.81),
+                ("night lit on card", hex("#efcf92"), night_card, 3.0, 11.70),
+                ("paper ring on ground", la(8), l(1), 3.0, 3.23),
+                ("night ring on ground", da(8), d(1), 3.0, 4.44),
+                ("paper ring on card", la(8), paper_card, 3.0, 3.43),
+                ("night ring on card", da(8), night_card, 3.0, 4.01),
+                ("paper border-strong on card", l(8), paper_card, 3.0, 3.38),
+                ("night border-strong on card", d(8), night_card, 3.0, 3.82),
+                (
+                    "paper primary label",
+                    hex("#fbf3e0"),
+                    hex("#0c1240"),
+                    4.5,
+                    16.15,
+                ),
+                (
+                    "night primary label",
+                    hex("#070b24"),
+                    hex("#fbf3e0"),
+                    4.5,
+                    17.55,
+                ),
+                (
+                    "paper primary hover label",
+                    hex("#fbf3e0"),
+                    hex("#1b2463"),
+                    4.5,
+                    12.84,
+                ),
+                (
+                    "night primary hover label",
+                    hex("#070b24"),
+                    hex("#e8dbb8"),
+                    4.5,
+                    14.09,
+                ),
+                (
+                    "paper danger-fg on card",
+                    hex("#c62a2f"),
+                    paper_card,
+                    4.5,
+                    5.47,
+                ),
+                (
+                    "night danger-fg on card",
+                    hex("#ff6369"),
+                    night_card,
+                    4.5,
+                    6.04,
+                ),
+                (
+                    "paper warning-fg on card",
+                    hex("#8a5300"),
+                    paper_card,
+                    4.5,
+                    6.22,
+                ),
+                (
+                    "night warning-fg on card",
+                    hex("#f5c04a"),
+                    night_card,
+                    4.5,
+                    10.45,
+                ),
+            ]
+        };
+        for (name, fg, bg, minimum, recorded) in pairs {
+            let ratio = contrast(fg, bg);
+            assert!(ratio >= minimum, "{name}: {ratio:.2} is under {minimum}");
+            assert!(
+                (ratio - recorded).abs() < 0.02,
+                "{name}: measured {ratio:.2}, the design records {recorded}"
+            );
+        }
     }
 }

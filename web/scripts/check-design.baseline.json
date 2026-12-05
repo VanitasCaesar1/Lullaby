@@ -1,1 +1,71 @@
-{}
+{
+  "App.tsx": {
+    "radius-name": 4
+  },
+  "components/Logo.tsx": {
+    "radius-name": 1
+  },
+  "components/dashboard/JwtTemplateDialog.tsx": {
+    "radius-name": 2
+  },
+  "components/dashboard/OidcSettings.tsx": {
+    "radius-name": 1
+  },
+  "components/dashboard/OrgDomains.tsx": {
+    "radius-name": 1
+  },
+  "components/dashboard/SamlSettings.tsx": {
+    "radius-name": 4
+  },
+  "components/dashboard/StepUpFields.tsx": {
+    "radius-name": 1
+  },
+  "components/dashboard/charts.tsx": {
+    "radius-name": 2
+  },
+  "components/panelui/kpi.tsx": {
+    "radius-name": 1
+  },
+  "components/panelui/range-meter.tsx": {
+    "radius-name": 1
+  },
+  "pages/account/AccountMerge.tsx": {
+    "radius-name": 1
+  },
+  "pages/account/ApiKeys.tsx": {
+    "radius-name": 1
+  },
+  "pages/account/DeleteAccount.tsx": {
+    "radius-name": 1
+  },
+  "pages/account/MySecurity.tsx": {
+    "radius-name": 3
+  },
+  "pages/account/OrgWebhooksSection.tsx": {
+    "radius-name": 1
+  },
+  "pages/account/orgShared.tsx": {
+    "radius-name": 1
+  },
+  "pages/auth/steps/DeviceStep.tsx": {
+    "radius-name": 1
+  },
+  "pages/auth/steps/MfaEnrollStep.tsx": {
+    "radius-name": 3
+  },
+  "pages/auth/steps/OrgSetupSteps.tsx": {
+    "radius-name": 5
+  },
+  "pages/auth/steps/RecoverChooseStep.tsx": {
+    "radius-name": 1
+  },
+  "pages/dashboard/AuditLogs.tsx": {
+    "radius-name": 1
+  },
+  "pages/dashboard/Settings.tsx": {
+    "radius-name": 1
+  },
+  "pages/dashboard/Webhooks.tsx": {
+    "radius-name": 1
+  }
+}

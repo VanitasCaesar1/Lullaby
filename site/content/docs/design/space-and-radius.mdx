@@ -3,6 +3,8 @@ title: "Space and radius"
 description: "One space scale, one density factor and one corner model."
 ---
 
+> **Applies from the next release.** This page describes the night design system. Its code is merged, and the release that ships all of it is not cut yet.
+
 One space scale, one density factor and one corner model. Density and corners are operator inputs on the hosted pages;
 the console and the account center always use the defaults.
 
@@ -11,9 +13,12 @@ the console and the account center always use the defaults.
 - Space comes in steps of 4: 4, 8, 12, 16, 24, 32, 40, 48, 64. Gaps between siblings use `gap`, not margins.
 - Corners come from the radius steps (`rounded-1` … `rounded-6`), `rounded-full`, `rounded-control` or `rounded-mark`,
   never a raw `rounded-[…]`.
-- Cards use step 5 and trays step 6.
+- Cards use step 5 and trays step 6; both are 16px at the default corners.
 - Buttons, segmented controls and tags are pills at the default corners.
-- Inputs follow the corner factor up to 16px and never become pills, which would read as buttons.
+- Inputs are 8px at the default corners, follow the corner factor up to 12px and never become pills, which would read as
+  buttons.
+- Console and account screens separate rows with hairline rules and open a section with a stronger rule, instead of
+  floating cards ([Elevation and motion](./elevation-and-motion.mdx)).
 - Checkboxes stay square-ish at every factor, so they can't be mistaken for radio buttons. Logos and app marks keep a
   fixed shape (`rounded-mark`); avatars and dots are round.
 - Density changes the hosted pages only, and only by 0.9, 1 or 1.1.
@@ -60,14 +65,24 @@ Six steps, each its default times `--lx-radius-factor`, plus fixed shapes:
 | `--lx-radius-2` | 8px | 2.7 | 4.6 | 8 | 9.4 |
 | `--lx-radius-3` | 12px | 4.1 | 7.0 | 12 | 14.0 |
 | `--lx-radius-4` | 16px | 5.4 | 9.3 | 16 | 18.7 |
-| `--lx-radius-5` | 24px | 8.2 | 13.9 | 24 | 28.1 |
-| `--lx-radius-6` | 28px | 9.5 | 16.2 | 28 | 32.8 |
-| `--lx-radius-control` | 14px | 4.8 | 8.1 | 14 | 16 (capped) |
+| `--lx-radius-5` | 16px | 5.4 | 9.3 | 16 | 18.7 |
+| `--lx-radius-6` | 16px | 5.4 | 9.3 | 16 | 18.7 |
+| `--lx-radius-control` | 8px | 2.7 | 4.6 | 8 | 9.4 (capped at 12) |
 | `--lx-radius-full` | 9999px | | | | |
 | `--lx-radius-mark` | 10px, fixed | | | | |
 
 The `corners` input maps to the factor (`Corners::radius_factor` in `crates/common/src/branding.rs`; the frame's CSS
-sets the same values from `data-corners`). Rounded is the default and the soft look. Emails use their own corner: step
+sets the same values from `data-corners`). Rounded is the default and means Lullaby's corners, so it follows the table
+above: steps 5 and 6 and the control radius dropped from 24, 28 and 14px in this release. **Saved `square`, `subtle`
+and `pill` corners keep the radii they had:** on the hosted frame they read the earlier bases (24px, 28px and a 14px
+control capped at 16px, times the factor), which the token generator writes from one `legacyCornerBases` entry:
+
+| Token | Square (0.34) | Subtle (0.58) | Pill (1.17) |
+|---|---|---|---|
+| `--lx-radius-5` | 8.2 | 13.9 | 28.1 |
+| `--lx-radius-6` | 9.5 | 16.2 | 32.8 |
+| `--lx-radius-control` | 4.8 | 8.1 | 16 (capped) |
+ Emails use their own corner: step
 3 times the factor, at most 12px ([Emails](./emails.mdx)).
 
 ## How each component reads the factor
@@ -76,11 +91,11 @@ sets the same values from `data-corners`). Rounded is the default and the soft l
 |---|---|---|---|
 | `Card`, `CardSkeleton`, `SoftList`, `Notice`, `ErrorMessage` (block), `EmptyState`, the hosted card | step 5 | follows the factor | follows the factor |
 | `Tray` | step 6 | follows the factor | follows the factor |
-| The hosted card's fields | `--lx-radius-control` | follows the factor | 14px, 16px |
-| Console fields: `Input`, `Textarea`, `Select` trigger, `InputGroup`, `CopyValue` | `rounded-control` | (factor 1) | 14px |
-| Select, menu, combobox and popover popups; toggles | step 5 | (factor 1) | 24px |
+| The hosted card's fields | `--lx-radius-control` | follows the factor | 8px, 9.4px |
+| Console fields: `Input`, `Textarea`, `Select` trigger, `InputGroup`, `CopyValue` | `rounded-control` | (factor 1) | 8px |
+| Select, menu, combobox and popover popups; toggles | step 5 | (factor 1) | 16px |
 | Menu and select items | step 4 | (factor 1) | 16px |
-| Dialog | step 6 | (factor 1) | 28px |
+| Dialog | step 6 | (factor 1) | 16px |
 | The hosted card's buttons | `--lx-radius-button` | the field's corner | pill |
 | `Keycap` | step 2 | follows the factor | follows the factor |
 | Checkbox | step 1 | 1.4px, 2.3px | 4px, 4.7px |
@@ -90,7 +105,8 @@ sets the same values from `data-corners`). Rounded is the default and the soft l
 
 The vendored shadcn parts use the same tokens: `rounded-control` for fields and the radius steps for everything
 else (`UPSTREAM.md` lists them). Tailwind's own `rounded-xl` … `rounded-3xl` stay defined for the pages that still use
-them; new code uses the steps.
+them; `npm run check:design` fails new uses (today's are in its baseline until the screens are restyled), so new code uses
+the steps.
 
 The hosted card and the logo icon also ask for continuous corners (`corner-shape: squircle`); browsers without it draw
 the ordinary radius.
