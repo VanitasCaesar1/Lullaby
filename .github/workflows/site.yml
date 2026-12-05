@@ -1,7 +1,7 @@
 name: Site
 
 # Builds the website (site/, a static Next.js export: the landing page and the docs) and publishes it to GitHub
-# Pages at https://vanitascaesar1.github.io/lullaby/. Pages must be set to "GitHub Actions" in the repository's
+# Pages at https://vanitascaesar1.github.io/Lullaby/. Pages must be set to "GitHub Actions" in the repository's
 # settings.
 on:
   push:

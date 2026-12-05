@@ -33,7 +33,7 @@ use lullaby_common::deprecation::{Deprecation, Registry};
 /// What `Link: <...>; rel="deprecation"` points at: the compatibility promise on the documentation site
 /// (`site/content/docs/reference/compatibility.mdx`).
 const COMPATIBILITY_DOC: &str =
-    "https://vanitascaesar1.github.io/lullaby/docs/reference/compatibility/";
+    "https://vanitascaesar1.github.io/Lullaby/docs/reference/compatibility/";
 
 /// The `app` label of a use that belongs to no app.
 const NO_APP: &str = "-";

@@ -79,7 +79,7 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
   toggle and a breadcrumb. Below 768px the sidebar opens as a sheet. A page such as Security events no longer also
   lights up Security.
 - The documentation is a website: the mdBook in `docs/src` became MDX pages in `site/content/docs`, built with Next.js
-  and Fumadocs (`site/`) into a static site for GitHub Pages at https://vanitascaesar1.github.io/lullaby/, with search,
+  and Fumadocs (`site/`) into a static site for GitHub Pages at https://vanitascaesar1.github.io/Lullaby/, with search,
   `llms.txt` and `llms-full.txt`. The pages are grouped as the sidebar shows them (`clients/`, `enterprise/`,
   `operations/` replace `advanced/`). The OpenFGA model moved to `deploy/openfga/model.fga`.
 - `Link: <...>; rel="deprecation"` on a deprecated operation points at the compatibility page on the website instead of
