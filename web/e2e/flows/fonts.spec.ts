@@ -85,7 +85,10 @@ test.describe('hosted fonts', () => {
     expect(fonts.filter((f) => /fraunces/i.test(f))).toEqual([])
   })
 
-  test('/device loads no JetBrains Mono', async ({ page, account, ip }) => {
+  test('/device loads no JetBrains Mono', async ({ page, account, ip, browserName }) => {
+    // /device needs the account session, whose cookie is always Secure; WebKit on Linux (CI's webkit-phone) refuses a
+    // Secure cookie on http://localhost, so the sign-in never reaches the code step there. Chromium runs it in CI.
+    test.skip(browserName === 'webkit' && process.platform === 'linux', 'WebKit on Linux refuses the Secure session cookie on http://localhost')
     const a = await account()
     const device = await call<DeviceCode>('/device/code', { client_id: CLIENT_ID }, { ip, form: true })
     const fonts = watchFonts(page)
