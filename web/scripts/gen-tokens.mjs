@@ -165,6 +165,17 @@ export const site = {
   chrome: 'rgb(4 6 26)',
 }
 
+// The website's docs follow the colour mode, so a few of its values have a paper and a night value: [paper, night].
+// They are written to lx-tokens.css only (the product's tokens.css, where the sky panel reads `site`, never needs
+// them). `surface` is also in `site` above with its night value, which the sky panel and tokens.css keep; here it
+// gains its paper value, and the landing (always `.lx-night`) reads the night one.
+export const siteThemed = {
+  surface: ['#f6f3ea', site.surface],
+  sidebar: ['#f6f4ee', '#090d2b'],
+  active: ['#ecebe3', 'rgb(239 207 146 / 0.07)'],
+  selection: ['rgb(43 63 208 / 0.2)', 'rgb(239 207 146 / 0.3)'],
+}
+
 // Today's names, kept as aliases for one release (operators' custom CSS reads them), then removed. Lullaby's own
 // code uses the --lx-* names only (npm run check:design).
 export const aliases = {
@@ -489,13 +500,15 @@ ${scheme('light')}
 
 ${Object.entries(dims).map(([k, val]) => decl(`lx-${k}`, val)).join('\n')}
 
-${Object.entries(site).map(([k, val]) => decl(`lx-site-${k}`, val)).join('\n')}
+${Object.entries({ ...site, ...Object.fromEntries(Object.entries(siteThemed).map(([k, [paper]]) => [k, paper])) }).map(([k, val]) => decl(`lx-site-${k}`, val)).join('\n')}
 }
 
 .dark,
 .lx-night {
   color-scheme: dark;
 ${scheme('dark')}
+
+${Object.entries(siteThemed).map(([k, [, night]]) => decl(`lx-site-${k}`, night)).join('\n')}
 }
 `
 }

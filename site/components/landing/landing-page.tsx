@@ -27,7 +27,7 @@ export const tagline = 'Self-hosted sign-in: passkeys, SSO, SCIM and OpenID Conn
 
 export function LandingPage() {
   return (
-    <div className={styles.page}>
+    <div className={`lx-night ${styles.page}`}>
       <a className={styles.skip} href="#content">
         Skip to content
       </a>

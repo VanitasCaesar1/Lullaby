@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: 'Page not found' }
 /** The 404: the landing page's night, with its closing sky behind a short note and two ways back. */
 export default function NotFound() {
   return (
-    <div className={styles.page}>
+    <div className={`lx-night ${styles.page}`}>
       <NightSky variant="closing" />
       <header className={`${styles.col} ${styles.head}`}>
         <Link href="/" className={styles.brand} aria-label="Lullaby home">

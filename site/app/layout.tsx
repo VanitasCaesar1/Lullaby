@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next'
 import localFont from 'next/font/local'
 import type { ReactNode } from 'react'
 import { siteDescription, siteName, siteUrl, withBase } from '@/lib/site'
+import './lx-tokens.css'
 import './global.css'
 
 /*

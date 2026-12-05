@@ -67,3 +67,20 @@ controls from a preview of their brand, and a pale or loud brand colour can't ma
   dark. It is the only place the console shows the brand's colours.
 
 ![The console in Lullaby's own colours](./images/console-list-1280-light.png)
+
+## The website
+
+This website is not one of the four surfaces, but it wears the same tokens. `site/app/lx-tokens.css` is generated from
+the product's token table (`web/scripts/gen-tokens.mjs`): `:root` holds paper, and `.dark` and `.lx-night` hold night.
+`site/app/layout.tsx` imports it before `global.css`.
+
+- The docs follow the colour mode. `global.css` maps Fumadocs's colour names (`--color-fd-*`) to the table, and its own
+  rules read `--lx-*` tokens directly.
+- The landing page and the 404 are always night: their root carries `lx-night`. Their local names (`--ink`, `--cream`,
+  `--gold` …) each point at a token; none declares a colour.
+- Values with no product job (the sky's blues, the sidebar, the active row, the selection) are the table's `site` group,
+  `--lx-site-*`. They are not public tokens, and the product reads them only in the sky panel and the soft kit.
+- The site's own layout values (the landing's grid, the article padding) are named `--site-*` and stay local.
+- The website keeps its own focus rule (the landing's is gold) and its own reduced-motion rule.
+- `npm run check:design` in `web/` fails a site CSS file that declares an `--lx-*` variable, and when
+  `lx-tokens.css` is stale.

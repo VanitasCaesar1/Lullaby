@@ -109,3 +109,19 @@ export function fontProblems(files) {
   if (total > FONT_BUDGET) problems.push(`the hosted fonts are ${total} bytes: the budget is ${FONT_BUDGET} (Manrope's 24,836 plus 60 KB)`)
   return problems
 }
+
+const SITE_DECLARATION = /(?<![\w-])--lx-[\w-]+\s*:|@property\s+--lx-/g
+
+/**
+ * The website's rule: a site CSS file reads the product's `--lx-*` tokens and never declares one (the table writes
+ * them to site/app/lx-tokens.css; names for the site's own layout are `--site-*`). `rel` is a path under `site/` with
+ * forward slashes. Returns [{ rule: 'site-declares', index, message }]; the generated `app/lx-tokens.css` is exempt.
+ */
+export function siteCssViolations(rel, text) {
+  if (!rel.endsWith('.css') || rel === 'app/lx-tokens.css') return []
+  return [...text.matchAll(SITE_DECLARATION)].map((m) => ({
+    rule: 'site-declares',
+    index: m.index,
+    message: `${m[0].replace(/\s*:$/, '')} is declared in site CSS: --lx-* values come from app/lx-tokens.css (edit the table in gen-tokens.mjs); the site's own layout values are named --site-*`,
+  }))
+}

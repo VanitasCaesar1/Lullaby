@@ -1,7 +1,7 @@
 // Each of the night design system's rules fails on a sample violation and passes on the sample it allows
 // (check-design-rules.mjs; docs/designs/night-design-system.md, "The checks").
 import { describe, expect, it } from 'vitest'
-import { FONT_BUDGET, fontProblems, nightViolations } from './check-design-rules.mjs'
+import { FONT_BUDGET, fontProblems, nightViolations, siteCssViolations } from './check-design-rules.mjs'
 import { createHash } from 'node:crypto'
 
 const rules = (rel, text) => nightViolations(rel, text).map((v) => v.rule)
@@ -114,5 +114,21 @@ describe('font budget', () => {
   it('fails a missing file and a name whose hash is not the content\'s', () => {
     expect(fontProblems([sans]).join()).toContain('fraunces-lullaby')
     expect(fontProblems([{ ...sans, name: 'instrument-sans-latin.00000000.woff2' }, serif]).join()).toContain('hash')
+  })
+})
+
+describe('site-declares', () => {
+  const rules = (rel, text) => siteCssViolations(rel, text).map((v) => v.rule)
+  it('fails a site CSS file that declares an --lx-* variable', () => {
+    expect(rules('app/global.css', ':root { --lx-gold: #a8741c; }')).toEqual(['site-declares'])
+    expect(rules('components/landing/landing.module.css', '.page {\n  --lx-ink : #000;\n}')).toEqual(['site-declares'])
+    expect(rules('app/global.css', '@property --lx-fade { syntax: "<length>"; }')).toEqual(['site-declares'])
+  })
+  it('lets a site file read the table and name its own values --site-*', () => {
+    expect(rules('app/global.css', '.a { color: var(--lx-fg); --site-fade: 0px; --color-fd-ring: var(--lx-ring); }')).toEqual([])
+    expect(rules('app/global.css', '@keyframes lx-fade-out { from { opacity: 0 } }')).toEqual([])
+  })
+  it('exempts the generated token file', () => {
+    expect(rules('app/lx-tokens.css', ':root { --lx-bg: #fff; }')).toEqual([])
   })
 })
