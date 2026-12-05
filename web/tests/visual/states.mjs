@@ -70,6 +70,20 @@ export const states = [
   { name: 'console-sheet', url: '/dashboard/organizations', role: 'admin', steps: async (p) => { await p.getByText('Northwind Traders', { exact: true }).first().click(); await p.waitForTimeout(900) } },
   { name: 'console-empty', url: '/dashboard/webhooks', role: 'admin', api: { 'GET /admin/webhooks': [] } },
   { name: 'console-skeleton', url: '/dashboard/users', role: 'admin', hold: ['GET /admin/users'] },
+  // The sidebar's tabs: the Security tab picked while on a Console page (the strip and the list change, the page does not;
+  // on a phone the sidebar is a sheet, opened first), and the quick search with a query.
+  { name: 'console-tab-security', url: '/dashboard/users', role: 'admin', steps: async (p) => {
+    const tab = p.getByRole('tab', { name: 'Security', exact: true })
+    if (!(await tab.isVisible())) { await p.getByRole('button', { name: 'Toggle the sidebar' }).first().click(); await p.waitForTimeout(500) }
+    await tab.click()
+    await p.waitForTimeout(700)
+  } },
+  { name: 'console-search', url: '/dashboard/users', role: 'admin', steps: async (p) => {
+    const mac = await p.evaluate(() => /Mac/.test(navigator.platform))
+    await p.keyboard.press(mac ? 'Meta+k' : 'Control+k')
+    await p.getByRole('combobox', { name: 'Search pages' }).fill('se')
+    await p.waitForTimeout(600)
+  } },
   { name: 'console-branding', url: '/dashboard/branding', role: 'admin' },
   { name: 'console-settings', url: '/dashboard/settings', role: 'admin' },
   // The account center.

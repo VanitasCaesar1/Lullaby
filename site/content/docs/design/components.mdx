@@ -223,10 +223,16 @@ inline.
 
 - **Shell:** `web/src/components/shell/AppShell.tsx` (`ConsoleLayout` 1200px wide, `AccountLayout` 880px), laid out as
   shadcn's sidebar-08 block with a skip link. The sidebar (`web/src/components/Sidebar.tsx`) sits on the page ground
-  (`--lx-bg`): the deployment's logo and environment badge at the top, then a collapsible section per area (Overview,
-  People, Apps, Security, Activity, Deployment, Your account) with its pages under it on a 1px rule, the current page
-  marked by a gold dot over a 10% wash of the lit colour, and at the bottom the phase line and the account menu (Your
-  account, colour mode, Sign out). The phase line is a 20px `HalftoneMoon` and tonight's phase name in `caption`
+  (`--lx-bg`): the deployment's logo and environment badge at the top, under them a strip of three tabs (Console,
+  Security, You) and a "Search pages" field with its ⌘K hint, then the current tab's pages: collapsible sections
+  (Overview, People, Apps, Deployment under Console; Security, Activity under Security) with their pages on a 1px
+  rule, or the account pages as a flat list under You. The current page is marked by a gold dot over a 10% wash of
+  the lit colour. At the bottom are the phase line and the account menu (Your account, colour mode, Sign out). The
+  strip is a real tab list (`Tabs`): the current tab is a pill with its icon and name that slides to the next, the
+  others are icon buttons with a name and a tooltip. The tab follows the route and a click only switches the list
+  (a short crossfade with a 12px slide towards the tab, exits at 70%, none with reduced motion); a person who is not
+  a console member has only You and sees no strip. ⌘K (Ctrl+K elsewhere) opens a dialog with a combobox over every
+  page the person can open, across the tabs; pages only. The phase line is a 20px `HalftoneMoon` and tonight's phase name in `caption`
   ("Waning crescent tonight"), plain text, not a control. The page sits on an inset panel (`--lx-surface`, step 5
   corners, a 1px `--lx-border` edge, no shadow). The bar with the sidebar toggle and a breadcrumb (section, then
   page) is the first child of the page frame's scroll area, sticky and 56px tall: over the sky panel it is

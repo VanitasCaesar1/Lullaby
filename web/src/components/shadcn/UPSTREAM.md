@@ -69,7 +69,9 @@ shadow or colour in them. Re-apply this list after any refresh from upstream.
   - `tooltip.tsx`: `text-caption` (upstream `text-xs`); its `--lx-fg` fill and `--lx-bg` text, and no shadow, were
     already so.
   - `tabs.tsx`: no tray and no filled active tab. The list is a 1px `--lx-border` rule and the active tab has `--lx-fg`
-    text and a 2px `--lx-fg` underline on it; both variants (`default`, `line`) draw the same.
+    text and a 2px `--lx-fg` underline on it; both variants (`default`, `line`) draw the same. `TabsIndicator` is added
+    (a wrapper of Base UI's `Tabs.Indicator`, positioned from its `--active-tab-*` variables); the sidebar's tab strip
+    restyles the list, the tabs and the indicator into a pill.
 - The token bridge is global (`src/index.css`), so these parts work anywhere, including in Base UI portals.
 - `--size-element-sm|md|lg` are the 40/44/48 control heights (`--lx-control-sm|md|lg`).
 
