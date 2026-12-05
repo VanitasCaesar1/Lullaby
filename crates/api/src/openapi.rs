@@ -388,7 +388,7 @@ pub const APP_CALLED_PREFIXES: &[&str] = &[
         title = "Lullaby",
         version = env!("CARGO_PKG_VERSION"),
         description = "The sign-in, token and account API of Lullaby (lullaby).",
-        license(name = "Proprietary")
+        license(name = "Apache-2.0", url = "https://www.apache.org/licenses/LICENSE-2.0")
     ),
     components(
         schemas(ErrorBody, CodedError, CodedErrorBody, OAuthError)
@@ -466,7 +466,7 @@ pub fn oauth_authorize_login() {}
         title = "Lullaby internal",
         version = env!("CARGO_PKG_VERSION"),
         description = "Routes for machine clients, behind a client-credentials token with the route's scope.",
-        license(name = "Proprietary")
+        license(name = "Apache-2.0", url = "https://www.apache.org/licenses/LICENSE-2.0")
     ),
     components(
         schemas(ErrorBody)
@@ -519,7 +519,7 @@ impl Modify for ManagementKeyScheme {
         title = "Lullaby management",
         version = env!("CARGO_PKG_VERSION"),
         description = "The admin API for scripts and infrastructure as code, with a management key (Bearer lsa_...).",
-        license(name = "Proprietary")
+        license(name = "Apache-2.0", url = "https://www.apache.org/licenses/LICENSE-2.0")
     ),
     components(schemas(ErrorBody, OAuthError)),
     modifiers(&ManagementKeyScheme)

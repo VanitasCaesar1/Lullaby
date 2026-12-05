@@ -65,8 +65,6 @@ Done for 1.0 (27 Nov 2026):
 
 ### Release and distribution
 
-- **Licence.** Decide it. The crates declare `MIT OR Apache-2.0`, but there is no licence file and the decision is
-  open; nothing should be published before it is made.
 - **Releases.** Versioning is in place: one version (workspace `Cargo.toml`, `web/package.json`, `GET /version`),
   `CHANGELOG.md` from 0.1.0, OCI labels, and `.github/workflows/release.yml`, which builds a multi-arch image and pushes
   it to `ghcr.io/vanitascaesar1/lullaby` on a `v*` tag (`docs/src/getting-started/upgrading.md`). Left: the workflow

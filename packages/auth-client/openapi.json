@@ -4,7 +4,8 @@
     "title": "Lullaby",
     "description": "The sign-in, token and account API of Lullaby (lullaby).",
     "license": {
-      "name": "Proprietary"
+      "name": "Apache-2.0",
+      "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
     "version": "0.1.0"
   },

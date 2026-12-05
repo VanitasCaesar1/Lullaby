@@ -95,6 +95,7 @@ LABEL org.opencontainers.image.title="Lullaby" \
       org.opencontainers.image.description="Self-hostable identity and sign-in: OAuth 2.0 / OpenID Connect provider, hosted sign-in pages and admin console" \
       org.opencontainers.image.source="https://github.com/VanitasCaesar1/Lullaby" \
       org.opencontainers.image.documentation="https://github.com/VanitasCaesar1/Lullaby/tree/main/docs/src" \
+      org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}" \
       org.opencontainers.image.created="${CREATED}"

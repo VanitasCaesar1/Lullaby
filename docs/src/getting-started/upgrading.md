@@ -174,5 +174,4 @@ For maintainers:
    `.github/workflows/release.yml` checks the tag against the version and the changelog, builds the multi-arch image
    (running the same checks inside the build) and pushes it with a provenance attestation.
 
-The image carries no licence label until the project's licence is decided (see `ROADMAP.md`); decide it before the
-first public tag.
+The image carries the licence label `org.opencontainers.image.licenses="Apache-2.0"`.

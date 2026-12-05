@@ -4,7 +4,8 @@
     "title": "Lullaby management",
     "description": "The admin API for scripts and infrastructure as code, with a management key (Bearer lsa_...).",
     "license": {
-      "name": "Proprietary"
+      "name": "Apache-2.0",
+      "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
     "version": "0.1.0"
   },
