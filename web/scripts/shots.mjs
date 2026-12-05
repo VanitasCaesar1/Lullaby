@@ -204,13 +204,18 @@ try {
 
   for (const scheme of opts.schemes) {
     for (const width of opts.widths) {
-      for (const role of new Set(routes.map((r) => r.role))) {
+      // One browser context per (who is signed in, language): a state's `locale` ('hi') is the browser's language and the
+      // language the hosted pages remember (`lullaby.locale`), as a visitor who picked it would have.
+      const localeOf = (r) => stateOf.get(r)?.locale ?? 'en'
+      for (const key of new Set(routes.map((r) => `${r.role}|${localeOf(r)}`))) {
+        const [role, locale] = key.split('|')
         const context = await browser.newContext({
           viewport: { width, height: opts.height },
           colorScheme: scheme,
           deviceScaleFactor: 1,
-          locale: 'en-US',
+          locale: locale === 'en' ? 'en-US' : `${locale}-IN`,
         })
+        if (locale !== 'en') await context.addInitScript((l) => { try { localStorage.setItem('lullaby.locale', l) } catch { /* private mode */ } }, locale)
         const session = createSession(tokens[role] ?? '')
         await context.route('**/*', async (route) => {
           const req = route.request()
@@ -253,10 +258,10 @@ try {
           return route.continue()
         })
 
-        for (const r of routes.filter((x) => x.role === role)) {
+        for (const r of routes.filter((x) => x.role === role && localeOf(x) === locale)) {
           current = stateOf.get(r) ?? null
           const page = await context.newPage()
-          const label = `${current?.name ?? r.url} [${role} ${width} ${scheme}]`
+          const label = `${current?.name ?? r.url} [${role} ${width} ${scheme}${locale === 'en' ? '' : ` ${locale}`}]`
           page.on('pageerror', (e) => problems.push(`${label} pageerror: ${e.message}`))
           page.on('console', (m) => {
             if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) problems.push(`${label} console: ${m.text().slice(0, 200)}`)
