@@ -73,6 +73,38 @@ describe('the measured pairs', () => {
     })
   }
 
+  // The sky panel is night in both themes and its lightest stop is the site's dusk blue (docs/designs/night-design-system.md,
+  // "The sky panel"): the header sits there. Text reaches 4.5:1, the panel's own ring and outline edge (cream) 3:1.
+  describe('the sky panel', () => {
+    const site = (name: string): string => {
+      const m = css.match(new RegExp(`--lx-site-${name}:\\s*(#[0-9a-f]{6})`, 'i'))
+      if (!m) throw new Error(`tokens.css has no --lx-site-${name}`)
+      return m[1].toLowerCase()
+    }
+    const PANEL: [string, string, number, number][] = [
+      ['cream title on the lightest stop', colour('night', 'fg'), 4.5, 7.7],
+      ['the lede on the lightest stop', site('lede'), 4.5, 5.4],
+      ['gold on the lightest stop', colour('night', 'lit'), 4.5, 5.7],
+      ['the focus ring (cream) on the lightest stop', colour('night', 'fg'), 3, 7.7],
+      ['the outline button edge (cream) on the lightest stop', colour('night', 'fg'), 3, 7.7],
+    ]
+    for (const [name, fg, minimum, recorded] of PANEL) {
+      it(`${name} reaches ${minimum}:1 at ${recorded}`, () => {
+        const ratio = contrast(fg, site('dusk'))
+        expect(ratio).toBeGreaterThanOrEqual(minimum)
+        expect(Math.abs(ratio - recorded)).toBeLessThan(0.06)
+      })
+    }
+    it('shows why the panel sets its own ring and edge: night\'s own fail on the lightest stop', () => {
+      expect(contrast(colour('night', 'ring'), site('dusk'))).toBeLessThan(3)
+      expect(contrast(colour('night', 'border-strong'), site('dusk'))).toBeLessThan(3)
+    })
+    it('names the site group the panel reads, with the sky\'s four stops', () => {
+      expect([site('sky'), site('horizon'), site('dusk')]).toEqual(['#0f1647', '#142090', '#2238c8'])
+      expect(colour('night', 'gray-1')).toBe('#070b24')
+    })
+  })
+
   it('keeps the card, the ground and the primary where the design says', () => {
     expect(colour('paper', 'bg')).toBe('#f8f6f1')
     expect(colour('night', 'bg')).toBe('#070b24')

@@ -207,7 +207,7 @@ inline.
 | Part | Job |
 |---|---|
 | `SoftPage` | The page body: flat canvas, page padding, 28px between sections |
-| `SoftPageHeader` | The page title row: back chevron, title, one line, controls on the right ([Patterns](./patterns.mdx#page-headers)) |
+| `SoftPageHeader` | The page title row on the sky panel: back chevron, the title in Fraunces `display`, one line, controls on the right ([Patterns](./patterns.mdx#page-headers)) |
 | `SoftSection` | A ruled block: a 1px `--lx-border-interactive` rule above, the title at `text-title-sm`, an action on the title row, the content on the page ground and a `body-sm` muted footnote for explanations |
 | `SoftList`, `SoftListRow` | Rows on the page ground, split by 1px `--lx-border` rules, with no card; a navigation or settings row, its icon on a neutral disc. A row you can open takes the hover tint. `stack` moves the action under the title where the row is too narrow for both, and the title wraps instead of cutting off |
 | `SoftRows` | Receipt rows: label left, value right in tabular figures |
@@ -220,13 +220,24 @@ inline.
 ## Shell, toasts and data parts
 
 - **Shell:** `web/src/components/shell/AppShell.tsx` (`ConsoleLayout` 1200px wide, `AccountLayout` 880px), laid out as
-  shadcn's sidebar-08 block with a skip link. The sidebar (`web/src/components/Sidebar.tsx`) sits on the subtle canvas
-  (`--lx-bg-subtle`): the deployment's logo and environment badge at the top, then a collapsible section per area
-  (Overview, People, Apps, Security, Activity, Deployment, Your account) with its pages under it, the current page in
-  the accent's soft fill, and the account menu at the bottom (Your account, colour mode, Sign out). The page sits on an
-  inset surface (`--lx-bg`, step 5 corners, `shadow-raised`) under a bar with the sidebar toggle and a breadcrumb
-  (section, then page). Below 1024px the sidebar starts hidden; below 768px it opens as a sheet. The sections and
-  their pages live in `web/src/components/shell/nav.ts`. Pages render `SoftPage` and `SoftPageHeader` inside it.
+  shadcn's sidebar-08 block with a skip link. The sidebar (`web/src/components/Sidebar.tsx`) sits on the page ground
+  (`--lx-bg`): the deployment's logo and environment badge at the top, then a collapsible section per area (Overview,
+  People, Apps, Security, Activity, Deployment, Your account) with its pages under it on a 1px rule, the current page
+  marked by a gold dot over a 10% wash of the lit colour, and at the bottom the phase line and the account menu (Your
+  account, colour mode, Sign out). The phase line is a 20px `HalftoneMoon` and tonight's phase name in `caption`
+  ("Waning crescent tonight"), plain text, not a control. The page sits on an inset panel (`--lx-surface`, step 5
+  corners, a 1px `--lx-border` edge, no shadow). The bar with the sidebar toggle and a breadcrumb (section, then
+  page) is the first child of the page frame's scroll area, sticky and 56px tall: over the sky panel it is
+  transparent and draws in night colours, and when the panel's dotted edge has passed under it (`data-scrolled`,
+  set from an `IntersectionObserver`, no scroll listener) it takes the inset's ground and a rule. Below 1024px the
+  sidebar starts hidden; below 768px it opens as a sheet. The sections and their pages live in
+  `web/src/components/shell/nav.ts`. Pages render `SoftPage` and `SoftPageHeader` inside it; the header is drawn
+  into the panel, and a page without one gets the route's title there.
+- **Sky panel and moon:** `web/src/components/art/SkyPanel.tsx`, drawn by `shell/page-frame.tsx` only, and
+  `HalftoneMoon` (`web/src/components/art/HalftoneMoon.tsx`, used only by the panel and the sidebar), with tonight's
+  phase from `web/src/lib/moon.ts`. The wrapper always carries `dark`, so every token under it is night's; its layers
+  are `aria-hidden` and nothing on it moves. A destructive action never sits on it: `SoftPageHeader` warns in
+  development when it is given one, and the page holds it. One moon per view: `EmptyState` draws none.
 - **Toasts:** `toast.success(…)`, `toast.error(…)` or `toast(message, { action })` from `web/src/lib/toast.ts`,
   rendered by `ToastHost`.
 - **Data parts:** `kpi`, `stat`, `rolling-number` and `range-meter`, vendored in `web/src/components/panelui/` (see

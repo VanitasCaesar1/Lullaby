@@ -507,11 +507,14 @@ export function definedNames() {
   for (const k of Object.keys(semantic)) names.add(`lx-${k}`)
   for (const k of Object.keys(dims)) names.add(`lx-${k}`)
   for (const k of Object.keys(site)) names.add(`lx-site-${k}`)
+  // Set by the shell, not written here: the inset sets it to the page theme's surface, outside the sky panel's `dark`
+  // wrapper, and the panel's dotted edge reads it. Not public.
+  names.add('lx-sky-edge')
   return names
 }
 
-/** Defined for Lullaby's own pages, with no promise to operators: the lit colour, the faces and the website's values. */
-const privateNames = new Set(['lx-lit', 'lx-font-sans', 'lx-font-display', 'lx-font-mono'])
+/** Defined for Lullaby's own pages, with no promise to operators: the lit colour, the sky panel's edge, the faces and the website's values. */
+const privateNames = new Set(['lx-lit', 'lx-sky-edge', 'lx-font-sans', 'lx-font-display', 'lx-font-mono'])
 const isPrivate = (name) => privateNames.has(name) || name.startsWith('lx-site-')
 
 /**

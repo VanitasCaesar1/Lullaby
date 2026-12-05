@@ -1,10 +1,11 @@
 // Mock data for the Wave 2 console security and analytics screens (second factor, step-up, Analytics).
 // Shapes follow src/lib/api/console.ts. The harness does not pass the query string to the mocks, so the analytics
 // answers are always the last 30 days ending today.
+import { VISUAL_NOW } from './clock.mjs'
 const ok = (body) => ({ status: 200, body })
 const DAY = 86_400_000
 const iso = (t) => new Date(t).toISOString().slice(0, 10)
-const today = Date.now()
+const today = VISUAL_NOW
 const days = Array.from({ length: 30 }, (_, i) => iso(today - (29 - i) * DAY))
 // A deterministic wobble so the charts have a shape without a random number.
 const wave = (i, base, amp, phase = 0) => Math.max(0, Math.round(base + amp * Math.sin((i + phase) / 2.6) + ((i * 7 + phase) % 5) - 2))

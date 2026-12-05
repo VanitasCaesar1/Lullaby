@@ -590,6 +590,9 @@ mod tests {
     use lullaby_common::branding::{BrandLook, BrandSettings, BrandingConfig, Layout};
     use std::collections::BTreeMap;
 
+    /// The console's full variable Fraunces (`shell-fonts.css`), committed beside the hosted faces.
+    const CONSOLE_FONT_PREFIX: &str = "/fonts/fraunces-full.";
+
     const TEMPLATE: &str = r##"<!DOCTYPE html>
 <html lang="en">
   <head>
@@ -777,11 +780,27 @@ mod tests {
             .map(|e| format!("/fonts/{}", e.unwrap().file_name().to_string_lossy()))
             .collect();
         names.sort();
+        // The hosted faces, and the console's own full Fraunces beside them (loaded by the shell's chunk, never preloaded
+        // here: a hosted page must not download it).
+        let (console, hosted): (Vec<String>, Vec<String>) = names
+            .into_iter()
+            .partition(|n| n.starts_with(CONSOLE_FONT_PREFIX));
         let mut wanted: Vec<String> = HOSTED_FONT_FILES.iter().map(|f| f.to_string()).collect();
         wanted.sort();
         assert_eq!(
-            names, wanted,
-            "web/public/fonts holds exactly the hosted faces"
+            hosted, wanted,
+            "web/public/fonts holds exactly the hosted faces and the console's"
+        );
+        assert_eq!(
+            console.len(),
+            1,
+            "web/public/fonts holds exactly one console Fraunces: {console:?}"
+        );
+        assert!(
+            !HOSTED_FONT_FILES
+                .iter()
+                .any(|f| f.starts_with(CONSOLE_FONT_PREFIX)),
+            "the console's Fraunces is never preloaded on a hosted page"
         );
     }
 

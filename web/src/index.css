@@ -76,13 +76,14 @@
   /* Subtle fills for the shadcn copies (named apart from bg-muted and bg-accent, which they do not use). */
   --color-fill-subtle: var(--lx-fill);
   --color-fill-hover: var(--lx-hover);
-  /* The sidebar (shadcn's sidebar.tsx): it sits on the subtle canvas, rows are muted, the current page is the accent. */
-  --color-sidebar: var(--lx-bg-subtle);
+  /* The sidebar (shadcn's sidebar.tsx): it sits on the page ground, rows are muted, and the current page is plain text
+     (Sidebar.tsx adds its gold mark; the accent's soft fill is gone). */
+  --color-sidebar: var(--lx-bg);
   --color-sidebar-foreground: var(--lx-fg-muted);
   --color-sidebar-accent: var(--lx-hover);
   --color-sidebar-accent-foreground: var(--lx-fg);
-  --color-sidebar-selected: var(--lx-accent-soft);
-  --color-sidebar-selected-foreground: var(--lx-accent-fg);
+  --color-sidebar-selected: transparent;
+  --color-sidebar-selected-foreground: var(--lx-fg);
   --color-sidebar-border: var(--lx-border);
 
   /* State colours as utilities. */
@@ -160,7 +161,12 @@ body {
 }
 
 /* A title face is one static weight: a stray bold class must not make the browser fake one. */
-.font-display { font-synthesis-weight: none; }
+.font-display {
+  font-synthesis-weight: none;
+  /* The website's axes for the variable face the console loads (the hosted cut is static, so they change nothing there). */
+  font-variation-settings: "SOFT" 100, "WONK" 0;
+  font-optical-sizing: auto;
+}
 
 ::selection {
   background: var(--lx-solid);

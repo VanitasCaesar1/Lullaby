@@ -1,11 +1,13 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { ChevronRight, ChevronsUpDown, LogOut, UserCircle } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { useColorMode, colorModeLabel, type ColorMode } from '@/lib/color-mode'
 import { useConsoleCapabilities } from '@/lib/useConsoleCapabilities'
+import { moonPhase } from '@/lib/moon'
 import { cn } from '@/lib/utils'
 import { Logo } from './Logo'
+import { HalftoneMoon } from '@/components/art/HalftoneMoon'
 import { EnvironmentBadge } from '@/components/shell/EnvironmentBadge'
 import { findNavPage, navSections, visibleNavSections } from '@/components/shell/nav'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/shadcn/collapsible'
@@ -63,7 +65,7 @@ export function AppSidebar() {
         <nav aria-label="Main">
           {groups.map((group) => (
             <SidebarGroup key={group.label}>
-              {groups.length > 1 ? <SidebarGroupLabel>{group.label}</SidebarGroupLabel> : null}
+              {groups.length > 1 ? <SidebarGroupLabel className="text-[var(--lx-fg-subtle)]">{group.label}</SidebarGroupLabel> : null}
               <SidebarMenu>
                 {group.sections.map((section) => {
                   const Icon = section.icon
@@ -75,7 +77,7 @@ export function AppSidebar() {
                       onOpenChange={(next) => toggle(section.label, next)}
                       render={<SidebarMenuItem />}
                     >
-                      <CollapsibleTrigger render={<SidebarMenuButton className={cn(holdsCurrent && 'text-sidebar-accent-foreground')} />}>
+                      <CollapsibleTrigger render={<SidebarMenuButton className={cn(holdsCurrent && 'text-sidebar-accent-foreground [&_svg:first-child]:text-[var(--lx-lit)]')} />}>
                         <Icon aria-hidden />
                         <span>{section.label}</span>
                         <ChevronRight
@@ -92,8 +94,11 @@ export function AppSidebar() {
                                 <SidebarMenuSubButton
                                   isActive={active}
                                   aria-current={active ? 'page' : undefined}
+                                  className="data-active:bg-[color-mix(in_srgb,var(--lx-lit)_10%,transparent)]"
                                   render={<Link to={item.href} onClick={() => isMobile && setOpenMobile(false)} />}
                                 >
+                                  {/* The current page's gold mark: a 5px dot before its name, over a wash of the lit colour. */}
+                                  <span aria-hidden className={cn('size-1.25 shrink-0 rounded-full', active ? 'bg-[var(--lx-lit)]' : 'bg-transparent')} />
                                   <span>{item.label}</span>
                                 </SidebarMenuSubButton>
                               </SidebarMenuSubItem>
@@ -111,9 +116,21 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter>
+        <PhaseLine />
         <NavUser />
       </SidebarFooter>
     </Sidebar>
+  )
+}
+
+/** Tonight's moon in one quiet line above the account menu. Plain text, not a control; the moon is decoration. */
+function PhaseLine() {
+  const phase = useMemo(() => moonPhase(new Date()), [])
+  return (
+    <p className="m-0 flex items-center gap-2 px-2 text-caption text-[var(--lx-fg-muted)] group-data-[collapsible=icon]:hidden">
+      <HalftoneMoon lit={phase.lit} waxing={phase.waxing} cell={14} className="size-5 shrink-0" />
+      <span>{phase.name} tonight</span>
+    </p>
   )
 }
 
@@ -141,7 +158,7 @@ function NavUser() {
           >
             <span
               aria-hidden
-              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--lx-solid)] text-body-sm font-semibold text-primary-foreground"
+              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--lx-fill)] text-body-sm font-medium text-[var(--lx-fg)]"
             >
               {initials}
             </span>

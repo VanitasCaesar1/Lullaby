@@ -16,6 +16,7 @@ import { answer } from './mocks/index.mjs'
 import { signinRoutes } from './mocks/signin.mjs'
 import { ADMIN_TOKEN, MEMBER_TOKEN } from './mocks/fixtures.mjs'
 import { createSession } from './mocks/session.mjs'
+import { VISUAL_DATE } from './mocks/clock.mjs'
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
@@ -99,6 +100,7 @@ try {
     await rm(tmp, { recursive: true, force: true })
     const context = await browser.newContext({ viewport: size, colorScheme: scheme, locale: 'en-US', recordVideo: { dir: tmp, size } })
     const session = createSession(token ?? '')
+    await context.clock.setFixedTime(VISUAL_DATE) // the moon and the mocks' timestamps: one fixed night (mocks/clock.mjs)
     await context.route('**/*', async (route) => {
       const req = route.request()
       const u = new URL(req.url())

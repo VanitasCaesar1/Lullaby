@@ -52,6 +52,13 @@ Changes to how a flow behaves, with no switch (before 1.0 they ship without one;
   (the system monospace on the hosted pages). The unbranded hosted pages preload Instrument Sans and the Fraunces cut;
   a brand with its own font loads neither. Tailwind's `rounded-xl`, `-2xl` and `-3xl` follow the corner steps. No route,
   field, accessible name or flow changes. To roll back, pin the previous release.
+- **Night design system, the shell:** every console and account page opens on a sky panel, a picture of the website's
+  night sky with the page title on it (in the full variable Fraunces, loaded only after sign-in) and tonight's moon,
+  and the sidebar shows the same phase in one line above the account menu. The sidebar sits on the page ground, the
+  page on an inset panel with a 1px rule instead of a shadow, and the current page is marked in gold instead of the
+  accent's fill. The top bar scrolls with the page and changes its look once the panel has passed under it. Hosted
+  pages never request the console's font file. No route, permission, accessible name or flow changes. To roll back, pin
+  the previous release.
 - **Security:** `POST /register/email/complete` no longer issues tokens to an account an organization requires to use
   MFA: when an organization that owns the address's domain requires MFA, it answers the enrolment challenge instead
   (`requires_mfa`, `enrollment_required`, `mfa_token`), as a password sign-in does, and the hosted sign-up goes on to

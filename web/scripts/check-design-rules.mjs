@@ -22,8 +22,10 @@ export const MOON_IMPORTERS = ['components/art/SkyPanel.tsx', 'components/Sideba
 export const PANEL_IMPORTERS = ['components/shell/page-frame.tsx']
 export const SHELL_FONT_IMPORTERS = ['components/shell/AppShell.tsx']
 
-/** The two hosted font files, by name; `fraunces-full.woff2` (the console's) sits beside them and is not counted. */
+/** The two hosted font files, by name; the console's `fraunces-full` sits beside them and is not counted. */
 export const HOSTED_FONTS = ['instrument-sans-latin', 'fraunces-lullaby']
+/** The console's full variable Fraunces: hashed like the hosted two, outside their byte budget, loaded only by the shell. */
+export const CONSOLE_FONTS = ['fraunces-full']
 /** Manrope's 24,836 bytes plus the 60 KB (61,440 bytes) the hosted pages may add. */
 export const FONT_BUDGET = 86_276
 
@@ -92,20 +94,23 @@ export function nightViolations(rel, text) {
 }
 
 /**
- * The hosted fonts' problems: [message]. `files` is [{ name, bytes }] for the files in public/fonts. Each named font is
+ * The fonts' problems: [message]. `files` is [{ name, bytes }] for the files in public/fonts. Each named font (the two hosted ones and the console's) is
  * committed once with the first eight characters of its SHA-256 in the name (the server caches `/fonts/*` as immutable,
- * so a name must change when the bytes do), and together they stay within the budget.
+ * so a name must change when the bytes do), and the two hosted ones together stay within the budget (the console's Fraunces is outside it: it loads behind sign-in).
  */
 export function fontProblems(files) {
   const problems = []
   let total = 0
-  for (const base of HOSTED_FONTS) {
+  for (const base of [...HOSTED_FONTS, ...CONSOLE_FONTS]) {
     const mine = files.filter((f) => new RegExp(`^${base}\\.[0-9a-f]{8}\\.woff2$`).test(f.name))
     if (mine.length !== 1) { problems.push(`public/fonts must hold exactly one ${base}.<hash>.woff2 (found ${mine.length})`); continue }
     const hash = createHash('sha256').update(mine[0].bytes).digest('hex').slice(0, 8)
-    if (!mine[0].name.includes(`.${hash}.`)) problems.push(`public/fonts/${mine[0].name}: the name's hash is not the file's (${hash}); the server caches fonts as immutable, so rename it and update src/index.css`)
-    total += mine[0].bytes.length
+    if (!mine[0].name.includes(`.${hash}.`)) problems.push(`public/fonts/${mine[0].name}: the name's hash is not the file's (${hash}); the server caches fonts as immutable, so rename it and update ${CONSOLE_FONTS.includes(base) ? 'src/styles/shell-fonts.css' : 'src/index.css'}`)
+    if (HOSTED_FONTS.includes(base)) total += mine[0].bytes.length
   }
+  // Nothing else: a stray copy (an older hash, an unnamed face) would ship and be cached for a year.
+  const known = new RegExp(`^(${[...HOSTED_FONTS, ...CONSOLE_FONTS].join('|')})\\.[0-9a-f]{8}\\.woff2$`)
+  for (const f of files) if (!known.test(f.name)) problems.push(`public/fonts/${f.name}: not one of the committed faces (${[...HOSTED_FONTS, ...CONSOLE_FONTS].join(', ')})`)
   if (total > FONT_BUDGET) problems.push(`the hosted fonts are ${total} bytes: the budget is ${FONT_BUDGET} (Manrope's 24,836 plus 60 KB)`)
   return problems
 }

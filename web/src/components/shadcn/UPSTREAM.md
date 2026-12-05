@@ -74,10 +74,10 @@ shadow or colour in them. Re-apply this list after any refresh from upstream.
 - `--size-element-sm|md|lg` are the 40/44/48 control heights (`--lx-control-sm|md|lg`).
 
 - `sidebar.tsx` (the shell's sidebar-08 layout, `components/Sidebar.tsx` and `components/shell/AppShell.tsx`):
-  - Its colours are the `sidebar-*` utilities mapped in `src/index.css`: `sidebar` is `--lx-bg-subtle`, `sidebar-foreground`
-    `--lx-fg-muted`, `sidebar-accent` `--lx-hover`, `sidebar-border` `--lx-border`, and a new pair,
-    `sidebar-selected` (`--lx-accent-soft`) and `sidebar-selected-foreground` (`--lx-accent-fg`), for the current page
-    (upstream uses `sidebar-accent` for both hover and current).
+  - Its colours are the `sidebar-*` utilities mapped in `src/index.css`: `sidebar` is `--lx-bg` (the page ground),
+    `sidebar-foreground` `--lx-fg-muted`, `sidebar-accent` `--lx-hover`, `sidebar-border` `--lx-border`, and a new pair,
+    `sidebar-selected` (transparent) and `sidebar-selected-foreground` (`--lx-fg`), for the current page (upstream uses
+    `sidebar-accent` for both hover and current); `Sidebar.tsx` draws the page's gold mark over them.
   - The widths (`--sidebar-width` 16rem, `--sidebar-width-icon` 3rem, 18rem for the phone sheet) are set in
     `src/index.css`, not in inline styles; `SidebarMenuSkeleton` has a fixed `max-w-3/4` instead of a random width.
   - No cookie: upstream writes `sidebar_state` on every toggle for a server to read; this app has no such server, so
@@ -85,7 +85,10 @@ shadow or colour in them. Re-apply this list after any refresh from upstream.
   - A hidden off-canvas sidebar is `inert` (upstream only slides it off-screen, so Tab still reached its links).
   - `SidebarInset` is a `div`, not a `main`: the page frame inside it is the page's one `main` landmark.
   - Rows are `text-body` at weight 500, 36px tall (`h-9`; sub-rows 32px, `text-body-sm`), with step 3 corners;
-    the inset has step 5 corners and `shadow-raised`; the floating variant step 4 and `shadow-raised`.
+    the inset has step 5 corners; the floating variant step 4 and `shadow-raised`.
+  - `SidebarInset` (night design system, phase 2b): `bg-card` instead of `bg-background`, and a 1px `sidebar-border`
+    edge (`--lx-border`) instead of `shadow-raised` on the inset variant, since in night height is a lighter surface and
+    in paper the two grounds are 1.03:1 apart. It carries no shadow.
   - The phone sheet uses the vendored `SheetContent` with `showCloseButton={false}` (upstream hides the button with
     `[&>button]:hidden`); its title is "Menu". Its slide comes from `src/index.css`, since its slot is `sidebar`.
   - The trigger's and rail's accessible name is "Toggle the sidebar"; the icon is `lucide-react`'s `PanelLeft`.
