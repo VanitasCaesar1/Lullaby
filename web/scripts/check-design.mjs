@@ -25,6 +25,7 @@
 //   site-token  `--lx-site-*` only in SkyPanel.tsx and soft-kit.tsx
 //   import      HalftoneMoon, SkyPanel and shell-fonts.css imported only where they belong
 //   font        public/fonts: the two hosted files carry their content hash and stay within the byte budget
+//   site-declares  a CSS file under ../site declares an `--lx-*` variable (skipped where ../site is absent)
 //   tokens      also covers the website's copy, ../site/app/lx-tokens.css (skipped where ../site/app is absent)
 //
 // check-design.baseline.json lists the violations that existed when a rule was added, by file and rule; the check
@@ -38,7 +39,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { aliases, definedNames, radii, type as typeScale } from './gen-tokens.mjs'
-import { fontProblems, nightViolations } from './check-design-rules.mjs'
+import { fontProblems, nightViolations, siteCssViolations } from './check-design-rules.mjs'
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const srcRoot = path.join(webRoot, 'src')
@@ -228,6 +229,26 @@ async function main() {
       }
       if (defined.has(name) || themeVar.test(name) || EXTERNAL_VARS.some((re) => re.test(`--${name}`))) continue
       add('var', m.index, `var(--${name}) is not defined by any token file`)
+    }
+  }
+
+  // The website reads the table and never declares an --lx-* value (skipped where ../site is absent: the image build).
+  const siteRoot = path.resolve(webRoot, '../site')
+  if (existsSync(siteRoot)) {
+    const cssFiles = []
+    const walk = async (dir) => {
+      for (const e of await readdir(dir, { withFileTypes: true })) {
+        if (e.isDirectory()) await walk(path.join(dir, e.name))
+        else if (e.name.endsWith('.css')) cssFiles.push(path.join(dir, e.name))
+      }
+    }
+    for (const d of ['app', 'components']) if (existsSync(path.join(siteRoot, d))) await walk(path.join(siteRoot, d))
+    for (const f of cssFiles) {
+      const text = await readFile(f, 'utf8')
+      const rel = path.relative(siteRoot, f).split(path.sep).join('/')
+      for (const v of siteCssViolations(rel, text)) {
+        found.push({ rel: path.relative(srcRoot, f), rule: v.rule, line: text.slice(0, v.index).split('\n').length, message: v.message })
+      }
     }
   }
 

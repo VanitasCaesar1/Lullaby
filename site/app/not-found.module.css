@@ -1,17 +1,18 @@
 /*
-  The 404: always night, like the landing page (components/landing/landing.module.css, whose tokens and button rules
-  are copied here on purpose so this page stands alone). The closing sky is the shader behind it
+  The 404: always night, like the landing page (components/landing/landing.module.css, whose local names and button rules
+  are copied here on purpose so this page stands alone). Its root carries lx-night, so the names read the night values of
+  app/lx-tokens.css. The closing sky is the shader behind it
   (components/sky/night-sky.tsx); the copy carries data-sky-calm so the bright stars keep clear of it.
 */
 .page {
-  --ink: #070b24;
-  --sky: #0f1647;
-  --cream: #fbf3e0;
-  --paper: #fffdf7;
-  --gold: #efcf92;
-  --lede: #c6cdf1;
-  --dur-press: 120ms;
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ink: var(--lx-gray-1);
+  --sky: var(--lx-site-sky);
+  --cream: var(--lx-gray-12);
+  --paper: var(--lx-site-paper);
+  --gold: var(--lx-lit);
+  --lede: var(--lx-site-lede);
+  --dur-press: var(--lx-duration-fast);
+  --ease-out: var(--lx-ease-out);
   --gutter: 20px;
   --nav-h: 60px;
 

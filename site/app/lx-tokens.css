@@ -111,8 +111,11 @@
   --lx-site-faint: #4a5490;
   --lx-site-line: rgb(182 196 253 / 0.14);
   --lx-site-line-strong: rgb(182 196 253 / 0.28);
-  --lx-site-surface: rgb(4 6 26 / 0.55);
+  --lx-site-surface: #f6f3ea;
   --lx-site-chrome: rgb(4 6 26);
+  --lx-site-sidebar: #f6f4ee;
+  --lx-site-active: #ecebe3;
+  --lx-site-selection: rgb(43 63 208 / 0.2);
 }
 
 .dark,
@@ -178,4 +181,9 @@
   --lx-tray-strong: #04061a;
   --lx-input-bg: var(--lx-surface);
   --lx-shadow-action: none;
+
+  --lx-site-surface: rgb(4 6 26 / 0.55);
+  --lx-site-sidebar: #090d2b;
+  --lx-site-active: rgb(239 207 146 / 0.07);
+  --lx-site-selection: rgb(239 207 146 / 0.3);
 }

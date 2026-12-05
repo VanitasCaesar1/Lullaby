@@ -3,8 +3,7 @@
 @import 'fumadocs-ui/css/preset.css';
 
 /*
-  Lullaby's colours from the design system (site/content/docs/design/colour.mdx): the accent scale of
-  web/src/styles/tokens.css, the night sky of the mark for dark surfaces and its cream for highlights. The website's
+  Lullaby's colours are the product's (site/content/docs/design/colour.mdx), read from app/lx-tokens.css. The website's
   type: Fraunces with its SOFT axis up for headings, Instrument Sans for text, JetBrains Mono for code. The faces are
   loaded in app/layout.tsx (next/font/local), which sets --font-display-face, --font-sans-face and --font-mono-face
   on <html> (each already lists its fallbacks; the ones here only apply if that class is missing). The landing page reads these three tokens too.
@@ -15,79 +14,58 @@
   --font-mono: var(--font-mono-face, ui-monospace, 'SF Mono', Menlo, Consolas, monospace);
 }
 
-/* Light: paper and ink. Gold marks the current thing only (--lx-gold), darkened to 3.9:1 on paper for a non-text mark. */
+/* The docs read the product's table (app/lx-tokens.css, generated from web/scripts/gen-tokens.mjs): paper in light, night
+   under .dark. Fumadocs's own names map to it here; nothing in this file declares an --lx-* value. Gold (--lx-lit)
+   marks the current thing only. */
 :root {
-  --color-fd-background: #fbfaf7;
-  --color-fd-foreground: #0d1330;
-  --color-fd-muted: #f3f1ea;
-  --color-fd-muted-foreground: #5b6178;
-  --color-fd-popover: #ffffff;
-  --color-fd-popover-foreground: #0d1330;
-  --color-fd-card: #ffffff;
-  --color-fd-card-foreground: #0d1330;
-  --color-fd-border: #e4e2da;
-  --color-fd-primary: #2b3fd0;
-  --color-fd-primary-foreground: #ffffff;
-  --color-fd-secondary: #f3f1ea;
-  --color-fd-secondary-foreground: #0d1330;
-  --color-fd-accent: #e8edfc;
-  --color-fd-accent-foreground: #182664;
-  --color-fd-ring: #2b3fd0;
-  --color-fd-overlay: rgb(13 19 48 / 0.32);
-
-  --lx-gold: #a8741c;
-  --lx-gold-text: #8a5a12;
-  --lx-sidebar: #f6f4ee;
-  --lx-code: #f6f3ea;
-  --lx-rule: #cfccc0;
-  --lx-active: #ecebe3;
-  --lx-row-hover: rgb(13 19 48 / 0.03);
-  --lx-error: #b3261e;
-  --lx-selection: rgb(43 63 208 / 0.2);
-  --lx-scrollbar: #cfccc0;
-
-  --lx-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --lx-dur-press: 120ms;
-  --lx-dur-base: 200ms;
-  --lx-dur-exit: 140ms;
+  --color-fd-background: var(--lx-bg);
+  --color-fd-foreground: var(--lx-fg);
+  --color-fd-muted: var(--lx-bg-subtle);
+  --color-fd-muted-foreground: var(--lx-fg-muted);
+  --color-fd-popover: var(--lx-surface);
+  --color-fd-popover-foreground: var(--lx-fg);
+  --color-fd-card: var(--lx-surface);
+  --color-fd-card-foreground: var(--lx-fg);
+  --color-fd-border: var(--lx-border);
+  --color-fd-primary: var(--lx-accent-fg);
+  --color-fd-primary-foreground: var(--lx-on-solid);
+  --color-fd-secondary: var(--lx-bg-subtle);
+  --color-fd-secondary-foreground: var(--lx-fg);
+  --color-fd-accent: var(--lx-hover);
+  --color-fd-accent-foreground: var(--lx-fg);
+  --color-fd-ring: var(--lx-ring);
+  --color-fd-overlay: var(--lx-overlay);
 
   color-scheme: light;
-  scrollbar-color: var(--lx-scrollbar) transparent;
+  scrollbar-color: var(--lx-border-interactive) transparent;
 }
 
 .dark,
 .dark #nd-sidebar {
-  --color-fd-background: #070b24;
-  --color-fd-foreground: #eceefa;
-  --color-fd-muted: #0f1538;
-  --color-fd-muted-foreground: #a3abd6;
-  --color-fd-popover: #0c1130;
-  --color-fd-popover-foreground: #eceefa;
-  --color-fd-card: #0c1130;
-  --color-fd-card-foreground: #eceefa;
-  --color-fd-border: #1e2658;
-  --color-fd-primary: #8fa2ff;
-  --color-fd-primary-foreground: #070b24;
-  --color-fd-secondary: #0f1538;
-  --color-fd-secondary-foreground: #eceefa;
-  --color-fd-accent: #141a45;
-  --color-fd-accent-foreground: #e9eefe;
-  --color-fd-ring: #8fa2ff;
-  --color-fd-overlay: rgb(4 6 26 / 0.6);
+  --color-fd-background: var(--lx-bg);
+  --color-fd-foreground: var(--lx-fg);
+  --color-fd-muted: var(--lx-bg-subtle);
+  --color-fd-muted-foreground: var(--lx-fg-muted);
+  --color-fd-popover: var(--lx-surface);
+  --color-fd-popover-foreground: var(--lx-fg);
+  --color-fd-card: var(--lx-surface);
+  --color-fd-card-foreground: var(--lx-fg);
+  --color-fd-border: var(--lx-border);
+  --color-fd-primary: var(--lx-accent-fg);
+  --color-fd-primary-foreground: var(--lx-on-solid);
+  --color-fd-secondary: var(--lx-bg-subtle);
+  --color-fd-secondary-foreground: var(--lx-fg);
+  --color-fd-accent: var(--lx-hover);
+  --color-fd-accent-foreground: var(--lx-fg);
+  --color-fd-ring: var(--lx-ring);
+  --color-fd-overlay: var(--lx-overlay);
+}
+.dark #nd-sidebar {
+  --color-fd-background: var(--lx-site-sidebar);
+  --color-fd-muted: var(--lx-site-sidebar);
 }
 
 .dark {
-  --lx-gold: #efcf92;
-  --lx-gold-text: #efcf92;
-  --lx-sidebar: #090d2b;
-  --lx-code: rgb(4 6 26 / 0.55);
-  --lx-rule: #2a3270;
-  --lx-active: rgb(239 207 146 / 0.07);
-  --lx-row-hover: rgb(182 196 253 / 0.04);
-  --lx-error: #ff9c9c;
-  --lx-selection: rgb(239 207 146 / 0.3);
-  --lx-scrollbar: #2a3270;
-
   color-scheme: dark;
 }
 
@@ -102,7 +80,7 @@ body {
 }
 
 ::selection {
-  background: var(--lx-selection);
+  background: var(--lx-site-selection);
 }
 
 /* The docs' night (components/docs/docs-sky.tsx): the sky's blue rising at the top of the page and a few stars in it,
@@ -245,17 +223,17 @@ table th {
    is 40rem inside its padding (Fumadocs' px-4, md:px-6, xl:px-8), so code blocks and tables end 4rem past the text and
    share one edge close to it; a table that needs more scrolls inside its own region. */
 #nd-page {
-  --lx-article-pad: 1rem;
-  max-width: calc(40rem + 2 * var(--lx-article-pad));
+  --site-article-pad: 1rem;
+  max-width: calc(40rem + 2 * var(--site-article-pad));
 }
 @media (min-width: 768px) {
   #nd-page {
-    --lx-article-pad: 1.5rem;
+    --site-article-pad: 1.5rem;
   }
 }
 @media (min-width: 1280px) {
   #nd-page {
-    --lx-article-pad: 2rem;
+    --site-article-pad: 2rem;
   }
 }
 #nd-page .prose {
@@ -286,7 +264,7 @@ table th {
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
   text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
-  transition: text-decoration-color var(--lx-dur-press) var(--lx-ease-out);
+  transition: text-decoration-color var(--lx-duration-fast) var(--lx-ease-out);
 }
 #nd-page .prose a:not([data-card]):hover {
   text-decoration-color: currentColor;
@@ -379,7 +357,7 @@ table th {
 figure.shiki {
   --padding-left: 18px;
   margin-block: 24px;
-  background: var(--lx-code);
+  background: var(--lx-site-surface);
   border: 1px solid var(--color-fd-border);
   border-radius: 12px;
   box-shadow: none;
@@ -388,7 +366,7 @@ figure.shiki > div[tabindex='0'] {
   padding-block: 16px;
   font-size: 13.5px;
   line-height: 1.65;
-  --lx-fade: 0px;
+  --site-fade: 0px;
 }
 figure.shiki pre {
   font-size: 13.5px;
@@ -416,8 +394,8 @@ figure.shiki button[aria-live] {
   height: 32px;
   padding: 0;
   border-radius: 8px;
-  transition: opacity var(--lx-dur-base) var(--lx-ease-out), color var(--lx-dur-press) var(--lx-ease-out),
-    transform var(--lx-dur-press) var(--lx-ease-out);
+  transition: opacity var(--lx-duration-base) var(--lx-ease-out), color var(--lx-duration-fast) var(--lx-ease-out),
+    transform var(--lx-duration-fast) var(--lx-ease-out);
 }
 figure.shiki button[aria-live]::after {
   content: '';
@@ -445,23 +423,23 @@ figure.shiki > div:not(:has(> figcaption)):has(> button) {
 
 /* Long lines scroll inside the block; a 24px fade at the right edge shows while there is more to scroll (where the
    browser supports scroll-driven animations; elsewhere the edge is plain). */
-@property --lx-fade {
+@property --site-fade {
   syntax: '<length>';
   inherits: false;
   initial-value: 0px;
 }
 @keyframes lx-fade-out {
   from {
-    --lx-fade: 24px;
+    --site-fade: 24px;
   }
   to {
-    --lx-fade: 0px;
+    --site-fade: 0px;
   }
 }
 @supports (animation-timeline: scroll()) {
   figure.shiki > div[tabindex='0'],
   #nd-page .prose div:has(> table) {
-    mask-image: linear-gradient(90deg, #000 calc(100% - var(--lx-fade)), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - var(--site-fade)), transparent);
     animation: lx-fade-out linear both;
     animation-timeline: scroll(self inline);
   }
@@ -508,7 +486,7 @@ figure.shiki > div:not(:has(> figcaption)):has(> button) {
   color: var(--color-fd-muted-foreground);
   background: var(--color-fd-background);
   /* A shadow, not a border: collapsed borders do not travel with a sticky header. */
-  box-shadow: inset 0 -1px 0 var(--lx-rule);
+  box-shadow: inset 0 -1px 0 var(--lx-border-interactive);
   white-space: nowrap;
 }
 #nd-page .prose td {
@@ -530,7 +508,7 @@ figure.shiki > div:not(:has(> figcaption)):has(> button) {
 }
 @media (hover: hover) and (pointer: fine) {
   #nd-page .prose tbody tr:hover > td {
-    background: var(--lx-row-hover);
+    background: var(--lx-hover);
   }
 }
 /* The error table (four columns: code, status, audience, meaning) stacks the meaning under the code on a phone or
@@ -595,7 +573,7 @@ figure.shiki > div:not(:has(> figcaption)):has(> button) {
 
 #nd-sidebar,
 #nd-sidebar-mobile {
-  background: var(--lx-sidebar);
+  background: var(--lx-site-sidebar);
   border-color: var(--color-fd-border);
 }
 :is(#nd-sidebar, #nd-sidebar-mobile) [data-radix-scroll-area-viewport] {
@@ -623,7 +601,7 @@ figure.shiki > div:not(:has(> figcaption)):has(> button) {
   line-height: 1.3;
   font-weight: 450;
   color: var(--color-fd-muted-foreground);
-  transition: color var(--lx-dur-press) var(--lx-ease-out), background-color var(--lx-dur-press) var(--lx-ease-out);
+  transition: color var(--lx-duration-fast) var(--lx-ease-out), background-color var(--lx-duration-fast) var(--lx-ease-out);
 }
 :is(#nd-sidebar, #nd-sidebar-mobile) [data-radix-scroll-area-viewport] > div > a:hover {
   color: var(--color-fd-foreground);
@@ -632,7 +610,7 @@ figure.shiki > div:not(:has(> figcaption)):has(> button) {
 :is(#nd-sidebar, #nd-sidebar-mobile) [data-radix-scroll-area-viewport] > div > a[data-active='true'] {
   color: var(--color-fd-foreground);
   font-weight: 600;
-  background: var(--lx-active);
+  background: var(--lx-site-active);
 }
 /* The current page is the lit one: a small gold full moon at the end of its row. */
 :is(#nd-sidebar, #nd-sidebar-mobile) [data-radix-scroll-area-viewport] > div > a[data-active='true']::after {
@@ -642,7 +620,7 @@ figure.shiki > div:not(:has(> figcaption)):has(> button) {
   height: 7px;
   margin-inline-start: auto;
   border-radius: 50%;
-  background: var(--lx-gold);
+  background: var(--lx-lit);
 }
 @media (pointer: coarse) {
   :is(#nd-sidebar, #nd-sidebar-mobile) [data-radix-scroll-area-viewport] > div > a {
@@ -681,7 +659,7 @@ figure.shiki > div:not(:has(> figcaption)):has(> button) {
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
   text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
-  transition: color var(--lx-dur-press) var(--lx-ease-out);
+  transition: color var(--lx-duration-fast) var(--lx-ease-out);
 }
 .lx-foot-links a:hover {
   color: var(--color-fd-foreground);
@@ -737,7 +715,7 @@ figure.shiki > div:not(:has(> figcaption)):has(> button) {
   gap: 8px;
   margin-top: 4px;
   min-height: 16px;
-  color: var(--lx-gold);
+  color: var(--lx-lit);
 }
 .lx-moon svg {
   flex: none;
@@ -753,7 +731,7 @@ figure.shiki > div:not(:has(> figcaption)):has(> button) {
 
 #nd-toc,
 [data-toc-popover] {
-  --color-fd-primary: var(--lx-gold);
+  --color-fd-primary: var(--lx-lit);
 }
 #nd-toc h3 {
   font-size: 12.5px;
@@ -805,10 +783,10 @@ figure.shiki > div:not(:has(> figcaption)):has(> button) {
   background: var(--color-fd-popover);
 }
 [role='dialog']:has(#fd-search-list)[data-state='open'] {
-  animation: lx-dialog-in var(--lx-dur-base) var(--lx-ease-out);
+  animation: lx-dialog-in var(--lx-duration-base) var(--lx-ease-out);
 }
 [role='dialog']:has(#fd-search-list)[data-state='closed'] {
-  animation: lx-dialog-out var(--lx-dur-exit) var(--lx-ease-out) forwards;
+  animation: lx-dialog-out var(--lx-duration-exit) var(--lx-ease-out) forwards;
 }
 @keyframes lx-dialog-in {
   from {
@@ -852,7 +830,7 @@ figure.shiki > div:not(:has(> figcaption)):has(> button) {
   }
 }
 #fd-search-list [role='option'][aria-selected='true'] {
-  background: var(--lx-active);
+  background: var(--lx-site-active);
   color: var(--color-fd-foreground);
 }
 /* A result is a line or two, not a page inside a page: tables lose their box and header, code its chip, and a long
@@ -892,7 +870,7 @@ figure.shiki > div:not(:has(> figcaption)):has(> button) {
   font-size: 0.92em;
 }
 [role='dialog'] ::highlight(fd-search) {
-  color: var(--lx-gold-text);
+  color: var(--lx-lit);
   text-decoration: none;
   background: none;
 }
@@ -910,7 +888,7 @@ figure.shiki > div:not(:has(> figcaption)):has(> button) {
   font-size: 14px;
   color: var(--color-fd-muted-foreground);
   text-decoration: none;
-  transition: color var(--lx-dur-press) var(--lx-ease-out);
+  transition: color var(--lx-duration-fast) var(--lx-ease-out);
 }
 .lx-edit:hover {
   color: var(--color-fd-foreground);
@@ -930,7 +908,7 @@ figure.shiki > div:not(:has(> figcaption)):has(> button) {
   border: 1px solid var(--color-fd-border);
   border-radius: 12px;
   text-decoration: none;
-  transition: border-color var(--lx-dur-press) var(--lx-ease-out), transform var(--lx-dur-press) var(--lx-ease-out);
+  transition: border-color var(--lx-duration-fast) var(--lx-ease-out), transform var(--lx-duration-fast) var(--lx-ease-out);
 }
 .lx-pager-card[data-direction='next'] {
   grid-column: 2;
@@ -949,7 +927,7 @@ figure.shiki > div:not(:has(> figcaption)):has(> button) {
   line-height: 1.35;
   font-weight: 600;
   color: var(--color-fd-muted-foreground);
-  transition: color var(--lx-dur-press) var(--lx-ease-out);
+  transition: color var(--lx-duration-fast) var(--lx-ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
   .lx-pager-card:hover {
