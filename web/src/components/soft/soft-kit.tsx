@@ -250,7 +250,7 @@ const TAG_TONE: Record<TagTone, string> = {
 
 /**
  * A small pill. Neutral by default; the coloured tones are for labels a person chose (a role, a tag they set), not for
- * a state (that is a StatusDot, and a StatusText from Phase 5).
+ * a state (that is a StatusText).
  */
 export function TintTag({ tone = 'neutral', className, ...props }: ComponentProps<'span'> & { tone?: TagTone }) {
   return (
@@ -608,23 +608,6 @@ export function Notice({
   )
 }
 
-/** A coloured dot with its word. Replaces HeroUI Chip used as a state. */
-export function StatusDot({ tone = 'neutral', label, className }: { tone?: TagTone; label: ReactNode; className?: string }) {
-  const dot = {
-    neutral: 'bg-[var(--lx-border-strong)]',
-    blue: 'bg-[var(--lx-solid)]',
-    positive: 'bg-[var(--lx-success-fg)]',
-    warning: 'bg-[var(--lx-warning-fg)]',
-    error: 'bg-[var(--lx-danger-fg)]',
-  }[tone]
-  return (
-    <span className={cn('inline-flex items-center gap-1.5 text-body-sm text-[var(--lx-fg-muted)]', className)}>
-      <span aria-hidden className={cn('size-2 shrink-0 rounded-full', dot)} />
-      {label}
-    </span>
-  )
-}
-
 export type StatusTone = 'neutral' | 'danger' | 'warning' | 'success' | 'info'
 
 const STATUS_TONE: Record<StatusTone, string> = {
@@ -633,15 +616,6 @@ const STATUS_TONE: Record<StatusTone, string> = {
   warning: 'text-[var(--lx-warning-fg)]',
   success: 'text-[var(--lx-success-fg)]',
   info: 'text-[var(--lx-accent-fg)]',
-}
-
-/** How a `StatusDot` tone becomes a `StatusText` tone: the normal state is neutral, only the exception is coloured. */
-export const STATUS_TONE_FROM_DOT: Record<TagTone, StatusTone> = {
-  neutral: 'neutral',
-  positive: 'neutral',
-  warning: 'warning',
-  error: 'danger',
-  blue: 'info',
 }
 
 /** A state as a word in a status colour, with no dot. Colour only the exception; the word carries the meaning. */

@@ -190,6 +190,8 @@ Every page Lullaby serves has two owners. Full page: [Overview](../../../site/co
 - A destructive or wide action is confirmed in a `ConfirmDialog` that names the thing and the consequence, with the
   verb on the button. Actions the server guards ask for a step-up proof in the same dialog.
 - Tables have no card: 44px rows split by rules, with a pager under them; numbers in them use tabular figures.
+- A row's actions are one `RowActions` menu, or one text action when the viewer may use only one; a state is a word
+  (`StatusText`), a role is text. Nothing destructive sits on the sky panel: it goes in a last "Danger zone" section.
 - Every console and account page starts with `SoftPageHeader` inside `SoftPage`.
 
 ## Content and voice
