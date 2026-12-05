@@ -59,6 +59,12 @@ Changes to how a flow behaves, with no switch (before 1.0 they ship without one;
   accent's fill. The top bar scrolls with the page and changes its look once the panel has passed under it. Hosted
   pages never request the console's font file. No route, permission, accessible name or flow changes. To roll back, pin
   the previous release.
+- **Night design system, the hosted pages and the emails:** the hosted card (and the email-change link page) is the new
+  look's: a 16px card, 8px fields, its heading in Fraunces; saved `square`, `subtle` and `pill` corners keep their radii.
+  Every email takes the same look: a paper-white card (`#fffdf7`), a cream and navy button (cream with an ink label in
+  dark mode) until the brand sets its own accent, a 1px edge on the button (its label 40% over its fill) so clients that
+  invert colours keep it, a cream-toned dark mode, and the product name in a book serif at weight 500. What an email says
+  and links to is unchanged. The visual run now also covers the pages in Hindi. To roll back, pin the previous release.
 - **Security:** `POST /register/email/complete` no longer issues tokens to an account an organization requires to use
   MFA: when an organization that owns the address's domain requires MFA, it answers the enrolment challenge instead
   (`requires_mfa`, `enrollment_required`, `mfa_token`), as a password sign-in does, and the hosted sign-up goes on to

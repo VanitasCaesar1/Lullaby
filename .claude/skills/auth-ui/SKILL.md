@@ -232,9 +232,13 @@ Lullaby speaks plainly, in short sentences that say what happened and what to do
 Emails use Lullaby's email layout and an email-safe part of the deployment's resolved brand: its accent, logo, font and corners. Full page: [Emails](../../../site/content/docs/design/emails.mdx).
 
 - Solid `#rrggbb` values only, inline on every element: mail clients don't read CSS variables.
-- The button is accent step 9 with its chosen label; links are accent step 11. Both come from the brand's stored
-  scales, so an email and a page show the same colours.
-- The brand's page colours and background image aren't used. Every email keeps Lullaby's neutral page and white card.
+- The button is accent step 9 with its chosen label when the brand has an accent of its own; links are accent step 11.
+  Both come from the brand's stored scales, so an email and a page show the same colours. Without an accent of its own
+  (the default accent in both themes) the button is Lullaby's navy with a cream label, and cream with an ink label in
+  dark mode, as on the pages.
+- The brand's page colours and background image aren't used. Every email keeps Lullaby's neutral page and paper-white card.
+- The button has a 1px edge: its label colour 40% over its fill, as solid hex, so clients that force-invert colours
+  (Gmail's apps) keep it.
 - Corners are radius step 3 times the brand's corner factor, at most 12px.
 - One layout: a 600px column, the logo (or the product name), one card, a footer at 4.5:1.
 - Button labels are verbs in sentence case.

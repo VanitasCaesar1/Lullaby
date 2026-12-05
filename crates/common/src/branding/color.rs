@@ -897,6 +897,26 @@ mod tests {
         assert_eq!(constant("primaryNight"), defaults.dark.gray.solid[11]);
         assert_eq!(constant("onPrimaryPaper"), defaults.dark.gray.solid[11]);
         assert_eq!(constant("onPrimaryNight"), defaults.dark.gray.solid[0]);
+        // Emails carry the same pairs: the button is the primary, its label the primary's label, and the card is the
+        // table's surface in paper (the `[paper, night]` pair on the `surface:` line).
+        use crate::email::{self, neutral};
+        assert_eq!(constant("primaryPaper"), email::DEFAULT_BUTTON);
+        assert_eq!(constant("onPrimaryPaper"), email::DEFAULT_ON_BUTTON);
+        assert_eq!(constant("primaryNight"), email::DEFAULT_BUTTON_DARK);
+        assert_eq!(constant("onPrimaryNight"), email::DEFAULT_ON_BUTTON_DARK);
+        let surface = source
+            .lines()
+            .find(|l| l.trim_start().starts_with("surface: ["))
+            .expect("the surface token");
+        let pair: Vec<&str> = surface
+            .split(['[', ']'])
+            .nth(1)
+            .expect("a pair")
+            .split(',')
+            .map(|v| v.trim().trim_matches('\''))
+            .collect();
+        assert_eq!(pair[0], neutral::CARD);
+        assert_eq!(pair[1], neutral::CARD_DARK);
         assert_eq!(constant("litPaper"), "#8a5a12");
         assert_eq!(constant("litNight"), "#efcf92");
         assert_eq!(
