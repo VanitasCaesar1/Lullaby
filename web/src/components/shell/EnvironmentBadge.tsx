@@ -18,7 +18,7 @@ function loadEnvironment(): Promise<EnvironmentInfo | null> {
 }
 
 /**
- * The deployment badge in the top bar of every console and account page (both layouts render the top bar), the
+ * The deployment badge at the top of the sidebar on every console and account page (both layouts render it), the
  * `[DEV]` title prefix, and a link that opens the other deployment's console in a new tab. Only console members can
  * read `/admin/environment`; everyone else sees nothing and keeps the plain title. A failed read shows nothing:
  * the badge is a guide, never a gate.

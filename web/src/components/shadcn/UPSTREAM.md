@@ -3,9 +3,10 @@
 Source: https://ui.shadcn.com/r/styles/base-nova/<name>.json (MIT, see `THIRD_PARTY_LICENSES.md` at the repo root),
 copied by hand. The shadcn CLI is not run.
 
-Files: alert, avatar, badge, button, card, checkbox, combobox, dialog, dropdown-menu, field, input, input-group, label,
-popover, radio-group, scroll-area, select, separator, sheet, skeleton, spinner, switch, table, tabs, textarea, toggle,
-toggle-group, tooltip. Runtime: `@base-ui/react`, `class-variance-authority`, `tailwind-merge`, `lucide-react`.
+Files: alert, avatar, badge, breadcrumb, button, card, checkbox, collapsible, combobox, dialog, dropdown-menu, field,
+input, input-group, label, popover, radio-group, scroll-area, select, separator, sheet, sidebar, skeleton, spinner,
+switch, table, tabs, textarea, toggle, toggle-group, tooltip, and the `use-mobile` hook (`use-mobile.ts`, which
+upstream keeps in `hooks/`). Runtime: `@base-ui/react`, `class-variance-authority`, `tailwind-merge`, `lucide-react`.
 
 ## Local changes
 
@@ -13,7 +14,7 @@ Every part reads the design tokens' Layer 2 only (`--lx-*`, `src/styles/tokens.c
 `scripts/gen-tokens.mjs`; the rules are in `site/content/docs/design/`). `npm run check:design` fails on a raw size, radius,
 shadow or colour in them. Re-apply this list after any refresh from upstream.
 
-- Icons are `lucide-react` (Check, ChevronDown, ChevronUp, ChevronRight, X, LoaderCircle).
+- Icons are `lucide-react` (Check, ChevronDown, ChevronUp, ChevronRight, X, LoaderCircle, PanelLeft, MoreHorizontal).
 - Fill classes read the tokens: `bg-muted` -> `bg-fill-subtle` (`--lx-fill`), `bg-accent` -> `bg-fill-hover`
   (`--lx-hover`), `text-accent-foreground` -> `text-foreground`, `text-primary` -> `text-primary-text`
   (`--lx-accent-fg`), and upstream's `input` colour is `field` (`border-input` -> `border-field`, `bg-input/30` ->
@@ -51,6 +52,27 @@ shadow or colour in them. Re-apply this list after any refresh from upstream.
 - `badge.tsx`: transitions colours and the focus ring only, not `all`.
 - The token bridge is global (`src/index.css`), so these parts work anywhere, including in Base UI portals.
 - `--size-element-sm|md|lg` are the 40/44/48 control heights (`--lx-control-sm|md|lg`).
+
+- `sidebar.tsx` (the shell's sidebar-08 layout, `components/Sidebar.tsx` and `components/shell/AppShell.tsx`):
+  - Its colours are the `sidebar-*` utilities mapped in `src/index.css`: `sidebar` is `--lx-bg-subtle`, `sidebar-foreground`
+    `--lx-fg-muted`, `sidebar-accent` `--lx-hover`, `sidebar-border` `--lx-border`, and a new pair,
+    `sidebar-selected` (`--lx-accent-soft`) and `sidebar-selected-foreground` (`--lx-accent-fg`), for the current page
+    (upstream uses `sidebar-accent` for both hover and current).
+  - The widths (`--sidebar-width` 16rem, `--sidebar-width-icon` 3rem, 18rem for the phone sheet) are set in
+    `src/index.css`, not in inline styles; `SidebarMenuSkeleton` has a fixed `max-w-3/4` instead of a random width.
+  - No cookie: upstream writes `sidebar_state` on every toggle for a server to read; this app has no such server, so
+    the sidebar starts from `defaultOpen` (the shell opens it at 1024px and wider). The Ctrl/Cmd+B shortcut stays.
+  - A hidden off-canvas sidebar is `inert` (upstream only slides it off-screen, so Tab still reached its links).
+  - `SidebarInset` is a `div`, not a `main`: the page frame inside it is the page's one `main` landmark.
+  - Rows are `text-body` at weight 500, 36px tall (`h-9`; sub-rows 32px, `text-body-sm`), with step 3 corners;
+    the inset has step 5 corners and `shadow-raised`; the floating variant step 4 and `shadow-raised`.
+  - The phone sheet uses the vendored `SheetContent` with `showCloseButton={false}` (upstream hides the button with
+    `[&>button]:hidden`); its title is "Menu". Its slide comes from `src/index.css`, since its slot is `sidebar`.
+  - The trigger's and rail's accessible name is "Toggle the sidebar"; the icon is `lucide-react`'s `PanelLeft`.
+- `collapsible.tsx`: as upstream. `src/index.css` animates the panel's height from Base UI's
+  `--collapsible-panel-height` with the motion tokens (none under reduced motion).
+- `breadcrumb.tsx`: the nav's label is "Breadcrumb" (upstream "breadcrumb"); `BreadcrumbPage` is plain text with
+  `aria-current="page"` at weight 500 (upstream adds `role="link" aria-disabled`); the list is `text-body-sm`.
 
 Soft look: fields are 44px trays at `rounded-control` (14px), no border, 16px text; select, menu and combobox popups
 are raised cards at step 5; the dialog is step 6 with an opaque scrim; the sheet sits on the canvas; buttons are pills

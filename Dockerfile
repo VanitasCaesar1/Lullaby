@@ -42,7 +42,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 RUN rustup component add rustfmt clippy
 
-# Copy everything needed for the build. docs/, contracts/, config.toml, static/, the OpenAPI snapshots in
+# Copy everything needed for the build. docs/ (the design docs), site/content/docs/ (the documentation), contracts/, config.toml, static/, the OpenAPI snapshots in
 # packages/, CHANGELOG.md, web/package*.json and web/scripts/gen-tokens.mjs are read by tests (docs
 # checks, the contract lists, the shipped config, the served pages, the snapshot, the one release
 # version, the default colour scales matching the web token table).
@@ -51,6 +51,8 @@ COPY .cargo/ .cargo/
 COPY crates/ crates/
 COPY migrations/ migrations/
 COPY docs/ docs/
+COPY site/content/docs/ site/content/docs/
+COPY deploy/openfga/model.fga deploy/openfga/model.fga
 # contracts_tests.rs and docs_tests.rs read the committed lists.
 COPY contracts/ contracts/
 COPY config.toml CHANGELOG.md ./

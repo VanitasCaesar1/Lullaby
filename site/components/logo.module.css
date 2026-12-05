@@ -23,20 +23,16 @@
   height: 1em;
   width: auto;
 }
-/* The tiled mark for the docs' light theme: a rounded square, centred on the line rather than standing on it. */
+/* The tiled mark for the docs header, in both themes: a rounded square, centred on the line rather than standing on
+   it. The corner matches the drawing's own (rx 232 of 1024). */
 .tile {
   flex: none;
   align-self: center;
   width: 1.3em;
   height: 1.3em;
+  border-radius: 22.66%;
 }
-/* In the dark theme the figure alone stands in for the tile (a dark tile would vanish into the page). */
-.night {
-  display: none;
-}
+/* In the dark theme a hairline ring keeps the tile's night blue from melting into the page. */
 :global(.dark) .tile {
-  display: none;
-}
-:global(.dark) .night {
-  display: block;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.16);
 }

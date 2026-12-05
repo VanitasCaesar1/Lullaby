@@ -1,184 +1,183 @@
-import { Link, useLocation } from 'react-router'
-import {
-  LayoutDashboard, Users, Building2, Shield, Key, Settings,
-  LogOut, ChevronLeft, ChevronRight, Layers, BookOpen,
-  Webhook, UserCircle, Network, Lock, Smartphone, AppWindow,
-  Clock, History, KeyRound, Radio, UserCheck, Trash2, Globe, ShieldAlert, Mail,
-  ShieldCheck, GitMerge, Plug, Vault, BarChart3, Tag, RefreshCcwDot, UserCog, Send, Palette, SquareTerminal,
-  type LucideProps,
-} from 'lucide-react'
+import { useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { ChevronRight, ChevronsUpDown, LogOut, UserCircle } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
-import { canSeeNavItem } from '@/lib/consoleRoles'
+import { useColorMode, colorModeLabel, type ColorMode } from '@/lib/color-mode'
 import { useConsoleCapabilities } from '@/lib/useConsoleCapabilities'
 import { cn } from '@/lib/utils'
-import { Button } from '@/components/shadcn/button'
-import { Logo, LogoMark } from './Logo'
-
-type NavSection = { type: 'section'; label: string; admin?: boolean }
-/** `cap` is the console capability of the page (`GET /admin/console-roles`); a console item with none needs Admin. */
-type NavLink = { href: string; icon: React.FC<LucideProps>; label: string; admin?: boolean; cap?: string }
-type NavItem = NavSection | NavLink
-
-/** `admin` items are the platform console; only console members see them, each the ones its role can open. */
-const navItems: NavItem[] = [
-  { label: 'Menu', type: 'section', admin: true },
-  { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard', admin: true, cap: 'stats.read' },
-  { href: '/dashboard/users', icon: Users, label: 'Users', admin: true, cap: 'users.read' },
-  { href: '/dashboard/groups', icon: Layers, label: 'Groups', admin: true },
-  { href: '/dashboard/organizations', icon: Building2, label: 'Organizations', admin: true, cap: 'organizations.list' },
-  { href: '/dashboard/applications', icon: Key, label: 'Applications', admin: true, cap: 'clients.read' },
-  { href: '/dashboard/directory', icon: Network, label: 'Directory', admin: true },
-  { href: '/dashboard/analytics', icon: BarChart3, label: 'Analytics', admin: true, cap: 'analytics.read' },
-  { label: 'Manage', type: 'section', admin: true },
-  { href: '/dashboard/security', icon: Shield, label: 'Security', admin: true },
-  { href: '/dashboard/audit', icon: BookOpen, label: 'Audit logs', admin: true, cap: 'audit.read' },
-  { href: '/dashboard/webhooks', icon: Webhook, label: 'Webhooks', admin: true, cap: 'webhooks.read' },
-  { href: '/dashboard/providers', icon: Plug, label: 'Providers', admin: true, cap: 'providers.read' },
-  { href: '/dashboard/secrets', icon: Vault, label: 'Secrets', admin: true, cap: 'secrets.read' },
-  { href: '/dashboard/signing-keys', icon: KeyRound, label: 'Signing keys', admin: true, cap: 'signing_keys.read' },
-  { href: '/dashboard/management-keys', icon: SquareTerminal, label: 'Management keys', admin: true, cap: 'management_keys.read' },
-  { href: '/dashboard/permissions-sync', icon: RefreshCcwDot, label: 'Permissions sync', admin: true, cap: 'authz.read' },
-  { href: '/dashboard/log-streams', icon: Radio, label: 'Log streams', admin: true },
-  { href: '/dashboard/messaging', icon: Send, label: 'Email and SMS', admin: true, cap: 'messaging.read' },
-  { href: '/dashboard/branding', icon: Palette, label: 'Branding', admin: true, cap: 'branding.read' },
-  { href: '/dashboard/roles', icon: UserCog, label: 'Roles and scopes', admin: true, cap: 'access_catalog.read' },
-  { href: '/dashboard/developer-scopes', icon: Tag, label: 'Developer scopes', admin: true, cap: 'developer_scopes.read' },
-  { href: '/dashboard/settings', icon: Settings, label: 'Settings', admin: true, cap: 'settings.read' },
-  { href: '/dashboard/impersonation-logs', icon: UserCheck, label: 'Impersonation', admin: true },
-  { href: '/dashboard/global-sessions', icon: Globe, label: 'Global sessions', admin: true, cap: 'sessions.read' },
-  { href: '/dashboard/security-events', icon: ShieldAlert, label: 'Security events', admin: true, cap: 'security_events.read' },
-  { label: 'Account', type: 'section' },
-  { href: '/account/profile', icon: UserCircle, label: 'My profile' },
-  { href: '/account/security', icon: Lock, label: 'Security' },
-  { href: '/account/organizations', icon: Building2, label: 'Organizations' },
-  { href: '/account/sessions', icon: Smartphone, label: 'Sessions' },
-  { href: '/account/apps', icon: AppWindow, label: 'Connected apps' },
-  { href: '/account/devices', icon: Shield, label: 'Trusted devices' },
-  { href: '/account/api-keys', icon: KeyRound, label: 'API keys' },
-  { href: '/account/credentials', icon: Key, label: 'Sign-in methods' },
-  { href: '/account/recovery', icon: ShieldCheck, label: 'Recovery' },
-  { href: '/account/merge', icon: GitMerge, label: 'Merge accounts' },
-  { href: '/account/email', icon: Mail, label: 'Email' },
-  { href: '/account/phone-password', icon: Lock, label: 'Set password' },
-  { href: '/account/activity', icon: Clock, label: 'Activity' },
-  { href: '/account/login-history', icon: History, label: 'Sign-in history' },
-  { href: '/account/delete', icon: Trash2, label: 'Delete account' },
-]
-
-/** The items this account sees: the account pages for everyone, the console pages its role can open, and a console
- * section heading only above a page that shows. */
-export function visibleNavItems(
-  all: NavItem[],
-  isConsoleMember: boolean,
-  role: string | undefined,
-  capabilities: Parameters<typeof canSeeNavItem>[2],
-): NavItem[] {
-  const shown = all.filter((item) => {
-    if (!item.admin) return true
-    if (!isConsoleMember) return false
-    return 'href' in item ? canSeeNavItem(role, item.cap, capabilities) : true
-  })
-  return shown.filter((item, i) => {
-    if (!('type' in item) || !item.admin) return true
-    const next = shown[i + 1]
-    return !!next && 'href' in next && !!next.admin
-  })
-}
-
-interface SidebarProps {
-  collapsed: boolean
-  onToggle: () => void
-}
+import { Logo } from './Logo'
+import { EnvironmentBadge } from '@/components/shell/EnvironmentBadge'
+import { findNavPage, navSections, visibleNavSections } from '@/components/shell/nav'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/shadcn/collapsible'
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup,
+  DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from '@/components/shadcn/dropdown-menu'
+import {
+  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarHeader, SidebarMenu,
+  SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, useSidebar,
+} from '@/components/shadcn/sidebar'
 
 /**
- * The console and account navigation. Flat on the canvas: the current page is a solid blue pill, every other
- * item is a quiet row, and there is no outline in dark. Collapsing it leaves icons only.
+ * The console and account navigation (shadcn's sidebar-08 layout): the deployment's logo and environment at the
+ * top, a collapsible section per area with its pages under it, and the account menu at the bottom. The section
+ * holding the current page opens by itself; the others stay as the person left them.
  */
-export function Sidebar({ collapsed, onToggle }: SidebarProps) {
-  const location = useLocation()
-  const [{ isConsoleMember, user }, { logout }] = useAuth()
+export function AppSidebar() {
+  const { pathname } = useLocation()
+  const [{ isConsoleMember, user }] = useAuth()
   const capabilities = useConsoleCapabilities(isConsoleMember)
-  const items = visibleNavItems(navItems, isConsoleMember, user?.role, capabilities)
+  const { isMobile, setOpenMobile } = useSidebar()
+  const sections = visibleNavSections(navSections, isConsoleMember, user?.role, capabilities)
+  const current = findNavPage(sections, pathname)
+  const currentSection = current?.section.label
 
-  const isActive = (href: string) =>
-    location.pathname === href ||
-    (href !== '/dashboard' && location.pathname.startsWith(href))
+  const [open, setOpen] = useState<Set<string>>(() => new Set(currentSection ? [currentSection] : []))
+  // Opening the current page's section on navigation is a state change on a new path, made while rendering.
+  const [seen, setSeen] = useState(currentSection)
+  if (currentSection !== seen) {
+    setSeen(currentSection)
+    if (currentSection && !open.has(currentSection)) setOpen(new Set(open).add(currentSection))
+  }
+  const toggle = (label: string, next: boolean) =>
+    setOpen((prev) => {
+      const s = new Set(prev)
+      if (next) s.add(label)
+      else s.delete(label)
+      return s
+    })
 
-  const renderNavLink = (item: NavLink) => {
-    const Icon = item.icon
-    const active = isActive(item.href)
+  const groups = [
+    { label: 'Console', sections: sections.filter((s) => s.admin) },
+    { label: 'Account', sections: sections.filter((s) => !s.admin) },
+  ].filter((g) => g.sections.length > 0)
 
-    return (
-      <Link
-        key={item.href}
-        to={item.href}
-        title={collapsed ? item.label : undefined}
-        aria-label={collapsed ? item.label : undefined}
-        aria-current={active ? 'page' : undefined}
-        className={cn(
-          'flex h-10 items-center gap-3 rounded-full px-3 text-body font-medium outline-none transition-colors duration-150',
-          collapsed && 'justify-center px-0',
-          active
-            ? 'bg-[var(--lx-solid)] text-primary-foreground'
-            : 'text-[var(--lx-fg-muted)] hover:bg-[var(--lx-hover)] hover:text-[var(--lx-fg)]',
-        )}
-      >
-        <Icon size={18} className="shrink-0" aria-hidden />
-        {!collapsed && <span className="truncate">{item.label}</span>}
-      </Link>
-    )
+  return (
+    <Sidebar variant="inset">
+      <SidebarHeader className="flex-row flex-wrap items-center justify-between gap-2 px-3 pt-4 pb-2">
+        <Logo size="sm" />
+        <EnvironmentBadge />
+      </SidebarHeader>
+
+      <SidebarContent>
+        <nav aria-label="Main">
+          {groups.map((group) => (
+            <SidebarGroup key={group.label}>
+              {groups.length > 1 ? <SidebarGroupLabel>{group.label}</SidebarGroupLabel> : null}
+              <SidebarMenu>
+                {group.sections.map((section) => {
+                  const Icon = section.icon
+                  const holdsCurrent = section.label === currentSection
+                  return (
+                    <Collapsible
+                      key={section.label}
+                      open={open.has(section.label)}
+                      onOpenChange={(next) => toggle(section.label, next)}
+                      render={<SidebarMenuItem />}
+                    >
+                      <CollapsibleTrigger render={<SidebarMenuButton className={cn(holdsCurrent && 'text-sidebar-accent-foreground')} />}>
+                        <Icon aria-hidden />
+                        <span>{section.label}</span>
+                        <ChevronRight
+                          aria-hidden
+                          className="ml-auto transition-transform duration-200 group-data-panel-open/menu-button:rotate-90"
+                        />
+                      </CollapsibleTrigger>
+                      <CollapsibleContent>
+                        <SidebarMenuSub>
+                          {section.items.map((item) => {
+                            const active = current?.item.href === item.href
+                            return (
+                              <SidebarMenuSubItem key={item.href}>
+                                <SidebarMenuSubButton
+                                  isActive={active}
+                                  aria-current={active ? 'page' : undefined}
+                                  render={<Link to={item.href} onClick={() => isMobile && setOpenMobile(false)} />}
+                                >
+                                  <span>{item.label}</span>
+                                </SidebarMenuSubButton>
+                              </SidebarMenuSubItem>
+                            )
+                          })}
+                        </SidebarMenuSub>
+                      </CollapsibleContent>
+                    </Collapsible>
+                  )
+                })}
+              </SidebarMenu>
+            </SidebarGroup>
+          ))}
+        </nav>
+      </SidebarContent>
+
+      <SidebarFooter>
+        <NavUser />
+      </SidebarFooter>
+    </Sidebar>
+  )
+}
+
+/** The signed-in account, and its menu: the account pages, the colour mode and sign-out. */
+function NavUser() {
+  const [{ user }, { logout }] = useAuth()
+  const { isMobile, setOpenMobile } = useSidebar()
+  const { mode, setMode } = useColorMode()
+  const navigate = useNavigate()
+
+  const initials =
+    user?.name?.[0]?.toUpperCase() ?? user?.email?.[0]?.toUpperCase() ?? user?.phone?.replace(/\D/g, '').slice(-1) ?? 'U'
+  const displayName = user?.name || user?.email?.split('@')[0] || user?.phone || 'Your account'
+  const go = (href: string) => {
+    if (isMobile) setOpenMobile(false)
+    navigate(href)
   }
 
   return (
-    <aside
-      className={cn(
-        'flex h-screen shrink-0 flex-col bg-[var(--lx-bg)] transition-[width] duration-200',
-        'border-e border-[var(--lx-border)] dark:border-transparent',
-        collapsed ? 'w-[72px]' : 'w-[248px]',
-      )}
-    >
-      <div className={cn('flex h-16 shrink-0 items-center', collapsed ? 'justify-center' : 'px-5')}>
-        {collapsed ? <Logo showText={false} /> : <Logo size="sm" />}
-      </div>
-
-      <nav aria-label="Main" className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-3">
-        {items.map((item) => {
-          if ('type' in item) {
-            if (collapsed) return null
-            return (
-              <p key={item.label} className="m-0 px-3 pb-1.5 pt-5 text-label font-medium text-[var(--lx-fg-muted)]">
-                {item.label}
-              </p>
-            )
-          }
-          return renderNavLink(item)
-        })}
-      </nav>
-
-      <div className="space-y-1 px-3 pb-3 pt-2">
-        <Button
-          variant="ghost"
-          onClick={() => logout()}
-          title={collapsed ? 'Sign out' : undefined}
-          aria-label={collapsed ? 'Sign out' : undefined}
-          className={cn(
-            'w-full justify-start px-3 text-body font-medium text-[var(--lx-fg-muted)] hover:bg-[var(--lx-danger-soft)] hover:text-[var(--lx-danger-fg)]',
-            collapsed && 'justify-center px-0',
-          )}
-        >
-          <LogOut size={18} className="shrink-0" aria-hidden />
-          {!collapsed && <span>Sign out</span>}
-        </Button>
-
-        <Button
-          variant="ghost"
-          onClick={onToggle}
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className={cn('w-full text-[var(--lx-fg-muted)]', collapsed ? 'justify-center' : 'justify-end')}
-        >
-          {collapsed ? <ChevronRight size={16} aria-hidden /> : <ChevronLeft size={16} aria-hidden />}
-        </Button>
-      </div>
-    </aside>
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={<SidebarMenuButton size="lg" className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground" />}
+          >
+            <span
+              aria-hidden
+              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--lx-solid)] text-body-sm font-semibold text-primary-foreground"
+            >
+              {initials}
+            </span>
+            <span className="grid min-w-0 flex-1 text-left leading-tight">
+              <span className="truncate text-body-sm font-semibold text-[var(--lx-fg)]">{displayName}</span>
+              {user?.email ? <span className="truncate text-caption font-normal text-[var(--lx-fg-muted)]">{user.email}</span> : null}
+            </span>
+            <ChevronsUpDown aria-hidden className="ml-auto" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side={isMobile ? 'bottom' : 'right'} align="end" sideOffset={8} className="w-60">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="truncate">{user?.email || displayName}</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => go('/account/profile')}>
+                <UserCircle aria-hidden />
+                Your account
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Colour mode</DropdownMenuLabel>
+              <DropdownMenuRadioGroup value={mode} onValueChange={(v) => setMode(v as ColorMode)}>
+                {(['system', 'light', 'dark'] as const).map((m) => (
+                  <DropdownMenuRadioItem key={m} value={m}>
+                    {colorModeLabel[m]}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => void logout()}>
+              <LogOut aria-hidden />
+              Sign out
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </SidebarMenuItem>
+    </SidebarMenu>
   )
 }

@@ -77,6 +77,13 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
 
 ### Changed
 
+- The console and the account pages use a new shell, laid out as shadcn's sidebar-08 block. The sidebar groups the
+  pages into collapsible sections (Overview, People, Apps, Security, Activity, Deployment, Your account) with the same
+  pages and the same role checks as before; the section holding the current page opens by itself. The deployment's
+  logo and environment badge sit at the top of the sidebar, and the account menu at the bottom holds Your account,
+  the colour mode and Sign out (the top bar is gone). Each page sits on an inset surface under a bar with the sidebar
+  toggle and a breadcrumb. Below 768px the sidebar opens as a sheet. A page such as Security events no longer also
+  lights up Security.
 - The documentation is a website: the mdBook in `docs/src` became MDX pages in `site/content/docs`, built with Next.js
   and Fumadocs (`site/`) into a static site for GitHub Pages at https://vanitascaesar1.github.io/lullaby/, with search,
   `llms.txt` and `llms-full.txt`. The pages are grouped as the sidebar shows them (`clients/`, `enterprise/`,
@@ -117,12 +124,19 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
 
 ### Fixed
 
+- Dependencies with security advisories are updated: `openssl` 0.10.82 (RUSTSEC-2026-0463, -0473 to -0479),
+  `url` 2.5.9 (RUSTSEC-2026-0592) and `ammonia` 4.2.6 (RUSTSEC-2026-0533, a mutation XSS in sanitised HTML).
 - An administrator who adds a passkey or an authenticator app in a browser session is no longer signed out of the
   console (`403 admin_mfa_sign_in_required`) on the next request. The factor was just proven (a user-verified passkey
   registration, or a verified code from the new app), so that session, and no other, records it in its `amr`
   (`passkey` + `uv`, or `totp`). The same goes for `POST /switch-org` into an organization that requires MFA. An
   organization-bound (SSO) session and an enrolment-only token are never raised.
 - `lullaby_info{version}` carries the server's version instead of `1.0.0`.
+- Signing in to an app that needs consent or the terms no longer sometimes ends on the identify step with "That took
+  too long. Sign in again." The steps after sign-in replace the page's history entry one after another, and the router
+  can render an earlier entry after the page has moved on; the hosted pages took that for Back onto a finished step.
+  They now ignore an entry that history has already moved past. Seen in the browser suite on the consent, terms and
+  device flows.
 
 ### Added
 

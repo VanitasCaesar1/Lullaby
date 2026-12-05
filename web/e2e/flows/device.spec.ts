@@ -2,7 +2,7 @@
  * The device flow (RFC 8628): a device shows a code, the person enters it on `/device` after signing in, approves,
  * and the device's poll gets its tokens.
  */
-import { CLIENT_ID, MAIN_ORIGIN } from '../env'
+import { CLIENT_ID, DROPS_SECURE_COOKIES, MAIN_ORIGIN, dropsSecureCookiesOnLocalhost } from '../env'
 import { expect, test } from '../fixtures'
 import { call } from '../fixtures/api'
 import { Hosted } from '../fixtures/hosted'
@@ -17,7 +17,8 @@ const poll = (deviceCode: string) =>
   }).then(async (r) => ({ status: r.status, body: (await r.json()) as Record<string, unknown> }))
 
 test.describe('device', () => {
-  test('the person signs in, enters the code and approves; the device gets its tokens', async ({ page, account, ip }) => {
+  test('the person signs in, enters the code and approves; the device gets its tokens', async ({ page, account, ip, browserName }) => {
+    test.skip(dropsSecureCookiesOnLocalhost(browserName), DROPS_SECURE_COOKIES)
     const a = await account()
     const device = await call<DeviceCode>('/device/code', { client_id: CLIENT_ID, scope: 'openid profile' }, { ip, form: true })
     const hosted = new Hosted(page)
@@ -38,7 +39,8 @@ test.describe('device', () => {
     expect(done.body.access_token).toBeTruthy()
   })
 
-  test('denying the sign-in tells the device', async ({ page, account, ip }) => {
+  test('denying the sign-in tells the device', async ({ page, account, ip, browserName }) => {
+    test.skip(dropsSecureCookiesOnLocalhost(browserName), DROPS_SECURE_COOKIES)
     const a = await account()
     const device = await call<DeviceCode>('/device/code', { client_id: CLIENT_ID }, { ip, form: true })
     const hosted = new Hosted(page)
@@ -61,7 +63,8 @@ test.describe('device', () => {
     await expect(hosted.alert).toBeVisible()
   })
 
-  test('a refresh on the approval goes back to the code step, and the code is still in the address', async ({ page, account, ip }) => {
+  test('a refresh on the approval goes back to the code step, and the code is still in the address', async ({ page, account, ip, browserName }) => {
+    test.skip(dropsSecureCookiesOnLocalhost(browserName), DROPS_SECURE_COOKIES)
     const a = await account()
     const device = await call<DeviceCode>('/device/code', { client_id: CLIENT_ID, scope: 'openid' }, { ip, form: true })
     const hosted = new Hosted(page)
