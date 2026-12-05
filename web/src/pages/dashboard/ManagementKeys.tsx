@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ErrorMessage } from '@/components/feedback/ErrorMessage'
-import { Plus, SquareTerminal, Trash2 } from 'lucide-react'
+import { Plus, SquareTerminal } from 'lucide-react'
 import { Button } from '@/components/shadcn/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/shadcn/dialog'
 import { Input } from '@/components/shadcn/input'
 import { Toggle } from '@/components/shadcn/toggle'
 import {
-  EmptyState, Notice, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag,
+  EmptyState, Notice, RowActions, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag,
 } from '@/components/soft/soft-kit'
 import {
   ConfirmDialog, CopyValue, Field, FormDialog, ListSkeleton, SelectField, type MintProof,
@@ -109,7 +109,7 @@ export default function ManagementKeys() {
         footnote="A key acts as the Owner who created it, never above the Admin role, and only within its scopes. It stops working when it expires, when it's revoked, or when that Owner loses console access. Changes made with a key are in the audit log with the key's id."
       >
         {keys.length === 0 ? (
-          <EmptyState title="No management keys">Create one for a deployment script or a CI job. Send it as <code className="font-mono">Authorization: Bearer lsa_…</code>.</EmptyState>
+          <EmptyState compact title="No management keys">Create one for a deployment script or a CI job. Send it as <code className="font-mono">Authorization: Bearer lsa_…</code>.</EmptyState>
         ) : (
           <SoftList>
             {keys.map((k) => {
@@ -133,17 +133,11 @@ export default function ManagementKeys() {
                   trailing={(
                     <span className="flex items-center gap-2">
                       <TintTag tone={tag.tone}>{tag.label}</TintTag>
-                      {k.status === 'active' && (
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Revoke ${k.name}`}
-                          className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]"
-                          onClick={() => { setDialogError(null); setRevoking(k) }}
-                        >
-                          <Trash2 />
-                        </Button>
-                      )}
+                      <RowActions
+                        label={k.name}
+                        qualifySingle
+                        actions={[{ label: 'Revoke', allowed: k.status === 'active', onSelect: () => { setDialogError(null); setRevoking(k) } }]}
+                      />
                     </span>
                   )}
                 />

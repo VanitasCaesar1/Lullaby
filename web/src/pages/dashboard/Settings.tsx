@@ -3,7 +3,7 @@ import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { Checkbox } from '@/components/shadcn/checkbox'
 import { Input } from '@/components/shadcn/input'
-import { Card, EmptyState, Skeleton, SoftPage, SoftPageHeader, SoftSection, TintTag } from '@/components/soft/soft-kit'
+import { EmptyState, Skeleton, SoftPage, SoftPageHeader, SoftSection, TintTag } from '@/components/soft/soft-kit'
 import { adminApi, type RetentionPolicyView, type RetentionSchedule } from '@/lib/api'
 import { fmt } from '@/lib/utils'
 import { Save, RotateCcw } from 'lucide-react'
@@ -55,17 +55,15 @@ function sectionForError(msg: string): SectionKey | null {
 function SectionCard({ title, description, error, children }: { title: string; description?: string; error?: string | null; children: React.ReactNode }) {
   return (
     <SoftSection title={title} footnote={description}>
-      <Card className="flex flex-col gap-3">
-        <div className="flex flex-col [&>*+*]:border-t [&>*+*]:border-[var(--lx-border)]">{children}</div>
-        <ErrorMessage error={error} />
-      </Card>
+      <div className="flex flex-col [&>*+*]:border-t [&>*+*]:border-[var(--lx-border)]">{children}</div>
+      <ErrorMessage error={error} />
     </SoftSection>
   )
 }
 
-/** A recessed block inside a card: one identifier's sign-in options. */
+/** A recessed block inside a section: one identifier's sign-in options. */
 function Inset({ children }: { children: React.ReactNode }) {
-  return <div className="rounded-2xl bg-[var(--lx-bg-subtle)] px-3.5 py-1">{children}</div>
+  return <div className="rounded-5 bg-[var(--lx-bg-subtle)] px-3.5 py-1">{children}</div>
 }
 
 function CheckRow({ label, checked, onChange }: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
@@ -331,11 +329,7 @@ function RetentionRow({ policy, onSaved }: { policy: RetentionPolicyView; onSave
   }
 
   return (
-    <Card className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="m-0 text-body font-semibold leading-5">{label}</h3>
-        <p className="m-0 text-caption text-[var(--lx-fg-muted)]">Updated {fmt.datetime(policy.updated_at)}</p>
-      </div>
+    <SoftSection title={label} action={<span className="text-caption font-normal text-[var(--lx-fg-muted)]">Updated {fmt.datetime(policy.updated_at)}</span>}>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-[10rem_1fr]">
         <NumberField
           label="Keep for (days)"
@@ -368,7 +362,7 @@ function RetentionRow({ policy, onSaved }: { policy: RetentionPolicyView; onSave
           ? 'Records of this kind are kept forever.'
           : `Records older than ${days} days are erased by the next retention run${shorter ? ', including ones the current setting still keeps. They can\'t be brought back' : ''}.`}</p>
       </ConfirmDialog>
-    </Card>
+    </SoftSection>
   )
 }
 
@@ -391,7 +385,7 @@ function RetentionSection() {
       ) : schedule.policies.length === 0 ? (
         <EmptyState compact title="No retention policies are set">The server uses its configured defaults.</EmptyState>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-6">
           {schedule.policies.map((p) => (
             <RetentionRow
               key={p.data_class}

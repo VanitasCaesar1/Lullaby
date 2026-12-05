@@ -10,8 +10,8 @@ import { Link, useSearchParams } from 'react-router'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/shadcn/dialog'
-import { Smartphone, Key, Fingerprint, Plus, Trash2, Copy, Check, RefreshCw, Lock, Building2 } from 'lucide-react'
-import { Card, EmptyState, ListSkeleton, Notice, SoftField, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
+import { Smartphone, Key, Fingerprint, Plus, Copy, Check, RefreshCw, Lock, Building2 } from 'lucide-react'
+import { Card, EmptyState, ListSkeleton, Notice, SoftField, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray, RowActions } from '@/components/soft/soft-kit'
 
 // GET /2fa/passkeys answers { passkeys: [{ id, name, created_at, last_used_at }] } with Unix
 // seconds; `platform` is shown when the server sends it. Older builds returned a bare array
@@ -392,16 +392,14 @@ export function MySecurity() {
                       title={pk.name}
                       subtitle={`${pk.platform ? `${pk.platform} · ` : ''}Added ${pk.createdAt ? pk.createdAt.toLocaleDateString() : 'unknown'} · ${pk.lastUsedAt ? `Last used ${pk.lastUsedAt.toLocaleDateString()}` : 'Never used'}`}
                       trailing={
-                        <Button variant="ghost" size="icon-sm" onClick={() => setRemovePasskey(pk)} aria-label="Remove passkey" className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]">
-                          <Trash2 />
-                        </Button>
+                        <RowActions label={pk.name} qualifySingle actions={[{ label: 'Remove', allowed: true, destructive: true, onSelect: () => setRemovePasskey(pk) }]} />
                       }
                     />
                   ))}
                 </SoftList>
               </Tray>
             ) : (
-              <EmptyState title="No passkeys registered" className="py-6" />
+              <EmptyState compact title="No passkeys registered" />
             )}
           </SoftSection>
 
@@ -435,36 +433,34 @@ export function MySecurity() {
             title="Password"
             footnote={user?.password_set === false ? undefined : 'At least 8 characters.'}
           >
-            <Tray>
-              <Card className="p-5">
-                {user?.password_set === false ? (
-                  <div className="flex items-center gap-3">
-                    <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)]"><Lock size={18} /></span>
-                    <p className="m-0 min-w-0 flex-1 text-body-sm leading-5 text-[var(--lx-fg-muted)]">You sign in with codes; no password is set</p>
-                    <Link to="/account/phone-password" className="shrink-0 text-body-sm font-semibold text-[var(--lx-accent-fg)] hover:underline">Set a password</Link>
+            <Card className="p-5">
+              {user?.password_set === false ? (
+                <div className="flex items-center gap-3">
+                  <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)]"><Lock size={18} /></span>
+                  <p className="m-0 min-w-0 flex-1 text-body-sm leading-5 text-[var(--lx-fg-muted)]">You sign in with codes; no password is set</p>
+                  <Link to="/account/phone-password" className="shrink-0 text-body-sm font-semibold text-[var(--lx-accent-fg)] hover:underline">Set a password</Link>
+                </div>
+              ) : (
+                <form onSubmit={handlePasswordChange} className="flex flex-col gap-4">
+                  <SoftField label="Current password" htmlFor="pw-current">
+                    <Input id="pw-current" type="password" value={currentPw} onChange={(e) => setCurrentPw(e.target.value)} autoComplete="current-password" aria-label="Current password" />
+                  </SoftField>
+                  <SoftField label="New password" htmlFor="pw-new">
+                    <Input id="pw-new" type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} autoComplete="new-password" aria-label="New password" />
+                  </SoftField>
+                  <SoftField label="Confirm new password" htmlFor="pw-confirm">
+                    <Input id="pw-confirm" type="password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} autoComplete="new-password" aria-label="Confirm new password" />
+                  </SoftField>
+                  <ErrorMessage error={pwError} />
+                  <div aria-live="polite" className="empty:absolute">{pwSuccess && <Notice tone="positive">{pwSuccess}</Notice>}</div>
+                  <div className="flex justify-end">
+                    <Button type="submit" disabled={pwSaving} loading={pwSaving}>
+                      {pwSaving ? 'Saving…' : 'Change password'}
+                    </Button>
                   </div>
-                ) : (
-                  <form onSubmit={handlePasswordChange} className="flex flex-col gap-4">
-                    <SoftField label="Current password" htmlFor="pw-current">
-                      <Input id="pw-current" type="password" value={currentPw} onChange={(e) => setCurrentPw(e.target.value)} autoComplete="current-password" aria-label="Current password" />
-                    </SoftField>
-                    <SoftField label="New password" htmlFor="pw-new">
-                      <Input id="pw-new" type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} autoComplete="new-password" aria-label="New password" />
-                    </SoftField>
-                    <SoftField label="Confirm new password" htmlFor="pw-confirm">
-                      <Input id="pw-confirm" type="password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} autoComplete="new-password" aria-label="Confirm new password" />
-                    </SoftField>
-                    <ErrorMessage error={pwError} />
-                    <div aria-live="polite" className="empty:absolute">{pwSuccess && <Notice tone="positive">{pwSuccess}</Notice>}</div>
-                    <div className="flex justify-end">
-                      <Button type="submit" disabled={pwSaving} loading={pwSaving}>
-                        {pwSaving ? 'Saving…' : 'Change password'}
-                      </Button>
-                    </div>
-                  </form>
-                )}
-              </Card>
-            </Tray>
+                </form>
+              )}
+            </Card>
           </SoftSection>
         </>
       )}
@@ -483,13 +479,13 @@ export function MySecurity() {
           >
             {totpQrDataUrl && (
               <div className="flex justify-center">
-                <img src={totpQrDataUrl} alt="Scan this QR code with your authenticator app" className="size-48 rounded-2xl" />
+                <img src={totpQrDataUrl} alt="Scan this QR code with your authenticator app" className="size-48 rounded-4" />
               </div>
             )}
             {totpSecret && (
               <div className="flex flex-col gap-1.5">
                 <p className="m-0 text-label text-[var(--lx-fg-muted)]">Can't scan? Enter this key manually:</p>
-                <div className="flex items-center gap-2 rounded-2xl bg-[var(--lx-bg-subtle)] p-3">
+                <div className="flex items-center gap-2 rounded-3 bg-[var(--lx-bg-subtle)] p-3">
                   <code className="min-w-0 flex-1 break-all font-mono text-label">{totpSecret}</code>
                   <Button type="button" variant="ghost" size="icon-sm" onClick={copySecret} aria-label="Copy secret" className="shrink-0">
                     {secretCopied ? <Check /> : <Copy />}
@@ -557,7 +553,7 @@ export function MySecurity() {
           <Notice tone="warning">Save these codes in a safe place. Each code can only be used once. You won't be able to see them again.</Notice>
           <div className="grid grid-cols-2 gap-2">
             {backupCodes.map((code, i) => (
-              <div key={i} className="rounded-xl bg-[var(--lx-bg-subtle)] px-3 py-2.5 text-center font-mono text-body-sm tracking-wider">
+              <div key={i} className="rounded-3 bg-[var(--lx-bg-subtle)] px-3 py-2.5 text-center font-mono text-body-sm tracking-wider">
                 {code}
               </div>
             ))}

@@ -15,9 +15,9 @@ import { Input } from '@/components/shadcn/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/shadcn/tabs'
 import { Textarea } from '@/components/shadcn/textarea'
 import {
-  Card, CardTitleRow, EmptyState, Notice, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftRows, SoftSection, StatusDot, type TagTone, TintTag,
+  EmptyState, Notice, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftRows, RowActions, SoftSection, StatusText, type TagTone, TintTag,
 } from '@/components/soft/soft-kit'
-import { ConfirmDialog, CopyButton, CopyValue, Field, ListSkeleton } from '@/components/dashboard/shared'
+import { ConfirmDialog, CopyButton, CopyValue, Field, ListSkeleton, RoleText } from '@/components/dashboard/shared'
 import { fmt } from '@/lib/utils'
 import { ProfileDialog } from './user-parts/ProfileDialog'
 import { SecurityTab } from './user-parts/SecurityTab'
@@ -199,7 +199,7 @@ export default function UserDetail({ userId }: UserDetailProps) {
     { label: 'Email', value: <span className="block max-w-[11rem] break-all sm:max-w-[16rem] 2xl:max-w-[22rem]">{user.email || '—'}</span> },
     { label: 'Email verified', value: user.email_verified ? 'Yes' : 'No' },
     { label: 'Phone', value: user.phone ? <span>{user.phone} <span className="text-label font-normal text-[var(--lx-fg-muted)]">{user.phone_verified ? 'verified' : 'not verified'}</span></span> : '—' },
-    { label: 'Two-step verification', value: <StatusDot tone={user.mfa_enabled ? 'positive' : 'neutral'} label={user.mfa_enabled ? 'On' : 'Off'} className="font-semibold text-[var(--lx-fg)]" /> },
+    { label: 'Two-step verification', value: <StatusText className="font-semibold text-[var(--lx-fg)]">{user.mfa_enabled ? 'On' : 'Off'}</StatusText> },
     { label: 'Failed sign-in attempts', value: String(user.failed_login_attempts) },
     { label: 'Created', value: fmt.datetime(user.created_at) },
     { label: 'Last sign-in', value: user.last_login ? fmt.datetime(user.last_login) : 'Never' },
@@ -214,9 +214,9 @@ export default function UserDetail({ userId }: UserDetailProps) {
         actions={user && allow('users.contact') ? <Button variant="outline" onClick={() => setProfileOpen(true)}><Pencil /> Edit profile</Button> : undefined}
         stamp={user ? (
           <span className="flex shrink-0 items-center gap-1.5">
-            <TintTag tone={user.status === 'active' ? 'positive' : 'error'}>{user.status}</TintTag>
+            <StatusText tone={user.status === 'active' ? 'neutral' : 'danger'}>{user.status}</StatusText>
             {isLocked(user) && <TintTag tone="warning">locked until {fmt.datetime(user.locked_until!)}</TintTag>}
-            <TintTag tone={user.role === 'user' ? 'neutral' : 'blue'}>{consoleRoleLabel(user.role)}</TintTag>
+            <RoleText role={user.role} className="text-body-sm" />
           </span>
         ) : undefined}
       />
@@ -263,20 +263,18 @@ export default function UserDetail({ userId }: UserDetailProps) {
               </Notice>
             )}
             <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-              <Card>
-                <CardTitleRow title="Account" subtitle="What this account has on file." />
-                <SoftRows className="mt-2" rows={detailRows} />
-              </Card>
-              <Card className="self-start">
-                <CardTitleRow title="Console role" subtitle="Who can open this console, and how far. Only an owner can change roles." />
+              <SoftSection title="Account" footnote="What this account has on file.">
+                <SoftRows rows={detailRows} />
+              </SoftSection>
+              <SoftSection title="Console role" footnote="Who can open this console, and how far. Only an owner can change roles." className="self-start">
                 {allow('users.role') ? (
                   <>
-                    <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Console role">
+                    <div className="flex flex-wrap gap-2" role="group" aria-label="Console role">
                       <Button variant={user.role === 'user' ? 'default' : 'outline'} disabled={isSelf} aria-pressed={user.role === 'user'} onClick={() => { if (user.role !== 'user') open({ kind: 'role', role: 'user' }) }}>
                         {consoleRoleLabel('user')}
                       </Button>
                     </div>
-                    <p className="m-0 mt-4 text-label font-medium text-[var(--lx-fg-muted)]">Console team</p>
+                    <p className="m-0 text-label font-medium text-[var(--lx-fg-muted)]">Console team</p>
                     <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Console team role">
                       {CONSOLE_TEAM_ROLES.map((role) => {
                         const on = user.role === role
@@ -295,10 +293,10 @@ export default function UserDetail({ userId }: UserDetailProps) {
                     </div>
                   </>
                 ) : (
-                  <p className="m-0 mt-4 text-body text-[var(--lx-fg)]">{consoleRoleLabel(user.role)}</p>
+                  <p className="m-0 text-body"><RoleText role={user.role} /></p>
                 )}
-                {isSelf && <p className="m-0 mt-3 text-label text-[var(--lx-fg-muted)]">You can't change your own role.</p>}
-              </Card>
+                {isSelf && <p className="m-0 text-label text-[var(--lx-fg-muted)]">You can't change your own role.</p>}
+              </SoftSection>
             </div>
           </TabsContent>
 
@@ -320,15 +318,16 @@ export default function UserDetail({ userId }: UserDetailProps) {
             </div>
             <ErrorMessage error={tabErrors.sessions} />
             {!sessions ? <ListSkeleton rows={3} label="Loading sessions" /> :
-              sessions.length === 0 ? <Card><EmptyState title="No active sessions">This user is signed out everywhere.</EmptyState></Card> : (
+              sessions.length === 0 ? <EmptyState compact title="No active sessions">This user is signed out everywhere.</EmptyState> : (
                 <SoftList>
                   {sessions.map((session) => {
                     const Icon = DeviceIcon(session.device_type)
+                    const sessionName = session.device_name || [session.browser, session.os].filter(Boolean).join(' on ') || 'Unknown device'
                     return (
                       <SoftListRow
                         key={session.id}
                         leading={<Icon />}
-                        title={session.device_name || [session.browser, session.os].filter(Boolean).join(' on ') || 'Unknown device'}
+                        title={sessionName}
                         subtitle={(
                           <>
                             <span className="block">{[session.ip_address, [session.city, session.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || '—'}</span>
@@ -336,9 +335,11 @@ export default function UserDetail({ userId }: UserDetailProps) {
                           </>
                         )}
                         trailing={(
-                          <Button variant="ghost" size="icon-sm" onClick={() => open({ kind: 'revoke-session', session })} aria-label="Revoke session" title="Revoke session" className="text-[var(--lx-danger-fg)] hover:text-[var(--lx-danger-fg)]">
-                            <Trash2 />
-                          </Button>
+                          <RowActions
+                            label={sessionName}
+                            qualifySingle
+                            actions={[{ label: 'Revoke', allowed: true, onSelect: () => open({ kind: 'revoke-session', session }) }]}
+                          />
                         )}
                       />
                     )
@@ -352,7 +353,7 @@ export default function UserDetail({ userId }: UserDetailProps) {
             <SoftSection title="Security events" footnote="Lockouts, changes to the account and other events recorded against this person.">
               <ErrorMessage error={tabErrors.activity} />
               {!activity ? <ListSkeleton rows={4} label="Loading activity" /> :
-                activity.length === 0 ? <Card><EmptyState title="No security events for this user">Sign-ins, lockouts and changes show up here.</EmptyState></Card> : (
+                activity.length === 0 ? <EmptyState compact title="No security events for this user">Sign-ins, lockouts and changes show up here.</EmptyState> : (
                   <SoftList>
                     {activity.map((event) => (
                       <SoftListRow
@@ -398,13 +399,18 @@ export default function UserDetail({ userId }: UserDetailProps) {
                 subtitle="Get a short-lived token that acts as this user. Logged with your reason."
                 trailing={<Button variant="outline" disabled={isSelf} onClick={openImpersonate}><UserCheck /> Impersonate</Button>}
               />}
-              {allow('users.delete') && <SoftListRow
-                destructive
-                title="Delete user"
-                subtitle="Permanently deletes the account. Only an owner can do this."
-                trailing={<Button variant="destructive" disabled={isSelf} onClick={() => open({ kind: 'delete' })}><Trash2 /> Delete user</Button>}
-              />}
             </SoftList>
+            {allow('users.delete') && (
+              // The danger zone is the last section, ruled in the danger colour.
+              <SoftSection title="Danger zone" className="mt-7 border-[var(--lx-danger-fg)]">
+                <SoftListRow
+                  destructive
+                  title="Delete user"
+                  subtitle="Permanently deletes the account. Only an owner can do this."
+                  trailing={<Button variant="destructive" disabled={isSelf} onClick={() => open({ kind: 'delete' })}><Trash2 /> Delete user</Button>}
+                />
+              </SoftSection>
+            )}
           </TabsContent>
         </Tabs>
       ) : null}

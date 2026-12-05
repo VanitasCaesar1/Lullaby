@@ -9,6 +9,7 @@ import { createServer } from 'vite'
 import { answer } from './mocks/index.mjs'
 import { ADMIN_TOKEN, MEMBER_TOKEN } from './mocks/fixtures.mjs'
 import { createSession } from './mocks/session.mjs'
+import { VISUAL_DATE } from './mocks/clock.mjs'
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const out = '/tmp/w2c-shots/states'
@@ -38,6 +39,7 @@ try {
     for (const role of ['admin']) {
       const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme, locale: 'en-US' })
       const session = createSession(tokens[role])
+      await context.clock.setFixedTime(VISUAL_DATE) // the moon and the mocks' timestamps: one fixed night (mocks/clock.mjs)
       await context.route('**/*', async (route) => {
         const req = route.request(); const url = new URL(req.url())
         if (url.origin !== origin) return route.abort()

@@ -3,6 +3,8 @@ title: "Patterns"
 description: "How the components combine for the jobs that come up on every surface."
 ---
 
+> **Applies from the next release.** This page describes the night design system. Its code is merged, and the release that ships all of it is not cut yet.
+
 How the components combine for the jobs that come up on every surface. The screenshots are the visual run's
 baselines ([Governance](./governance.mdx#screenshots)).
 
@@ -12,10 +14,13 @@ baselines ([Governance](./governance.mdx#screenshots)).
 - Field errors sit under their field and are linked to it; an error about the whole step or action is an
   `ErrorMessage` block above the primary button.
 - A region whose layout is known loads with a skeleton; an action in progress shows on its own button.
-- An empty list says what it holds and offers the action that fills it, once.
+- An empty list says what it holds (a title in the display face and one line) and offers the action that fills it,
+  once; it draws no picture.
 - A destructive or wide action is confirmed in a `ConfirmDialog` that names the thing and the consequence, with the
   verb on the button. Actions the server guards ask for a step-up proof in the same dialog.
-- Tables sit on a raised card with a pager under them; numbers in them use tabular figures.
+- Tables have no card: 44px rows split by rules, with a pager under them; numbers in them use tabular figures.
+- A row's actions are one `RowActions` menu, or one text action when the viewer may use only one; a state is a word
+  (`StatusText`), a role is text. Nothing destructive sits on the sky panel: it goes in a last "Danger zone" section.
 - Every console and account page starts with `SoftPageHeader` inside `SoftPage`.
 
 ## Sign-in steps
@@ -75,9 +80,10 @@ captcha when the deployment has one.
 
 ## Empty states
 
-`EmptyState`: a title, one line of what this place holds, and the action that fills it ("No webhooks configured", "Add
-an endpoint to be told when users sign up, fail to sign in or are suspended.", **Add webhook**). Never repeat a control
-the page already shows above it. Inside a list, a card or a field, use `compact`.
+`EmptyState`: a title in the display face, one line of what this place holds, and the action that fills it ("No webhooks
+configured", "Add an endpoint to be told when users sign up, fail to sign in or are suspended.", **Add webhook**). Never
+repeat a control the page already shows above it, and draw no moon or other picture: the page already has one. Inside
+a list, a card or a field, use `compact` (the title in the sans at body size).
 
 ![An empty list](./images/console-empty-1280-light.png)
 
@@ -89,29 +95,47 @@ the page already shows above it. Inside a list, a card or a field, use `compact`
 - **Step-up**: actions the server guards (a purpose in `StepUpPurpose`) ask the person to prove it is them in the same
   dialog: authenticator code, passkey, a backup code where allowed, or a code by SMS or email; never the password,
   which a stolen session usually comes with. The proof goes with the action as `X-Lullaby-Step-Up`.
+- **Where:** an action on a row is in that row's `RowActions`. An action on the whole account or page ("Delete user",
+  "Remove all", "Sign out all others") is the last section of the page, "Danger zone", with its rule in
+  `--lx-danger-fg`. Never on the sky panel: `SoftPageHeader` refuses a destructive action in development.
 
 ![A step-up confirmation](./images/console-dialog-1280-dark.png)
 
 ## Tables
 
-- The shadcn `Table` inside a page with `soft-skin` (`SoftPage` carries it): a raised card with radius step 5, a quiet
-  header (`text-label` 500 in `--lx-fg-muted`), 56px rows split by hairlines, and the hover tint on rows.
+- The shadcn `Table` inside a page with `soft-skin` (`SoftPage` carries it): no card, a quiet header (`text-label` in
+  `--lx-fg-muted`), 44px rows split by 1px `--lx-border` rules, tabular figures, and the hover tint on rows (a row you
+  can open needs a target you can see).
 - Filters above it: `SearchField` (with an accessible label), `ChoiceSelect` filters, a `SegmentedControl` or toggle
   group for a few views.
 - The `Pager` under it: "Showing 1–25 of 57 users", Previous and Next, and the page count in tabular figures.
-- Row actions are icon buttons with an accessible name.
+- **Row actions:** `RowActions` with the row's actions, each behind the check the screen makes. Two or more the viewer
+  may use: one "…" button named "Actions for \{row\}" opening a menu, the destructive item last after a separator. One:
+  a `TextAction` with its verb ("Revoke", "Remove"), named with the row where rows would share a name
+  (`qualifySingle`). None: nothing. Copy, reveal and close buttons are not row actions and stay icon buttons.
+- **States:** a word, `StatusText`, with no dot. The normal state ("active", "enabled") is muted; only the exception
+  is coloured: `danger`, `warning`, `success` or `info`.
+- **Roles:** text, `RoleText`: the Owner in `--lx-fg` at 500, every other role muted, no pill.
 
 ![A console list](./images/console-list-1280-light.png)
 
 ## Page headers
 
-`SoftPage` is the page body: the flat canvas, 16px padding (24px from 768px wide) and 28px between sections. Its first
-child is `SoftPageHeader`:
+Every console and account page opens on the **sky panel**: a picture of the website's night sky (a vertical gradient,
+about 130 fixed stars, the halftone moon at tonight's phase, and a lower edge that breaks into dots), at least 240px
+tall from 1024px wide and 200px below, with the page title on it. The panel is night in paper too, scrolls away with
+the page, holds no control but the header's own and never appears on the hosted pages. `SoftPageHeader` draws into it,
+at the bottom above the dotted edge:
 
 - an optional back chevron (bare, never in a disc, named "Go back");
-- the title at `text-title`, truncated to one line, with an optional stamp beside it (a `TintTag`, a count);
-- one quiet line under it;
-- the page's controls on the right, never wrapped.
+- the title in Fraunces `display` in `--lx-fg`, with no rule under it and an optional stamp beside it (a `TintTag`, a
+  count); a long title wraps instead of cutting off;
+- one quiet line under it, `body` in the site's lede colour;
+- the page's controls on the right; below 768px they wrap under the line. A destructive action never goes here (night's
+  danger colour fails on the panel): put it in the page, as the last section.
 
-Under it, `SoftSection`s with short-noun titles; explanations go in a section's footnote, not its title. A page that
-renders its own `SoftPageHeader` tells the shell, which then hides its fallback title.
+`SoftPage` is the page body under it: the flat canvas, 16px padding (24px from 768px wide) and 28px between sections.
+Under it, `SoftSection`s (ruled blocks, each opening on a 1px rule) with short-noun titles; explanations go in a
+section's footnote, not its title. A page that
+renders its own `SoftPageHeader` tells the shell, which then hides its fallback title (the route's, drawn on the same
+panel).
