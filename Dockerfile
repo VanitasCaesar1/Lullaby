@@ -56,6 +56,8 @@ COPY contracts/ contracts/
 COPY config.toml CHANGELOG.md ./
 COPY web/package.json web/package-lock.json web/
 COPY web/scripts/gen-tokens.mjs web/scripts/
+# brand_page.rs checks its preloaded font names against the committed files.
+COPY web/public/fonts/ web/public/fonts/
 COPY static/ static/
 COPY packages/auth-client/openapi.json packages/auth-client/openapi.internal.json packages/auth-client/openapi.management.json packages/auth-client/
 
