@@ -14,7 +14,9 @@ web/tests/visual/
 packages/*/dist/
 docs/book/
 scripts/
-deploy/
+# deploy/ stays out but for the OpenFGA model, which docs_tests checks against its docs page.
+deploy/*
+!deploy/openfga/
 .idea/
 .vscode/
 .claude/

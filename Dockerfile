@@ -52,6 +52,7 @@ COPY crates/ crates/
 COPY migrations/ migrations/
 COPY docs/ docs/
 COPY site/content/docs/ site/content/docs/
+COPY deploy/openfga/model.fga deploy/openfga/model.fga
 # contracts_tests.rs and docs_tests.rs read the committed lists.
 COPY contracts/ contracts/
 COPY config.toml CHANGELOG.md ./
