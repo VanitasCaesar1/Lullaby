@@ -34,8 +34,5 @@
   },
   "pages/auth/steps/RecoverChooseStep.tsx": {
     "radius-name": 1
-  },
-  "pages/dashboard/Settings.tsx": {
-    "radius-name": 1
   }
 }

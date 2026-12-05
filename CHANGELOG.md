@@ -101,6 +101,11 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
   audit filters are a ruled "Filters" section, the figures on Secrets and Permissions sync sit on the page between
   vertical rules, and empty lists inside a section use the compact empty state. The same pages and permissions as
   before; only how they look changes.
+- **Night design system, the console's settings screens:** Settings (each sign-in group and each retention policy is
+  a ruled section instead of a card) and Branding (its groups are ruled sections; the preview still shows the hosted
+  page as it is) lose their raised cards, and the Developer scopes empty list is compact. Email and SMS, Roles and
+  scopes, Impersonation, Global sessions and Security events were already in the new style. The same pages and
+  permissions as before; only how they look changes.
 - The console and the account pages use a new shell, laid out as shadcn's sidebar-08 block. The sidebar groups the
   pages into collapsible sections (Overview, People, Apps, Security, Activity, Deployment, Your account) with the same
   pages and the same role checks as before; the section holding the current page opens by itself. The deployment's
