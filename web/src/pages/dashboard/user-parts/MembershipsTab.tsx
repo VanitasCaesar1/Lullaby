@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { usersApi, type Membership } from '@/lib/api/users'
 import { ListSkeleton } from '@/components/dashboard/shared'
-import { Card, EmptyState, SoftList, SoftListRow, type TagTone, TintTag } from '@/components/soft/soft-kit'
+import { EmptyState, SoftList, SoftListRow, type TagTone, TintTag } from '@/components/soft/soft-kit'
 import { fmt } from '@/lib/utils'
 import { Building2 } from 'lucide-react'
 
@@ -21,7 +21,7 @@ export function MembershipsTab({ userId, onOpenOrg }: { userId: string; onOpenOr
     <div className="flex flex-col gap-3">
       <ErrorMessage error={error} />
       {rows.length === 0 ? (
-        <Card><EmptyState title="No organizations">This person isn't a member of any organization.</EmptyState></Card>
+        <EmptyState compact title="No organizations">This person isn't a member of any organization.</EmptyState>
       ) : (
         <SoftList>
           {rows.map((m) => (

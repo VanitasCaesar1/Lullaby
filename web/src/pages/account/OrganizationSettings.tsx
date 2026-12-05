@@ -16,7 +16,7 @@ import { OrgDevelopersTab } from './OrgDevelopersTab'
 import RolesEditor from '@/components/dashboard/RolesEditor'
 import { standing } from '@/lib/developerCredentials'
 import { KindChip, StatusChip, errText } from './orgShared'
-import { Card, ListSkeleton, Notice, SegmentedControl, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
+import { Card, ListSkeleton, Notice, SegmentedControl, SoftPage, SoftPageHeader, SoftSection, TintTag } from '@/components/soft/soft-kit'
 import { cn } from '@/lib/utils'
 import { ConfirmDialog } from '@/components/dashboard/shared'
 import DirectorySyncCard from '@/components/dashboard/DirectorySyncCard'
@@ -78,36 +78,34 @@ function SecurityTab({ orgId, isAdmin }: { orgId: string; isAdmin: boolean }) {
               : undefined
         }
       >
-        <Tray>
-          <Card className="flex flex-col gap-4 p-5">
-            <div className="flex items-start gap-3">
-              <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)]">
-                <Icon size={18} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="m-0 text-body font-medium leading-5">Require a second factor</p>
-                  {required !== null && (
-                    <TintTag tone={required ? 'positive' : 'neutral'}>{required ? 'Required' : 'Not required'}</TintTag>
-                  )}
-                </div>
-                <p className="m-0 mt-0.5 text-label leading-5 text-[var(--lx-fg-muted)]">
-                  When on, members switch into this organization only after signing in with a second factor.
-                </p>
+        <Card className="flex flex-col gap-4 p-5">
+          <div className="flex items-start gap-3">
+            <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)]">
+              <Icon size={18} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="m-0 text-body font-medium leading-5">Require a second factor</p>
+                {required !== null && (
+                  <TintTag tone={required ? 'positive' : 'neutral'}>{required ? 'Required' : 'Not required'}</TintTag>
+                )}
               </div>
+              <p className="m-0 mt-0.5 text-label leading-5 text-[var(--lx-fg-muted)]">
+                When on, members switch into this organization only after signing in with a second factor.
+              </p>
             </div>
-            {isAdmin && (
-              <div className={cn('flex', saving && 'pointer-events-none opacity-60')}>
-                <SegmentedControl
-                  label="Second factor requirement"
-                  value={required === true ? 'require' : required === false ? 'off' : ''}
-                  onChange={(v) => { if ((v === 'require') !== required) { setError(''); setSuccess(''); setPending(v === 'require') } }}
-                  items={[{ value: 'require', label: 'Require' }, { value: 'off', label: "Don't require" }]}
-                />
-              </div>
-            )}
-          </Card>
-        </Tray>
+          </div>
+          {isAdmin && (
+            <div className={cn('flex', saving && 'pointer-events-none opacity-60')}>
+              <SegmentedControl
+                label="Second factor requirement"
+                value={required === true ? 'require' : required === false ? 'off' : ''}
+                onChange={(v) => { if ((v === 'require') !== required) { setError(''); setSuccess(''); setPending(v === 'require') } }}
+                items={[{ value: 'require', label: 'Require' }, { value: 'off', label: "Don't require" }]}
+              />
+            </div>
+          )}
+        </Card>
       </SoftSection>
       <ConfirmDialog
         isOpen={pending !== null}

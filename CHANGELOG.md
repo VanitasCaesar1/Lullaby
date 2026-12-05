@@ -87,6 +87,23 @@ Changes to how a flow behaves, with no switch (before 1.0 they ship without one;
   organization-setup pages run on flows too: a refresh or Back in the middle of a recovery starts it again with a
   notice (nothing typed stays in the history), the ladder's captcha shows up front, and a refused consent or device
   session leaves with `location.replace`.
+- The console's rows no longer carry a row of icon buttons (night design system, phase 5b,
+  `docs/designs/night-design-system.md`). A row's actions are one "Actions for {name}" menu where the viewer may use two or
+  more (Users, Applications, Providers, Roles and scopes, custom roles), the destructive one last; one allowed action is
+  a labelled text action ("Revoke", "Remove", "Delete group"); none draws nothing. Each action keeps its permission
+  check, confirmation and step-up. A role is written as text (the Owner in the foreground colour, every other role
+  muted, no pills) and a status as a word (the normal state in the muted colour, only a warning or an error coloured).
+  The console's Sessions page moves "Revoke All Others" from the page header into a last "Danger zone" section, as the
+  account center's pages already do. The accessible names of a few row buttons change (for example "Revoke session"
+  is "Revoke {device}", and the Users row's "Suspend {name}" is the menu item "Suspend" under "Actions for {name}").
+  The account center's rows follow the same rule (phase 5c): API keys, Credentials, Security (passkeys), Sessions,
+  Trusted devices, Recovery contacts, Connected apps and the organization tabs (Members, Invitations, Developers,
+  Auto-join) draw one "Actions for {name}" menu for two or more allowed actions (a member's "Edit roles" and
+  "Remove member" or "Leave", an invitation's "Send again" and "Revoke", a credential's "Set as primary" and
+  "Remove"), or one labelled text action, in place of icon buttons. An organization member's roles are text
+  (the Owner in the foreground colour, the others muted) instead of pills. The accessible names of a few row buttons
+  change (for example "Revoke session" is "Revoke {device}", "Remove device" is "Remove {device}", "Remove passkey"
+  is "Remove {passkey}" and "Revoke API key" is "Revoke {key}").
 
 ### Deprecated
 
@@ -102,6 +119,26 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
   product's tokens. The docs' paper and night move to the product's values (warmer paper, cream text on night), and
   the gold mark on paper deepens from `#a8741c` to `#8a5a12`. `npm run check:design` fails a site CSS file that
   declares an `--lx-*` variable. No product page changes.
+- **Night design system, the console's first screens:** Overview, Analytics, Users and User detail, Groups,
+  Organizations, Applications and Directory lose their raised cards. Sections are ruled blocks, an empty list is the
+  new empty state, and the headline numbers on Overview and Analytics sit on the page between vertical rules. A
+  user's Delete action is its own "Danger zone" section at the end of the Actions tab, ruled in the danger colour.
+  The same pages and permissions as before; only how they look changes.
+- **Night design system, the console's security and keys screens:** Security, Audit logs, Webhooks, Providers,
+  Secrets, Signing keys, Management keys, Permissions sync and Log streams lose their raised cards and trays. The
+  audit filters are a ruled "Filters" section, the figures on Secrets and Permissions sync sit on the page between
+  vertical rules, and empty lists inside a section use the compact empty state. The same pages and permissions as
+  before; only how they look changes.
+- **Night design system, the console's settings screens:** Settings (each sign-in group and each retention policy is
+  a ruled section instead of a card) and Branding (its groups are ruled sections; the preview still shows the hosted
+  page as it is) lose their raised cards, and the Developer scopes empty list is compact. Email and SMS, Roles and
+  scopes, Impersonation, Global sessions and Security events were already in the new style. The same pages and
+  permissions as before; only how they look changes.
+- **Night design system, the account center:** the settings groups on every account page are hairline cards on the page
+  (no tray around them), empty lists inside a section are compact, and small insets take the radius steps. "Remove
+  all" on Trusted devices and "Sign out all others" on Active sessions leave the page header, which sits on the sky
+  panel, and are a "Danger zone" section at the end of their page, ruled in the danger colour; the buttons, their
+  names and their confirmations are unchanged. The same pages and permissions as before; only how they look changes.
 - The console and the account pages use a new shell, laid out as shadcn's sidebar-08 block. The sidebar groups the
   pages into collapsible sections (Overview, People, Apps, Security, Activity, Deployment, Your account) with the same
   pages and the same role checks as before; the section holding the current page opens by itself. The deployment's
@@ -165,6 +202,11 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
 
 ### Added
 
+- Console kit parts `RowActions` and `StatusText` (internal, not public names; the console's screens use them from phase 5b): a row's
+  actions behind their permission checks as one menu, one labelled text action or nothing, and a status as a word in a
+  status colour with no dot (`docs/designs/night-design-system.md`, Phase 5a). The kit's `StatusDot` is removed now
+  that every state is a `StatusText` (Phase 5d), and the design pages give the row-action, state, role and danger-zone
+  rules.
 - Three public design tokens: `--lx-primary`, `--lx-primary-hover` and `--lx-on-primary` (the primary button's fill,
   its pressed fill and its text); `--primary-fill`, `--primary-fill-pressed` and `--on-primary` now alias them
   (`contracts/tokens.txt`). The font tokens `--lx-font-sans` and `--lx-font-display` are written on the frame but are not

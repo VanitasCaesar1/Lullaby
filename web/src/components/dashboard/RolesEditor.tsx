@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Pencil, Plus, ShieldAlert, Trash2 } from 'lucide-react'
+import { Plus, ShieldAlert } from 'lucide-react'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Textarea } from '@/components/shadcn/textarea'
 import { Toggle } from '@/components/shadcn/toggle'
-import { Card, EmptyState, Notice, SoftList, SoftListRow, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
+import { EmptyState, Notice, RowActions, SoftList, SoftListRow, SoftSection, TintTag } from '@/components/soft/soft-kit'
 import { ConfirmDialog, Field, FormDialog, type MintProof } from '@/components/dashboard/shared'
 import { accountOrgs, type AccountOrgInvitation, type AccountOrgScopes } from '@/lib/api-helpers'
 import { orgRolesApi } from '@/lib/api/orgs'
@@ -200,57 +200,48 @@ export default function RolesEditor({ orgId, scopes, canEdit, isOwner, isPlatfor
             Make a role such as "Front desk with billing view" from the permissions below.
           </EmptyState>
         ) : (
-          <Tray>
-            <SoftList>
-              {roles.map((r) => (
-                <SoftListRow
-                  key={r.id}
-                  title={
-                    <span className="flex min-w-0 flex-wrap items-center gap-2">
-                      <span>{r.display_name}</span>
-                      <TintTag><span className="font-mono">{r.name}</span></TintTag>
-                      <TintTag tone="blue">{r.member_count} {r.member_count === 1 ? 'member' : 'members'}</TintTag>
-                    </span>
-                  }
-                  subtitle={
-                    <span className="flex flex-col gap-1.5">
-                      {r.description && <span>{r.description}</span>}
-                      <ScopeTags scopes={r.scopes} />
-                    </span>
-                  }
-                  trailing={canEdit ? (
-                    <span className="flex shrink-0 items-center gap-1">
-                      <Button variant="outline" size="sm" onClick={() => openEdit(r)}><Pencil /> Edit</Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Delete ${r.display_name}`}
-                        onClick={() => { setRemoveError(''); setRemoving(r) }}
-                        className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]"
-                      >
-                        <Trash2 />
-                      </Button>
-                    </span>
-                  ) : undefined}
-                />
-              ))}
-            </SoftList>
-          </Tray>
+          <SoftList>
+            {roles.map((r) => (
+              <SoftListRow
+                key={r.id}
+                title={
+                  <span className="flex min-w-0 flex-wrap items-center gap-2">
+                    <span>{r.display_name}</span>
+                    <TintTag><span className="font-mono">{r.name}</span></TintTag>
+                    <TintTag tone="blue">{r.member_count} {r.member_count === 1 ? 'member' : 'members'}</TintTag>
+                  </span>
+                }
+                subtitle={
+                  <span className="flex flex-col gap-1.5">
+                    {r.description && <span>{r.description}</span>}
+                    <ScopeTags scopes={r.scopes} />
+                  </span>
+                }
+                trailing={(
+                  <RowActions
+                    label={r.display_name}
+                    actions={[
+                      { label: 'Edit', allowed: canEdit, onSelect: () => openEdit(r) },
+                      { label: 'Delete', allowed: canEdit, destructive: true, onSelect: () => { setRemoveError(''); setRemoving(r) } },
+                    ]}
+                  />
+                )}
+              />
+            ))}
+          </SoftList>
         )}
       </SoftSection>
 
       <SoftSection title="Template roles" footnote="These come with every organization of this kind and can't be changed here.">
-        <Tray>
-          <SoftList>
-            {scopes.roles.map((r) => (
-              <SoftListRow
-                key={r.id}
-                title={<span className="flex flex-wrap items-center gap-2"><span>{r.display_name || r.name}</span><TintTag><span className="font-mono">{r.name}</span></TintTag></span>}
-                subtitle={<ScopeTags scopes={[...r.scopes].sort()} />}
-              />
-            ))}
-          </SoftList>
-        </Tray>
+        <SoftList>
+          {scopes.roles.map((r) => (
+            <SoftListRow
+              key={r.id}
+              title={<span className="flex flex-wrap items-center gap-2"><span>{r.display_name || r.name}</span><TintTag><span className="font-mono">{r.name}</span></TintTag></span>}
+              subtitle={<ScopeTags scopes={[...r.scopes].sort()} />}
+            />
+          ))}
+        </SoftList>
       </SoftSection>
 
       <FormDialog

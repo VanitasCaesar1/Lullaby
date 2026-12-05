@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { adminApi, type ImpersonationLog } from '@/lib/api'
 import { Button } from '@/components/shadcn/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table'
-import { EmptyState, SoftPage, SoftPageHeader, StatusDot, type TagTone } from '@/components/soft/soft-kit'
+import { EmptyState, SoftPage, SoftPageHeader, StatusText, type StatusTone } from '@/components/soft/soft-kit'
 import { ConfirmDialog, ListSkeleton, linkClass } from '@/components/dashboard/shared'
 import { fmt } from '@/lib/utils'
 import { describeError } from '@/lib/errors'
@@ -12,7 +12,7 @@ import { RefreshCw } from 'lucide-react'
 
 const isActive = (l: ImpersonationLog) => !l.ended_at && (!l.expires_at || new Date(l.expires_at).getTime() > Date.now())
 
-function stateOf(l: ImpersonationLog): { label: string; tone: TagTone } {
+function stateOf(l: ImpersonationLog): { label: string; tone: StatusTone } {
   if (l.ended_at) return { label: l.end_reason ? `ended (${l.end_reason})` : 'ended', tone: 'neutral' }
   if (isActive(l)) return { label: 'active', tone: 'warning' }
   return { label: 'expired', tone: 'neutral' }
@@ -89,7 +89,7 @@ export default function ImpersonationLogs() {
                       {log.ip_address && <span className="block font-mono text-caption text-[var(--lx-fg-muted)]">{log.ip_address}</span>}
                     </TableCell>
                     <TableCell>
-                      <StatusDot tone={state.tone} label={state.label} />
+                      <StatusText tone={state.tone}>{state.label}</StatusText>
                       {isActive(log) && log.expires_at && <span className="block text-caption text-[var(--lx-fg-muted)]">until {fmt.datetime(log.expires_at)}</span>}
                     </TableCell>
                     <TableCell className="text-right">

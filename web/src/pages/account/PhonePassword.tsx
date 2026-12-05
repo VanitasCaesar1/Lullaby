@@ -6,7 +6,7 @@ import { useAuth } from '@/lib/auth'
 import { describeError } from '@/lib/errors'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
-import { Card, Notice, SoftField, SoftPage, SoftPageHeader, SoftSection, Tray } from '@/components/soft/soft-kit'
+import { Card, Notice, SoftField, SoftPage, SoftPageHeader, SoftSection } from '@/components/soft/soft-kit'
 import { ReauthFields, emptyReauth, reauthReady, type ReauthValue } from '@/components/ReauthFields'
 
 /**
@@ -68,38 +68,36 @@ export function PhonePassword() {
       </div>
 
       <SoftSection title="Password" footnote="We confirm it's you with a one-time code before the password is added.">
-        <Tray>
-          <Card className="p-5">
-            {!canProve ? (
-              <Notice tone="warning">
-                Verify a phone number or an email before you set a password. We need one of them to confirm it's you.
-              </Notice>
-            ) : (
-              <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-                <ReauthFields
-                  hasPassword={false}
-                  idPrefix="set-password"
-                  sendCode={async () => {
-                    const r = await authApi.reauthOtp()
-                    return { requestId: r.request_id, hint: r.destination_hint }
-                  }}
-                  onChange={setProof}
-                  onError={setError}
-                />
-                <SoftField label="New password" htmlFor="new-password">
-                  <Input id="new-password" type="password" autoComplete="new-password" placeholder="At least 8 characters" value={password} onChange={(e) => setPassword(e.target.value)} required />
-                </SoftField>
-                <SoftField label="Confirm password" htmlFor="confirm-password">
-                  <Input id="confirm-password" type="password" autoComplete="new-password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} required />
-                </SoftField>
-                <ErrorMessage error={error} />
-                <div className="flex justify-end">
-                  <Button type="submit" disabled={saving || success} loading={saving}>Set password</Button>
-                </div>
-              </form>
-            )}
-          </Card>
-        </Tray>
+        <Card className="p-5">
+          {!canProve ? (
+            <Notice tone="warning">
+              Verify a phone number or an email before you set a password. We need one of them to confirm it's you.
+            </Notice>
+          ) : (
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+              <ReauthFields
+                hasPassword={false}
+                idPrefix="set-password"
+                sendCode={async () => {
+                  const r = await authApi.reauthOtp()
+                  return { requestId: r.request_id, hint: r.destination_hint }
+                }}
+                onChange={setProof}
+                onError={setError}
+              />
+              <SoftField label="New password" htmlFor="new-password">
+                <Input id="new-password" type="password" autoComplete="new-password" placeholder="At least 8 characters" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              </SoftField>
+              <SoftField label="Confirm password" htmlFor="confirm-password">
+                <Input id="confirm-password" type="password" autoComplete="new-password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} required />
+              </SoftField>
+              <ErrorMessage error={error} />
+              <div className="flex justify-end">
+                <Button type="submit" disabled={saving || success} loading={saving}>Set password</Button>
+              </div>
+            </form>
+          )}
+        </Card>
       </SoftSection>
     </SoftPage>
   )

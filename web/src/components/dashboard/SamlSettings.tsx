@@ -3,7 +3,7 @@ import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Textarea } from '@/components/shadcn/textarea'
-import { Card, CardTitleRow, Notice, SegmentedControl, TintTag } from '@/components/soft/soft-kit'
+import { Notice, SegmentedControl, SoftSection, TintTag } from '@/components/soft/soft-kit'
 import { clientApi, orgApi, type OAuthClient, type Organization, type SsoConfig } from '@/lib/api'
 import { adminErrorText } from '@/lib/api-helpers'
 import { fmt } from '@/lib/utils'
@@ -171,13 +171,11 @@ export default function SamlSettings({
   }
 
   return (
-    <Card>
-      <CardTitleRow title="SAML 2.0" action={saml?.certificate_expires_at ? <CertificateExpiry at={saml.certificate_expires_at} /> : undefined} />
-
-      <div className="mt-4 flex flex-col gap-4">
+    <SoftSection title="SAML 2.0" action={saml?.certificate_expires_at ? <CertificateExpiry at={saml.certificate_expires_at} /> : undefined}>
+      <div className="flex flex-col gap-4">
         <div>
           <p className="m-0 mb-1.5 text-body-sm font-medium leading-5">Give these to your identity provider</p>
-          <div className="flex flex-col divide-y divide-[var(--lx-border)] rounded-2xl bg-[var(--lx-bg-subtle)]">
+          <div className="flex flex-col divide-y divide-[var(--lx-border)] rounded-4 bg-[var(--lx-bg-subtle)]">
             {spValues(org, saml).map((row) => (
               <div key={row.label} className="flex items-center gap-2 py-1.5 pl-3.5 pr-1.5">
                 <div className="min-w-0 flex-1">
@@ -191,7 +189,7 @@ export default function SamlSettings({
         </div>
 
         {panel === 'ready' && spKey?.certificate_sha256 && (
-          <div className="rounded-2xl bg-[var(--lx-bg-subtle)] px-3.5 py-2.5" data-testid="sp-key-ready">
+          <div className="rounded-4 bg-[var(--lx-bg-subtle)] px-3.5 py-2.5" data-testid="sp-key-ready">
             <p className="m-0 text-body-sm font-medium leading-5">Service-provider certificate</p>
             <p className="m-0 mt-1 break-all font-mono text-caption leading-4" title="SHA-256 fingerprint">
               {fingerprintDisplay(spKey.certificate_sha256)}
@@ -269,7 +267,7 @@ export default function SamlSettings({
           The URL is fetched once, now. Pasted XML is never fetched. Use Refresh to read the URL again.
         </p>
 
-        <div className="rounded-2xl bg-[var(--lx-bg-subtle)] px-3.5 py-1">
+        <div className="rounded-4 bg-[var(--lx-bg-subtle)] px-3.5 py-1">
           <ToggleRow
             label="Allow IdP-initiated sign-in"
             hint="Accept sign-ins that start at the identity provider. Off is safer: every sign-in then answers a request made here."
@@ -302,7 +300,7 @@ export default function SamlSettings({
           {slo === 'ready' && <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">{SLO_READY_TEXT}</p>}
         </div>
 
-        <div className="rounded-2xl bg-[var(--lx-bg-subtle)] px-3.5 py-1">
+        <div className="rounded-4 bg-[var(--lx-bg-subtle)] px-3.5 py-1">
           <ToggleRow
             label="Sign requests"
             hint={signRequestsNote({ on: signRequests, idpAsked: notes.some((n) => /asks for them/.test(n)), keyPanel: panel })}
@@ -357,6 +355,6 @@ export default function SamlSettings({
       >
         <p>{keyAction ? spKeyDialog(keyAction).body : ''}</p>
       </ConfirmDialog>
-    </Card>
+    </SoftSection>
   )
 }

@@ -1,6 +1,8 @@
-import { Children, cloneElement, isValidElement, useContext, useEffect, useId, useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react'
+import { Children, cloneElement, isValidElement, useContext, useId, useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { Ellipsis } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/shadcn/dropdown-menu'
 import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { PanelTargetContext, usePageFrameClaim } from '@/components/shell/frame-claim'
 
@@ -248,7 +250,7 @@ const TAG_TONE: Record<TagTone, string> = {
 
 /**
  * A small pill. Neutral by default; the coloured tones are for labels a person chose (a role, a tag they set), not for
- * a state (that is a StatusDot, and a StatusText from Phase 5).
+ * a state (that is a StatusText).
  */
 export function TintTag({ tone = 'neutral', className, ...props }: ComponentProps<'span'> & { tone?: TagTone }) {
   return (
@@ -430,10 +432,10 @@ export function SoftPageHeader({
   usePageFrameClaim('header', claim)
   const target = useContext(PanelTargetContext)
   const onPanel = target !== undefined
-  const destructive = import.meta.env.DEV && onPanel && holdsDestructive(actions)
-  useEffect(() => {
-    if (destructive) console.warn('SoftPageHeader: a destructive action does not belong on the sky panel; move it into the page body.')
-  }, [destructive])
+  // In development a destructive action on the panel is refused, so it never ships: the page holds it.
+  if (import.meta.env.DEV && onPanel && holdsDestructive(actions)) {
+    throw new Error('SoftPageHeader: a destructive action does not belong on the sky panel; move it into the page body.')
+  }
   const header = (
     <header className={cn('flex w-full flex-wrap items-end justify-between gap-x-6 gap-y-3', className)}>
       <div className="flex min-w-0 items-start gap-1.5">
@@ -606,20 +608,80 @@ export function Notice({
   )
 }
 
-/** A coloured dot with its word. Replaces HeroUI Chip used as a state. */
-export function StatusDot({ tone = 'neutral', label, className }: { tone?: TagTone; label: ReactNode; className?: string }) {
-  const dot = {
-    neutral: 'bg-[var(--lx-border-strong)]',
-    blue: 'bg-[var(--lx-solid)]',
-    positive: 'bg-[var(--lx-success-fg)]',
-    warning: 'bg-[var(--lx-warning-fg)]',
-    error: 'bg-[var(--lx-danger-fg)]',
-  }[tone]
+export type StatusTone = 'neutral' | 'danger' | 'warning' | 'success' | 'info'
+
+const STATUS_TONE: Record<StatusTone, string> = {
+  neutral: 'text-[var(--lx-fg-muted)]',
+  danger: 'text-[var(--lx-danger-fg)]',
+  warning: 'text-[var(--lx-warning-fg)]',
+  success: 'text-[var(--lx-success-fg)]',
+  info: 'text-[var(--lx-accent-fg)]',
+}
+
+/** A state as a word in a status colour, with no dot. Colour only the exception; the word carries the meaning. */
+export function StatusText({ tone = 'neutral', className, children }: { tone?: StatusTone; className?: string; children: ReactNode }) {
   return (
-    <span className={cn('inline-flex items-center gap-1.5 text-body-sm text-[var(--lx-fg-muted)]', className)}>
-      <span aria-hidden className={cn('size-2 shrink-0 rounded-full', dot)} />
-      {label}
+    <span data-tone={tone} className={cn('text-body-sm', STATUS_TONE[tone], className)}>
+      {children}
     </span>
+  )
+}
+
+export type RowAction = {
+  label: string
+  onSelect: () => void
+  /** Whether the viewer may use it: the screen's own permission check. A false one is not drawn. */
+  allowed: boolean
+  /** Goes last in the menu, after a separator, in the danger colour. */
+  destructive?: boolean
+}
+
+/**
+ * A row's actions behind their permission checks. Two or more allowed: one icon button (named "Actions for {label}")
+ * opening a menu, the destructive items last after a separator. One allowed: a labelled TextAction, so a single
+ * action never hides behind a menu. None: nothing.
+ */
+export function RowActions({ label, actions, className, qualifySingle = false }: {
+  label: string
+  actions: RowAction[]
+  className?: string
+  /** One allowed action: name it "{action} {label}" for assistive technology, for a screen where several rows would
+   * otherwise share the name ("Revoke"). The visible word stays the action's. */
+  qualifySingle?: boolean
+}) {
+  const allowed = actions.filter((a) => a.allowed)
+  if (allowed.length === 0) return null
+  if (allowed.length === 1) {
+    const only = allowed[0]
+    return (
+      <TextAction className={className} onClick={only.onSelect} aria-label={qualifySingle ? `${only.label} ${label}` : undefined}>
+        {only.label}
+      </TextAction>
+    )
+  }
+  const plain = allowed.filter((a) => !a.destructive)
+  const destructive = allowed.filter((a) => a.destructive)
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`Actions for ${label}`}
+        className={cn(
+          'inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-2 text-[var(--lx-fg-muted)] outline-none transition-colors duration-150 hover:text-[var(--lx-fg)]',
+          className,
+        )}
+      >
+        <Ellipsis aria-hidden className="size-4" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto min-w-44">
+        {plain.map((a) => (
+          <DropdownMenuItem key={a.label} onClick={a.onSelect}>{a.label}</DropdownMenuItem>
+        ))}
+        {plain.length > 0 && destructive.length > 0 ? <DropdownMenuSeparator /> : null}
+        {destructive.map((a) => (
+          <DropdownMenuItem key={a.label} variant="destructive" onClick={a.onSelect}>{a.label}</DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
