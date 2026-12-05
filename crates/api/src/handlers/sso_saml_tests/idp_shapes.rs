@@ -1,5 +1,5 @@
 //! Assertions shaped like Microsoft Entra ID's and Okta's, through the real ACS with the default
-//! attribute mapping (docs/src/advanced/sso-okta-entra.md). Synthetic: shaped after their
+//! attribute mapping (site/content/docs/enterprise/sso-okta-entra.mdx). Synthetic: shaped after their
 //! documentation, not recorded from live tenants. Children of `sso_saml_tests` for its fixture.
 
 use super::*;

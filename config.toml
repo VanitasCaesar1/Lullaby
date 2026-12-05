@@ -1,7 +1,7 @@
 # Lullaby configuration: a commented example. Copy it, change what you need, and keep secrets out of
 # it: every secret is read from the environment (see .env.example). Environment variables override
 # the values here (DATABASE_URL, JWT_ISSUER, CORS_ALLOWED_ORIGINS, ...). Reference:
-# docs/src/getting-started/configuration.md.
+# site/content/docs/getting-started/configuration.mdx.
 
 [server]
 host = "127.0.0.1"           # HOST overrides; a container listens on 0.0.0.0 (the Dockerfile sets it)
@@ -106,7 +106,7 @@ product_name = "Lullaby"
 #   message_central  MESSAGE_CENTRAL_CUSTOMER_ID, MESSAGE_CENTRAL_PASSWORD, MESSAGE_CENTRAL_COUNTRY
 #                    (Message Central makes and checks the codes itself)
 #   log              development only: codes go to the server log
-# See docs/src/advanced/messaging.md.
+# See site/content/docs/operations/messaging.mdx.
 [sms]
 enabled = false
 # provider = "twilio"
@@ -176,7 +176,7 @@ enabled = false
 # identifiers = ["*+test@example.com"]
 # code = "424242"
 
-# Sign-in counters (docs/src/advanced/telemetry.md): `lullaby_auth_requests_total` and
+# Sign-in counters (site/content/docs/operations/telemetry.mdx): `lullaby_auth_requests_total` and
 # `lullaby_sign_ins_total` on /metrics, by route, outcome and client. No identifiers, addresses or
 # free text; the counts stay in this deployment. On by default.
 [telemetry]
@@ -324,7 +324,7 @@ regulator_report_hours = 72  # personal-data breach to the regulator (e.g. GDPR 
 # refresh_inactivity_ttl_secs = 604800
 # refresh_absolute_ttl_secs = 2592000
 
-# Optional OpenFGA mirror (docs/src/advanced/openfga.md): organizations, memberships and global
+# Optional OpenFGA mirror (site/content/docs/operations/openfga.mdx): organizations, memberships and global
 # roles written to an OpenFGA store. Absent: nothing is mirrored or queued. Needs a build with
 # `--features openfga`; a build without it refuses this section. The token is never written here:
 # `token_env` names the environment variable that holds it.

@@ -20,7 +20,7 @@ cargo build --workspace --all-targets
 
 A Mac binary that links the system libxml2 next to Homebrew's crashes with SIGSEGV; `.cargo/config.toml` prevents
 that, so build from the repository root. Running the server locally: the
-[quick start](docs/src/getting-started/quick-start.md).
+[quick start](site/content/docs/getting-started/quick-start.mdx).
 
 ## What is where
 
@@ -34,7 +34,7 @@ that, so build from the repository root. Running the server locally: the
 | `web`                     | The React app: hosted sign-in, account pages and the admin console                  |
 | `packages/auth-client`    | `@lullaby/auth-client`, generated from the OpenAPI document                         |
 | `contracts`               | The public names integrators can depend on, checked in CI                           |
-| `docs/src`                | The documentation; `docs/designs` holds the design docs                             |
+| `site`                    | The website; its docs are `site/content/docs`, and `docs/designs` holds design docs |
 | `deploy`, `scripts`       | The example Docker Compose stack; `smoke.sh` and `e2e.sh`                           |
 
 ## Checks
@@ -57,6 +57,7 @@ cd web && npm ci && npm run typecheck && npm test && npm run check:design && npm
 
 # the TypeScript client
 cd packages/auth-client && npm ci && npm run build && npm test
+cd site && npm ci && npm run build      # the website and docs; fails on a page that is not valid MDX
 ```
 
 For a change to a route or behaviour people rely on end to end, also run the smoke test, and for a change to a hosted
@@ -68,14 +69,14 @@ cd web && npm run e2e
 ```
 
 Tests refuse any database whose name does not start with `lullaby_test_`. Never point them at a real database.
-[Development](docs/src/contributing/development.md) explains every variable and what each suite starts.
+[Development](site/content/docs/contributing/development.mdx) explains every variable and what each suite starts.
 
 ## Public names are a promise
 
 Integrators build on Lullaby's error codes, authorize parameters, webhook events and payloads, headers, token claims,
 scopes, discovery fields, custom-CSS names, design tokens, metrics, hosted page paths, `@lullaby/auth-client` exports
 and the operations in the OpenAPI documents. `contracts/` lists each of them, and
-[compatibility](docs/src/reference/compatibility.md) is the promise.
+[compatibility](site/content/docs/reference/compatibility.mdx) is the promise.
 
 - Adding one: add it in the code, then regenerate its list and read the diff. Never edit a list by hand to make a check
   pass.
@@ -97,12 +98,13 @@ and the operations in the OpenAPI documents. `contracts/` lists each of them, an
   providers, clients, retention periods and compliance clocks are configuration.
 - Secrets are read from the environment only. `config.toml` names variables with `*_env` keys and never holds a value.
   Never commit a `.env` file.
-- Rust follows [the Rust rules](docs/src/contributing/rust-rules.md). Changes to handlers, middleware, auth or storage
-  go through [security testing](docs/src/contributing/security-testing.md).
-- UI work in `web/` or the emails follows the design system in `docs/src/design/`. The agent skill
+- Rust follows [the Rust rules](site/content/docs/contributing/rust-rules.mdx). Changes to handlers, middleware,
+  auth or storage go through [security testing](site/content/docs/contributing/security-testing.mdx).
+- UI work in `web/` or the emails follows the design system in `site/content/docs/design/`. The agent skill
   `.claude/skills/auth-ui/SKILL.md` is generated from it: change the pages and run `node scripts/gen-agent-skill.mjs`.
-- Behaviour changes update the matching page in `docs/src`, and every user-visible change adds a line to the Unreleased
-  section of `CHANGELOG.md`. [RELEASING.md](RELEASING.md#the-changelog) says which section a line belongs in.
+- Behaviour changes update the matching page in `site/content/docs`, and every user-visible change adds a line to
+  the Unreleased section of `CHANGELOG.md`. [RELEASING.md](RELEASING.md#the-changelog) says which section a line
+  belongs in.
 
 ## Pull requests
 

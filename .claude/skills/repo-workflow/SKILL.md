@@ -7,7 +7,7 @@ description: How any change lands in lullaby. Load before editing, committing or
 
 ## Before you start
 1. `git branch --show-current` must print `main` (or the branch you were asked to use). If not, stop and say so.
-2. `git fetch origin && git log --oneline main..origin/main`: if origin has commits you lack, merge them first. A migration number someone else used must never be reused or renumbered locally; sqlx refuses to boot on a changed checksum of an applied version. Add new migrations above the highest version on origin (the baseline is `001`; see `docs/src/reference/database.md`).
+2. `git fetch origin && git log --oneline main..origin/main`: if origin has commits you lack, merge them first. A migration number someone else used must never be reused or renumbered locally; sqlx refuses to boot on a changed checksum of an applied version. Add new migrations above the highest version on origin (the baseline is `001`; see `site/content/docs/reference/database.mdx`).
 3. `git status --short`: note files that are already modified and are not yours. Never stage, stash or reset them.
 4. Check `ROADMAP.md` for what is planned near the task; say so if the task conflicts with it.
 5. Load the other skills the task needs: `rust-rules`, `testing`, `security-review`, `auth-ui`.
@@ -35,7 +35,7 @@ If the task touched storage, also run the DB-backed tests against a throwaway `l
 LULLABY_TEST_DATABASE_URL=postgres://localhost/lullaby_test_lullaby LULLABY_REQUIRE_DB=1 cargo test --workspace -- --test-threads=4
 ```
 If the task changed a route or behaviour people rely on end to end, run `scripts/smoke.sh` too
-(`docs/src/contributing/development.md`).
+(`site/content/docs/contributing/development.mdx`).
 If the task touched `web/`, also run `cd web && npm run typecheck && npm test` (Vitest, `web/vitest.config.ts`).
 If the task touched `web/src/flows`, `web/src/pages/auth` or a route those pages call, also run the browser suite: `cd web && npm run e2e`. If it touched a public name (above), run `cargo test -p lullaby-api contracts_tests` and `cargo test -p lullaby-api docs_tests` (one command each), and `cd web && npm run check:contracts`.
 When you chain gates and a commit in one shell command, make every gate a hard stop. Use one line per gate ending in `|| exit 1`; do not rely on `set -e` inside `&&`/`;` lists (a failing command inside an `&&` list does not trigger `set -e`), and never end a gate in `| head` or `| grep` (the pipeline's status is the last command's). Pattern:

@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.95.0
         with:
           components: rustfmt, clippy
       - run: cargo fmt --all --check
@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.95.0
         with:
           components: rustfmt, clippy
       # samael (SAML) links libxmlsec1 and generates its bindings with bindgen.
@@ -59,24 +59,16 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-      # SAML replay-guard tests need a real cache (SET NX); they skip without LULLABY_TEST_REDIS_URL.
-      redis:
-        image: redis:7
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.95.0
         with:
           components: rustfmt, clippy
-      # samael (SAML) links libxmlsec1 and generates its bindings with bindgen.
-      - name: Install SAML build libraries
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libxml2-dev libxmlsec1-dev libclang-dev clang
+      # samael (SAML) links libxmlsec1 and generates its bindings with bindgen. redis-server: the
+      # API tests that need a real cache start a private one each (test_support::test_redis), and
+      # the package's own service on 6379 serves the other crates' tests.
+      - name: Install SAML build libraries and Redis
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libxml2-dev libxmlsec1-dev libclang-dev clang redis-server
       - uses: Swatinem/rust-cache@v2
       # The OpenFGA mirror tests (feature `openfga`) start a real OpenFGA per test
       # (openfga_test_server.rs) and skip without one. Pinned release, checksum-checked.
@@ -90,17 +82,25 @@ jobs:
           echo "LULLABY_TEST_OPENFGA_BIN=$HOME/.local/bin/openfga" >> "$GITHUB_ENV"
       # DB-backed tests only run when this is set; the name must start with lullaby_test_.
       # LULLABY_REQUIRE_DB=1 turns a DB-backed test that finds no database into a failure.
-      - name: Test
+      # The other crates' Redis tests (email codes) need LULLABY_TEST_REDIS_URL and keep their keys apart.
+      - name: Test (all crates but the API)
         env:
           LULLABY_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/lullaby_test_ci
           LULLABY_REQUIRE_DB: "1"
           LULLABY_TEST_REDIS_URL: redis://127.0.0.1:6379
-        run: cargo test --workspace
+        run: cargo test --workspace --exclude lullaby-api
+      # No LULLABY_TEST_REDIS_URL here: one shared Redis let every test's requests count against the
+      # same per-address rate limits and protection counters, so tests failed with 429 depending on
+      # what else ran that minute. Each test starts its own redis-server instead, as it does locally.
+      - name: Test the API
+        env:
+          LULLABY_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/lullaby_test_ci
+          LULLABY_REQUIRE_DB: "1"
+        run: cargo test -p lullaby-api
       - name: Test the OpenFGA mirror (feature openfga)
         env:
           LULLABY_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/lullaby_test_ci
           LULLABY_REQUIRE_DB: "1"
-          LULLABY_TEST_REDIS_URL: redis://127.0.0.1:6379
         run: cargo test -p lullaby-api --features openfga -- authz
 
   e2e:
@@ -132,7 +132,7 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.95.0
       - name: Install SAML build libraries
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libxml2-dev libxmlsec1-dev libclang-dev clang
       - uses: Swatinem/rust-cache@v2
@@ -184,7 +184,7 @@ jobs:
       E2E_PG: postgres://postgres:postgres@localhost:5432
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.95.0
       - name: Install build and test tools
         run: |
           sudo apt-get update
@@ -234,7 +234,7 @@ jobs:
       E2E_RETRIES: "1"
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.95.0
       - name: Install build and test tools
         run: |
           sudo apt-get update
@@ -263,6 +263,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Only builds the cargo-audit tool, which may need a newer Rust than the project's 1.95.
       - uses: dtolnay/rust-toolchain@stable
       # rust-cache also caches ~/.cargo/bin, so cargo-audit is reinstalled only on a miss
       - uses: Swatinem/rust-cache@v2
@@ -278,7 +279,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
@@ -287,7 +288,7 @@ jobs:
       - run: npm test
       # The design rules (scripts/check-design.mjs) and the token table against tokens.css.
       - run: npm run check:design
-      # contracts/tokens.txt against the token table, and docs/src/reference/flows.md against the flow definitions
+      # contracts/tokens.txt against the token table, and site/content/docs/reference/flows.mdx against the flow definitions
       # (docs/designs/flows-and-contracts.md, sections 1.5 and 4).
       - run: npm run check:contracts
       - run: npm run build
@@ -308,7 +309,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.95.0
       # samael (SAML) links libxmlsec1 and generates its bindings with bindgen.
       - name: Install SAML build libraries
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libxml2-dev libxmlsec1-dev libclang-dev clang
@@ -363,15 +364,23 @@ jobs:
       - run: npm ci && npm test
         working-directory: packages/auth-client/expo-check
 
-  docs:
+  # The website (site/): every docs page compiles as MDX, the types check, and the static export builds.
+  # .github/workflows/site.yml publishes it from main.
+  site:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
     steps:
       - uses: actions/checkout@v4
-      - name: Install mdBook
-        run: |
-          v=0.5.4
-          curl -fsSL "https://github.com/rust-lang/mdBook/releases/download/v$v/mdbook-v$v-x86_64-unknown-linux-gnu.tar.gz" | sudo tar -xz -C /usr/local/bin mdbook
-      - run: mdbook build docs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
 
   # The container image builds (not pushed anywhere).
   docker:

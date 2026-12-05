@@ -8,9 +8,10 @@ A self-hostable identity and sign-in service in Rust (Axum, PostgreSQL, Redis or
 Connect provider, hosted sign-in pages and admin console, SAML and OIDC single sign-on, SCIM, passkeys, TOTP, email
 and SMS codes. Apps connect over OAuth 2.0 and OpenID Connect; keep public endpoint shapes stable.
 
-Documentation is the mdBook in `docs/src` (`mdbook build docs`); it describes current behaviour and is the place to
-update when behaviour changes. Rules: `docs/src/contributing/rust-rules.md`. What is planned: `ROADMAP.md`. Skills for
-agents: `.claude/skills/` (also used by Cursor and opencode).
+Documentation is the website's MDX pages in `site/content/docs` (`cd site && npm run build`; one folder per sidebar
+group, ordered by each folder's `meta.json`); it describes current behaviour and is the place to update when behaviour
+changes. Rules: `site/content/docs/contributing/rust-rules.mdx`. What is planned: `ROADMAP.md`. Skills for agents:
+`.claude/skills/` (also used by Cursor and opencode).
 
 ## Project structure
 
@@ -20,10 +21,12 @@ agents: `.claude/skills/` (also used by Cursor and opencode).
 - `crates/common/` (`lullaby-common`): configuration, types, errors, audit keys
 - `crates/storage/` (`lullaby-storage`): PostgreSQL repositories (sqlx) and the cache
 - `migrations/`: `001_baseline.sql` (the whole schema and its seed rows) plus numbered changes after it, embedded and
-  applied at boot; see `docs/src/reference/database.md`
+  applied at boot; see `site/content/docs/reference/database.mdx`
 - `web/`: the React app (hosted sign-in, account pages, admin console), built into `static/`
 - `packages/auth-client/`: `@lullaby/auth-client`, generated from the OpenAPI document
-- `docs/`: the mdBook; `deploy/`: the example Docker Compose stack; `scripts/`: `smoke.sh`, `e2e.sh`
+- `site/`: the website (Next.js and Fumadocs, a static export for GitHub Pages): the landing page and the docs in
+  `site/content/docs`; `docs/designs/`: the design docs
+- `deploy/`: the example Docker Compose stack and the OpenFGA model; `scripts/`: `smoke.sh`, `e2e.sh`
 
 ## Commands
 
@@ -36,13 +39,13 @@ LULLABY_TEST_DATABASE_URL=postgres://localhost/lullaby_test_lullaby LULLABY_REQU
   cargo test --workspace -- --test-threads=4          # DB-backed tests; the name must start with lullaby_test_
 UPDATE_OPENAPI=1 cargo test -p lullaby-api openapi    # after changing a documented route
 UPDATE_CONTRACTS=1 cargo test -p lullaby-api contracts_tests   # after adding to a public list (contracts/README.md); writes the lists and contracts/webhooks/
-UPDATE_DOCS=1 cargo test -p lullaby-api docs_tests     # after changing ErrorCode (docs/src/reference/errors.md)
+UPDATE_DOCS=1 cargo test -p lullaby-api docs_tests     # after changing ErrorCode (site/content/docs/reference/errors.mdx)
 LULLABY_SMOKE_DATABASE_URL=postgres://localhost/lullaby_test_smoke scripts/smoke.sh   # end to end
 cargo audit
 cd web && npm ci && npm run typecheck && npm test && npm run check:design && npm run check:contracts && npm run build
 cd packages/auth-client && npm ci && npm run build && npm test
 cd web && npm run e2e                                  # the browser suite (WebKit); needs Postgres and Redis, see the testing skill
-mdbook build docs
+cd site && npm ci && npm run build                     # the website and docs; fails on a page that is not valid MDX
 ```
 
 Build prerequisites (SAML, `samael` with libxmlsec1): pkg-config, OpenSSL, libxml2, libxmlsec1 and libclang. macOS:
@@ -60,19 +63,19 @@ links the system libxml2 next to Homebrew's crashes with SIGSEGV; `.cargo/config
    files. `config.toml` never holds a secret (`*_env` keys name variables instead).
 6. Nothing in this repository is specific to one company, product, country or provider. Names, sign-in methods,
    message providers, clients, retention periods and compliance clocks are configuration; keep new features that way.
-7. Before any UI work in `web/` or the emails, read the design system in `docs/src/design/` (the rules), or its digest
+7. Before any UI work in `web/` or the emails, read the design system in `site/content/docs/design/` (the rules), or its digest
    `.claude/skills/auth-ui/SKILL.md`. The skill is generated from those pages by `scripts/gen-agent-skill.mjs`: change
    the pages and run `node scripts/gen-agent-skill.mjs`, never edit the skill by hand (`npm run check:design` fails
    while it is stale).
 8. Definition of done: the gates above green locally, a test that failed before the fix, a reviewed diff, and the
-   mdBook updated when behaviour changes.
+   docs in `site/content/docs` updated when behaviour changes.
 9. Use the Git identity of the person you work for. No AI author or co-author: no `Co-authored-by` trailer for an AI,
    and no "Generated with" line in commits, pull request descriptions or issues. `scripts/check-attribution.sh` checks
    it, and CI runs it on every pull request.
 
 ## Public names and contracts
 
-`contracts/` lists what integrators can depend on (`contracts/README.md`; the promise is `docs/src/reference/compatibility.md`).
+`contracts/` lists what integrators can depend on (`contracts/README.md`; the promise is `site/content/docs/reference/compatibility.mdx`).
 
 - A public name is an error code, an authorize parameter, a webhook event or its payload, a header, a token claim, a
   scope or a discovery field, a custom-CSS part, state, variant or page id, a design token, a metric, a hosted page path,

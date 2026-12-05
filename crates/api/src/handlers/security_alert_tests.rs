@@ -637,7 +637,7 @@ async fn owners_and_issuer_without_an_issuer_mails_the_owners_only() {
 }
 
 /// The delivery worker suspends an organization's webhook on its 50th failed delivery in a row
-/// (`docs/src/advanced/webhooks.md`) and the owners are told: an `Organization.Webhook.Suspended`
+/// (`site/content/docs/clients/webhooks.mdx`) and the owners are told: an `Organization.Webhook.Suspended`
 /// audit row naming the organization (a `Security.Alert` for the owners), with no address of the
 /// endpoint in it. A hook with 49 failures in a row that fails once more is the case; the retry
 /// schedule is skipped by giving the delivery its last attempt.

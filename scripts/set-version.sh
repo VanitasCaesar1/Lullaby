@@ -1,7 +1,7 @@
 #!/bin/sh
 # Set the release version everywhere it is written: the workspace Cargo.toml (the one source the
 # server reports at /version), Cargo.lock, web/package.json and its lockfile. Then add the
-# CHANGELOG.md section and tag: see docs/src/getting-started/upgrading.md ("Making a release").
+# CHANGELOG.md section and tag: see site/content/docs/getting-started/upgrading.mdx ("Making a release").
 #   scripts/set-version.sh 0.2.0
 set -eu
 version="${1:?usage: scripts/set-version.sh <major.minor.patch>}"

@@ -58,7 +58,7 @@ const kpiVariants = tv({
     root: 'flex w-full flex-col gap-2 text-foreground',
     // A title in a header takes the room between the icon and the actions.
     header: 'flex items-center gap-2 [&>[data-kpi-title]]:flex-1',
-    icon: 'flex size-8 shrink-0 items-center justify-center rounded-xl [&_svg]:size-4',
+    icon: 'flex size-8 shrink-0 items-center justify-center rounded-3 [&_svg]:size-4',
     title: 'min-w-0 truncate text-sm font-medium text-muted-foreground',
     actions: 'ms-auto flex shrink-0 items-center gap-2',
     content: 'flex items-end justify-between gap-3',

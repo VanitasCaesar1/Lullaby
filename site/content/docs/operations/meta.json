@@ -1,0 +1,16 @@
+{
+  "title": "Operations",
+  "pages": [
+    "admin-console",
+    "management-api",
+    "branding",
+    "languages",
+    "messaging",
+    "test-mode",
+    "telemetry",
+    "openfga",
+    "protection",
+    "rate-limiting",
+    "privacy"
+  ]
+}

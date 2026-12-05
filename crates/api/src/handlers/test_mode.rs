@@ -1,4 +1,4 @@
-//! Test mode (`[test_mode]`, docs/src/advanced/test-mode.md): the audit of each use, for sign-in,
+//! Test mode (`[test_mode]`, site/content/docs/operations/test-mode.mdx): the audit of each use, for sign-in,
 //! sign-up and re-authentication codes. The fixed
 //! codes themselves are `EmailOtpService`'s and `SmsService`'s (`with_test_mode`); boot refuses
 //! test mode on production.

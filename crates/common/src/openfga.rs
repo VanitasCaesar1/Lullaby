@@ -3,7 +3,7 @@
 //! With the section absent, nothing is mirrored and the queue stays empty. With it present, the
 //! server needs the `openfga` cargo feature (a build without it refuses to boot rather than
 //! silently mirroring nothing). The mapping it writes is described in
-//! `docs/src/advanced/openfga.md`.
+//! `site/content/docs/operations/openfga.mdx`.
 //!
 //! ```toml
 //! [openfga]

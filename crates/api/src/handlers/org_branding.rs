@@ -2,7 +2,7 @@
 //! link and the name its sign-in shows (`lullaby_common::branding::ORG_LOOK_FIELDS`), stored in
 //! `organizations.branding`. On an organization-scoped sign-in (the `organization` parameter on
 //! `/authorize` and the hosted pages, an `/invite/<token>` page, the organization's SSO) it goes
-//! on top of the app's and the deployment's (docs/src/advanced/branding.md).
+//! on top of the app's and the deployment's (site/content/docs/operations/branding.mdx).
 //!
 //! - Console (`admin_middleware`, Admin): `GET`, `PUT {settings}` and `DELETE`
 //!   `/admin/organizations/:org_id/branding`. `PUT` and `DELETE` spend a

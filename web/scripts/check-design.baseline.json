@@ -1,1 +1,20 @@
-{}
+{
+  "App.tsx": {
+    "radius-name": 4
+  },
+  "components/Logo.tsx": {
+    "radius-name": 1
+  },
+  "pages/auth/steps/DeviceStep.tsx": {
+    "radius-name": 1
+  },
+  "pages/auth/steps/MfaEnrollStep.tsx": {
+    "radius-name": 3
+  },
+  "pages/auth/steps/OrgSetupSteps.tsx": {
+    "radius-name": 5
+  },
+  "pages/auth/steps/RecoverChooseStep.tsx": {
+    "radius-name": 1
+  }
+}

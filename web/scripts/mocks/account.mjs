@@ -1,12 +1,13 @@
 // Mock data for the account pages (src/pages/account). Shapes follow src/lib/api.ts and api-helpers.ts.
 // `accountRoutes` is spread in front of the shared routes in index.mjs, so these answers win for account URLs.
 // The member has no password or authenticator (the passwordless states); the admin has both.
+import { VISUAL_NOW } from './clock.mjs'
 import { ADMIN_TOKEN } from './fixtures.mjs'
 
 // The console mocks live in console.mjs (another page group); absent, there is nothing to hand back to.
 const consoleRoutes = await import('./console.mjs').then((m) => m.consoleRoutes).catch(() => [])
 
-const now = Date.now()
+const now = VISUAL_NOW
 const ago = (mins) => new Date(now - mins * 60_000).toISOString()
 const ahead = (mins) => new Date(now + mins * 60_000).toISOString()
 const ok = (body) => ({ status: 200, body })

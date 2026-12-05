@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Start with the problem, then the idea. A change to a public name (an error code, claim, scope, header, webhook event, hosted page path) follows the compatibility promise in docs/src/reference/compatibility.md.
+        Start with the problem, then the idea. A change to a public name (an error code, claim, scope, header, webhook event, hosted page path) follows the compatibility promise in site/content/docs/reference/compatibility.mdx.
   - type: textarea
     id: problem
     attributes:

@@ -58,18 +58,18 @@ EMAIL_PROVIDER=log EMAIL_FROM=no-reply@example.com \
 ```
 
 Then open `http://localhost:3005`. The full walk-through, including connecting an app, is in
-[docs/src/getting-started/quick-start.md](docs/src/getting-started/quick-start.md).
+[site/content/docs/getting-started/quick-start.mdx](site/content/docs/getting-started/quick-start.mdx).
 
 ## Configuration
 
 `config.toml` is a commented example of every section; environment variables override it, and secrets are only ever
 read from the environment (`.env.example` lists them). On a public interface the server refuses to start with an
 unsafe configuration (open CORS, a localhost issuer, no master key, a development message provider, ...). Reference:
-[docs/src/getting-started/configuration.md](docs/src/getting-started/configuration.md).
+[site/content/docs/getting-started/configuration.mdx](site/content/docs/getting-started/configuration.mdx).
 
 ## Documentation
 
-The book is in `docs/src` (build it with `mdbook build docs`): quick start, configuration, clients, sign-in methods,
+The docs are the website's pages in `site/content/docs` (`cd site && npm ci && npm run dev`): quick start, configuration, clients, sign-in methods,
 organizations, single sign-on and SCIM, machine clients, messaging, OpenFGA, the admin console, abuse protection,
 privacy, and the API reference. The OpenAPI 3.1 document is served at `/openapi.json` and committed at
 `packages/auth-client/openapi.json`.
@@ -86,7 +86,8 @@ migrations/   001_baseline.sql and later numbered changes (embedded, applied at 
 web/          React app: hosted sign-in, account pages, admin console (built into static/)
 packages/
   auth-client/  @lullaby/auth-client, generated from the OpenAPI document
-docs/         the mdBook
+site/         the website: landing page and docs (Next.js, Fumadocs), published to GitHub Pages
+docs/designs/ the design docs
 deploy/       example Docker Compose stack
 scripts/      smoke.sh (end-to-end smoke test), e2e.sh (TypeScript client against a server)
 ```
@@ -106,7 +107,7 @@ cd packages/auth-client && npm ci && npm run build && npm test
 
 Building needs Rust 1.95+, Node 22, and the SAML dependencies (pkg-config, OpenSSL, libxml2, libxmlsec1, libclang).
 Tests only accept databases whose name starts with `lullaby_test_`. Details:
-[docs/src/contributing/development.md](docs/src/contributing/development.md). Contributor and agent rules:
+[site/content/docs/contributing/development.mdx](site/content/docs/contributing/development.mdx). Contributor and agent rules:
 [AGENTS.md](AGENTS.md).
 
 ## Licence

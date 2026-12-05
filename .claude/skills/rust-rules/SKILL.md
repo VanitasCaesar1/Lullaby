@@ -5,7 +5,7 @@ description: The Rust coding rules for lullaby (no panics in request paths, type
 
 # Rust rules
 
-Full text: `docs/src/contributing/rust-rules.md`. The short form you must apply:
+Full text: `site/content/docs/contributing/rust-rules.mdx`. The short form you must apply:
 
 - **No `unwrap`/`expect`/`unreachable!`/`panic!`** anywhere a request can reach. Map to the crate's error type.
 - **Errors**: `thiserror` enum per crate; one `ApiError` + one `IntoResponse` in the API crate that keeps the wire shapes clients already parse. No `(StatusCode, String)`, no storage error text in a body.

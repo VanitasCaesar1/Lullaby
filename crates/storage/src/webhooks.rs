@@ -33,7 +33,7 @@ use uuid::Uuid;
 /// timeout plus the database round trips; a worker that dies mid-attempt gives the row back
 /// after this long (the attempt is then repeated, which the receiver dedupes on `webhook-id`).
 pub const CLAIM_LEASE_SECS: f64 = 120.0;
-/// Webhooks one organization may have (`docs/src/advanced/webhooks.md`).
+/// Webhooks one organization may have (`site/content/docs/clients/webhooks.mdx`).
 pub const MAX_ORG_HOOKS: i64 = 5;
 /// Failed deliveries in a row after which the worker suspends an organization's webhook.
 pub const AUTO_SUSPEND_AFTER: i32 = 50;
@@ -468,7 +468,7 @@ impl WebhookStore {
         Ok(done.rows_affected() > 0)
     }
 
-    // ---- an organization's own webhooks (`docs/src/advanced/webhooks.md`) ----
+    // ---- an organization's own webhooks (`site/content/docs/clients/webhooks.mdx`) ----
     //
     // Every method takes the organization id and puts it in the SQL `WHERE`: another
     // organization's hook id is "not found", whatever the caller checked before.

@@ -24,6 +24,6 @@
 
 - [ ] A new or changed public name is regenerated in `contracts/` (`UPDATE_CONTRACTS=1`, `UPDATE_OPENAPI=1`, `UPDATE_DOCS=1`), and a removal has its `contracts/deprecations.toml` entry
 - [ ] A flow change updates `web/src/flows` and `web/e2e/flows`
-- [ ] Behaviour people will notice updates the matching page in `docs/src`
+- [ ] Behaviour people will notice updates the matching page in `site/content/docs`
 - [ ] `CHANGELOG.md` has a line under Unreleased
 - [ ] Changes to handlers, middleware, auth or storage went through the security review checklist

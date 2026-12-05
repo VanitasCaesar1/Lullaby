@@ -75,7 +75,7 @@ function Deliveries({ hook }: { hook: HookSubscription }) {
       <ErrorMessage error={error} />
       {note && <Notice tone="info">{note}</Notice>}
       {loading ? <ListSkeleton rows={4} label="Loading deliveries" /> :
-        rows.length === 0 ? <EmptyState title="No deliveries yet">Events sent to this endpoint are listed here.</EmptyState> : (
+        rows.length === 0 ? <EmptyState compact title="No deliveries yet">Events sent to this endpoint are listed here.</EmptyState> : (
           <Table className="min-w-[40rem]">
             <TableHeader>
               <TableRow>
@@ -388,7 +388,7 @@ export default function Webhooks() {
                   <Button type="button" variant="outline" onClick={loadEvents}><RefreshCw /> Try again</Button>
                 </div>
               )}
-              <div className="grid grid-cols-1 gap-x-4 gap-y-3 rounded-2xl bg-[var(--lx-bg-subtle)] p-3.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-x-4 gap-y-3 rounded-3 bg-[var(--lx-bg-subtle)] p-3.5 sm:grid-cols-2">
                 {catalogue.map(({ event: ev, description }) => (
                   <label key={ev} className="flex cursor-pointer items-start gap-2.5">
                     <Checkbox className="mt-0.5" checked={form.events.includes(ev)} onCheckedChange={(on) => toggleEvent(ev, on)} />

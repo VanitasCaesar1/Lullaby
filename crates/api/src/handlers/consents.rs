@@ -1,4 +1,4 @@
-//! Privacy consent endpoints (`docs/src/advanced/privacy.md`).
+//! Privacy consent endpoints (`site/content/docs/operations/privacy.mdx`).
 //!
 //! A person gives consent to a purpose against the notice that is current for it, and can
 //! withdraw as easily as they gave it. Every grant keeps the notice it was given against, the

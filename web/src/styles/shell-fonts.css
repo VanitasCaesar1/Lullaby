@@ -1,0 +1,30 @@
+/*
+ * The console's Fraunces (docs/designs/night-design-system.md, "Faces and the type scale"): the full variable file the
+ * website loads, with its SOFT and opsz axes, for the console and the account center. Imported only by
+ * shell/AppShell.tsx, which is its own lazily loaded chunk, so a hosted sign-in page never requests it (check:design
+ * enforces the import; a browser test checks the request). The file is committed in public/fonts/ with its content
+ * hash in the name, like the hosted faces (the server caches /fonts/* as immutable).
+ */
+@font-face {
+  font-family: "Fraunces Lullaby Full";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("/fonts/fraunces-full.7e744849.woff2") format("woff2-variations");
+}
+
+/*
+ * Titles take the full face first and the static cut while it loads. It is set on :root and on the forced-theme
+ * scopes (`.dark` and `.light` define their own faces in tokens.css, and a panel is a `.dark` subtree), in the later
+ * `lullaby` layer so it wins over the tokens. Dialogs, sheets and the phone sidebar are portalled outside the shell
+ * and read it from :root. Once this chunk has loaded the override stays for the tab, so the hosted frame writes its
+ * own --lx-font-display on `.sf` (frameVars and brand_page::frame_vars), which wins.
+ */
+@layer lullaby {
+  :root,
+  :root[data-theme="dark"],
+  .dark,
+  .light {
+    --lx-font-display: "Fraunces Lullaby Full", "Fraunces Lullaby", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  }
+}

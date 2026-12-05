@@ -93,7 +93,7 @@ export default function DeveloperScopes() {
 
       <SoftSection title="Registered" footnote="Lullaby's own scopes ship with it. Register a scope here when a service that verifies keys, such as the backend, starts to check it.">
         {live.length === 0 ? (
-          <EmptyState title="No scopes are registered">No key or app can be created without one.</EmptyState>
+          <EmptyState compact title="No scopes are registered">No key or app can be created without one.</EmptyState>
         ) : (
           <SoftList>
             {live.map((s) => (

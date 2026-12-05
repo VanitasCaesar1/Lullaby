@@ -7,7 +7,7 @@ import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from '@/components/shadcn/sheet'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table'
-import { Card, EmptyState, Notice, SoftPage, SoftPageHeader, TextAction, TintTag } from '@/components/soft/soft-kit'
+import { EmptyState, Notice, SoftPage, SoftPageHeader, SoftSection, TextAction, TintTag } from '@/components/soft/soft-kit'
 import { Download, ShieldCheck, Search } from 'lucide-react'
 import {
   adminErrorText, downloadAuditExport, listAuditEvents, verifyAuditChain,
@@ -129,7 +129,7 @@ function EventDetails({ e }: { e: AuditEventRow }) {
       <section>
         <h3 className="m-0 mb-1 text-body font-semibold leading-5">Metadata</h3>
         {e.metadata
-          ? <pre className="m-0 overflow-x-auto whitespace-pre-wrap break-all rounded-2xl bg-[var(--lx-bg-subtle)] p-3 font-mono text-caption leading-5">{JSON.stringify(e.metadata, null, 2)}</pre>
+          ? <pre className="m-0 overflow-x-auto whitespace-pre-wrap break-all rounded-3 bg-[var(--lx-bg-subtle)] p-3 font-mono text-caption leading-5">{JSON.stringify(e.metadata, null, 2)}</pre>
           : <p className="m-0 text-label text-[var(--lx-fg-muted)]">None</p>}
       </section>
       <Section title="Chain">
@@ -227,7 +227,7 @@ export default function AuditLogs() {
         )}
       />
 
-      <Card>
+      <SoftSection title="Filters">
         <form onSubmit={apply} className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
             <Field label="Event key prefix"><Input placeholder="Interaction.SignIn" value={draft.key_prefix} onChange={(e) => set('key_prefix', e.target.value)} /></Field>
@@ -252,7 +252,7 @@ export default function AuditLogs() {
             <TextAction onClick={clear} disabled={!filtersActive} className="disabled:pointer-events-none disabled:opacity-50">Clear</TextAction>
           </div>
         </form>
-      </Card>
+      </SoftSection>
 
       <ErrorMessage error={error} />
       {exportNote && <Notice tone="warning">{exportNote}</Notice>}
@@ -271,7 +271,7 @@ export default function AuditLogs() {
       )}
 
       {loading ? <ListSkeleton rows={8} label="Loading audit events" /> :
-        events.length === 0 ? <EmptyState title={error ? "Couldn't load events" : 'No audit events match'}>{error ? 'See the message above.' : 'Widen the date range or clear a filter.'}</EmptyState> : (
+        events.length === 0 ? <EmptyState compact title={error ? "Couldn't load events" : 'No audit events match'}>{error ? 'See the message above.' : 'Widen the date range or clear a filter.'}</EmptyState> : (
           <div className="flex flex-col gap-3">
             <Table>
               <TableHeader>

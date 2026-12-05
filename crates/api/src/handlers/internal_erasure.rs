@@ -1,5 +1,5 @@
 //! Erasure of one identity on behalf of a machine client
-//! (`docs/src/advanced/machine-clients.md`).
+//! (`site/content/docs/clients/machine-clients.mdx`).
 //!
 //! A service that holds people's data elsewhere erases an account through here rather than in
 //! this database: any machine client holding the scope asks, and this service runs the same
@@ -354,9 +354,9 @@ mod tests {
         // The operator guide names every scope an operator may grant.
         let guide = std::fs::read_to_string(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../docs/src/advanced/machine-clients.md"
+            "/../../site/content/docs/clients/machine-clients.mdx"
         ))
-        .expect("docs/src/advanced/machine-clients.md");
+        .expect("site/content/docs/clients/machine-clients.mdx");
         for scope in crate::middleware::MACHINE_SCOPES {
             assert!(
                 guide.contains(&format!("`{scope}`")),

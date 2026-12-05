@@ -1,5 +1,5 @@
 //! DB-backed tests for what erasure cleans besides the `ERASED_TABLES` rows (
-//! docs/src/advanced/privacy.md, "Erasure"): merge snapshots, magic-link tokens, rights-request
+//! site/content/docs/operations/privacy.mdx, "Erasure"): merge snapshots, magic-link tokens, rights-request
 //! free text and consent evidence, and their counts in the proof.
 //!
 //! Skipped (each test returns at once) unless `LULLABY_TEST_DATABASE_URL` points at a database
@@ -346,7 +346,7 @@ async fn erasure_clears_tokens_request_text_and_consent_evidence_and_counts_them
 }
 
 // ---------------------------------------------------------------------------------------------
-// Erasure on request (`docs/src/advanced/machine-clients.md`, `/internal/erasure`)
+// Erasure on request (`site/content/docs/clients/machine-clients.mdx`, `/internal/erasure`)
 // ---------------------------------------------------------------------------------------------
 
 fn key() -> String {

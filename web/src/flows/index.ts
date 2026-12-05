@@ -1,6 +1,6 @@
 /**
  * Every flow definition, by id. `useFlow` looks a step up here when a flow continues into another, and restores a
- * step from `history.state`; `scripts/gen-flow-docs.mjs` reads it to write `docs/src/reference/flows.md`.
+ * step from `history.state`; `scripts/gen-flow-docs.mjs` reads it to write `site/content/docs/reference/flows.mdx`.
  */
 import { consentFlow } from './consent'
 import { deviceFlow } from './device'

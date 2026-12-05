@@ -1,13 +1,16 @@
-import { cloneElement, isValidElement, useId, useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react'
+import { Children, cloneElement, isValidElement, useContext, useId, useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { Ellipsis } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/shadcn/dropdown-menu'
 import { ErrorMessage } from '@/components/feedback/ErrorMessage'
-import { usePageFrameClaim } from '@/components/shell/frame-claim'
+import { PanelTargetContext, usePageFrameClaim } from '@/components/shell/frame-claim'
 
 /**
- * The soft kit, one component per job (docs/src/design/components.md): a recessed Tray (radius step 6), a Card
- * (raised or flush, radius step 5), short-noun section titles, the accent only for the selection, the one action and
- * the news. Colours, sizes and corners are the tokens in src/styles/tokens.css (Layer 2 only); dark mode has no
- * outlines.
+ * The soft kit, one component per job (site/content/docs/design/components.mdx): rules instead of boxes (a SoftSection
+ * is a ruled block, a SoftList a column of ruled rows, a Tray a ruled block on a page and a filled group on the hosted
+ * card), a hairline Card (radius step 5), short-noun section titles, the accent only for the selection, the one action
+ * and the news. Colours, sizes and corners are the tokens in src/styles/tokens.css (Layer 2 only).
  */
 /**
  * The soft surface: ink colour and the .soft scope. The tokens are global (src/styles/tokens.css), so shadcn parts
@@ -26,38 +29,45 @@ export function SoftSection({
   ...props
 }: Omit<ComponentProps<'section'>, 'title'> & {
   title?: ReactNode
-  /** A blue text action or a control on the title row. */
+  /** A text action or a control on the title row. */
   action?: ReactNode
   /** Explanations go here, not in the title. */
   footnote?: ReactNode
 }) {
   return (
-    <section {...props} className={cn('flex min-w-0 flex-col gap-3', className)}>
+    <section {...props} className={cn('flex min-w-0 flex-col gap-3 border-t border-[var(--lx-border-interactive)] pt-3', className)}>
       {title || action ? (
-        <div className="flex min-h-9 items-center justify-between gap-3 px-1">
-          {title ? <h2 className="m-0 truncate text-title-sm font-semibold leading-6">{title}</h2> : <span />}
+        <div className="flex min-h-9 items-center justify-between gap-3">
+          {title ? <h2 className="m-0 truncate text-title-sm">{title}</h2> : <span />}
           {action ? <div className="flex shrink-0 flex-nowrap items-center gap-2">{action}</div> : null}
         </div>
       ) : null}
       {children}
-      {footnote ? <p className="m-0 px-1 text-label leading-5 text-[var(--lx-fg-muted)]">{footnote}</p> : null}
+      {footnote ? <p className="m-0 text-body-sm text-[var(--lx-fg-muted)]">{footnote}</p> : null}
     </section>
   )
 }
 
-/** The recessed group that holds raised cards or rows (radius step 6). */
+/**
+ * A group of related rows or cards. In the console and the account center it is a ruled block with no fill (a hairline
+ * above and below); on the hosted card (`.sf`) it stays a filled group (`--lx-tray`, radius step 6).
+ */
 export function Tray({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       {...props}
-      className={cn('rounded-6 bg-[var(--lx-tray)] p-2.5 shadow-inset', className)}
+      className={cn(
+        'border-y border-[var(--lx-border)] py-2.5 in-[.sf]:rounded-6 in-[.sf]:border-0 in-[.sf]:bg-[var(--lx-tray)] in-[.sf]:p-2.5',
+        className,
+      )}
     />
   )
 }
 
 /**
- * A card (radius step 5). `raised` (the default) separates it by tone and shadow, with no border; `flush` sits on its
- * background with a hairline, for a card inside a card or on a coloured page.
+ * A card (radius step 5, 16px at the default). Both elevations draw a 1px hairline and no lift (`--lx-shadow-raised` is
+ * the hairline itself): `raised` (the default) on the surface colour, `flush` as an inset ring, for a card inside a
+ * card or on a coloured page. The hosted card draws its own shadow (signin-frame.css), not this one.
  */
 export function Card({ elevation = 'raised', className, ...props }: ComponentProps<'div'> & { elevation?: 'raised' | 'flush' }) {
   return (
@@ -124,21 +134,24 @@ export function CardHeader({
   return (
     <div data-lx-part="card-header" data-lx-state={state} className={cn('mb-8 flex flex-col items-center text-center', className)}>
       {logo ? <div data-lx-part="logo" className="mb-4">{logo}</div> : null}
-      <h1 data-lx-part="title" role={role} className="m-0 text-balance text-heading font-semibold text-[var(--lx-fg)]">{title}</h1>
+      <h1 data-lx-part="title" role={role} className="m-0 text-balance font-display text-heading text-[var(--lx-fg)]">{title}</h1>
       {subtitle ? <div data-lx-part="subtitle" className="m-0 mt-2 text-balance text-body leading-6 text-[var(--lx-fg-muted)]">{subtitle}</div> : null}
     </div>
   )
 }
 
-/** A section or card link: blue text, no fill. */
+/**
+ * A section or card link: muted text, no fill. On hover the text turns to `--lx-fg` and an arrow in it moves 3px
+ * towards its direction (no background).
+ */
 export function TextAction({ className, type = 'button', ...props }: ComponentProps<'button'>) {
   return (
     <button
       {...props}
       type={type}
       className={cn(
-        'inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full px-2 text-body-sm font-medium text-[var(--lx-accent-fg)] outline-none',
-        'hover:bg-[var(--lx-hover)]',
+        'group/action inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-2 px-2 text-body-sm font-medium text-[var(--lx-fg-muted)] outline-none transition-colors duration-150',
+        'hover:text-[var(--lx-fg)] [&_svg]:transition-transform [&_svg]:duration-150 hover:[&_svg]:translate-x-[3px] rtl:hover:[&_svg]:-translate-x-[3px]',
         className,
       )}
     />
@@ -146,7 +159,7 @@ export function TextAction({ className, type = 'button', ...props }: ComponentPr
 }
 
 /**
- * Choose one of a few: segments on a recessed track; the chosen one is a solid pill in the accent with its label.
+ * Choose one of a few: segments inside a 1px outline; the chosen one is a solid pill (`--lx-solid`) with its label.
  * Tabs stay for real tab panels.
  *
  * Keyboard, as a radio group: Tab reaches the chosen segment only (the first when none is chosen); the arrow keys
@@ -191,7 +204,7 @@ export function SegmentedControl<T extends string>({
       role="radiogroup"
       aria-label={label}
       className={cn(
-        'items-center gap-0.5 bg-[var(--lx-tray)] p-1 shadow-inset',
+        'items-center gap-0.5 border border-[var(--lx-border)] p-0.5',
         fill ? 'flex w-full flex-wrap rounded-5' : 'inline-flex shrink-0 rounded-full',
         className,
       )}
@@ -235,13 +248,16 @@ const TAG_TONE: Record<TagTone, string> = {
   error: 'bg-[var(--lx-danger-soft)] text-[var(--lx-danger-fg)]',
 }
 
-/** A small tinted pill for a state or a change ("+12% vs last week"). */
+/**
+ * A small pill. Neutral by default; the coloured tones are for labels a person chose (a role, a tag they set), not for
+ * a state (that is a StatusText).
+ */
 export function TintTag({ tone = 'neutral', className, ...props }: ComponentProps<'span'> & { tone?: TagTone }) {
   return (
     <span
       {...props}
       className={cn(
-        'inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-caption font-semibold tabular-nums',
+        'inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-caption font-medium tabular-nums',
         TAG_TONE[tone],
         className,
       )}
@@ -342,13 +358,13 @@ export function Sparkline({ data, label, className }: { data: number[]; label: s
   )
 }
 
-/** A raised key cap. */
+/** A key cap: a 1px outline, no lift. */
 export function Keycap({ className, ...props }: ComponentProps<'kbd'>) {
   return (
     <kbd
       {...props}
       className={cn(
-        'inline-flex h-8 min-w-8 items-center justify-center rounded-2 bg-[var(--lx-surface)] px-2 [font-family:inherit] text-label font-semibold leading-none text-[var(--lx-fg)] shadow-raised',
+        'inline-flex h-7 min-w-7 items-center justify-center rounded-1 border border-[var(--lx-border-strong)] px-1.5 font-sans text-label leading-none text-[var(--lx-fg)]',
         className,
       )}
     />
@@ -381,9 +397,18 @@ export function CardSkeleton({ lines = 3, label = 'Loading', className }: { line
 
 /* ---------- Page, list, form and state parts (shadcn underneath) ---------- */
 
+/** Whether a node holds a destructive button (`variant="destructive"`): none belongs on the sky panel. */
+function holdsDestructive(node: ReactNode): boolean {
+  return Children.toArray(node).some(
+    (child) => isValidElement<{ variant?: string; children?: ReactNode }>(child) && (child.props.variant === 'destructive' || holdsDestructive(child.props.children)),
+  )
+}
+
 /**
- * The page title row: back chevron (bare, never in a disc), large title, one quiet line, then the
- * page's controls on the right. Replaces the page's own h1 block and the HeroUI-era Topbar title.
+ * The page title row: back chevron (bare, never in a disc), the title in Fraunces `display`, one quiet line, then the
+ * page's controls on the right. In the shell it is drawn into the sky panel's header slot (`PanelTargetContext`), on
+ * night colours, with no rule under it; elsewhere it draws in place. Replaces the page's own h1 block and the HeroUI-era
+ * top bar's title. A destructive action never sits on the panel (night's danger colour fails there): the page holds it.
  */
 export function SoftPageHeader({
   title,
@@ -405,15 +430,21 @@ export function SoftPageHeader({
   claim?: boolean
 }) {
   usePageFrameClaim('header', claim)
-  return (
-    <header className={cn('flex flex-wrap items-end justify-between gap-x-6 gap-y-3', className)}>
+  const target = useContext(PanelTargetContext)
+  const onPanel = target !== undefined
+  // In development a destructive action on the panel is refused, so it never ships: the page holds it.
+  if (import.meta.env.DEV && onPanel && holdsDestructive(actions)) {
+    throw new Error('SoftPageHeader: a destructive action does not belong on the sky panel; move it into the page body.')
+  }
+  const header = (
+    <header className={cn('flex w-full flex-wrap items-end justify-between gap-x-6 gap-y-3', className)}>
       <div className="flex min-w-0 items-start gap-1.5">
         {onBack ? (
           <button
             type="button"
             onClick={onBack}
             aria-label="Go back"
-            className="-ms-2 mt-0.5 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-[var(--lx-fg)] outline-none hover:bg-[var(--lx-hover)]"
+            className="-ms-2 mt-1 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-[var(--lx-fg)] outline-none hover:bg-[var(--lx-hover)]"
           >
             <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
               <path d="m15 18-6-6 6-6" />
@@ -422,15 +453,18 @@ export function SoftPageHeader({
         ) : null}
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-2.5">
-            <h1 className="m-0 truncate text-title font-semibold">{title}</h1>
+            <h1 className="m-0 font-display text-display text-balance text-[var(--lx-fg)]">{title}</h1>
             {stamp}
           </div>
-          {subtitle ? <p className="m-0 mt-0.5 text-body-sm leading-5 text-[var(--lx-fg-muted)]">{subtitle}</p> : null}
+          {subtitle ? <p className="m-0 mt-1 text-body text-pretty text-[var(--lx-site-lede)]">{subtitle}</p> : null}
         </div>
       </div>
-      {actions ? <div className="flex shrink-0 flex-nowrap items-center gap-2 print:hidden">{actions}</div> : null}
+      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2 max-md:w-full print:hidden">{actions}</div> : null}
     </header>
   )
+  // In the shell the header waits for the panel's slot, so its actions mount once, in place.
+  if (target === undefined) return header
+  return target ? createPortal(header, target) : null
 }
 
 /** The standard page body: flat canvas, page padding, 28px between sections. */
@@ -455,7 +489,7 @@ export function SoftListRow({
 }: {
   title: ReactNode
   subtitle?: ReactNode
-  /** An icon (drawn blue on the blue tint) or any node. */
+  /** An icon (drawn on a neutral disc) or any node. */
   leading?: ReactNode
   detail?: ReactNode
   trailing?: ReactNode
@@ -480,7 +514,7 @@ export function SoftListRow({
           aria-hidden
           className={cn(
             'grid size-9 shrink-0 place-items-center rounded-full [&_svg]:size-[18px]',
-            selected ? 'bg-[var(--lx-solid)] text-[var(--lx-on-solid)]' : destructive ? 'bg-[var(--lx-danger-soft)] text-[var(--lx-danger-fg)]' : 'bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)]',
+            selected ? 'bg-[var(--lx-solid)] text-[var(--lx-on-solid)]' : destructive ? 'bg-[var(--lx-danger-soft)] text-[var(--lx-danger-fg)]' : 'bg-[var(--lx-fill)] text-[var(--lx-fg)]',
           )}
         >
           {leading}
@@ -508,7 +542,8 @@ export function SoftListRow({
   )
   const cls = cn(
     'flex min-h-14 w-full items-center gap-3 py-2.5 text-left',
-    (onClick || href) && 'cursor-pointer rounded-5 outline-none hover:bg-[var(--lx-hover)]',
+    // A row you can open keeps a hover fill (a target you can see), so its content sits 8px inside the rules.
+    (onClick || href) && 'cursor-pointer rounded-2 px-2 outline-none hover:bg-[var(--lx-hover)]',
     className,
   )
   if (href) return <a href={href} className={cls}>{body}</a>
@@ -516,12 +551,12 @@ export function SoftListRow({
   return <div className={cls}>{body}</div>
 }
 
-/** Rows on one raised card, split by hairlines. Replaces a HeroUI-era stack of bordered rows. */
+/** Rows on the page ground, split by 1px rules: no card, no tray. */
 export function SoftList({ className, children, ...props }: ComponentProps<'div'>) {
   return (
     <div
       {...props}
-      className={cn('flex flex-col rounded-5 bg-[var(--lx-surface)] px-3 py-1 shadow-raised [&>*+*]:border-t [&>*+*]:border-[var(--lx-border)]', className)}
+      className={cn('flex flex-col [&>*+*]:border-t [&>*+*]:border-[var(--lx-border)]', className)}
     >
       {children}
     </div>
@@ -530,16 +565,17 @@ export function SoftList({ className, children, ...props }: ComponentProps<'div'
 
 export type NoticeTone = 'info' | 'positive' | 'warning' | 'error'
 
+/** The leading rule and the icon take the status colour; the words stay on the ground. */
 const NOTICE_TONE: Record<NoticeTone, string> = {
-  info: 'bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)]',
-  positive: 'bg-[var(--lx-success-soft)] text-[var(--lx-success-fg)]',
-  warning: 'bg-[var(--lx-warning-soft)] text-[var(--lx-warning-fg)]',
-  error: 'bg-[var(--lx-danger-soft)] text-[var(--lx-danger-fg)]',
+  info: 'border-[var(--lx-info-fg)] text-[var(--lx-info-fg)]',
+  positive: 'border-[var(--lx-success-fg)] text-[var(--lx-success-fg)]',
+  warning: 'border-[var(--lx-warning-fg)] text-[var(--lx-warning-fg)]',
+  error: 'border-[var(--lx-danger-fg)] text-[var(--lx-danger-fg)]',
 }
 
 /**
- * A status or a gate: tinted card, one title, one line, and the way out on the right.
- * Replaces HeroUI Alert. A blocking state is `error` with an action, never a muted caption.
+ * A status or a gate: a 2px leading rule in the status colour, one title, one line on the page ground, and the way
+ * out on the right. Replaces HeroUI Alert. A blocking state is `error` with an action, never a muted caption.
  */
 export function Notice({
   tone = 'info',
@@ -560,7 +596,7 @@ export function Notice({
     // A title-only notice is one line: centre it on the action instead of hanging it from the top.
     <div
       role={tone === 'error' ? 'alert' : 'status'}
-      className={cn('flex gap-3 rounded-5 px-4 py-3', children ? 'items-start' : 'items-center', NOTICE_TONE[tone], className)}
+      className={cn('flex gap-3 border-s-2 py-1 ps-4', children ? 'items-start' : 'items-center', NOTICE_TONE[tone], className)}
     >
       {icon ? <span aria-hidden className={cn('shrink-0 [&_svg]:size-5', children && 'mt-0.5')}>{icon}</span> : null}
       <div className="min-w-0 flex-1 text-[var(--lx-fg)]">
@@ -572,39 +608,102 @@ export function Notice({
   )
 }
 
-/** A coloured dot with its word. Replaces HeroUI Chip used as a state. */
-export function StatusDot({ tone = 'neutral', label, className }: { tone?: TagTone; label: ReactNode; className?: string }) {
-  const dot = {
-    neutral: 'bg-[var(--lx-border-strong)]',
-    blue: 'bg-[var(--lx-solid)]',
-    positive: 'bg-[var(--lx-success-fg)]',
-    warning: 'bg-[var(--lx-warning-fg)]',
-    error: 'bg-[var(--lx-danger-fg)]',
-  }[tone]
+export type StatusTone = 'neutral' | 'danger' | 'warning' | 'success' | 'info'
+
+const STATUS_TONE: Record<StatusTone, string> = {
+  neutral: 'text-[var(--lx-fg-muted)]',
+  danger: 'text-[var(--lx-danger-fg)]',
+  warning: 'text-[var(--lx-warning-fg)]',
+  success: 'text-[var(--lx-success-fg)]',
+  info: 'text-[var(--lx-accent-fg)]',
+}
+
+/** A state as a word in a status colour, with no dot. Colour only the exception; the word carries the meaning. */
+export function StatusText({ tone = 'neutral', className, children }: { tone?: StatusTone; className?: string; children: ReactNode }) {
   return (
-    <span className={cn('inline-flex items-center gap-1.5 text-body-sm text-[var(--lx-fg-muted)]', className)}>
-      <span aria-hidden className={cn('size-2 shrink-0 rounded-full', dot)} />
-      {label}
+    <span data-tone={tone} className={cn('text-body-sm', STATUS_TONE[tone], className)}>
+      {children}
     </span>
   )
 }
 
-/** Nothing here yet: one line of what this place holds, and the action that fills it. Never repeats the control above it. */
+export type RowAction = {
+  label: string
+  onSelect: () => void
+  /** Whether the viewer may use it: the screen's own permission check. A false one is not drawn. */
+  allowed: boolean
+  /** Goes last in the menu, after a separator, in the danger colour. */
+  destructive?: boolean
+}
+
+/**
+ * A row's actions behind their permission checks. Two or more allowed: one icon button (named "Actions for {label}")
+ * opening a menu, the destructive items last after a separator. One allowed: a labelled TextAction, so a single
+ * action never hides behind a menu. None: nothing.
+ */
+export function RowActions({ label, actions, className, qualifySingle = false }: {
+  label: string
+  actions: RowAction[]
+  className?: string
+  /** One allowed action: name it "{action} {label}" for assistive technology, for a screen where several rows would
+   * otherwise share the name ("Revoke"). The visible word stays the action's. */
+  qualifySingle?: boolean
+}) {
+  const allowed = actions.filter((a) => a.allowed)
+  if (allowed.length === 0) return null
+  if (allowed.length === 1) {
+    const only = allowed[0]
+    return (
+      <TextAction className={className} onClick={only.onSelect} aria-label={qualifySingle ? `${only.label} ${label}` : undefined}>
+        {only.label}
+      </TextAction>
+    )
+  }
+  const plain = allowed.filter((a) => !a.destructive)
+  const destructive = allowed.filter((a) => a.destructive)
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`Actions for ${label}`}
+        className={cn(
+          'inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-2 text-[var(--lx-fg-muted)] outline-none transition-colors duration-150 hover:text-[var(--lx-fg)]',
+          className,
+        )}
+      >
+        <Ellipsis aria-hidden className="size-4" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto min-w-44">
+        {plain.map((a) => (
+          <DropdownMenuItem key={a.label} onClick={a.onSelect}>{a.label}</DropdownMenuItem>
+        ))}
+        {plain.length > 0 && destructive.length > 0 ? <DropdownMenuSeparator /> : null}
+        {destructive.map((a) => (
+          <DropdownMenuItem key={a.label} variant="destructive" onClick={a.onSelect}>{a.label}</DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/**
+ * Nothing here yet: a title, one line of what this place holds, and the one action that fills it. Never repeats the
+ * control above it, and draws no picture: every console and account page already has the sky panel's moon.
+ */
 export function EmptyState({ title, children, action, compact = false, className }: {
   title: ReactNode
   children?: ReactNode
   action?: ReactNode
-  /** Inside a list, a card or a field: less room, and the title at body size. */
+  /** Inside a list, a card or a field: less room, and the title in the sans at body size. */
   compact?: boolean
   className?: string
 }) {
   return (
     <div
       data-lx-part="empty"
-      className={cn('flex flex-col items-center gap-1.5 rounded-5 text-center', compact ? 'px-4 py-4' : 'px-6 py-10', className)}
+      className={cn('flex flex-col items-center gap-1.5 text-center', compact ? 'px-4 py-4' : 'px-6 py-10', className)}
     >
-      <p className={cn('m-0 font-semibold', compact ? 'text-body' : 'text-title-sm')}>{title}</p>
-      {children ? <p className="m-0 max-w-md text-body-sm leading-5 text-[var(--lx-fg-muted)]">{children}</p> : null}
+      <p className={cn('m-0', compact ? 'text-body font-medium' : 'font-display text-title')}>{title}</p>
+      {children ? <p className="m-0 max-w-md text-body-sm text-[var(--lx-fg-muted)]">{children}</p> : null}
       {action ? <div className="mt-3 flex flex-wrap justify-center gap-2">{action}</div> : null}
     </div>
   )

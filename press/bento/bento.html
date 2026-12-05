@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lullaby bento</title>
+<style>
+  @font-face { font-family: 'Fraunces'; src: url(../../site/node_modules/@fontsource-variable/fraunces/files/fraunces-latin-full-normal.woff2) format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: 'Instrument Sans'; src: url(../../site/node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2) format('woff2'); font-weight: 400 700; }
+  @font-face { font-family: 'JetBrains Mono'; src: url(../../site/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2) format('woff2'); font-weight: 100 800; }
+  :root {
+    --page: #060a20;
+    --tile-top: #111952;
+    --tile-bottom: #0b1140;
+    --edge: rgba(170, 180, 255, 0.11);
+    --cream: #f6e9cc;
+    --gold: #e9c98a;
+    --muted: rgba(214, 219, 255, 0.66);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1600px; height: 900px; background: var(--page); overflow: hidden; }
+  body { position: relative; font-family: 'Instrument Sans', sans-serif; -webkit-font-smoothing: antialiased; }
+  .tile {
+    position: absolute; overflow: hidden; border-radius: 30px;
+    background: linear-gradient(180deg, var(--tile-top), var(--tile-bottom));
+    box-shadow: inset 0 0 0 1px var(--edge);
+  }
+  .tile::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--edge); pointer-events: none; z-index: 5; }
+  h2 {
+    font-family: 'Fraunces', serif; font-weight: 560; font-size: 30px; line-height: 1.1; letter-spacing: -0.015em;
+    font-variation-settings: 'opsz' 40, 'SOFT' 100, 'WONK' 0; color: var(--cream); text-wrap: balance;
+  }
+  p.sub { margin-top: 8px; font-size: 16.5px; line-height: 1.4; color: var(--muted); text-wrap: pretty; }
+  .label { position: absolute; left: 30px; top: 28px; right: 30px; z-index: 3; }
+
+  /* Hero: the landing page's own sky, moon and headline */
+  .hero { left: 20px; top: 20px; width: 880px; height: 520px; background: #0b1140 url(captures/hero.png) left center / cover no-repeat; }
+  .hero .lede { position: absolute; left: 40px; top: 252px; width: 460px; font-size: 19.5px; line-height: 1.45; color: rgba(236, 232, 255, 0.86); }
+  .chips { position: absolute; left: 40px; bottom: 34px; display: flex; flex-wrap: wrap; gap: 8px; width: 560px; }
+  .chip {
+    font-size: 14.5px; font-weight: 500; color: var(--cream); padding: 7px 14px; border-radius: 999px;
+    background: rgba(12, 17, 60, 0.55); box-shadow: inset 0 0 0 1px rgba(246, 233, 204, 0.22);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); white-space: nowrap;
+  }
+
+  .shot { position: absolute; display: block; box-shadow: 0 24px 60px rgba(2, 4, 20, 0.55), 0 0 0 1px rgba(170, 180, 255, 0.14); }
+
+  .phone { left: 916px; top: 20px; width: 320px; height: 520px; }
+  .phone .shot { left: 40px; top: 168px; width: 240px; border-radius: 34px; }
+
+  .lang { left: 1252px; top: 20px; width: 328px; height: 520px; }
+  .lang .shot { left: 30px; width: 268px; border-radius: 18px; }
+  .lang .en { top: 150px; }
+  .lang .hi { top: 330px; }
+
+  .console { left: 20px; top: 556px; width: 700px; height: 324px; }
+  .console .label { right: auto; width: 220px; }
+  .console .shot { left: 262px; top: 40px; width: 600px; border-radius: 16px; }
+
+  .brand { left: 736px; top: 556px; width: 440px; height: 324px; }
+  .brand .shot { width: 226px; border-radius: 12px; }
+  .brand .b1 { left: 26px; top: 102px; }
+  .brand .b2 { left: 120px; top: 136px; }
+  .brand .b3 { left: 214px; top: 170px; }
+
+  .code { left: 1192px; top: 556px; width: 388px; height: 324px; }
+  .code pre {
+    position: absolute; left: 30px; top: 136px; width: 340px; padding: 16px 16px; border-radius: 16px;
+    background: #050817; box-shadow: 0 0 0 1px rgba(170, 180, 255, 0.14);
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 1.65; color: #d9dcff; white-space: pre;
+  }
+  .code .p { color: var(--gold); }
+  .code .c { color: rgba(214, 219, 255, 0.45); }
+</style>
+</head>
+<body>
+  <section class="tile hero">
+    <p class="lede">The sign-in service you host yourself: one Rust binary and your own Postgres.</p>
+    <div class="chips">
+      <span class="chip">OAuth 2.0</span><span class="chip">OpenID Connect</span><span class="chip">SCIM</span>
+      <span class="chip">Authenticator apps</span><span class="chip">Webhooks</span><span class="chip">Apache-2.0</span>
+    </div>
+  </section>
+
+  <section class="tile phone">
+    <div class="label"><h2>Codes by SMS and email</h2><p class="sub">From the provider you choose.</p></div>
+    <img class="shot" src="captures/phone-code.png" alt="">
+  </section>
+
+  <section class="tile lang">
+    <div class="label"><h2>English and Hindi</h2><p class="sub">Every hosted page, in either language.</p></div>
+    <img class="shot en" src="captures/card-en.png" alt="">
+    <img class="shot hi" src="captures/card-hi.png" alt="">
+  </section>
+
+  <section class="tile console">
+    <div class="label"><h2>An admin console</h2><p class="sub">Users, organizations, apps and activity in one place.</p></div>
+    <img class="shot" src="captures/console-users.png" alt="">
+  </section>
+
+  <section class="tile brand">
+    <div class="label"><h2>Your brand on every page</h2><p class="sub">Logo, colours, corners and font, per app.</p></div>
+    <img class="shot b1" src="captures/brand-ink-crop.png" alt="">
+    <img class="shot b2" src="captures/brand-pale-crop.png" alt="">
+    <img class="shot b3" src="captures/brand-tint-crop.png" alt="">
+  </section>
+
+  <section class="tile code">
+    <div class="label"><h2>One Rust binary</h2><p class="sub">PostgreSQL and Redis beside it; Docker Compose starts all three.</p></div>
+<pre><span class="p">$</span> docker compose -f deploy/docker-compose.yml \
+    --env-file .env up --build
+<span class="c"># sign up at localhost:3005, then</span>
+<span class="p">$</span> docker compose -f deploy/docker-compose.yml \
+    exec lullaby /app/lullaby \
+    grant-owner you@example.com</pre>
+  </section>
+</body>
+</html>

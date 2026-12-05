@@ -67,4 +67,4 @@ bump it, then run the **auth-client (manual)** workflow: first as a dry run, the
 
 Check that `docker pull ghcr.io/vanitascaesar1/lullaby:0.2.0` works and that the image's `/version` answers the new
 version, then publish the GitHub release with the changelog section as its notes. How operators upgrade:
-[docs/src/getting-started/upgrading.md](docs/src/getting-started/upgrading.md).
+[site/content/docs/getting-started/upgrading.mdx](site/content/docs/getting-started/upgrading.mdx).

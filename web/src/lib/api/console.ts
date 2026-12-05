@@ -1,7 +1,7 @@
 /**
  * Console calls: the second-factor rule, step-up before destructive actions, and the
- * analytics time series. Server side: `crates/api/src/handlers/console_guard.rs` (docs/src/advanced/admin-console.md) and
- * `analytics.rs` (docs/src/advanced/admin-console.md).
+ * analytics time series. Server side: `crates/api/src/handlers/console_guard.rs` (site/content/docs/operations/admin-console.mdx) and
+ * `analytics.rs` (site/content/docs/operations/admin-console.mdx).
  *
  * Step-up in one paragraph: a destructive console route answers `403 {"error":"step_up_required"}` without a proof.
  * The confirm dialog (`ConfirmDialog` with `stepUp="<purpose>"`) gets a proof from `POST /account/step-up` (an
