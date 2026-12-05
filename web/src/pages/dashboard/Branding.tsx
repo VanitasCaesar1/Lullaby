@@ -8,7 +8,7 @@ import { Input } from '@/components/shadcn/input'
 import { Switch } from '@/components/shadcn/switch'
 import { Textarea } from '@/components/shadcn/textarea'
 import {
-  Card, Notice, SegmentedControl, SoftPage, SoftPageHeader, SoftSection,
+  Notice, SegmentedControl, SoftPage, SoftPageHeader, SoftSection,
 } from '@/components/soft/soft-kit'
 import {
   ChoiceSelect, ConfirmDialog, Field, ListSkeleton, SelectField,
@@ -202,7 +202,7 @@ function distinct(issues: CssIssue[], without: CssIssue[] = []): CssIssue[] {
   })
 }
 
-/** A row of choices that scrolls sideways on a narrow screen instead of overflowing the card. */
+/** A row of choices that scrolls sideways on a narrow screen instead of overflowing the section. */
 function Choices({ children }: { children: ReactNode }) {
   return <div className="-mx-1 max-w-[calc(100%+0.5rem)] overflow-x-auto px-1 py-0.5 [scrollbar-width:none] [&>*]:w-max [&_button]:whitespace-nowrap">{children}</div>
 }
@@ -210,7 +210,7 @@ function Choices({ children }: { children: ReactNode }) {
 function Group({ title, children, footnote }: { title: string; children: ReactNode; footnote?: ReactNode }) {
   return (
     <SoftSection title={title} footnote={footnote}>
-      <Card className="flex flex-col gap-4">{children}</Card>
+      <div className="flex flex-col gap-4">{children}</div>
     </SoftSection>
   )
 }
