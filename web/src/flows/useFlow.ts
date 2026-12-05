@@ -325,6 +325,11 @@ export function useFlow(definition: FlowDefinition, options: UseFlowOptions): Fl
     if (lastKey.current === location.key) return
     const mounting = lastKey.current === null
     lastKey.current = location.key
+    // The router renders a navigation as a transition, so it can arrive after the hook has navigated again (steps with
+    // no screen replace the entry one after another). History has moved past such a location: it is not Back, and the
+    // newer entry renders next. Back and Forward render the entry history is on, so they always pass.
+    const latest = (window.history.state as { key?: unknown } | null)?.key
+    if (!mounting && typeof latest === 'string' && latest !== location.key) return
     const cur = viewRef.current
     const at = readHistoryState(location.state, registry)
     // The hook's own navigation, or a refresh onto a step that can be shown. A refresh onto a step that cannot be
