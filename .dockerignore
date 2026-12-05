@@ -1,4 +1,4 @@
-# Build context for the Dockerfile. The check stage runs the test suite, which reads docs/ and the
+# Build context for the Dockerfile. The check stage runs the test suite, which reads docs/, site/content/docs/ and the
 # OpenAPI snapshot in packages/, so those stay in the context; the runtime image copies only the
 # binary, config.toml and static/.
 target/
