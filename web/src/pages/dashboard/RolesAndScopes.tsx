@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ErrorMessage } from '@/components/feedback/ErrorMessage'
-import { Pencil, Plus, ShieldAlert, Tag, Trash2, UserCog, Users } from 'lucide-react'
+import { Plus, ShieldAlert, Tag, UserCog, Users } from 'lucide-react'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Toggle } from '@/components/shadcn/toggle'
-import { Notice, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag } from '@/components/soft/soft-kit'
+import { Notice, RowActions, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag } from '@/components/soft/soft-kit'
 import { ConfirmDialog, Field, FormDialog, ListSkeleton, type MintProof } from '@/components/dashboard/shared'
 import {
   adminErrorText, createGlobalRole, createOrgScope, createTemplateRole, deleteGlobalRole, deleteOrgScope,
@@ -165,14 +165,16 @@ export default function RolesAndScopes() {
   }
 
   const open = <T,>(set: (v: T) => void, value: T) => { setFormError(null); set(value) }
-  const editButtons = (label: string, onEdit: () => void, onDelete?: () => void) => mayWrite ? (
-    <span className="flex shrink-0 items-center gap-1">
-      <Button variant="ghost" size="icon" onClick={onEdit} aria-label={`Edit ${label}`}><Pencil /></Button>
-      {onDelete
-        ? <Button variant="ghost" size="icon" onClick={onDelete} aria-label={`Delete ${label}`}><Trash2 /></Button>
-        : <span aria-hidden className="size-9" />}
-    </span>
-  ) : null
+  const editButtons = (label: string, onEdit: () => void, onDelete?: () => void) => (
+    <RowActions
+      label={label}
+      qualifySingle
+      actions={[
+        { label: 'Edit', allowed: mayWrite, onSelect: onEdit },
+        { label: 'Delete', allowed: mayWrite && !!onDelete, destructive: true, onSelect: () => onDelete?.() },
+      ]}
+    />
+  )
 
   const header = <SoftPageHeader title="Roles and scopes" subtitle="What people can be given, across your apps and within organizations" />
 

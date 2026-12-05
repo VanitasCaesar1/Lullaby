@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { adminApi, type ImpersonationLog } from '@/lib/api'
 import { Button } from '@/components/shadcn/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table'
-import { EmptyState, SoftPage, SoftPageHeader, StatusDot, type TagTone } from '@/components/soft/soft-kit'
+import { EmptyState, SoftPage, SoftPageHeader, StatusText, STATUS_TONE_FROM_DOT, type TagTone } from '@/components/soft/soft-kit'
 import { ConfirmDialog, ListSkeleton, linkClass } from '@/components/dashboard/shared'
 import { fmt } from '@/lib/utils'
 import { describeError } from '@/lib/errors'
@@ -89,7 +89,7 @@ export default function ImpersonationLogs() {
                       {log.ip_address && <span className="block font-mono text-caption text-[var(--lx-fg-muted)]">{log.ip_address}</span>}
                     </TableCell>
                     <TableCell>
-                      <StatusDot tone={state.tone} label={state.label} />
+                      <StatusText tone={STATUS_TONE_FROM_DOT[state.tone]}>{state.label}</StatusText>
                       {isActive(log) && log.expires_at && <span className="block text-caption text-[var(--lx-fg-muted)]">until {fmt.datetime(log.expires_at)}</span>}
                     </TableCell>
                     <TableCell className="text-right">

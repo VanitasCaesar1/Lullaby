@@ -2,10 +2,10 @@ import { useState, useEffect, useCallback } from 'react'
 import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { sessionApi, type Session } from '@/lib/api'
 import { Button } from '@/components/shadcn/button'
-import { Card, EmptyState, SoftList, SoftListRow, SoftPage, SoftPageHeader, TintTag } from '@/components/soft/soft-kit'
+import { Card, EmptyState, RowActions, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag } from '@/components/soft/soft-kit'
 import { ConfirmDialog, ListSkeleton } from '@/components/dashboard/shared'
 import { fmt } from '@/lib/utils'
-import { Monitor, Smartphone, Trash2, LogOut } from 'lucide-react'
+import { Monitor, Smartphone, LogOut } from 'lucide-react'
 
 export default function Sessions() {
   const [sessions, setSessions] = useState<Session[]>([])
@@ -41,11 +41,7 @@ export default function Sessions() {
 
   return (
     <SoftPage>
-      <SoftPageHeader
-        title="Sessions"
-        subtitle="All active sessions for your account"
-        actions={<Button variant="destructive" onClick={() => { setConfirmError(''); setConfirmAll(true) }}><LogOut /> Revoke All Others</Button>}
-      />
+      <SoftPageHeader title="Sessions" subtitle="All active sessions for your account" />
 
       <ErrorMessage error={error} />
 
@@ -54,6 +50,7 @@ export default function Sessions() {
           <SoftList>
             {sessions.map((session) => {
               const Icon = DeviceIcon(session)
+              const name = session.device_name || [session.browser, session.os].filter(Boolean).join(' on ') || 'Unknown device'
               return (
                 <SoftListRow
                   key={session.id}
@@ -61,22 +58,36 @@ export default function Sessions() {
                   leading={<Icon />}
                   title={(
                     <span className="inline-flex max-w-full items-center gap-2">
-                      <span className="truncate">{session.device_name || [session.browser, session.os].filter(Boolean).join(' on ') || 'Unknown device'}</span>
+                      <span className="truncate">{name}</span>
                       {session.is_current && <TintTag tone="blue">Current</TintTag>}
                     </span>
                   )}
                   subtitle={[session.location, session.ip_address].filter(Boolean).join(' · ')}
                   detail={<span className="hidden sm:inline">Last active {fmt.relative(session.last_used)}</span>}
                   trailing={session.is_current ? <span className="size-10 shrink-0" aria-hidden /> : (
-                    <Button variant="ghost" size="icon-sm" onClick={() => revoke(session.id)} aria-label="Revoke session" title="Revoke session" className="text-[var(--lx-danger-fg)] hover:text-[var(--lx-danger-fg)]">
-                      <Trash2 />
-                    </Button>
+                    <RowActions
+                      label={name}
+                      qualifySingle
+                      actions={[{ label: 'Revoke', allowed: true, onSelect: () => revoke(session.id) }]}
+                    />
                   )}
                 />
               )
             })}
           </SoftList>
         )}
+
+      {!loading && sessions.length > 1 ? (
+        // The danger zone is the last section, ruled in the danger colour.
+        <SoftSection title="Danger zone" className="mt-7 border-[var(--lx-danger-fg)]">
+          <SoftListRow
+            destructive
+            title="Revoke all other sessions"
+            subtitle="Every device except this one is signed out."
+            trailing={<Button variant="destructive" onClick={() => { setConfirmError(''); setConfirmAll(true) }}><LogOut /> Revoke All Others</Button>}
+          />
+        </SoftSection>
+      ) : null}
 
       <ConfirmDialog
         isOpen={confirmAll}

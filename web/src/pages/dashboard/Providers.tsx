@@ -3,8 +3,8 @@ import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table'
-import { EmptyState, SoftPage, SoftPageHeader, SoftSection, StatusDot, TintTag } from '@/components/soft/soft-kit'
-import { Plus, Pencil, Trash2 } from 'lucide-react'
+import { EmptyState, RowActions, SoftPage, SoftPageHeader, SoftSection, StatusText, TintTag } from '@/components/soft/soft-kit'
+import { Plus } from 'lucide-react'
 import {
   adminErrorText, deleteUpstreamProvider, listUpstreamProviders, putUpstreamProvider,
   type UpstreamProviderView,
@@ -155,8 +155,8 @@ export default function Providers() {
                       <p className="m-0 text-body font-medium leading-5">{p.display_name}</p>
                       <code className="text-caption text-[var(--lx-fg-muted)]">{p.id}</code>
                       <div className="mt-1.5 flex flex-col gap-0.5">
-                        <StatusDot tone={p.enabled ? 'positive' : 'neutral'} label={p.enabled ? 'Enabled' : 'Disabled'} className="text-label" />
-                        <StatusDot tone={p.client_secret_configured ? 'positive' : 'warning'} label={p.client_secret_configured ? 'Secret configured' : 'Secret not configured'} className="text-label" />
+                        <StatusText className="text-label">{p.enabled ? 'Enabled' : 'Disabled'}</StatusText>
+                        <StatusText tone={p.client_secret_configured ? 'neutral' : 'warning'} className="text-label">{p.client_secret_configured ? 'Secret configured' : 'Secret not configured'}</StatusText>
                       </div>
                       <p className="m-0 mt-1.5 text-caption text-[var(--lx-fg-muted)]">Updated {fmt.date(p.updated_at)}</p>
                     </TableCell>
@@ -179,9 +179,14 @@ export default function Providers() {
                       </div>
                     </TableCell>
                     <TableCell className="py-3 align-top">
-                      <div className="flex items-center justify-end gap-0.5">
-                        <Button variant="ghost" size="icon-sm" onClick={() => open(p)} aria-label={`Edit ${p.display_name}`} title="Edit"><Pencil /></Button>
-                        <Button variant="ghost" size="icon-sm" onClick={() => { setDeleteError(null); setToDelete(p) }} aria-label={`Delete ${p.display_name}`} title="Delete" className="text-[var(--lx-danger-fg)] hover:text-[var(--lx-danger-fg)]"><Trash2 /></Button>
+                      <div className="flex items-center justify-end">
+                        <RowActions
+                          label={p.display_name}
+                          actions={[
+                            { label: 'Edit', allowed: true, onSelect: () => open(p) },
+                            { label: 'Delete', allowed: true, destructive: true, onSelect: () => { setDeleteError(null); setToDelete(p) } },
+                          ]}
+                        />
                       </div>
                     </TableCell>
                   </TableRow>

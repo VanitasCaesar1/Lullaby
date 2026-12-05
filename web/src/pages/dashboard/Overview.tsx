@@ -9,7 +9,7 @@ import { adminApi, type EnhancedStats, type SecurityEvent, type DetailedHealth }
 import { Kpi } from '@/components/panelui/kpi'
 import { RollingNumber } from '@/components/panelui/rolling-number'
 import {
-  EmptyState, Skeleton, SoftList, SoftListRow, SoftMeter, SoftPage, SoftPageHeader, SoftRows, SoftSection, StatusDot, type TagTone, TintTag,
+  EmptyState, Skeleton, SoftList, SoftListRow, SoftMeter, SoftPage, SoftPageHeader, SoftRows, SoftSection, StatusText, type TagTone, TintTag,
 } from '@/components/soft/soft-kit'
 import { linkClass } from '@/components/dashboard/shared'
 import { cn, fmt } from '@/lib/utils'
@@ -169,7 +169,7 @@ function HealthRow({ label, status, latency, icon: Icon }: { label: string; stat
       leading={<Icon />}
       title={label}
       detail={latency !== undefined ? `${latency}ms` : undefined}
-      trailing={<StatusDot tone={ok ? 'positive' : warn ? 'warning' : 'error'} label={status} className="w-24 shrink-0" />}
+      trailing={<StatusText tone={ok ? 'neutral' : warn ? 'warning' : 'danger'} className="block w-24 shrink-0">{status}</StatusText>}
     />
   )
 }

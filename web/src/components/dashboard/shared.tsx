@@ -19,6 +19,7 @@ import { SoftField } from '@/components/soft/soft-kit'
 import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { cn } from '@/lib/utils'
 import { describeError } from '@/lib/errors'
+import { consoleRoleLabel, isOwnerRole } from '@/lib/consoleRoles'
 import { getLocale } from '@/lib/i18n'
 import type { StepUpPurpose } from '@/lib/api/console'
 import { useStepUp, type StepUpFactors } from './StepUpFields'
@@ -204,6 +205,15 @@ export function NumberField({
         onBlur={() => setDraft(String(value))}
       />
     </Field>
+  )
+}
+
+/** A console role as text, no pill: the Owner in the foreground colour at 500, every other role muted. */
+export function RoleText({ role, className }: { role: string | undefined | null; className?: string }) {
+  return (
+    <span className={cn(isOwnerRole(role) ? 'font-medium text-[var(--lx-fg)]' : 'text-[var(--lx-fg-muted)]', className)}>
+      {consoleRoleLabel(role)}
+    </span>
   )
 }
 

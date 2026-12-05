@@ -101,15 +101,14 @@ describe('the sky panel', () => {
     expect(panel.querySelectorAll('svg[viewBox="-50 -50 100 100"]')).toHaveLength(1)
   })
 
-  it('warns in development when a destructive action is put on it', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    render(
+  it('refuses in development a destructive action put on it', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(() => render(
       <PageFrame title="Route title" width="console" bar={null}>
         <SoftPageHeader title="Devices" actions={<div><button type="button" {...({ variant: 'destructive' } as object)}>Remove all</button></div>} />
       </PageFrame>,
-    )
-    expect(warn).toHaveBeenCalled()
-    warn.mockRestore()
+    )).toThrow(/destructive action does not belong on the sky panel/)
+    error.mockRestore()
   })
 })
 

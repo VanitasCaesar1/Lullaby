@@ -60,7 +60,13 @@ export const states = [
     if (!(await p.locator('[data-slot="shell-bar"][data-scrolled]').count())) throw new Error('the bar did not take its scrolled look')
   } },
   { name: 'console-detail', url: '/dashboard/users/u-cx-1', role: 'admin' },
-  { name: 'console-dialog', url: '/dashboard/users', role: 'admin', steps: async (p) => { await p.getByRole('button', { name: /^Delete / }).first().click(); await p.waitForTimeout(500) } },
+  { name: 'console-dialog', url: '/dashboard/users', role: 'admin', steps: async (p) => {
+    await p.getByRole('button', { name: /^Actions for / }).first().click()
+    await p.getByRole('menuitem', { name: 'Delete' }).click()
+    await p.waitForTimeout(500)
+  } },
+  // The Sessions page: its one destructive action is the last section, ruled in the danger colour.
+  { name: 'console-sessions', url: '/dashboard/sessions', role: 'admin' },
   { name: 'console-sheet', url: '/dashboard/organizations', role: 'admin', steps: async (p) => { await p.getByText('Northwind Traders', { exact: true }).first().click(); await p.waitForTimeout(900) } },
   { name: 'console-empty', url: '/dashboard/webhooks', role: 'admin', api: { 'GET /admin/webhooks': [] } },
   { name: 'console-skeleton', url: '/dashboard/users', role: 'admin', hold: ['GET /admin/users'] },
