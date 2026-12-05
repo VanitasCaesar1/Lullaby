@@ -109,7 +109,7 @@ export default function ManagementKeys() {
         footnote="A key acts as the Owner who created it, never above the Admin role, and only within its scopes. It stops working when it expires, when it's revoked, or when that Owner loses console access. Changes made with a key are in the audit log with the key's id."
       >
         {keys.length === 0 ? (
-          <EmptyState title="No management keys">Create one for a deployment script or a CI job. Send it as <code className="font-mono">Authorization: Bearer lsa_…</code>.</EmptyState>
+          <EmptyState compact title="No management keys">Create one for a deployment script or a CI job. Send it as <code className="font-mono">Authorization: Bearer lsa_…</code>.</EmptyState>
         ) : (
           <SoftList>
             {keys.map((k) => {
