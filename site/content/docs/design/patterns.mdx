@@ -19,6 +19,8 @@ baselines ([Governance](./governance.mdx#screenshots)).
 - A destructive or wide action is confirmed in a `ConfirmDialog` that names the thing and the consequence, with the
   verb on the button. Actions the server guards ask for a step-up proof in the same dialog.
 - Tables have no card: 44px rows split by rules, with a pager under them; numbers in them use tabular figures.
+- A row's actions are one `RowActions` menu, or one text action when the viewer may use only one; a state is a word
+  (`StatusText`), a role is text. Nothing destructive sits on the sky panel: it goes in a last "Danger zone" section.
 - Every console and account page starts with `SoftPageHeader` inside `SoftPage`.
 
 ## Sign-in steps
@@ -93,6 +95,9 @@ a list, a card or a field, use `compact` (the title in the sans at body size).
 - **Step-up**: actions the server guards (a purpose in `StepUpPurpose`) ask the person to prove it is them in the same
   dialog: authenticator code, passkey, a backup code where allowed, or a code by SMS or email; never the password,
   which a stolen session usually comes with. The proof goes with the action as `X-Lullaby-Step-Up`.
+- **Where:** an action on a row is in that row's `RowActions`. An action on the whole account or page ("Delete user",
+  "Remove all", "Sign out all others") is the last section of the page, "Danger zone", with its rule in
+  `--lx-danger-fg`. Never on the sky panel: `SoftPageHeader` refuses a destructive action in development.
 
 ![A step-up confirmation](./images/console-dialog-1280-dark.png)
 
@@ -104,7 +109,13 @@ a list, a card or a field, use `compact` (the title in the sans at body size).
 - Filters above it: `SearchField` (with an accessible label), `ChoiceSelect` filters, a `SegmentedControl` or toggle
   group for a few views.
 - The `Pager` under it: "Showing 1–25 of 57 users", Previous and Next, and the page count in tabular figures.
-- Row actions are icon buttons with an accessible name.
+- **Row actions:** `RowActions` with the row's actions, each behind the check the screen makes. Two or more the viewer
+  may use: one "…" button named "Actions for \{row\}" opening a menu, the destructive item last after a separator. One:
+  a `TextAction` with its verb ("Revoke", "Remove"), named with the row where rows would share a name
+  (`qualifySingle`). None: nothing. Copy, reveal and close buttons are not row actions and stay icon buttons.
+- **States:** a word, `StatusText`, with no dot. The normal state ("active", "enabled") is muted; only the exception
+  is coloured: `danger`, `warning`, `success` or `info`.
+- **Roles:** text, `RoleText`: the Owner in `--lx-fg` at 500, every other role muted, no pill.
 
 ![A console list](./images/console-list-1280-light.png)
 

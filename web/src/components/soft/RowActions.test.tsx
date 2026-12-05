@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
-import { RowActions, STATUS_TONE_FROM_DOT, StatusText, type RowAction, type StatusTone, type TagTone } from './soft-kit'
+import { RowActions, StatusText, type RowAction, type StatusTone } from './soft-kit'
 
 afterEach(cleanup)
 
@@ -143,15 +143,5 @@ describe('StatusText', () => {
   it('is neutral by default', () => {
     render(<StatusText>Active</StatusText>)
     expect(screen.getByText('Active').className).toContain('text-[var(--lx-fg-muted)]')
-  })
-
-  it('maps every StatusDot tone as the design lists it', () => {
-    const expected: Record<TagTone, StatusTone> = { positive: 'neutral', neutral: 'neutral', warning: 'warning', error: 'danger', blue: 'info' }
-    expect(STATUS_TONE_FROM_DOT).toEqual(expected)
-    for (const [dot, text] of Object.entries(expected)) {
-      cleanup()
-      render(<StatusText tone={STATUS_TONE_FROM_DOT[dot as TagTone]}>Word</StatusText>)
-      expect(screen.getByText('Word').className).toContain(colours[text])
-    }
   })
 })

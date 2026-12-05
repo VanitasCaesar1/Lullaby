@@ -7,7 +7,7 @@ import { Button } from '@/components/shadcn/button'
 import { Checkbox } from '@/components/shadcn/checkbox'
 import { Input } from '@/components/shadcn/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table'
-import { EmptyState, Notice, SoftPage, RowActions, SoftPageHeader, StatusText, STATUS_TONE_FROM_DOT, TextAction, TintTag } from '@/components/soft/soft-kit'
+import { EmptyState, Notice, SoftPage, RowActions, SoftPageHeader, StatusText, TextAction, TintTag } from '@/components/soft/soft-kit'
 import { describeError } from '@/lib/errors'
 import { ChoiceSelect, ConfirmDialog, Field, ListSkeleton, Pager, RoleText, SearchField } from '@/components/dashboard/shared'
 import { fmt } from '@/lib/utils'
@@ -321,7 +321,7 @@ export default function Users() {
                     <TableCell className="hidden text-body-sm xl:table-cell"><RoleText role={user.role} /></TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
-                        <StatusText tone={STATUS_TONE_FROM_DOT[user.status === 'active' ? 'positive' : user.status === 'suspended' ? 'error' : 'warning']}>{user.status}</StatusText>
+                        <StatusText tone={user.status === 'active' ? 'neutral' : user.status === 'suspended' ? 'danger' : 'warning'}>{user.status}</StatusText>
                         {locked && <TintTag tone="warning">locked</TintTag>}
                       </div>
                     </TableCell>

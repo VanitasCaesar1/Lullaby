@@ -212,7 +212,9 @@ inline.
 | `SoftList`, `SoftListRow` | Rows on the page ground, split by 1px `--lx-border` rules, with no card; a navigation or settings row, its icon on a neutral disc. A row you can open takes the hover tint. `stack` moves the action under the title where the row is too narrow for both, and the title wraps instead of cutting off |
 | `SoftRows` | Receipt rows: label left, value right in tabular figures |
 | `Notice` | A status or a gate: a 2px leading rule in the status colour, title, one line on the ground, the way out (`info`, `positive`, `warning`, `error`; same `role` and icon as before) |
-| `TintTag`, `StatusDot` | A small pill (neutral by default; the tones are for labels a person set), or a dot with its word for a state (`StatusDot` is replaced by `StatusText` in a later release) |
+| `TintTag` | A small pill, neutral by default; the tones are for labels a person set, never for a state |
+| `StatusText` | A state as a word, with no dot: `neutral` (`--lx-fg-muted`, the normal state), `danger`, `warning`, `success`, `info` ([Patterns](./patterns.mdx#tables)) |
+| `RowActions` | A row's actions behind their checks: a menu named "Actions for \{row\}" for two or more, a `TextAction` for one, nothing for none; the destructive item last after a separator ([Patterns](./patterns.mdx#tables)) |
 | `TextAction` | A text button in `--lx-fg-muted` for a section or card link; hover turns it to `--lx-fg` and moves its arrow 3px, with no background |
 | `SoftMeter`, `Sparkline` | A labelled meter; a daily series |
 | `Keycap` | A key: Instrument Sans `label`, radius step 1, a 1px `--lx-border-strong` edge |
