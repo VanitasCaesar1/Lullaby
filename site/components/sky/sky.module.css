@@ -1,0 +1,131 @@
+/*
+  The night's pieces: the shader canvas, its fallback moon, and a static star field for quieter sections. Ambient
+  motion only, and none of it when the reader asks for reduced motion.
+*/
+
+.stars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.stars > span {
+  position: absolute;
+  border-radius: 50%;
+  background: #fbf3e0;
+  opacity: var(--o, 1);
+}
+/* The moon: a square box whose middle 63% is the disc (app/art/moon.svg); the glow sits behind it. */
+.moon {
+  position: absolute;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+.moon img {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.halo {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgb(255 244 214 / 0.32) 30%,
+    rgb(239 207 146 / 0.16) 38%,
+    rgb(239 207 146 / 0.06) 52%,
+    rgb(239 207 146 / 0) 70%
+  );
+}
+
+/* The shader's canvas fills its section and fades in over the section's own gradient once it has drawn. */
+.canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.canvas[data-ready] {
+  opacity: 1;
+}
+/* The closing sky melts into the ink above it instead of starting on a line. */
+.canvas[data-variant='closing'] {
+  mask-image: linear-gradient(transparent, #000 120px);
+}
+
+/*
+  The moon's annotation, set like a note on an astronomical plate: a hairline running out from the moon's limb and a
+  sentence ending where it starts. night-sky.tsx gives --end (where the sentence ends, px from the section's left) and
+  top (the middle of the note); the shader keeps its clouds out of this part of the sky. It never leaves the gutter.
+*/
+.note {
+  --gutter: 20px;
+  --line: 24px;
+  position: absolute;
+  z-index: 1;
+  right: calc(100% - var(--end));
+  max-width: min(17ch, calc(var(--end) - var(--gutter)));
+  margin: 0;
+  transform: translateY(-50%);
+  text-align: right;
+  text-wrap: balance;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  color: rgb(223 227 247 / 0.82);
+  pointer-events: none;
+  animation: note-in 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.note::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 0.5px);
+  left: calc(100% + 10px);
+  width: var(--line);
+  height: 1px;
+  background: rgb(239 207 146 / 0.55);
+}
+.figure {
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 640px) {
+  .note {
+    --gutter: 32px;
+  }
+}
+@media (min-width: 720px) {
+  .note {
+    --line: 40px;
+  }
+}
+@media (min-width: 1100px) {
+  .note {
+    --gutter: 48px;
+  }
+}
+@keyframes note-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Without WebGL: the moon as a still image where the shader would have drawn it (night-sky.tsx gives its place). */
+.fallbackMoon {
+  z-index: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas {
+    transition: none;
+  }
+  .note {
+    animation: none;
+  }
+}
