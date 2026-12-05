@@ -15,6 +15,8 @@ it; the checks below catch what a page can still get wrong.
   or draw another.
 - A field's border reaches 3:1 on the card (`--lx-border-strong`: 3.38:1 in paper, 3.82:1 in night), on the hosted card
   and in the console alike. The border is what identifies the control, so it can't be a faint hairline.
+- A link inside a sentence is underlined: colour alone doesn't mark it (WCAG 1.4.1). A link that stands on its own
+  line, such as a quiet second action, needs no underline.
 - Targets are at least 24 by 24 CSS pixels.
 - Inputs and selects are at least 16px, so phones don't zoom.
 - Help and error text is linked to its field with `aria-describedby`; an invalid field has `aria-invalid`.

@@ -39,7 +39,7 @@ export function MfaChallengeStep({ ctx, report, status, direction }: StepProps) 
 
       <p className="m-0 mt-4 text-center text-label leading-5 text-[var(--lx-fg-muted)]">
         {t('ul.lost_your_authenticator_app', "Lost your authenticator app?")}{' '}
-        <TextLink href="/recover" className="text-label font-medium">{t('ul.recover_your_account', "Recover your account")}</TextLink>
+        <TextLink href="/recover" className="text-label font-medium underline underline-offset-2">{t('ul.recover_your_account', "Recover your account")}</TextLink>
       </p>
 
       {(methods.includes('backup') || methods.includes('passkey')) && (
