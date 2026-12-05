@@ -158,7 +158,9 @@
   text-wrap: balance;
 }
 
-/* The card. */
+/* The card. Its corners are radius step 5 (16px at `rounded`; saved `square`, `subtle` and `pill` keep their old bases, see
+   tokens.css) and its edge is the 1px inner line; `raised` (the default) adds the soft shadow, `flush` keeps the line
+   only. The hosted card is the one card in the product that keeps a shadow: it sits alone on the page. */
 .sf__card {
   position: relative;
   padding: calc(2.25rem * var(--lx-density)) var(--lx-space-6) var(--lx-space-6);

@@ -312,6 +312,7 @@ pub fn email_look(state: &AppState, brand: &ResolvedBrand, texts: &Texts) -> Ema
     EmailLook::from_scales(
         &brand.scales,
         &brand.font_stack,
+        brand.font.display_stack(),
         brand.corners.radius_factor(),
         brand
             .logo_url

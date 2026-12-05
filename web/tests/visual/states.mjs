@@ -3,7 +3,7 @@
 // account center. `node scripts/shots.mjs --visual --check` compares each with its baseline in ./baselines/ and runs
 // axe on it; `--update` writes the baselines. Run it on any change to styles/, components/ or branding/.
 //
-// A state: { name, url, role, steps?(page), api?: { 'GET /path': body | { status, body } }, hold?: ['GET /path'], check?(page) }.
+// A state: { name, url, role, locale?: 'hi', steps?(page), api?: { 'GET /path': body | { status, body } }, hold?: ['GET /path'], check?(page) }.
 // `api` answers a request differently for this state (an empty list); `hold` never answers one (a skeleton); `check`
 // returns the problems found on the loaded page (checks.mjs), which fail the run beside a pixel diff.
 import { all, corners, fieldBorder, ownAccent, ownLook } from './checks.mjs'
@@ -19,6 +19,8 @@ const oauthFor = (clientId) => `?client_id=${clientId}&redirect_uri=${REDIRECT}&
 const type = (page, label, value) => page.getByLabel(label, { exact: true }).fill(value)
 const press = (page, name) => page.getByRole('button', { name, exact: true }).click()
 const settle = (page) => page.waitForTimeout(450)
+// The same step in Hindi (`locale: 'hi'` makes the browser and the hosted pages Hindi): the labels are the catalogue's.
+const identifyHi = async (page, who) => { await type(page, 'फ़ोन नंबर या ईमेल पता', who); await press(page, 'जारी रखें'); await settle(page) }
 const identify = async (page, who) => { await type(page, 'Phone number or email address', who); await press(page, 'Continue'); await settle(page) }
 
 export const states = [
@@ -27,9 +29,16 @@ export const states = [
   { name: 'signin-error', url: '/universal-login', role: 'anon', steps: (p) => identify(p, 'nope') },
   { name: 'signin-code', url: '/universal-login', role: 'anon', steps: (p) => identify(p, '+14155550111') },
   { name: 'signin-password', url: '/universal-login', role: 'anon', steps: (p) => identify(p, 'asha@example.com') },
+  // The sign-in, code and password steps in Hindi: Instrument Sans and Fraunces carry Latin only, so the Devanagari comes
+  // from the system's own face (read the baselines for missing glyphs).
+  { name: 'signin-identify-hi', url: '/universal-login', role: 'anon', locale: 'hi', check: all(corners(ROUNDED), fieldBorder()) },
+  { name: 'signin-code-hi', url: '/universal-login', role: 'anon', locale: 'hi', steps: (p) => identifyHi(p, '+14155550111') },
+  { name: 'signin-password-hi', url: '/universal-login', role: 'anon', locale: 'hi', steps: (p) => identifyHi(p, 'asha@example.com') },
   { name: 'signin-mfa', url: '/universal-login', role: 'anon', steps: async (p) => { await identify(p, 'asha@example.com'); await type(p, 'Password', 'mfa'); await press(p, 'Sign in'); await settle(p) } },
   { name: 'signin-name', url: '/universal-login', role: 'anon', steps: (p) => identify(p, 'new@example.com') },
   { name: 'signin-sso-confirm', url: '/sign-in/sso-confirm#p=q3Zx8n2Lr0VbYw7TcHk5mDa9sFgJpE4uNiO6ReAtXyU', role: 'anon' },
+  // The link page for a confirmed email change, in the frame (it is signed in: the server only takes the link from the account that asked).
+  { name: 'email-change', url: '/email-change?token=tok', role: 'member', api: { 'POST /account/email/change/tok': { message: 'Your sign-in email is now asha@example.com.' } } },
   { name: 'signed-out', url: '/signed-out', role: 'anon' },
   { name: 'consent', url: `/authorize/consent?client_id=acme-web&scope=openid%20profile%20email%20offline_access&redirect_uri=${REDIRECT}`, role: 'member' },
   { name: 'reset-error', url: '/password/reset/tok', role: 'anon', steps: async (p) => { await type(p, 'New password', 'short'); await press(p, 'Reset password'); await settle(p) } },
