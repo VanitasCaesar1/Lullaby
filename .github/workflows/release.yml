@@ -103,6 +103,7 @@ jobs:
           labels: |
             org.opencontainers.image.title=Lullaby
             org.opencontainers.image.source=https://github.com/VanitasCaesar1/Lullaby
+            org.opencontainers.image.licenses=Apache-2.0
 
       - name: Build and push (amd64, arm64)
         id: build

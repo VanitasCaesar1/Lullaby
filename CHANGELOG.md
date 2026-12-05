@@ -114,6 +114,8 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
 
 ### Added
 
+- The licence: Lullaby is licensed under the Apache License 2.0 (`LICENSE`, `NOTICE`). The crates and
+  `@lullaby/auth-client` declare `Apache-2.0`, and the image carries `org.opencontainers.image.licenses`.
 - Test mode covers re-authentication codes where the code alone would sign the account in
   (`docs/src/advanced/test-mode.md`): a step-up, re-auth or account-deletion SMS code to a test-mode address or number
   is the fixed code, sent nowhere, for an account with no authenticator app or passkey, no second factor owed, no

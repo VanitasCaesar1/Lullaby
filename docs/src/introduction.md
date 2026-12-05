@@ -9,8 +9,8 @@ country or provider: names, sign-in methods, message providers, clients and rete
 
 > **Status: pre-1.0.** The features below are built and covered by tests, and a scripted end-to-end run
 > ([Smoke test](contributing/development.md#smoke-test)) exercises the main paths against a real server. It has not run
-> in production under its current name, wire formats may still change before 1.0, and the licence is still to be
-> decided. See `ROADMAP.md` in the repository for what is missing.
+> in production under its current name, and wire formats may still change before 1.0. See `ROADMAP.md` in the
+> repository for what is missing.
 
 ## What it does
 
