@@ -91,6 +91,11 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
 
 ### Changed
 
+- **Night design system, the console's first screens:** Overview, Analytics, Users and User detail, Groups,
+  Organizations, Applications and Directory lose their raised cards. Sections are ruled blocks, an empty list is the
+  new empty state, and the headline numbers on Overview and Analytics sit on the page between vertical rules. A
+  user's Delete action is its own "Danger zone" section at the end of the Actions tab, ruled in the danger colour.
+  The same pages and permissions as before; only how they look changes.
 - The console and the account pages use a new shell, laid out as shadcn's sidebar-08 block. The sidebar groups the
   pages into collapsible sections (Overview, People, Apps, Security, Activity, Deployment, Your account) with the same
   pages and the same role checks as before; the section holding the current page opens by itself. The deployment's

@@ -3,7 +3,7 @@ import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { KeyRound, RefreshCw, Users } from 'lucide-react'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
-import { Card, Notice, SoftList, SoftListRow, SoftRows, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
+import { Notice, SoftList, SoftListRow, SoftRows, SoftSection, TintTag } from '@/components/soft/soft-kit'
 import { directoryApi } from '@/lib/api/directory'
 import { describeError } from '@/lib/errors'
 import {
@@ -97,67 +97,65 @@ export default function DirectorySyncCard({ orgId, orgName, canManage }: { orgId
       title="Directory sync"
       footnote="Connect Entra ID or Okta so your people and groups arrive on their own. Lullaby never changes an owner's access from the directory; everyone else, administrators included, follows it."
     >
-      <Tray>
-        <Card className="flex flex-col gap-3">
-          <ErrorMessage error={error} />
-          {summary === undefined ? <ListSkeleton rows={1} label="Loading directory sync" /> : summary === null ? (
-            <>
-              <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">Directory sync isn't set up. {canManage ? 'Set it up to get a connection address and a token for your identity provider.' : 'An owner can set it up.'}</p>
-              {canManage && <div><Button onClick={() => { setError(null); setCreating(true) }}><RefreshCw aria-hidden /> Set up directory sync</Button></div>}
-            </>
-          ) : (
-            <>
-              {copy && <Notice tone={copy.tone} title={copy.label}><p className="m-0">{copy.detail}</p></Notice>}
-              {attention.length > 0 && (
-                <Notice tone="warning" title="Needs a look"><ul className="m-0 list-disc pl-5 text-label">{attention.map((l) => <li key={l}>{l}</li>)}</ul></Notice>
-              )}
-              <SoftRows rows={[
-                { label: 'People', value: `${summary.counts.active} active of ${summary.counts.users}` },
-                { label: 'Groups', value: summary.counts.groups },
-                { label: 'Seat changes waiting', value: summary.queue.pending },
-              ]} />
-              <Field label="Connection address" hint="Paste it into your identity provider as the tenant URL.">
-                <CopyValue value={summary.base_url} label="Copy the connection address" />
-              </Field>
-              {fresh && (
-                <Notice tone="positive" title="Your new token">
-                  <p className="m-0 mb-2">{TOKEN_ONCE_NOTE}</p>
-                  <CopyValue value={fresh} label="Copy the token" />
-                </Notice>
-              )}
-              <div className="flex flex-col">
-                {summary.tokens.map((t) => (
-                  <div key={t.id} className="flex min-h-11 items-center justify-between gap-3 border-t border-[var(--lx-border)] py-2 first:border-t-0">
-                    <span className="min-w-0 text-body-sm leading-5"><KeyRound aria-hidden className="mr-1.5 inline size-4 text-[var(--lx-fg-muted)]" />{tokenLine(t)}</span>
-                    {canManage && !t.revoked_at && <Button variant="outline" size="sm" onClick={() => { setError(null); setRevoking(t.id) }}>Revoke</Button>}
-                  </div>
-                ))}
+      <div className="flex flex-col gap-3">
+        <ErrorMessage error={error} />
+        {summary === undefined ? <ListSkeleton rows={1} label="Loading directory sync" /> : summary === null ? (
+          <>
+            <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">Directory sync isn't set up. {canManage ? 'Set it up to get a connection address and a token for your identity provider.' : 'An owner can set it up.'}</p>
+            {canManage && <div><Button onClick={() => { setError(null); setCreating(true) }}><RefreshCw aria-hidden /> Set up directory sync</Button></div>}
+          </>
+        ) : (
+          <>
+            {copy && <Notice tone={copy.tone} title={copy.label}><p className="m-0">{copy.detail}</p></Notice>}
+            {attention.length > 0 && (
+              <Notice tone="warning" title="Needs a look"><ul className="m-0 list-disc pl-5 text-label">{attention.map((l) => <li key={l}>{l}</li>)}</ul></Notice>
+            )}
+            <SoftRows rows={[
+              { label: 'People', value: `${summary.counts.active} active of ${summary.counts.users}` },
+              { label: 'Groups', value: summary.counts.groups },
+              { label: 'Seat changes waiting', value: summary.queue.pending },
+            ]} />
+            <Field label="Connection address" hint="Paste it into your identity provider as the tenant URL.">
+              <CopyValue value={summary.base_url} label="Copy the connection address" />
+            </Field>
+            {fresh && (
+              <Notice tone="positive" title="Your new token">
+                <p className="m-0 mb-2">{TOKEN_ONCE_NOTE}</p>
+                <CopyValue value={fresh} label="Copy the token" />
+              </Notice>
+            )}
+            <div className="flex flex-col">
+              {summary.tokens.map((t) => (
+                <div key={t.id} className="flex min-h-11 items-center justify-between gap-3 border-t border-[var(--lx-border)] py-2 first:border-t-0">
+                  <span className="min-w-0 text-body-sm leading-5"><KeyRound aria-hidden className="mr-1.5 inline size-4 text-[var(--lx-fg-muted)]" />{tokenLine(t)}</span>
+                  {canManage && !t.revoked_at && <Button variant="outline" size="sm" onClick={() => { setError(null); setRevoking(t.id) }}>Revoke</Button>}
+                </div>
+              ))}
+            </div>
+            {canManage && (
+              <div>
+                <Button variant="outline" disabled={live.length >= MAX_LIVE_TOKENS} onClick={() => { setLabel(''); setFormError(null); setTokenDialog(true) }}>
+                  <KeyRound aria-hidden /> Make a token
+                </Button>
+                {live.length >= MAX_LIVE_TOKENS && <p className="m-0 mt-1 text-label text-[var(--lx-fg-muted)]">A directory holds two tokens at most. Revoke one to make another.</p>}
               </div>
-              {canManage && (
-                <div>
-                  <Button variant="outline" disabled={live.length >= MAX_LIVE_TOKENS} onClick={() => { setLabel(''); setFormError(null); setTokenDialog(true) }}>
-                    <KeyRound aria-hidden /> Make a token
-                  </Button>
-                  {live.length >= MAX_LIVE_TOKENS && <p className="m-0 mt-1 text-label text-[var(--lx-fg-muted)]">A directory holds two tokens at most. Revoke one to make another.</p>}
-                </div>
-              )}
-              {summary.last_errors.length > 0 && (
-                <div className="flex flex-col gap-1">
-                  <p className="m-0 text-body-sm font-medium">Recent problems</p>
-                  <ul className="m-0 list-none p-0 text-label text-[var(--lx-fg-muted)]">{summary.last_errors.slice(0, 5).map((e, i) => <li key={`${e.at}-${i}`}>{errorLine(e)}</li>)}</ul>
-                </div>
-              )}
-            </>
-          )}
-        </Card>
-      </Tray>
+            )}
+            {summary.last_errors.length > 0 && (
+              <div className="flex flex-col gap-1">
+                <p className="m-0 text-body-sm font-medium">Recent problems</p>
+                <ul className="m-0 list-none p-0 text-label text-[var(--lx-fg-muted)]">{summary.last_errors.slice(0, 5).map((e, i) => <li key={`${e.at}-${i}`}>{errorLine(e)}</li>)}</ul>
+              </div>
+            )}
+          </>
+        )}
+      </div>
 
       {summary && (
         <>
-          <Tray>
-            <p className="m-0 px-1 text-body-sm font-medium"><Users aria-hidden className="mr-1.5 inline size-4" />People from the directory</p>
+          <div className="flex flex-col gap-2">
+            <p className="m-0 text-body-sm font-medium"><Users aria-hidden className="mr-1.5 inline size-4" />People from the directory</p>
             {users.length === 0 ? (
-              <Card><p className="m-0 text-body-sm text-[var(--lx-fg-muted)]">Nobody has arrived yet.</p></Card>
+              <p className="m-0 text-body-sm text-[var(--lx-fg-muted)]">Nobody has arrived yet.</p>
             ) : (
               <SoftList>
                 {users.map((u) => {
@@ -174,10 +172,10 @@ export default function DirectorySyncCard({ orgId, orgName, canManage }: { orgId
               </SoftList>
             )}
             {users.length < userTotal && <div><Button variant="outline" onClick={() => void moreUsers()}>Show more ({userTotal - users.length} left)</Button></div>}
-          </Tray>
+          </div>
           {groups.length > 0 && (
-            <Tray>
-              <p className="m-0 px-1 text-body-sm font-medium">Groups</p>
+            <div className="flex flex-col gap-2">
+              <p className="m-0 text-body-sm font-medium">Groups</p>
               <SoftList>
                 {groups.map((g) => (
                   <SoftListRow
@@ -188,7 +186,7 @@ export default function DirectorySyncCard({ orgId, orgName, canManage }: { orgId
                   />
                 ))}
               </SoftList>
-            </Tray>
+            </div>
           )}
         </>
       )}

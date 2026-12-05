@@ -5,27 +5,6 @@
   "components/Logo.tsx": {
     "radius-name": 1
   },
-  "components/dashboard/JwtTemplateDialog.tsx": {
-    "radius-name": 2
-  },
-  "components/dashboard/OidcSettings.tsx": {
-    "radius-name": 1
-  },
-  "components/dashboard/OrgDomains.tsx": {
-    "radius-name": 1
-  },
-  "components/dashboard/SamlSettings.tsx": {
-    "radius-name": 4
-  },
-  "components/dashboard/StepUpFields.tsx": {
-    "radius-name": 1
-  },
-  "components/dashboard/charts.tsx": {
-    "radius-name": 2
-  },
-  "components/panelui/kpi.tsx": {
-    "radius-name": 1
-  },
   "components/panelui/range-meter.tsx": {
     "radius-name": 1
   },

@@ -9,12 +9,12 @@ import { adminApi, type EnhancedStats, type SecurityEvent, type DetailedHealth }
 import { Kpi } from '@/components/panelui/kpi'
 import { RollingNumber } from '@/components/panelui/rolling-number'
 import {
-  Card, EmptyState, Skeleton, SoftList, SoftListRow, SoftMeter, SoftPage, SoftPageHeader, SoftRows, SoftSection, StatusDot, type TagTone, TintTag, Tray,
+  EmptyState, Skeleton, SoftList, SoftListRow, SoftMeter, SoftPage, SoftPageHeader, SoftRows, SoftSection, StatusDot, type TagTone, TintTag,
 } from '@/components/soft/soft-kit'
 import { linkClass } from '@/components/dashboard/shared'
 import { cn, fmt } from '@/lib/utils'
 import {
-  Users, Activity, AppWindow, Building2, TrendingUp, ShieldCheck, Smartphone, UserPlus, Server, Monitor, Globe, type LucideIcon,
+  Server, Monitor, Globe, type LucideIcon,
 } from 'lucide-react'
 
 const NUMBER: Intl.NumberFormatOptions = { maximumFractionDigits: 0 }
@@ -47,15 +47,15 @@ export default function Overview() {
     adminApi.securityEvents({ limit: 12 }).then((r) => setEvents(r.events.slice(0, 12))).catch((err: any) => setErrors((e) => [...e, `Security events: ${err?.message || 'failed'}`]))
   }, [canEvents])
 
-  const kpis: { icon: LucideIcon; label: string; value: number; unit?: string; sub: string }[] = stats ? [
-    { icon: Users, label: 'Total users', value: stats.total_users, sub: `${fmt.number(stats.active_users)} active · ${fmt.number(stats.suspended_users)} suspended` },
-    { icon: Activity, label: 'Active sessions', value: stats.active_sessions, sub: 'right now' },
-    { icon: AppWindow, label: 'Applications', value: stats.total_apps, sub: 'OAuth clients' },
-    { icon: Building2, label: 'Organizations', value: stats.total_orgs, sub: `${fmt.number(stats.total_groups)} groups` },
-    { icon: UserPlus, label: 'New today', value: stats.registrations_today, sub: `${fmt.number(stats.registrations_this_week)} this week · ${fmt.number(stats.registrations_this_month)} this month` },
-    { icon: TrendingUp, label: 'Sign-ins today', value: stats.logins_today, sub: `${fmt.number(stats.failed_logins_today)} failed` },
-    { icon: ShieldCheck, label: '2FA adoption', value: Math.round(stats.mfa_adoption_rate), unit: '%', sub: `${fmt.number(stats.users_with_totp)} TOTP · ${fmt.number(stats.users_with_passkeys)} passkeys` },
-    { icon: Smartphone, label: 'Phone users', value: stats.phone_users, sub: `${fmt.number(stats.verified_emails)} verified emails` },
+  const kpis: { label: string; value: number; unit?: string; sub: string }[] = stats ? [
+    { label: 'Total users', value: stats.total_users, sub: `${fmt.number(stats.active_users)} active · ${fmt.number(stats.suspended_users)} suspended` },
+    { label: 'Active sessions', value: stats.active_sessions, sub: 'right now' },
+    { label: 'Applications', value: stats.total_apps, sub: 'OAuth clients' },
+    { label: 'Organizations', value: stats.total_orgs, sub: `${fmt.number(stats.total_groups)} groups` },
+    { label: 'New today', value: stats.registrations_today, sub: `${fmt.number(stats.registrations_this_week)} this week · ${fmt.number(stats.registrations_this_month)} this month` },
+    { label: 'Sign-ins today', value: stats.logins_today, sub: `${fmt.number(stats.failed_logins_today)} failed` },
+    { label: '2FA adoption', value: Math.round(stats.mfa_adoption_rate), unit: '%', sub: `${fmt.number(stats.users_with_totp)} TOTP · ${fmt.number(stats.users_with_passkeys)} passkeys` },
+    { label: 'Phone users', value: stats.phone_users, sub: `${fmt.number(stats.verified_emails)} verified emails` },
   ] : []
 
   const maxBrowser = stats ? Math.max(0, ...stats.top_browsers.map((b) => b.count)) : 0
@@ -68,9 +68,9 @@ export default function Overview() {
 
       {loading ? (
         <div role="status" aria-busy="true" aria-label="Loading overview" className="flex flex-col gap-6">
-          <Tray className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
-            {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-[8.5rem]" />)}
-          </Tray>
+          <div className="grid grid-cols-2 gap-x-6 gap-y-6 xl:grid-cols-4">
+            {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-24" />)}
+          </div>
           <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <Skeleton className="h-80" />
             <Skeleton className="h-80" />
@@ -79,15 +79,15 @@ export default function Overview() {
       ) : (
         <>
           {stats && (
-            <Tray>
-              <div role="group" aria-label="Headline numbers" className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+            // Numbers on the page ground, split by vertical rules; the outer clip hides the first column's rule.
+            <div className="overflow-hidden">
+              <div role="group" aria-label="Headline numbers" className="-ms-px grid grid-cols-2 gap-y-6 xl:grid-cols-4">
                 {kpis.map((k) => (
-                  <Kpi key={k.label} surface className="min-h-[8.5rem] gap-1.5 p-4">
+                  <Kpi key={k.label} className="min-h-24 gap-1.5 border-s border-[var(--lx-border)] ps-5">
                     <Kpi.Header>
-                      <Kpi.Icon><k.icon /></Kpi.Icon>
                       <Kpi.Title>{k.label}</Kpi.Title>
                     </Kpi.Header>
-                    <Kpi.Value className="text-heading font-semibold leading-9">
+                    <Kpi.Value className="text-heading font-semibold leading-9 text-[var(--lx-fg)]">
                       <RollingNumber value={k.value} format={NUMBER} locales={getLocale()} duration={500} />
                       {k.unit ? <span className="ml-0.5 text-title-sm font-medium text-[var(--lx-fg-muted)]">{k.unit}</span> : null}
                     </Kpi.Value>
@@ -95,14 +95,14 @@ export default function Overview() {
                   </Kpi>
                 ))}
               </div>
-            </Tray>
+            </div>
           )}
 
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <div className="flex min-w-0 flex-col gap-6">
               {stats && (
                 <SoftSection title="Today" footnote="Counts since midnight. Failed sign-ins include wrong passwords and codes.">
-                  <Card className="flex flex-col gap-5">
+                  <div className="flex flex-col gap-5">
                     <SoftRows
                       rows={[
                         { label: 'Sign-ins', value: fmt.number(stats.logins_today) },
@@ -118,7 +118,7 @@ export default function Overview() {
                         ))}
                       </div>
                     )}
-                  </Card>
+                  </div>
                 </SoftSection>
               )}
 
@@ -139,7 +139,7 @@ export default function Overview() {
 
             {canEvents && <SoftSection title="Security events" action={<Link to="/dashboard/security-events" className={sectionLink}>View all</Link>}>
               {events.length === 0 ? (
-                <Card><EmptyState title="No recent events" /></Card>
+                <EmptyState compact title="No recent events" />
               ) : (
                 <SoftList>
                   {events.map((evt) => (

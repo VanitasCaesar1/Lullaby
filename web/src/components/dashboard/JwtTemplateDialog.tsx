@@ -146,7 +146,7 @@ export function JwtTemplateDialog({ client, onClose }: { client: OAuthClient | n
               const sourceHasPath = SOURCES.find((s) => s.kind === r.source)?.hasPath
               const message = messageFor(r.key)
               return (
-                <fieldset key={r.key} className="m-0 flex flex-col gap-3 rounded-2xl bg-[var(--lx-tray-strong)] p-3">
+                <fieldset key={r.key} className="m-0 flex flex-col gap-3 rounded-4 bg-[var(--lx-tray-strong)] p-3">
                   <legend className="sr-only">Claim {i + 1}</legend>
                   <div className="flex items-end gap-2">
                     <Field label="Claim name" className="min-w-0 flex-1">
@@ -212,7 +212,7 @@ export function JwtTemplateDialog({ client, onClose }: { client: OAuthClient | n
                     <TintTag tone={preview.active_org ? 'positive' : 'neutral'}>{preview.active_org ? 'In the organization' : 'No active organization'}</TintTag>
                   </div>
                   {preview.custom_truncated && <Notice tone="warning">These claims would not fit the token for this person, so the token would carry none of them.</Notice>}
-                  <pre className="m-0 overflow-x-auto rounded-2xl bg-[var(--lx-tray-strong)] p-3 font-mono text-caption leading-5" aria-label="Rendered claims">{preview.custom ? JSON.stringify(preview.custom, null, 2) : 'No claims.'}</pre>
+                  <pre className="m-0 overflow-x-auto rounded-4 bg-[var(--lx-tray-strong)] p-3 font-mono text-caption leading-5" aria-label="Rendered claims">{preview.custom ? JSON.stringify(preview.custom, null, 2) : 'No claims.'}</pre>
                 </div>
               )}
             </div>

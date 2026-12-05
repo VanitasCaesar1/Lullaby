@@ -5,7 +5,7 @@ import {
 } from '@/lib/api/users'
 import { Button } from '@/components/shadcn/button'
 import { ConfirmDialog, ListSkeleton } from '@/components/dashboard/shared'
-import { Card, EmptyState, SoftList, SoftListRow, SoftSection, StatusDot, TintTag } from '@/components/soft/soft-kit'
+import { EmptyState, SoftList, SoftListRow, SoftSection, StatusDot, TintTag } from '@/components/soft/soft-kit'
 import { fmt } from '@/lib/utils'
 import { describeError, errorCode } from '@/lib/errors'
 import { Fingerprint, KeyRound, Mail, Phone, ShieldCheck, Smartphone, Globe } from 'lucide-react'
@@ -172,7 +172,7 @@ export function SecurityTab({
       <SoftSection title="Sign-in methods" footnote="The email and phone the person can sign in with, and the outside accounts linked to them.">
         <ErrorMessage error={errors.identities} />
         {!identities ? <ListSkeleton rows={2} label="Loading sign-in methods" /> : identities.length === 0 ? (
-          <Card><EmptyState title="No sign-in methods">This account has no email, phone or linked account on file.</EmptyState></Card>
+          <EmptyState compact title="No sign-in methods">This account has no email, phone or linked account on file.</EmptyState>
         ) : (
           <SoftList>
             {identities.map((i, n) => (
@@ -192,7 +192,7 @@ export function SecurityTab({
       <SoftSection title="Trusted devices" footnote="Devices the person chose to trust for 30 days, so they skip the second step.">
         <ErrorMessage error={errors.devices} />
         {!devices ? <ListSkeleton rows={2} label="Loading trusted devices" /> : devices.length === 0 ? (
-          <Card><EmptyState title="No trusted devices">The second step is asked on every new sign-in.</EmptyState></Card>
+          <EmptyState compact title="No trusted devices">The second step is asked on every new sign-in.</EmptyState>
         ) : (
           <SoftList>
             {devices.map((d) => (
