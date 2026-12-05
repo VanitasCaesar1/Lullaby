@@ -1,0 +1,31 @@
+name: Feature request
+description: A problem Lullaby could solve, or a change to how it works.
+labels: [enhancement, "triage: pending"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Start with the problem, then the idea. A change to a public name (an error code, claim, scope, header, webhook event, hosted page path) follows the compatibility promise in site/content/docs/reference/compatibility.mdx.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+      description: How Lullaby could solve it. Configuration, routes or flows you imagine are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you do today instead
+  - type: textarea
+    id: standards
+    attributes:
+      label: Standards
+      description: The RFC, specification or identity provider behaviour this relates to, if any.

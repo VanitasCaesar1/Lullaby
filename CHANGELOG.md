@@ -2,8 +2,10 @@
 
 Every release of Lullaby: the server, its hosted pages and console (`web/`), and the database migrations they carry.
 The version is the one in the workspace `Cargo.toml` (`[workspace.package] version`); `web/package.json` carries the
-same number, and the server answers it at `GET /version` and in `GET /health/detailed`. Versions follow
-[Semantic Versioning](https://semver.org/): before 1.0 a minor version may change a wire format, and the notes say so.
+same number, and the server answers it at `GET /version` and in `GET /health/detailed`. This file follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) with the project's own section names (Breaking, Behaviour,
+Deprecated, Changed, Fixed, Added), and versions follow [Semantic Versioning](https://semver.org/): before 1.0 a minor
+version may change a wire format, and the notes say so. How entries are written: [RELEASING.md](RELEASING.md#the-changelog).
 How to upgrade between releases: [site/content/docs/getting-started/upgrading.mdx](site/content/docs/getting-started/upgrading.mdx).
 
 ## Unreleased
