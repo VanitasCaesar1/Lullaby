@@ -56,6 +56,8 @@ COPY contracts/ contracts/
 COPY config.toml CHANGELOG.md ./
 COPY web/package.json web/package-lock.json web/
 COPY web/scripts/gen-tokens.mjs web/scripts/
+# branding.rs checks the brand mocks' generated scales against the committed file.
+COPY web/scripts/mocks/scales.json web/scripts/mocks/
 COPY static/ static/
 COPY packages/auth-client/openapi.json packages/auth-client/openapi.internal.json packages/auth-client/openapi.management.json packages/auth-client/
 
