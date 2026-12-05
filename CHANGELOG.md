@@ -105,6 +105,8 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
 
 ### Fixed
 
+- Dependencies with security advisories are updated: `openssl` 0.10.82 (RUSTSEC-2026-0463, -0473 to -0479),
+  `url` 2.5.9 (RUSTSEC-2026-0592) and `ammonia` 4.2.6 (RUSTSEC-2026-0533, a mutation XSS in sanitised HTML).
 - An administrator who adds a passkey or an authenticator app in a browser session is no longer signed out of the
   console (`403 admin_mfa_sign_in_required`) on the next request. The factor was just proven (a user-verified passkey
   registration, or a verified code from the new app), so that session, and no other, records it in its `amr`
