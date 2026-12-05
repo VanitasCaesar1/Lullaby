@@ -48,7 +48,7 @@ const scenarios = [
   ['login-identify-oauth', `/universal-login${OAUTH}`, 'anon', async () => {}],
   ['login-identify-error', '/universal-login', 'anon', async (p) => { await typeInto(p, 'Phone number or email address', 'nope'); await press(p, 'Continue'); await settle(p) }],
   // A typo in the address: offered as a one-tap fix, never changed on its own (lib/identifier-hint.ts).
-  ['login-typo-comma', '/universal-login', 'anon', async (p) => { await typeInto(p, 'Phone number or email address', 'chakravarthi@borrro,com'); await press(p, 'Continue'); await settle(p) }],
+  ['login-typo-comma', '/universal-login', 'anon', async (p) => { await typeInto(p, 'Phone number or email address', 'ana@northwind,com'); await press(p, 'Continue'); await settle(p) }],
   ['login-typo-domain', '/universal-login', 'anon', async (p) => { await typeInto(p, 'Phone number or email address', 'asha@gmial.com'); await p.waitForTimeout(900) }],
   ['login-otp', '/universal-login', 'anon', async (p) => { await typeInto(p, 'Phone number or email address', '+14155550111'); await press(p, 'Continue'); await settle(p) }],
   ['login-otp-filled', '/universal-login', 'anon', async (p) => { await typeInto(p, 'Phone number or email address', '+14155550111'); await press(p, 'Continue'); await settle(p); await p.getByLabel('6-digit verification code').pressSequentially('48'); await settle(p) }],

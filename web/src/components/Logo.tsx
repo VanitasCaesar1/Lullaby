@@ -4,8 +4,8 @@ import { safeUrl } from '@/lib/safeUrl'
 import { cn } from '@/lib/utils'
 
 /**
- * Lullaby's mark, the app icon: a cream keyhole asleep on a night sky (Borrro's docs/brand/icons, 27 Nov 2026). Its
- * colours are fixed, not the brand's: it is Lullaby's own identity. A brand with its own icon shows that instead
+ * Lullaby's mark, the app icon: a cream keyhole asleep on a night sky. Its colours
+ * are fixed, not the brand's: it is Lullaby's own identity. A brand with its own icon shows that instead
  * (`Logo`), and a deployment with its own name shows its initial.
  */
 export function LogoMark({ className, name }: { className?: string; name?: string }) {
