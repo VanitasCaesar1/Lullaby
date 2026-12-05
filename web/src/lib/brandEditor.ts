@@ -260,7 +260,8 @@ export function layerBrand(under: Brand, settings: BrandSettings, opts: { app?: 
     const fontUrl = isAssetPath(pick(s.custom_font_url)) ? (pick(s.custom_font_url) as string) : null
     b.font = s.font === 'custom' && !fontUrl ? 'default' : s.font
     b.customFontUrl = b.font === 'custom' ? fontUrl : null
-    b.fontStack = FONT_STACKS[b.font]
+    b.fontStack = FONT_STACKS[b.font].sans
+    b.fontDisplayStack = FONT_STACKS[b.font].display
   }
   const message = pick(s.login_message)
   if (message) b.loginMessage = message

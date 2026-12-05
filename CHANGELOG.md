@@ -39,6 +39,12 @@ How to upgrade between releases: [site/content/docs/getting-started/upgrading.md
 Changes to how a flow behaves, with no switch (before 1.0 they ship without one; see
 [the compatibility promise](site/content/docs/reference/compatibility.mdx)).
 
+- **Night design system, tokens:** the hosted pages and emails change look by default: Instrument Sans for text and
+  Fraunces for titles replace Manrope; the default night greys and the default `rounded` corners (a 16px card, 8px fields)
+  follow the website; grey step 8 is nudged to 3:1 against the surface it sits on. The primary button is Lullaby's cream
+  and navy until a brand sets its own accent; then it is that accent. Stored scales carry a generator version, and rows
+  saved before it are regenerated at read time (nothing is rewritten). To roll back, pin the previous release; a brand's
+  own font, accent and greys are untouched.
 - **Security:** `POST /register/email/complete` no longer issues tokens to an account an organization requires to use
   MFA: when an organization that owns the address's domain requires MFA, it answers the enrolment challenge instead
   (`requires_mfa`, `enrollment_required`, `mfa_token`), as a password sign-in does, and the hosted sign-up goes on to
@@ -134,6 +140,12 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
 
 ### Added
 
+- Three public design tokens: `--lx-primary`, `--lx-primary-hover` and `--lx-on-primary` (the primary button's fill,
+  its pressed fill and its text); `--primary-fill`, `--primary-fill-pressed` and `--on-primary` now alias them
+  (`contracts/tokens.txt`). The font tokens `--lx-font-sans` and `--lx-font-display` are written on the frame but are not
+  public names. `/fonts/*` is served `immutable`.
+- `check:design` rejects a raw font family, a raw radius and a radius name outside the table (existing uses are in the
+  baseline), and a vitest checks the token contrast ratios the design pages quote.
 - Test mode covers re-authentication codes where the code alone would sign the account in
   (`site/content/docs/operations/test-mode.mdx`): a step-up, re-auth or account-deletion SMS code to a test-mode address or number
   is the fixed code, sent nowhere, for an account with no authenticator app or passkey, no second factor owed, no

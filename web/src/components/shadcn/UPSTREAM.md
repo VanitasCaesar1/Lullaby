@@ -39,6 +39,10 @@ shadow or colour in them. Re-apply this list after any refresh from upstream.
 - `dialog.tsx`, `sheet.tsx`: the scrim is `bg-overlay` (`--lx-overlay`), not black.
 - `button.tsx`: `loading` (spinner in place of the icon, disabled, `aria-busy`); the default variant's shadow is
   `shadow-action`; labels are weight 500 (`font-medium`; upstream `font-medium`, the soft look had `font-semibold`).
+- `button.tsx`: the default variant reads the primary tokens, not `bg-primary`: `bg-[var(--lx-primary)]`,
+  `text-[var(--lx-on-primary)]` and `hover:bg-[var(--lx-primary-hover)]` (Lullaby's cream and navy, or the accent for
+  a hosted brand with its own accent). `--color-primary` stays the accent for every other fill. Only this file and
+  `styles/signin-frame.css` may name the primary tokens (`npm run check:design`).
 - `dialog.tsx`: `DialogTitle` is `text-title font-semibold text-balance` (upstream `text-base leading-none
   font-medium`); pages don't restyle it.
 - The hosted card's part API (docs/designs/design-system.md, section 6): `button.tsx` carries `data-lx-part="button"`,

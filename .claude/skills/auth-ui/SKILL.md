@@ -83,54 +83,69 @@ Lullaby has four surfaces. Full page: [Surfaces](../../../site/content/docs/desi
 
 ## Colour
 
-Colour comes in three layers. Full page: [Colour](../../../site/content/docs/design/colour.mdx).
+> **Applies from the next release.** This page describes the night design system. Full page: [Colour](../../../site/content/docs/design/colour.mdx).
 
 - Components use the semantic tokens (`--lx-fg`, `--lx-surface`, `--lx-solid`, `--lx-danger-fg` …) and nothing else:
   no scale step, no hex, no Tailwind palette class.
 - Each scale step has one job ([Scales and step jobs](../../../site/content/docs/design/colour.mdx#scales-and-step-jobs)). Pick the token by its job, not by how
   it looks.
-- The accent marks the one primary action, the selection and links. Everything else is grey.
+- The accent marks the selection and links; the one primary button is [the primary](../../../site/content/docs/design/colour.mdx#the-primary), cream and navy
+  unless the brand has an accent of its own. Everything else is grey.
+- [The lit colour](../../../site/content/docs/design/colour.mdx#the-lit-colour) (gold) is Lullaby's own and appears in the console's shell and on the sky panel only,
+  never in a page's content, never as text, never as the focus ring. No brand changes it.
 - Status colours (danger, success, warning, info) are fixed. A brand never changes them, so an error can't look like a
   success.
-- Text on a solid fill is `--lx-on-solid` (or `--lx-{status}-on-solid`), never white or black.
+- Text on a solid fill is `--lx-on-solid` (or `--lx-{status}-on-solid`), never white or black. Text on the primary is
+  `--lx-on-primary`.
 - `--lx-fg-subtle` is for placeholders only, never body text.
 - Brand colours are generated on the server, in OKLCH, and stored with the brand. The browser never re-derives them.
-- Text reaches 4.5:1 and controls and focus rings 3:1. Lullaby's defaults pass; a brand is checked when it is saved.
+- Text reaches 4.5:1 and controls, borders that identify a control and focus rings 3:1, in night and in paper.
+  Lullaby's defaults pass ([the measured pairs](../../../site/content/docs/design/colour.mdx#the-measured-pairs)); a brand is checked when it is saved.
 
 ## Type
 
-One type scale with named steps. Full page: [Type](../../../site/content/docs/design/type.mdx).
+> **Applies from the next release.** This page describes the night design system. Full page: [Type](../../../site/content/docs/design/type.mdx).
 
 - Use a step, never a raw size: `text-body`, not `text-[15px]`. `npm run check:design` names the step for a raw size.
 - Body text is 15px (`body`). Nothing smaller than 12px (`caption`).
 - Every input and select is 16px (`input`) at every width, so phones never zoom into a field: the vendored `Input`,
   `Textarea`, `Select` trigger and `InputGroup` control draw at `text-input`.
-- Weights: 400 for body text, 500 for field labels, list titles and buttons, 600 for titles. No 300 and no 700.
+- Weights come with the step: 400 for body text, 500 for field labels, list titles and buttons and for the Fraunces
+  titles, 600 for `title-sm`. No 300 and no 700.
+- Three faces: Instrument Sans for text, Fraunces for titles, JetBrains Mono for code. Fraunces is set only through the
+  title steps (`title`, `heading`, `display`), by the five parts that draw them; `npm run check:design` fails
+  `font-display` anywhere else, and next to `font-semibold` or `font-bold`.
 - Headings and short lines wrap balanced (`text-balance`); paragraphs under a step wrap pretty (`text-pretty`).
 - Numbers that change or line up (counts, dates in tables, meters, tags) use tabular figures (`tabular-nums`).
-- Manrope everywhere Lullaby speaks for itself. The operator's font applies to hosted pages and emails only.
+- Instrument Sans and Fraunces everywhere Lullaby speaks for itself. The operator's font applies to hosted pages and
+  emails only, for titles as well as text.
 
 ## Space and radius
 
-One space scale, one density factor and one corner model. Full page: [Space and radius](../../../site/content/docs/design/space-and-radius.mdx).
+> **Applies from the next release.** This page describes the night design system. Full page: [Space and radius](../../../site/content/docs/design/space-and-radius.mdx).
 
 - Space comes in steps of 4: 4, 8, 12, 16, 24, 32, 40, 48, 64. Gaps between siblings use `gap`, not margins.
 - Corners come from the radius steps (`rounded-1` … `rounded-6`), `rounded-full`, `rounded-control` or `rounded-mark`,
   never a raw `rounded-[…]`.
-- Cards use step 5 and trays step 6.
+- Cards use step 5 and trays step 6; both are 16px at the default corners.
 - Buttons, segmented controls and tags are pills at the default corners.
-- Inputs follow the corner factor up to 16px and never become pills, which would read as buttons.
+- Inputs are 8px at the default corners, follow the corner factor up to 12px and never become pills, which would read as
+  buttons.
+- Console and account screens separate rows with hairline rules and open a section with a stronger rule, instead of
+  floating cards ([Elevation and motion](../../../site/content/docs/design/elevation-and-motion.mdx)).
 - Checkboxes stay square-ish at every factor, so they can't be mistaken for radio buttons. Logos and app marks keep a
   fixed shape (`rounded-mark`); avatars and dots are round.
 - Density changes the hosted pages only, and only by 0.9, 1 or 1.1.
 
 ## Elevation and motion
 
-Four elevation roles, and motion from three durations and two easings. Full page: [Elevation and motion](../../../site/content/docs/design/elevation-and-motion.mdx).
+> **Applies from the next release.** This page describes the night design system. Full page: [Elevation and motion](../../../site/content/docs/design/elevation-and-motion.mdx).
 
 - Elevation has four roles: `flat`, `raised`, `popover` and `dialog`. Use the role's shadow utility
   (`shadow-raised`, `shadow-popover`, `shadow-dialog`), never a raw `shadow-[…]`.
-- In dark mode, height is a lighter surface, not a heavier shadow.
+- Shadows belong to overlays (menus, selects, dialogs, sheets) and to the hosted card. A card in the console or the
+  account center is a hairline, and rows inside a section are separated by rules, not lifted.
+- In night, height is a lighter surface, not a heavier shadow.
 - Motion uses the tokens: `--lx-duration-fast` (120ms), `--lx-duration-base` (200ms), `--lx-duration-slow` (320ms),
   `--lx-ease-standard` and `--lx-ease-out` for anything entering.
 - Exits take about 70% of the enter time (`--lx-duration-exit`).
@@ -188,7 +203,7 @@ Lullaby speaks plainly, in short sentences that say what happened and what to do
 
 ## Branding contract
 
-What an operator may change on the hosted pages, how Lullaby turns a few inputs into every colour and size, and the public names custom CSS may target. Full page: [Branding contract](../../../site/content/docs/design/branding.mdx).
+> **Applies from the next release.** This page describes the night design system. Full page: [Branding contract](../../../site/content/docs/design/branding.mdx).
 
 - An operator sets inputs; Lullaby derives everything else. Scales are generated on the server when a brand is saved
   and stored with it.
@@ -221,11 +236,15 @@ Emails use Lullaby's email layout and an email-safe part of the deployment's res
 
 ## Accessibility
 
-Every surface meets WCAG 2.2 AA. Full page: [Accessibility](../../../site/content/docs/design/accessibility.mdx).
+> **Applies from the next release.** This page describes the night design system. Full page: [Accessibility](../../../site/content/docs/design/accessibility.mdx).
 
 - Text reaches 4.5:1 against its background; controls, borders that identify a control, and focus rings reach 3:1.
 - One focus style everywhere: a 2px `--lx-ring` outline at a 2px offset, on `:focus-visible` only. Don't remove it
   or draw another.
+- A field's border reaches 3:1 on the card (`--lx-border-strong`: 3.38:1 in paper, 3.82:1 in night), on the hosted card
+  and in the console alike. The border is what identifies the control, so it can't be a faint hairline.
+- A link inside a sentence is underlined: colour alone doesn't mark it (WCAG 1.4.1). A link that stands on its own
+  line, such as a quiet second action, needs no underline.
 - Targets are at least 24 by 24 CSS pixels.
 - Inputs and selects are at least 16px, so phones don't zoom.
 - Help and error text is linked to its field with `aria-describedby`; an invalid field has `aria-invalid`.

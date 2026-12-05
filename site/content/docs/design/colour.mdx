@@ -1,9 +1,11 @@
 ---
 title: "Colour"
-description: "Colour comes in three layers."
+description: "Colour comes in three layers, in two themes: night and paper."
 ---
 
-Colour comes in three layers. Layer 1 is the scales: twelve steps per hue, each step with one job. Layer 2 is the
+> **Applies from the next release.** This page describes the night design system. Its code is merged, and the release that ships all of it is not cut yet.
+
+Colour comes in three layers, in two themes: **night** (dark, the website's look) and **paper** (light). Layer 1 is the scales: twelve steps per hue, each step with one job. Layer 2 is the
 semantic tokens, the only colour names components use. Layer 3 is the few tokens a single component needs. The token
 table is `web/scripts/gen-tokens.mjs`; it writes `web/src/styles/tokens.css`.
 
@@ -13,13 +15,18 @@ table is `web/scripts/gen-tokens.mjs`; it writes `web/src/styles/tokens.css`.
   no scale step, no hex, no Tailwind palette class.
 - Each scale step has one job ([Scales and step jobs](#scales-and-step-jobs)). Pick the token by its job, not by how
   it looks.
-- The accent marks the one primary action, the selection and links. Everything else is grey.
+- The accent marks the selection and links; the one primary button is [the primary](#the-primary), cream and navy
+  unless the brand has an accent of its own. Everything else is grey.
+- [The lit colour](#the-lit-colour) (gold) is Lullaby's own and appears in the console's shell and on the sky panel only,
+  never in a page's content, never as text, never as the focus ring. No brand changes it.
 - Status colours (danger, success, warning, info) are fixed. A brand never changes them, so an error can't look like a
   success.
-- Text on a solid fill is `--lx-on-solid` (or `--lx-{status}-on-solid`), never white or black.
+- Text on a solid fill is `--lx-on-solid` (or `--lx-{status}-on-solid`), never white or black. Text on the primary is
+  `--lx-on-primary`.
 - `--lx-fg-subtle` is for placeholders only, never body text.
 - Brand colours are generated on the server, in OKLCH, and stored with the brand. The browser never re-derives them.
-- Text reaches 4.5:1 and controls and focus rings 3:1. Lullaby's defaults pass; a brand is checked when it is saved.
+- Text reaches 4.5:1 and controls, borders that identify a control and focus rings 3:1, in night and in paper.
+  Lullaby's defaults pass ([the measured pairs](#the-measured-pairs)); a brand is checked when it is saved.
 
 ## Scales and step jobs
 
@@ -39,8 +46,10 @@ Six hues: `accent` and `gray` (an operator's brand replaces both on the hosted f
 | 11 | Low-contrast text in the hue: links, tags |
 | 12 | High-contrast text |
 
-Lullaby's own grey keeps the soft look's values: its step 6 (dividers) is lighter than step 5 in light and darker in
-dark, so hairlines stay faint.
+Lullaby's own paper grey keeps the soft look's values: its step 6 (dividers) is lighter than step 5, so hairlines stay
+faint. Night's steps 6, 7, 10, 11 and 12 are the website's: its hairline (`rgb(182 196 253 / 0.14)` over the ink
+ground, as a solid `#202542`) and strong rule (0.28, `#383f61`), its muted text (`#949fd4`), its body text (`#b9c3ef`)
+and cream (`#fbf3e0`).
 
 The server also works out each step's alpha twin (`#rrggbbaa`: the colour that, laid over step 1, gives the solid
 step) and sends it to the frame (`--b-accent-a1` …); the token file doesn't use them yet.
@@ -51,8 +60,8 @@ step) and sends it to the frame (`--b-accent-a1` …); the token file doesn't us
 |---|---|---|
 | `--lx-bg` | gray 1 | The page |
 | `--lx-bg-subtle` | gray 2 | Sunken areas: console fields, copied values, the hosted card's other ways in |
-| `--lx-surface` | `#ffffff` / `#10163a` | Cards |
-| `--lx-surface-raised` | `#ffffff` / `#141b44` | Popovers, menus, dialogs |
+| `--lx-surface` | `#fffdf7` / `#10163a` | Cards (paper white, or white for a brand with its own accent) |
+| `--lx-surface-raised` | `#fffdf7` / `#141b44` | Popovers, menus, dialogs |
 | `--lx-overlay` | `#04061a` / `#02030f` | The scrim: 55% under a dialog, 10% under a sheet |
 | `--lx-fill`, `--lx-fill-hover`, `--lx-fill-pressed` | gray 3, 4, 5 | Neutral component backgrounds |
 | `--lx-hover`, `--lx-hover-strong` | translucent ink or white | A hover laid over any surface |
@@ -61,38 +70,92 @@ step) and sends it to the frame (`--b-accent-a1` …); the token file doesn't us
 | `--lx-fg-muted` | gray 11 | Secondary text, help, captions |
 | `--lx-fg-subtle` | gray 10 | Placeholders only |
 | `--lx-border` | gray 6 | Dividers, card hairlines |
-| `--lx-border-interactive` | gray 7 | Inputs, the flush card's edge |
-| `--lx-border-strong` | gray 8 | Strong borders, the scrollbar, a neutral status dot |
+| `--lx-border-interactive` | gray 7 | The section rule, the flush card's edge |
+| `--lx-border-strong` | gray 8 | A field's border (3:1), strong borders, the scrollbar, a neutral status dot |
 | `--lx-ring` | accent 8 | The focus ring |
-| `--lx-solid`, `--lx-solid-hover` | accent 9, 10 | The primary button, the selection |
+| `--lx-solid`, `--lx-solid-hover` | accent 9, 10 | Selections, fills, charts, checked controls |
 | `--lx-on-solid` | the chosen label | Text and icons on `--lx-solid` |
+| `--lx-primary`, `--lx-primary-hover`, `--lx-on-primary` | `#0c1240`, `#1b2463`, `#fbf3e0` / `#fbf3e0`, `#e8dbb8`, `#070b24`; the accent for a brand with its own | The one primary button |
 | `--lx-accent-soft`, `--lx-accent-soft-hover` | accent 3, 4 | A tint of the accent |
 | `--lx-accent-fg` | accent 11 | Links, text actions |
 | `--lx-{s}-solid`, `--lx-{s}-on-solid`, `--lx-{s}-soft`, `--lx-{s}-fg` | status 9, label, 3, 11 | For `s` in `danger`, `success`, `warning`, `info` |
 
-The Layer 3 tokens: `--lx-tray` and `--lx-tray-strong` (a tray's fill), `--lx-input-bg` (the hosted field),
-`--lx-shadow-action` (the primary button's tinted shadow).
+The Layer 3 tokens: `--lx-tray` and `--lx-tray-strong` (a tray's fill), `--lx-input-bg` (a field's ground: the card's
+colour), `--lx-shadow-action` (`none`: the primary's glow is gone, the token stays).
+
+Three groups are defined for Lullaby's own pages and are **not public**, so custom CSS has no promise about them:
+`--lx-lit`, the faces (`--lx-font-sans`, `--lx-font-display`, `--lx-font-mono`; [Type](./type.mdx)) and the website's own
+values (`--lx-site-*`, the night sky's blues, lines and text colours, which the sky panel reads).
 
 Status hues: danger is red, success green, warning amber, info blue. Their solids take a white label, except warning's,
 which takes `#1a1a22`.
 
-## Lullaby's default
+## The primary
 
-The default palette follows the app icon (night navy, cream, horizon blue):
+`--lx-solid` is not only the primary button: it also fills selected rows and segments, the active tab, checked
+checkboxes and switches, meters and charts. Those stay on the accent. The one primary button has tokens of its own:
 
-| | Light | Dark |
+| Token | Paper | Night | In a frame with its own accent |
+|---|---|---|---|
+| `--lx-primary` | `#0c1240` | `#fbf3e0` | `var(--lx-solid)` |
+| `--lx-primary-hover` | `#1b2463` | `#e8dbb8` | `var(--lx-solid-hover)` |
+| `--lx-on-primary` | `#fbf3e0` | `#070b24` | `var(--lx-on-solid)` |
+
+The defaults are hex, so a brand with no accent of its own (a grey tint, a font or a logo only) gets Lullaby's navy or
+cream, not its grey tint's step 12. A brand has its own accent when its accent step 9 differs from Lullaby's in either
+theme: the frame carries `data-own-greys` then, and its primary is the accent. Only the vendored `Button`'s default
+variant and the hosted frame's stylesheet read the primary (`npm run check:design`). The public aliases `--primary-fill`,
+`--primary-fill-pressed` and `--on-primary` point to these three; `--primary` and `--primary-foreground` still point
+to `--lx-solid`.
+
+## The lit colour
+
+`--lx-lit` is gold in night (`#efcf92`) and paper gold in paper (`#8a5a12`, 5.47:1 on the paper ground and 5.81:1 on
+paper white). It marks places, not content: the shell's mark for the current page, the moon, and the sky panel's glow.
+It is allowed in three files only (`Sidebar.tsx`, `HalftoneMoon.tsx`, `SkyPanel.tsx`), colours no text and never
+draws the focus ring, so the accent stays the one emphasis in a page's content. The hosted pages show none.
+
+## Lullaby's default: night and paper
+
+Night is the website's look: an ink ground, cream text and a lavender accent. Paper is its light twin, on cream and
+navy. Both follow the app icon (night navy, cream, horizon blue):
+
+| | Paper | Night |
 |---|---|---|
-| Page (gray 1) | `#f8f6f1` cream | `#070b24` night |
-| Card (`--lx-surface`) | `#ffffff` | `#10163a` |
-| Text (gray 12) | `#0c1240` navy | `#f4eedf` cream |
-| Solid (accent 9) and label | `#2b3fd0` with white, 7.7:1 | `#8fa2ff` with `#1a1a22`, 7.2:1 (white would be 2.4:1) |
-| Links (accent 11) | `#324bc2`, 6.7:1 on the page | `#b6c4fd`, 11.4:1 on the page |
+| Page (gray 1) | `#f8f6f1` cream | `#070b24` ink |
+| Card (`--lx-surface`) | `#fffdf7` paper white | `#10163a` |
+| Text (gray 12) | `#0c1240` navy | `#fbf3e0` cream |
+| Accent solid (accent 9) and label | `#2b3fd0` with white, 7.7:1 | `#8fa2ff` with `#1a1a22`, 7.2:1 (white would be 2.4:1) |
+| Primary button and label | `#0c1240` with `#fbf3e0`, 16.15:1 | `#fbf3e0` with `#070b24`, 17.55:1 |
+| Links (accent 11) | `#324bc2`, 7.07:1 on the card | `#b6c4fd`, 11.4:1 on the page |
 | Focus ring (accent 8) | `#5e81fc`, 3.2:1 on the page | `#6775b7`, 4.4:1 on the page |
-| Strong border (gray 8) | `#8f8a7e`, 3.2:1 on the page | `#6571b4`, 4.2:1 on the page |
+| Field border (gray 8) | `#8f8a7e`, 3.38:1 on the card | `#6571b4`, 3.82:1 on the card |
 
-The greys lean warm toward cream in light and toward navy in dark. Lullaby's mark (`Logo.tsx`) keeps its icon colours
-whatever the brand. The server's copy of these scales (`default_scales()` in `color.rs`) and the emails' default
-colours are kept equal to the token table by tests.
+The greys lean warm toward cream in paper and toward navy in night. Lullaby's mark (`Logo.tsx`) keeps its icon colours
+whatever the brand. The server's copy of these scales (`default_scales()` in `color.rs`), its font stacks and the
+emails' default colours are kept equal to the token table by tests.
+
+### The measured pairs
+
+Every pair below is a test (`color.rs`, and `web/src/styles/tokens.contrast.test.ts`, which reads the generated token
+file), in both themes. Ground is the page (paper `#f8f6f1`, night `#070b24`); card is `--lx-surface` (paper `#fffdf7`,
+night `#10163a`).
+
+| Pair | Paper | Night | Minimum |
+|---|---|---|---|
+| `--lx-fg` on ground | 16.53 | 17.55 | 4.5 |
+| `--lx-fg` on card | 17.55 | 15.86 | 4.5 |
+| `--lx-fg-muted` on card | 7.66 | 10.11 | 4.5 |
+| `--lx-fg-subtle` on card | 4.79 | 6.82 | 4.5 |
+| `--lx-lit` on ground | 5.47 | 12.94 | 3 (a mark) |
+| `--lx-lit` on card | 5.81 | 11.70 | 3 (a mark) |
+| `--lx-ring` on ground | 3.23 | 4.44 | 3 |
+| `--lx-ring` on card | 3.43 | 4.01 | 3 |
+| Field border (`--lx-border-strong`) on card | 3.38 | 3.82 | 3 |
+| `--lx-on-primary` on `--lx-primary` | 16.15 | 17.55 | 4.5 |
+| `--lx-on-primary` on `--lx-primary-hover` | 12.84 | 14.09 | 4.5 |
+| `--lx-danger-fg` on card | 5.47 | 6.04 | 4.5 |
+| `--lx-warning-fg` on card | 6.22 | 10.45 | 4.5 |
 
 ## How a brand's scales are made
 
@@ -106,12 +169,17 @@ the brand is saved (`crates/common/src/branding/color.rs`):
 4. **The other accent steps** take the input's hue at fixed lightness curves, with a share of its chroma. Step 8 is
    nudged until it reaches 3:1 on step 1, step 11 until it reaches 4.5:1 on step 2, and step 12 stays beyond step 11.
 5. **The greys** take the grey tint's hue, else the accent's, at a very low chroma (0.009 in light, 0.02 in dark); a
-   colourless source gives neutral greys. Step 11 is nudged to 4.5:1 on step 2, step 12 to 7:1 on step 1.
+   colourless source gives neutral greys. Step 8, a bordered field's edge, is nudged until it reaches 3:1 on step 1 in
+   light (a white card is lighter than step 1) and on step 3 in dark (the lightest ground a night card made from these
+   greys uses). Step 11 is nudged to 4.5:1 on step 2, step 12 to 7:1 on step 1.
 6. **The dark primary**, when none is set, is the light one if it reaches 3:1 on the dark card, else the light one
    mixed toward white until it does and a label reaches 4.5:1.
 
 OKLCH is used because equal steps of its lightness look equal. Each layer stores its scales with the inputs they came
-from; a page reuses them while the inputs still match.
+from and the version of the generator that made them; a page reuses them while the inputs still match and the version
+is the current one. Scales stored by an older version (the grey step 8 nudge and the new night greys changed what the
+generator makes) are generated again from their inputs when a page is served, and rewritten the next time the brand is
+saved. A brand that saved only a logo has no colour inputs, so it gets Lullaby's current defaults.
 
 ## The contrast gate
 

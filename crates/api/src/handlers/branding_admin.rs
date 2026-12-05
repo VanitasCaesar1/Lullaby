@@ -228,7 +228,7 @@ pub struct FontOption {
 }
 
 const FONT_LABELS: &[(Font, &str)] = &[
-    (Font::Default, "Manrope (bundled)"),
+    (Font::Default, "Instrument Sans and Fraunces (bundled)"),
     (Font::System, "System UI"),
     (Font::Humanist, "Humanist sans"),
     (Font::Geometric, "Geometric sans"),

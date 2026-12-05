@@ -540,7 +540,7 @@ pub struct EmailLook {
     pub on_primary_dark: String,
     /// Links in dark mode: accent step 11, dark.
     pub link_color_dark: String,
-    /// The brand's CSS font stack; the mail appends system fallbacks. Empty: Manrope.
+    /// The brand's CSS font stack; the mail appends system fallbacks. Empty: Instrument Sans.
     pub font_stack: String,
     /// The corner radius of buttons, the card and the code box, in px. More than
     /// [`MAX_RADIUS_PX`] is drawn at [`MAX_RADIUS_PX`].
@@ -602,7 +602,7 @@ const DEFAULT_LINK: &str = "#324bc2";
 const DEFAULT_BUTTON_DARK: &str = "#8fa2ff";
 const DEFAULT_ON_BUTTON_DARK: &str = "#1a1a22";
 const DEFAULT_LINK_DARK: &str = "#b6c4fd";
-const DEFAULT_FONT: &str = "Manrope";
+const DEFAULT_FONT: &str = "Instrument Sans";
 const DEFAULT_RADIUS_PX: u8 = 12;
 
 /// The fixed neutrals of every mail (the hosted frame's grey steps 12, 11, 6 and 1, and the
@@ -653,7 +653,7 @@ struct Palette {
 
 /// `raw` as a CSS font-family list that is safe in a `style` attribute, with system fallbacks
 /// before its generic family: names of letters, digits, spaces, `-` and `_` only (quoted when
-/// they hold a space); anything else is dropped. Nothing usable: Manrope.
+/// they hold a space); anything else is dropped. Nothing usable: Instrument Sans.
 fn font_family(raw: &str) -> String {
     const GENERIC: [&str; 5] = ["sans-serif", "serif", "monospace", "cursive", "fantasy"];
     let mut names: Vec<String> = raw
@@ -2893,7 +2893,7 @@ mod tests {
     fn the_default_look_is_lullabys_own_scales() {
         let own = super::EmailLook::from_scales(
             &crate::branding::color::default_scales(),
-            "Manrope",
+            "Instrument Sans",
             1.5,
             None,
             std::collections::BTreeMap::new(),
@@ -2905,7 +2905,7 @@ mod tests {
         );
         let html = EmailTemplate::Welcome { user_name: None }.render_html(&B);
         assert!(
-            html.contains("font-family: Manrope, -apple-system,"),
+            html.contains("font-family: 'Instrument Sans', -apple-system,"),
             "{html}"
         );
         assert!(html.contains("border-radius: 12px;"), "{html}");
@@ -3228,8 +3228,13 @@ mod tests {
     fn font_stacks_keep_names_and_gain_system_fallbacks() {
         use super::font_family;
         assert_eq!(
-            font_family("Manrope"),
-            "Manrope, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+            font_family("Instrument Sans"),
+            "'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        );
+        // The default brand's stack: its names are kept, its system faces are not repeated.
+        assert_eq!(
+            font_family(crate::branding::Font::Default.stack()),
+            "'Instrument Sans Variable', 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
         );
         assert_eq!(
             font_family("Charter, 'Bitstream Charter', Georgia, serif"),
@@ -3239,8 +3244,8 @@ mod tests {
             font_family("x;background:url(a), \"Inter\""),
             "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
         );
-        assert!(font_family("\"><script>").starts_with("Manrope, "));
-        assert!(font_family("").starts_with("Manrope, "));
+        assert!(font_family("\"><script>").starts_with("'Instrument Sans', "));
+        assert!(font_family("").starts_with("'Instrument Sans', "));
     }
 
     #[test]

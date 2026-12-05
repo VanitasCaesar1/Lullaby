@@ -5,18 +5,25 @@
 // `rounded-1`…, `shadow-raised`…). The dark values are written once here and emitted for both the `data-theme`
 // selector and the media query, so the two can't drift.
 //
-//   node scripts/gen-tokens.mjs           write tokens.css
-//   node scripts/gen-tokens.mjs --check   fail when tokens.css is not what the table makes (npm run check:design runs it)
+// It also writes the website's copy, ../site/app/lx-tokens.css (docs/designs/night-design-system.md, "The website reads
+// the table"): the same scales, semantic tokens, radii, space and motion for `:root` (paper) and `.dark`/`.lx-night`
+// (night), with no hosted-frame blocks, aliases, Tailwind theme or faces.
+//
+//   node scripts/gen-tokens.mjs           write tokens.css and, when ../site/app exists, lx-tokens.css
+//   node scripts/gen-tokens.mjs --check   fail when either is not what the table makes (npm run check:design runs it)
 //
 // The default accent comes from the app icon's horizon blue (#2b3fd0; dark #8fa2ff) on OKLCH lightness and chroma
 // curves; the greys tint toward the icon's cream (light) and navy (dark). Status scales are fixed: a brand never
 // changes them. An operator's brand replaces the accent and grey scales on the hosted frame only (lib/branding.ts).
+import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const target = path.join(webRoot, 'src/styles/tokens.css')
+const siteDir = path.resolve(webRoot, '../site/app')
+const siteTarget = path.join(siteDir, 'lx-tokens.css')
 
 // ── Layer 1: 12-step scales. Step jobs: 1 page, 2 subtle background, 3–5 component rest/hover/pressed, 6 border,
 // 7 interactive border, 8 strong border and focus ring, 9 solid fill, 10 its hover, 11 low-contrast text,
@@ -26,11 +33,12 @@ export const scales = {
     light: ['#f8faff', '#f1f4fe', '#e3ebfe', '#d6e2fe', '#c8d7fe', '#b6c9fe', '#9ab4ff', '#5e81fc', '#2b3fd0', '#2230b9', '#324bc2', '#182664'],
     dark: ['#0d0f17', '#131520', '#1d223b', '#242b4c', '#2d355b', '#39416d', '#475183', '#6775b7', '#8fa2ff', '#a2b3fe', '#b6c4fd', '#e9eefe'],
   },
-  // Cream (light) and navy (dark). Steps 1–8 keep the values the soft look has always used; step 6 (dividers) sits
-  // lighter than 5, as the soft look's hairlines always have.
+  // Cream (light) and navy (dark). Paper's steps keep the values the soft look has always used; step 6 (dividers) sits
+  // lighter than 5, as the soft look's hairlines always have. Night's steps 6, 7, 10, 11 and 12 are the website's: its
+  // hairline and strong rule (rgb(182 196 253 / 0.14) and 0.28 over ink, as solid hex), its muted and body text, cream.
   gray: {
     light: ['#f8f6f1', '#f0ede5', '#edeae2', '#e8e4da', '#e3dfd4', '#ebe7dd', '#dcd7cb', '#8f8a7e', '#827e72', '#757165', '#4a5075', '#0c1240'],
-    dark: ['#070b24', '#0b1030', '#171e4a', '#1d2556', '#222b5e', '#1b2250', '#283166', '#6571b4', '#7682c4', '#8590cc', '#aab0d6', '#f4eedf'],
+    dark: ['#070b24', '#0b1030', '#171e4a', '#1d2556', '#222b5e', '#202542', '#383f61', '#6571b4', '#7682c4', '#949fd4', '#b9c3ef', '#fbf3e0'],
   },
   // Radix's red, green, amber and blue, with step 9 dark enough for its label at 4.5:1 and steps 3 and 11 the values
   // the console has always used.
@@ -56,14 +64,31 @@ export const scales = {
 const statusLabel = { danger: ['#ffffff', '#ffffff'], success: ['#ffffff', '#ffffff'], warning: ['#1a1a22', '#1a1a22'], info: ['#ffffff', '#ffffff'] }
 const statusHue = { danger: 'red', success: 'green', warning: 'amber', info: 'blue' }
 
+// Values Rust agrees with, each a one-line string constant so `default_scales_match_the_web_token_table`
+// (crates/common/src/branding/color.rs) finds it by name. Colours: the primary (cream and navy, Lullaby's own default
+// button) and the lit colour (gold in night, paper gold in paper). Faces: named here, loaded by index.css.
+const primaryPaper = '#0c1240'
+const primaryNight = '#fbf3e0'
+const primaryHoverPaper = '#1b2463'
+const primaryHoverNight = '#e8dbb8'
+const onPrimaryPaper = '#fbf3e0'
+const onPrimaryNight = '#070b24'
+const litPaper = '#8a5a12'
+const litNight = '#efcf92'
+const fontSans = "'Instrument Sans Variable', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif"
+const fontDisplay = "'Fraunces Lullaby', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif"
+const fontMono = "'JetBrains Mono Variable', ui-monospace, Menlo, Consolas, monospace"
+// The hosted frame loads no monospace file, so it names the system stack only.
+const fontMonoFrame = 'ui-monospace, Menlo, Consolas, monospace'
+
 // ── Layer 2: the only colour names components use. [light, dark]; a string is the same in both.
 const v = (name) => `var(--lx-${name})`
 export const semantic = {
   // Backgrounds and surfaces
   bg: v('gray-1'),
   'bg-subtle': v('gray-2'),
-  surface: ['#ffffff', '#10163a'],
-  'surface-raised': ['#ffffff', '#141b44'],
+  surface: ['#fffdf7', '#10163a'],
+  'surface-raised': ['#fffdf7', '#141b44'],
   overlay: ['#04061a', '#02030f'],
   // Neutral component backgrounds (steps 3–5) and the translucent hovers laid over any surface.
   fill: v('gray-3'),
@@ -82,6 +107,17 @@ export const semantic = {
   'border-interactive': v('gray-7'),
   'border-strong': v('gray-8'),
   ring: v('accent-8'),
+  // The primary: the one primary button's fill, its hover and its label. Hex, so a hosted brand without its own accent
+  // keeps Lullaby's cream and navy; `.sf[data-branded][data-own-greys]` points them at the accent (see `build`).
+  primary: [primaryPaper, primaryNight],
+  'primary-hover': [primaryHoverPaper, primaryHoverNight],
+  'on-primary': [onPrimaryPaper, onPrimaryNight],
+  // The lit colour: Lullaby's own, in the shell and on the sky panel only (check:design). Not public.
+  lit: [litPaper, litNight],
+  // Faces. Not public; the frame's brand writes its own `--lx-font-sans` and `--lx-font-display`.
+  'font-sans': fontSans,
+  'font-display': fontDisplay,
+  'font-mono': fontMono,
   // Accent
   solid: v('accent-9'),
   'solid-hover': v('accent-10'),
@@ -96,26 +132,43 @@ export const semantic = {
     [`${s}-soft`, v(`${hue}-3`)],
     [`${s}-fg`, v(`${hue}-11`)],
   ])),
-  // Elevation: flat has none; raised (cards, trays), popover (menus, selects), dialog (dialogs, sheets). Dark shows
-  // height as a lighter surface, so its shadows only separate.
-  'shadow-raised': ['0 10px 28px rgba(12, 18, 64, 0.06), 0 1px 3px rgba(12, 18, 64, 0.06)', '0 10px 28px rgba(0, 0, 0, 0.34), 0 1px 3px rgba(0, 0, 0, 0.3)'],
+  // Elevation: flat has none; raised is a hairline (the parts that still draw a card get an edge, not a lift), popover
+  // (menus, selects) and dialog (dialogs, sheets) are overlays and keep their shadows. Dark shows height as a lighter
+  // surface, so its shadows only separate. Inputs get a border instead of an inset shadow.
+  'shadow-raised': '0 0 0 1px var(--lx-border)',
   'shadow-popover': ['0 12px 32px rgba(12, 18, 64, 0.1), 0 2px 6px rgba(12, 18, 64, 0.06)', '0 12px 32px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3)'],
   'shadow-dialog': ['0 24px 64px rgba(12, 18, 64, 0.16), 0 4px 12px rgba(12, 18, 64, 0.08)', '0 24px 64px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.35)'],
-  'shadow-inset': ['inset 0 1px 2px rgba(12, 18, 64, 0.07), inset 0 -1px 0 rgba(255, 255, 255, 0.7)', 'inset 0 1px 3px rgba(0, 0, 0, 0.45), inset 0 -1px 0 rgba(255, 255, 255, 0.04)'],
+  'shadow-inset': 'none',
   // Layer 3: the few components with tokens of their own.
   tray: [v('gray-3'), '#04061a'],
   'tray-strong': [v('gray-5'), '#04061a'],
-  'input-bg': ['#ffffff', v('gray-3')],
-  'shadow-action': [
-    '0 6px 16px color-mix(in srgb, var(--lx-solid) 24%, transparent), 0 1px 3px color-mix(in srgb, var(--lx-solid) 20%, transparent)',
-    '0 6px 16px color-mix(in srgb, var(--lx-solid) 30%, transparent), 0 1px 3px rgba(0, 0, 0, 0.3)',
-  ],
+  'input-bg': v('surface'),
+  // The primary's coloured glow is gone; the token stays.
+  'shadow-action': 'none',
+}
+
+// Lullaby's website has values with no product job; they are written to lx-tokens.css (the website) and to tokens.css
+// (the sky panel reads them), never listed as public. The website is always night, so one value each.
+export const site = {
+  below: '#0b1035',
+  sky: '#0f1647',
+  horizon: '#142090',
+  dusk: '#2238c8',
+  paper: '#fffdf7',
+  'gold-deep': '#e2b874',
+  text: '#dfe3f7',
+  lede: '#c6cdf1',
+  faint: '#4a5490',
+  line: 'rgb(182 196 253 / 0.14)',
+  'line-strong': 'rgb(182 196 253 / 0.28)',
+  surface: 'rgb(4 6 26 / 0.55)',
+  chrome: 'rgb(4 6 26)',
 }
 
 // Today's names, kept as aliases for one release (operators' custom CSS reads them), then removed. Lullaby's own
 // code uses the --lx-* names only (npm run check:design).
 export const aliases = {
-  '--primary-fill': v('solid'), '--on-primary': v('on-solid'), '--primary-fill-pressed': v('solid-hover'),
+  '--primary-fill': v('primary'), '--on-primary': v('on-primary'), '--primary-fill-pressed': v('primary-hover'),
   '--primary-text': v('accent-fg'), '--shadow-action': v('shadow-action'),
   '--c-data': v('info-fg'), '--c-data-secondary': v('blue-9'), '--c-data-surface': v('info-soft'),
   '--c-error': v('danger-fg'), '--c-error-surface': v('danger-soft'),
@@ -140,7 +193,9 @@ export const aliases = {
 // hosted frame only; the frame sets them and these are declared again there (see the `:root, .sf` block).
 const px = (n) => `${n}px`
 export const space = [4, 8, 12, 16, 24, 32, 40, 48, 64]
-export const radii = [4, 8, 12, 16, 24, 28]
+export const radii = [4, 8, 12, 16, 16, 16]
+// What saved `square`, `subtle` and `pill` corners keep: the steps 5 and 6 and the control radius they always had.
+export const legacyCornerBases = { 5: 24, 6: 28, control: 14, controlCap: 16 }
 export const dims = {
   'radius-factor': '1',
   density: '1',
@@ -149,9 +204,9 @@ export const dims = {
   'radius-full': '9999px',
   // The fixed shape of a logo or app mark: it never follows the factor.
   'radius-mark': '10px',
-  // Inputs follow the factor up to 16px and never become pills; buttons, segmented controls and tags are pills at
+  // Inputs follow the factor up to 12px and never become pills; buttons, segmented controls and tags are pills at
   // the soft default (the frame narrows them for square and subtle corners).
-  'radius-control': 'min(calc(14px * var(--lx-radius-factor)), 16px)',
+  'radius-control': 'min(calc(8px * var(--lx-radius-factor)), 12px)',
   'radius-button': 'var(--lx-radius-full)',
   'control-sm': 'calc(2.5rem * var(--lx-density))',
   'control-md': 'calc(2.75rem * var(--lx-density))',
@@ -168,17 +223,18 @@ export const dims = {
   'ease-out': 'cubic-bezier(0.23, 1, 0.32, 1)',
 }
 
-// ── Type: one scale. [size, line height, tracking].
+// ── Type: one scale. [size, line height, tracking, weight]. The face is not part of a step (Tailwind's theme has no
+// per-step family): title, heading and display are set in Fraunces by the parts that draw them (`font-display`).
 export const type = {
-  caption: [12, 16],
-  label: [13, 18],
-  'body-sm': [14, 20],
-  body: [15, 22],
-  input: [16, 24],
-  'title-sm': [18, 24, '-0.01em'],
-  title: [22, 28, '-0.01em'],
-  heading: [26, 32, '-0.02em'],
-  display: [32, 38, '-0.02em'],
+  caption: [12, 16, '0', 400],
+  label: [13, 18, '0', 500],
+  'body-sm': [14, 20, '0', 400],
+  body: [15, 22, '0', 400],
+  input: [16, 24, '0', 400],
+  'title-sm': [18, 24, '-0.005em', 600],
+  title: [22, 28, '-0.01em', 500],
+  heading: [26, 32, '-0.015em', 500],
+  display: [32, 38, '-0.02em', 500],
 }
 
 const elevations = ['raised', 'popover', 'dialog', 'inset', 'action']
@@ -231,10 +287,20 @@ function ownGreysDark() {
   return [...lines, ...al].join('\n')
 }
 
+/**
+ * The light card of a brand with its own accent: white, not Lullaby's paper white. That keeps a cool-grey brand off a
+ * cream card and keeps the save-time contrast gate (which checks a brand's links against `LIGHT_SURFACE`, #ffffff)
+ * correct. `--lx-input-bg` follows `--lx-surface`.
+ */
+const ownCardLight = '#ffffff'
+function ownCardLightLines() {
+  return ['surface', 'surface-raised'].map((n) => decl(`lx-${n}`, ownCardLight))
+}
+
 /** The light values of the tokens `ownGreysDark` changes. */
 function ownGreysLight() {
   const names = ['surface', 'surface-raised', 'tray', 'tray-strong']
-  const lines = names.map((n) => decl(`lx-${n}`, semantic[n][0]))
+  const lines = names.map((n) => (n === 'surface' || n === 'surface-raised' ? decl(`lx-${n}`, ownCardLight) : decl(`lx-${n}`, semantic[n][0])))
   const own = new Set(names.map((n) => `var(--lx-${n})`))
   const al = Object.entries(aliases).filter(([, val]) => own.has(val)).map(([k, val]) => decl(k.slice(2), val))
   return [...lines, ...al].join('\n')
@@ -290,6 +356,22 @@ ${frameBlock('dark').replace(/^/gm, '  ').replace(/^ +$/gm, '')}
   }
 }
 
+/*
+ * A brand with its own accent shows its accent as the primary (a brand without one keeps Lullaby's cream and navy,
+ * which are hex and never redeclared above). The values are references, so they resolve against the frame's accent in
+ * whichever theme is active; one block covers paper, night and the forced-light preview.
+ */
+.sf[data-branded][data-own-greys] {
+  --lx-primary: var(--lx-solid);
+  --lx-primary-hover: var(--lx-solid-hover);
+  --lx-on-primary: var(--lx-on-solid);
+}
+
+/* …and a white card in paper, which the dark card below replaces in night. */
+.sf[data-branded][data-own-greys] {
+${ownCardLightLines().join('\n')}
+}
+
 /* A brand with its own greys gets a dark card made from them. */
 :root[data-theme='dark'] .sf[data-branded][data-own-greys],
 .dark .sf[data-branded][data-own-greys],
@@ -316,6 +398,26 @@ ${frameBlock('light')}
 .sf {
 ${Object.entries(dims).map(([k, val]) => decl(`lx-${k}`, val)).join('\n')}
 }
+
+/*
+ * Saved \`square\`, \`subtle\` and \`pill\` corners keep the radii they had (legacyCornerBases in the table): \`rounded\` is the
+ * default and means Lullaby's corners, so it follows the new, smaller values above.
+ */
+.sf:is([data-corners='square'], [data-corners='subtle'], [data-corners='pill']) {
+  --lx-radius-5: calc(${legacyCornerBases[5]}px * var(--lx-radius-factor));
+  --lx-radius-6: calc(${legacyCornerBases[6]}px * var(--lx-radius-factor));
+  --lx-radius-control: min(calc(${legacyCornerBases.control}px * var(--lx-radius-factor)), ${legacyCornerBases.controlCap}px);
+}
+
+/* The hosted pages load no monospace file: the frame keeps a system monospace. */
+.sf {
+${decl('lx-font-mono', fontMonoFrame)}
+}
+
+/* The website's own values (the sky panel reads them); not public tokens. */
+:root {
+${Object.entries(site).map(([k, val]) => decl(`lx-site-${k}`, val)).join('\n')}
+}
 `)
   out.push(`@media (prefers-reduced-motion: reduce) {
   :root,
@@ -326,11 +428,12 @@ ${Object.entries(dims).map(([k, val]) => decl(`lx-${k}`, val)).join('\n')}
 }
 `)
   const theme = [
-    '  /* Type: text-caption … text-display. */',
-    ...Object.entries(type).flatMap(([k, [size, lh, track]]) => [
+    '  /* Type: text-caption … text-display, each with its line height, tracking and weight. */',
+    ...Object.entries(type).flatMap(([k, [size, lh, track, weight]]) => [
       decl(`text-${k}`, px(size)),
       decl(`text-${k}--line-height`, px(lh)),
-      ...(track ? [decl(`text-${k}--letter-spacing`, track)] : []),
+      ...(track !== '0' ? [decl(`text-${k}--letter-spacing`, track)] : []),
+      decl(`text-${k}--font-weight`, String(weight)),
     ]),
     '  /* Radius: rounded-1 … rounded-6 follow the radius factor; rounded-mark is the fixed shape of a logo or app mark. */',
     ...radii.map((_, i) => decl(`radius-${i + 1}`, `var(--lx-radius-${i + 1})`)),
@@ -357,36 +460,90 @@ ${Object.entries(dims).map(([k, val]) => decl(`lx-${k}`, val)).join('\n')}
   return out.join('\n')
 }
 
+/**
+ * The website's copy of the table (site/app/lx-tokens.css): every Layer 1 scale, the semantic tokens (primary and lit
+ * included), the radii, space and motion, with the density and radius factor they read, and the website's own values.
+ * Paper is `:root`; night is `.dark` and `.lx-night`. It leaves out the hosted frame's blocks, the aliases, the
+ * Tailwind theme, the faces and the reduced-motion block: the website loads its own fonts and keeps its own rule.
+ */
+function buildSite() {
+  const faces = new Set(['font-sans', 'font-display', 'font-mono'])
+  const scheme = (name) => {
+    const i = name === 'light' ? 0 : 1
+    const lines = []
+    for (const [hue, sc] of Object.entries(scales)) {
+      lines.push(sc[name].map((hex, n) => `--lx-${hue}-${n + 1}: ${hex};`).join(' '))
+    }
+    const sem = Object.entries(semantic).filter(([k]) => !faces.has(k)).map(([k, val]) => decl(`lx-${k}`, Array.isArray(val) ? val[i] : val))
+    return [...lines.map((l) => `  ${l}`), '', ...sem].join('\n')
+  }
+  return `/*
+ * Lullaby's design tokens for the website. Generated by web/scripts/gen-tokens.mjs from the product's token table: edit
+ * that, then run \`node scripts/gen-tokens.mjs\` in web/. \`npm run check:design\` there fails when this file is stale.
+ *
+ * :root holds paper; .dark and .lx-night hold night. Nothing here is a hosted-frame block, an alias, a Tailwind theme
+ * entry or a face: the website loads its own font files and keeps its own reduced-motion rule.
+ */
+:root {
+${scheme('light')}
+
+${Object.entries(dims).map(([k, val]) => decl(`lx-${k}`, val)).join('\n')}
+
+${Object.entries(site).map(([k, val]) => decl(`lx-site-${k}`, val)).join('\n')}
+}
+
+.dark,
+.lx-night {
+  color-scheme: dark;
+${scheme('dark')}
+}
+`
+}
+
 /** Every custom property the token file defines (check-design reads it). */
 export function definedNames() {
   const names = new Set(Object.keys(aliases).map((k) => k.slice(2)))
   for (const hue of Object.keys(scales)) for (let n = 1; n <= 12; n += 1) names.add(`lx-${hue}-${n}`)
   for (const k of Object.keys(semantic)) names.add(`lx-${k}`)
   for (const k of Object.keys(dims)) names.add(`lx-${k}`)
+  for (const k of Object.keys(site)) names.add(`lx-site-${k}`)
   return names
 }
 
+/** Defined for Lullaby's own pages, with no promise to operators: the lit colour, the faces and the website's values. */
+const privateNames = new Set(['lx-lit', 'lx-font-sans', 'lx-font-display', 'lx-font-mono'])
+const isPrivate = (name) => privateNames.has(name) || name.startsWith('lx-site-')
+
 /**
- * The public tokens, for contracts/tokens.txt (npm run check:contracts): every `--lx-*` token the table defines, and
- * today's names kept as aliases, marked `alias`. Name to attributes.
+ * The public tokens, for contracts/tokens.txt (npm run check:contracts): every `--lx-*` token the table defines except
+ * the private ones (`--lx-lit`, the three `--lx-font-*` and `--lx-site-*`), and today's names kept as aliases, marked
+ * `alias`. Name to attributes.
  */
 export function publicTokens() {
   const tokens = new Map()
-  for (const name of definedNames()) if (name.startsWith('lx-')) tokens.set(`--${name}`, '')
+  for (const name of definedNames()) if (name.startsWith('lx-') && !isPrivate(name)) tokens.set(`--${name}`, '')
   for (const name of Object.keys(aliases)) tokens.set(name, 'alias')
   return tokens
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  const css = build()
+  // The website's output is skipped when ../site/app is absent (the Docker image's web stage copies only web/).
+  const outputs = [{ file: target, css: build(), name: 'src/styles/tokens.css' }]
+  if (existsSync(siteDir)) outputs.push({ file: siteTarget, css: buildSite(), name: '../site/app/lx-tokens.css' })
   if (process.argv.includes('--check')) {
-    const current = await readFile(target, 'utf8').catch(() => '')
-    if (current !== css) {
-      console.error('src/styles/tokens.css is stale: run `node scripts/gen-tokens.mjs`')
-      process.exit(1)
+    let stale = false
+    for (const { file, css, name } of outputs) {
+      const current = await readFile(file, 'utf8').catch(() => '')
+      if (current !== css) {
+        console.error(`${name} is stale: run \`node scripts/gen-tokens.mjs\``)
+        stale = true
+      }
     }
+    if (stale) process.exit(1)
   } else {
-    await writeFile(target, css)
-    console.log(`wrote ${path.relative(webRoot, target)}`)
+    for (const { file, css } of outputs) {
+      await writeFile(file, css)
+      console.log(`wrote ${path.relative(webRoot, file)}`)
+    }
   }
 }
