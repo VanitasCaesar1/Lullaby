@@ -113,6 +113,11 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
   (`passkey` + `uv`, or `totp`). The same goes for `POST /switch-org` into an organization that requires MFA. An
   organization-bound (SSO) session and an enrolment-only token are never raised.
 - `lullaby_info{version}` carries the server's version instead of `1.0.0`.
+- Signing in to an app that needs consent or the terms no longer sometimes ends on the identify step with "That took
+  too long. Sign in again." The steps after sign-in replace the page's history entry one after another, and the router
+  can render an earlier entry after the page has moved on; the hosted pages took that for Back onto a finished step.
+  They now ignore an entry that history has already moved past. Seen in the browser suite on the consent, terms and
+  device flows.
 
 ### Added
 
