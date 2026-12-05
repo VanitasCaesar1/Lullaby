@@ -1,12 +1,11 @@
 import { useState, useEffect, useCallback } from 'react'
 import { ErrorMessage, SuccessMessage } from '@/components/feedback/ErrorMessage'
 import { credentialsApi, securityApi, type Credential, type SecurityScore } from '@/lib/api'
-import { Button } from '@/components/shadcn/button'
 import { Link } from 'react-router'
 import { describeError } from '@/lib/errors'
-import { Mail, Phone, Key, Trash2, Star, Shield } from 'lucide-react'
+import { Mail, Phone, Key, Shield } from 'lucide-react'
 import { fmt } from '@/lib/utils'
-import { Card, EmptyState, ListSkeleton, SoftList, SoftListRow, SoftMeter, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
+import { Card, EmptyState, ListSkeleton, SoftList, SoftListRow, SoftMeter, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray, RowActions } from '@/components/soft/soft-kit'
 import { useConfirm } from '@/components/dashboard/shared'
 
 const typeIcon = (t: string) => {
@@ -92,18 +91,14 @@ export function Credentials() {
                         }
                         subtitle={`${typeLabel(cred.credential_type)} · Added ${fmt.date(cred.created_at)}`}
                         trailing={
-                          <span className="flex items-center gap-1">
-                            {!cred.is_primary && cred.is_verified && (
-                              <Button variant="ghost" size="icon-sm" onClick={() => handleSetPrimary(cred.id)} aria-label="Set as primary">
-                                <Star />
-                              </Button>
-                            )}
-                            {!cred.is_primary && (
-                              <Button variant="ghost" size="icon-sm" onClick={() => handleRemove(cred.id)} aria-label="Remove credential" className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]">
-                                <Trash2 />
-                              </Button>
-                            )}
-                          </span>
+                          <RowActions
+                            label={cred.identifier}
+                            qualifySingle
+                            actions={[
+                              { label: 'Set as primary', allowed: !cred.is_primary && cred.is_verified, onSelect: () => handleSetPrimary(cred.id) },
+                              { label: 'Remove', allowed: !cred.is_primary, destructive: true, onSelect: () => handleRemove(cred.id) },
+                            ]}
+                          />
                         }
                       />
                     )

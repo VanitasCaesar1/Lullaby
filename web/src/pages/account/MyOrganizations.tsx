@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/auth'
 import { accountOrgs, fetchTenants, type AccountOrgBrief } from '@/lib/api-helpers'
 import { orgsApi } from '@/lib/api/orgs'
 import { EmptyState, ListSkeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
-import { KindChip, RoleChips, StatusChip, errText } from './orgShared'
+import { KindChip, RoleList, StatusChip, errText } from './orgShared'
 import { useConfirm } from '@/components/dashboard/shared'
 
 interface Membership {
@@ -129,7 +129,7 @@ export function MyOrganizations() {
                     }
                     subtitle={
                       <span className="flex flex-wrap items-center gap-1.5">
-                        <RoleChips roles={row.roles} />
+                        <RoleList roles={row.roles} />
                         {row.inherited && <span>via parent organization</span>}
                       </span>
                     }

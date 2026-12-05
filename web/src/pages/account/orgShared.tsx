@@ -2,6 +2,7 @@ import { describeError } from '@/lib/errors'
 import { Toggle } from '@/components/shadcn/toggle'
 import { Copy } from 'lucide-react'
 import { Button } from '@/components/shadcn/button'
+import { RoleText } from '@/components/dashboard/shared'
 import { Notice, TintTag, type TagTone } from '@/components/soft/soft-kit'
 import type { AccountOrgInvitation, AccountOrgKind } from '@/lib/api-helpers'
 
@@ -41,11 +42,13 @@ export function StatusChip({ status }: { status: string }) {
   )
 }
 
-export function RoleChips({ roles }: { roles: string[] }) {
-  if (roles.length === 0) return <span className="text-label text-[var(--lx-fg-muted)]">No roles</span>
+/** An organization member's roles as text, no pills: the Owner in the foreground colour at 500, the rest muted. */
+export function RoleList({ roles, custom = [] }: { roles: string[]; custom?: { id: string; display_name: string }[] }) {
+  if (roles.length === 0 && custom.length === 0) return <span className="text-label text-[var(--lx-fg-muted)]">No roles</span>
   return (
     <>
-      {roles.map((r) => <TintTag key={r}>{r}</TintTag>)}
+      {roles.map((r) => <RoleText key={r} role={r} label={r} className="text-label" />)}
+      {custom.map((r) => <RoleText key={r.id} role={null} label={r.display_name} className="text-label" />)}
     </>
   )
 }
