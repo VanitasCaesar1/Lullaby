@@ -413,14 +413,14 @@ lx-root
   steps, errors, the branded preview with three sample brands, console list, dialog, empty state), in light and dark,
   in WebKit. Run before a release and on any change to `styles/`, `components/` or `branding/`.
 - **One source of truth:**
-  - The design docs (`docs/src/design/`) are the rules.
+  - The design docs (`site/content/docs/design/`) are the rules.
   - `.claude/skills/auth-ui/SKILL.md` is generated from them by a script.
   - The outdated `.cursor/` copy is deleted.
   - `tokens.css`'s header comment points to the docs.
 
 ### 10. Where the system is written
 
-`docs/src/design/` in Lullaby's mdBook, with one page each for:
+`site/content/docs/design/` in Lullaby's mdBook, with one page each for:
 - principles;
 - surfaces (what each may change);
 - colour, type, space and radius, elevation and motion;
@@ -433,7 +433,7 @@ lx-root
 - accessibility;
 - governance: how a token or part changes, who approves, how screenshots are updated.
 
-`docs/src/advanced/branding.md` becomes the operator's how-to and links into it.
+`site/content/docs/operations/branding.mdx` becomes the operator's how-to and links into it.
 
 ### Order of work
 
@@ -681,12 +681,12 @@ Paths are in the Lullaby repository. Every phase ends with these checks green:
 *   The console uses Lullaby's own tokens only.
 *   The operator's logo appears in the console header from the branding settings.
 
-#### 24. `docs/src/design/` (Create, one page per heading in section 10); `docs/src/SUMMARY.md`, `docs/src/advanced/branding.md` (Modify)
+#### 24. `site/content/docs/design/` (Create, one page per heading in section 10); `docs/src/SUMMARY.md`, `site/content/docs/operations/branding.mdx` (Modify)
 *   The design system, with live examples drawn from the screenshot baselines.
 *   `branding.md` becomes the operator's how-to and links to the branding contract.
 
 #### 25. `scripts/gen-agent-skill.mjs` (Create); `.claude/skills/auth-ui/SKILL.md` (Generated); `.cursor/skills/auth-ui/` (Delete); `AGENTS.md` (Modify)
-*   The skill is generated from `docs/src/design/` and checked in. `check:design` fails when it's stale.
+*   The skill is generated from `site/content/docs/design/` and checked in. `check:design` fails when it's stale.
 *   `AGENTS.md` points to the docs.
 
 #### 26. `CHANGELOG.md`, `ROADMAP.md` (Modify)

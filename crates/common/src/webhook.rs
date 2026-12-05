@@ -1,4 +1,4 @@
-//! Webhooks v2 (`docs/src/advanced/webhooks.md`).
+//! Webhooks v2 (`site/content/docs/clients/webhooks.mdx`).
 //!
 //! - [`HookEvent`]: the closed event catalogue, with Logto-style wire names.
 //! - [`HookEvent::for_audit_key`]: the one mapping from an audit key to a hook event. Hooks are
@@ -294,7 +294,7 @@ impl HookEvent {
     }
 }
 
-/// The audit keys an organization's own webhook may hear (`docs/src/advanced/webhooks.md`,
+/// The audit keys an organization's own webhook may hear (`site/content/docs/clients/webhooks.mdx`,
 /// "Review resolution" 1). Selection is by audit key, never by hook event: `Security.Alert`
 /// covers account and platform keys too, which an organization must never see.
 ///
@@ -641,7 +641,7 @@ impl WebhookPayload {
 pub const ORGANIZATION_ALERT_METADATA_KEYS: &[&str] = &["alert", "user_id", "method"];
 
 /// The `metadata` of a `Security.Alert` delivery: the part every alert carries
-/// (`docs/src/advanced/webhooks.md`). The two places that raise alerts
+/// (`site/content/docs/clients/webhooks.mdx`). The two places that raise alerts
 /// (`handlers/security_alert.rs`) build their metadata from this struct, and
 /// `contracts/webhooks/Security.Alert.v1.json` is its schema, so the wire shape and the contract
 /// cannot drift apart.

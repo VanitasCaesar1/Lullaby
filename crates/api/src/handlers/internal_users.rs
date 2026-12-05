@@ -1,4 +1,4 @@
-//! A person's profile for a machine client (`docs/src/advanced/machine-clients.md`).
+//! A person's profile for a machine client (`site/content/docs/clients/machine-clients.mdx`).
 //!
 //! `GET /internal/users/:user_id` (scope `users:read`): `{id, status, email, email_verified,
 //! phone, phone_verified, name, avatar_url, created_at, updated_at, global_roles}`. `email` is

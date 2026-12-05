@@ -126,7 +126,7 @@ export function useStepUp(
   )
 
   const fields = !purpose ? null : (
-    <div className="flex flex-col gap-3 rounded-2xl border border-[var(--lx-border)] p-3.5" data-testid="step-up">
+    <div className="flex flex-col gap-3 rounded-4 border border-[var(--lx-border)] p-3.5" data-testid="step-up">
       <p className="m-0 text-body-sm font-medium leading-5 text-[var(--lx-fg)]">Confirm it's you</p>
       {methods.length > 1 && (
         <SegmentedControl

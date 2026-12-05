@@ -1,0 +1,27 @@
+{
+  "title": "Docs",
+  "root": true,
+  "pages": [
+    "index",
+    "---Getting started---",
+    "...getting-started",
+    "---Concepts---",
+    "...concepts",
+    "---Integration guides---",
+    "...guides",
+    "---Clients and services---",
+    "...clients",
+    "---Enterprise sign-in---",
+    "...enterprise",
+    "---Operations---",
+    "...operations",
+    "---Design system---",
+    "...design",
+    "---API reference---",
+    "...api",
+    "---Reference---",
+    "...reference",
+    "---Contributing---",
+    "...contributing"
+  ]
+}

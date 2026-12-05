@@ -17,3 +17,10 @@ export function usePageFrameClaim(kind: FrameClaimKind, enabled = true) {
     return () => claim(kind, false)
   }, [claim, kind, enabled])
 }
+
+/**
+ * Where a page's header goes: the sky panel's header slot (docs/designs/night-design-system.md, "The sky panel").
+ * `undefined` outside the shell, where `SoftPageHeader` draws in place; `null` in the shell until the slot exists,
+ * when it draws nothing (so a header's actions never mount twice); the slot's element after.
+ */
+export const PanelTargetContext = createContext<HTMLElement | null | undefined>(undefined)

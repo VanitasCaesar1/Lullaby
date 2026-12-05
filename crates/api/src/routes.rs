@@ -229,7 +229,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
             crate::ratelimit::public_rate_limit_middleware,
         ));
 
-    // The browser session of the Lullaby web app (docs/src/advanced/admin-console.md): the strict
+    // The browser session of the Lullaby web app (site/content/docs/operations/admin-console.mdx): the strict
     // rate limit on top of the public one, and the same-origin check inside the handlers.
     let web_session_routes = ClassedRoutes::public()
         .post("/web/session", crate::web_session::create_web_session)
@@ -1512,7 +1512,7 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
                 )),
         );
 
-    // Machine-client routes (`docs/src/advanced/machine-clients.md`): any machine client
+    // Machine-client routes (`site/content/docs/clients/machine-clients.mdx`): any machine client
     // holding the route's scope (`service_middleware`); no client id is special. These share the
     // strict rate limit, which runs first.
     let internal_routes = Router::new()
@@ -1771,6 +1771,9 @@ pub fn create_router_recorded(state: AppState) -> (Router, Vec<Recorded>) {
     (router, recorded)
 }
 
+/// The `Cache-Control` of `/fonts/*`: the files' names hold their content hash.
+const IMMUTABLE_FONT_CACHE_CONTROL: &str = "public, max-age=31536000, immutable";
+
 /// Assemble the full application: API routes, SPA/static fallback, and the
 /// security-header / request-id / CORS / trace layers.
 ///
@@ -1858,6 +1861,23 @@ pub async fn build_app(state: AppState, static_dir: &Path) -> Router {
             });
             let result = if uri.path() == "/index.html" {
                 tower::ServiceExt::oneshot(page, req).await
+            } else if uri.path().starts_with("/fonts/") {
+                // Fonts carry their content hash in the file name (web/public/fonts/), so they are cached for a
+                // year and never revalidated. A missing font is a 404, not the single-page app's `index.html`, and
+                // a 404 is never cached. Without `public`, `security_headers` would give the file `no-store`.
+                let files = ServeDir::new(&dir).append_index_html_on_directories(false);
+                tower::ServiceExt::oneshot(files, req).await.map(|resp| {
+                    let cacheable = resp.status().is_success()
+                        || resp.status() == axum::http::StatusCode::NOT_MODIFIED;
+                    let mut resp = resp.map(Body::new);
+                    if cacheable {
+                        resp.headers_mut().insert(
+                            header::CACHE_CONTROL,
+                            HeaderValue::from_static(IMMUTABLE_FONT_CACHE_CONTROL),
+                        );
+                    }
+                    resp
+                })
             } else {
                 let files = ServeDir::new(&dir)
                     .append_index_html_on_directories(false)

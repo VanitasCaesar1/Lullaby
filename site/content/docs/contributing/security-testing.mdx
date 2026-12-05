@@ -1,0 +1,427 @@
+---
+title: "Security testing"
+description: "Status: Mandatory — no auth code ships without these practices Applies to: All code in `lullaby/` Based on: Engineering practices from Google, Meta, Stripe, Cloudflare, Netflix, Auth0"
+---
+
+**Status**: Mandatory — no auth code ships without these practices
+**Applies to**: All code in `lullaby/`
+**Based on**: Engineering practices from Google, Meta, Stripe, Cloudflare, Netflix, Auth0
+
+---
+
+## 1. Threat Modeling (Before Writing Code)
+
+Every new auth feature MUST have a threat model before implementation begins.
+
+### Process
+
+1. Draw the data flow (who sends what to whom)
+2. Identify trust boundaries (public vs authenticated vs admin)
+3. Apply STRIDE to each boundary crossing:
+   - **S**poofing — Can someone pretend to be someone else?
+   - **T**ampering — Can someone modify data in transit/at rest?
+   - **R**epudiation — Can someone deny they performed an action?
+   - **I**nformation Disclosure — Can someone see data they shouldn't?
+   - **D**enial of Service — Can someone make the system unavailable?
+   - **E**levation of Privilege — Can someone gain unauthorized access?
+4. Document mitigations for each threat
+5. Security review sign-off required before merge
+
+### Template
+
+```markdown
+## Feature: [Name]
+### Data Flow
+[Diagram or description]
+### Trust Boundaries
+- Public → Auth middleware → Handler → Storage
+### STRIDE Analysis
+| Threat | Attack | Mitigation | Status |
+|--------|--------|------------|--------|
+| Spoofing | Forge SAML assertion | Validate XML signature | ❌ TODO |
+### Sign-off: [ ]
+```
+
+---
+
+## 2. Security Unit Tests (Mandatory Per Handler)
+
+Every handler that performs authentication, authorization, or verification
+MUST have adversarial tests that prove it rejects bad input.
+
+### The Golden Rule
+
+> If a handler verifies something (OTP, password, token, signature, permission),
+> write a test that provides wrong/garbage input and asserts rejection.
+> If you can't write that test because the handler doesn't verify anything — that's a bug.
+
+### Required Test Categories Per Handler
+
+#### A. Input Validation Tests
+```rust
+#[test]
+fn rejects_empty_input() { /* empty body → 400 */ }
+
+#[test]
+fn rejects_malformed_input() { /* garbage JSON → 400 */ }
+
+#[test]
+fn rejects_oversized_input() { /* 1MB body → 413 */ }
+```
+
+#### B. Authentication Tests
+```rust
+#[test]
+fn rejects_unauthenticated_request() { /* no token → 401 */ }
+
+#[test]
+fn rejects_expired_token() { /* expired JWT → 401 */ }
+
+#[test]
+fn rejects_invalid_token() { /* garbage token → 401 */ }
+```
+
+#### C. Authorization Tests
+```rust
+#[test]
+fn rejects_wrong_user() { /* user A can't access user B's data → 403 */ }
+
+#[test]
+fn rejects_non_admin() { /* regular user can't access admin endpoint → 403 */ }
+
+#[test]
+fn rejects_wrong_org() { /* user not in org → 403 */ }
+```
+
+#### D. Verification Tests (THE MOST IMPORTANT)
+```rust
+#[test]
+fn rejects_wrong_otp() { /* wrong 6-digit code → 401 */ }
+
+#[test]
+fn rejects_expired_otp() { /* OTP past TTL → 410 */ }
+
+#[test]
+fn rejects_reused_otp() { /* same OTP twice → 401 */ }
+
+#[test]
+fn rejects_wrong_password() { /* bad password → 401 */ }
+
+#[test]
+fn rejects_forged_saml() { /* unsigned SAML → 401 */ }
+
+#[test]
+fn rejects_wrong_backup_code() { /* invalid backup code → 401 */ }
+```
+
+#### E. Rate Limiting Tests
+```rust
+#[test]
+fn locks_after_n_failed_attempts() {
+    for _ in 0..5 { submit_wrong_otp(); }
+    assert_eq!(submit_wrong_otp().status(), 429);
+}
+
+#[test]
+fn rate_limits_otp_requests_per_phone() {
+    for _ in 0..3 { request_otp("+1555xxx"); }
+    assert_eq!(request_otp("+1555xxx").status(), 429);
+}
+```
+
+#### F. Timing Safety Tests
+```rust
+#[test]
+fn constant_time_token_comparison() {
+    let valid_time = measure(|| verify_token(VALID_TOKEN));
+    let invalid_time = measure(|| verify_token(INVALID_TOKEN));
+    // Difference must be < 1ms (statistical, run 1000 times)
+    assert!((valid_time - invalid_time).abs() < Duration::from_millis(1));
+}
+```
+
+---
+
+## 3. Property-Based Testing (For Crypto & Auth Logic)
+
+Use `proptest` for invariant testing — generate thousands of random inputs
+and verify security properties always hold.
+
+### Required Properties
+
+```rust
+use proptest::prelude::*;
+
+// Property: No random string should pass as a valid OTP
+proptest! {
+    #[test]
+    fn random_string_never_passes_otp(otp in "[a-zA-Z0-9]{1,20}") {
+        let result = verify_otp(&otp, &valid_challenge);
+        // Must fail unless otp happens to match (astronomically unlikely)
+        // We test the invariant: verification is not trivially bypassable
+    }
+}
+
+// Property: Hashing is deterministic
+proptest! {
+    #[test]
+    fn hash_is_deterministic(input in ".*") {
+        let h1 = sha256_hash(&input);
+        let h2 = sha256_hash(&input);
+        assert_eq!(h1, h2);
+    }
+}
+
+// Property: Different inputs produce different hashes
+proptest! {
+    #[test]
+    fn different_inputs_different_hashes(a in ".*", b in ".*") {
+        prop_assume!(a != b);
+        assert_ne!(sha256_hash(&a), sha256_hash(&b));
+    }
+}
+
+// Property: Token generation produces unique tokens
+proptest! {
+    #[test]
+    fn tokens_are_unique(_seed in 0u64..10000) {
+        let t1 = generate_token();
+        let t2 = generate_token();
+        assert_ne!(t1, t2);
+    }
+}
+
+// Property: PKCE S256 verification works correctly
+proptest! {
+    #[test]
+    fn pkce_roundtrip(verifier in "[a-zA-Z0-9\\-._~]{43,128}") {
+        let challenge = base64url(sha256(verifier.as_bytes()));
+        assert!(verify_pkce(&verifier, &challenge, "S256"));
+    }
+}
+```
+
+---
+
+## 4. Integration Security Tests (End-to-End Attack Simulation)
+
+Run against a real (test) server instance. These simulate actual attacks.
+
+### Required Scenarios
+
+```
+Test Suite: Auth Security Integration
+├── Brute Force Protection
+│   ├── Login locks after 5 failed password attempts
+│   ├── MFA locks after 5 failed TOTP attempts
+│   ├── OTP request rate limited per phone (3/hour)
+│   ├── OTP request rate limited per IP (10/hour)
+│   └── Account creation rate limited per IP (3/hour)
+├── Token Security
+│   ├── Expired access token rejected
+│   ├── Expired refresh token rejected
+│   ├── Reused refresh token revokes entire family
+│   ├── Token from deleted user rejected
+│   ├── Token with wrong signature rejected
+│   └── Auth code expires after 60 seconds
+├── OAuth Security
+│   ├── Client CRUD requires admin auth
+│   ├── Dynamic registration requires initial access token
+│   ├── PKCE plain method rejected
+│   ├── Redirect URI must match registered URI
+│   └── Scope downscoping enforced
+├── SSO Security
+│   ├── Unsigned SAML assertion rejected
+│   ├── SAML assertion for wrong audience rejected
+│   ├── Expired SAML assertion rejected
+│   ├── OIDC state mismatch rejected
+│   └── Organization membership required for SSO login
+├── Account Security
+│   ├── Account merge requires valid donor OTP
+│   ├── Recovery ladder requires actual verification
+│   ├── Password reset enforces password policy
+│   ├── Email change requires token from new email
+│   └── Credential addition triggers verification
+├── Authorization
+│   ├── User A cannot access User B's sessions
+│   ├── User A cannot merge User B's account
+│   ├── Non-admin cannot access admin endpoints
+│   ├── Non-member cannot switch to org
+│   └── Org CRUD requires ownership/admin role
+└── Response Consistency
+    ├── All error responses are JSON with {error: string}
+    ├── 401 responses don't leak user existence
+    └── Rate limit responses include Retry-After header
+```
+
+### 4.1 Ignored tests
+
+A test runs in process through `test_support` (`app_for`, a `lullaby_test_*` database, a test Redis), is covered by
+one that does, or says in its `#[ignore = "..."]` which outside service it needs. A black-box test against a server on
+a port is not kept: it needs the server, drifts, and tends to accept two or three statuses. The ones kept ignored:
+
+- `scim::flow_tests::scim_harness_server`: not a test but a harness that starts a server and waits, for `scim2-cli`
+  and other conformance tools ([Directory sync](../enterprise/scim.mdx)); needs a test database and `redis-server`.
+- `auth::domain_verification::tests::live_resolver_reads_txt_cname_and_nxdomain`: needs real DNS
+  (`cargo test -p lullaby-core live_ -- --ignored`).
+
+The end-to-end check against a real server is `scripts/smoke.sh` ([Development](./development.mdx#smoke-test)).
+
+---
+
+## 5. Static Analysis in CI (Automated Checks)
+
+### Clippy Configuration (Mandatory)
+
+```toml
+# Cargo.toml [workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+```
+
+### Custom CI Checks
+
+```bash
+# 1. No thread_rng in security-sensitive code
+grep -rn "thread_rng" crates/ --include="*.rs" | grep -v test | grep -v "// safe:"
+# Must return 0 results (or each must have "// safe:" comment explaining why)
+
+# 2. No == comparison on hashes/tokens
+grep -rn '== .*hash\|hash.* ==' crates/ --include="*.rs" | grep -v test | grep -v ct_eq
+# Must return 0 results
+
+# 3. No bare StatusCode returns in handlers
+grep -rn 'Result<.*StatusCode>' crates/api/src/handlers/ --include="*.rs"
+# Must return 0 results (all should use Json<ErrorResponse>)
+
+# 4. Dependency audit
+cargo audit
+# Must pass with 0 vulnerabilities
+
+# 5. No hardcoded secrets
+grep -rn 'secret.*=.*"[a-zA-Z0-9]' crates/ --include="*.rs" | grep -v test | grep -v example
+# Must return 0 results
+```
+
+### Semgrep Rules (Recommended)
+
+```yaml
+rules:
+  - id: no-thread-rng-for-security
+    pattern: rand::thread_rng()
+    paths:
+      include: ["crates/api/src/handlers/", "crates/auth/src/"]
+    message: "Use OsRng for security-sensitive random generation"
+    severity: ERROR
+
+  - id: no-string-eq-for-hashes
+    pattern: $HASH == $OTHER
+    paths:
+      include: ["crates/"]
+    message: "Use subtle::ConstantTimeEq for hash/token comparison"
+    severity: ERROR
+
+  - id: no-bare-statuscode-errors
+    pattern: "Err(StatusCode::$_)"
+    paths:
+      include: ["crates/api/src/handlers/"]
+    message: "Return (StatusCode, Json<ErrorResponse>) not bare StatusCode"
+    severity: WARNING
+```
+
+---
+
+## 6. Security Review Checklist (Pre-Merge)
+
+Every PR touching auth code must pass this checklist:
+
+### Crypto
+- [ ] All random generation uses `OsRng` (not `thread_rng`)
+- [ ] All hash/token comparisons use `subtle::ConstantTimeEq`
+- [ ] No custom base64/hex implementations (use crate)
+- [ ] Password hashing uses `hash_async` (not blocking `hash`)
+
+### Auth Logic
+- [ ] Every verification handler actually verifies (not just checks non-empty)
+- [ ] Failed attempts are counted and limited
+- [ ] Tokens/codes have appropriate TTLs
+- [ ] Expired/used tokens are rejected
+
+### Authorization
+- [ ] Handler checks user owns the resource
+- [ ] Admin endpoints require admin role
+- [ ] Org endpoints require org membership
+
+### Input
+- [ ] All user input validated (length, format, allowed values)
+- [ ] SQL uses parameterized queries (sqlx handles this)
+- [ ] HTML input sanitized with ammonia
+
+### Response
+- [ ] Errors return `(StatusCode, Json<ErrorResponse>)`
+- [ ] Error messages don't leak internal details
+- [ ] 401/404 responses don't reveal resource existence
+
+### Rate Limiting
+- [ ] Public endpoints have rate limits
+- [ ] Rate limits are per-user/IP/resource (not just global)
+- [ ] 429 responses include `Retry-After` header
+
+### Tests
+- [ ] Adversarial tests for every verification path
+- [ ] Rate limiting tests
+- [ ] Authorization boundary tests
+
+---
+
+## 7. Dependency Management
+
+### Monthly Audit
+```bash
+cargo audit          # Known vulnerabilities
+cargo outdated       # Outdated dependencies
+cargo deny check     # License + advisory check
+```
+
+### Approved Crypto Crates (RustCrypto Ecosystem Only)
+- `argon2` — password hashing
+- `sha2` — SHA-256/SHA-512
+- `hmac` — HMAC
+- `subtle` — constant-time operations
+- `rand` with `OsRng` — random generation
+- `aes-gcm` — symmetric encryption (if needed)
+- `rsa` — RSA operations
+- `ed25519-dalek` — EdDSA (if needed)
+
+### Banned Patterns
+- `openssl` — use `rustls` instead
+- `md5` / `sha1` — use `sha2`
+- `rand::thread_rng()` for security tokens — use `OsRng`
+- Custom base64/hex — use `base64`/`hex` crates
+
+---
+
+## 8. Incident Response Testing
+
+### Quarterly Exercises
+1. **Token compromise drill** — Simulate a leaked refresh token. Verify family revocation works.
+2. **Key rotation drill** — Rotate the RSA signing key. Verify old tokens are rejected, new tokens work.
+3. **Account takeover drill** — Simulate an attacker with stolen credentials. Verify MFA blocks them.
+4. **DoS drill** — Simulate 10K req/s to `/login`. Verify rate limiting holds.
+
+---
+
+## Quick Reference: Test Count Targets
+
+| Category | Minimum Tests | Current | Target |
+|----------|--------------|---------|--------|
+| Handler unit tests | 2 per handler (happy + adversarial) | ~10 | 120+ |
+| Verification rejection tests | 1 per verification path | 0 | 30+ |
+| Rate limiting tests | 1 per rate-limited endpoint | 0 | 15+ |
+| Authorization boundary tests | 1 per protected resource | 0 | 20+ |
+| Property-based tests | 1 per crypto function | 2 | 10+ |
+| Integration security tests | Full attack simulation suite | 0 | 40+ |
+| **Total** | | **~12** | **235+** |

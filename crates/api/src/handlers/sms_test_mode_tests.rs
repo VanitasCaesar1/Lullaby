@@ -1,4 +1,4 @@
-//! Test mode on the SMS path (`[test_mode]` phone patterns, docs/src/advanced/test-mode.md): a
+//! Test mode on the SMS path (`[test_mode]` phone patterns, site/content/docs/operations/test-mode.mdx): a
 //! matching number signs in and signs up with the fixed code, and no provider is ever asked to send
 //! or check it; any other number still goes to the provider. DB- and Redis-backed: skipped
 //! without `LULLABY_TEST_DATABASE_URL` or a Redis.

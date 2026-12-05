@@ -4,7 +4,7 @@ import { ChevronDown, ChevronUp, RotateCcw, ScanSearch } from 'lucide-react'
 import { Button } from '@/components/shadcn/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table'
 import {
-  Card, CardTitleRow, EmptyState, Notice, Skeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftRows, SoftSection, TextAction, TintTag, Tray,
+  CardTitleRow, EmptyState, Notice, Skeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftRows, SoftSection, TextAction, TintTag,
 } from '@/components/soft/soft-kit'
 import { ConfirmDialog } from '@/components/dashboard/shared'
 import {
@@ -190,9 +190,8 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
       {checking && <Notice tone="info" title="Checking">Reading OpenFGA. This takes a few seconds; the report appears below.</Notice>}
 
       <SoftSection title="Status" footnote="Writer on with apply off still sends explicit changes to OpenFGA; a reconcile then only records what it would write and delete.">
-        <Tray>
-          <div className="grid gap-2.5 lg:grid-cols-2">
-            <Card>
+        <div className="grid gap-6 lg:grid-cols-2">
+            <div className="min-w-0">
               <CardTitleRow title="Writer" subtitle="Whether this server writes to OpenFGA at all." />
               <SoftRows
                 className="mt-2"
@@ -208,8 +207,8 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
                   { label: 'Failed', value: status.failed > 0 ? <TintTag tone="error">{fmt.number(status.failed)}</TintTag> : fmt.number(status.failed) },
                 ]}
               />
-            </Card>
-            <Card>
+            </div>
+            <div className="min-w-0">
               <CardTitleRow title="Last reconcile" subtitle="The newest run, scheduled or started here." />
               {last ? (
                 <SoftRows
@@ -227,9 +226,8 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
                 <EmptyState compact className="mt-3" title="No reconcile has run yet" />
               )}
               {last?.error && <Notice tone="error" className="mt-3" title="The run failed">{last.error}</Notice>}
-            </Card>
-          </div>
-        </Tray>
+            </div>
+        </div>
       </SoftSection>
 
       <SoftSection
@@ -239,7 +237,7 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
           : 'A retry puts the row back in the queue once the cause is fixed.'}
       >
         {status.failed_rows.length === 0 ? (
-          <EmptyState title="Nothing has failed">Every queued change was written, or is waiting its turn.</EmptyState>
+          <EmptyState compact title="Nothing has failed">Every queued change was written, or is waiting its turn.</EmptyState>
         ) : (
           <SoftList>
             {status.failed_rows.map((row) => (
@@ -273,7 +271,7 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
         footnote="Counted over every drifted key. A delete is a tuple OpenFGA has and the tables don't; applying would remove it."
       >
         {!report ? (
-          <EmptyState title="No report yet">Run the report-only check to see what OpenFGA and the tables disagree on.</EmptyState>
+          <EmptyState compact title="No report yet">Run the report-only check to see what OpenFGA and the tables disagree on.</EmptyState>
         ) : (
           <>
             <ReportSummary report={report} />
@@ -340,7 +338,7 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
       </SoftSection>
 
       <SoftSection title="Before turning the writer on" footnote="Read-only. The writer and apply switches are in the server's [openfga] configuration, changed outside this page.">
-        <Card>
+        <div>
           <ol className="m-0 flex list-none flex-col gap-3.5 p-0">
             {WRITER_CHECKLIST.map((step, i) => (
               <li key={step.title} className="flex items-start gap-3">
@@ -352,7 +350,7 @@ export default function PermissionsSync({ pollMs = POLL_INTERVAL_MS }: { pollMs?
               </li>
             ))}
           </ol>
-        </Card>
+        </div>
       </SoftSection>
 
       <ConfirmDialog
@@ -398,23 +396,24 @@ function ReportSummary({ report }: { report: ReconcileReport }) {
       <Notice tone={verdict.tone} title={`${mode.label} · ${fmt.datetime(run.finished_at)}`}>
         {mode.meaning} {verdict.text}
       </Notice>
-      <Tray>
-        <div role="group" aria-label="Run counts" className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+      {/* Counts on the page ground, split by vertical rules; the outer clip hides the first column's rule. */}
+      <div className="overflow-hidden">
+        <div role="group" aria-label="Run counts" className="-ms-px grid grid-cols-2 gap-y-6 xl:grid-cols-4">
           <Count label="Keys checked" value={run.keys_checked} />
           <Count label="Keys drifted" value={run.keys_drifted} />
           <Count label="Tuples to write" value={run.tuples_to_write} />
           <Count label="Tuples to delete" value={run.tuples_to_delete} risk={run.tuples_to_delete > 0} />
         </div>
-      </Tray>
+      </div>
     </>
   )
 }
 
 function Count({ label, value, risk }: { label: string; value: number; risk?: boolean }) {
   return (
-    <Card className="flex flex-col gap-1 p-4">
+    <div className="flex flex-col gap-1 border-s border-[var(--lx-border)] ps-5">
       <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">{label}</p>
-      <p className={`m-0 text-heading font-semibold leading-9 tracking-tight tabular-nums ${risk ? 'text-[var(--lx-danger-fg)]' : ''}`}>{fmt.number(value)}</p>
-    </Card>
+      <p className={`m-0 text-heading font-semibold leading-9 tracking-tight tabular-nums ${risk ? 'text-[var(--lx-danger-fg)]' : 'text-[var(--lx-fg)]'}`}>{fmt.number(value)}</p>
+    </div>
   )
 }

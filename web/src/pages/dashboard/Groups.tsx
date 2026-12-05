@@ -5,11 +5,11 @@ import { Button } from '@/components/shadcn/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/shadcn/dialog'
 import { Input } from '@/components/shadcn/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table'
-import { EmptyState, SoftPage, SoftPageHeader } from '@/components/soft/soft-kit'
+import { EmptyState, RowActions, SoftPage, SoftPageHeader } from '@/components/soft/soft-kit'
 import { fmt } from '@/lib/utils'
 import { Link } from 'react-router'
 import { ConfirmDialog, Field, FormDialog, ListSkeleton, linkClass } from '@/components/dashboard/shared'
-import { Plus, Trash2, UserPlus, X } from 'lucide-react'
+import { Plus, UserPlus } from 'lucide-react'
 
 export default function Groups() {
   const [showCreate, setShowCreate] = useState(false)
@@ -109,7 +109,7 @@ export default function Groups() {
               <TableHead>Group</TableHead>
               <TableHead className="hidden md:table-cell">Description</TableHead>
               <TableHead>Created</TableHead>
-              <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>
+              <TableHead className="w-32"><span className="sr-only">Actions</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -120,15 +120,12 @@ export default function Groups() {
                 </TableCell>
                 <TableCell className="hidden max-w-[26rem] truncate text-body-sm text-[var(--lx-fg-muted)] md:table-cell" title={group.description ?? undefined}>{group.description || '—'}</TableCell>
                 <TableCell className="text-body-sm text-[var(--lx-fg-muted)]">{fmt.date(group.created_at)}</TableCell>
-                <TableCell>
-                  <Button variant="ghost" size="icon-sm"
-                    onClick={() => { setDeleteError(''); setToDelete(group) }}
-                    aria-label={`Delete group ${group.name}`}
-                    title="Delete group"
-                    className="text-[var(--lx-danger-fg)] hover:text-[var(--lx-danger-fg)]"
-                  >
-                    <Trash2 />
-                  </Button>
+                <TableCell className="text-right">
+                  <RowActions
+                    label={group.name}
+                    qualifySingle
+                    actions={[{ label: 'Delete group', allowed: true, destructive: true, onSelect: () => { setDeleteError(''); setToDelete(group) } }]}
+                  />
                 </TableCell>
               </TableRow>
             ))}
@@ -168,9 +165,11 @@ export default function Groups() {
                         <Link to={`/dashboard/users/${m.user_id}`} className={`${linkClass} block truncate font-mono text-label`}>{m.user_id}</Link>
                         <p className="m-0 text-label text-[var(--lx-fg-muted)]">{m.role} · joined {fmt.date(m.joined_at)}</p>
                       </div>
-                      <Button variant="ghost" size="icon-sm" onClick={() => removeMember(m.user_id)} aria-label="Remove member" title="Remove member" className="text-[var(--lx-danger-fg)] hover:text-[var(--lx-danger-fg)]">
-                        <X />
-                      </Button>
+                      <RowActions
+                        label={m.user_id}
+                        qualifySingle
+                        actions={[{ label: 'Remove', allowed: true, destructive: true, onSelect: () => removeMember(m.user_id) }]}
+                      />
                     </div>
                   ))}
                 </div>

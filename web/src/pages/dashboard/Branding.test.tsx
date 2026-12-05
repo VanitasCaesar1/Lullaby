@@ -32,7 +32,7 @@ const view = (over: Partial<DeploymentBrandingView> = {}): DeploymentBrandingVie
   resolved: { product_name: 'Lullaby' },
   warnings: [],
   text_keys: [{ key: 'sign_in.title', group: 'Sign in', label: 'Heading', default: 'Sign in', placeholders: ['{product}', '{app}'] }],
-  fonts: [{ id: 'default', label: 'Manrope (bundled)', stack: '' }, { id: 'serif', label: 'Serif', stack: '' }],
+  fonts: [{ id: 'default', label: 'Instrument Sans and Fraunces (bundled)', stack: '' }, { id: 'serif', label: 'Serif', stack: '' }],
   updated_at: null,
   ...over,
 })

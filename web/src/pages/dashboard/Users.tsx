@@ -7,15 +7,15 @@ import { Button } from '@/components/shadcn/button'
 import { Checkbox } from '@/components/shadcn/checkbox'
 import { Input } from '@/components/shadcn/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table'
-import { EmptyState, Notice, SoftPage, SoftPageHeader, StatusDot, TextAction, TintTag } from '@/components/soft/soft-kit'
+import { EmptyState, Notice, SoftPage, RowActions, SoftPageHeader, StatusText, TextAction, TintTag } from '@/components/soft/soft-kit'
 import { describeError } from '@/lib/errors'
-import { ChoiceSelect, ConfirmDialog, Field, ListSkeleton, Pager, SearchField } from '@/components/dashboard/shared'
+import { ChoiceSelect, ConfirmDialog, Field, ListSkeleton, Pager, RoleText, SearchField } from '@/components/dashboard/shared'
 import { fmt } from '@/lib/utils'
 import { useAuth } from '@/lib/auth'
 import { can, consoleRoleLabel, ROLE_CHOICES } from '@/lib/consoleRoles'
 import { useConsoleCapabilities } from '@/lib/useConsoleCapabilities'
 import { CreateUserDialog, deliveryText } from './user-parts/CreateUserDialog'
-import { Ban, Trash2, Eye, Unlock, RotateCcw, Plus, Download } from 'lucide-react'
+import { Ban, Plus, RotateCcw, Download } from 'lucide-react'
 
 const PAGE_SIZE = 20
 
@@ -313,33 +313,33 @@ export default function Users() {
                           {label[0]?.toUpperCase()}
                         </span>
                         <div className="min-w-0 max-w-[11rem] lg:max-w-[13rem] xl:max-w-[16rem] 2xl:max-w-[22rem]">
-                          <p className="m-0 flex items-center gap-1.5 text-body font-medium leading-5"><span className="truncate" title={user.name || undefined}>{user.name || '—'}</span>{user.role !== 'user' && <TintTag tone="blue" className="xl:hidden">{consoleRoleLabel(user.role)}</TintTag>}</p>
+                          <p className="m-0 flex items-center gap-1.5 text-body font-medium leading-5"><span className="truncate" title={user.name || undefined}>{user.name || '—'}</span>{user.role !== 'user' && <RoleText role={user.role} className="shrink-0 text-label xl:hidden" />}</p>
                           <p className="m-0 truncate text-label leading-5 text-[var(--lx-fg-muted)]" title={[user.email, user.phone].filter(Boolean).join(' · ')}>{[user.email, user.phone].filter(Boolean).join(' · ')}</p>
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell className="hidden xl:table-cell"><TintTag tone={user.role === 'user' ? 'neutral' : 'blue'}>{consoleRoleLabel(user.role)}</TintTag></TableCell>
+                    <TableCell className="hidden text-body-sm xl:table-cell"><RoleText role={user.role} /></TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
-                        <StatusDot tone={user.status === 'active' ? 'positive' : user.status === 'suspended' ? 'error' : 'warning'} label={user.status} />
+                        <StatusText tone={user.status === 'active' ? 'neutral' : user.status === 'suspended' ? 'danger' : 'warning'}>{user.status}</StatusText>
                         {locked && <TintTag tone="warning">locked</TintTag>}
                       </div>
                     </TableCell>
-                    <TableCell className="hidden 2xl:table-cell"><StatusDot tone={user.mfa_enabled ? 'positive' : 'neutral'} label={user.mfa_enabled ? 'On' : 'Off'} /></TableCell>
+                    <TableCell className="hidden 2xl:table-cell"><StatusText>{user.mfa_enabled ? 'On' : 'Off'}</StatusText></TableCell>
                     <TableCell className="hidden text-body-sm text-[var(--lx-fg-muted)] lg:table-cell">{user.last_login ? fmt.relative(user.last_login) : 'Never'}</TableCell>
                     <TableCell className="hidden text-body-sm text-[var(--lx-fg-muted)] 2xl:table-cell">{fmt.date(user.created_at)}</TableCell>
                     <TableCell>
-                      <div className="flex items-center justify-end gap-0.5">
-                        <Button variant="ghost" size="icon-xs" onClick={() => navigate(`/dashboard/users/${user.id}`)} aria-label={`View ${label}`} title="View"><Eye /></Button>
-                        {locked && allow('users.unlock') && (
-                          <Button variant="ghost" size="icon-xs" onClick={() => openAction({ kind: 'unlock', user })} aria-label={`Clear sign-in lock on ${label}`} title="Clear sign-in lock"><Unlock /></Button>
-                        )}
-                        {canStatus && (user.status === 'suspended' ? (
-                          <Button variant="ghost" size="icon-xs" onClick={() => openAction({ kind: 'reactivate', user })} aria-label={`Reactivate ${label}`} title="Reactivate"><RotateCcw /></Button>
-                        ) : (
-                          <Button variant="ghost" size="icon-xs" onClick={() => openAction({ kind: 'suspend', user })} aria-label={`Suspend ${label}`} title="Suspend"><Ban /></Button>
-                        ))}
-                        {allow('users.delete') && <Button variant="ghost" size="icon-xs" onClick={() => openAction({ kind: 'delete', user })} aria-label={`Delete ${label}`} title="Delete" className="text-[var(--lx-danger-fg)] hover:text-[var(--lx-danger-fg)]"><Trash2 /></Button>}
+                      <div className="flex items-center justify-end">
+                        <RowActions
+                          label={label}
+                          actions={[
+                            { label: 'View', allowed: true, onSelect: () => navigate(`/dashboard/users/${user.id}`) },
+                            { label: 'Clear sign-in lock', allowed: locked && allow('users.unlock'), onSelect: () => openAction({ kind: 'unlock', user }) },
+                            { label: 'Reactivate', allowed: canStatus && user.status === 'suspended', onSelect: () => openAction({ kind: 'reactivate', user }) },
+                            { label: 'Suspend', allowed: canStatus && user.status !== 'suspended', onSelect: () => openAction({ kind: 'suspend', user }) },
+                            { label: 'Delete', allowed: allow('users.delete'), destructive: true, onSelect: () => openAction({ kind: 'delete', user }) },
+                          ]}
+                        />
                       </div>
                     </TableCell>
                   </TableRow>

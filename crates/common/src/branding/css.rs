@@ -197,7 +197,7 @@ fn opens_unquoted_url(b: &[u8], open: usize) -> bool {
 // The part-selector contract (docs/designs/design-system.md, section 6).
 // ---------------------------------------------------------------------------------------------
 
-/// The public part names of the hosted card (docs/src/design/branding.md, "Part names"). Changed
+/// The public part names of the hosted card (site/content/docs/design/branding.mdx, "Part names"). Changed
 /// only with one major version of deprecation.
 pub const PARTS: &[&str] = &[
     "root",

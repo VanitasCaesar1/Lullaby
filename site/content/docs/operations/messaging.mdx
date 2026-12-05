@@ -1,0 +1,290 @@
+---
+title: "SMS and email delivery"
+description: "Lullaby sends two kinds of messages: SMS codes (phone sign-in, phone verification, account recovery, account deletion) and email (codes, links, notices)."
+---
+
+Lullaby sends two kinds of messages: SMS codes (phone sign-in, phone verification, account
+recovery, account deletion) and email (codes, links, notices). Each channel goes through one
+provider. Nothing is sent until you choose one, and no provider, country or sender is built in.
+
+There are two places to choose it:
+
+- **The console** (**Email and SMS**, `/dashboard/messaging`): pick the provider, fill in its
+  fields, paste its key, send a test. A provider saved there wins for its channel and takes effect
+  without a restart. This is the usual way.
+- **`config.toml` and the environment** (`[email]`, `[sms]`, the variables below): the bootstrap
+  default. A fresh deployment sends from them, and a channel with nothing saved in the console keeps
+  using them. Removing the console's provider (**Use the environment instead**) falls back to them.
+
+## Set the provider in the console
+
+**Email and SMS** shows, for each channel, the provider in use and where it comes from (*Set in the
+console*, *From the environment* or *Off*), its sender and destination, whether each key is set (a
+key's or token's last four characters, never a password), and how the last delivery went: when the
+last one succeeded, when the last one failed and why (`Resend returned 403 (validation_error)`,
+`SMTP send failed (550)`, `timed out`; never an address, a code or a message). Below it is the list
+of every message Lullaby sends.
+
+- **Who.** Reading and test sends need the console Admin role. Saving or removing a provider also
+  needs a step-up proof (`console_messaging_change`): whoever sets the provider receives every
+  sign-in code and link.
+- **Secrets** (API keys, passwords, auth tokens, webhook signing secrets) are typed once, sealed
+  with `SECRETS_MASTER_KEYS` (one blob per provider, bound to its channel) and never returned by the
+  API. To change one, type the new value. A secret left empty keeps the saved one only while the
+  provider and where it sends stay the same (the SMTP host, port and user; the webhook URL; the
+  Twilio account; the Message Central customer): a saved key is never sent to an address it was not
+  given for. `POST /admin/secrets/rotate` re-seals these with the rest (`messaging_providers.secrets`).
+- **Checks.** The same as at boot, plus: a webhook URL has no query or fragment (the signing secret
+  authenticates each request) and, on a production deployment, is `https://` and not `localhost` or a
+  private or reserved IP address; the `log` providers are
+  refused on a production deployment; Twilio SIDs, E.164 numbers and SMTP ports are checked.
+- **Test send.** **Send test** sends one fixed message, with no code or link, to an address or E.164
+  number you type, through the provider in use (Message Central sends one of its own codes, never
+  checked). Five an hour per administrator. The answer says whether the provider took it.
+- **Several instances.** The instance that saved applies the change at once; every other instance
+  checks every 10 seconds and reloads when a provider was saved or removed.
+- **When a saved provider cannot be used** (its secrets no longer open because a master key was
+  removed too early, or it no longer passes the checks), the channel runs from the environment and
+  the page says why. Save it again to fix it.
+- **Resend:** the sender address's domain must be verified in Resend, or Resend refuses the mail.
+- **Audit:** `Messaging.Provider.Saved` (channel, provider, the names of the changed fields and
+  secrets), `Messaging.Provider.Removed`, `Messaging.Test.Sent` (channel, provider, outcome). None
+  carries a value, an address or a number.
+
+The API behind the page (console session, Admin role):
+
+| Route | What it does |
+|---|---|
+| `GET /admin/messaging` | Both channels: source, provider, saved fields, secret hints, the environment's provider, last delivery, the providers allowed here, every message kind |
+| `PUT /admin/messaging/:channel` | `{provider, settings, secrets?}`; step-up `console_messaging_change` |
+| `DELETE /admin/messaging/:channel` | Forget the saved provider; the channel runs from the environment. Step-up |
+| `POST /admin/messaging/:channel/test` | `{to}`; `{ok, provider, error_class?, error?}` |
+
+`:channel` is `email` or `sms`. `settings` takes the provider's fields: `from_email`, `from_name`,
+`smtp_host`, `smtp_port`, `smtp_security`, `smtp_username`, `webhook_url` for email;
+`twilio_account_sid`, `twilio_from` or `twilio_messaging_service_sid`, `webhook_url`,
+`message_central_customer_id`, `message_central_country` for SMS. `secrets` takes `api_key`
+(Resend), `smtp_password`, `webhook_secret`, `twilio_auth_token`, `message_central_password`. A
+saved SMS provider turns phone codes on. The code length, lifetime and SMS text stay in `[sms]`.
+
+## Messages Lullaby sends
+
+Every message goes through its channel's provider. A mail webhook receives the message's `kind`.
+
+| Kind | Channel | When |
+|---|---|---|
+| `email_code` (Email code) | Email | A one-time code to sign in, sign up, confirm a sensitive change, recover an account or merge two accounts. |
+| `magic_link` (Sign-in link) | Email | A one-time link that signs in, or creates the account for a new address. |
+| `email_verification` (Email verification) | Email | A link that proves the person owns the address. |
+| `password_reset` (Password reset) | Email | A link to choose a new password, asked for by the person or sent by an administrator. |
+| `email_change` (Email change) | Email | A link to the new address that confirms an email change. |
+| `welcome` (Welcome) | Email | Sent once when an account is created with a password. |
+| `user_invitation` (Account invitation) | Email | An administrator created the account; the link sets its password. |
+| `organization_invitation` (Organization invitation) | Email | An invitation to join an organization. |
+| `new_sign_in` (New sign-in alert) | Email | A sign-in from a device or place the account has not used before. |
+| `password_changed` (Password changed) | Email | The account's password was changed or set. |
+| `two_factor_enabled` (Two-factor turned on) | Email | An authenticator app was added to the account. |
+| `two_factor_disabled` (Two-factor turned off) | Email | The account's authenticator app was removed. |
+| `security_notice` (Security alert) | Email | A security change on an account or an organization: a new passkey, a recovery, a break-glass sign-in, a paused SSO link. |
+| `account_deletion_code` (Account deletion code) | Email | The code that confirms deleting an account. |
+| `erasure_notice` (Inactive account notice) | Email | 48 hours before an account unused for a long time is erased. |
+| `account_link_code` (Account link code) | Email | The code that links an account to an organization's single sign-on. |
+| `setup_link_invite` (SSO setup invitation) | Email | A link for an organization's IT contact to set up single sign-on. |
+| `setup_link_code` (SSO setup code) | Email | The code that opens an SSO setup link. |
+| `sso_change_requested` (SSO change approval) | Email | An organization owner is asked to approve a change to single sign-on. |
+| `sso_certificate_expiring` (SSO certificate expiry) | Email | An organization's single sign-on certificate runs out soon, or has. |
+| `sms_code` (SMS code) | SMS | A one-time code to sign in, sign up, verify a phone number, reset a password, recover an account, confirm a sensitive change or delete an account. |
+
+With no email provider, mail is skipped (the routes that need it say so); with no SMS provider,
+phone codes are off.
+
+## Configure it in the environment (the bootstrap default)
+
+Secrets (auth tokens, passwords, signing secrets) are read from the environment only. They are
+never read from `config.toml` and never written out.
+
+The server refuses to start when the chosen provider is missing something it needs, when a
+provider name is unknown, or when a development `log` provider is used with
+`DEPLOYMENT_NAME=production`. On any public bind (`0.0.0.0`) a `log` provider is also reported as
+an insecure setting.
+
+## Branding
+
+Every message names the product: the deployment's brand (console: Branding), else `[branding]`:
+
+```toml
+[branding]
+product_name = "Acme ID"   # default "Lullaby"; env PRODUCT_NAME; no colon
+```
+
+The same name is the sender name of mail (unless `[email] from_name` is set), the `{product}` in
+the SMS text, the issuer authenticator apps show next to a TOTP code, the passkey prompt's
+relying-party name (unless `[webauthn] rp_name` is set), the title of the consent screen, and the
+name in every tab title of the hosted pages and the console. A name changed in the console reaches
+all of them without a restart. Mail also takes the brand's primary colour, its logo and the
+operator's subject, opening line and footer per message kind; see
+[Branding your sign-in](./branding.mdx). Links in mail point at `[email] base_url` (env
+`BASE_URL`), the public origin of the hosted pages.
+
+## SMS
+
+Phone numbers are E.164 everywhere: `+`, the country calling code, then the number
+(`+14155552671`). Lullaby never assumes a country.
+
+```toml
+[sms]
+enabled = true
+provider = "twilio"        # "twilio" | "webhook" | "message_central" | "log"
+otp_length = 6             # 4 to 10
+otp_expiry_secs = 300      # also the lifetime of email codes
+message = "{code} is your {product} verification code. It expires in {minutes} minutes."
+```
+
+`SMS_ENABLED` and `SMS_PROVIDER` override the file.
+
+### Two ways codes work
+
+- **Lullaby makes the code** (`twilio`, `webhook`, `log`). Lullaby draws a random code, stores
+  only a hash of it bound to the request, and hands the text to the provider. A guess is checked
+  against the hash in constant time; five wrong guesses burn the code.
+- **The provider makes the code** (`message_central`). The provider's verification API makes,
+  sends and checks the code; Lullaby keeps the verification id it returns and asks the provider
+  to check each guess. The five-guess cap still applies. `message` is not used.
+
+Either way a code verifies only for the purpose it was sent for, once, before it expires.
+
+### Twilio
+
+Twilio's Messages API over HTTPS, with the account SID and auth token as basic auth.
+
+| Variable | Meaning |
+|----------|---------|
+| `TWILIO_ACCOUNT_SID` | Account SID (`AC...`). |
+| `TWILIO_AUTH_TOKEN` | Auth token. |
+| `TWILIO_FROM` | Sender number in E.164. |
+| `TWILIO_MESSAGING_SERVICE_SID` | Messaging service (`MG...`), instead of `TWILIO_FROM`. |
+
+Set exactly one of `TWILIO_FROM` and `TWILIO_MESSAGING_SERVICE_SID`.
+
+### Webhook (your own gateway)
+
+For any other SMS vendor, or one that needs pre-registered message templates, point Lullaby at a
+small gateway of your own:
+
+| Variable | Meaning |
+|----------|---------|
+| `SMS_WEBHOOK_URL` | `https://` URL (`http://` only to a loopback host, for local testing). |
+| `SMS_WEBHOOK_SECRET` | Signing secret, 32 bytes or more (`openssl rand -hex 32`). |
+
+Each code is one `POST` with a JSON body:
+
+```json
+{
+  "type": "sms",
+  "to": "+14155552671",
+  "body": "482913 is your Acme ID verification code. It expires in 5 minutes.",
+  "code": "482913",
+  "purpose": "login",
+  "expires_in_secs": 300
+}
+```
+
+`purpose` is one of `login`, `register`, `verify`, `password_reset`, `recovery`, or `test` for the
+console's test message (whose `code` is empty). Use `body` as it is, or build your own text from
+`code`.
+
+The request is signed as [Standard Webhooks](https://www.standardwebhooks.com/) specifies, the same
+scheme as Lullaby's event webhooks:
+
+- `webhook-id`: a unique id per message (`msg_...`);
+- `webhook-timestamp`: Unix seconds;
+- `webhook-signature`: `v1,` and the base64 HMAC-SHA256 of `{id}.{timestamp}.{body}`, keyed with
+  the secret (a `whsec_`-prefixed secret is base64-decoded first; any other is used as its bytes).
+
+Verify the signature and reject old timestamps before sending anything. Answer `2xx` once the
+message is accepted. Any other answer, or no answer within 10 seconds, fails the send: the person
+is told a code was sent (so the answer never reveals whether a number has an account), but no code
+is pending and a new one must be requested.
+
+### Message Central
+
+| Variable | Meaning |
+|----------|---------|
+| `MESSAGE_CENTRAL_CUSTOMER_ID` | Customer id. |
+| `MESSAGE_CENTRAL_PASSWORD` | Account password. |
+| `MESSAGE_CENTRAL_COUNTRY` | Your account's country calling code (`44`, `1`, ...); its token API asks for it. |
+
+Each recipient's country code is read from their E.164 number.
+
+### Log (development only)
+
+`provider = "log"` writes each text, code included, to the server log at `WARN` and sends nothing.
+It is refused when `DEPLOYMENT_NAME=production`.
+
+## Email
+
+```toml
+[email]
+provider = "smtp"                  # "smtp" | "resend" | "webhook" | "log"
+from_email = "no-reply@example.com"
+# from_name = "Acme ID"            # default: [branding] product_name
+base_url = "https://auth.example.com"
+```
+
+`EMAIL_PROVIDER`, `EMAIL_FROM`, `EMAIL_FROM_NAME` and `BASE_URL` override the file. With no
+provider set, setting `RESEND_API_KEY` alone selects Resend; with neither, email is off and the
+routes that need it say so.
+
+### SMTP
+
+```toml
+[email.smtp]
+host = "smtp.example.com"   # SMTP_HOST
+# port = 587                # SMTP_PORT; default 587 (starttls), 465 (tls), 25 (none)
+security = "starttls"       # SMTP_SECURITY: "starttls" | "tls" | "none"
+username = "mailer"         # SMTP_USERNAME; empty: no authentication
+```
+
+The password is `SMTP_PASSWORD`. `starttls` requires the upgrade to succeed. `none` sends in the
+clear and is allowed only to a loopback host (a local mail catcher such as Mailpit). Each mail has
+a plain-text and an HTML part.
+
+### Resend
+
+`RESEND_API_KEY` holds the API key.
+
+### Webhook (your own mailer)
+
+| Variable | Meaning |
+|----------|---------|
+| `EMAIL_WEBHOOK_URL` | `https://` URL (`http://` only to a loopback host). |
+| `EMAIL_WEBHOOK_SECRET` | Signing secret, 32 bytes or more. |
+
+Each mail is one signed `POST` (same headers as the SMS webhook) with:
+
+```json
+{
+  "type": "email",
+  "kind": "email_code",
+  "to": "person@example.com",
+  "from_email": "no-reply@example.com",
+  "from_name": "Acme ID",
+  "subject": "Your Acme ID sign-in code",
+  "html": "<!DOCTYPE html>...",
+  "text": "Hi,\n\n..."
+}
+```
+
+`kind` is the message's kind from the table above (`test` for the console's test message): a
+mailer can choose its own template by it.
+
+### Log (development only)
+
+`provider = "log"` writes the subject and the text part, links and codes included, to the server
+log and sends nothing. It is refused when `DEPLOYMENT_NAME=production`.
+
+## Privacy
+
+Logs never carry a full phone number or address (they are redacted), an auth token or a code,
+except the `log` providers, whose only purpose is to show a developer the code. Provider error
+bodies can echo the recipient, so only their status and numeric error code are kept.

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
-import { Card, CardTitleRow, Notice, TintTag } from '@/components/soft/soft-kit'
+import { Notice, SoftSection, TintTag } from '@/components/soft/soft-kit'
 import { orgApi, type OidcClaimMapping, type Organization, type SsoConfig } from '@/lib/api'
 import { adminErrorText } from '@/lib/api-helpers'
 import { Link, RefreshCw } from 'lucide-react'
@@ -99,13 +99,11 @@ export default function OidcSettings({
   )
 
   return (
-    <Card>
-      <CardTitleRow title="OpenID Connect" action={oidc ? <TintTag tone="positive">Configured</TintTag> : undefined} />
-
-      <div className="mt-4 flex flex-col gap-4">
+    <SoftSection title="OpenID Connect" action={oidc ? <TintTag tone="positive">Configured</TintTag> : undefined}>
+      <div className="flex flex-col gap-4">
         <div>
           <p className="m-0 mb-1.5 text-body-sm font-medium leading-5">Register this redirect URI with your identity provider</p>
-          <div className="flex items-center gap-2 rounded-2xl bg-[var(--lx-bg-subtle)] py-1.5 pl-3.5 pr-1.5">
+          <div className="flex items-center gap-2 rounded-4 bg-[var(--lx-bg-subtle)] py-1.5 pl-3.5 pr-1.5">
             <p className="m-0 min-w-0 flex-1 truncate font-mono text-label leading-5" title={url}>{url}</p>
             <CopyButton text={url} label="Copy redirect URI" />
           </div>
@@ -180,6 +178,6 @@ export default function OidcSettings({
       >
         <p>The draft isn't live until it's published. You're changing it as a platform administrator, not as a member of the organization.</p>
       </ConfirmDialog>
-    </Card>
+    </SoftSection>
   )
 }
