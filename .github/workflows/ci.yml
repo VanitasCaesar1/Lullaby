@@ -59,24 +59,16 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-      # SAML replay-guard tests need a real cache (SET NX); they skip without LULLABY_TEST_REDIS_URL.
-      redis:
-        image: redis:7
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.95.0
         with:
           components: rustfmt, clippy
-      # samael (SAML) links libxmlsec1 and generates its bindings with bindgen.
-      - name: Install SAML build libraries
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libxml2-dev libxmlsec1-dev libclang-dev clang
+      # samael (SAML) links libxmlsec1 and generates its bindings with bindgen. redis-server: the
+      # API tests that need a real cache start a private one each (test_support::test_redis), and
+      # the package's own service on 6379 serves the other crates' tests.
+      - name: Install SAML build libraries and Redis
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libxml2-dev libxmlsec1-dev libclang-dev clang redis-server
       - uses: Swatinem/rust-cache@v2
       # The OpenFGA mirror tests (feature `openfga`) start a real OpenFGA per test
       # (openfga_test_server.rs) and skip without one. Pinned release, checksum-checked.
@@ -90,17 +82,25 @@ jobs:
           echo "LULLABY_TEST_OPENFGA_BIN=$HOME/.local/bin/openfga" >> "$GITHUB_ENV"
       # DB-backed tests only run when this is set; the name must start with lullaby_test_.
       # LULLABY_REQUIRE_DB=1 turns a DB-backed test that finds no database into a failure.
-      - name: Test
+      # The other crates' Redis tests (email codes) need LULLABY_TEST_REDIS_URL and keep their keys apart.
+      - name: Test (all crates but the API)
         env:
           LULLABY_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/lullaby_test_ci
           LULLABY_REQUIRE_DB: "1"
           LULLABY_TEST_REDIS_URL: redis://127.0.0.1:6379
-        run: cargo test --workspace
+        run: cargo test --workspace --exclude lullaby-api
+      # No LULLABY_TEST_REDIS_URL here: one shared Redis let every test's requests count against the
+      # same per-address rate limits and protection counters, so tests failed with 429 depending on
+      # what else ran that minute. Each test starts its own redis-server instead, as it does locally.
+      - name: Test the API
+        env:
+          LULLABY_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/lullaby_test_ci
+          LULLABY_REQUIRE_DB: "1"
+        run: cargo test -p lullaby-api
       - name: Test the OpenFGA mirror (feature openfga)
         env:
           LULLABY_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/lullaby_test_ci
           LULLABY_REQUIRE_DB: "1"
-          LULLABY_TEST_REDIS_URL: redis://127.0.0.1:6379
         run: cargo test -p lullaby-api --features openfga -- authz
 
   e2e:
