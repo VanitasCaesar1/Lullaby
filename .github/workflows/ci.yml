@@ -379,3 +379,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t lullaby:ci .
+
+  # No AI author or co-author in a pull request's commits (CONTRIBUTING.md, "Commits and AI tools").
+  attribution:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: scripts/check-attribution.sh "origin/$BASE_REF..$HEAD_SHA"
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}

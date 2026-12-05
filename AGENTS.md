@@ -66,6 +66,9 @@ links the system libxml2 next to Homebrew's crashes with SIGSEGV; `.cargo/config
    while it is stale).
 8. Definition of done: the gates above green locally, a test that failed before the fix, a reviewed diff, and the
    mdBook updated when behaviour changes.
+9. Use the Git identity of the person you work for. No AI author or co-author: no `Co-authored-by` trailer for an AI,
+   and no "Generated with" line in commits, pull request descriptions or issues. `scripts/check-attribution.sh` checks
+   it, and CI runs it on every pull request.
 
 ## Public names and contracts
 

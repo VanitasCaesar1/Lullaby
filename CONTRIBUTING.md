@@ -112,6 +112,13 @@ and the operations in the OpenAPI documents. `contracts/` lists each of them, an
 - The description says what you ran and what you could not check. The template asks for both.
 - A test that failed before the fix comes with every bug fix.
 
+## Commits and AI tools
+
+Commits carry your own Git identity. If an AI tool helped, you are still the author and answer for the change. Do not
+add an AI tool as a `Co-authored-by` trailer, and do not add a "Generated with" line to commits, pull request
+descriptions or issues. Human co-authors are welcome. CI runs `scripts/check-attribution.sh` on every pull request;
+run it yourself with `scripts/check-attribution.sh` before you push.
+
 Security problems are not reported in issues or pull requests: see [SECURITY.md](SECURITY.md).
 
 [AGENTS.md](AGENTS.md) is the same ground in short form for coding agents, and `.claude/skills/` holds their
