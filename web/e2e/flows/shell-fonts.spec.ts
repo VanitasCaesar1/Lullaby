@@ -36,7 +36,10 @@ test.describe('the console\'s Fraunces', () => {
     expect(await familyOf(page, '[data-lx-part="title"]')).toMatch(/^"?Fraunces Lullaby"?,/)
   })
 
-  test('the frame\'s own display face wins after the shell has loaded in the same tab', async ({ page, account }) => {
+  test('the frame\'s own display face wins after the shell has loaded in the same tab', async ({ page, account, browserName }) => {
+    // The account session's cookie is always Secure, and WebKit on Linux (CI's webkit-phone) refuses a Secure cookie on
+    // http://localhost, so this sign-in never reaches the account center there. Chromium runs it in CI.
+    test.skip(browserName === 'webkit' && process.platform === 'linux', 'WebKit on Linux refuses the Secure session cookie on http://localhost')
     const a = await account()
     const { fonts } = watch(page)
     const hosted = new Hosted(page)
