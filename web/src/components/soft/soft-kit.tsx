@@ -4,7 +4,7 @@ import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { usePageFrameClaim } from '@/components/shell/frame-claim'
 
 /**
- * The soft kit, one component per job (docs/src/design/components.md): a recessed Tray (radius step 6), a Card
+ * The soft kit, one component per job (site/content/docs/design/components.mdx): a recessed Tray (radius step 6), a Card
  * (raised or flush, radius step 5), short-noun section titles, the accent only for the selection, the one action and
  * the news. Colours, sizes and corners are the tokens in src/styles/tokens.css (Layer 2 only); dark mode has no
  * outlines.

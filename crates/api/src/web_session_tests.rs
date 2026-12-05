@@ -1,4 +1,4 @@
-//! The browser session end to end through the real router (docs/src/advanced/admin-console.md).
+//! The browser session end to end through the real router (site/content/docs/operations/admin-console.mdx).
 //! DB-backed: every test returns at once when `LULLABY_TEST_DATABASE_URL` is unset.
 //!
 //! Requests here go through `test_support::cookie_request` or carry `x-test-raw`, so the

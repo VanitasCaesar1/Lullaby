@@ -1,4 +1,4 @@
-//! SCIM 2.0 directory sync (`docs/src/advanced/scim.md`).
+//! SCIM 2.0 directory sync (`site/content/docs/enterprise/scim.mdx`).
 //!
 //! `scim_v2` gives the models and the RFC 7644 filter and PATCH-path grammar; `types` holds
 //! the tolerance layer for what Entra and Okta really send; `errors` is SCIM's own error body;

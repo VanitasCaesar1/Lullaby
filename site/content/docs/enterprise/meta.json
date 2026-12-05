@@ -1,0 +1,10 @@
+{
+  "title": "Enterprise sign-in",
+  "pages": [
+    "sso",
+    "saml",
+    "sso-okta-entra",
+    "scim",
+    "setup-links"
+  ]
+}

@@ -2,7 +2,7 @@
 
 Where Lullaby stands and what is left before a 1.0 release. A 1.0 means: someone who has never seen the code can deploy
 it from a published artifact, connect their apps, rely on the wire formats not changing under them, and upgrade to the
-next release without losing data. The compatibility promise is the gate: from 1.0 `docs/src/reference/compatibility.md`
+next release without losing data. The compatibility promise is the gate: from 1.0 `site/content/docs/reference/compatibility.mdx`
 applies as written (names leave only through `contracts/deprecations.toml`, a major release and 90 days; error codes are
 never renamed; behaviour changes ship behind switches), so every item under "Before 1.0" that changes a public name
 or shape lands first.
@@ -20,12 +20,12 @@ Nothing in the code or the seeded data is tied to one company, country or provid
 Done for 1.0 (28 Nov 2026), from `docs/designs/flows-and-contracts.md`:
 
 - **One error shape.** Every route answers errors as `{error, message, retry_after?}` with a code from the one list
-  (`ErrorCode`, `contracts/errors.json`, `docs/src/reference/errors.md`); the hosted pages read codes, not words.
+  (`ErrorCode`, `contracts/errors.json`, `site/content/docs/reference/errors.mdx`); the hosted pages read codes, not words.
 - **The contract registry.** `contracts/` lists the public names (authorize parameters, webhook events and the payload
   schema of each, headers, token claims, scopes and discovery fields, CSS names, tokens, metrics, hosted pages,
   auth-client exports), checked in CI, with `deprecations.toml`, `oasdiff` on the OpenAPI documents, and the promise
-  written in `docs/src/reference/compatibility.md` and `docs/src/getting-started/upgrading.md`.
-- **Flow definitions and the browser suite.** The hosted pages run from flow definitions (`docs/src/reference/flows.md`),
+  written in `site/content/docs/reference/compatibility.mdx` and `site/content/docs/getting-started/upgrading.mdx`.
+- **Flow definitions and the browser suite.** The hosted pages run from flow definitions (`site/content/docs/reference/flows.mdx`),
   guarded by a Playwright suite against a real server.
 - **Sign-in counters** in `/metrics`, and the sign-up and magic-link MFA step.
 
@@ -37,23 +37,23 @@ Done for 1.0 (27 Nov 2026):
 
 - **Redirect URI validation.** Every way of registering a client checks redirect URIs against OAuth 2.1, RFC 8252
   and RFC 7591, and the authorization endpoint matches exactly (a native app's loopback port excepted)
-  (`docs/src/advanced/custom-clients.md`).
+  (`site/content/docs/clients/custom-clients.mdx`).
 - **Admin API for automation.** Management keys (`lsa_...`) call the console's API with scopes, expiry, revocation,
   audit and a rate limit; step-up gated actions open to a key only where a documented scope allows
-  (`docs/src/advanced/management-api.md`). Next: OpenAPI coverage beyond the management keys and applications.
+  (`site/content/docs/operations/management-api.mdx`). Next: OpenAPI coverage beyond the management keys and applications.
 - **Per-organization branding.** An organization's logo, icon, colours, message, help link and name go over the app's
   and the deployment's on its sign-ins (`organization` on `/authorize`, invitations, its SSO), edited in the console
-  and by its own admins in the account center (`docs/src/advanced/branding.md`, "Organizations").
+  and by its own admins in the account center (`site/content/docs/operations/branding.mdx`, "Organizations").
 - **Languages.** The hosted sign-in pages and the sign-in emails in English and Hindi, negotiated from
   `ui_locales`, the picker, `Accept-Language` and `default_locale`; the console edits words per language
-  (`docs/src/advanced/languages.md`). Left: the account pages, the console, the other emails, the server-rendered
+  (`site/content/docs/operations/languages.mdx`). Left: the account pages, the console, the other emails, the server-rendered
   consent page, and server error messages are English; a per-user saved language.
-- **Okta and Microsoft Entra ID.** SAML and OIDC setup guides for both (`docs/src/advanced/sso-okta-entra.md`). SAML
+- **Okta and Microsoft Entra ID.** SAML and OIDC setup guides for both (`site/content/docs/enterprise/sso-okta-entra.mdx`). SAML
   reads Entra's claim URIs and the common OIDs without a mapping, accepts an assertion-only signature (Entra's default)
   and a double signature (Okta's), flags Entra's groups overage instead of reading it as no groups, and refuses a
   transient NameID without an id attribute. Documented and tested against synthetic responses; not yet tested
   against live tenants.
-- **Design system** (`docs/designs/design-system.md`, `docs/src/design/`). Tokens in three layers generated from one
+- **Design system** (`docs/designs/design-system.md`, `site/content/docs/design/`). Tokens in three layers generated from one
   table, one type scale, one component per job, the brand contract (server-generated OKLCH scales, the contrast gate,
   density, elevation, motion, public part names, custom CSS in its own cascade layer under a part contract), emails
   and the consent and signed-out pages on the same tokens, every hosted page translated, a neutral console, and
@@ -69,7 +69,7 @@ Done for 1.0 (27 Nov 2026):
   open; nothing should be published before it is made.
 - **Releases.** Versioning is in place: one version (workspace `Cargo.toml`, `web/package.json`, `GET /version`),
   `CHANGELOG.md` from 0.1.0, OCI labels, and `.github/workflows/release.yml`, which builds a multi-arch image and pushes
-  it to `ghcr.io/vanitascaesar1/lullaby` on a `v*` tag (`docs/src/getting-started/upgrading.md`). Left: the workflow
+  it to `ghcr.io/vanitascaesar1/lullaby` on a `v*` tag (`site/content/docs/getting-started/upgrading.mdx`). Left: the workflow
   has never run (GitHub Actions is unavailable on the account while its billing fails), no tag exists yet, and
   `@lullaby/auth-client` is not published.
 - **Upgrades.** Lullaby has one baseline migration and no deployment that applied it. From the first release on,
@@ -86,7 +86,7 @@ Done for 1.0 (27 Nov 2026):
 - **Flaky tests.** The suite passes, but a few DB-backed tests are flaky only when the whole suite shares one database
   (for example `scim_queue::a_retry_of_a_superseded_row...`); make each independent of the others' rows.
 - **Live identity providers.** SAML and SCIM are verified against Keycloak and authentik only. Run Microsoft Entra ID
-  and Okta (SAML and OIDC, following `docs/src/advanced/sso-okta-entra.md`), ADFS and Shibboleth, and Microsoft's and
+  and Okta (SAML and OIDC, following `site/content/docs/enterprise/sso-okta-entra.mdx`), ADFS and Shibboleth, and Microsoft's and
   Okta's SCIM validators. Entra's groups overage is flagged, not resolved through Microsoft Graph.
 - **SAML gaps.** SP-initiated single logout is not built; AES-256-GCM and SHA-256 OAEP encrypted assertions are refused
   until `samael` supports them.
@@ -116,7 +116,7 @@ Done for 1.0 (27 Nov 2026):
 
 ### Documentation
 
-- The book's API prose pages (`docs/src/api/*`) and integration guides predate parts of the current code; the OpenAPI
+- The book's API prose pages (`site/content/docs/api/*`) and integration guides predate parts of the current code; the OpenAPI
   document (`/openapi.json`) is authoritative. Check each page against it, and generate the endpoint reference from it.
 - A minority of code comments still mention internal design identifiers woven into prose (for example "rows
   written before phase C", "§A.1"); reword them as plain reasons or links to the book.

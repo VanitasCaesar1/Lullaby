@@ -1,4 +1,4 @@
-# Build context for the Dockerfile. The check stage runs the test suite, which reads docs/ and the
+# Build context for the Dockerfile. The check stage runs the test suite, which reads docs/, site/content/docs/ and the
 # OpenAPI snapshot in packages/, so those stay in the context; the runtime image copies only the
 # binary, config.toml and static/.
 target/
@@ -14,7 +14,9 @@ web/tests/visual/
 packages/*/dist/
 docs/book/
 scripts/
-deploy/
+# deploy/ stays out but for the OpenFGA model, which docs_tests checks against its docs page.
+deploy/*
+!deploy/openfga/
 .idea/
 .vscode/
 .claude/

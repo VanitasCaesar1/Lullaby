@@ -70,7 +70,7 @@ pub enum Corners {
 }
 
 impl Corners {
-    /// The radius factor of the corner model (docs/src/design/space-and-radius.md): every radius step is its default
+    /// The radius factor of the corner model (site/content/docs/design/space-and-radius.mdx): every radius step is its default
     /// times this. The hosted frame's CSS uses the same values (web/src/styles/signin-frame.css).
     pub fn radius_factor(self) -> f64 {
         match self {
@@ -1292,7 +1292,7 @@ pub struct GateProblem {
     pub suggestion: Option<String>,
 }
 
-/// The save-time gate (docs/src/design/branding.md, "The contrast gate"), light and dark: links (accent 11) at 4.5:1
+/// The save-time gate (site/content/docs/design/branding.mdx, "The contrast gate"), light and dark: links (accent 11) at 4.5:1
 /// on the page and the card, the focus ring and control edges (accent 8) at 3:1 on the page. The label on a button
 /// is picked, and the button colour moved, so they never fail here (see [`contrast_warnings`]).
 pub fn contrast_gate(b: &ResolvedBrand) -> Vec<GateProblem> {

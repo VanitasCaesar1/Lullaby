@@ -1,0 +1,8 @@
+{
+  "title": "Contributing",
+  "pages": [
+    "development",
+    "rust-rules",
+    "security-testing"
+  ]
+}

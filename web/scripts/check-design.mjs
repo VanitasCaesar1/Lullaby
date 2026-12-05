@@ -13,7 +13,7 @@
 //   tokens    tokens.css is not what gen-tokens.mjs makes → run node scripts/gen-tokens.mjs
 //   copy      words on a hosted page that skip the catalogues → tr('key', 'English') or brandText(brand, 'key', 'English')
 //             with the key in src/i18n/en.ts and hi.ts (section 8)
-//   skill     .claude/skills/auth-ui/SKILL.md is not what docs/src/design/ makes → run node scripts/gen-agent-skill.mjs
+//   skill     .claude/skills/auth-ui/SKILL.md is not what site/content/docs/design/ makes → run node scripts/gen-agent-skill.mjs
 //             (from the repository root; skipped where ../scripts/ is absent, as in the image build's context)
 //
 // check-design.baseline.json lists the violations that existed when a rule was added, by file and rule; the check
@@ -235,7 +235,7 @@ async function main() {
     found.push({ rel: 'styles/tokens.css', rule: 'tokens', line: 1, message: 'stale: run `node scripts/gen-tokens.mjs`' })
   }
 
-  // The agent skill is what the design docs make (docs/src/design/, written by the repository's scripts/gen-agent-skill.mjs).
+  // The agent skill is what the design docs make (site/content/docs/design/, written by the repository's scripts/gen-agent-skill.mjs).
   // The image build's context leaves out the repository's scripts/, so the check runs only where the script is.
   const skillScript = path.join(webRoot, '../scripts/gen-agent-skill.mjs')
   if (existsSync(skillScript)) {

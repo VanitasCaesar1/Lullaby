@@ -70,7 +70,7 @@ export function Logo({ size = 'md', showText = true, className }: LogoProps) {
   const text = size === 'lg' ? 'text-xl' : size === 'sm' ? 'text-body' : 'text-base'
   const icon = safeUrl(brand.iconUrl)
   // The operator's own wordmark, when the deployment has one: the console stays in Lullaby's colours, and this is
-  // where it carries the operator's identity (docs/src/design/surfaces.md).
+  // where it carries the operator's identity (site/content/docs/design/surfaces.mdx).
   const logo = safeUrl(brand.logoUrl)
   const logoDark = safeUrl(brand.logoDarkUrl) ?? logo
   if (showText && logo) {

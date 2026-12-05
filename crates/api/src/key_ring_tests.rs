@@ -1,4 +1,4 @@
-//! The key ring (`docs/src/guides/developer-guide.md`): cross-instance refresh, verify, the
+//! The key ring (`site/content/docs/guides/developer-guide.mdx`): cross-instance refresh, verify, the
 //! unknown-`kid` retry, no usable signer.
 //!
 //! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`. The `signing_keys`

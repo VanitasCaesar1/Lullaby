@@ -1,0 +1,98 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+
+/*
+  Lullaby's colours from the design system (site/content/docs/design/colour.mdx): the accent scale of
+  web/src/styles/tokens.css, the night sky of the mark for dark surfaces and its cream for highlights. Manrope, as
+  everywhere Lullaby speaks for itself.
+*/
+@theme {
+  --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+:root {
+  --color-fd-background: #fbfaf7;
+  --color-fd-foreground: #0d1330;
+  --color-fd-muted: #f1f0eb;
+  --color-fd-muted-foreground: #5b6178;
+  --color-fd-popover: #ffffff;
+  --color-fd-popover-foreground: #0d1330;
+  --color-fd-card: #ffffff;
+  --color-fd-card-foreground: #0d1330;
+  --color-fd-border: #e4e2da;
+  --color-fd-primary: #2b3fd0;
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-secondary: #f1f0eb;
+  --color-fd-secondary-foreground: #0d1330;
+  --color-fd-accent: #e3ebfe;
+  --color-fd-accent-foreground: #182664;
+  --color-fd-ring: #2b3fd0;
+}
+
+.dark,
+.dark #nd-sidebar {
+  --color-fd-background: #070b24;
+  --color-fd-foreground: #eceefa;
+  --color-fd-muted: #0f1538;
+  --color-fd-muted-foreground: #9aa1c4;
+  --color-fd-popover: #0c1130;
+  --color-fd-popover-foreground: #eceefa;
+  --color-fd-card: #0c1130;
+  --color-fd-card-foreground: #eceefa;
+  --color-fd-border: #1c2350;
+  --color-fd-primary: #8fa2ff;
+  --color-fd-primary-foreground: #070b24;
+  --color-fd-secondary: #0f1538;
+  --color-fd-secondary-foreground: #eceefa;
+  --color-fd-accent: #1d223b;
+  --color-fd-accent-foreground: #e9eefe;
+  --color-fd-ring: #8fa2ff;
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-fd-primary) 26%, transparent);
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p,
+li {
+  text-wrap: pretty;
+}
+
+table td,
+table th {
+  font-variant-numeric: tabular-nums;
+}
+
+#nd-page h1,
+#nd-page .prose :is(h2, h3) {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+#nd-page .prose a:not([data-card]) {
+  color: var(--color-fd-primary);
+  text-decoration: none;
+}
+#nd-page .prose a:not([data-card]):hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#nd-page .prose :not(pre) > code {
+  background: var(--color-fd-muted);
+  border: none;
+  font-size: 0.86em;
+}

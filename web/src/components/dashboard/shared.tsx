@@ -241,7 +241,7 @@ export function CopyValue({ value, label, className, 'data-testid': testId }: { 
 /**
  * Confirm before a destructive or consequential action. Replaces `window.confirm` and the HeroUI Modal.
  *
- * With `stepUp` (a purpose the server guards, see docs/src/advanced/admin-console.md) the dialog also asks the person to
+ * With `stepUp` (a purpose the server guards, see site/content/docs/operations/admin-console.mdx) the dialog also asks the person to
  * prove it is them (authenticator code, passkey or a code by SMS or email) and calls `onConfirm(proof)`; send the proof
  * with the action through `stepUpHeaders(proof)`. Without it `onConfirm` gets no argument.
  */

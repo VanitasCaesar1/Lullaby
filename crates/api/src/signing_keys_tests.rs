@@ -1,4 +1,4 @@
-//! Signing keys in the database (`docs/src/guides/developer-guide.md`).
+//! Signing keys in the database (`site/content/docs/guides/developer-guide.mdx`).
 //!
 //! The ‡ tests are characterization tests: they pin what the service does today with the key it
 //! boots with, so replacing the hand-written decoders and moving the key into a table cannot

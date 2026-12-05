@@ -1,5 +1,5 @@
 //! ID tokens shaped like Microsoft Entra ID's and Okta's through the real callback
-//! (docs/src/advanced/sso-okta-entra.md). Synthetic: shaped after their documentation, not
+//! (site/content/docs/enterprise/sso-okta-entra.mdx). Synthetic: shaped after their documentation, not
 //! recorded from live tenants. Children of `sso_oidc_tests` for its fixture and stub IdP.
 
 use super::*;

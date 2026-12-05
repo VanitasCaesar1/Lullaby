@@ -7,5 +7,5 @@ alwaysApply: true
 # Auth UI
 
 Before any UI, layout, styling or screen work in `web/`, read `.claude/skills/auth-ui/SKILL.md`, the design system's
-rules (generated from `docs/src/design/` by `scripts/gen-agent-skill.mjs`; the full pages are there). Colours come only
+rules (generated from `site/content/docs/design/` by `scripts/gen-agent-skill.mjs`; the full pages are there). Colours come only
 from the `--lx-*` tokens. Check the screen with `node scripts/shots.mjs --visual --check` (in `web/`), light and dark.

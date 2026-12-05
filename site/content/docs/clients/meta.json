@@ -1,0 +1,8 @@
+{
+  "title": "Clients and services",
+  "pages": [
+    "custom-clients",
+    "machine-clients",
+    "webhooks"
+  ]
+}

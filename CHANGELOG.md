@@ -4,7 +4,7 @@ Every release of Lullaby: the server, its hosted pages and console (`web/`), and
 The version is the one in the workspace `Cargo.toml` (`[workspace.package] version`); `web/package.json` carries the
 same number, and the server answers it at `GET /version` and in `GET /health/detailed`. Versions follow
 [Semantic Versioning](https://semver.org/): before 1.0 a minor version may change a wire format, and the notes say so.
-How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/src/getting-started/upgrading.md).
+How to upgrade between releases: [site/content/docs/getting-started/upgrading.mdx](site/content/docs/getting-started/upgrading.mdx).
 
 ## Unreleased
 
@@ -37,7 +37,7 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
 ### Behaviour
 
 Changes to how a flow behaves, with no switch (before 1.0 they ship without one; see
-[the compatibility promise](docs/src/reference/compatibility.md)).
+[the compatibility promise](site/content/docs/reference/compatibility.mdx)).
 
 - **Security:** `POST /register/email/complete` no longer issues tokens to an account an organization requires to use
   MFA: when an organization that owns the address's domain requires MFA, it answers the enrolment challenge instead
@@ -52,7 +52,7 @@ Changes to how a flow behaves, with no switch (before 1.0 they ship without one;
   /authorize` and `POST /authorize/consent` answer `403 terms_required`, and `GET /authorize` and the browser social
   sign-in send the person to the hosted page, whose terms step runs first. The hosted sign-in, SSO and magic-link
   pages show the terms instead of a refusal.
-- The hosted pages run from flow definitions (`web/src/flows`; `docs/src/reference/flows.md` lists them). A refresh or
+- The hosted pages run from flow definitions (`web/src/flows`; `site/content/docs/reference/flows.mdx` lists them). A refresh or
   Back on a step that cannot resume goes to the flow's lost-state step with "your sign-in took too long, sign in again";
   focus moves to the new step's heading. Differences from the old pages: SSO and magic-link sign-ins end with the
   passkey nudge too; a failed finish returns to the identify step with the error; the invitation page sends a refresh or
@@ -65,12 +65,18 @@ Changes to how a flow behaves, with no switch (before 1.0 they ship without one;
 ### Deprecated
 
 Nothing yet. A deprecation is an entry in `contracts/deprecations.toml` (the register is empty) and is announced here;
-the first one also brings the server's warnings (`docs/src/reference/compatibility.md`, "The lifecycle"). The legacy
+the first one also brings the server's warnings (`site/content/docs/reference/compatibility.mdx`, "The lifecycle"). The legacy
 webhook headers `X-Lullaby-Signature`, `X-Lullaby-Event` and `X-Lullaby-Delivery` (superseded by the Standard
 Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
 
 ### Changed
 
+- The documentation is a website: the mdBook in `docs/src` became MDX pages in `site/content/docs`, built with Next.js
+  and Fumadocs (`site/`) into a static site for GitHub Pages at https://vanitascaesar1.github.io/lullaby/, with search,
+  `llms.txt` and `llms-full.txt`. The pages are grouped as the sidebar shows them (`clients/`, `enterprise/`,
+  `operations/` replace `advanced/`). The OpenFGA model moved to `deploy/openfga/model.fga`.
+- `Link: <...>; rel="deprecation"` on a deprecated operation points at the compatibility page on the website instead of
+  a file in the repository.
 - `GET /oauth/authorize` sends a signed-in person who has to consent to the hosted page `/authorize/consent` (with the
   same request) instead of rendering its own HTML, and `GET /oauth/end-session` with no registered redirect sends
   them to `/signed-out`; the inline pages, their Inter font and the gradient background are gone.
@@ -122,7 +128,7 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
 ### Added
 
 - Test mode covers re-authentication codes where the code alone would sign the account in
-  (`docs/src/advanced/test-mode.md`): a step-up, re-auth or account-deletion SMS code to a test-mode address or number
+  (`site/content/docs/operations/test-mode.mdx`): a step-up, re-auth or account-deletion SMS code to a test-mode address or number
   is the fixed code, sent nowhere, for an account with no authenticator app or passkey, no second factor owed, no
   organization requiring another sign-in and no console role; the code to a phone being attached is fixed whenever the
   number matches. An app's step-up and phone-change flows can then be tested without a phone or a mailbox. Each use is
@@ -140,7 +146,7 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
   or warns at boot, and `lullaby_deprecated_use_total{surface,name,app}` counts every use. The file has no entry yet, so
   nothing changes today.
 - Sign-in counters in `/metrics`: `lullaby_auth_requests_total{route,outcome,client}` and
-  `lullaby_sign_ins_total{route,client}` (`docs/src/advanced/telemetry.md`). Labels are the route pattern, the outcome
+  `lullaby_sign_ins_total{route,client}` (`site/content/docs/operations/telemetry.mdx`). Labels are the route pattern, the outcome
   or error code, and a registered client id or a bucket; never a person, an address or a URL. On by default;
   `[telemetry] sign_in_counters = false` (or `TELEMETRY_SIGN_IN_COUNTERS=false`) turns them off.
 - The contract registry (`contracts/`, `docs/designs/flows-and-contracts.md` §4): committed lists of what Lullaby
@@ -149,14 +155,14 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
   claims, discovery fields and scopes, and a JSON Schema of each webhook event's delivery body), each generated from its source and
   checked by `contracts_tests`, `npm run check:contracts` and the auth-client build. A removal needs an entry in
   `contracts/deprecations.toml`. Pull requests compare the three OpenAPI documents with their base (`oasdiff`).
-  `docs/src/reference/errors.md` is generated from the error-code list, and a test fails when a hosted or account
+  `site/content/docs/reference/errors.mdx` is generated from the error-code list, and a test fails when a hosted or account
   code has no text in a catalogue.
-- The compatibility promise (`docs/src/reference/compatibility.md`): what is public, what a patch, minor or major release
+- The compatibility promise (`site/content/docs/reference/compatibility.mdx`): what is public, what a patch, minor or major release
   may change, the lifecycle of a deprecation (90 days and a major release from 1.0) and the behaviour-switch rule. A test
-  fails when a file in `contracts/` has no section there. `docs/src/getting-started/upgrading.md` says how to read the
+  fails when a file in `contracts/` has no section there. `site/content/docs/getting-started/upgrading.mdx` says how to read the
   changelog's Breaking, Behaviour and Deprecated sections and lists this release's upgrade notes.
 - The hosted pages' flow definitions (`web/src/flows`) and a generated reference of them
-  (`docs/src/reference/flows.md`); the sign-in frame carries `data-lx-page` and `data-lx-step`.
+  (`site/content/docs/reference/flows.mdx`); the sign-in frame carries `data-lx-page` and `data-lx-step`.
 - A browser test suite (`web/e2e`, Playwright against a real server, with a stub identity provider) that runs the
   sign-in, sign-up, MFA, magic-link, SSO, invitation, recovery, consent, terms and device journeys, one test per row of
   the authorize parameters, and accessibility checks; it runs on pull requests (`browser-pr`), on every browser on main
@@ -168,7 +174,7 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
   deployment).
 - Custom CSS can scope a part to one hosted page with `[data-lx-page="<id>"] [data-lx-part="…"]`; a page id alone,
   or an unknown one, is refused.
-- `login_hint` and `screen_hint` on `/authorize` and PAR (`docs/src/api/oauth.md`). `login_hint` (up to 320
+- `login_hint` and `screen_hint` on `/authorize` and PAR (`site/content/docs/api/oauth.mdx`). `login_hint` (up to 320
   characters) pre-fills the hosted sign-in, which removes it from its address and from every copy it parks;
   `/universal-login` and `/magic/*` send `Referrer-Policy: no-referrer`. `screen_hint=sign-up` opens the page as
   sign-up when the app allows it. PAR now also carries `prompt`, `organization` and `ui_locales`.
@@ -208,9 +214,9 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
   its font stack, and corners at radius step 3 times its radius factor, capped at 12px; one 600px layout, sentence-case
   buttons, a plain-text part for every message and a footer at 4.5:1. `#0071E3`, `#666` and `#999` are gone.
 - `GET /signed-out`, the hosted "Signed out" page (on the sign-in frame, translated).
-- Design system, phase 5: the system written down. `docs/src/design/` (principles, surfaces, colour, type, space and
+- Design system, phase 5: the system written down. `site/content/docs/design/` (principles, surfaces, colour, type, space and
   radius, elevation and motion, components, patterns, content, the branding contract with its part names, emails,
-  accessibility, governance); `docs/src/advanced/branding.md` is the operator's how-to. The agent skill
+  accessibility, governance); `site/content/docs/operations/branding.mdx` is the operator's how-to. The agent skill
   `.claude/skills/auth-ui/SKILL.md` is generated from those pages (`scripts/gen-agent-skill.mjs`; `check:design`
   fails when it is stale) and the outdated `.cursor` copy is gone. The console stays in Lullaby's own colours and
   shows the operator's wordmark. A `message` part names the brand's line above the card.
@@ -229,7 +235,7 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
 - Languages: the hosted sign-in pages and the sign-in emails (code, link) in English and Hindi; `ui_locales`
   (forwarded by `/authorize`), a language picker, `Accept-Language`, then `[branding] default_locale` /
   `DEFAULT_LOCALE`. The console edits words per language; a page uses only its own language's words.
-- Okta and Microsoft Entra ID setup guides for SAML and OIDC (`docs/src/advanced/sso-okta-entra.md`). SAML reads an
+- Okta and Microsoft Entra ID setup guides for SAML and OIDC (`site/content/docs/enterprise/sso-okta-entra.mdx`). SAML reads an
   attribute's well-known names when the mapped one is absent (Entra's claim URIs, the eduPerson/X.500 OIDs, the plain
   names); an SSO identity's `raw_attributes.groups_overage` says when Entra sent a Graph link instead of the groups.
 

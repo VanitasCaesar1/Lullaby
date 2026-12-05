@@ -1,5 +1,5 @@
 //! DB-backed tests for an organization's own webhooks
-//! (`docs/src/advanced/webhooks.md`): which audit rows an organization hook hears, the payload it
+//! (`site/content/docs/clients/webhooks.mdx`): which audit rows an organization hook hears, the payload it
 //! gets, the claim order (platform first, a cap of organization deliveries a pass, one in flight
 //! per hook), the sticky suspension, auto-suspension after fifty failed deliveries, replay with
 //! the hook's current `include_pii`, and the organization id in every method's `WHERE`.

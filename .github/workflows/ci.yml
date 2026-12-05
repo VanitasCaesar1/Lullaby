@@ -288,7 +288,7 @@ jobs:
       - run: npm test
       # The design rules (scripts/check-design.mjs) and the token table against tokens.css.
       - run: npm run check:design
-      # contracts/tokens.txt against the token table, and docs/src/reference/flows.md against the flow definitions
+      # contracts/tokens.txt against the token table, and site/content/docs/reference/flows.mdx against the flow definitions
       # (docs/designs/flows-and-contracts.md, sections 1.5 and 4).
       - run: npm run check:contracts
       - run: npm run build
@@ -364,15 +364,23 @@ jobs:
       - run: npm ci && npm test
         working-directory: packages/auth-client/expo-check
 
-  docs:
+  # The website (site/): every docs page compiles as MDX, the types check, and the static export builds.
+  # .github/workflows/site.yml publishes it from main.
+  site:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
     steps:
       - uses: actions/checkout@v4
-      - name: Install mdBook
-        run: |
-          v=0.5.4
-          curl -fsSL "https://github.com/rust-lang/mdBook/releases/download/v$v/mdbook-v$v-x86_64-unknown-linux-gnu.tar.gz" | sudo tar -xz -C /usr/local/bin mdbook
-      - run: mdbook build docs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
 
   # The container image builds (not pushed anywhere).
   docker:

@@ -1,4 +1,4 @@
-//! The browser session of the Lullaby web app (docs/src/advanced/admin-console.md).
+//! The browser session of the Lullaby web app (site/content/docs/operations/admin-console.mdx).
 //!
 //! The web app holds no token. After sign-in it sends the token pair it just received to
 //! `POST /web/session` once; the server turns that session into a *browser session*: a random

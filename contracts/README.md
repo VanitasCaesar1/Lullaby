@@ -17,7 +17,7 @@ diff. The design is `docs/designs/flows-and-contracts.md` §4.
 | `branding.txt` | the brand settings an operator can set and every text key | `LOOK_FIELDS`, `ORG_LOOK_FIELDS`, `text_keys()` (`crates/common/src/branding.rs`, `branding/texts.rs`) | `contracts_tests`; `lullaby-common` tests (the lists equal `BrandLook`'s fields) |
 | `tokens.txt` | public `--lx-*` CSS tokens (`alias` marks an alias) | `web/scripts/gen-tokens.mjs` | `npm run check:contracts` in `web/` |
 | `auth-client.txt` | `@lullaby/auth-client` exports per entry point | the built `dist/` | `packages/auth-client/scripts/check-dist.mjs` (`npm run build`) |
-| `errors.json` | error codes with status and audience | `ErrorCode::ALL` | `docs_tests` (`UPDATE_DOCS=1` writes it with `docs/src/reference/errors.md`) |
+| `errors.json` | error codes with status and audience | `ErrorCode::ALL` | `docs_tests` (`UPDATE_DOCS=1` writes it with `site/content/docs/reference/errors.mdx`) |
 | `deprecations.toml` | deprecated and removed names | written by hand | every check above |
 
 Format: one entry per line, `name<TAB>attributes` (the tab and attributes may be left out), sorted by name, no name twice;
@@ -124,5 +124,5 @@ sites in `main.rs` and the handlers, with no table to test them against.
 `branding.txt` lists the settings and texts by name and layer; the allowed values of an enumerated look field (`layout`,
 `font`, ...) are not in it.
 
-Every list is described in `docs/src/reference/compatibility.md`, and a test (`docs_tests`) fails when a file here has no
+Every list is described in `site/content/docs/reference/compatibility.mdx`, and a test (`docs_tests`) fails when a file here has no
 section there.

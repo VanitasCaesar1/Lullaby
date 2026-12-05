@@ -171,7 +171,7 @@ function AdminGuard({ children }: { children: React.ReactNode }) {
   const [state] = useAuth()
   const navigate = useNavigate()
   // An administrator needs a second factor: the server says so on any admin call, and the console sends them to set one
-  // up (the account pages stay open to them; see docs/src/advanced/admin-console.md).
+  // up (the account pages stay open to them; see site/content/docs/operations/admin-console.mdx).
   React.useEffect(() => {
     const go = () => navigate('/account/security?mfa=required', { replace: true })
     window.addEventListener(ADMIN_MFA_EVENT, go)
