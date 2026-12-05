@@ -102,18 +102,25 @@ describe('font budget', () => {
   const sans = file('instrument-sans-latin', Buffer.alloc(30_092, 1))
   const serif = file('fraunces-lullaby', Buffer.alloc(18_216, 2))
 
-  it('passes the two committed files within the budget', () => {
-    expect(fontProblems([sans, serif])).toEqual([])
-    // The console's own file sits beside them and is not counted.
-    expect(fontProblems([sans, serif, { name: 'fraunces-full.woff2', bytes: Buffer.alloc(120_000) }])).toEqual([])
+  const full = file('fraunces-full', Buffer.alloc(121_016, 4))
+
+  it('passes the three committed files, the hosted two within the budget', () => {
+    // The console's own file sits beside them, hashed like them, and its bytes are not counted.
+    expect(fontProblems([sans, serif, full])).toEqual([])
   })
   it('fails a total over the budget', () => {
     const big = file('instrument-sans-latin', Buffer.alloc(FONT_BUDGET, 3))
-    expect(fontProblems([big, serif]).join()).toContain('budget')
+    expect(fontProblems([big, serif, full]).join()).toContain('budget')
   })
   it('fails a missing file and a name whose hash is not the content\'s', () => {
-    expect(fontProblems([sans]).join()).toContain('fraunces-lullaby')
-    expect(fontProblems([{ ...sans, name: 'instrument-sans-latin.00000000.woff2' }, serif]).join()).toContain('hash')
+    expect(fontProblems([sans, full]).join()).toContain('fraunces-lullaby')
+    expect(fontProblems([sans, serif]).join()).toContain('fraunces-full')
+    expect(fontProblems([{ ...sans, name: 'instrument-sans-latin.00000000.woff2' }, serif, full]).join()).toContain('hash')
+    expect(fontProblems([sans, serif, { ...full, name: 'fraunces-full.00000000.woff2' }]).join()).toContain('shell-fonts.css')
+  })
+  it('fails an unhashed or stray file beside them', () => {
+    expect(fontProblems([sans, serif, full, { name: 'fraunces-full.woff2', bytes: Buffer.alloc(10) }]).join()).toContain('not one of the committed faces')
+    expect(fontProblems([sans, serif, full, file('fraunces-full', Buffer.alloc(5, 9))]).join()).toContain('exactly one fraunces-full')
   })
 })
 

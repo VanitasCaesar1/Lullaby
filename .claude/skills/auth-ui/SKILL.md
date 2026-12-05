@@ -51,7 +51,7 @@ Every page Lullaby serves has two owners. Full page: [Overview](../../../site/co
 
 ## Principles
 
-Lullaby is a sign-in product that other companies put their name on. Full page: [Principles](../../../site/content/docs/design/principles.mdx).
+> **Applies from the next release.** This page describes the night design system. Full page: [Principles](../../../site/content/docs/design/principles.mdx).
 
 - Lullaby owns structure, behaviour and safety; the operator owns the look, within the [branding
   contract](../../../site/content/docs/design/branding.mdx).
@@ -69,7 +69,7 @@ Lullaby is a sign-in product that other companies put their name on. Full page: 
 
 ## Surfaces
 
-Lullaby has four surfaces. Full page: [Surfaces](../../../site/content/docs/design/surfaces.mdx).
+> **Applies from the next release.** This page describes the night design system. Full page: [Surfaces](../../../site/content/docs/design/surfaces.mdx).
 
 - Only the hosted pages wear an operator's brand. The brand's variables go on the sign-in frame (`.sf`), never on
   `:root`.

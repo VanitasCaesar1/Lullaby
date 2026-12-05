@@ -14,16 +14,22 @@ const axeSource = () => readFile(createRequire(import.meta.url).resolve('axe-cor
  */
 export async function axeViolations(page) {
   // Let entrances finish first: axe measures colour through opacity, and a card mid-rise (signin-frame.css `sf-rise`
-  // starts at 0.4) reads as low contrast. Endless animations (a spinner, a skeleton's pulse) never finish, so they
-  // are not waited for.
-  await page.evaluate(() =>
-    Promise.all(
-      document
+  // starts at 0.4) reads as low contrast. A step that mounts after a navigation starts its entrance a frame or two
+  // later than the URL changes, so wait two frames, wait for what is running, and look again until nothing finite is
+  // left. Endless animations (a spinner, a skeleton's pulse) never finish, and paused ones never end on their own, so
+  // neither is waited for.
+  await page.evaluate(async () => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
+    for (let round = 0; round < 5; round += 1) {
+      await frame()
+      await frame()
+      const running = document
         .getAnimations()
-        .filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime)))
-        .map((a) => a.finished.catch(() => undefined)),
-    ),
-  )
+        .filter((a) => a.playState === 'running' && Number.isFinite(Number(a.effect?.getComputedTiming().endTime)))
+      if (running.length === 0) return
+      await Promise.all(running.map((a) => a.finished.catch(() => undefined)))
+    }
+  })
   if (!(await page.evaluate(() => typeof window.axe !== 'undefined'))) await page.evaluate(await axeSource())
   const result = await page.evaluate(
     (tags) => window.axe.run(document, { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations'] }),

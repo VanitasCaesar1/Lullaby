@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   title: { absolute: title },
   description: lede,
   alternates: { canonical: '/' },
-  ...socialMetadata({ title, description: lede, path: '/', image: '/og/home/image.png' }),
+  ...socialMetadata({ title, description: lede, path: '/', image: '/press/lullaby-og.png' }),
 }
 
 /** The landing page is always night, so the browser's own chrome should be too. */

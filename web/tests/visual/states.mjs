@@ -53,6 +53,12 @@ export const states = [
   // The console.
   { name: 'console-overview', url: '/dashboard', role: 'admin' },
   { name: 'console-list', url: '/dashboard/users', role: 'admin' },
+  // Scrolled past the sky panel: the bar has left the panel's colours for the inset's ground and a rule (data-scrolled).
+  { name: 'console-scrolled', url: '/dashboard/users', role: 'admin', steps: async (p) => {
+    await p.locator('main').evaluate((el) => { el.scrollTop = 320 })
+    await p.waitForTimeout(400)
+    if (!(await p.locator('[data-slot="shell-bar"][data-scrolled]').count())) throw new Error('the bar did not take its scrolled look')
+  } },
   { name: 'console-detail', url: '/dashboard/users/u-cx-1', role: 'admin' },
   { name: 'console-dialog', url: '/dashboard/users', role: 'admin', steps: async (p) => { await p.getByRole('button', { name: /^Delete / }).first().click(); await p.waitForTimeout(500) } },
   { name: 'console-sheet', url: '/dashboard/organizations', role: 'admin', steps: async (p) => { await p.getByText('Northwind Traders', { exact: true }).first().click(); await p.waitForTimeout(900) } },

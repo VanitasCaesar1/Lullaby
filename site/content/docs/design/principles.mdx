@@ -3,6 +3,8 @@ title: "Principles"
 description: "Lullaby is a sign-in product that other companies put their name on."
 ---
 
+> **Applies from the next release.** This page describes the night design system. Its code is merged, and the release that ships all of it is not cut yet.
+
 Lullaby is a sign-in product that other companies put their name on. Its pages have to look like the operator's, read
 clearly for every visitor, and stay safe whatever the brand. These principles decide the cases the other pages don't.
 
@@ -52,6 +54,9 @@ The soft look is Lullaby's identity, kept on purpose:
 - **Quiet colour.** The accent marks the selection, the one primary action and links. Everything else is grey.
 - **Instrument Sans** at 15px for body text and **Fraunces** at 500 for the large titles ([Type](./type.mdx)).
 - **No gradients.** Surfaces are flat colours: the page behind the hosted card is its background colour, the split
-  layout's panel without an image is the solid brand colour, and a full-bleed image sits under a flat scrim.
+  layout's panel without an image is the solid brand colour, and a full-bleed image sits under a flat scrim. The one
+  exception is the console's and the account center's sky panel, a picture rather than a surface: a night gradient
+  from `--lx-gray-1` through the site's sky, horizon and dusk, with stars, the moon and a dotted lower edge, above the
+  page title. It never appears on the hosted pages or in emails, and nothing else may draw a gradient.
 
 ![A pale brand on the hosted card: the label on the button turns dark](./images/brand-pale-1280-light.png)

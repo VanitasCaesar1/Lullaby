@@ -110,14 +110,21 @@ a list, a card or a field, use `compact` (the title in the sans at body size).
 
 ## Page headers
 
-`SoftPage` is the page body: the flat canvas, 16px padding (24px from 768px wide) and 28px between sections. Its first
-child is `SoftPageHeader`:
+Every console and account page opens on the **sky panel**: a picture of the website's night sky (a vertical gradient,
+about 130 fixed stars, the halftone moon at tonight's phase, and a lower edge that breaks into dots), at least 240px
+tall from 1024px wide and 200px below, with the page title on it. The panel is night in paper too, scrolls away with
+the page, holds no control but the header's own and never appears on the hosted pages. `SoftPageHeader` draws into it,
+at the bottom above the dotted edge:
 
 - an optional back chevron (bare, never in a disc, named "Go back");
-- the title at `text-title`, truncated to one line, with an optional stamp beside it (a `TintTag`, a count);
-- one quiet line under it;
-- the page's controls on the right, never wrapped.
+- the title in Fraunces `display` in `--lx-fg`, with no rule under it and an optional stamp beside it (a `TintTag`, a
+  count); a long title wraps instead of cutting off;
+- one quiet line under it, `body` in the site's lede colour;
+- the page's controls on the right; below 768px they wrap under the line. A destructive action never goes here (night's
+  danger colour fails on the panel): put it in the page, as the last section.
 
+`SoftPage` is the page body under it: the flat canvas, 16px padding (24px from 768px wide) and 28px between sections.
 Under it, `SoftSection`s (ruled blocks, each opening on a 1px rule) with short-noun titles; explanations go in a
 section's footnote, not its title. A page that
-renders its own `SoftPageHeader` tells the shell, which then hides its fallback title.
+renders its own `SoftPageHeader` tells the shell, which then hides its fallback title (the route's, drawn on the same
+panel).
