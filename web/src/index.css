@@ -86,12 +86,46 @@
   --color-data-surface: var(--lx-info-soft);
 
   --ease-out-fluid: var(--lx-ease-out);
+
+  /* Tailwind's own radius names follow the steps (and so the operator's corner factor): xl is step 3, 2xl step 4, 3xl
+     step 5. New uses are refused by `npm run check:design`; the existing ones are in its baseline until their screens'
+     restyle. */
+  --radius-xl: var(--lx-radius-3);
+  --radius-2xl: var(--lx-radius-4);
+  --radius-3xl: var(--lx-radius-5);
 }
 
 :root {
   --size-element-sm: var(--lx-control-sm);
   --size-element-md: var(--lx-control-md);
   --size-element-lg: var(--lx-control-lg);
+}
+
+/* ── Code: JetBrains Mono, step 1 corners inline and step 3 corners in a block. `--lx-font-mono` is the system stack on
+   the hosted frame (`.sf`), so a hosted page never downloads the console's face. A `font-mono` or `font-sans` class
+   still wins (utilities come later). ───────────────────────────────── */
+@layer base {
+  code, pre {
+    font-family: var(--lx-font-mono);
+    font-size: 0.9em;
+  }
+  :not(pre) > code {
+    padding: 0.1em 0.35em;
+    border-radius: var(--lx-radius-1);
+    background: var(--lx-fill);
+  }
+  pre {
+    padding: var(--lx-space-3) var(--lx-space-4);
+    border-radius: var(--lx-radius-3);
+    background: var(--lx-fill);
+    overflow-x: auto;
+  }
+  pre code {
+    padding: 0;
+    background: none;
+    border-radius: 0;
+    font-size: inherit;
+  }
 }
 
 @layer lullaby {

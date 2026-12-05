@@ -4,7 +4,8 @@ import { cn } from '@/lib/utils'
 /*
  * The one way to show an error (site/content/docs/design/components.mdx, "ErrorMessage").
  *
- * - `block` (the default): a tinted danger card, for an error about a whole form, step or action.
+ * - `block` (the default): a 2px leading rule in the danger colour, with the text on the ground, for an error about a
+ *   whole form, step or action.
  * - `inline`: one line of danger text under a field. Give it an `id` and point the field's `aria-describedby` at it
  *   (SoftField does both).
  *
@@ -39,7 +40,7 @@ export function ErrorMessage({
       <div
         id={id}
         data-lx-part="error"
-        className="rounded-5 bg-[var(--lx-danger-soft)] px-4 py-3 text-body-sm font-medium leading-5 text-[var(--lx-danger-fg)]"
+        className="border-s-2 border-[var(--lx-danger-fg)] py-1 ps-4 text-body-sm font-medium leading-5 text-[var(--lx-danger-fg)]"
       >
         {error}
       </div>
@@ -58,7 +59,7 @@ export function SuccessMessage({ children, className }: { children?: ReactNode; 
   return (
     <div aria-live="polite" className={cn('empty:absolute', className)}>
       {children ? (
-        <div data-lx-state="success" className="rounded-5 bg-[var(--lx-success-soft)] px-4 py-3 text-body-sm font-medium leading-5 text-[var(--lx-success-fg)]">
+        <div data-lx-state="success" className="border-s-2 border-[var(--lx-success-fg)] py-1 ps-4 text-body-sm font-medium leading-5 text-[var(--lx-success-fg)]">
           {children}
         </div>
       ) : null}

@@ -45,6 +45,13 @@ Changes to how a flow behaves, with no switch (before 1.0 they ship without one;
   and navy until a brand sets its own accent; then it is that accent. Stored scales carry a generator version, and rows
   saved before it are regenerated at read time (nothing is rewritten). To roll back, pin the previous release; a brand's
   own font, accent and greys are untouched.
+- **Night design system, the kit:** the parts the console, the account center and the hosted pages are built from take the
+  new look: ruled sections, rows and tables instead of cards and trays, bordered fields with 8px corners, outline
+  buttons and tabs with an underline, a 2px leading rule on notices and errors, menus and dialogs on the new radius
+  steps, titles (cards, dialogs, sheets, empty states and the wordmark) in Fraunces, and `code` in JetBrains Mono
+  (the system monospace on the hosted pages). The unbranded hosted pages preload Instrument Sans and the Fraunces cut;
+  a brand with its own font loads neither. Tailwind's `rounded-xl`, `-2xl` and `-3xl` follow the corner steps. No route,
+  field, accessible name or flow changes. To roll back, pin the previous release.
 - **Security:** `POST /register/email/complete` no longer issues tokens to an account an organization requires to use
   MFA: when an organization that owns the address's domain requires MFA, it answers the enrolment challenge instead
   (`requires_mfa`, `enrollment_required`, `mfa_token`), as a password sign-in does, and the hosted sign-up goes on to

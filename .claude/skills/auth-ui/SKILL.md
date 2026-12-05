@@ -158,8 +158,13 @@ Lullaby has four surfaces. Full page: [Surfaces](../../../site/content/docs/desi
 
 ## Components
 
-One component per job. Full page: [Components](../../../site/content/docs/design/components.mdx).
+> **Applies from the next release.** This page describes the night design system. Full page: [Components](../../../site/content/docs/design/components.mdx).
 
+- Rules, not boxes: a `SoftSection` is a ruled block, a `SoftList` a column of ruled rows, a table has no card around
+  it; only the hosted card and a settings group draw a box, and the box is a hairline. The 1px rules are
+  `--lx-border` between rows and `--lx-border-interactive` above a section.
+- Titles are Fraunces only through the type steps: `CardHeader`, `EmptyState`, `DialogTitle`, `SheetTitle` and the
+  wordmark (`Logo`, the hosted wordmark) set `font-display`; nothing else does ([Type](../../../site/content/docs/design/type.mdx)).
 - Use the one component for the job: `Card` and `Tray` for surfaces, `EmptyState` for nothing-here-yet,
   `SegmentedControl` to choose one of a few, `ErrorMessage` for errors, `ConfirmDialog` (or `useConfirm`) to confirm,
   the `Skeleton` presets to load a region, `Button loading` for an action in progress, `SoftField` for a labelled field.
@@ -174,16 +179,17 @@ One component per job. Full page: [Components](../../../site/content/docs/design
 
 ## Patterns
 
-How the components combine for the jobs that come up on every surface. Full page: [Patterns](../../../site/content/docs/design/patterns.mdx).
+> **Applies from the next release.** This page describes the night design system. Full page: [Patterns](../../../site/content/docs/design/patterns.mdx).
 
 - A hosted step is one card: `CardHeader`, one form, one full-width primary button, then the quieter ways out.
 - Field errors sit under their field and are linked to it; an error about the whole step or action is an
   `ErrorMessage` block above the primary button.
 - A region whose layout is known loads with a skeleton; an action in progress shows on its own button.
-- An empty list says what it holds and offers the action that fills it, once.
+- An empty list says what it holds (a title in the display face and one line) and offers the action that fills it,
+  once; it draws no picture.
 - A destructive or wide action is confirmed in a `ConfirmDialog` that names the thing and the consequence, with the
   verb on the button. Actions the server guards ask for a step-up proof in the same dialog.
-- Tables sit on a raised card with a pager under them; numbers in them use tabular figures.
+- Tables have no card: 44px rows split by rules, with a pager under them; numbers in them use tabular figures.
 - Every console and account page starts with `SoftPageHeader` inside `SoftPage`.
 
 ## Content and voice
