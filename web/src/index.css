@@ -282,6 +282,20 @@ body {
 [data-slot="collapsible-content"]:is([data-starting-style], [data-ending-style]) { height: 0; }
 [data-slot="collapsible-content"][data-ending-style] { transition-duration: var(--lx-duration-exit); }
 
+/* The sidebar's tab lists: the new list fades in with a small slide from the side its tab is on (`--nav-dir` is 1 going
+   right, -1 going left, set from the stage's `data-dir`), the old one fades out the other way in the exit time. */
+@keyframes nav-list-in {
+  from { opacity: 0; transform: translateX(calc(var(--nav-dir, 1) * 12px)); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes nav-list-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateX(calc(var(--nav-dir, 1) * -12px)); }
+}
+[data-slot="nav-stage"][data-dir="-1"] { --nav-dir: -1; }
+[data-slot="nav-list"][data-phase="enter"] { animation: nav-list-in var(--lx-duration-base) var(--lx-ease-out) both; }
+[data-slot="nav-list"][data-phase="exit"] { animation: nav-list-out var(--lx-duration-exit) var(--lx-ease-out) both; }
+
 /* ── Reduced motion: everything becomes an instant change; overlays keep a short fade. ── */
 
 @media (prefers-reduced-motion: reduce) {
@@ -300,6 +314,9 @@ body {
   }
   [data-slot="sheet-content"]:is([data-starting-style], [data-ending-style]) { translate: none; }
   [data-slot="collapsible-content"] { transition: none; }
+  /* The lists swap with no slide: the new one is simply there, the old one gone. */
+  [data-slot="nav-list"][data-phase="enter"] { animation: none; }
+  [data-slot="nav-list"][data-phase="exit"] { display: none; }
 }
 
 }

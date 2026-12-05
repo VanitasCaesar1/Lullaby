@@ -68,6 +68,9 @@ After seeing the console mocks, the founder settled two more on the same day:
    It is built, in the current look, on branch `console/sidebar-shell` (PR #6, not yet merged); this design restyles
    it.
    See [The console shell](#the-console-shell).
+   **Amended 2026-12-06 (founder): the sidebar has three tabs and a quick search.** A strip of three tabs sits under
+   the logo (Console, Security, You), each with its own list of pages, and a "Search pages" field with ⌘K opens a page
+   jump. See [Sidebar tabs and quick search](#sidebar-tabs-and-quick-search).
 
 The founder answered the mocks' open questions the same day:
 10. **The console and the account center load the full variable Fraunces** (118 KB, with its `SOFT` and `opsz`
@@ -742,8 +745,9 @@ passing unchanged.
   logo shows as today.
 - **Sections.** Overview, People, Apps, Security, Activity, Deployment and Your account, each a row with its icon,
   name (sans, `body`, 500) and chevron, its pages under it on a 1px `--lx-border` rule. The section holding the
-  current page opens by itself. The group labels ("Console", "Account") stay, in `label` `--lx-fg-subtle`; an account
-  that isn't a console member sees one group and no label.
+  current page opens by itself. *Amended 2026-12-06:* the sections are split across three tabs (see [Sidebar tabs and
+  quick search](#sidebar-tabs-and-quick-search)), which replace the group labels ("Console", "Account"); the account
+  pages are a flat list under You rather than a section.
 - **The current page.** The gold mark (see [The lit colour](#the-lit-colour)); `aria-current="page"` stays. Hover is
   `--lx-hover` and `--lx-fg`.
 - **The phase line.** Above the account menu: a 20px `HalftoneMoon` at tonight's phase and its name with "tonight"
@@ -758,9 +762,37 @@ passing unchanged.
   it passes under the bar, the bar gets `data-scrolled`, and CSS gives it the inset's ground, `--lx-fg` and a 1px
   `--lx-border` rule under it. So the bar changes before the dotted edge reaches it. No scroll listener and no blur;
   where `IntersectionObserver` is missing (jsdom), the bar stays in its scrolled look.
-- **Not in this design**, though the mocks drew them: the Pinned group (no feature behind it) and a "Jump to…" search
-  (no search exists).
+- **Not in this design**, though the mocks drew them: the Pinned group (no feature behind it). *Amended 2026-12-06:* the
+  "Jump to…" search is now built, as the quick search below.
 - **Page width and grid**: unchanged.
+
+### Sidebar tabs and quick search
+
+Decided by the founder on 2026-12-06, after seeing Board UI's sidebar. It changes how the sidebar's pages are grouped
+and found; no page, route, permission or accessible name changes.
+
+- **Three tabs**, in a strip in `SidebarHeader` under the logo row (`shell/NavTabs.tsx`, from the vendored `Tabs`, a
+  real tab panel): **Console** (Overview, People, Apps, Deployment), **Security** (Security, Activity) and **You** (the
+  account pages, a flat list; every page and label stays). The assignment is the `tab` of each section in
+  `shell/nav.ts`, beside `navTabs` (id, label, icon).
+- **Who sees what.** Role rules are unchanged: a tab shows only when it has a visible section. A person who is not a
+  console member sees only You, and then no strip is drawn, just the list.
+- **Which tab shows.** The route decides: a Security page selects Security. Clicking a tab only switches the list and
+  does not navigate; the next route change resets the tab to the route's. Arrow keys move between tabs, Enter or
+  Space picks one.
+- **The strip.** The current tab is a pill (`--lx-fill`, a 1px `--lx-border` ring) with its icon and name; the
+  others are 40px icon buttons with an accessible name and a tooltip. The pill is Base UI's `Tabs.Indicator` and
+  slides between tabs in `--lx-duration-base` with `--lx-ease-out`.
+- **The lists.** Switching fades the new list in with a 12px slide from the side its tab is on, and the old list out
+  the other way in `--lx-duration-exit`. With reduced motion the lists swap with no movement and the pill jumps.
+- **Collapsed and phone.** The sidebar is off-canvas (it hides whole, it has no icon rail) and a sheet below 768px; the
+  strip and the lists are the same in both, and choosing a page closes the sheet.
+- **Quick search.** A button under the strip, drawn as a field ("Search pages", with ⌘K, or Ctrl K elsewhere, in a
+  `kbd` with tabular figures), and the shortcut itself open a dialog (`shell/QuickSearch.tsx`) with a search field and
+  a combobox over every page the person can open, across all tabs, each with its tab and section as a muted hint. The
+  shortcut is ignored while focus is in a field or an editor, unless the dialog is open. Arrow keys move, Enter opens
+  the page and closes, Escape closes. Nothing matching says "No page matches “x”." Pages only: no users, apps or other
+  records.
 
 ### The sky panel
 

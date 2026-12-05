@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findNavPage, navSections, pageTrail, visibleNavSections, type NavSection } from './nav'
+import { findNavPage, navSections, navTabs, pageTrail, sectionsOfTab, tabOfPath, visibleNavSections, visibleNavTabs, type NavSection } from './nav'
 import type { Capabilities } from '@/lib/consoleRoles'
 
 const caps: Capabilities = {
@@ -25,23 +25,23 @@ const icon = (() => null) as never
 // A small copy of the real list's shape, so the expectations stay readable.
 const sections: NavSection[] = [
   {
-    label: 'Overview', icon, admin: true, items: [
+    label: 'Overview', icon, tab: 'console', admin: true, items: [
       { href: '/dashboard', label: 'Dashboard', cap: 'stats.read' },
     ],
   },
   {
-    label: 'People', icon, admin: true, items: [
+    label: 'People', icon, tab: 'console', admin: true, items: [
       { href: '/dashboard/users', label: 'Users', cap: 'users.read' },
       { href: '/dashboard/directory', label: 'Directory' },
     ],
   },
   {
-    label: 'Security', icon, admin: true, items: [
+    label: 'Security', icon, tab: 'security', admin: true, items: [
       { href: '/dashboard/permissions-sync', label: 'Permissions sync', cap: 'authz.read' },
       { href: '/dashboard/impersonation-logs', label: 'Impersonation' },
     ],
   },
-  { label: 'Your account', icon, items: [{ href: '/account/profile', label: 'My profile' }] },
+  { label: 'Your account', icon, tab: 'you', items: [{ href: '/account/profile', label: 'My profile' }] },
 ]
 
 const nav = (role: string, c: Capabilities | null = caps) => visibleNavSections(sections, role !== 'user', role, c)
@@ -124,5 +124,61 @@ describe('pageTrail', () => {
 
   it('falls back to the area for a page in no section', () => {
     expect(pageTrail('/dashboard/sessions', 'Admin console', 'Sessions')).toEqual([{ label: 'Admin console' }, { label: 'Sessions' }])
+  })
+})
+
+describe('the sidebar tabs', () => {
+  const ids = (shown: NavSection[]) => visibleNavTabs(shown).map((t) => t.id)
+
+  it('lists Console, Security and You, in that order', () => {
+    expect(navTabs.map((t) => [t.id, t.label])).toEqual([['console', 'Console'], ['security', 'Security'], ['you', 'You']])
+  })
+
+  it('puts every section in one tab: the console areas, security and activity, and the account pages', () => {
+    const tabOf = (label: string) => navSections.find((s) => s.label === label)?.tab
+    expect(['Overview', 'People', 'Apps', 'Deployment'].map(tabOf)).toEqual(['console', 'console', 'console', 'console'])
+    expect(['Security', 'Activity'].map(tabOf)).toEqual(['security', 'security'])
+    expect(tabOf('Your account')).toBe('you')
+    expect(navSections.every((s) => navTabs.some((t) => t.id === s.tab))).toBe(true)
+  })
+
+  it('shows a person who is not a console member only You', () => {
+    expect(ids(nav('user'))).toEqual(['you'])
+  })
+
+  it('shows a tab only when it has a visible section', () => {
+    // Read-only sees Overview, which is in Console; every Security section needs a capability it lacks here.
+    expect(ids(nav('read_only', { 'stats.read': 'read_only' }))).toEqual(['console', 'you'])
+    expect(ids(nav('support'))).toEqual(['console', 'you'])
+  })
+
+  it('shows an Admin all three', () => {
+    expect(ids(nav('admin'))).toEqual(['console', 'security', 'you'])
+    expect(ids(visibleNavSections(navSections, true, 'admin', null))).toEqual(['console', 'security', 'you'])
+  })
+
+  it('gives each tab the sections of its own', () => {
+    const shown = nav('admin')
+    expect(shape(sectionsOfTab(shown, 'console'))).toEqual(['Overview: Dashboard', 'People: Users, Directory'])
+    expect(shape(sectionsOfTab(shown, 'security'))).toEqual(['Security: Permissions sync, Impersonation'])
+    expect(shape(sectionsOfTab(shown, 'you'))).toEqual(['Your account: My profile'])
+  })
+
+  it('finds the tab a path belongs to, detail pages included', () => {
+    const at = (path: string) => tabOfPath(navSections, path)
+    expect(at('/dashboard/users/42')).toBe('console')
+    expect(at('/dashboard/applications')).toBe('console')
+    expect(at('/dashboard/settings')).toBe('console')
+    expect(at('/dashboard/security')).toBe('security')
+    expect(at('/dashboard/security-events')).toBe('security')
+    expect(at('/dashboard/audit')).toBe('security')
+    expect(at('/account/security')).toBe('you')
+    expect(at('/account/login-history')).toBe('you')
+    expect(at('/dashboard/sessions')).toBeNull()
+  })
+
+  it('keeps all 39 pages reachable across the tabs', () => {
+    const all = navTabs.flatMap((t) => sectionsOfTab(navSections, t.id)).flatMap((s) => s.items)
+    expect(all).toHaveLength(39)
   })
 })

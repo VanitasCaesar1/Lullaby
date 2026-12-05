@@ -3,8 +3,16 @@
   "console-dialog-dark aria-command-name: span[data-type=\"inside\"][data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(5)",
   "console-dialog-light aria-command-name: span[data-type=\"inside\"][data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(3)",
   "console-dialog-light aria-command-name: span[data-type=\"inside\"][data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(5)",
+  "console-search-dark aria-command-name: span[data-type=\"inside\"][data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(3)",
+  "console-search-dark aria-command-name: span[data-type=\"inside\"][data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(5)",
+  "console-search-light aria-command-name: span[data-type=\"inside\"][data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(3)",
+  "console-search-light aria-command-name: span[data-type=\"inside\"][data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(5)",
   "console-sheet-dark aria-command-name: span[data-type=\"inside\"][data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(3)",
   "console-sheet-dark aria-command-name: span[data-type=\"inside\"][data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(5)",
   "console-sheet-light aria-command-name: span[data-type=\"inside\"][data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(3)",
-  "console-sheet-light aria-command-name: span[data-type=\"inside\"][data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(5)"
+  "console-sheet-light aria-command-name: span[data-type=\"inside\"][data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(5)",
+  "console-tab-security-dark aria-command-name: span[data-type=\"inside\"][data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(3)",
+  "console-tab-security-dark aria-command-name: span[data-type=\"inside\"][data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(5)",
+  "console-tab-security-light aria-command-name: span[data-type=\"inside\"][data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(3)",
+  "console-tab-security-light aria-command-name: span[data-type=\"inside\"][data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(5)"
 ]
