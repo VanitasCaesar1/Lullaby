@@ -47,7 +47,7 @@ cargo test --workspace || exit 1
 
 ## Commit
 - One task, one commit. `git add <exact paths>`; never `git add -A` or `git add .`.
-- Message: a plain title saying what changed; body with what was broken, what changed, how it was tested; add the co-author trailer your tool requires.
+- Message: a plain title saying what changed; body with what was broken, what changed, how it was tested; use the Git identity of the person you work for. No AI author or co-author: no `Co-authored-by` trailer for an AI, and no "Generated with" line in commits, pull request descriptions or issues (`scripts/check-attribution.sh` checks it).
 - Never push or deploy unless asked. Never touch production.
 
 ## Report
