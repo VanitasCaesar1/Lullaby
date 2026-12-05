@@ -44,6 +44,14 @@
   /* Subtle fills for the shadcn copies (named apart from bg-muted and bg-accent, which they do not use). */
   --color-fill-subtle: var(--lx-fill);
   --color-fill-hover: var(--lx-hover);
+  /* The sidebar (shadcn's sidebar.tsx): it sits on the subtle canvas, rows are muted, the current page is the accent. */
+  --color-sidebar: var(--lx-bg-subtle);
+  --color-sidebar-foreground: var(--lx-fg-muted);
+  --color-sidebar-accent: var(--lx-hover);
+  --color-sidebar-accent-foreground: var(--lx-fg);
+  --color-sidebar-selected: var(--lx-accent-soft);
+  --color-sidebar-selected-foreground: var(--lx-accent-fg);
+  --color-sidebar-border: var(--lx-border);
 
   /* State colours as utilities. */
   --color-positive: var(--lx-success-fg);
@@ -57,6 +65,9 @@
 }
 
 :root {
+  /* The sidebar's widths: open, icons only, and the sheet it becomes below 768px. */
+  --sidebar-width: 16rem;
+  --sidebar-width-icon: 3rem;
   --size-element-sm: var(--lx-control-sm);
   --size-element-md: var(--lx-control-md);
   --size-element-lg: var(--lx-control-lg);
@@ -180,6 +191,22 @@ body {
   transition-duration: var(--lx-duration-exit);
 }
 
+/* Below 768px the sidebar is a sheet; its slot is the sidebar's, so it takes the sheet's slide here. */
+[data-slot="sidebar"][data-mobile="true"] {
+  --sidebar-width: 18rem;
+  transition: opacity var(--lx-duration-slow) var(--lx-ease-out), translate var(--lx-duration-slow) var(--lx-ease-out);
+}
+[data-slot="sidebar"][data-mobile="true"][data-ending-style] { transition-duration: var(--lx-duration-exit); }
+
+/* A collapsible section opens to its height (Base UI sets --collapsible-panel-height) and closes quicker. */
+[data-slot="collapsible-content"] {
+  overflow: hidden;
+  height: var(--collapsible-panel-height);
+  transition: height var(--lx-duration-base) var(--lx-ease-out);
+}
+[data-slot="collapsible-content"]:is([data-starting-style], [data-ending-style]) { height: 0; }
+[data-slot="collapsible-content"][data-ending-style] { transition-duration: var(--lx-duration-exit); }
+
 /* ── Reduced motion: everything becomes an instant change; overlays keep a short fade. ── */
 
 @media (prefers-reduced-motion: reduce) {
@@ -197,6 +224,7 @@ body {
     scale: 1;
   }
   [data-slot="sheet-content"]:is([data-starting-style], [data-ending-style]) { translate: none; }
+  [data-slot="collapsible-content"] { transition: none; }
 }
 
 }
