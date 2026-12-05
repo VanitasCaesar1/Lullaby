@@ -1,7 +1,8 @@
-import { cloneElement, isValidElement, useId, useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react'
+import { Children, cloneElement, isValidElement, useContext, useEffect, useId, useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
 import { ErrorMessage } from '@/components/feedback/ErrorMessage'
-import { usePageFrameClaim } from '@/components/shell/frame-claim'
+import { PanelTargetContext, usePageFrameClaim } from '@/components/shell/frame-claim'
 
 /**
  * The soft kit, one component per job (site/content/docs/design/components.mdx): rules instead of boxes (a SoftSection
@@ -394,9 +395,18 @@ export function CardSkeleton({ lines = 3, label = 'Loading', className }: { line
 
 /* ---------- Page, list, form and state parts (shadcn underneath) ---------- */
 
+/** Whether a node holds a destructive button (`variant="destructive"`): none belongs on the sky panel. */
+function holdsDestructive(node: ReactNode): boolean {
+  return Children.toArray(node).some(
+    (child) => isValidElement<{ variant?: string; children?: ReactNode }>(child) && (child.props.variant === 'destructive' || holdsDestructive(child.props.children)),
+  )
+}
+
 /**
- * The page title row: back chevron (bare, never in a disc), large title, one quiet line, then the
- * page's controls on the right. Replaces the page's own h1 block and the HeroUI-era top bar's title.
+ * The page title row: back chevron (bare, never in a disc), the title in Fraunces `display`, one quiet line, then the
+ * page's controls on the right. In the shell it is drawn into the sky panel's header slot (`PanelTargetContext`), on
+ * night colours, with no rule under it; elsewhere it draws in place. Replaces the page's own h1 block and the HeroUI-era
+ * top bar's title. A destructive action never sits on the panel (night's danger colour fails there): the page holds it.
  */
 export function SoftPageHeader({
   title,
@@ -418,15 +428,21 @@ export function SoftPageHeader({
   claim?: boolean
 }) {
   usePageFrameClaim('header', claim)
-  return (
-    <header className={cn('flex flex-wrap items-end justify-between gap-x-6 gap-y-3', className)}>
+  const target = useContext(PanelTargetContext)
+  const onPanel = target !== undefined
+  const destructive = import.meta.env.DEV && onPanel && holdsDestructive(actions)
+  useEffect(() => {
+    if (destructive) console.warn('SoftPageHeader: a destructive action does not belong on the sky panel; move it into the page body.')
+  }, [destructive])
+  const header = (
+    <header className={cn('flex w-full flex-wrap items-end justify-between gap-x-6 gap-y-3', className)}>
       <div className="flex min-w-0 items-start gap-1.5">
         {onBack ? (
           <button
             type="button"
             onClick={onBack}
             aria-label="Go back"
-            className="-ms-2 mt-0.5 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-[var(--lx-fg)] outline-none hover:bg-[var(--lx-hover)]"
+            className="-ms-2 mt-1 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-[var(--lx-fg)] outline-none hover:bg-[var(--lx-hover)]"
           >
             <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
               <path d="m15 18-6-6 6-6" />
@@ -435,15 +451,18 @@ export function SoftPageHeader({
         ) : null}
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-2.5">
-            <h1 className="m-0 truncate text-title font-semibold">{title}</h1>
+            <h1 className="m-0 font-display text-display text-balance text-[var(--lx-fg)]">{title}</h1>
             {stamp}
           </div>
-          {subtitle ? <p className="m-0 mt-0.5 text-body-sm leading-5 text-[var(--lx-fg-muted)]">{subtitle}</p> : null}
+          {subtitle ? <p className="m-0 mt-1 text-body text-pretty text-[var(--lx-site-lede)]">{subtitle}</p> : null}
         </div>
       </div>
-      {actions ? <div className="flex shrink-0 flex-nowrap items-center gap-2 print:hidden">{actions}</div> : null}
+      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2 max-md:w-full print:hidden">{actions}</div> : null}
     </header>
   )
+  // In the shell the header waits for the panel's slot, so its actions mount once, in place.
+  if (target === undefined) return header
+  return target ? createPortal(header, target) : null
 }
 
 /** The standard page body: flat canvas, page padding, 28px between sections. */

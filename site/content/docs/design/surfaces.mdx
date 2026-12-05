@@ -3,6 +3,8 @@ title: "Surfaces"
 description: "Lullaby has four surfaces."
 ---
 
+> **Applies from the next release.** This page describes the night design system. Its code is merged, and the release that ships all of it is not cut yet.
+
 Lullaby has four surfaces. They share one set of tokens and components; what differs is how much of an operator's
 brand each one wears. The server decides by path (`page_kind` in `crates/api/src/brand_page.rs`): `/dashboard…` is the
 console, `/account…` is the account center, every other page is hosted.
@@ -54,13 +56,19 @@ No page is rendered by the server any more. The consent page and the signed-out 
 ## Account center
 
 The pages a signed-in person uses for their profile, security, devices and organizations. They wear Lullaby's tokens
-in the person's own light or dark choice, one column 880px wide, in the same shell as the console.
+in the person's own light or dark choice, one column 880px wide, in the same shell as the console: the same sidebar,
+the same bar, and the same sky panel above the page title.
 
 ## Console
 
 The admin console wears Lullaby's tokens whatever the deployment's brand, so an operator can always tell Lullaby's
 controls from a preview of their brand, and a pale or loud brand colour can't make dense tables hard to read.
 
+- The shell is Lullaby's own: the sidebar on the page ground, the page on an inset panel with a 1px rule, the current
+  page marked in gold, and a phase line with tonight's moon above the account menu. The **sky panel**, a night picture
+  with the page title on it, opens every console and account page and is night in both colour modes. Console and
+  account titles are set in the full variable Fraunces; a hosted page never loads that file, so its titles stay in
+  the static cut or the operator's font.
 - The sidebar shows the deployment's wordmark (`logo_url`, with `logo_dark_url` in dark mode) when it has one, else its
   icon (else Lullaby's mark) and the product name.
 - The **Branding** page renders the real sign-in frame with the brand being edited, at phone or desktop width, light or
