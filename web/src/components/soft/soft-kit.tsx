@@ -1,6 +1,8 @@
 import { Children, cloneElement, isValidElement, useContext, useEffect, useId, useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { Ellipsis } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/shadcn/dropdown-menu'
 import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { PanelTargetContext, usePageFrameClaim } from '@/components/shell/frame-claim'
 
@@ -620,6 +622,85 @@ export function StatusDot({ tone = 'neutral', label, className }: { tone?: TagTo
       <span aria-hidden className={cn('size-2 shrink-0 rounded-full', dot)} />
       {label}
     </span>
+  )
+}
+
+export type StatusTone = 'neutral' | 'danger' | 'warning' | 'success' | 'info'
+
+const STATUS_TONE: Record<StatusTone, string> = {
+  neutral: 'text-[var(--lx-fg-muted)]',
+  danger: 'text-[var(--lx-danger-fg)]',
+  warning: 'text-[var(--lx-warning-fg)]',
+  success: 'text-[var(--lx-success-fg)]',
+  info: 'text-[var(--lx-accent-fg)]',
+}
+
+/** How a `StatusDot` tone becomes a `StatusText` tone: the normal state is neutral, only the exception is coloured. */
+export const STATUS_TONE_FROM_DOT: Record<TagTone, StatusTone> = {
+  neutral: 'neutral',
+  positive: 'neutral',
+  warning: 'warning',
+  error: 'danger',
+  blue: 'info',
+}
+
+/** A state as a word in a status colour, with no dot. Colour only the exception; the word carries the meaning. */
+export function StatusText({ tone = 'neutral', className, children }: { tone?: StatusTone; className?: string; children: ReactNode }) {
+  return (
+    <span data-tone={tone} className={cn('text-body-sm', STATUS_TONE[tone], className)}>
+      {children}
+    </span>
+  )
+}
+
+export type RowAction = {
+  label: string
+  onSelect: () => void
+  /** Whether the viewer may use it: the screen's own permission check. A false one is not drawn. */
+  allowed: boolean
+  /** Goes last in the menu, after a separator, in the danger colour. */
+  destructive?: boolean
+}
+
+/**
+ * A row's actions behind their permission checks. Two or more allowed: one icon button (named "Actions for {label}")
+ * opening a menu, the destructive items last after a separator. One allowed: a labelled TextAction, so a single
+ * action never hides behind a menu. None: nothing.
+ */
+export function RowActions({ label, actions, className }: { label: string; actions: RowAction[]; className?: string }) {
+  const allowed = actions.filter((a) => a.allowed)
+  if (allowed.length === 0) return null
+  if (allowed.length === 1) {
+    const only = allowed[0]
+    return (
+      <TextAction className={className} onClick={only.onSelect}>
+        {only.label}
+      </TextAction>
+    )
+  }
+  const plain = allowed.filter((a) => !a.destructive)
+  const destructive = allowed.filter((a) => a.destructive)
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`Actions for ${label}`}
+        className={cn(
+          'inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-2 text-[var(--lx-fg-muted)] outline-none transition-colors duration-150 hover:text-[var(--lx-fg)]',
+          className,
+        )}
+      >
+        <Ellipsis aria-hidden className="size-4" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto min-w-44">
+        {plain.map((a) => (
+          <DropdownMenuItem key={a.label} onClick={a.onSelect}>{a.label}</DropdownMenuItem>
+        ))}
+        {plain.length > 0 && destructive.length > 0 ? <DropdownMenuSeparator /> : null}
+        {destructive.map((a) => (
+          <DropdownMenuItem key={a.label} variant="destructive" onClick={a.onSelect}>{a.label}</DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 

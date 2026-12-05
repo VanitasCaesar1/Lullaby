@@ -180,6 +180,9 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
 
 ### Added
 
+- Console kit parts `RowActions` and `StatusText` (internal, not public names; no screen uses them yet): a row's
+  actions behind their permission checks as one menu, one labelled text action or nothing, and a status as a word in a
+  status colour with no dot (`docs/designs/night-design-system.md`, Phase 5a).
 - Three public design tokens: `--lx-primary`, `--lx-primary-hover` and `--lx-on-primary` (the primary button's fill,
   its pressed fill and its text); `--primary-fill`, `--primary-fill-pressed` and `--on-primary` now alias them
   (`contracts/tokens.txt`). The font tokens `--lx-font-sans` and `--lx-font-display` are written on the frame but are not
