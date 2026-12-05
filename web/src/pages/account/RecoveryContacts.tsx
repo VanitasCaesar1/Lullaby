@@ -5,10 +5,10 @@ import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/shadcn/select'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/shadcn/dialog'
-import { Phone, Plus, Trash2 } from 'lucide-react'
+import { Phone, Plus } from 'lucide-react'
 import { fmt } from '@/lib/utils'
 import { describeError } from '@/lib/errors'
-import { EmptyState, ListSkeleton, SoftField, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, Tray } from '@/components/soft/soft-kit'
+import { EmptyState, ListSkeleton, SoftField, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, Tray, RowActions } from '@/components/soft/soft-kit'
 import { useConfirm } from '@/components/dashboard/shared'
 
 const MAX_CONTACTS = 3
@@ -98,15 +98,7 @@ export function RecoveryContacts() {
                     title={contact.contact_name}
                     subtitle={`${contact.contact_phone} · ${contact.relationship} · Added ${fmt.date(contact.created_at)}`}
                     trailing={
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() => handleRemove(contact.id)}
-                        aria-label={`Remove ${contact.contact_name}`}
-                        className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]"
-                      >
-                        <Trash2 />
-                      </Button>
+                      <RowActions label={contact.contact_name} qualifySingle actions={[{ label: 'Remove', allowed: true, destructive: true, onSelect: () => handleRemove(contact.id) }]} />
                     }
                   />
                 ))}

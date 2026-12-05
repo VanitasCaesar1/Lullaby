@@ -209,10 +209,10 @@ export function NumberField({
 }
 
 /** A console role as text, no pill: the Owner in the foreground colour at 500, every other role muted. */
-export function RoleText({ role, className }: { role: string | undefined | null; className?: string }) {
+export function RoleText({ role, label, className }: { role: string | undefined | null; /** What to print instead of the console's label (an organization's role names). */ label?: ReactNode; className?: string }) {
   return (
     <span className={cn(isOwnerRole(role) ? 'font-medium text-[var(--lx-fg)]' : 'text-[var(--lx-fg-muted)]', className)}>
-      {consoleRoleLabel(role)}
+      {label ?? consoleRoleLabel(role)}
     </span>
   )
 }

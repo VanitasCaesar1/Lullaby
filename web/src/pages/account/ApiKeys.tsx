@@ -4,9 +4,9 @@ import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/shadcn/dialog'
 import { apiKeysApi, type ApiKey } from '@/lib/api'
-import { Key, Plus, Trash2, Copy } from 'lucide-react'
+import { Key, Plus, Copy } from 'lucide-react'
 import { fmt } from '@/lib/utils'
-import { EmptyState, ListSkeleton, Notice, SoftField, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, Tray } from '@/components/soft/soft-kit'
+import { EmptyState, ListSkeleton, Notice, SoftField, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, Tray, RowActions } from '@/components/soft/soft-kit'
 import { useConfirm } from '@/components/dashboard/shared'
 
 /**
@@ -91,9 +91,7 @@ export function ApiKeys() {
                   title={key.name}
                   subtitle={<span className="font-mono">{key.prefix}{key.last_used && ` · Last used ${fmt.relative(key.last_used)}`}</span>}
                   trailing={
-                    <Button variant="ghost" size="icon-sm" onClick={() => revokeKey(key.id)} aria-label="Revoke API key" className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]">
-                      <Trash2 />
-                    </Button>
+                    <RowActions label={key.name} qualifySingle actions={[{ label: 'Revoke', allowed: true, destructive: true, onSelect: () => revokeKey(key.id) }]} />
                   }
                 />
               ))}

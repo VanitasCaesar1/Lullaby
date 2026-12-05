@@ -96,6 +96,14 @@ Changes to how a flow behaves, with no switch (before 1.0 they ship without one;
   The console's Sessions page moves "Revoke All Others" from the page header into a last "Danger zone" section, as the
   account center's pages already do. The accessible names of a few row buttons change (for example "Revoke session"
   is "Revoke {device}", and the Users row's "Suspend {name}" is the menu item "Suspend" under "Actions for {name}").
+  The account center's rows follow the same rule (phase 5c): API keys, Credentials, Security (passkeys), Sessions,
+  Trusted devices, Recovery contacts, Connected apps and the organization tabs (Members, Invitations, Developers,
+  Auto-join) draw one "Actions for {name}" menu for two or more allowed actions (a member's "Edit roles" and
+  "Remove member" or "Leave", an invitation's "Send again" and "Revoke", a credential's "Set as primary" and
+  "Remove"), or one labelled text action, in place of icon buttons. An organization member's roles are text
+  (the Owner in the foreground colour, the others muted) instead of pills. The accessible names of a few row buttons
+  change (for example "Revoke session" is "Revoke {device}", "Remove device" is "Remove {device}", "Remove passkey"
+  is "Remove {passkey}" and "Revoke API key" is "Revoke {key}").
 
 ### Deprecated
 

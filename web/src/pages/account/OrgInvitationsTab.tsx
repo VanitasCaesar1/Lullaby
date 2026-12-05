@@ -3,13 +3,13 @@ import { ErrorMessage, SuccessMessage } from '@/components/feedback/ErrorMessage
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Textarea } from '@/components/shadcn/textarea'
-import { Mail, Phone, Trash2, Send, RotateCw, Copy } from 'lucide-react'
+import { Mail, Phone, Send, Copy } from 'lucide-react'
 import { accountOrgs, type AccountOrgInvitation, type AccountOrgScopes } from '@/lib/api-helpers'
 import { addableRoles, orgsApi, type BulkInvitationsResponse } from '@/lib/api/orgs'
 import { fmt } from '@/lib/utils'
 import { ChoiceSelect } from '@/components/dashboard/shared'
-import { Card, EmptyState, ListSkeleton, Notice, SegmentedControl, SoftField, SoftList, SoftListRow, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
-import { EXPIRY_OPTIONS, InviteResult, RoleChips, RolePicker, errText } from './orgShared'
+import { Card, EmptyState, ListSkeleton, Notice, SegmentedControl, SoftField, SoftList, SoftListRow, SoftSection, TintTag, Tray, RowActions } from '@/components/soft/soft-kit'
+import { EXPIRY_OPTIONS, InviteResult, RoleList, RolePicker, errText } from './orgShared'
 import { useConfirm } from '@/components/dashboard/shared'
 
 type Mode = 'email' | 'phone' | 'bulk'
@@ -235,21 +235,20 @@ export function OrgInvitationsTab({ orgId, scopes }: { orgId: string; scopes: Ac
                   }
                   subtitle={
                     <span className="flex flex-wrap items-center gap-1.5">
-                      <RoleChips roles={inv.roles} />
+                      <RoleList roles={inv.roles} />
                       <span>Sent {fmt.date(inv.created_at)} · {inv.status === 'expired' ? 'Expired' : 'Expires'} {fmt.date(inv.expires_at)}</span>
                     </span>
                   }
                   trailing={
-                    <span className="flex shrink-0 items-center gap-1">
-                      <Button variant="outline" size="sm" disabled={resending === inv.id} onClick={() => resend(inv)} loading={resending === inv.id}>
-                        <RotateCw /> Send again
-                      </Button>
-                      {inv.status === 'pending' && (
-                        <Button variant="ghost" size="icon-sm" onClick={() => revoke(inv)} aria-label="Revoke invitation" className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]">
-                          <Trash2 />
-                        </Button>
-                      )}
-                    </span>
+                    <RowActions
+                      label={inv.identifier}
+                      qualifySingle
+                      actions={[
+                        // The menu item has no busy state: a second pick while one is sending does nothing.
+                        { label: 'Send again', allowed: true, onSelect: () => { if (resending !== inv.id) void resend(inv) } },
+                        { label: 'Revoke', allowed: inv.status === 'pending', destructive: true, onSelect: () => revoke(inv) },
+                      ]}
+                    />
                   }
                 />
               ))}

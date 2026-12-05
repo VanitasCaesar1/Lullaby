@@ -2,9 +2,9 @@ import { useState, useEffect, type FormEvent } from 'react'
 import { ErrorMessage, SuccessMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
-import { Plus, X } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { accountOrgs, type AccountOrgJit, type AccountOrgScopes } from '@/lib/api-helpers'
-import { Card, ListSkeleton, SoftField, SoftSection, TintTag } from '@/components/soft/soft-kit'
+import { Card, ListSkeleton, SoftField, SoftSection, TintTag, RowActions } from '@/components/soft/soft-kit'
 import { RolePicker, errText } from './orgShared'
 
 /** Scopes an auto-join role may not carry (the server refuses them as well). */
@@ -69,16 +69,14 @@ export function OrgAutoJoinTab({ orgId, scopes }: { orgId: string; scopes: Accou
           {domains.length > 0 && (
             <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
               {domains.map((d) => (
-                <li key={d} className="flex items-center gap-2 rounded-full bg-[var(--lx-bg-subtle)] py-1 pl-4 pr-1">
+                <li key={d} className="flex items-center gap-2 rounded-full bg-[var(--lx-bg-subtle)] py-1 pl-4 pr-4">
                   <span className="text-body-sm">{d}</span>
                   {verified(d) === undefined
                     ? <TintTag>Not saved</TintTag>
                     : verified(d)
                       ? <TintTag tone="positive">Verified</TintTag>
                       : <TintTag tone="warning">Unverified</TintTag>}
-                  <Button variant="ghost" size="icon-sm" onClick={() => setDomains(domains.filter((x) => x !== d))} aria-label={`Remove ${d}`} className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]">
-                    <X />
-                  </Button>
+                  <RowActions label={d} qualifySingle actions={[{ label: 'Remove', allowed: true, destructive: true, onSelect: () => setDomains(domains.filter((x) => x !== d)) }]} />
                 </li>
               ))}
             </ul>

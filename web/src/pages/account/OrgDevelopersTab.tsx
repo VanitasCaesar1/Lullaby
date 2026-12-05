@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ErrorMessage, SuccessMessage } from '@/components/feedback/ErrorMessage'
-import { Cpu, KeyRound, Plus, Trash2 } from 'lucide-react'
+import { Cpu, KeyRound, Plus } from 'lucide-react'
 import { Button } from '@/components/shadcn/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/shadcn/dialog'
 import { Input } from '@/components/shadcn/input'
 import { Toggle } from '@/components/shadcn/toggle'
-import { Card, EmptyState, ListSkeleton, Notice, SoftList, SoftListRow, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
+import { Card, EmptyState, ListSkeleton, Notice, SoftList, SoftListRow, SoftSection, TintTag, Tray, RowActions } from '@/components/soft/soft-kit'
 import { ConfirmDialog, CopyValue, Field, FormDialog, SelectField, type MintProof } from '@/components/dashboard/shared'
 import { ApiError } from '@/lib/api'
 import { orgDevelopers, type AccountOrgScopes } from '@/lib/api-helpers'
@@ -226,9 +226,7 @@ export function OrgDevelopersTab({ orgId, scopes }: { orgId: string; scopes: Acc
                   title={k.name}
                   subtitle={<span><span className="font-mono">{k.display}</span> · {keyDetail(k)} · <ScopeTags scopes={k.scopes} /></span>}
                   trailing={(
-                    <Button variant="ghost" size="icon-sm" aria-label={`Revoke key ${k.name}`} className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]" onClick={() => { setConfirmError(null); setRevokeKey(k) }}>
-                      <Trash2 />
-                    </Button>
+                    <RowActions label={`key ${k.name}`} qualifySingle actions={[{ label: 'Revoke', allowed: true, destructive: true, onSelect: () => { setConfirmError(null); setRevokeKey(k) } }]} />
                   )}
                 />
               ))}
@@ -297,9 +295,7 @@ export function OrgDevelopersTab({ orgId, scopes }: { orgId: string; scopes: Acc
                           title={<span className="font-mono text-body-sm">{c.display}</span>}
                           subtitle={c.status === 'revoked' ? 'revoked' : c.status === 'expired' ? `expired ${fmt.date(c.expires_at)}` : `expires ${fmt.date(c.expires_at)} · ${c.last_used_at ? `last used ${fmt.relative(c.last_used_at)}` : 'never used'}`}
                           trailing={c.status === 'active' ? (
-                            <Button variant="ghost" size="icon-sm" aria-label={`Revoke secret ${c.hint} of ${app.name}`} className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]" onClick={() => { setConfirmError(null); setRevokeCredential({ app, id: c.id, display: c.display }) }}>
-                              <Trash2 />
-                            </Button>
+                            <RowActions label={`secret ${c.hint} of ${app.name}`} qualifySingle actions={[{ label: 'Revoke', allowed: true, destructive: true, onSelect: () => { setConfirmError(null); setRevokeCredential({ app, id: c.id, display: c.display }) } }]} />
                           ) : <TintTag tone={statusTag(c.status).tone}>{statusTag(c.status).label}</TintTag>}
                         />
                       ))}

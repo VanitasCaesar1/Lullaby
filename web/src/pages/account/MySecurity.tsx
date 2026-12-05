@@ -10,8 +10,8 @@ import { Link, useSearchParams } from 'react-router'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/shadcn/dialog'
-import { Smartphone, Key, Fingerprint, Plus, Trash2, Copy, Check, RefreshCw, Lock, Building2 } from 'lucide-react'
-import { Card, EmptyState, ListSkeleton, Notice, SoftField, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
+import { Smartphone, Key, Fingerprint, Plus, Copy, Check, RefreshCw, Lock, Building2 } from 'lucide-react'
+import { Card, EmptyState, ListSkeleton, Notice, SoftField, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray, RowActions } from '@/components/soft/soft-kit'
 
 // GET /2fa/passkeys answers { passkeys: [{ id, name, created_at, last_used_at }] } with Unix
 // seconds; `platform` is shown when the server sends it. Older builds returned a bare array
@@ -392,9 +392,7 @@ export function MySecurity() {
                       title={pk.name}
                       subtitle={`${pk.platform ? `${pk.platform} · ` : ''}Added ${pk.createdAt ? pk.createdAt.toLocaleDateString() : 'unknown'} · ${pk.lastUsedAt ? `Last used ${pk.lastUsedAt.toLocaleDateString()}` : 'Never used'}`}
                       trailing={
-                        <Button variant="ghost" size="icon-sm" onClick={() => setRemovePasskey(pk)} aria-label="Remove passkey" className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]">
-                          <Trash2 />
-                        </Button>
+                        <RowActions label={pk.name} qualifySingle actions={[{ label: 'Remove', allowed: true, destructive: true, onSelect: () => setRemovePasskey(pk) }]} />
                       }
                     />
                   ))}

@@ -2,9 +2,9 @@ import { useState, useEffect } from 'react'
 import { ErrorMessage, SuccessMessage } from '@/components/feedback/ErrorMessage'
 import { accountApi, type TrustedDevice } from '@/lib/api'
 import { Button } from '@/components/shadcn/button'
-import { Monitor, Smartphone, Trash2, ShieldOff } from 'lucide-react'
+import { Monitor, Smartphone, ShieldOff } from 'lucide-react'
 import { fmt } from '@/lib/utils'
-import { EmptyState, ListSkeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, Tray } from '@/components/soft/soft-kit'
+import { EmptyState, ListSkeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, Tray, RowActions } from '@/components/soft/soft-kit'
 import { useConfirm } from '@/components/dashboard/shared'
 
 export function TrustedDevices() {
@@ -57,9 +57,7 @@ export function TrustedDevices() {
                   title={device.device_name || 'Unknown device'}
                   subtitle={`${device.browser ? `${device.browser} · ` : ''}${device.os ? `${device.os} · ` : ''}${device.ip_address} · Trusted ${fmt.date(device.trusted_at)} · Last used ${fmt.relative(device.last_used)}`}
                   trailing={
-                    <Button variant="ghost" size="icon-sm" onClick={() => removeDevice(device.id)} aria-label="Remove device" className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]">
-                      <Trash2 />
-                    </Button>
+                    <RowActions label={device.device_name || 'Unknown device'} qualifySingle actions={[{ label: 'Remove', allowed: true, destructive: true, onSelect: () => removeDevice(device.id) }]} />
                   }
                 />
               ))}
