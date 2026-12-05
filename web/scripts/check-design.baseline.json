@@ -5,24 +5,6 @@
   "components/Logo.tsx": {
     "radius-name": 1
   },
-  "pages/account/AccountMerge.tsx": {
-    "radius-name": 1
-  },
-  "pages/account/ApiKeys.tsx": {
-    "radius-name": 1
-  },
-  "pages/account/DeleteAccount.tsx": {
-    "radius-name": 1
-  },
-  "pages/account/MySecurity.tsx": {
-    "radius-name": 3
-  },
-  "pages/account/OrgWebhooksSection.tsx": {
-    "radius-name": 1
-  },
-  "pages/account/orgShared.tsx": {
-    "radius-name": 1
-  },
   "pages/auth/steps/DeviceStep.tsx": {
     "radius-name": 1
   },

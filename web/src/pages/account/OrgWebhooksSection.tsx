@@ -51,7 +51,7 @@ function Deliveries({ orgId, hook, canReplay, onReplay }: { orgId: string; hook:
         <Button variant="outline" onClick={load} disabled={loading} aria-label="Refresh deliveries"><RefreshCw /> Refresh</Button>
       </div>
       <ErrorMessage error={error} />
-      {!loading && rows.length === 0 ? <EmptyState title="No deliveries yet">Events sent to this endpoint are listed here.</EmptyState> : (
+      {!loading && rows.length === 0 ? <EmptyState compact title="No deliveries yet">Events sent to this endpoint are listed here.</EmptyState> : (
         <Tray>
           <SoftList>
             {rows.map((d) => (
@@ -203,7 +203,7 @@ export function OrgWebhooksSection({ orgId, myScopes }: { orgId: string; myScope
           </Button>
         </div>
         {hooks.length === 0 ? (
-          <EmptyState title="No webhooks">Add an endpoint to hear about changes in this organization without polling.</EmptyState>
+          <EmptyState compact title="No webhooks">Add an endpoint to hear about changes in this organization without polling.</EmptyState>
         ) : (
           <div className="flex flex-col gap-3">
             {hooks.map((h) => (
@@ -263,7 +263,7 @@ export function OrgWebhooksSection({ orgId, myScopes }: { orgId: string; myScope
             </Field>
             <div className="flex flex-col gap-2">
               <p className="m-0 text-body-sm font-medium leading-5">Events <span className="font-normal text-[var(--lx-fg-muted)]">(choose at least one)</span></p>
-              <div className="grid grid-cols-1 gap-x-4 gap-y-3 rounded-2xl bg-[var(--lx-bg-subtle)] p-3.5 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-x-4 gap-y-3 rounded-4 bg-[var(--lx-bg-subtle)] p-3.5 sm:grid-cols-2">
                 {allowed.map(({ event, description }) => (
                   <label key={event} className="flex cursor-pointer items-start gap-2.5">
                     <Checkbox className="mt-0.5" checked={form.values.events.includes(event)} onCheckedChange={() => patch({ events: toggleEvent(form.values.events, event) })} />

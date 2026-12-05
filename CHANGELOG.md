@@ -106,6 +106,11 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
   page as it is) lose their raised cards, and the Developer scopes empty list is compact. Email and SMS, Roles and
   scopes, Impersonation, Global sessions and Security events were already in the new style. The same pages and
   permissions as before; only how they look changes.
+- **Night design system, the account center:** the settings groups on every account page are hairline cards on the page
+  (no tray around them), empty lists inside a section are compact, and small insets take the radius steps. "Remove
+  all" on Trusted devices and "Sign out all others" on Active sessions leave the page header, which sits on the sky
+  panel, and are a "Danger zone" section at the end of their page, ruled in the danger colour; the buttons, their
+  names and their confirmations are unchanged. The same pages and permissions as before; only how they look changes.
 - The console and the account pages use a new shell, laid out as shadcn's sidebar-08 block. The sidebar groups the
   pages into collapsible sections (Overview, People, Apps, Security, Activity, Deployment, Your account) with the same
   pages and the same role checks as before; the section holding the current page opens by itself. The deployment's

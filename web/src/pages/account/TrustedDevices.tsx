@@ -41,12 +41,7 @@ export function TrustedDevices() {
 
   return (
     <SoftPage>
-      <SoftPageHeader
-        title="Trusted devices"
-        actions={!loading && devices.length > 0 ? (
-          <Button variant="destructive" onClick={revokeAll}><ShieldOff /> Remove all</Button>
-        ) : undefined}
-      />
+      <SoftPageHeader title="Trusted devices" />
 
       <SuccessMessage>{success}</SuccessMessage>
       <ErrorMessage error={error} />
@@ -74,6 +69,17 @@ export function TrustedDevices() {
       ) : error ? null : (
         <EmptyState title="No trusted devices">A device you choose to trust at sign-in appears here.</EmptyState>
       )}
+      {!loading && devices.length > 0 ? (
+        // The danger zone is the last section, ruled in the danger colour.
+        <SoftSection title="Danger zone" className="mt-7 border-[var(--lx-danger-fg)]">
+          <SoftListRow
+            destructive
+            title="Remove all trusted devices"
+            subtitle="Each device asks for the second step again the next time you sign in on it."
+            trailing={<Button variant="destructive" onClick={revokeAll}><ShieldOff /> Remove all</Button>}
+          />
+        </SoftSection>
+      ) : null}
       {dialog}
     </SoftPage>
   )

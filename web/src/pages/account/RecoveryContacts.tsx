@@ -114,6 +114,7 @@ export function RecoveryContacts() {
             </Tray>
           ) : (
             <EmptyState
+              compact
               title="No recovery contacts yet"
               action={<Button onClick={openAdd}><Plus /> Add your first recovery contact</Button>}
             >

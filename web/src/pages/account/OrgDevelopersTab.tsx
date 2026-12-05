@@ -215,7 +215,7 @@ export function OrgDevelopersTab({ orgId, scopes }: { orgId: string; scopes: Acc
           </Button>
         </div>
         {live.length === 0 ? (
-          <EmptyState title="No live API keys">Create a key for a service that needs to call an API for this organization.</EmptyState>
+          <EmptyState compact title="No live API keys">Create a key for a service that needs to call an API for this organization.</EmptyState>
         ) : (
           <Tray>
             <SoftList>
@@ -265,49 +265,47 @@ export function OrgDevelopersTab({ orgId, scopes }: { orgId: string; scopes: Acc
           </Button>
         </div>
         {liveApps.length === 0 ? (
-          <EmptyState title="No machine apps">Create an app for a service that signs in with its own secret.</EmptyState>
+          <EmptyState compact title="No machine apps">Create an app for a service that signs in with its own secret.</EmptyState>
         ) : (
           <div className="flex flex-col gap-4">
             {liveApps.map((app) => {
               const secrets = liveCredentials(app)
               return (
-                <Tray key={app.client_id}>
-                  <Card className="flex flex-col gap-3 p-5">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="m-0 flex items-center gap-2 text-body font-medium leading-5"><Cpu size={16} aria-hidden /> {app.name}</p>
-                        <p className="m-0 mt-1"><ScopeTags scopes={app.scopes} /></p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Button variant="outline" disabled={!canCreate || secrets.length >= 2} title={secrets.length >= 2 ? 'Revoke a secret first: an app holds two at most.' : block ?? undefined} onClick={() => { setFormError(null); setCredentialFor({ app, days: String(CREDENTIAL_EXPIRY.default) }) }}>
-                          <Plus /> New secret
-                        </Button>
-                        <Button variant="ghost" className="text-[var(--lx-danger-fg)] hover:text-[var(--lx-danger-fg)]" onClick={() => { setConfirmError(null); setDisableApp(app) }}>
-                          Disable
-                        </Button>
-                      </div>
+                <Card key={app.client_id} className="flex flex-col gap-3 p-5">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="m-0 flex items-center gap-2 text-body font-medium leading-5"><Cpu size={16} aria-hidden /> {app.name}</p>
+                      <p className="m-0 mt-1"><ScopeTags scopes={app.scopes} /></p>
                     </div>
-                    <CopyValue value={app.client_id} label={`Copy client id of ${app.name}`} />
-                    {app.credentials.length === 0 ? (
-                      <EmptyState compact title="No secret yet">The app can't get a token until you add one.</EmptyState>
-                    ) : (
-                      <SoftList>
-                        {app.credentials.map((c) => (
-                          <SoftListRow
-                            key={c.id}
-                            title={<span className="font-mono text-body-sm">{c.display}</span>}
-                            subtitle={c.status === 'revoked' ? 'revoked' : c.status === 'expired' ? `expired ${fmt.date(c.expires_at)}` : `expires ${fmt.date(c.expires_at)} · ${c.last_used_at ? `last used ${fmt.relative(c.last_used_at)}` : 'never used'}`}
-                            trailing={c.status === 'active' ? (
-                              <Button variant="ghost" size="icon-sm" aria-label={`Revoke secret ${c.hint} of ${app.name}`} className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]" onClick={() => { setConfirmError(null); setRevokeCredential({ app, id: c.id, display: c.display }) }}>
-                                <Trash2 />
-                              </Button>
-                            ) : <TintTag tone={statusTag(c.status).tone}>{statusTag(c.status).label}</TintTag>}
-                          />
-                        ))}
-                      </SoftList>
-                    )}
-                  </Card>
-                </Tray>
+                    <div className="flex items-center gap-2">
+                      <Button variant="outline" disabled={!canCreate || secrets.length >= 2} title={secrets.length >= 2 ? 'Revoke a secret first: an app holds two at most.' : block ?? undefined} onClick={() => { setFormError(null); setCredentialFor({ app, days: String(CREDENTIAL_EXPIRY.default) }) }}>
+                        <Plus /> New secret
+                      </Button>
+                      <Button variant="ghost" className="text-[var(--lx-danger-fg)] hover:text-[var(--lx-danger-fg)]" onClick={() => { setConfirmError(null); setDisableApp(app) }}>
+                        Disable
+                      </Button>
+                    </div>
+                  </div>
+                  <CopyValue value={app.client_id} label={`Copy client id of ${app.name}`} />
+                  {app.credentials.length === 0 ? (
+                    <EmptyState compact title="No secret yet">The app can't get a token until you add one.</EmptyState>
+                  ) : (
+                    <SoftList>
+                      {app.credentials.map((c) => (
+                        <SoftListRow
+                          key={c.id}
+                          title={<span className="font-mono text-body-sm">{c.display}</span>}
+                          subtitle={c.status === 'revoked' ? 'revoked' : c.status === 'expired' ? `expired ${fmt.date(c.expires_at)}` : `expires ${fmt.date(c.expires_at)} · ${c.last_used_at ? `last used ${fmt.relative(c.last_used_at)}` : 'never used'}`}
+                          trailing={c.status === 'active' ? (
+                            <Button variant="ghost" size="icon-sm" aria-label={`Revoke secret ${c.hint} of ${app.name}`} className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]" onClick={() => { setConfirmError(null); setRevokeCredential({ app, id: c.id, display: c.display }) }}>
+                              <Trash2 />
+                            </Button>
+                          ) : <TintTag tone={statusTag(c.status).tone}>{statusTag(c.status).label}</TintTag>}
+                        />
+                      ))}
+                    </SoftList>
+                  )}
+                </Card>
               )
             })}
           </div>

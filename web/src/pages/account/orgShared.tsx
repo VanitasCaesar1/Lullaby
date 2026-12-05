@@ -114,7 +114,7 @@ export function InviteResult({ invitation }: { invitation: AccountOrgInvitation 
         {' '}The invitation is pending. Share this link yourself; it's shown only now.
       </Notice>
       {link && (
-        <div className="flex items-center gap-2 rounded-2xl bg-[var(--lx-bg-subtle)] p-3">
+        <div className="flex items-center gap-2 rounded-3 bg-[var(--lx-bg-subtle)] p-3">
           <code className="min-w-0 flex-1 break-all font-mono text-label">{link}</code>
           <Button variant="ghost" size="icon-sm" onClick={() => navigator.clipboard.writeText(link)} aria-label="Copy invitation link" className="shrink-0">
             <Copy />

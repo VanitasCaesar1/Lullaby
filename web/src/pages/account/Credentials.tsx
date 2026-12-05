@@ -120,28 +120,26 @@ export function Credentials() {
               title="Security score"
               footnote={score.recommendations.length > 0 ? undefined : 'Nothing to improve right now.'}
             >
-              <Tray>
-                <Card className="flex flex-col gap-4 p-5">
-                  <div className="flex items-center gap-3">
-                    <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)]">
-                      <Shield size={18} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <SoftMeter label="Security score" value={score.score} max={100} display={`${score.score}/100`} />
-                    </div>
+              <Card className="flex flex-col gap-4 p-5">
+                <div className="flex items-center gap-3">
+                  <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)]">
+                    <Shield size={18} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <SoftMeter label="Security score" value={score.score} max={100} display={`${score.score}/100`} />
                   </div>
-                  {score.recommendations.length > 0 && (
-                    <div className="border-t border-[var(--lx-border)] pt-3">
-                      <p className="m-0 mb-1.5 text-label font-medium text-[var(--lx-fg-muted)]">Recommendations</p>
-                      <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                        {score.recommendations.map((rec, i) => (
-                          <li key={i} className="text-body-sm leading-5 text-[var(--lx-fg-muted)]">· {rec}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </Card>
-              </Tray>
+                </div>
+                {score.recommendations.length > 0 && (
+                  <div className="border-t border-[var(--lx-border)] pt-3">
+                    <p className="m-0 mb-1.5 text-label font-medium text-[var(--lx-fg-muted)]">Recommendations</p>
+                    <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                      {score.recommendations.map((rec, i) => (
+                        <li key={i} className="text-body-sm leading-5 text-[var(--lx-fg-muted)]">· {rec}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </Card>
             </SoftSection>
           )}
         </>

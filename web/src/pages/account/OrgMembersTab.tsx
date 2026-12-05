@@ -180,36 +180,34 @@ export function OrgMembersTab({ orgId, orgName, scopes, myUserId, onLeft, isOwne
           ? 'As a platform administrator signed in with your second factor, the account is added straight away and roles are optional. Otherwise they get an invitation and join when they accept it. Ownership moves only with Make owner.'
           : 'They get an invitation and join when they accept it, whether or not they already have an account. Ownership moves only with Make owner.'}
       >
-        <Tray>
-          <Card className="p-5">
-            <form onSubmit={add} className="flex flex-col gap-4">
-              <SegmentedControl
-                label="Add by"
-                value={kind}
-                onChange={(k) => { setKind(k); setIdentifier('') }}
-                items={[{ value: 'email', label: 'Email' }, { value: 'phone', label: 'Phone' }]}
-                className="self-start"
+        <Card className="p-5">
+          <form onSubmit={add} className="flex flex-col gap-4">
+            <SegmentedControl
+              label="Add by"
+              value={kind}
+              onChange={(k) => { setKind(k); setIdentifier('') }}
+              items={[{ value: 'email', label: 'Email' }, { value: 'phone', label: 'Phone' }]}
+              className="self-start"
+            />
+            <SoftField label={idLabel} htmlFor="add-member-identifier">
+              <Input
+                id="add-member-identifier"
+                type={kind === 'email' ? 'email' : 'tel'}
+                placeholder={kind === 'email' ? 'name@example.com' : '+14155550123'}
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
               />
-              <SoftField label={idLabel} htmlFor="add-member-identifier">
-                <Input
-                  id="add-member-identifier"
-                  type={kind === 'email' ? 'email' : 'tel'}
-                  placeholder={kind === 'email' ? 'name@example.com' : '+14155550123'}
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
-                />
-              </SoftField>
-              <SoftField label="Roles">
-                <RolePicker roles={addableRoles(scopes.roles)} value={addRoles} onChange={setAddRoles} disabled={adding} />
-              </SoftField>
-              <div className="flex justify-end">
-                <Button type="submit" disabled={adding} loading={adding}>
-                  <UserPlus /> {auth.isAdmin ? 'Add member' : 'Send invitation'}
-                </Button>
-              </div>
-            </form>
-          </Card>
-        </Tray>
+            </SoftField>
+            <SoftField label="Roles">
+              <RolePicker roles={addableRoles(scopes.roles)} value={addRoles} onChange={setAddRoles} disabled={adding} />
+            </SoftField>
+            <div className="flex justify-end">
+              <Button type="submit" disabled={adding} loading={adding}>
+                <UserPlus /> {auth.isAdmin ? 'Add member' : 'Send invitation'}
+              </Button>
+            </div>
+          </form>
+        </Card>
       </SoftSection>
 
       {loading ? <ListSkeleton rows={3} /> : members.length === 0 ? (
