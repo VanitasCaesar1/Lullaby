@@ -1,0 +1,9 @@
+{
+  "title": "Integration guides",
+  "pages": [
+    "developer-guide",
+    "web-apps",
+    "mobile",
+    "desktop"
+  ]
+}

@@ -3,7 +3,7 @@
 //! the console without a row fails `every_console_write_has_a_step_up_row`; a route listed as
 //! always gated that answers without a proof fails `every_always_gated_write_refuses_without_a_proof`.
 //!
-//! Exemptions are decisions, not gaps: each carries its reason, and `docs/src/advanced/admin-console.md`
+//! Exemptions are decisions, not gaps: each carries its reason, and `site/content/docs/operations/admin-console.mdx`
 //! section 2 repeats them. The route tables of `ADMIN_CONSOLE_SECURITY.md` and `console_guard.rs`
 //! (`CONSOLE_ROUTE_ROLES`) stay the other two places a console route is declared.
 

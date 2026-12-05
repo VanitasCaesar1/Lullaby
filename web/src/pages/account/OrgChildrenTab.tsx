@@ -5,7 +5,7 @@ import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Building2, Plus } from 'lucide-react'
 import { accountOrgs, type AccountOrgKind, type AccountOrgTreeNode } from '@/lib/api-helpers'
-import { Card, ListSkeleton, SegmentedControl, SoftField, SoftSection, Tray } from '@/components/soft/soft-kit'
+import { Card, ListSkeleton, SegmentedControl, SoftField, SoftSection } from '@/components/soft/soft-kit'
 import { KIND_LABEL, KINDS, KindChip, StatusChip, errText } from './orgShared'
 
 const slugify = (s: string) =>
@@ -72,56 +72,52 @@ export function OrgChildrenTab({ orgId }: { orgId: string }) {
       <ErrorMessage error={error} />
 
       <SoftSection title="Structure">
-        <Tray>
-          <Card className="px-4 py-2">
-            {root && <Node node={root} depth={0} rootId={orgId} />}
-          </Card>
-        </Tray>
+        <Card className="px-4 py-2">
+          {root && <Node node={root} depth={0} rootId={orgId} />}
+        </Card>
       </SoftSection>
 
       <SoftSection title="Create a child organization" footnote="It sits under this organization. Members here with management roles manage it too.">
-        <Tray>
-          <Card className="p-5">
-            <form onSubmit={submit} className="flex flex-col gap-4">
-              <SoftField label="Name" htmlFor="child-name">
-                <Input
-                  id="child-name"
-                  aria-label="Name"
-                  placeholder="e.g. Cardiology"
-                  value={name}
-                  onChange={(e) => {
-                    setName(e.target.value)
-                    if (!slugEdited) setSlug(slugify(e.target.value))
-                  }}
+        <Card className="p-5">
+          <form onSubmit={submit} className="flex flex-col gap-4">
+            <SoftField label="Name" htmlFor="child-name">
+              <Input
+                id="child-name"
+                aria-label="Name"
+                placeholder="e.g. Cardiology"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value)
+                  if (!slugEdited) setSlug(slugify(e.target.value))
+                }}
+              />
+            </SoftField>
+            <SoftField label="Short name" htmlFor="child-slug">
+              <Input
+                id="child-slug"
+                aria-label="Short name"
+                placeholder="short-name"
+                value={slug}
+                onChange={(e) => { setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 63)); setSlugEdited(true) }}
+              />
+            </SoftField>
+            <SoftField label="Kind">
+              <div className="overflow-x-auto">
+                <SegmentedControl
+                  label="Kind"
+                  value={kind}
+                  onChange={setKind}
+                  items={KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))}
                 />
-              </SoftField>
-              <SoftField label="Short name" htmlFor="child-slug">
-                <Input
-                  id="child-slug"
-                  aria-label="Short name"
-                  placeholder="short-name"
-                  value={slug}
-                  onChange={(e) => { setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 63)); setSlugEdited(true) }}
-                />
-              </SoftField>
-              <SoftField label="Kind">
-                <div className="overflow-x-auto">
-                  <SegmentedControl
-                    label="Kind"
-                    value={kind}
-                    onChange={setKind}
-                    items={KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))}
-                  />
-                </div>
-              </SoftField>
-              <div className="flex justify-end">
-                <Button type="submit" disabled={creating} loading={creating}>
-                  <Plus /> Create
-                </Button>
               </div>
-            </form>
-          </Card>
-        </Tray>
+            </SoftField>
+            <div className="flex justify-end">
+              <Button type="submit" disabled={creating} loading={creating}>
+                <Plus /> Create
+              </Button>
+            </div>
+          </form>
+        </Card>
       </SoftSection>
     </div>
   )

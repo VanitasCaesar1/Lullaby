@@ -1,4 +1,4 @@
-//! The signing-key console routes (`docs/src/guides/developer-guide.md`): the routes, the
+//! The signing-key console routes (`site/content/docs/guides/developer-guide.mdx`): the routes, the
 //! production gate, the step-up and the role.
 //!
 //! DB-backed: each test returns at once without `LULLABY_TEST_DATABASE_URL`. The `signing_keys`

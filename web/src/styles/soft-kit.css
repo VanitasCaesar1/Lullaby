@@ -1,5 +1,5 @@
 /*
- * The soft skin for the shadcn parts a console page already uses (Table, ToggleGroup): the same tray, raised card and
+ * The soft skin for the shadcn parts a console page already uses (Table, ToggleGroup): the same rules, outline and
  * solid selection as the soft kit (components/soft/soft-kit.tsx), from the tokens only. `.soft-skin` sits on the page
  * root (SoftPage can carry it); portaled sheets and menus are outside it and keep their own look.
  */
@@ -8,15 +8,12 @@
   color: var(--lx-fg);
 }
 
-/* shadcn Table: a raised card, quiet header, roomy rows with hairlines and a soft hover. */
+/* shadcn Table: no card; 44px rows split by 1px rules, a quiet `label` header and a soft hover. The part itself
+   (components/shadcn/table.tsx) draws the same; these rules keep the console's tables aligned with the page column. */
 .soft-skin [data-slot='table-container'] {
-  border-radius: var(--lx-radius-5);
-  background: var(--lx-surface);
-  box-shadow: var(--lx-shadow-raised);
-  padding: var(--lx-space-1) var(--lx-space-3);
-}
-.soft-skin [data-slot='table'] {
-  font-size: var(--text-body);
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
 }
 .soft-skin [data-slot='table-header'] tr {
   border-bottom-color: var(--lx-border);
@@ -31,7 +28,7 @@
   border-color: var(--lx-border);
 }
 .soft-skin [data-slot='table-body'] [data-slot='table-row'] {
-  height: 3.5rem;
+  height: var(--lx-control-md);
 }
 .soft-skin [data-slot='table-body'] [data-slot='table-row']:hover {
   background: var(--lx-hover);
@@ -42,13 +39,13 @@
   font-weight: 600;
 }
 
-/* shadcn ToggleGroup (filters): a recessed track; the chosen item is a solid pill. */
+/* shadcn ToggleGroup (filters): a 1px outline; the chosen item is a solid pill. */
 .soft-skin [data-slot='toggle-group'] {
   gap: 2px;
-  padding: var(--lx-space-1);
+  padding: 2px;
+  border: 1px solid var(--lx-border);
   border-radius: var(--lx-radius-full);
-  background: var(--lx-tray);
-  box-shadow: var(--lx-shadow-inset);
+  background: transparent;
 }
 .soft-skin [data-slot='toggle-group-item'] {
   height: 2.25rem;

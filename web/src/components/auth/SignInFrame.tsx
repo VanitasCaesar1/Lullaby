@@ -177,7 +177,7 @@ export function BrandLogo({ brand: b }: { brand: Brand }) {
       ) : (
         <LogoMark className="size-8" name={b.name} />
       )}
-      <span className="text-base font-semibold leading-tight tracking-tight text-[var(--lx-fg)]">{b.name}</span>
+      <span className="text-base font-display leading-tight text-[var(--lx-fg)]">{b.name}</span>
     </span>
   )
 }

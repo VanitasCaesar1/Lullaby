@@ -5,15 +5,17 @@ import { readFileSync } from 'node:fs'
 
 const ok = (body) => ({ status: 200, body })
 
-// The scales the server generates for each brand colour the harness uses (`ScaleInputs::generate`, keyed
-// `primary|primary_dark`; `default` is Lullaby's own), recorded from the Rust generator so the harness shows the
-// server's colours without running it.
+// The scales the server generates for each brand the harness uses (`ScaleInputs::generate`, keyed `primary|primary_dark`,
+// `tint:<grey tint>` for a brand that set only a grey tint, or `default` for Lullaby's own), recorded from the Rust
+// generator so the harness shows the server's colours without running it. The Rust test
+// `mock_scales_json_is_what_the_generator_makes` writes the file (`UPDATE_MOCKS=1 cargo test -p lullaby-common mock_scales`)
+// and fails when it is stale.
 const SCALES = JSON.parse(readFileSync(new URL('./scales.json', import.meta.url), 'utf8'))
 
 /** A brand as the server sends it: its scales (by its colours), and the contract's inputs at their defaults. */
-function withScales(b) {
+function withScales({ scales_key: key, ...b }) {
   const c = b.colors ?? {}
-  const scales = SCALES[`${c.primary}|${c.primary_dark}`] ?? SCALES.default
+  const scales = SCALES[key ?? `${c.primary}|${c.primary_dark}`] ?? SCALES.default
   return { density: 'default', elevation: 'raised', motion: 'on', contract_version: 1, ...b, scales }
 }
 
@@ -30,7 +32,7 @@ const COLORS_DEFAULT = { primary: '#2b3fd0', on_primary: '#ffffff', primary_dark
 
 const DEFAULT = {
   product_name: 'Lullaby', display_name: 'Lullaby', colors: COLORS_DEFAULT, layout: 'centered', corners: 'rounded',
-  font: 'default', font_stack: "'Manrope Variable', ui-sans-serif, system-ui, sans-serif", button_style: 'solid',
+  font: 'default', font_stack: "'Instrument Sans Variable', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif", button_style: 'solid',
   color_scheme: 'auto', show_powered_by: false,
 }
 
@@ -53,6 +55,11 @@ const sample = (id, name, primary, onPrimary, primaryDark, onPrimaryDark) => (d)
   colors: { ...d.colors, primary, on_primary: onPrimary, primary_dark: primaryDark, on_primary_dark: onPrimaryDark },
 })
 const APP_BRANDS = {
+  // A grey tint only: Lullaby's accent step 9 (so no own accent, and the frame keeps the cream and navy primary), the
+  // greys generated from the tint (scales.json key `tint:<hex>`).
+  'brand-tint': (d) => ({ ...d, client_id: 'brand-tint', app_name: 'Tinted', display_name: 'Tinted', scales_key: 'tint:#c08040' }),
+  // Saved `pill` corners and nothing else: the card and fields keep the radii that choice always had.
+  'brand-pill': (d) => ({ ...d, client_id: 'brand-pill', app_name: 'Pill', display_name: 'Pill', corners: 'pill' }),
   'brand-pale': sample('brand-pale', 'Sunbeam', '#f6e27a', '#1a1a22', '#f6e27a', '#1a1a22'),
   'brand-ink': sample('brand-ink', 'Inkwell', '#111114', '#ffffff', '#e4e4e8', '#1a1a22'),
   'brand-neon': sample('brand-neon', 'Voltage', '#39ff14', '#1a1a22', '#39ff14', '#1a1a22'),
@@ -93,7 +100,7 @@ const TEXT_KEYS = [
 ].map(([key, group, label, d]) => ({ key, group, label, default: d, placeholders: key.startsWith('email') || key.startsWith('device') ? ['{product}'] : ['{product}', '{app}'] }))
 
 const FONTS = [
-  ['default', 'Manrope (bundled)'], ['system', 'System UI'], ['humanist', 'Humanist sans'], ['geometric', 'Geometric sans'],
+  ['default', 'Instrument Sans and Fraunces (bundled)'], ['system', 'System UI'], ['humanist', 'Humanist sans'], ['geometric', 'Geometric sans'],
   ['serif', 'Serif'], ['rounded', 'Rounded'], ['mono', 'Monospace'], ['custom', 'Uploaded font'],
 ].map(([id, label]) => ({ id, label, stack: '' }))
 
@@ -199,7 +206,9 @@ function frameVars(b) {
   if (b.colors.background) v += `--brand-canvas:${b.colors.background};`
   if (b.colors.background_dark) v += `--brand-canvas-dark:${b.colors.background_dark};`
   if (b.colors.accent) v += `--brand-accent:${b.colors.accent};`
-  return `${v}--font-sans:${b.font_stack};`
+  // `Font::display_stack`: Fraunces for the default font, the brand's own stack otherwise.
+  const display = b.font === 'default' ? "'Fraunces Lullaby', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif" : b.font_stack
+  return `${v}--lx-font-sans:${b.font_stack};--lx-font-display:${display};--font-sans:${b.font_stack};`
 }
 
 /**

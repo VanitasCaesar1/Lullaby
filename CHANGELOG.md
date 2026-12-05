@@ -4,7 +4,7 @@ Every release of Lullaby: the server, its hosted pages and console (`web/`), and
 The version is the one in the workspace `Cargo.toml` (`[workspace.package] version`); `web/package.json` carries the
 same number, and the server answers it at `GET /version` and in `GET /health/detailed`. Versions follow
 [Semantic Versioning](https://semver.org/): before 1.0 a minor version may change a wire format, and the notes say so.
-How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/src/getting-started/upgrading.md).
+How to upgrade between releases: [site/content/docs/getting-started/upgrading.mdx](site/content/docs/getting-started/upgrading.mdx).
 
 ## Unreleased
 
@@ -37,8 +37,34 @@ How to upgrade between releases: [docs/src/getting-started/upgrading.md](docs/sr
 ### Behaviour
 
 Changes to how a flow behaves, with no switch (before 1.0 they ship without one; see
-[the compatibility promise](docs/src/reference/compatibility.md)).
+[the compatibility promise](site/content/docs/reference/compatibility.mdx)).
 
+- **Night design system, tokens:** the hosted pages and emails change look by default: Instrument Sans for text and
+  Fraunces for titles replace Manrope; the default night greys and the default `rounded` corners (a 16px card, 8px fields)
+  follow the website; grey step 8 is nudged to 3:1 against the surface it sits on. The primary button is Lullaby's cream
+  and navy until a brand sets its own accent; then it is that accent. Stored scales carry a generator version, and rows
+  saved before it are regenerated at read time (nothing is rewritten). To roll back, pin the previous release; a brand's
+  own font, accent and greys are untouched.
+- **Night design system, the kit:** the parts the console, the account center and the hosted pages are built from take the
+  new look: ruled sections, rows and tables instead of cards and trays, bordered fields with 8px corners, outline
+  buttons and tabs with an underline, a 2px leading rule on notices and errors, menus and dialogs on the new radius
+  steps, titles (cards, dialogs, sheets, empty states and the wordmark) in Fraunces, and `code` in JetBrains Mono
+  (the system monospace on the hosted pages). The unbranded hosted pages preload Instrument Sans and the Fraunces cut;
+  a brand with its own font loads neither. Tailwind's `rounded-xl`, `-2xl` and `-3xl` follow the corner steps. No route,
+  field, accessible name or flow changes. To roll back, pin the previous release.
+- **Night design system, the shell:** every console and account page opens on a sky panel, a picture of the website's
+  night sky with the page title on it (in the full variable Fraunces, loaded only after sign-in) and tonight's moon,
+  and the sidebar shows the same phase in one line above the account menu. The sidebar sits on the page ground, the
+  page on an inset panel with a 1px rule instead of a shadow, and the current page is marked in gold instead of the
+  accent's fill. The top bar scrolls with the page and changes its look once the panel has passed under it. Hosted
+  pages never request the console's font file. No route, permission, accessible name or flow changes. To roll back, pin
+  the previous release.
+- **Night design system, the hosted pages and the emails:** the hosted card (and the email-change link page) is the new
+  look's: a 16px card, 8px fields, its heading in Fraunces; saved `square`, `subtle` and `pill` corners keep their radii.
+  Every email takes the same look: a paper-white card (`#fffdf7`), a cream and navy button (cream with an ink label in
+  dark mode) until the brand sets its own accent, a 1px edge on the button (its label 40% over its fill) so clients that
+  invert colours keep it, a cream-toned dark mode, and the product name in a book serif at weight 500. What an email says
+  and links to is unchanged. The visual run now also covers the pages in Hindi. To roll back, pin the previous release.
 - **Security:** `POST /register/email/complete` no longer issues tokens to an account an organization requires to use
   MFA: when an organization that owns the address's domain requires MFA, it answers the enrolment challenge instead
   (`requires_mfa`, `enrollment_required`, `mfa_token`), as a password sign-in does, and the hosted sign-up goes on to
@@ -52,7 +78,7 @@ Changes to how a flow behaves, with no switch (before 1.0 they ship without one;
   /authorize` and `POST /authorize/consent` answer `403 terms_required`, and `GET /authorize` and the browser social
   sign-in send the person to the hosted page, whose terms step runs first. The hosted sign-in, SSO and magic-link
   pages show the terms instead of a refusal.
-- The hosted pages run from flow definitions (`web/src/flows`; `docs/src/reference/flows.md` lists them). A refresh or
+- The hosted pages run from flow definitions (`web/src/flows`; `site/content/docs/reference/flows.mdx` lists them). A refresh or
   Back on a step that cannot resume goes to the flow's lost-state step with "your sign-in took too long, sign in again";
   focus moves to the new step's heading. Differences from the old pages: SSO and magic-link sign-ins end with the
   passkey nudge too; a failed finish returns to the identify step with the error; the invitation page sends a refresh or
@@ -61,16 +87,71 @@ Changes to how a flow behaves, with no switch (before 1.0 they ship without one;
   organization-setup pages run on flows too: a refresh or Back in the middle of a recovery starts it again with a
   notice (nothing typed stays in the history), the ladder's captcha shows up front, and a refused consent or device
   session leaves with `location.replace`.
+- The console's rows no longer carry a row of icon buttons (night design system, phase 5b,
+  `docs/designs/night-design-system.md`). A row's actions are one "Actions for {name}" menu where the viewer may use two or
+  more (Users, Applications, Providers, Roles and scopes, custom roles), the destructive one last; one allowed action is
+  a labelled text action ("Revoke", "Remove", "Delete group"); none draws nothing. Each action keeps its permission
+  check, confirmation and step-up. A role is written as text (the Owner in the foreground colour, every other role
+  muted, no pills) and a status as a word (the normal state in the muted colour, only a warning or an error coloured).
+  The console's Sessions page moves "Revoke All Others" from the page header into a last "Danger zone" section, as the
+  account center's pages already do. The accessible names of a few row buttons change (for example "Revoke session"
+  is "Revoke {device}", and the Users row's "Suspend {name}" is the menu item "Suspend" under "Actions for {name}").
+  The account center's rows follow the same rule (phase 5c): API keys, Credentials, Security (passkeys), Sessions,
+  Trusted devices, Recovery contacts, Connected apps and the organization tabs (Members, Invitations, Developers,
+  Auto-join) draw one "Actions for {name}" menu for two or more allowed actions (a member's "Edit roles" and
+  "Remove member" or "Leave", an invitation's "Send again" and "Revoke", a credential's "Set as primary" and
+  "Remove"), or one labelled text action, in place of icon buttons. An organization member's roles are text
+  (the Owner in the foreground colour, the others muted) instead of pills. The accessible names of a few row buttons
+  change (for example "Revoke session" is "Revoke {device}", "Remove device" is "Remove {device}", "Remove passkey"
+  is "Remove {passkey}" and "Revoke API key" is "Revoke {key}").
 
 ### Deprecated
 
 Nothing yet. A deprecation is an entry in `contracts/deprecations.toml` (the register is empty) and is announced here;
-the first one also brings the server's warnings (`docs/src/reference/compatibility.md`, "The lifecycle"). The legacy
+the first one also brings the server's warnings (`site/content/docs/reference/compatibility.mdx`, "The lifecycle"). The legacy
 webhook headers `X-Lullaby-Signature`, `X-Lullaby-Event` and `X-Lullaby-Delivery` (superseded by the Standard
 Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
 
 ### Changed
 
+- The website reads the night token table (night design system, Phase 7): the landing page, the 404 and the docs take
+  their colours, radii and motion from `site/app/lx-tokens.css`, generated by `web/scripts/gen-tokens.mjs` with the
+  product's tokens. The docs' paper and night move to the product's values (warmer paper, cream text on night), and
+  the gold mark on paper deepens from `#a8741c` to `#8a5a12`. `npm run check:design` fails a site CSS file that
+  declares an `--lx-*` variable. No product page changes.
+- **Night design system, the console's first screens:** Overview, Analytics, Users and User detail, Groups,
+  Organizations, Applications and Directory lose their raised cards. Sections are ruled blocks, an empty list is the
+  new empty state, and the headline numbers on Overview and Analytics sit on the page between vertical rules. A
+  user's Delete action is its own "Danger zone" section at the end of the Actions tab, ruled in the danger colour.
+  The same pages and permissions as before; only how they look changes.
+- **Night design system, the console's security and keys screens:** Security, Audit logs, Webhooks, Providers,
+  Secrets, Signing keys, Management keys, Permissions sync and Log streams lose their raised cards and trays. The
+  audit filters are a ruled "Filters" section, the figures on Secrets and Permissions sync sit on the page between
+  vertical rules, and empty lists inside a section use the compact empty state. The same pages and permissions as
+  before; only how they look changes.
+- **Night design system, the console's settings screens:** Settings (each sign-in group and each retention policy is
+  a ruled section instead of a card) and Branding (its groups are ruled sections; the preview still shows the hosted
+  page as it is) lose their raised cards, and the Developer scopes empty list is compact. Email and SMS, Roles and
+  scopes, Impersonation, Global sessions and Security events were already in the new style. The same pages and
+  permissions as before; only how they look changes.
+- **Night design system, the account center:** the settings groups on every account page are hairline cards on the page
+  (no tray around them), empty lists inside a section are compact, and small insets take the radius steps. "Remove
+  all" on Trusted devices and "Sign out all others" on Active sessions leave the page header, which sits on the sky
+  panel, and are a "Danger zone" section at the end of their page, ruled in the danger colour; the buttons, their
+  names and their confirmations are unchanged. The same pages and permissions as before; only how they look changes.
+- The console and the account pages use a new shell, laid out as shadcn's sidebar-08 block. The sidebar groups the
+  pages into collapsible sections (Overview, People, Apps, Security, Activity, Deployment, Your account) with the same
+  pages and the same role checks as before; the section holding the current page opens by itself. The deployment's
+  logo and environment badge sit at the top of the sidebar, and the account menu at the bottom holds Your account,
+  the colour mode and Sign out (the top bar is gone). Each page sits on an inset surface under a bar with the sidebar
+  toggle and a breadcrumb. Below 768px the sidebar opens as a sheet. A page such as Security events no longer also
+  lights up Security.
+- The documentation is a website: the mdBook in `docs/src` became MDX pages in `site/content/docs`, built with Next.js
+  and Fumadocs (`site/`) into a static site for GitHub Pages at https://vanitascaesar1.github.io/lullaby/, with search,
+  `llms.txt` and `llms-full.txt`. The pages are grouped as the sidebar shows them (`clients/`, `enterprise/`,
+  `operations/` replace `advanced/`). The OpenFGA model moved to `deploy/openfga/model.fga`.
+- `Link: <...>; rel="deprecation"` on a deprecated operation points at the compatibility page on the website instead of
+  a file in the repository.
 - `GET /oauth/authorize` sends a signed-in person who has to consent to the hosted page `/authorize/consent` (with the
   same request) instead of rendering its own HTML, and `GET /oauth/end-session` with no registered redirect sends
   them to `/signed-out`; the inline pages, their Inter font and the gradient background are gone.
@@ -105,19 +186,37 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
 
 ### Fixed
 
+- Dependencies with security advisories are updated: `openssl` 0.10.82 (RUSTSEC-2026-0463, -0473 to -0479),
+  `url` 2.5.9 (RUSTSEC-2026-0592) and `ammonia` 4.2.6 (RUSTSEC-2026-0533, a mutation XSS in sanitised HTML).
 - An administrator who adds a passkey or an authenticator app in a browser session is no longer signed out of the
   console (`403 admin_mfa_sign_in_required`) on the next request. The factor was just proven (a user-verified passkey
   registration, or a verified code from the new app), so that session, and no other, records it in its `amr`
   (`passkey` + `uv`, or `totp`). The same goes for `POST /switch-org` into an organization that requires MFA. An
   organization-bound (SSO) session and an enrolment-only token are never raised.
 - `lullaby_info{version}` carries the server's version instead of `1.0.0`.
+- Signing in to an app that needs consent or the terms no longer sometimes ends on the identify step with "That took
+  too long. Sign in again." The steps after sign-in replace the page's history entry one after another, and the router
+  can render an earlier entry after the page has moved on; the hosted pages took that for Back onto a finished step.
+  They now ignore an entry that history has already moved past. Seen in the browser suite on the consent, terms and
+  device flows.
 
 ### Added
 
 - The licence: Lullaby is licensed under the Apache License 2.0 (`LICENSE`, `NOTICE`). The crates and
   `@lullaby/auth-client` declare `Apache-2.0`, and the image carries `org.opencontainers.image.licenses`.
+- Console kit parts `RowActions` and `StatusText` (internal, not public names; the console's screens use them from phase 5b): a row's
+  actions behind their permission checks as one menu, one labelled text action or nothing, and a status as a word in a
+  status colour with no dot (`docs/designs/night-design-system.md`, Phase 5a). The kit's `StatusDot` is removed now
+  that every state is a `StatusText` (Phase 5d), and the design pages give the row-action, state, role and danger-zone
+  rules.
+- Three public design tokens: `--lx-primary`, `--lx-primary-hover` and `--lx-on-primary` (the primary button's fill,
+  its pressed fill and its text); `--primary-fill`, `--primary-fill-pressed` and `--on-primary` now alias them
+  (`contracts/tokens.txt`). The font tokens `--lx-font-sans` and `--lx-font-display` are written on the frame but are not
+  public names. `/fonts/*` is served `immutable`.
+- `check:design` rejects a raw font family, a raw radius and a radius name outside the table (existing uses are in the
+  baseline), and a vitest checks the token contrast ratios the design pages quote.
 - Test mode covers re-authentication codes where the code alone would sign the account in
-  (`docs/src/advanced/test-mode.md`): a step-up, re-auth or account-deletion SMS code to a test-mode address or number
+  (`site/content/docs/operations/test-mode.mdx`): a step-up, re-auth or account-deletion SMS code to a test-mode address or number
   is the fixed code, sent nowhere, for an account with no authenticator app or passkey, no second factor owed, no
   organization requiring another sign-in and no console role; the code to a phone being attached is fixed whenever the
   number matches. An app's step-up and phone-change flows can then be tested without a phone or a mailbox. Each use is
@@ -135,7 +234,7 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
   or warns at boot, and `lullaby_deprecated_use_total{surface,name,app}` counts every use. The file has no entry yet, so
   nothing changes today.
 - Sign-in counters in `/metrics`: `lullaby_auth_requests_total{route,outcome,client}` and
-  `lullaby_sign_ins_total{route,client}` (`docs/src/advanced/telemetry.md`). Labels are the route pattern, the outcome
+  `lullaby_sign_ins_total{route,client}` (`site/content/docs/operations/telemetry.mdx`). Labels are the route pattern, the outcome
   or error code, and a registered client id or a bucket; never a person, an address or a URL. On by default;
   `[telemetry] sign_in_counters = false` (or `TELEMETRY_SIGN_IN_COUNTERS=false`) turns them off.
 - The contract registry (`contracts/`, `docs/designs/flows-and-contracts.md` §4): committed lists of what Lullaby
@@ -144,14 +243,14 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
   claims, discovery fields and scopes, and a JSON Schema of each webhook event's delivery body), each generated from its source and
   checked by `contracts_tests`, `npm run check:contracts` and the auth-client build. A removal needs an entry in
   `contracts/deprecations.toml`. Pull requests compare the three OpenAPI documents with their base (`oasdiff`).
-  `docs/src/reference/errors.md` is generated from the error-code list, and a test fails when a hosted or account
+  `site/content/docs/reference/errors.mdx` is generated from the error-code list, and a test fails when a hosted or account
   code has no text in a catalogue.
-- The compatibility promise (`docs/src/reference/compatibility.md`): what is public, what a patch, minor or major release
+- The compatibility promise (`site/content/docs/reference/compatibility.mdx`): what is public, what a patch, minor or major release
   may change, the lifecycle of a deprecation (90 days and a major release from 1.0) and the behaviour-switch rule. A test
-  fails when a file in `contracts/` has no section there. `docs/src/getting-started/upgrading.md` says how to read the
+  fails when a file in `contracts/` has no section there. `site/content/docs/getting-started/upgrading.mdx` says how to read the
   changelog's Breaking, Behaviour and Deprecated sections and lists this release's upgrade notes.
 - The hosted pages' flow definitions (`web/src/flows`) and a generated reference of them
-  (`docs/src/reference/flows.md`); the sign-in frame carries `data-lx-page` and `data-lx-step`.
+  (`site/content/docs/reference/flows.mdx`); the sign-in frame carries `data-lx-page` and `data-lx-step`.
 - A browser test suite (`web/e2e`, Playwright against a real server, with a stub identity provider) that runs the
   sign-in, sign-up, MFA, magic-link, SSO, invitation, recovery, consent, terms and device journeys, one test per row of
   the authorize parameters, and accessibility checks; it runs on pull requests (`browser-pr`), on every browser on main
@@ -163,7 +262,7 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
   deployment).
 - Custom CSS can scope a part to one hosted page with `[data-lx-page="<id>"] [data-lx-part="…"]`; a page id alone,
   or an unknown one, is refused.
-- `login_hint` and `screen_hint` on `/authorize` and PAR (`docs/src/api/oauth.md`). `login_hint` (up to 320
+- `login_hint` and `screen_hint` on `/authorize` and PAR (`site/content/docs/api/oauth.mdx`). `login_hint` (up to 320
   characters) pre-fills the hosted sign-in, which removes it from its address and from every copy it parks;
   `/universal-login` and `/magic/*` send `Referrer-Policy: no-referrer`. `screen_hint=sign-up` opens the page as
   sign-up when the app allows it. PAR now also carries `prompt`, `organization` and `ui_locales`.
@@ -203,9 +302,9 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
   its font stack, and corners at radius step 3 times its radius factor, capped at 12px; one 600px layout, sentence-case
   buttons, a plain-text part for every message and a footer at 4.5:1. `#0071E3`, `#666` and `#999` are gone.
 - `GET /signed-out`, the hosted "Signed out" page (on the sign-in frame, translated).
-- Design system, phase 5: the system written down. `docs/src/design/` (principles, surfaces, colour, type, space and
+- Design system, phase 5: the system written down. `site/content/docs/design/` (principles, surfaces, colour, type, space and
   radius, elevation and motion, components, patterns, content, the branding contract with its part names, emails,
-  accessibility, governance); `docs/src/advanced/branding.md` is the operator's how-to. The agent skill
+  accessibility, governance); `site/content/docs/operations/branding.mdx` is the operator's how-to. The agent skill
   `.claude/skills/auth-ui/SKILL.md` is generated from those pages (`scripts/gen-agent-skill.mjs`; `check:design`
   fails when it is stale) and the outdated `.cursor` copy is gone. The console stays in Lullaby's own colours and
   shows the operator's wordmark. A `message` part names the brand's line above the card.
@@ -224,7 +323,7 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
 - Languages: the hosted sign-in pages and the sign-in emails (code, link) in English and Hindi; `ui_locales`
   (forwarded by `/authorize`), a language picker, `Accept-Language`, then `[branding] default_locale` /
   `DEFAULT_LOCALE`. The console edits words per language; a page uses only its own language's words.
-- Okta and Microsoft Entra ID setup guides for SAML and OIDC (`docs/src/advanced/sso-okta-entra.md`). SAML reads an
+- Okta and Microsoft Entra ID setup guides for SAML and OIDC (`site/content/docs/enterprise/sso-okta-entra.mdx`). SAML reads an
   attribute's well-known names when the mapped one is absent (Entra's claim URIs, the eduPerson/X.500 OIDs, the plain
   names); an SSO identity's `raw_attributes.groups_overage` says when Entra sent a Graph link instead of the groups.
 

@@ -97,7 +97,7 @@ export function TimeChart({
           role="img"
           aria-label={ariaLabel}
           tabIndex={0}
-          className="block overflow-visible rounded-xl outline-none"
+          className="block overflow-visible rounded-3 outline-none"
           onPointerMove={(e) => pick(e.clientX, e.currentTarget)}
           onPointerLeave={() => setActive(null)}
           onBlur={() => setActive(null)}
@@ -166,7 +166,7 @@ export function TimeChart({
       {tip && (
         <div
           aria-hidden
-          className="pointer-events-none absolute top-0 z-10 min-w-32 -translate-x-1/2 rounded-2xl bg-[var(--lx-surface)] px-3 py-2 text-label leading-5 shadow-raised"
+          className="pointer-events-none absolute top-0 z-10 min-w-32 -translate-x-1/2 rounded-4 bg-[var(--lx-surface)] px-3 py-2 text-label leading-5 shadow-raised"
           style={{ left: tipLeft }}
         >
           <p className="m-0 font-semibold">{tip.label}</p>

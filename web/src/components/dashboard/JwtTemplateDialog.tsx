@@ -15,7 +15,7 @@ import {
 } from '@/lib/jwtTemplate'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
-import { Notice, TintTag } from '@/components/soft/soft-kit'
+import { Notice, RowActions, TintTag } from '@/components/soft/soft-kit'
 import { ChoiceSelect, ConfirmDialog, Field, FormDialog, ListSkeleton, type MintProof } from '@/components/dashboard/shared'
 import { Plus, Trash2 } from 'lucide-react'
 
@@ -146,13 +146,17 @@ export function JwtTemplateDialog({ client, onClose }: { client: OAuthClient | n
               const sourceHasPath = SOURCES.find((s) => s.kind === r.source)?.hasPath
               const message = messageFor(r.key)
               return (
-                <fieldset key={r.key} className="m-0 flex flex-col gap-3 rounded-2xl bg-[var(--lx-tray-strong)] p-3">
+                <fieldset key={r.key} className="m-0 flex flex-col gap-3 rounded-4 bg-[var(--lx-tray-strong)] p-3">
                   <legend className="sr-only">Claim {i + 1}</legend>
                   <div className="flex items-end gap-2">
                     <Field label="Claim name" className="min-w-0 flex-1">
                       <Input value={r.name} aria-label={`Claim ${i + 1} name`} onChange={(e) => update(r.key, { name: e.target.value })} className="font-mono text-label" />
                     </Field>
-                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove claim ${r.name || i + 1}`} title="Remove" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}><Trash2 /></Button>
+                    <RowActions
+                      label={`claim ${r.name || i + 1}`}
+                      qualifySingle
+                      actions={[{ label: 'Remove', allowed: true, destructive: true, onSelect: () => setRows((rs) => rs.filter((x) => x.key !== r.key)) }]}
+                    />
                   </div>
                   <ChoiceSelect label={`Claim ${i + 1} kind`} value={r.mode} options={MODES} onChange={(mode) => update(r.key, { mode })} />
                   {r.mode === 'from' ? (
@@ -212,7 +216,7 @@ export function JwtTemplateDialog({ client, onClose }: { client: OAuthClient | n
                     <TintTag tone={preview.active_org ? 'positive' : 'neutral'}>{preview.active_org ? 'In the organization' : 'No active organization'}</TintTag>
                   </div>
                   {preview.custom_truncated && <Notice tone="warning">These claims would not fit the token for this person, so the token would carry none of them.</Notice>}
-                  <pre className="m-0 overflow-x-auto rounded-2xl bg-[var(--lx-tray-strong)] p-3 font-mono text-caption leading-5" aria-label="Rendered claims">{preview.custom ? JSON.stringify(preview.custom, null, 2) : 'No claims.'}</pre>
+                  <pre className="m-0 overflow-x-auto rounded-4 bg-[var(--lx-tray-strong)] p-3 font-mono text-caption leading-5" aria-label="Rendered claims">{preview.custom ? JSON.stringify(preview.custom, null, 2) : 'No claims.'}</pre>
                 </div>
               )}
             </div>

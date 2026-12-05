@@ -8,7 +8,7 @@ import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Link } from 'react-router'
 import { Mail, CheckCircle } from 'lucide-react'
-import { Card, Notice, SoftField, SoftPage, SoftPageHeader, SoftRows, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
+import { Card, Notice, SoftField, SoftPage, SoftPageHeader, SoftRows, SoftSection, TintTag } from '@/components/soft/soft-kit'
 
 export function EmailChange() {
   const [state] = useAuth()
@@ -50,76 +50,72 @@ export function EmailChange() {
       <SoftPageHeader title="Email address" />
 
       <SoftSection title="Current email">
-        <Tray>
-          <Card className="px-5 py-2">
-            <SoftRows
-              rows={[
-                {
-                  label: <span className="flex items-center gap-2"><Mail size={16} aria-hidden /> Email</span>,
-                  value: <span className="font-medium">{noEmail ? 'No email address yet' : state.user?.email}</span>,
-                  key: 'email',
-                },
-                ...(noEmail ? [] : [{
-                  label: 'Status',
-                  value: state.user?.email_verified ? <TintTag tone="positive">Verified</TintTag> : <TintTag tone="warning">Not verified</TintTag>,
-                  key: 'status',
-                }]),
-              ]}
-            />
-          </Card>
-        </Tray>
+        <Card className="px-5 py-2">
+          <SoftRows
+            rows={[
+              {
+                label: <span className="flex items-center gap-2"><Mail size={16} aria-hidden /> Email</span>,
+                value: <span className="font-medium">{noEmail ? 'No email address yet' : state.user?.email}</span>,
+                key: 'email',
+              },
+              ...(noEmail ? [] : [{
+                label: 'Status',
+                value: state.user?.email_verified ? <TintTag tone="positive">Verified</TintTag> : <TintTag tone="warning">Not verified</TintTag>,
+                key: 'status',
+              }]),
+            ]}
+          />
+        </Card>
       </SoftSection>
 
       <SoftSection title="New email" footnote="We send a verification link to the new address. Your email doesn't change until you open the link.">
-        <Tray>
-          <Card className="p-5">
-            {sent ? (
-              <div className="flex flex-col items-center gap-1 py-4 text-center" role="status">
-                <span aria-hidden className="mb-2 grid size-12 place-items-center rounded-full bg-[var(--lx-success-soft)] text-[var(--lx-success-fg)]">
-                  <CheckCircle size={24} />
-                </span>
-                <p className="m-0 text-title-sm font-semibold">Verification sent</p>
-                <p className="m-0 text-body-sm text-[var(--lx-fg-muted)]">
-                  Check <span className="font-medium text-[var(--lx-fg)]">{newEmail}</span> and click the link to confirm.
-                </p>
-                <Button variant="ghost" className="mt-3" onClick={() => { setSent(false); setNewEmail('') }}>
-                  Use a different email
-                </Button>
-              </div>
-            ) : !canProve ? (
-              <Notice tone="warning">
-                To change your email we need to confirm it's you. <Link to="/account/phone-password" className="font-semibold underline">Set a password</Link> or verify an email address or phone number first.
-              </Notice>
-            ) : (
-              <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-                <SoftField label="New email address" htmlFor="new-email">
-                  <Input
-                    id="new-email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                    value={newEmail}
-                    onChange={(e) => setNewEmail(e.target.value)}
-                  />
-                </SoftField>
-                <ReauthFields
-                  hasPassword={hasPassword}
-                  idPrefix="email-change"
-                  sendCode={async () => {
-                    const r = await accountApi.emailChangeOtp()
-                    return { requestId: r.request_id, hint: r.destination_hint ?? r.phone_hint }
-                  }}
-                  onChange={setProof}
-                  onError={setError}
+        <Card className="p-5">
+          {sent ? (
+            <div className="flex flex-col items-center gap-1 py-4 text-center" role="status">
+              <span aria-hidden className="mb-2 grid size-12 place-items-center rounded-full bg-[var(--lx-success-soft)] text-[var(--lx-success-fg)]">
+                <CheckCircle size={24} />
+              </span>
+              <p className="m-0 text-title-sm font-semibold">Verification sent</p>
+              <p className="m-0 text-body-sm text-[var(--lx-fg-muted)]">
+                Check <span className="font-medium text-[var(--lx-fg)]">{newEmail}</span> and click the link to confirm.
+              </p>
+              <Button variant="ghost" className="mt-3" onClick={() => { setSent(false); setNewEmail('') }}>
+                Use a different email
+              </Button>
+            </div>
+          ) : !canProve ? (
+            <Notice tone="warning">
+              To change your email we need to confirm it's you. <Link to="/account/phone-password" className="font-semibold underline">Set a password</Link> or verify an email address or phone number first.
+            </Notice>
+          ) : (
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+              <SoftField label="New email address" htmlFor="new-email">
+                <Input
+                  id="new-email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
                 />
-                <ErrorMessage error={error} />
-                <div className="flex justify-end">
-                  <Button type="submit" disabled={saving} loading={saving}>Send verification</Button>
-                </div>
-              </form>
-            )}
-          </Card>
-        </Tray>
+              </SoftField>
+              <ReauthFields
+                hasPassword={hasPassword}
+                idPrefix="email-change"
+                sendCode={async () => {
+                  const r = await accountApi.emailChangeOtp()
+                  return { requestId: r.request_id, hint: r.destination_hint ?? r.phone_hint }
+                }}
+                onChange={setProof}
+                onError={setError}
+              />
+              <ErrorMessage error={error} />
+              <div className="flex justify-end">
+                <Button type="submit" disabled={saving} loading={saving}>Send verification</Button>
+              </div>
+            </form>
+          )}
+        </Card>
       </SoftSection>
     </SoftPage>
   )

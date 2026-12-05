@@ -19,6 +19,7 @@ import { SoftField } from '@/components/soft/soft-kit'
 import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { cn } from '@/lib/utils'
 import { describeError } from '@/lib/errors'
+import { consoleRoleLabel, isOwnerRole } from '@/lib/consoleRoles'
 import { getLocale } from '@/lib/i18n'
 import type { StepUpPurpose } from '@/lib/api/console'
 import { useStepUp, type StepUpFactors } from './StepUpFields'
@@ -207,6 +208,15 @@ export function NumberField({
   )
 }
 
+/** A console role as text, no pill: the Owner in the foreground colour at 500, every other role muted. */
+export function RoleText({ role, label, className }: { role: string | undefined | null; /** What to print instead of the console's label (an organization's role names). */ label?: ReactNode; className?: string }) {
+  return (
+    <span className={cn(isOwnerRole(role) ? 'font-medium text-[var(--lx-fg)]' : 'text-[var(--lx-fg-muted)]', className)}>
+      {label ?? consoleRoleLabel(role)}
+    </span>
+  )
+}
+
 export function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
   const [done, setDone] = useState(false)
   return (
@@ -241,7 +251,7 @@ export function CopyValue({ value, label, className, 'data-testid': testId }: { 
 /**
  * Confirm before a destructive or consequential action. Replaces `window.confirm` and the HeroUI Modal.
  *
- * With `stepUp` (a purpose the server guards, see docs/src/advanced/admin-console.md) the dialog also asks the person to
+ * With `stepUp` (a purpose the server guards, see site/content/docs/operations/admin-console.mdx) the dialog also asks the person to
  * prove it is them (authenticator code, passkey or a code by SMS or email) and calls `onConfirm(proof)`; send the proof
  * with the action through `stepUpHeaders(proof)`. Without it `onConfirm` gets no argument.
  */

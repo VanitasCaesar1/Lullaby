@@ -4,7 +4,7 @@
 import { LOST_STATE_NOTICE } from './engine'
 import type { FlowDefinition, Next, StepDefinition } from './types'
 
-// `exceptions` (and nothing else) is text for the generated reference, `docs/src/reference/flows.md`. Each one is written
+// `exceptions` (and nothing else) is text for the generated reference, `site/content/docs/reference/flows.mdx`. Each one is written
 // `import.meta.env.PROD ? undefined : { ... }`, so the production build drops it and it does not count against the
 // flow code's 8 KB (`scripts/check-flow-size.mjs`); the generator and the tests load the definitions unbuilt and see it.
 

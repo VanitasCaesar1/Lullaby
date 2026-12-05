@@ -1,0 +1,97 @@
+---
+title: "Configuration"
+description: "Lullaby reads one `config.toml`, then applies environment variables on top."
+---
+
+Lullaby reads one `config.toml`, then applies environment variables on top. Secrets are never
+read from the file: every secret is an environment variable (or a variable that a `*_env` key names). The file is,
+in this order:
+
+1. the path `LULLABY_CONFIG` (or `CONFIG_PATH`) names; it must exist;
+2. `config.toml` next to the `lullaby` executable;
+3. `config.toml` in the working directory.
+
+The server and every command (`lullaby grant-owner`) find it the same way, so they work from any directory; when none
+exists the error names every path tried. The image sets `LULLABY_CONFIG=/app/config.toml`. The web app is served from
+`static/` next to that file.
+
+`config.toml` is a commented example of every section, and `.env.example` lists the environment.
+
+Some settings are data rather than configuration and live in the database, changed in the console or through the admin
+API: the sign-in experience (which methods are offered, captcha, adaptive MFA, branding per app), the email and SMS
+providers (which win over `[email]` and `[sms]`, see [SMS and email delivery](../operations/messaging.mdx)), OAuth clients
+created in the console, upstream OIDC providers, organizations and their SSO connections, webhooks, log streams, the
+retention schedule, global roles and the organization role template.
+
+## The file
+
+| Section | What it sets |
+|---|---|
+| `[server]` | `host`, `port` (`HOST`, `PORT`). Setting `PORT` alone makes the default host `0.0.0.0` |
+| `[jwt]` | `issuer` (`JWT_ISSUER`), access and refresh token lifetimes |
+| `[storage]`, `[database]` | `DATABASE_URL`; pool size and timeouts (`DATABASE_MAX_CONNECTIONS`, ...) |
+| `[cache]` | Redis or Dragonfly (`REDIS_URL` or `DRAGONFLY_URL`) |
+| `[security]` | lockout, OTP lifetime, email verification, and the switches `admin_mfa_required`, `console_step_up_required`, `enterprise_sso_enabled`, `scim_enabled` (each also an environment flag) |
+| `[keys]` | key file paths (`KEYS_PATH` moves them all) |
+| `[password_policy]` | length, character classes, history, expiry, breach check (`PASSWORD_BREACH_CHECK_MODE`) |
+| `[conditional_access]` | IP allow-list, MFA from untrusted networks, allowed countries |
+| `[branding]` | `product_name` (`PRODUCT_NAME`) and the defaults of the deployment's look: logo, icon, colours, layout, links (`BRAND_*`); the console's Branding page overrides them ([Branding your sign-in](../operations/branding.mdx)) |
+| `[sms]`, `[email]` | message providers: see [SMS and email delivery](../operations/messaging.mdx) |
+| `[cors]` | browser origins (`CORS_ALLOWED_ORIGINS`, comma-separated) |
+| `[webauthn]` | passkey relying party: `rp_id`, origins, Android key hashes (`WEBAUTHN_*`) |
+| `[social.google]`, `[social.apple]` | ID-token sign-in; client ids (`GOOGLE_CLIENT_ID`, `APPLE_CLIENT_ID`; native: `GOOGLE_IOS_CLIENT_ID`, `GOOGLE_ANDROID_CLIENT_ID`, `APPLE_BUNDLE_ID`, each a comma-separated list) and `enabled` (`SOCIAL_*_ENABLED`). Off unless configured: with `enabled` unset a provider is offered only when it has a client id |
+| `[domain_verification]` | `cname_zone` for the CNAME method of organization domain checks |
+| `[retention]` | fallbacks for the retention schedule (see [Privacy and compliance](../operations/privacy.mdx)) |
+| `[incidents]` | the two reporting clocks of the incident register (`authority_report_hours`, `regulator_report_hours`) |
+| `[ldap]` | staff sign-in against LDAP or Active Directory (`LDAP_BIND_PASSWORD`) |
+| `[[clients]]` | OAuth clients created or updated at every boot: see [OAuth clients](../clients/custom-clients.mdx) |
+| `[step_up]` | extra step-up purposes your apps spend: see [Step-up](../concepts/step-up.mdx) |
+| `[openfga]` | the optional OpenFGA mirror (build with `--features openfga`): see [OpenFGA](../operations/openfga.mdx) |
+
+An invalid value refuses boot with a message naming it, rather than starting with a surprise.
+
+## Environment only
+
+| Variable | Meaning |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection string |
+| `REDIS_URL` / `DRAGONFLY_URL` | the cache |
+| `JWT_ISSUER`, `BASE_URL` | the issuer and the public origin used in links |
+| `SECRETS_MASTER_KEYS` | `kid:base64(32 bytes)[,older:...]`: seals TOTP secrets, backup codes, webhook and SSO secrets and the signing key at rest. The first entry encrypts, every entry decrypts |
+| `PROTECTION_KEY` | 32+ random bytes keying the HMAC in the abuse counters |
+| `DEPLOYMENT_NAME` | `development` or `production` |
+| `PEER_CONSOLE_URL` | optional: the console of your other deployment, linked from this one |
+| `RSA_PRIVATE_KEY`, `JWT_SECRET` | import an existing signing key / HS256 secret instead of generating one |
+| `SIGNING_KEY_REVOKE_ENABLED` | allow an immediate signing-key revoke on production |
+| `TURNSTILE_SECRET` | Cloudflare Turnstile secret (the site key is a console setting) |
+| `TRUSTED_PROXY_CIDRS`, `CLOUDFLARE_IP_RANGES`, `TRUSTED_FORWARDER_KEYS` | which proxies' forwarding headers are believed |
+| `GEOIP_DB_PATH` | a MaxMind GeoLite2 country database, for new-country signals and sign-in locations |
+| `PLATFORM_ALERT_EMAIL` | where operator alerts (attack spikes, SMS budget) go |
+| `LOG_FORMAT` | `json` or text (JSON is the default when `PORT` is set); `RUST_LOG` filters |
+| `UPSTREAM_SECRET_*` | client secrets of upstream OIDC providers |
+| `LULLABY_ALLOW_INSECURE` | downgrade the production checks to warnings, for a local try-out only |
+| `AUTH_ENABLE_UNVERIFIED_REGISTER` | opens `POST /register` for test accounts on `.invalid` addresses (end-to-end tests only) |
+
+## Production checklist
+
+When the server binds a public interface (`0.0.0.0`), it refuses to start unless:
+
+- `CORS_ALLOWED_ORIGINS` lists your origins (not empty, not `*`);
+- a cache URL is set;
+- `JWT_ISSUER` is not `http://localhost`;
+- `SECRETS_MASTER_KEYS` and `PROTECTION_KEY` are set and well formed;
+- `DEPLOYMENT_NAME` is `development` or `production` (and `PEER_CONSOLE_URL`, if set, is an `https` URL);
+- no social provider switched on with `enabled = true` lacks its client ids;
+- the SMS and email providers are not `log`.
+
+`LULLABY_ALLOW_INSECURE=1` turns these into warnings for a local run; never set it on a deployment people use. On
+`DEPLOYMENT_NAME=production` the server also refuses to generate a signing key: import one (`RSA_PRIVATE_KEY`) or let
+a development run create it in `signing_keys` and copy the database.
+
+Beyond what the server checks:
+
+- serve it over HTTPS behind a proxy, and set `TRUSTED_PROXY_CIDRS` to that proxy;
+- set `[webauthn] rp_id` and origins to your domain before anyone registers a passkey (changing it later orphans them);
+- review the seeded retention schedule and the incident clocks for the law that applies to you
+  ([Privacy and compliance](../operations/privacy.mdx));
+- back up PostgreSQL; the cache holds nothing that cannot be lost.

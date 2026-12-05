@@ -1,0 +1,38 @@
+/*
+  The wordmark: the sleeper and the name in Fraunces, soft (components/logo.tsx). Everything is in em, so font-size
+  sizes it: 26px in the landing's nav, 22px in its footer, 19px in the docs. The axes are set explicitly (opsz 40),
+  never left to automatic optical sizing, which differs between engines. The sleeper is 1em tall and its base stands
+  on the baseline of "Lullaby".
+*/
+.wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.34em;
+  font-family: var(--font-display), ui-serif, Georgia, serif;
+  font-weight: 600;
+  font-optical-sizing: none;
+  font-variation-settings: 'opsz' 40, 'SOFT' 100, 'WONK' 0;
+  font-kerning: normal;
+  font-synthesis: none;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.figure {
+  flex: none;
+  height: 1em;
+  width: auto;
+}
+/* The tiled mark for the docs header, in both themes: a rounded square, centred on the line rather than standing on
+   it. The corner matches the drawing's own (rx 232 of 1024). */
+.tile {
+  flex: none;
+  align-self: center;
+  width: 1.3em;
+  height: 1.3em;
+  border-radius: 22.66%;
+}
+/* In the dark theme a hairline ring keeps the tile's night blue from melting into the page. */
+:global(.dark) .tile {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.16);
+}

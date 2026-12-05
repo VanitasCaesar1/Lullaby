@@ -1,0 +1,9 @@
+[
+  { "name": "phone-code", "state": "signin-code", "width": 390, "height": 844, "scale": 3, "scheme": "dark" },
+  { "name": "signin-en", "url": "/universal-login", "role": "anon", "width": 520, "height": 700, "scale": 3, "scheme": "dark" },
+  { "name": "signin-hi", "state": "signin-identify-hi", "width": 520, "height": 700, "scale": 3, "scheme": "dark" },
+  { "name": "console-users", "state": "console-list", "width": 1280, "height": 800, "scale": 2, "scheme": "dark" },
+  { "name": "brand-pale", "state": "brand-pale", "width": 480, "height": 680, "scale": 2, "scheme": "light" },
+  { "name": "brand-tint", "state": "brand-tint", "width": 480, "height": 680, "scale": 2, "scheme": "light" },
+  { "name": "brand-ink", "state": "brand-ink", "width": 480, "height": 680, "scale": 2, "scheme": "dark" }
+]

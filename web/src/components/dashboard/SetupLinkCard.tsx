@@ -4,7 +4,7 @@ import { Link2 } from 'lucide-react'
 import { Button } from '@/components/shadcn/button'
 import { Checkbox } from '@/components/shadcn/checkbox'
 import { Input } from '@/components/shadcn/input'
-import { Card, Notice, SoftSection, Tray } from '@/components/soft/soft-kit'
+import { Notice, SoftSection } from '@/components/soft/soft-kit'
 import { setupLinkApi } from '@/lib/api/setupLinks'
 import { describeError } from '@/lib/errors'
 import { expiryChoices, intentChoices, linkStatusCopy, setupLinkUrlHint, type SetupLinkStatus } from '@/lib/setupLinkAdmin'
@@ -82,30 +82,28 @@ export default function SetupLinkCard({ orgId, orgName, canManage }: { orgId: st
       title="IT setup link"
       footnote="Invite the person who runs your identity provider to set up single sign-on without an account here. Everything they submit waits for an owner's approval with a passkey or authenticator app."
     >
-      <Tray>
-        <Card className="flex flex-col gap-3">
-          <ErrorMessage error={error} />
-          {link === undefined ? <ListSkeleton rows={1} label="Loading the setup link" /> : copy ? (
-            <>
-              <Notice tone={copy.tone} title={copy.title}>
-                <p className="m-0">{copy.detail}</p>
-                {copy.progress.length > 0 && (
-                  <ul className="m-0 mt-1 list-disc pl-5 text-label">{copy.progress.map((p) => <li key={p}>{p}</li>)}</ul>
-                )}
-              </Notice>
-              {sentNote && <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">{setupLinkUrlHint()}</p>}
-            </>
-          ) : (
-            <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">No link is active. {canManage ? 'Issue one to invite your IT contact.' : 'An owner can issue one.'}</p>
-          )}
-          {canManage && (
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={openIssue} disabled={choices.length === 0}><Link2 aria-hidden /> {active ? 'Replace the link' : 'Invite your IT contact'}</Button>
-              {active && <Button variant="outline" onClick={() => { setError(null); setRevoking(true) }}>Revoke</Button>}
-            </div>
-          )}
-        </Card>
-      </Tray>
+      <div className="flex flex-col gap-3">
+        <ErrorMessage error={error} />
+        {link === undefined ? <ListSkeleton rows={1} label="Loading the setup link" /> : copy ? (
+          <>
+            <Notice tone={copy.tone} title={copy.title}>
+              <p className="m-0">{copy.detail}</p>
+              {copy.progress.length > 0 && (
+                <ul className="m-0 mt-1 list-disc pl-5 text-label">{copy.progress.map((p) => <li key={p}>{p}</li>)}</ul>
+              )}
+            </Notice>
+            {sentNote && <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">{setupLinkUrlHint()}</p>}
+          </>
+        ) : (
+          <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">No link is active. {canManage ? 'Issue one to invite your IT contact.' : 'An owner can issue one.'}</p>
+        )}
+        {canManage && (
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={openIssue} disabled={choices.length === 0}><Link2 aria-hidden /> {active ? 'Replace the link' : 'Invite your IT contact'}</Button>
+            {active && <Button variant="outline" onClick={() => { setError(null); setRevoking(true) }}>Revoke</Button>}
+          </div>
+        )}
+      </div>
 
       <FormDialog
         open={issuing}

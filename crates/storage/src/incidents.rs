@@ -1,4 +1,4 @@
-//! Incident records (`docs/src/advanced/privacy.md`, "Incident register").
+//! Incident records (`site/content/docs/operations/privacy.mdx`, "Incident register").
 //!
 //! One row per security incident or personal-data breach: the severity, the free-text title and
 //! summary, and the clocks reporting duties are measured by (detected, contained, resolved,

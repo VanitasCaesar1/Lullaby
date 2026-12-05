@@ -1,0 +1,205 @@
+---
+title: "OAuth clients"
+description: "Every app that signs people in through Lullaby, and every service that calls it, is an OAuth client."
+---
+
+Every app that signs people in through Lullaby, and every service that calls it, is an OAuth client. No client exists
+until you create one, in one of three ways:
+
+- **Console** (**Applications**) or its API, `POST /clients` (an administrator's console session; a bearer token is
+  refused). A confidential client's secret is shown once. Creating a first-party client needs a step-up proof.
+- **`[[clients]]` in `config.toml`**, created or brought back to the declared fields at every boot (see below).
+- **Dynamic client registration** (`POST /clients/register`, RFC 7591).
+
+## Client types
+
+| Type | Description | Use case |
+|------|-------------|----------|
+| `confidential` | Holds a secret | server-side apps, backends-for-frontends, machine clients |
+| `public` | Cannot hold a secret; PKCE is required | single-page apps, mobile and desktop apps |
+
+Per-client settings: `first_party` (skip the consent screen), `native` (installed-app session lifetime),
+`rotate_refresh_tokens` (default on), `max_sessions_per_user` (1 to 100, default 5), `require_pkce` (default on),
+token lifetimes, allowed browser origins, and branding (name, logo, colours, privacy and terms links) that the hosted
+sign-in shows while that app is signing someone in (`GET /clients/:id/branding`).
+
+## Clients at boot (`[[clients]]`)
+
+```toml
+[[clients]]
+id = "my-web"                      # A-Z a-z 0-9 . _ - (1 to 128)
+name = "My web app"
+type = "confidential"              # or "public"
+secret_env = "MY_WEB_CLIENT_SECRET" # the environment variable holding the secret (32+ bytes)
+redirect_uris = ["https://app.example.com/api/auth/callback"]
+allowed_origins = ["https://app.example.com"]
+scopes = ["openid", "profile", "email", "offline_access"]
+first_party = true
+# native = false
+# rotate_refresh_tokens = true
+# max_sessions_per_user = 5
+# require_pkce = true
+# access_token_ttl_secs = 900
+# refresh_inactivity_ttl_secs = 604800
+# refresh_absolute_ttl_secs = 2592000
+```
+
+Every entry is validated before anything is written, and an invalid entry refuses boot. A missing client is created;
+an existing one gets the declared fields back at every boot (a console edit to one of them lasts until the next
+restart), while its branding and description stay the console's. Removing an entry does not delete the client. A
+literal `secret = ...` key is refused: secrets live in the environment. A client with no redirect URIs, confidential
+and first-party, is a [machine client](./machine-clients.mdx).
+
+## Register a Client
+
+```http
+POST /clients
+Content-Type: application/json
+
+{
+  "name": "My Application",
+  "redirect_uris": [
+    "https://myapp.com/callback"
+  ],
+  "client_type": "confidential"
+}
+```
+
+**Response:**
+```json
+{
+  "client_id": "abc123def456",
+  "client_secret": "secret_xyz789",
+  "name": "My Application",
+  "redirect_uris": ["https://myapp.com/callback"],
+  "client_type": "confidential",
+  "created_at": "2024-01-15T10:00:00Z"
+}
+```
+
+> ⚠️ Save the `client_secret` - it's only shown once!
+
+## List Clients
+
+```http
+GET /clients
+```
+
+## Get Client
+
+```http
+GET /clients/:client_id
+```
+
+## Delete Client
+
+```http
+DELETE /clients/:client_id
+```
+
+## Client Configuration
+
+### Redirect URIs
+
+Every way of registering a client (console, `POST /clients`, `PUT /clients/:id`, `[[clients]]`, dynamic
+registration) checks each redirect URI against the same rules, from OAuth 2.1, RFC 8252 (native apps) and RFC 7591:
+
+| Rule | Detail |
+|------|--------|
+| Absolute | `https://app.example.com/callback`, never `/callback` or `app.example.com/callback` |
+| Nothing hidden | no fragment (`#`), no user name or password, no whitespace or control characters, at most 2048 characters, at most 50 URIs per client |
+| No wildcards | no `*` anywhere: register every exact URI |
+| Never these schemes | `javascript:`, `data:`, `file:`, `vbscript:`, `blob:`, `about:`, `ftp:`, `ws:`, `wss:`, `mailto:`, `tel:`, `sms:` |
+| Web apps (confidential, not `native`) | `https` only. On a development deployment `http` on a loopback address (`localhost`, `127.0.0.1`, `[::1]`) is accepted too |
+| Native and public apps (`native: true`, or no secret) | `https` (for example a universal or app link), `http` on a loopback address with any port, and a private-use scheme named after a domain you own, reversed: `com.example.app:/callback`. A bare scheme like `myapp://` is refused (RFC 8252 §7.1) |
+
+The console API answers `400 {"error": "invalid_redirect_uris", "message": "redirect_uris[1] has a fragment (#)"}` naming the first refused URI; dynamic
+registration answers RFC 7591's `400 {"error": "invalid_redirect_uri", "error_description": ...}`, and also when a
+client using the `authorization_code` grant (the default) registers no redirect URI. Dynamic registration takes
+OpenID Connect's `application_type` (`web`, the default, or `native`); `native` sets the client's `native` flag.
+
+At the authorization endpoint the `redirect_uri` must equal a registered one, character for character: no prefix,
+path, query, case or port variation is accepted. The one exception is RFC 8252 §7.3: for a native or public client,
+a registered `http` loopback URI matches any port, because a desktop app listens on whatever port the system gives
+it (`http://127.0.0.1/callback` registered, `http://127.0.0.1:51004/callback` requested). Everything except the port
+must still be identical, and the requested URI must be in canonical form.
+
+### Passwordless sign-up
+
+`passwordless_sign_up` (default `false`; console: "Let an email code create the account"; `[[clients]]` and the
+client API take the same name) lets an email code sent for this client create the account:
+
+- `POST /email/otp/send` with `client_id` sends a code to an address no account has, and answers exactly as it does
+  for a known address (`{"request_id", "message"}`), so the answer says nothing about who has an account.
+- `POST /email/otp/verify` with `client_id` and the code creates the account when there is none: the address verified,
+  no password, and the optional `name` (1 to 100 characters of plain text) set. The answer carries tokens and
+  `is_new_user: true`; a later sign-in answers `is_new_user: false` and leaves the name alone.
+- `/identify` with that `client_id` answers an unknown address with `status: "new_user"` and
+  `passwordless_sign_up: true`, so a sign-in page goes straight to the code (the hosted page does; see
+  [Web applications](../guides/web-apps.mdx)).
+
+Without the setting, or without `client_id`, an unknown address is refused with `404` as before. The sign-in
+experience must offer the email code method (it does by default).
+
+### Post-logout redirect URIs
+
+`post_logout_redirect_uris` lists where `GET /oauth/end-session` (OpenID Connect RP-Initiated Logout, advertised as
+`end_session_endpoint`) may send the browser after signing out. They are checked like redirect URIs (above) and
+matched exactly. Dynamic registration takes the same field. See [Web applications](../guides/web-apps.mdx#signing-out).
+
+### Scopes
+
+Available scopes:
+- `openid` - Required for OIDC
+- `profile` - Name, avatar
+- `email` - Email address
+- `offline_access` - Refresh tokens
+
+### Session settings
+
+Each client sets how the sessions it creates behave. All three are optional in
+`POST /clients` and `PUT /clients/:client_id` (absent keeps the stored value) and are
+returned by `GET /clients/:client_id`.
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `native` | `false` | Sessions last as an installed app's: 30 days idle, 90 days in all. Otherwise a browser's: 1 hour idle, 24 hours in all. Recorded on each session when it is created, so changing it affects new sign-ins only. |
+| `rotate_refresh_tokens` | `true` | A new refresh token on every refresh; the spent one is remembered and a replay revokes the token family. `false` keeps one refresh token for the session's life (for a server-side app that holds its tokens in an encrypted cookie). Read at every refresh. |
+| `max_sessions_per_user` | `5` | Live sessions one person may hold for this client (1 to 100). A new sign-in past the cap ends the oldest. |
+
+### Branding on the hosted pages
+
+While a client is signing someone in (`?client_id=` on the page), the hosted pages wear its brand: its own branding
+(console: Branding, then the app; `PUT /admin/clients/:id/branding`) over its registration over the deployment's
+brand. See [Branding your sign-in](../operations/branding.mdx) for every field.
+
+The registration fields below are the bottom of the app's layer: they apply when the app's own branding does not set
+the same thing. A value that is not a hex colour or an https URL is ignored.
+
+| Field | On the hosted pages |
+|-------|---------------------|
+| `name` | "to continue to &lt;name&gt;", the consent heading, and the name on its pages |
+| `logo_url` | The logo above the card |
+| `privacy_policy_url`, `terms_url` | The links under the card and in "By continuing, you agree to..." |
+| `primary_color`, `background_color`, `accent_color`, `favicon_url`, `login_message`, `custom_css_url` | Older per-app fields (set in SQL), still read: the primary, the page background, the accent (no longer drawn), the tab icon, the line above the card, and an https stylesheet (its origin is added to the page's `style-src`) |
+
+The public `GET /clients/:client_id/branding` answers these fields as the pages resolve them, and the whole brand in
+`brand`; `GET /branding?client_id=` answers the brand alone.
+
+Every link and image address of a client (`logo_url`, `privacy_policy_url`, `terms_url`, and in dynamic registration
+`logo_uri`, `policy_uri`, `tos_uri`, `client_uri`) must be an `https` URL, an address on the deployment's own origin,
+or (console only) an uploaded brand asset; on a development deployment plain `http` on `localhost` or a loopback
+address is accepted too. Credentials in the URL, spaces, control characters and anything over 2048 characters are
+refused. The console's client API answers `400` naming the field; dynamic registration answers RFC 7591's
+`400 {"error": "invalid_client_metadata", "error_description": ...}`. The same rule applies again when an address is
+served (the branding endpoints, the console's client list, connected apps, the device page): a stored value that fails
+it, such as one written before the check, is left out and logged by field, never shown. The hosted web app checks
+every address once more before it puts it in a link or an image.
+
+## Security Recommendations
+
+1. **Use confidential clients** when possible
+2. **Rotate secrets** periodically
+3. **Limit redirect URIs** to necessary domains
+4. **Use PKCE** for all clients
+5. **Request minimal scopes**

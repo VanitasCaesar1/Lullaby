@@ -1,5 +1,5 @@
 //! A sign-in link for one account, asked for by a machine client
-//! (`docs/src/advanced/machine-clients.md`).
+//! (`site/content/docs/clients/machine-clients.mdx`).
 //!
 //! `POST /internal/sign-in-links` (scope `sign_in_links:send`): body
 //! `{user_id, client_id?, app_source?}`. Lullaby mails the existing magic link to the

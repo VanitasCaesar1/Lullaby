@@ -9,9 +9,10 @@ export default defineConfig({
     alias: { '@': resolve(__dirname, 'src') },
   },
   test: {
+    // `src/styles` holds the token contrast test; `scripts/` the design check's rule tests.
     // `e2e/` is the Playwright suite (`npm run e2e`); vitest never picks it up. `src/flows` holds the flow definitions'
     // rule tests (a step's outcome leads to the next step), which need no browser.
-    include: ['src/lib/**/*.test.ts', 'src/flows/**/*.test.ts', 'src/**/*.test.tsx'],
+    include: ['src/lib/**/*.test.ts', 'src/flows/**/*.test.ts', 'src/styles/**/*.test.ts', 'src/**/*.test.tsx', 'scripts/**/*.test.mjs'],
     exclude: ['e2e/**', 'node_modules/**'],
     environment: 'node',
     // The image build runs these beside the Rust build on one machine: a page test can take far longer than on an idle

@@ -1,0 +1,195 @@
+/*
+  The 404: always night, like the landing page (components/landing/landing.module.css, whose local names and button rules
+  are copied here on purpose so this page stands alone). Its root carries lx-night, so the names read the night values of
+  app/lx-tokens.css. The closing sky is the shader behind it
+  (components/sky/night-sky.tsx); the copy carries data-sky-calm so the bright stars keep clear of it.
+*/
+.page {
+  --ink: var(--lx-gray-1);
+  --sky: var(--lx-site-sky);
+  --cream: var(--lx-gray-12);
+  --paper: var(--lx-site-paper);
+  --gold: var(--lx-lit);
+  --lede: var(--lx-site-lede);
+  --dur-press: var(--lx-duration-fast);
+  --ease-out: var(--lx-ease-out);
+  --gutter: 20px;
+  --nav-h: 60px;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  overflow: hidden;
+  isolation: isolate;
+  color: var(--cream);
+  background: linear-gradient(180deg, var(--ink) 0%, var(--sky) 60%, #142090 85%, var(--sky) 100%);
+  color-scheme: dark;
+  font-family: var(--font-sans);
+  font-kerning: normal;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  scrollbar-color: #2a3270 transparent;
+}
+@media (min-width: 640px) {
+  .page {
+    --gutter: 32px;
+    --nav-h: 72px;
+  }
+}
+@media (min-width: 1100px) {
+  .page {
+    --gutter: 48px;
+  }
+}
+
+/* The page behind the page is night too, so an overscroll or a short window never shows the docs' paper. */
+:global(html):has(.page),
+:global(body):has(.page) {
+  background: #070b24;
+}
+
+.page ::selection {
+  background: rgb(239 207 146 / 0.3);
+  color: #fffdf7;
+}
+.page :is(a, button):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.col {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: calc(1200px + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* The wordmark where the landing's nav puts it. */
+.head {
+  display: flex;
+  align-items: center;
+  height: var(--nav-h);
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border-radius: 6px;
+  color: var(--cream);
+  font-size: 22px;
+  text-decoration: none;
+}
+@media (min-width: 640px) {
+  .brand {
+    font-size: 26px;
+  }
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  padding-bottom: clamp(280px, 34svh, 340px);
+}
+.copy {
+  max-width: 40rem;
+}
+.copy h1 {
+  margin: 0;
+  font-family: var(--font-display), ui-serif, Georgia, serif;
+  font-optical-sizing: none;
+  font-variation-settings: 'opsz' 144, 'SOFT' 100, 'WONK' 0;
+  font-size: clamp(44px, 6.4vw, 96px);
+  font-weight: 440;
+  line-height: 0.96;
+  letter-spacing: -0.032em;
+  color: var(--cream);
+  text-wrap: balance;
+  /* The first letter's stem lines up with the text under it. */
+  margin-left: -0.03em;
+}
+.copy p {
+  max-width: 30rem;
+  margin: 24px 0 0;
+  font-size: 19px;
+  line-height: 1.55;
+  letter-spacing: -0.003em;
+  color: var(--lede);
+  text-wrap: pretty;
+}
+@media (max-width: 959px) {
+  .copy p {
+    font-size: 17px;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 40px;
+}
+@media (max-width: 399px) {
+  .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.005em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    background-color var(--dur-press) var(--ease-out),
+    border-color var(--dur-press) var(--ease-out),
+    box-shadow var(--dur-press) var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btnCream {
+  color: var(--ink);
+  background: var(--cream);
+}
+.btnGhost {
+  border-color: rgb(251 243 224 / 0.26);
+  background: rgb(7 11 36 / 0.4);
+  color: var(--cream);
+}
+@media (hover: hover) and (pointer: fine) {
+  .btnCream:hover {
+    background: var(--paper);
+    box-shadow: 0 0 0 4px rgb(251 243 224 / 0.12);
+  }
+  .btnGhost:hover {
+    border-color: rgb(251 243 224 / 0.5);
+    background: rgb(182 196 253 / 0.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn {
+    transition-duration: 0.01ms;
+  }
+  .btn:active {
+    transform: none;
+  }
+}

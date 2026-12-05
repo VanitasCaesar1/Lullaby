@@ -521,7 +521,7 @@ async fn finish_authenticated(
 ///
 /// A `Bearer lsa_...` management key takes its own path (`management_keys::serve`, documented
 /// there). Otherwise the order, each step answering and stopping at the first failure
-/// (docs/src/advanced/admin-console.md): any other `Authorization` header (`401
+/// (site/content/docs/operations/admin-console.mdx): any other `Authorization` header (`401
 /// console_session_required`, the cookie is not consulted); the cookie, the same-origin check, the
 /// live session and the account (`401`, `403 origin_refused`, `403 account_suspended`); the console
 /// role the matched route needs (`403 console_role_required`); the admin MFA rule (`403
@@ -827,7 +827,7 @@ pub const SCOPE_EVENTS_READ: &str = "events:read";
 
 /// Every scope a route under `/internal/*` accepts. An operator grants one to a machine client
 /// (see [`is_machine_client`]) to open that route to it; no client id is special.
-/// `docs/src/advanced/machine-clients.md` documents each one.
+/// `site/content/docs/clients/machine-clients.mdx` documents each one.
 pub const MACHINE_SCOPES: &[&str] = &[
     SCOPE_INTERNAL_ERASE,
     SCOPE_INTERNAL_READ,

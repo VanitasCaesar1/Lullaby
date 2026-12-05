@@ -1,7 +1,7 @@
 //! SMS settings (`[sms]`) and the pending-code record of phone sign-in.
 //!
 //! Which provider sends the texts is a setting, not code: `provider = "twilio" | "webhook" |
-//! "message_central" | "log"`. See `docs/src/advanced/messaging.md`. Phone numbers are E.164
+//! "message_central" | "log"`. See `site/content/docs/operations/messaging.mdx`. Phone numbers are E.164
 //! (`+` and the country code) everywhere; there is no default country.
 //!
 //! Secrets (an auth token, a password, a webhook signing secret) are never read from

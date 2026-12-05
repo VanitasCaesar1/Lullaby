@@ -30,11 +30,10 @@ use axum::{
 use lullaby_common::branding::css::CssIssue;
 use lullaby_common::deprecation::{Deprecation, Registry};
 
-/// What `Link: <...>; rel="deprecation"` points at: the compatibility promise.
-const COMPATIBILITY_DOC: &str = concat!(
-    env!("CARGO_PKG_REPOSITORY"),
-    "/blob/main/docs/src/reference/compatibility.md"
-);
+/// What `Link: <...>; rel="deprecation"` points at: the compatibility promise on the documentation site
+/// (`site/content/docs/reference/compatibility.mdx`).
+const COMPATIBILITY_DOC: &str =
+    "https://vanitascaesar1.github.io/lullaby/docs/reference/compatibility/";
 
 /// The `app` label of a use that belongs to no app.
 const NO_APP: &str = "-";
@@ -320,7 +319,7 @@ mod tests {
         // 2026-12-01T00:00:00Z
         assert_eq!(headers["deprecation"], "@1796083200");
         let link = headers["link"].to_str().unwrap();
-        assert!(link.ends_with("/docs/src/reference/compatibility.md>; rel=\"deprecation\""));
+        assert!(link.ends_with("/docs/reference/compatibility/>; rel=\"deprecation\""));
         assert!(link.starts_with("<https://"));
         assert!(headers.get("sunset").is_none());
         assert_eq!(uses_counted("openapi", "GET /old/{id}", NO_APP), before + 1);

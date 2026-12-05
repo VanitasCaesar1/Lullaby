@@ -8,9 +8,9 @@
 //! github.com/openfga/openfga; tested with v1.22.0). Without one, `test_openfga` returns
 //! `None` and the test returns, skipped, as the database tests do without a database.
 //!
-//! `testdata/openfga_model.json` is `docs/src/advanced/openfga-model.fga` through
+//! `testdata/openfga_model.json` is `deploy/openfga/model.fga` through
 //! `fga model transform`. When the documented model changes, regenerate it:
-//! `fga model transform --file docs/src/advanced/openfga-model.fga | python3 -m json.tool --indent 2 > crates/api/src/testdata/openfga_model.json`.
+//! `fga model transform --file deploy/openfga/model.fga | python3 -m json.tool --indent 2 > crates/api/src/testdata/openfga_model.json`.
 
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};

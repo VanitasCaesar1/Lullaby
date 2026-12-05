@@ -1,4 +1,4 @@
-//! Incident register (`docs/src/advanced/privacy.md`, "Incident register"). Three
+//! Incident register (`site/content/docs/operations/privacy.mdx`, "Incident register"). Three
 //! routes under `/admin`, all behind the admin middleware; none is public.
 //!
 //! - `GET  /admin/incidents?open=true&limit=&offset=`: incidents, newest detection first

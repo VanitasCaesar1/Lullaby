@@ -546,7 +546,7 @@ pub mod key {
     pub const WEBHOOK_TESTED: &str = "Webhook.Tested";
     /// An admin queued a past delivery again.
     pub const WEBHOOK_DELIVERY_REPLAYED: &str = "Webhook.Delivery.Replayed";
-    // An organization's own webhooks (`docs/src/advanced/webhooks.md`). Event only,
+    // An organization's own webhooks (`site/content/docs/clients/webhooks.mdx`). Event only,
     // fire no hook, typed `configuration` (but for the two operational ones below), always with
     // the organization id. A URL or secret is never recorded.
     pub const ORGANIZATION_WEBHOOK_CREATED: &str = "Organization.Webhook.Created";
@@ -574,7 +574,7 @@ pub mod key {
     /// proved nothing was reset and handed to the code holder). Fires no hook.
     pub const IDENTIFIER_UNPROVEN_CLAIM_SETTLED: &str = "Identifier.UnprovenClaim.Settled";
     /// A console administrator, or the backend's machine client, had the existing magic link
-    /// mailed to an account's own verified address (`docs/src/advanced/machine-clients.md`). The actor
+    /// mailed to an account's own verified address (`site/content/docs/clients/machine-clients.mdx`). The actor
     /// is the admin or the client, the target is the user; no address, link or token is
     /// recorded. Fires no hook.
     pub const USER_SIGN_IN_LINK_SENT: &str = "User.SignInLink.Sent";

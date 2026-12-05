@@ -137,7 +137,7 @@ export default function OrgDomains({ org }: { org: Organization }) {
                         ? 'Publish this file, then press Verify.'
                         : 'Add this record at your DNS provider, then press Verify.'}
                     </p>
-                    <div className="flex flex-col divide-y divide-[var(--lx-border)] rounded-2xl bg-[var(--lx-bg-subtle)]">
+                    <div className="flex flex-col divide-y divide-[var(--lx-border)] rounded-4 bg-[var(--lx-bg-subtle)]">
                       {recordRows(d).map((row) => (
                         <div key={row.label} className="flex items-center gap-2 py-1.5 pl-3.5 pr-1.5">
                           <div className="min-w-0 flex-1">

@@ -35,7 +35,7 @@ let body: serde_json::Value = res.json();
 - Pattern: `crates/storage/tests/sessions_queries.rs`.
 
 ## OpenFGA
-The OpenFGA mirror is behind the `openfga` cargo feature: run its tests with `cargo test -p lullaby-api --features openfga -- authz`. Tests that write or check tuples run a real OpenFGA, never a stand-in: `crate::openfga_test_server::test_openfga()` starts `openfga run` (memory datastore, preshared key) per test, loads the documented model (`crates/api/src/testdata/openfga_model.json`, from `docs/src/advanced/openfga-model.fga`) and returns `None` without a binary. Binary: `LULLABY_TEST_OPENFGA_BIN` or `openfga` on `PATH` (release v1.22.0 from github.com/openfga/openfga; CI installs it). Regenerate the model JSON when the documented model changes.
+The OpenFGA mirror is behind the `openfga` cargo feature: run its tests with `cargo test -p lullaby-api --features openfga -- authz`. Tests that write or check tuples run a real OpenFGA, never a stand-in: `crate::openfga_test_server::test_openfga()` starts `openfga run` (memory datastore, preshared key) per test, loads the documented model (`crates/api/src/testdata/openfga_model.json`, from `deploy/openfga/model.fga`) and returns `None` without a binary. Binary: `LULLABY_TEST_OPENFGA_BIN` or `openfga` on `PATH` (release v1.22.0 from github.com/openfga/openfga; CI installs it). Regenerate the model JSON when the documented model changes.
 
 ## Concurrency
 For any consume or rotate: spawn two tasks on the same code/token with a barrier, assert exactly one `Ok` and that the loser gets the specific error (reuse, spent, invalid).
@@ -53,10 +53,10 @@ cargo test -p lullaby-api handlers::email_otp     # one module
 ## End to end
 `scripts/smoke.sh` runs the real binary against a fresh `lullaby_test_*` database and drives sign-up, sign-in, the
 first Owner, OAuth with PKCE, refresh, revocation and a machine client with curl
-(`docs/src/contributing/development.md`).
+(`site/content/docs/contributing/development.mdx`).
 
 ## Browser suite (`web/e2e`)
-Read "The browser suite" in `docs/src/contributing/development.md` first. In short:
+Read "The browser suite" in `site/content/docs/contributing/development.mdx` first. In short:
 - Run it from `web/`: `npm run e2e` (WebKit desktop, the default; a Mac without Chrome has only WebKit, do not install
   other browsers), `E2E_MATRIX=pr npm run e2e`, and `E2E_MATRIX=full npm run e2e` (all six projects, in CI or in the
   public Playwright Linux container). Needs `target/debug/lullaby` built, Postgres (`E2E_PG`, default

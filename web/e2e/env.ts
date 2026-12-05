@@ -63,3 +63,13 @@ export interface E2eState {
   /** The organization the stub IdP signs in for. */
   sso: { orgId: string; slug: string }
 }
+
+/**
+ * Whether this browser drops the account session over the suite's plain-HTTP origin. The session cookie is
+ * `__Host-lullaby_session`, always `Secure` (crates/api/src/cookies.rs), and WebKit on Linux (CI's `webkit-phone`)
+ * refuses a `Secure` cookie on `http://localhost`, where Chromium and WebKit on a Mac keep it. A spec that needs the
+ * session skips there; chromium covers it in CI and `webkit-desktop` on a Mac runs it locally.
+ */
+export const dropsSecureCookiesOnLocalhost = (browserName: string): boolean =>
+  browserName === 'webkit' && process.platform === 'linux'
+export const DROPS_SECURE_COOKIES = 'WebKit on Linux refuses the Secure session cookie on http://localhost'

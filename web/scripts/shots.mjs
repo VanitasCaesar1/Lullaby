@@ -25,6 +25,8 @@
 //                                              its pixels; the new shot and a diff image go to /tmp/visual-shots/
 //   node scripts/shots.mjs --visual --update    writes the baselines (review the diff images first)
 //   node scripts/shots.mjs --visual --only console-   just the states whose name contains this
+// A state may carry `check(page)` (tests/visual/checks.mjs): the primary's fill, the soft and outline text and the corners,
+// read from the computed styles; a problem it returns fails the run.
 // MOCK_BRAND=acme runs with a custom deployment brand ("Acme", navy, split layout); /universal-login?client_id=acme-web
 // adds that app's own branding over it (scripts/mocks/branding.mjs).
 // Output: <route>-<role>-<width>-<scheme>.png. The summary lists console errors and every unmocked API request:
@@ -43,6 +45,7 @@ import { createSession } from './mocks/session.mjs'
 import { brandAsset, brandHead } from './mocks/branding.mjs'
 import { signinRoutes } from './mocks/signin.mjs'
 import { states as visualStates } from '../tests/visual/states.mjs'
+import { VISUAL_DATE } from './mocks/clock.mjs'
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -202,14 +205,20 @@ try {
 
   for (const scheme of opts.schemes) {
     for (const width of opts.widths) {
-      for (const role of new Set(routes.map((r) => r.role))) {
+      // One browser context per (who is signed in, language): a state's `locale` ('hi') is the browser's language and the
+      // language the hosted pages remember (`lullaby.locale`), as a visitor who picked it would have.
+      const localeOf = (r) => stateOf.get(r)?.locale ?? 'en'
+      for (const key of new Set(routes.map((r) => `${r.role}|${localeOf(r)}`))) {
+        const [role, locale] = key.split('|')
         const context = await browser.newContext({
           viewport: { width, height: opts.height },
           colorScheme: scheme,
           deviceScaleFactor: 1,
-          locale: 'en-US',
+          locale: locale === 'en' ? 'en-US' : `${locale}-IN`,
         })
+        if (locale !== 'en') await context.addInitScript((l) => { try { localStorage.setItem('lullaby.locale', l) } catch { /* private mode */ } }, locale)
         const session = createSession(tokens[role] ?? '')
+        await context.clock.setFixedTime(VISUAL_DATE) // the moon and the mocks' timestamps: one fixed night (mocks/clock.mjs)
         await context.route('**/*', async (route) => {
           const req = route.request()
           const url = new URL(req.url())
@@ -251,10 +260,10 @@ try {
           return route.continue()
         })
 
-        for (const r of routes.filter((x) => x.role === role)) {
+        for (const r of routes.filter((x) => x.role === role && localeOf(x) === locale)) {
           current = stateOf.get(r) ?? null
           const page = await context.newPage()
-          const label = `${current?.name ?? r.url} [${role} ${width} ${scheme}]`
+          const label = `${current?.name ?? r.url} [${role} ${width} ${scheme}${locale === 'en' ? '' : ` ${locale}`}]`
           page.on('pageerror', (e) => problems.push(`${label} pageerror: ${e.message}`))
           page.on('console', (m) => {
             if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) problems.push(`${label} console: ${m.text().slice(0, 200)}`)
@@ -264,6 +273,10 @@ try {
           await page.evaluate(() => document.fonts.ready)
           await page.waitForTimeout(500)
           await settled(page)
+          // A state's own checks (tests/visual/checks.mjs): what a pixel diff can't say, read once the fonts have loaded.
+          if (current?.check) {
+            try { for (const problem of await current.check(page)) failures.push(`${label} check: ${problem}`) } catch (err) { failures.push(`${label} check failed: ${String(err.message).split('\n')[0]}`) }
+          }
           for (const text of opts.click) {
             await page.getByText(text, { exact: true }).first().click()
             await page.waitForTimeout(400)

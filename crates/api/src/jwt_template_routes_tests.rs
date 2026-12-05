@@ -1,4 +1,4 @@
-//! The JWT template console routes (`docs/src/guides/developer-guide.md`):
+//! The JWT template console routes (`site/content/docs/guides/developer-guide.mdx`):
 //! `GET|PUT|DELETE /admin/clients/:client_id/jwt-template` and
 //! `POST .../jwt-template/preview`.
 //!

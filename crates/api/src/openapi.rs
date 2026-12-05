@@ -225,7 +225,7 @@ impl Modify for BearerScheme {
     }
 }
 
-/// The path prefixes the four apps call (`docs/src/api/openapi.md` section 1 gives
+/// The path prefixes the four apps call (`site/content/docs/api/openapi.mdx` section 1 gives
 /// globs and prose, not paths). `every_app_called_route_is_documented` fails for a `Public` or
 /// `Protected` route under one of these that `ApiDoc` does not document, so a new route the apps
 /// use cannot ship without an entry. `/internal/*` and `/admin/*` are left out of the public
@@ -388,7 +388,7 @@ pub const APP_CALLED_PREFIXES: &[&str] = &[
         title = "Lullaby",
         version = env!("CARGO_PKG_VERSION"),
         description = "The sign-in, token and account API of Lullaby (lullaby).",
-        license(name = "Proprietary")
+        license(name = "Apache-2.0", url = "https://www.apache.org/licenses/LICENSE-2.0")
     ),
     components(
         schemas(ErrorBody, CodedError, CodedErrorBody, OAuthError)
@@ -466,7 +466,7 @@ pub fn oauth_authorize_login() {}
         title = "Lullaby internal",
         version = env!("CARGO_PKG_VERSION"),
         description = "Routes for machine clients, behind a client-credentials token with the route's scope.",
-        license(name = "Proprietary")
+        license(name = "Apache-2.0", url = "https://www.apache.org/licenses/LICENSE-2.0")
     ),
     components(
         schemas(ErrorBody)
@@ -490,7 +490,7 @@ impl Modify for ManagementKeyScheme {
                     .scheme(HttpAuthScheme::Bearer)
                     .bearer_format("lsa_<live|dev>_<id>.<secret>")
                     .description(Some(
-                        "A management key, or the console's browser session. See docs/src/advanced/management-api.md for the scopes each route needs.",
+                        "A management key, or the console's browser session. See site/content/docs/operations/management-api.mdx for the scopes each route needs.",
                     ))
                     .build(),
             ),
@@ -498,7 +498,7 @@ impl Modify for ManagementKeyScheme {
     }
 }
 
-/// The management API (`docs/src/advanced/management-api.md`): the management keys (console
+/// The management API (`site/content/docs/operations/management-api.mdx`): the management keys (console
 /// session only) and the application routes a key with `admin:clients` calls. Not served by any
 /// route; committed at `packages/auth-client/openapi.management.json`.
 #[derive(OpenApi)]
@@ -519,7 +519,7 @@ impl Modify for ManagementKeyScheme {
         title = "Lullaby management",
         version = env!("CARGO_PKG_VERSION"),
         description = "The admin API for scripts and infrastructure as code, with a management key (Bearer lsa_...).",
-        license(name = "Proprietary")
+        license(name = "Apache-2.0", url = "https://www.apache.org/licenses/LICENSE-2.0")
     ),
     components(schemas(ErrorBody, OAuthError)),
     modifiers(&ManagementKeyScheme)

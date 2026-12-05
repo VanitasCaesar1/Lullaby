@@ -1,5 +1,5 @@
 //! Organizations v2: hierarchy, member roles, invitations, auto-join by verified email domain
-//! and the organization scope vocabulary ([organizations](docs/src/concepts/organizations.md)).
+//! and the organization scope vocabulary ([organizations](site/content/docs/concepts/organizations.mdx)).
 //!
 //! Every route is behind `auth_middleware`. Authorization is by organization scope, resolved
 //! per request from the database (`effective_scopes`), never from the token:

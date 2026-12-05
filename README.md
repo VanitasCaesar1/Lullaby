@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/VanitasCaesar1/Lullaby/actions/workflows/ci.yml"><img src="https://github.com/VanitasCaesar1/Lullaby/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/VanitasCaesar1/lullaby/actions/workflows/ci.yml"><img src="https://github.com/VanitasCaesar1/lullaby/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache 2.0 license"></a>
   <img src="https://img.shields.io/badge/rust-1.95%2B-orange" alt="Rust 1.95 or later">
   <a href="ROADMAP.md"><img src="https://img.shields.io/badge/status-pre--1.0-lightgrey" alt="Status: pre-1.0"></a>
@@ -19,11 +19,15 @@
 
 <p align="center">
   <a href="https://vanitascaesar1.github.io/lullaby/"><b>Website</b></a> ·
-  <a href="https://vanitascaesar1.github.io/lullaby/docs">Docs</a> ·
-  <a href="https://vanitascaesar1.github.io/lullaby/docs/getting-started/quick-start">Quick start</a> ·
+  <a href="https://vanitascaesar1.github.io/lullaby/docs/">Docs</a> ·
+  <a href="https://vanitascaesar1.github.io/lullaby/docs/getting-started/quick-start/">Quick start</a> ·
   <a href="ROADMAP.md">Roadmap</a> ·
-  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="https://vanitascaesar1.github.io/lullaby/docs/changelog/">Changelog</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
+</p>
+
+<p align="center">
+  <img src="site/public/press/lullaby-bento.png" width="100%" alt="Lullaby's sign-in page under a night sky, a code sent by SMS on a phone, the same card in English and Hindi, the admin console's users list, three brands on one sign-in card, and the Docker Compose commands that start it.">
 </p>
 
 ---
@@ -100,7 +104,7 @@ EMAIL_PROVIDER=log EMAIL_FROM=no-reply@example.com \
 
 Then open `http://localhost:3005`. `config.toml` is a commented example of every setting. Environment variables
 override it, and secrets are only read from the environment (`.env.example` lists them). The
-[quick start](https://vanitascaesar1.github.io/lullaby/docs/getting-started/quick-start) goes on to connect an app.
+[quick start](https://vanitascaesar1.github.io/lullaby/docs/getting-started/quick-start/) goes on to connect an app.
 
 ## Status
 
@@ -122,9 +126,11 @@ What is planned is in the [roadmap](ROADMAP.md).
 
 ## Documentation
 
-The docs are on the [website](https://vanitascaesar1.github.io/lullaby/docs): getting started, concepts, client
+The docs are on the [website](https://vanitascaesar1.github.io/lullaby/docs/): getting started, concepts, client
 guides, single sign-on and SCIM, operations, the API and the design system. The OpenAPI 3.1 document is served at
-`/openapi.json`, and an `llms.txt` is published for coding agents.
+`/openapi.json`, and the website publishes an [`llms.txt`](https://vanitascaesar1.github.io/lullaby/llms.txt) for
+coding agents. The pages are the MDX files in [`site/content/docs`](site/content/docs), so a change in behaviour and its
+docs land in the same pull request.
 
 ## Project layout
 
@@ -139,6 +145,8 @@ web/          the React app: hosted sign-in, account pages and the admin console
 packages/
   auth-client/  @lullaby/auth-client, generated from the OpenAPI document
 contracts/    the public names integrators can depend on
+site/         the website: the landing page and the docs (Next.js and Fumadocs)
+docs/designs/ design docs for larger changes
 deploy/       the example Docker Compose stack
 scripts/      smoke.sh (end-to-end smoke test) and e2e.sh (the TypeScript client against a server)
 ```
