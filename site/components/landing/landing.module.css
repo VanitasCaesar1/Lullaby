@@ -1,0 +1,1716 @@
+/*
+  The landing page: a printed night. The hero and the closing are the two plates (the shader sky); everything between
+  them is the text of an almanac, ruled, set on a 12-column grid, with halftone only where there is a picture. Gold
+  means lit: the moon, the one emphasis in a view, the focus ring. Cream is ink on night. Light screenshots are the
+  lit windows. Every colour comes from Lullaby's mark (app/icon.svg) and the product's dark theme. The page is always
+  night, whatever theme the docs are in.
+*/
+.page {
+  --ink: #070b24;
+  --below: #0b1035;
+  --sky: #0f1647;
+  --dusk: #2238c8;
+  --cream: #fbf3e0;
+  --paper: #fffdf7;
+  --gold: #efcf92;
+  --gold-deep: #e2b874;
+  --text: #dfe3f7;
+  --lede: #c6cdf1;
+  --body: #b9c3ef;
+  --muted: #949fd4;
+  --faint: #4a5490;
+  --lavender: #8fa2ff;
+  --line: rgb(182 196 253 / 0.14);
+  --line-strong: rgb(182 196 253 / 0.28);
+  --surface: rgb(4 6 26 / 0.55);
+
+  --dur-press: 120ms;
+  --dur-base: 200ms;
+  --dur-exit: 140ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Space, in the scale 4 8 12 16 24 32 48 64 96 128 160. Rhythm: rule to title, title block to content, content to next rule. */
+  --gutter: 20px;
+  --col: 1200px;
+  --nav-h: 60px;
+  --rule-gap: 28px;
+  --head-gap: 40px;
+  --section-end: 88px;
+
+  position: relative;
+  width: 100%;
+  overflow-x: clip;
+  color: var(--text);
+  background: var(--ink);
+  color-scheme: dark;
+  font-family: var(--font-sans);
+  font-kerning: normal;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  scrollbar-color: #2a3270 transparent;
+}
+@media (min-width: 640px) {
+  .page {
+    --gutter: 32px;
+    --nav-h: 72px;
+    --rule-gap: 32px;
+    --head-gap: 56px;
+    --section-end: 112px;
+  }
+}
+@media (min-width: 960px) {
+  .page {
+    --rule-gap: 40px;
+    --head-gap: 72px;
+    --section-end: 144px;
+  }
+}
+@media (min-width: 1100px) {
+  .page {
+    --gutter: 48px;
+  }
+}
+
+/* Overscroll past either end shows more night, not the docs' paper. */
+:global(html):has(.page),
+:global(body):has(.page) {
+  background: #070b24;
+}
+:global(html):has(.page) {
+  scroll-padding-top: 88px;
+}
+
+.page ::selection {
+  background: rgb(239 207 146 / 0.3);
+  color: #fffdf7;
+}
+
+.col {
+  position: relative;
+  width: 100%;
+  max-width: calc(var(--col) + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.page :is(a, button, [tabindex]):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.skip:focus-visible {
+  transform: none;
+  transition-duration: var(--dur-base);
+}
+
+/* ── Type roles ───────────────────────────────────────────────────────────── */
+
+.h2,
+.h3 {
+  margin: 0;
+  color: var(--cream);
+  text-wrap: balance;
+}
+.h2 {
+  margin-left: -0.02em;
+  font-family: var(--font-display);
+  font-variation-settings: 'opsz' 72, 'SOFT' 100, 'WONK' 0;
+  font-size: clamp(34px, 4.2vw, 56px);
+  line-height: 1.04;
+  font-weight: 460;
+  letter-spacing: -0.026em;
+  text-rendering: optimizeLegibility;
+}
+.h3 {
+  font-size: 18px;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.014em;
+}
+@media (min-width: 640px) {
+  .h3 {
+    font-size: 20px;
+  }
+}
+
+.lede {
+  margin: 0;
+  max-width: 46ch;
+  font-size: 17px;
+  line-height: 1.55;
+  letter-spacing: -0.003em;
+  color: var(--lede);
+  text-wrap: pretty;
+  hanging-punctuation: first;
+}
+@media (min-width: 960px) {
+  .lede {
+    font-size: 19px;
+  }
+}
+
+code.inline {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  font-variant-ligatures: none;
+  font-feature-settings: 'calt' 0;
+  padding: 0.12em 0.36em;
+  border-radius: 5px;
+  color: var(--cream);
+  background: rgb(182 196 253 / 0.1);
+}
+
+/* ── Header: fixed, clear over the hero, grounded once the page has scrolled ──────────────────────── */
+
+.sentinel {
+  position: absolute;
+  top: 120px;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.nav {
+  /* The deepest night on the page (as under its overlays), darker than both grounds the sections use (--ink and
+     --below), so the bar and its dotted edge read over either. */
+  --nav-ground: rgb(4 6 26);
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 20;
+  height: var(--nav-h);
+  background: transparent;
+  transition: background-color var(--dur-exit) var(--ease-standard);
+}
+/* Once the page scrolls, the bar is solid night, and it ends as the page's pictures do: in print. Its lower edge breaks
+   into a 45° screen of dots that shrink row by row, so what scrolls under it shows through between them and the bar
+   has no line to end on. Seven rows, 4px apart, each offset half a dot from the last; the first are wide enough to
+   touch, so the bar runs into them unbroken. */
+.nav::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 26px;
+  background:
+    radial-gradient(circle, var(--nav-ground) 3.3px, transparent 4.0px) 0px -4px / 8px 8px repeat-x,
+    radial-gradient(circle, var(--nav-ground) 2.8px, transparent 3.5px) 4px 0px / 8px 8px repeat-x,
+    radial-gradient(circle, var(--nav-ground) 2.3px, transparent 3.0px) 0px 4px / 8px 8px repeat-x,
+    radial-gradient(circle, var(--nav-ground) 1.85px, transparent 2.5px) 4px 8px / 8px 8px repeat-x,
+    radial-gradient(circle, var(--nav-ground) 1.4px, transparent 2.1px) 0px 12px / 8px 8px repeat-x,
+    radial-gradient(circle, var(--nav-ground) 1.0px, transparent 1.7px) 4px 16px / 8px 8px repeat-x,
+    radial-gradient(circle, var(--nav-ground) 0.6px, transparent 1.3px) 0px 20px / 8px 8px repeat-x;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-exit) var(--ease-standard);
+}
+.nav[data-ground] {
+  background: var(--nav-ground);
+  transition-duration: var(--dur-base);
+}
+.nav[data-ground]::after {
+  opacity: 1;
+  transition-duration: var(--dur-base);
+}
+.brandRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+/* Tonight's moon (nav-moon.tsx): a small print of the real phase beside the wordmark, its words on hover. */
+.navMoon {
+  position: relative;
+  /* Above the bar's dotted edge, which its label hangs over. */
+  z-index: 1;
+  display: block;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  color: var(--nav-ground);
+}
+.navMoon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.navMoon .waning {
+  transform: scaleX(-1);
+}
+.navMoon::after {
+  content: attr(data-label);
+  position: absolute;
+  top: calc(100% + 14px);
+  left: -8px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--lede);
+  font-size: 13.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+  opacity: 0;
+  translate: 0 -4px;
+  pointer-events: none;
+  transition:
+    opacity var(--dur-exit) var(--ease-out),
+    translate var(--dur-exit) var(--ease-out);
+}
+.navMoon:not([data-label])::after {
+  content: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .navMoon:hover::after {
+    opacity: 1;
+    translate: 0 0;
+    transition-duration: var(--dur-base);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .navMoon::after {
+    translate: none;
+  }
+}
+.navInner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 100%;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--cream);
+  font-size: 22px;
+  text-decoration: none;
+}
+@media (min-width: 640px) {
+  .brand {
+    font-size: 26px;
+  }
+}
+.navLinks {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.navLinks a:not(.navCta) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--lede);
+  font-size: 15px;
+  line-height: 1;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  text-decoration: none;
+  transition:
+    color var(--dur-press) var(--ease-out),
+    background-color var(--dur-press) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .navLinks a:not(.navCta):hover {
+    color: var(--cream);
+    background: rgb(182 196 253 / 0.08);
+  }
+}
+.navLinks a.navGithub {
+  gap: 8px;
+  min-width: 44px;
+  justify-content: center;
+}
+.navGithub svg {
+  width: 19px;
+  height: 19px;
+}
+.navGithubText {
+  display: none;
+}
+/* Under 640 with no pill, the icon is the last thing in the row: pull its centred glyph onto the column edge. */
+@media (max-width: 639px) {
+  .nav:not([data-ground]) .navLinks a.navGithub {
+    margin-right: -12px;
+  }
+  .nav[data-ground] .navLinks a.docs {
+    display: none;
+  }
+}
+@media (min-width: 960px) {
+  .navGithubText {
+    display: inline;
+  }
+}
+
+/* The pill is 40px tall; its hit area is 44. */
+.navCta::after {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
+}
+
+/* "Quick start" is a text link over the hero and a cream pill once the nav has a ground; both sit in one cell. */
+.quickSlot {
+  display: none;
+}
+.quickText,
+.navCta {
+  grid-area: 1 / 1;
+}
+@media (min-width: 640px) {
+  .quickSlot {
+    display: grid;
+    align-items: center;
+    justify-items: stretch;
+  }
+}
+.nav[data-ground] .quickSlot {
+  display: grid;
+  align-items: center;
+  justify-items: stretch;
+}
+/* The link fills the slot the pill sets and centres its text, so over the hero the text sits where the pill's text will
+   sit: the gap before it matches the others, and nothing moves when the ground comes on. */
+.navLinks a.quickText {
+  justify-content: center;
+}
+.roadmap {
+  display: none !important;
+}
+@media (min-width: 640px) {
+  .roadmap {
+    display: inline-flex !important;
+  }
+}
+.navLinks .navCta {
+  position: relative;
+  min-height: 40px;
+  /* 14px a side, as the text link beside it, so the pill and the link occupy the same width and the row never moves. */
+  padding: 0 14px;
+  font-size: 15px;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--dur-exit) var(--ease-out),
+    visibility 0s linear var(--dur-exit),
+    transform var(--dur-press) var(--ease-out),
+    background-color var(--dur-press) var(--ease-out),
+    box-shadow var(--dur-press) var(--ease-out);
+}
+.nav[data-ground] .navCta {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    visibility 0s,
+    transform var(--dur-press) var(--ease-out),
+    background-color var(--dur-press) var(--ease-out),
+    box-shadow var(--dur-press) var(--ease-out);
+}
+.quickText {
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    color var(--dur-press) var(--ease-out),
+    background-color var(--dur-press) var(--ease-out) !important;
+}
+.nav[data-ground] .quickText {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (max-width: 639px) {
+  .quickText {
+    display: none !important;
+  }
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* ── Sections: one grid for every section below the hero ─────────────────── */
+
+.section {
+  position: relative;
+  padding-bottom: var(--section-end);
+}
+.rule {
+  height: 1px;
+  margin-bottom: var(--rule-gap);
+  background: var(--line-strong);
+}
+
+/* Head row: title in columns 1 to 7, opening line in 8 to 12, the last baselines aligned. */
+.headRow {
+  display: grid;
+  gap: 16px;
+  margin-bottom: var(--head-gap);
+}
+@media (min-width: 960px) {
+  .headRow {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 24px;
+    align-items: end;
+    align-items: last baseline;
+  }
+  .headRow > .h2 {
+    grid-column: 1 / 8;
+  }
+  .headRow > .headSide {
+    grid-column: 8 / -1;
+  }
+}
+
+/* Aside: title, opening line and links in columns 1 to 4, held while the content in 6 to 12 scrolls past. */
+.split {
+  display: grid;
+  gap: 40px;
+}
+.aside .lede {
+  margin-top: 20px;
+  max-width: none;
+}
+/* In the aside the links are plain text with the arrow beside them, on the same edges as the title and the opening
+   line: no rules, no arrow pushed to the far side. Each keeps a 40px target. */
+.aside .links {
+  display: grid;
+  justify-items: start;
+  margin-top: 24px;
+  border-top: 0;
+}
+.aside .links li {
+  border-bottom: 0;
+}
+.aside .links a {
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 40px;
+}
+@media (min-width: 960px) {
+  .split {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+  .aside {
+    grid-column: 1 / 5;
+    position: sticky;
+    top: 104px;
+    align-self: start;
+  }
+  .split > :last-child {
+    grid-column: 6 / -1;
+  }
+}
+@media (min-width: 1100px) {
+  .aside .h2 {
+    font-size: 42px;
+  }
+}
+@media (min-width: 1280px) {
+  .split > :last-child {
+    grid-column: 5 / -1;
+  }
+}
+
+/* Links out of a section: one per row, ruled, with a gold arrow at the end. */
+.links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.links li {
+  border-bottom: 1px solid var(--line);
+}
+.links a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  color: var(--cream);
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  text-decoration: none;
+  transition: color var(--dur-press) var(--ease-out);
+}
+.page .links a:focus-visible {
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+.links svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--gold);
+  transition: transform var(--dur-press) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .links a:hover {
+    color: var(--gold);
+  }
+  .links a:hover svg {
+    transform: translateX(3px);
+  }
+}
+
+/* Three ways out, under the ledgers: one ruled cell each from 960. */
+.linksRow {
+  margin-top: 48px;
+  border-top: none;
+}
+.linksRow li {
+  border-top: 1px solid var(--line);
+}
+/* Stacked, each link already has the rule under it from .links li; a second one on top would double every boundary. */
+@media (max-width: 959px) {
+  .linksRow li + li {
+    border-top: 0;
+  }
+}
+@media (min-width: 960px) {
+  .linksRow {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+}
+
+/* ── Buttons ──────────────────────────────────────────────────────────────── */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 22px 0 24px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 15.5px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    background-color var(--dur-press) var(--ease-out),
+    border-color var(--dur-press) var(--ease-out),
+    box-shadow var(--dur-press) var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.btn svg {
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.btnCream {
+  color: var(--ink);
+  background: var(--cream);
+}
+.btnGhost {
+  padding: 0 22px 0 18px;
+  border-color: rgb(251 243 224 / 0.34);
+  background: rgb(7 11 36 / 0.55);
+  color: var(--cream);
+}
+.btnGhost:not(:has(svg)) {
+  padding-inline: 22px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .btnCream:hover {
+    background: var(--paper);
+    box-shadow: 0 0 0 4px rgb(251 243 224 / 0.12);
+  }
+  .btnCream:hover svg {
+    transform: translateX(3px);
+  }
+  .btnGhost:hover {
+    border-color: rgb(251 243 224 / 0.5);
+    background: rgb(182 196 253 / 0.08);
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 40px;
+}
+@media (max-width: 399px) {
+  .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* ── Hero: a night poster. The sky is the shader (components/sky/night-shader.ts); this gradient is what shows
+   before it draws, or without WebGL. ─────────────────────────────────────── */
+
+.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  isolation: isolate;
+  min-height: max(640px, min(100svh, 1080px));
+  color: var(--cream);
+  background:
+    radial-gradient(40% 40% at 76% 30%, rgb(239 207 146 / 0.16) 0%, rgb(239 207 146 / 0) 70%),
+    linear-gradient(180deg, var(--ink) 0%, var(--sky) 55%, #142090 88%, var(--below) 100%);
+}
+.heroInner {
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-top: 208px;
+  padding-bottom: 160px;
+}
+@media (min-width: 720px) {
+  .heroInner {
+    padding-top: 200px;
+    padding-bottom: 200px;
+  }
+}
+@media (min-width: 960px) {
+  .heroInner {
+    padding-top: 168px;
+    padding-bottom: 248px;
+  }
+}
+.heroCopy {
+  max-width: 44rem;
+}
+
+.h1 {
+  margin: 0 0 0 -0.03em;
+  color: var(--cream);
+  font-family: var(--font-display);
+  font-variation-settings: 'opsz' 144, 'SOFT' 100, 'WONK' 0;
+  font-size: clamp(60px, min(9.6vw, 15.5svh), 152px);
+  line-height: 0.9;
+  font-weight: 440;
+  letter-spacing: -0.035em;
+  text-rendering: optimizeLegibility;
+}
+.h1 em {
+  display: block;
+  font-style: italic;
+  font-weight: 380;
+  font-variation-settings: 'opsz' 144, 'SOFT' 100, 'WONK' 1;
+  letter-spacing: -0.025em;
+  color: var(--gold);
+}
+.heroLede {
+  margin: 32px 0 0;
+  max-width: 30rem;
+  font-size: 17px;
+  line-height: 1.55;
+  letter-spacing: -0.003em;
+  color: var(--lede);
+  text-wrap: pretty;
+  hanging-punctuation: first;
+}
+@media (min-width: 960px) {
+  .heroLede {
+    font-size: 19px;
+  }
+}
+
+/* ── Below the clouds ─────────────────────────────────────────────────────
+   The cloud sea's halftone carries on down past it: a dot screen that shrinks to nothing, at the top of the sections
+   and again, upside down, where they meet the closing sky. */
+
+.below {
+  position: relative;
+  padding-top: 32px;
+  background: linear-gradient(180deg, var(--below) 0%, #090d2e 55%, var(--ink) 100%);
+}
+.below::before,
+.below::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  height: 176px;
+  pointer-events: none;
+  opacity: 0.22;
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='176' fill='#8fa2ff'><circle cx='0' cy='2' r='2.01'/><circle cx='8' cy='2' r='2.01'/><circle cx='4' cy='6' r='1.94'/><circle cx='0' cy='10' r='1.87'/><circle cx='8' cy='10' r='1.87'/><circle cx='4' cy='14' r='1.80'/><circle cx='0' cy='18' r='1.72'/><circle cx='8' cy='18' r='1.72'/><circle cx='4' cy='22' r='1.66'/><circle cx='0' cy='26' r='1.59'/><circle cx='8' cy='26' r='1.59'/><circle cx='4' cy='30' r='1.52'/><circle cx='0' cy='34' r='1.45'/><circle cx='8' cy='34' r='1.45'/><circle cx='4' cy='38' r='1.39'/><circle cx='0' cy='42' r='1.33'/><circle cx='8' cy='42' r='1.33'/><circle cx='4' cy='46' r='1.26'/><circle cx='0' cy='50' r='1.20'/><circle cx='8' cy='50' r='1.20'/><circle cx='4' cy='54' r='1.14'/><circle cx='0' cy='58' r='1.08'/><circle cx='8' cy='58' r='1.08'/><circle cx='4' cy='62' r='1.02'/><circle cx='0' cy='66' r='0.97'/><circle cx='8' cy='66' r='0.97'/><circle cx='4' cy='70' r='0.91'/><circle cx='0' cy='74' r='0.86'/><circle cx='8' cy='74' r='0.86'/><circle cx='4' cy='78' r='0.80'/><circle cx='0' cy='82' r='0.75'/><circle cx='8' cy='82' r='0.75'/><circle cx='4' cy='86' r='0.70'/><circle cx='0' cy='90' r='0.65'/><circle cx='8' cy='90' r='0.65'/><circle cx='4' cy='94' r='0.60'/><circle cx='0' cy='98' r='0.56'/><circle cx='8' cy='98' r='0.56'/><circle cx='4' cy='102' r='0.51'/><circle cx='0' cy='106' r='0.47'/><circle cx='8' cy='106' r='0.47'/><circle cx='4' cy='110' r='0.43'/><circle cx='0' cy='114' r='0.39'/><circle cx='8' cy='114' r='0.39'/><circle cx='4' cy='118' r='0.35'/><circle cx='0' cy='122' r='0.31'/><circle cx='8' cy='122' r='0.31'/><circle cx='4' cy='126' r='0.27'/><circle cx='0' cy='130' r='0.24'/><circle cx='8' cy='130' r='0.24'/><circle cx='4' cy='134' r='0.21'/><circle cx='0' cy='138' r='0.18'/><circle cx='8' cy='138' r='0.18'/><circle cx='4' cy='142' r='0.15'/><circle cx='0' cy='146' r='0.12'/><circle cx='8' cy='146' r='0.12'/></svg>") repeat-x;
+}
+.below::before {
+  top: 0;
+}
+.below::after {
+  bottom: 0;
+  transform: scaleY(-1);
+  opacity: 0.14;
+}
+
+/* ── How it works: three legs on one line of moonlight, the moon filling as the sign-in completes. The moons
+   are halftones (halftone-moon.tsx), like the clouds above them. ───────────────────────────────────────── */
+
+.trip {
+  --moon: 56px;
+  --moon-col: 72px;
+  --leg-pad: 32px;
+  /* Each title is centred on its moon: the text starts half the difference between the moon and the title's line
+     lower than the moon does. */
+  --title-lh: 22.5px;
+  --title-drop: calc((var(--moon) - var(--title-lh)) / 2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 640px) {
+  .trip {
+    --moon: 72px;
+    --title-lh: 25px;
+  }
+}
+@media (min-width: 960px) {
+  .trip {
+    --moon-col: 88px;
+  }
+}
+.leg {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--moon-col) minmax(0, 1fr);
+  column-gap: 16px;
+  align-items: start;
+  padding-block: var(--leg-pad);
+}
+.leg:first-child {
+  padding-top: 0;
+}
+.leg:last-child {
+  padding-bottom: 0;
+}
+@media (min-width: 640px) {
+  .leg {
+    column-gap: 24px;
+  }
+}
+@media (min-width: 960px) {
+  .leg {
+    grid-template-columns: var(--moon-col) minmax(0, 1fr) minmax(0, 1.15fr);
+    column-gap: 32px;
+  }
+}
+/* Side by side, the three legs take one height (the tallest's), so the moons fall at an even rhythm down the line.
+   The space between legs is a row gap rather than padding, so every interval is the same; the dots run on through
+   it. */
+@media (min-width: 960px) {
+  .trip {
+    display: grid;
+    grid-auto-rows: 1fr;
+    row-gap: calc(var(--leg-pad) * 2);
+  }
+  .leg {
+    padding-block: 0;
+  }
+  .trip .leg::after {
+    bottom: calc(var(--leg-pad) * -2);
+  }
+}
+/* Where the content has its widest column (5 to 12): a wider text column, and one-line titles so the three rows
+   start their copy at the same height. */
+@media (min-width: 1280px) {
+  .leg {
+    grid-template-columns: var(--moon-col) minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+  .legText .h3 {
+    text-wrap: nowrap;
+  }
+}
+/* The line the moons sit on: a column of dots, running from each moon's centre to the next one's. */
+.leg::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--moon) / 2 - 4px);
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  background: radial-gradient(circle, #efcf92 1.3px, transparent 1.9px) 50% 0 / 8px 9px repeat-y;
+  opacity: 0.8;
+  pointer-events: none;
+}
+.leg:nth-child(2)::after {
+  opacity: 0.55;
+}
+.leg:nth-child(3)::after {
+  opacity: 0.35;
+}
+.leg:first-child::after {
+  top: calc(var(--moon) / 2);
+}
+.leg:last-child::after {
+  bottom: calc(100% - var(--moon) / 2);
+}
+.moonMark {
+  position: relative;
+  z-index: 1;
+  display: block;
+  grid-row: 1 / span 2;
+  width: var(--moon);
+  height: var(--moon);
+  color: #0a0f33;
+}
+/* Its light on the night around it, brighter the fuller it is. */
+.moonMark::before {
+  content: '';
+  position: absolute;
+  inset: -30%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(239 207 146 / 0.16), rgb(239 207 146 / 0) 62%);
+  opacity: 0.6;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+.leg:nth-child(2) .moonMark::before {
+  opacity: 0.8;
+}
+.leg:nth-child(3) .moonMark::before {
+  opacity: 1;
+}
+.moonMark svg {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+@media (hover: hover) and (pointer: fine) {
+  .leg:hover .moonMark::before {
+    opacity: 1;
+  }
+}
+.legText {
+  grid-column: 2;
+  min-width: 0;
+  padding-top: var(--title-drop);
+}
+.legText p {
+  margin: 8px 0 0;
+  max-width: 62ch;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--body);
+  text-wrap: pretty;
+}
+.wire {
+  grid-column: 2;
+  align-self: start;
+  min-width: 0;
+  margin: 20px 0 0;
+  padding: 2px 0 2px 20px;
+  border-left: 1px solid var(--line-strong);
+  color: #c9d2f8;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: 1.7;
+  font-variant-ligatures: none;
+  font-feature-settings: 'calt' 0;
+  overflow-x: auto;
+  white-space: pre;
+  scrollbar-width: thin;
+}
+@media (min-width: 960px) {
+  .wire {
+    grid-column: 3;
+    grid-row: 1;
+    /* Its first line centred on the title's: the mono line is 2px shorter than the title's (1px lower) and the block
+       has 2px of padding above it (2px higher). */
+    margin-top: calc(var(--title-drop) - 1px);
+  }
+}
+.wireLine {
+  display: block;
+}
+@media (max-width: 639px) {
+  .wire {
+    font-size: 12.5px;
+  }
+}
+.wireVerb {
+  color: var(--gold);
+}
+.wirePath {
+  color: var(--cream);
+}
+.wireParam {
+  color: #a9bbff;
+}
+.wireBack {
+  color: var(--muted);
+}
+
+/* ── Features: a linked spec table, the page's index into the docs ────────── */
+
+.spec {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.spec > li {
+  border-top: 1px solid var(--line);
+}
+/* The last row's own bottom padding would add to the section's end space. */
+.spec > li:last-child .specRow {
+  padding-bottom: 0;
+}
+.specRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  padding-block: 28px;
+  color: inherit;
+  text-decoration: none;
+}
+/* The focus ring sits just outside the row, between its rules. */
+.page .specRow:focus-visible {
+  outline-offset: 6px;
+  border-radius: 12px;
+}
+.specName {
+  margin: 0;
+  color: var(--cream);
+  font-family: var(--font-display);
+  font-variation-settings: 'opsz' 36, 'SOFT' 100, 'WONK' 0;
+  font-size: 22px;
+  line-height: 1.15;
+  font-weight: 480;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  transition: color var(--dur-exit) var(--ease-out);
+}
+.specItems {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.specItems li {
+  break-inside: avoid;
+  padding-block: 3px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--body);
+  transition: color var(--dur-exit) var(--ease-out);
+}
+.specRow > svg {
+  grid-column: 2;
+  grid-row: 1;
+  width: 20px;
+  height: 20px;
+  margin-right: 3px;
+  color: var(--lede);
+  transition:
+    transform var(--dur-exit) var(--ease-out),
+    color var(--dur-exit) var(--ease-out);
+}
+@media (max-width: 639px) {
+  .specName {
+    padding-right: 12px;
+    font-size: 21px;
+  }
+}
+@media (min-width: 640px) {
+  .specName {
+    font-size: 26px;
+  }
+  .specItems {
+    columns: 2;
+    column-gap: 32px;
+  }
+}
+@media (min-width: 960px) {
+  .specRow {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+  .specName {
+    grid-column: 1 / 6;
+  }
+  .specItems {
+    grid-column: 6 / 12;
+    grid-row: 1;
+    margin-top: 0;
+    column-gap: 24px;
+  }
+  .specRow > svg {
+    grid-column: 12;
+    justify-self: end;
+    margin-top: 3px;
+  }
+}
+/* A row answers as one link: the name and arrow turn gold, the arrow steps forward and the list brightens. No ground:
+   the rules between rows stay the only lines. */
+.specRow:focus-visible :is(.specName, .specItems li),
+.specRow:hover :is(.specName, .specItems li),
+.specRow:focus-visible > svg,
+.specRow:hover > svg {
+  transition-duration: var(--dur-press);
+}
+.specRow:focus-visible .specItems li {
+  color: var(--lede);
+}
+.specRow:focus-visible .specName {
+  color: var(--gold);
+}
+.specRow:focus-visible > svg {
+  color: var(--gold);
+  transform: translateX(3px);
+}
+@media (hover: hover) and (pointer: fine) {
+  .specRow:hover .specItems li {
+    color: var(--lede);
+  }
+  .specRow:hover .specName {
+    color: var(--gold);
+  }
+  .specRow:hover > svg {
+    color: var(--gold);
+    transform: translateX(3px);
+  }
+}
+
+/* ── Screens: lit windows. Light interfaces on the night page, no browser chrome. ─────────────────── */
+
+.stage {
+  display: grid;
+  gap: 40px;
+}
+.shot {
+  margin: 0;
+  min-width: 0;
+}
+.frame {
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--ink);
+  box-shadow:
+    0 0 0 1px rgb(251 243 224 / 0.16),
+    0 36px 80px -28px rgb(2 3 15 / 0.9);
+}
+/* The one lit window carries the moon's glow; on the dark frames it only showed as a brown haze on navy. */
+.frameLight {
+  background: #fbfaf7;
+  box-shadow:
+    0 0 0 1px rgb(251 243 224 / 0.16),
+    0 36px 80px -28px rgb(2 3 15 / 0.9),
+    0 0 140px -30px rgb(239 207 146 / 0.22);
+}
+.framePhone {
+  border-radius: 28px;
+}
+/* Each screenshot keeps its own proportions whatever file stands in: the console 1280 x 800, the branded page
+   1100 x 700, the phone 390 x 640. A taller capture is cropped from the bottom, never squashed. */
+.frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+  object-position: top;
+}
+.shotConsole img {
+  aspect-ratio: 1280 / 800;
+}
+.shotSignIn img {
+  aspect-ratio: 1100 / 700;
+}
+/* The capture is 390 x 640 but its last 28px hold the language picker, which the frame's edge used to cut through.
+   Cropping from the bottom at 612 leaves 20px of ground under the card, as there is above it. */
+.shotPhone img {
+  aspect-ratio: 390 / 612;
+}
+/* On a phone the whole console would be a thumbnail with 4.5px text: show its top left, the sidebar, the "Users"
+   heading, the search field and the first rows, at about twice the scale. The frame keeps its radius and border. */
+@media (max-width: 639px) {
+  .shotConsole .frame {
+    aspect-ratio: 4 / 3;
+  }
+  .shotConsole .frame img {
+    width: 190%;
+    max-width: none;
+  }
+}
+.shot figcaption {
+  margin-top: 20px;
+  max-width: 44ch;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--body);
+  text-wrap: pretty;
+}
+.shot figcaption strong {
+  color: var(--cream);
+  font-weight: 600;
+}
+.shotPhone {
+  width: 260px;
+}
+@media (min-width: 640px) {
+  /* Frames sit in one row of the grid and captions in the next, so frames share a baseline and captions start on
+     one line; each figure takes both rows through a subgrid. */
+  .stage {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-rows: auto auto auto auto;
+    column-gap: 24px;
+    row-gap: 0;
+  }
+  .shot {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 2;
+  }
+  .shot .frame {
+    align-self: end;
+  }
+  .shotConsole {
+    grid-column: 1 / -1;
+    grid-row: 1 / 3;
+  }
+  .shotPhone {
+    grid-column: 1 / 5;
+    grid-row: 3 / 5;
+    width: auto;
+    max-width: 300px;
+    margin-top: 64px;
+  }
+  .shotSignIn {
+    grid-column: 5 / -1;
+    grid-row: 3 / 5;
+    margin-top: 64px;
+  }
+}
+@media (min-width: 1100px) {
+  .shotConsole {
+    grid-column: 1 / 10;
+    grid-row: 1 / 3;
+  }
+  .shotPhone {
+    grid-column: 10 / -1;
+    grid-row: 1 / 3;
+    max-width: none;
+    margin-top: 0;
+  }
+  .shotSignIn {
+    grid-column: 3 / -1;
+    grid-row: 3 / 5;
+  }
+}
+
+/* ── Proof: three counted numbers on one ruled line ───────────────────────── */
+
+.proof {
+  display: grid;
+}
+.fact {
+  padding-block: 32px;
+}
+.fact + .fact {
+  border-top: 1px solid var(--line);
+}
+.fact:first-child {
+  padding-top: 0;
+}
+.fact:last-child {
+  padding-bottom: 0;
+}
+.numeral {
+  margin: 0;
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-variation-settings: 'opsz' 144, 'SOFT' 100;
+  font-size: clamp(64px, 8vw, 112px);
+  font-weight: 400;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  font-variant-numeric: lining-nums proportional-nums;
+  text-rendering: optimizeLegibility;
+}
+.factText {
+  margin: 16px 0 0;
+  max-width: 34ch;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--body);
+  text-wrap: pretty;
+}
+.factText strong {
+  color: var(--cream);
+  font-weight: 600;
+}
+/* Three four-column spans of the grid: each figure starts on a grid line, and a rule sits in the gutter before it. */
+@media (min-width: 960px) {
+  .proof {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+  .fact {
+    position: relative;
+    padding: 0;
+  }
+  .fact + .fact {
+    border-top: none;
+  }
+  .fact + .fact::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -12px;
+    width: 1px;
+    background: var(--line);
+  }
+}
+.footnote {
+  margin: 32px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* ── Code: three files read top to bottom in one frame ────────────────────── */
+
+.listing {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.file + .file {
+  border-top: 1px solid var(--line);
+}
+.fileHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 48px;
+  padding: 0 12px 0 20px;
+}
+.fileName {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1;
+  font-variant-ligatures: none;
+}
+.fileBody {
+  padding: 4px 20px 20px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: 1.7;
+  font-variant-ligatures: none;
+  font-feature-settings: 'calt' 0;
+  scrollbar-width: thin;
+  scrollbar-color: #2a3270 transparent;
+}
+/* A 32px fade on the right edge while there is more to scroll (copy-button.tsx sets data-more). */
+.fileBody[data-more] {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+}
+.page .fileBody:focus-visible {
+  outline-offset: -2px;
+}
+.fileBody :global(pre) {
+  margin: 0;
+  padding: 0;
+  width: max-content;
+  min-width: 100%;
+  background: transparent !important;
+}
+.fileBody :global(code) {
+  font-family: inherit;
+}
+.fileBody :global(.line) {
+  padding: 0 !important;
+}
+@media (min-width: 640px) {
+  .fileHead {
+    padding-right: 6px;
+  }
+}
+@media (max-width: 639px) {
+  .fileHead {
+    padding-left: 16px;
+  }
+  .fileBody {
+    padding: 4px 16px 16px;
+    font-size: 12px;
+  }
+}
+.fileBody :global(.lx-cmd)::before {
+  content: '$ ';
+  color: var(--faint);
+}
+.fileBody :global(.lx-cont)::before {
+  content: '  ';
+  white-space: pre;
+}
+
+.copy {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    background-color var(--dur-press) var(--ease-out),
+    color var(--dur-press) var(--ease-out);
+}
+/* The visual button is 32px; its hit area is 44. */
+.copy::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+.copy:active {
+  transform: scale(0.96);
+}
+.page .copy:focus-visible {
+  outline-offset: 2px;
+}
+.copy:focus-visible {
+  border-color: var(--line);
+  background: rgb(182 196 253 / 0.05);
+  color: var(--cream);
+}
+@media (hover: hover) and (pointer: fine) {
+  .copy:hover {
+    border-color: var(--line);
+    color: var(--cream);
+    background: rgb(182 196 253 / 0.1);
+  }
+}
+.copyIcons,
+.copyWords {
+  display: inline-grid;
+  align-items: center;
+  justify-items: start;
+}
+.copyIcons > *,
+.copyWords > * {
+  grid-area: 1 / 1;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+.copyIcons svg {
+  width: 14px;
+  height: 14px;
+}
+.copyDone {
+  opacity: 0;
+}
+.copy[data-copied] .copyDone {
+  opacity: 1;
+}
+.copy[data-copied] .copyIdle {
+  opacity: 0;
+}
+.copy[data-copied] {
+  color: var(--gold);
+}
+@media (max-width: 639px) {
+  .copyWords {
+    display: none;
+  }
+  .copy {
+    padding: 0;
+    width: 32px;
+    justify-content: center;
+  }
+}
+
+/* ── Status: two ledgers, marked with the page's own vocabulary: a full moon for done, a new moon for not yet ─── */
+
+.ledgers {
+  display: grid;
+  gap: 40px;
+}
+@media (min-width: 640px) {
+  .ledgers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 48px;
+  }
+}
+.ledgers .h3 {
+  margin-bottom: 8px;
+}
+.ledger {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ledger li {
+  position: relative;
+  padding: 16px 0 16px 32px;
+  border-bottom: 1px solid var(--line);
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--body);
+  text-wrap: pretty;
+}
+.ledger li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: calc(16px + 0.8em - 5px);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--faint);
+}
+.ledgerDone li::before {
+  background: var(--gold);
+  box-shadow: none;
+}
+
+/* The link row's own top rules close the ledgers, so the last row of each ledger has no rule of its own. From 640 the
+   ledgers sit side by side; below it only the second one meets the link row. */
+.ledgers > :last-child .ledger li:last-child {
+  border-bottom: 0;
+}
+@media (min-width: 640px) {
+  .ledger li:last-child {
+    border-bottom: 0;
+  }
+}
+
+/* ── Closing: the moon sets into the cloud sea ────────────────────────────── */
+
+.closing {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  color: var(--cream);
+  background: linear-gradient(180deg, var(--ink) 0%, var(--sky) 60%, #142090 85%, var(--sky) 100%);
+}
+.closingInner {
+  z-index: 1;
+  padding-block: 96px 320px;
+}
+@media (min-width: 960px) {
+  .closingInner {
+    padding-block: 144px 400px;
+  }
+}
+.closingCopy {
+  max-width: 44rem;
+}
+.closingTitle {
+  margin: 0 0 0 -0.03em;
+  font-family: var(--font-display);
+  font-variation-settings: 'opsz' 144, 'SOFT' 100, 'WONK' 0;
+  font-size: clamp(52px, 8vw, 124px);
+  font-weight: 440;
+  letter-spacing: -0.032em;
+  line-height: 0.94;
+  text-wrap: balance;
+  text-rendering: optimizeLegibility;
+}
+.closing p {
+  max-width: 34rem;
+  margin: 24px 0 0;
+  font-size: 17px;
+  line-height: 1.55;
+  letter-spacing: -0.003em;
+  color: var(--lede);
+  text-wrap: pretty;
+}
+@media (min-width: 960px) {
+  .closing p {
+    font-size: 19px;
+  }
+}
+
+/* ── Footer: on the cloud sea ─────────────────────────────────────────────── */
+
+.footer {
+  padding-block: 64px 40px;
+  background: var(--sky);
+  font-size: 15px;
+  color: var(--muted);
+}
+.footGrid {
+  display: grid;
+  gap: 48px;
+}
+.footMark {
+  color: var(--cream);
+  font-size: 22px;
+}
+.footBrand p {
+  margin: 16px 0 0;
+  max-width: 28ch;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--body);
+}
+.footNav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px 24px;
+}
+.footNav h3 {
+  margin: 0 0 8px;
+  color: var(--cream);
+  font-size: 14px;
+  line-height: 1.3;
+  font-weight: 600;
+}
+.footNav ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.footNav a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  color: var(--body);
+  text-decoration: none;
+  transition: color var(--dur-press) var(--ease-out);
+}
+.footNav a::after {
+  content: '';
+  position: absolute;
+  inset: -4px -8px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .footNav a:hover {
+    color: var(--cream);
+  }
+}
+.footBase {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 32px;
+  margin: 48px 0 0;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.footBase p {
+  margin: 0;
+}
+/* Reserves its line before the moon sentence is set after mount, so nothing moves. */
+.footMoon {
+  min-height: 1.5em;
+  font-variant-numeric: lining-nums proportional-nums;
+}
+@media (max-width: 639px) {
+  .footNav > :last-child {
+    grid-column: 1 / -1;
+  }
+  .footNav > :last-child ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+}
+/* From 640 the three groups fit side by side, so Trust never sits alone on a second row. */
+@media (min-width: 640px) {
+  .footNav {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 960px) {
+  .footGrid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+  .footBrand {
+    grid-column: 1 / 6;
+  }
+  .footNav {
+    grid-column: 7 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Corners that follow the continuous curve where the browser can draw it. */
+@supports (corner-shape: squircle) {
+  .frame,
+  .listing,
+  .specRow,
+  .copy {
+    corner-shape: squircle;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page *,
+  .page *::before,
+  .page *::after {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    animation-duration: 0.01ms !important;
+  }
+  .btn:active,
+  .copy:active {
+    transform: none;
+  }
+}

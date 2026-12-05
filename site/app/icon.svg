@@ -1,7 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <style>
+    /* Drawn small (a browser tab), the eyes are heavier and shorter and the corners tighter, so both still read. */
+    @media (max-width: 64px) {
+      .tile { rx: 200px; ry: 200px; }
+      .eye { stroke-width: 56px; }
+      .eye-l { d: path('M385,490 q35,55 70,0'); }
+      .eye-r { d: path('M569,490 q35,55 70,0'); }
+    }
+  </style>
   <defs><linearGradient id="n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f1647"/><stop offset="1" stop-color="#2238c8"/></linearGradient>
   <linearGradient id="k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#efcf92"/></linearGradient></defs>
-  <rect width="1024" height="1024" rx="232" fill="url(#n)"/>
+  <rect class="tile" width="1024" height="1024" rx="232" fill="url(#n)"/>
   <path d="M362,577 A210,210 0 1 1 662,577 C630,610 612,632 618,672 L690,796 Q708,852 642,852 H382 Q316,852 334,796 L406,672 C412,632 394,610 362,577Z" transform="translate(-61 -46) scale(1.12)" fill="url(#k)"/>
-  <path d="M370,490 q50,55.00000000000001 100,0" stroke="#121a4a" stroke-width="46" fill="none" stroke-linecap="round"/><path d="M554,490 q50,55.00000000000001 100,0" stroke="#121a4a" stroke-width="46" fill="none" stroke-linecap="round"/>
+  <path class="eye eye-l" d="M370,490 q50,55 100,0" stroke="#121a4a" stroke-width="46" fill="none" stroke-linecap="round"/><path class="eye eye-r" d="M554,490 q50,55 100,0" stroke="#121a4a" stroke-width="46" fill="none" stroke-linecap="round"/>
 </svg>

@@ -1,13 +1,35 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
+import { Wordmark } from '@/components/logo'
+import { NightSky } from '@/components/sky/night-sky'
+import styles from './not-found.module.css'
 
+export const metadata: Metadata = { title: 'Page not found' }
+
+/** The 404: the landing page's night, with its closing sky behind a short note and two ways back. */
 export default function NotFound() {
   return (
-    <main className="mx-auto flex max-w-xl flex-1 flex-col items-start justify-center gap-4 px-4 py-24">
-      <h1 className="text-3xl font-semibold tracking-tight">Page not found</h1>
-      <p className="text-fd-muted-foreground">This page does not exist. Start from the docs.</p>
-      <Link className="font-medium text-fd-primary underline-offset-4 hover:underline" href="/docs">
-        Read the docs
-      </Link>
-    </main>
+    <div className={styles.page}>
+      <NightSky variant="closing" />
+      <header className={`${styles.col} ${styles.head}`}>
+        <Link href="/" className={styles.brand} aria-label="Lullaby home">
+          <Wordmark />
+        </Link>
+      </header>
+      <main className={`${styles.col} ${styles.main}`}>
+        <div className={styles.copy} data-sky-calm>
+          <h1>Nothing here but the night.</h1>
+          <p>This address does not lead to a page. It may be old, or mistyped.</p>
+          <div className={styles.actions}>
+            <Link href="/docs" className={`${styles.btn} ${styles.btnCream}`}>
+              Go to the docs
+            </Link>
+            <Link href="/" className={`${styles.btn} ${styles.btnGhost}`}>
+              Back to the start
+            </Link>
+          </div>
+        </div>
+      </main>
+    </div>
   )
 }

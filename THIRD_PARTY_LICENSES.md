@@ -59,3 +59,18 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+## Fraunces
+
+Fraunces — https://github.com/undercasetype/Fraunces — static instances cut from the variable font for the website's
+social images, in `site/assets/fonts/` (made by `site/scripts/cut-og-fonts.py`), and a small italic cut for the landing
+headline, `fraunces-italic-display.woff2` (made by `site/scripts/cut-web-fonts.py`); the page's own Fraunces comes from
+the `@fontsource-variable/fraunces` package. Copyright 2018 The Fraunces Project
+Authors. Licensed under the SIL Open Font License, Version 1.1: the full text is in
+`site/assets/fonts/OFL-Fraunces.txt`.
+
+## JetBrains Mono
+
+JetBrains Mono — https://github.com/JetBrains/JetBrainsMono — the monospace face of the website's code, installed as
+the `@fontsource-variable/jetbrains-mono` package and self-hosted (Latin subset, variable weight). Copyright 2020 The
+JetBrains Mono Project Authors. Licensed under the SIL Open Font License, Version 1.1:
+https://openfontlicense.org/open-font-license-official-text/ (the package ships the full text in its `LICENSE` file).
