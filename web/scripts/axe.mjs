@@ -13,6 +13,17 @@ const axeSource = () => readFile(createRequire(import.meta.url).resolve('axe-cor
  * axe is evaluated in the page, not added as a script tag, so a page's Content-Security-Policy cannot refuse it.
  */
 export async function axeViolations(page) {
+  // Let entrances finish first: axe measures colour through opacity, and a card mid-rise (signin-frame.css `sf-rise`
+  // starts at 0.4) reads as low contrast. Endless animations (a spinner, a skeleton's pulse) never finish, so they
+  // are not waited for.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime)))
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  )
   if (!(await page.evaluate(() => typeof window.axe !== 'undefined'))) await page.evaluate(await axeSource())
   const result = await page.evaluate(
     (tags) => window.axe.run(document, { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations'] }),
