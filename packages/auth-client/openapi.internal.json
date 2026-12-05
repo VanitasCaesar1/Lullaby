@@ -4,7 +4,8 @@
     "title": "Lullaby internal",
     "description": "Routes for machine clients, behind a client-credentials token with the route's scope.",
     "license": {
-      "name": "Proprietary"
+      "name": "Apache-2.0",
+      "url": "https://www.apache.org/licenses/LICENSE-2.0"
     },
     "version": "0.1.0"
   },

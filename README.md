@@ -112,6 +112,7 @@ Tests only accept databases whose name starts with `lullaby_test_`. Details:
 
 ## Licence
 
-To be decided. The crates' manifests currently declare `MIT OR Apache-2.0`, but no licence file has been added and the
-choice is not final; until it is, no licence is granted. Third-party code vendored into the repository keeps its own
-licence: see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+Lullaby is licensed under the Apache License, Version 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). Third-party code
+vendored into the repository keeps its own licence: see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+Unless you say otherwise, any contribution you submit for inclusion in Lullaby is licensed under the same terms, as
+section 5 of the Apache License provides, without any additional terms or conditions.

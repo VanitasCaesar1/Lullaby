@@ -678,7 +678,7 @@ function Footer() {
           </nav>
         </div>
         <div className={styles.footBase}>
-          <p>Open source under MIT or <span className={styles.nowrap}>Apache-2.0,</span> at your choice.</p>
+          <p>Open source under <span className={styles.nowrap}>Apache-2.0.</span></p>
           <FooterMoon />
         </div>
       </div>
