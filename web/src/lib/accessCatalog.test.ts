@@ -30,7 +30,7 @@ describe('console wiring', () => {
   const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
   it('routes, lists and guards the page', () => {
     expect(read('../App.tsx')).toContain("'/dashboard/roles'")
-    expect(read('../components/Sidebar.tsx')).toContain("cap: 'access_catalog.read'")
+    expect(read('../components/shell/nav.ts')).toContain("cap: 'access_catalog.read'")
     expect(read('./api/console.ts')).toContain("'console_access_catalog_change'")
   })
 })

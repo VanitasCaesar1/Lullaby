@@ -1,7 +1,7 @@
 /**
  * Management keys: the admin API's bearer credentials (`lsa_...`), for scripts and infrastructure as code. The rules
  * the page follows, kept here so they are tested without a DOM. Server side: `crates/api/src/handlers/management_keys.rs`
- * and `crates/api/src/management_keys.rs`; docs: `docs/src/advanced/management-api.md`.
+ * and `crates/api/src/management_keys.rs`; docs: `site/content/docs/operations/management-api.mdx`.
  */
 import type { StepUpPurpose } from '@/lib/api/console'
 

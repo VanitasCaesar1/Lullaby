@@ -1,5 +1,5 @@
 //! The OpenFGA mirror (cargo feature `openfga`): Lullaby's organizations, memberships and global
-//! roles, kept in an OpenFGA store under a neutral mapping (`docs/src/advanced/openfga.md`).
+//! roles, kept in an OpenFGA store under a neutral mapping (`site/content/docs/operations/openfga.mdx`).
 //!
 //! | Lullaby fact                                   | Tuple                                     |
 //! |------------------------------------------------|-------------------------------------------|

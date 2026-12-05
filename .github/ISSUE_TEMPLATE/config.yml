@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Documentation
-    url: https://github.com/VanitasCaesar1/Lullaby/tree/main/docs/src
+    url: https://vanitascaesar1.github.io/lullaby/docs/
     about: Quick start, configuration, connecting apps, single sign-on, the API reference and the roadmap.
   - name: Report a security problem
-    url: https://github.com/VanitasCaesar1/Lullaby/security/advisories/new
+    url: https://github.com/VanitasCaesar1/lullaby/security/advisories/new
     about: Report it privately through GitHub, not in a public issue.

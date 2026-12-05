@@ -2,15 +2,15 @@ import { useState, useEffect, useCallback, type FormEvent } from 'react'
 import { ErrorMessage, SuccessMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
-import { Trash2, Pencil, LogOut, UserPlus, Crown } from 'lucide-react'
+import { UserPlus, Crown } from 'lucide-react'
 import { accountOrgs, type AccountOrgInvitation, type AccountOrgMember, type AccountOrgScopes } from '@/lib/api-helpers'
 import { addableRoles, orgsApi } from '@/lib/api/orgs'
 import { useAuth } from '@/lib/auth'
 import { fmt } from '@/lib/utils'
 import { adminScopesIn } from '@/lib/customRoles'
-import { Card, EmptyState, ListSkeleton, SegmentedControl, SoftField, SoftList, SoftListRow, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
-import { InviteResult, RoleChips, RolePicker, StatusChip, errText, shortId } from './orgShared'
-import { useConfirm } from '@/components/dashboard/shared'
+import { Card, EmptyState, ListSkeleton, SegmentedControl, SoftField, SoftList, SoftListRow, SoftSection, TintTag, Tray, RowActions } from '@/components/soft/soft-kit'
+import { InviteResult, RoleList, RolePicker, StatusChip, errText, shortId } from './orgShared'
+import { RoleText, useConfirm } from '@/components/dashboard/shared'
 import { ConfirmDialog } from '@/components/dashboard/shared'
 
 export function OrgMembersTab({ orgId, orgName, scopes, myUserId, onLeft, isOwner = false }: {
@@ -180,36 +180,34 @@ export function OrgMembersTab({ orgId, orgName, scopes, myUserId, onLeft, isOwne
           ? 'As a platform administrator signed in with your second factor, the account is added straight away and roles are optional. Otherwise they get an invitation and join when they accept it. Ownership moves only with Make owner.'
           : 'They get an invitation and join when they accept it, whether or not they already have an account. Ownership moves only with Make owner.'}
       >
-        <Tray>
-          <Card className="p-5">
-            <form onSubmit={add} className="flex flex-col gap-4">
-              <SegmentedControl
-                label="Add by"
-                value={kind}
-                onChange={(k) => { setKind(k); setIdentifier('') }}
-                items={[{ value: 'email', label: 'Email' }, { value: 'phone', label: 'Phone' }]}
-                className="self-start"
+        <Card className="p-5">
+          <form onSubmit={add} className="flex flex-col gap-4">
+            <SegmentedControl
+              label="Add by"
+              value={kind}
+              onChange={(k) => { setKind(k); setIdentifier('') }}
+              items={[{ value: 'email', label: 'Email' }, { value: 'phone', label: 'Phone' }]}
+              className="self-start"
+            />
+            <SoftField label={idLabel} htmlFor="add-member-identifier">
+              <Input
+                id="add-member-identifier"
+                type={kind === 'email' ? 'email' : 'tel'}
+                placeholder={kind === 'email' ? 'name@example.com' : '+14155550123'}
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
               />
-              <SoftField label={idLabel} htmlFor="add-member-identifier">
-                <Input
-                  id="add-member-identifier"
-                  type={kind === 'email' ? 'email' : 'tel'}
-                  placeholder={kind === 'email' ? 'name@example.com' : '+14155550123'}
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
-                />
-              </SoftField>
-              <SoftField label="Roles">
-                <RolePicker roles={addableRoles(scopes.roles)} value={addRoles} onChange={setAddRoles} disabled={adding} />
-              </SoftField>
-              <div className="flex justify-end">
-                <Button type="submit" disabled={adding} loading={adding}>
-                  <UserPlus /> {auth.isAdmin ? 'Add member' : 'Send invitation'}
-                </Button>
-              </div>
-            </form>
-          </Card>
-        </Tray>
+            </SoftField>
+            <SoftField label="Roles">
+              <RolePicker roles={addableRoles(scopes.roles)} value={addRoles} onChange={setAddRoles} disabled={adding} />
+            </SoftField>
+            <div className="flex justify-end">
+              <Button type="submit" disabled={adding} loading={adding}>
+                <UserPlus /> {auth.isAdmin ? 'Add member' : 'Send invitation'}
+              </Button>
+            </div>
+          </form>
+        </Card>
       </SoftSection>
 
       {loading ? <ListSkeleton rows={3} /> : members.length === 0 ? (
@@ -231,7 +229,7 @@ export function OrgMembersTab({ orgId, orgName, scopes, myUserId, onLeft, isOwne
                             ? <span title={m.user_id}>{m.name}</span>
                             : <span className="font-mono" title={m.user_id}>{shortId(m.user_id)}</span>}
                           {isSelf && <TintTag tone="blue">You</TintTag>}
-                          {m.role === 'owner' && <TintTag tone="warning">Owner</TintTag>}
+                          {m.role === 'owner' && <RoleText role="owner" label="Owner" />}
                           <StatusChip status={m.status} />
                           {m.has_sso_identity && <TintTag>SSO</TintTag>}
                         </span>
@@ -240,34 +238,22 @@ export function OrgMembersTab({ orgId, orgName, scopes, myUserId, onLeft, isOwne
                         <span className="flex flex-col gap-1.5">
                           {contact && <span className="break-all font-mono">{contact}</span>}
                           <span className="flex flex-wrap items-center gap-1.5">
-                            <RoleChips roles={m.roles} />
-                            {(m.custom_roles ?? []).map((r) => <TintTag key={r.id} tone="blue">{r.display_name}</TintTag>)}
+                            <RoleList roles={m.roles} custom={m.custom_roles ?? []} />
                             <span>Joined {fmt.date(m.joined_at)}</span>
                           </span>
                         </span>
                       }
                       trailing={!isEditing ? (
-                        <span className="flex shrink-0 items-center gap-1">
-                          <Button variant="outline" size="sm" onClick={() => startEdit(m)}>
-                            <Pencil /> Edit roles
-                          </Button>
-                          {isSelf ? (
-                            <Button variant="ghost" size="sm" disabled={m.role === 'owner'} onClick={leave} title={m.role === 'owner' ? 'Transfer ownership before leaving' : undefined} className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]">
-                              <LogOut /> Leave
-                            </Button>
-                          ) : (
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              disabled={m.role === 'owner'}
-                              onClick={() => remove(m)}
-                              aria-label="Remove member"
-                              className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]"
-                            >
-                              <Trash2 />
-                            </Button>
-                          )}
-                        </span>
+                        <RowActions
+                          label={m.name || shortId(m.user_id)}
+                          qualifySingle
+                          actions={[
+                            { label: 'Edit roles', allowed: true, onSelect: () => startEdit(m) },
+                            // The owner can neither leave nor be removed (the footnote says so).
+                            { label: 'Leave', allowed: isSelf && m.role !== 'owner', destructive: true, onSelect: leave },
+                            { label: 'Remove member', allowed: !isSelf && m.role !== 'owner', destructive: true, onSelect: () => remove(m) },
+                          ]}
+                        />
                       ) : <span />}
                     />
                     {isEditing && (

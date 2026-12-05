@@ -105,7 +105,7 @@ hasn't shipped its move to Lullaby yet.
 
 - `/authorize` silently drops `login_hint`: it isn't a field of `AuthorizeRequest`. `prompt=none` isn't supported
   (it is treated as no prompt). Neither fact is documented.
-- `docs/src/reference/errors.md` lists codes that don't exist, and the 429 response is described in two contradictory
+- `site/content/docs/reference/errors.mdx` lists codes that don't exist, and the 429 response is described in two contradictory
   ways.
 - The console's offline list of webhook events is a hand copy that is missing `Security.Alert`. The live list comes
   from `GET /admin/webhooks/events`.
@@ -474,7 +474,7 @@ change because the server already answers `requires_mfa`, and they gain terms.
 | The rate limit and a locked account | Show the code's text with a countdown from `retry_after`; disable submit until it ends. |
 | A network failure | Keep the input; show `error.network`; allow a retry. |
 
-`docs/src/reference/flows.md` is generated from the definitions: one plain-text diagram per flow, its exceptions, and
+`site/content/docs/reference/flows.mdx` is generated from the definitions: one plain-text diagram per flow, its exceptions, and
 the routes each flow calls (taken from the steps' `call` fields). The browser suite has one test per distinct
 behaviour, not one per step and case.
 
@@ -573,7 +573,7 @@ A blank status is the one status that code's routes send today (the first rule b
   happen before 1.0.
 
 **Generated from the enum:**
-- `docs/src/reference/errors.md`;
+- `site/content/docs/reference/errors.mdx`;
 - `contracts/errors.json`;
 - the OpenAPI error enum;
 - a check that every `hosted` and `account` code has text in the web catalogue (`error.<code>` in every language the
@@ -709,7 +709,7 @@ signs in against a real server, never a mock:
   replaces the constant `MFA_CHALLENGE_TTL` in `crates/api/src/handlers/login.rs`.
 - **Rate limits:** each test sends its own `X-Real-IP`, which `client_ip.rs` already honours from loopback, so each
   test has its own rate-limit bucket and parallel tests don't share limits.
-- **Test mode** (`[test_mode]`, `docs/src/advanced/test-mode.md`: fixed email codes for test addresses on a
+- **Test mode** (`[test_mode]`, `site/content/docs/operations/test-mode.mdx`: fixed email codes for test addresses on a
   non-production deployment) gains one setting, `allow_loopback_http_issuer`, refused in production as test mode
   already is. With it, an organization's OpenID Connect (OIDC) provider may be a second Lullaby on loopback `http`.
 - **Fixtures** are seeded the way `scripts/smoke.sh` does: `lullaby grant-owner`, then `/web/session`, then step-up
@@ -771,7 +771,7 @@ steps call no route at all. The web's step ids stay internal and free to change.
   The series are bounded by the declared routes, the `ErrorCode` list and the operator's registered clients.
 - Clients send no flow headers; a client-asserted header could be forged and would add nothing.
 - Operators read both counters from `/metrics`. A funnel page in the console waits for its own store (Future
-  Improvements). `docs/src/reference/flows.md` says which routes each flow calls (§1.5), so an operator can read the
+  Improvements). `site/content/docs/reference/flows.mdx` says which routes each flow calls (§1.5), so an operator can read the
   counts as a funnel.
 
 **6.2 What it may contain (decided).**
@@ -807,7 +807,7 @@ pages and `@lullaby/auth-client`. The table below applies from 1.0; §7.3 covers
 - Visual output may change in any release, as at WorkOS and Clerk: custom CSS is protected by part and page names,
   not markup.
 - The management API is every route reachable with a management key, documented in `openapi.management.json`
-  (`docs/src/advanced/management-api.md`). It's public.
+  (`site/content/docs/operations/management-api.mdx`). It's public.
 - The internal OpenAPI document holds only the `/internal/*` service routes. Console `/admin/*` routes are documented
   nowhere; they are a declared route class (§4.4), and may change with notes.
 
@@ -828,7 +828,7 @@ pages and `@lullaby/auth-client`. The table below applies from 1.0; §7.3 covers
   set to the next minor, and the changelog's Breaking and Behaviour sections list it. The 90-day floor and the rule
   that error codes are never renamed start at 1.0 (§4.3).
 - At 1.0, §7.1's table applies in full.
-- `docs/src/reference/compatibility.md` holds the promise, and `upgrading.md` gains one section per major.
+- `site/content/docs/reference/compatibility.mdx` holds the promise, and `upgrading.md` gains one section per major.
 
 ### 8. Risks of the browser-history design
 
@@ -1449,7 +1449,7 @@ items 11 and 12 land in one pull request.
     - `npm run check:contracts` runs the script. It joins `check:design` in the CI web job and the Docker web stage
       (item 22).
 
-#### 20. `crates/api/src/docs_tests.rs` (Modify); `web/src/lib/i18n.test.ts` (Modify); `docs/src/reference/errors.md` (Generated); `contracts/errors.json` (Generated)
+#### 20. `crates/api/src/docs_tests.rs` (Modify); `web/src/lib/i18n.test.ts` (Modify); `site/content/docs/reference/errors.mdx` (Generated); `contracts/errors.json` (Generated)
 *   **Type / Scope:** the generated error reference.
 *   **Proposed Changes:**
     - The test renders `errors.md` from `ErrorCode::ALL`: the shape, `retry_after`, the exceptions, then one row per code
@@ -1459,7 +1459,7 @@ items 11 and 12 land in one pull request.
     - `web/src/lib/i18n.test.ts` gains a check that reads `contracts/errors.json` and fails when a `hosted` or
       `account` code has no `error.<code>` entry in any catalogue (`en.ts` and `hi.ts`). This item lands after batch 1c, when every code has its text.
 
-#### 21. `docs/src/advanced/rate-limiting.md`, `docs/src/api/oauth.md`, `docs/src/reference/responses.md` (Modify)
+#### 21. `site/content/docs/operations/rate-limiting.mdx`, `site/content/docs/api/oauth.mdx`, `site/content/docs/reference/responses.mdx` (Modify)
 *   **Type / Scope:** docs.
 *   **Proposed Changes:**
     - `rate-limiting.md`: one description of the 429 body.
@@ -1541,7 +1541,7 @@ items 11 and 12 land in one pull request.
       it adds no test-mode setting for time.
     - A config test checks the default and a custom value.
 
-#### 28. `crates/common/src/config.rs` (Modify); `crates/api/src/handlers/sso_oidc.rs` (Modify); `docs/src/advanced/test-mode.md` (Modify)
+#### 28. `crates/common/src/config.rs` (Modify); `crates/api/src/handlers/sso_oidc.rs` (Modify); `site/content/docs/operations/test-mode.mdx` (Modify)
 *   **Type / Scope:** one test-mode setting, `allow_loopback_http_issuer`.
 *   **Proposed Changes:**
     - `TestModeConfig` (which has `deny_unknown_fields`) gains `allow_loopback_http_issuer: bool`, default false, env
@@ -1592,7 +1592,7 @@ items 11 and 12 land in one pull request.
       2. `POST /web/session` for the console cookie;
       3. a step-up proof for each console write, through `POST /account/step-up/otp` and `POST /account/step-up`.
 
-      With that session the fixtures create what management keys cannot (`docs/src/advanced/management-api.md`): the
+      With that session the fixtures create what management keys cannot (`site/content/docs/operations/management-api.mdx`): the
       pending terms (`POST /admin/consent-notices`) and the SSO organization (`POST /organizations`, then
       `POST /organizations/:org_id/sso/oidc` against the second Lullaby, with the draft submitted and approved). Plain
       accounts, accounts with an authenticator, locked accounts and accounts with a passkey are created through the
@@ -1642,7 +1642,7 @@ items 11 and 12 land in one pull request.
       commit, for up to 60 minutes. It fails the release when the result is not a success or when no run appears in
       time. 60 minutes is twice the 30-minute budget of the full matrix (§5.3).
 
-#### 33. `.claude/skills/testing/SKILL.md`, `docs/src/contributing/development.md` (Modify)
+#### 33. `.claude/skills/testing/SKILL.md`, `site/content/docs/contributing/development.mdx` (Modify)
 *   **Type / Scope:** contributor docs.
 *   **Proposed Changes:**
     - How to run the suite locally (`cd web && npm run e2e`, WebKit by default) and the full matrix
@@ -1761,7 +1761,7 @@ items 11 and 12 land in one pull request.
     - `npm run check:size` builds to a temporary directory (`npx vite build --outDir /tmp/lullaby-dist --emptyOutDir`)
       and runs the script; the CI web job runs it after `npm run build`.
 
-#### 41. `web/scripts/gen-flow-docs.mjs` (Create); `docs/src/reference/flows.md` (Generated); `docs/src/SUMMARY.md` (Modify)
+#### 41. `web/scripts/gen-flow-docs.mjs` (Create); `site/content/docs/reference/flows.mdx` (Generated); `docs/src/SUMMARY.md` (Modify)
 *   **Type / Scope:** docs.
 *   **Proposed Changes:**
     - One plain-text diagram per flow (boxes and arrows in a code block; the mdBook has no Mermaid preprocessor and
@@ -1815,7 +1815,7 @@ items 11 and 12 land in one pull request.
 *   **Proposed Changes:** render the two counters in the existing hand-written format, beside
     `render_sso_start_capped`, with `# HELP` and `# TYPE` lines.
 
-#### 46. `docs/src/advanced/telemetry.md` (Create); `docs/src/SUMMARY.md` (Modify)
+#### 46. `site/content/docs/operations/telemetry.mdx` (Create); `docs/src/SUMMARY.md` (Modify)
 *   **Type / Scope:** operator docs.
 *   **Proposed Changes:** what is counted and the labels (§6.1), what it may contain (§6.2), the `[telemetry]
     sign_in_counters` setting, and a paragraph operators can adapt for a privacy notice. The `the_summary_lists_every_page`
@@ -1839,14 +1839,14 @@ items 11 and 12 land in one pull request.
     - **OIDC claims, scopes and discovery fields** (`oidc.txt`).
     - Each list uses the same check as Phase 1 and gets a section in `compatibility.md` (item 49).
 
-#### 49. `docs/src/reference/compatibility.md` (Create); `docs/src/SUMMARY.md` (Modify); `crates/api/src/docs_tests.rs` (Modify)
+#### 49. `site/content/docs/reference/compatibility.mdx` (Create); `docs/src/SUMMARY.md` (Modify); `crates/api/src/docs_tests.rs` (Modify)
 *   **Type / Scope:** docs.
 *   **Proposed Changes:**
     - §7.1's table, the public surfaces (one section per `contracts/` file), the lifecycle and warning table, the
       behaviour-switch rule and the pre-1.0 rule.
     - A test fails if a `contracts/` file has no section.
 
-#### 50. `docs/src/getting-started/upgrading.md` (Modify)
+#### 50. `site/content/docs/getting-started/upgrading.mdx` (Modify)
 *   **Type / Scope:** docs.
 *   **Proposed Changes:** one section per major, starting with 1.0: removals, behaviours that change default, and how to
     check a deployment.
@@ -1943,7 +1943,7 @@ routes from `/identify`'s answer.
 | | `finish/return` | `POST /authorize` or `POST /web/session` | `ok` → `location.replace` | none | none |
 
 Recovery, consent (as its own flow), device and organization setup are mapped in Phase 5 (`web/src/flows/`: `recovery`,
-`consent`, `device`, `org-setup`; `docs/src/reference/flows.md` lists their steps). The unused
+`consent`, `device`, `org-setup`; `site/content/docs/reference/flows.mdx` lists their steps). The unused
 `POST /register/email/resume` (which resumes a sign-up from a `signup_token`) is not used for refresh, for the same
 reason as Alternative J: it would keep a token the pages deliberately keep out of storage.
 

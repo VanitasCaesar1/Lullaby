@@ -1,11 +1,10 @@
 import { useState, useEffect } from 'react'
 import { ErrorMessage, SuccessMessage } from '@/components/feedback/ErrorMessage'
 import { appsApi, type ConnectedApp } from '@/lib/api'
-import { Button } from '@/components/shadcn/button'
-import { AppWindow, Trash2 } from 'lucide-react'
+import { AppWindow } from 'lucide-react'
 import { fmt } from '@/lib/utils'
 import { safeUrl } from '@/lib/safeUrl'
-import { EmptyState, ListSkeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, Tray } from '@/components/soft/soft-kit'
+import { EmptyState, ListSkeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, Tray, RowActions } from '@/components/soft/soft-kit'
 import { useConfirm } from '@/components/dashboard/shared'
 
 export function ConnectedApps() {
@@ -49,9 +48,7 @@ export function ConnectedApps() {
                   title={app.client_name}
                   subtitle={`Authorized ${fmt.date(app.authorized_at)} · ${app.scopes.join(', ')}`}
                   trailing={
-                    <Button variant="ghost" size="icon-sm" onClick={() => revokeApp(app.client_id)} aria-label="Revoke app access" className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]">
-                      <Trash2 />
-                    </Button>
+                    <RowActions label={app.client_name} qualifySingle actions={[{ label: 'Revoke', allowed: true, destructive: true, onSelect: () => revokeApp(app.client_id) }]} />
                   }
                 />
               ))}

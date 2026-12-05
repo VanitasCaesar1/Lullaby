@@ -188,7 +188,7 @@ pub struct Config {
     pub deployment: DeploymentConfig,
 }
 
-/// What the server counts about sign-ins (`[telemetry]`, docs/src/advanced/telemetry.md).
+/// What the server counts about sign-ins (`[telemetry]`, site/content/docs/operations/telemetry.mdx).
 /// Counts stay in this deployment: they are read from `/metrics` and go nowhere else.
 #[cfg_attr(test, derive(serde::Serialize))]
 #[derive(Debug, Clone, Deserialize)]
@@ -217,7 +217,7 @@ impl TelemetryConfig {
     }
 }
 
-/// Test mode (`[test_mode]`, docs/src/advanced/test-mode.md): on a deployment that is not
+/// Test mode (`[test_mode]`, site/content/docs/operations/test-mode.mdx): on a deployment that is not
 /// production, an email address or a phone number matching one of `identifiers` gets `code` as its
 /// email or SMS code for signing in and signing up, and no email or SMS is sent (no provider is asked
 /// to send or check it). A step-up, re-auth or account-deletion code gets it too when the account
@@ -854,7 +854,7 @@ pub struct SecurityConfig {
     /// Admin routes refuse an administrator who has no second factor (a TOTP app or a
     /// passkey): `403 {"error":"admin_mfa_required"}`. The account and enrolment routes stay
     /// open, so such an administrator enrols a factor and the console works at once. Env
-    /// `ADMIN_MFA_REQUIRED=false` is the emergency switch (see docs/src/advanced/admin-console.md).
+    /// `ADMIN_MFA_REQUIRED=false` is the emergency switch (see site/content/docs/operations/admin-console.mdx).
     #[serde(default = "default_true")]
     pub admin_mfa_required: bool,
     /// `POST /register` creates test accounts (email + password, no code, `.invalid` addresses
@@ -957,7 +957,7 @@ fn turnstile_secret(env: &dyn Fn(&str) -> Option<String>) -> Option<String> {
 }
 
 /// Env var holding the key that keys the protection counters (HMAC-SHA-256 of an address, a
-/// device or an identifier; `docs/src/advanced/protection.md`).
+/// device or an identifier; `site/content/docs/operations/protection.mdx`).
 pub const PROTECTION_KEY_ENV: &str = "PROTECTION_KEY";
 
 /// The shortest `PROTECTION_KEY` accepted, in bytes. `openssl rand -hex 32` gives 64.

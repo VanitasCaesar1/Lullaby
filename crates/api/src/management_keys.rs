@@ -1,4 +1,4 @@
-//! Management keys: the admin API without a browser (docs/src/advanced/management-api.md).
+//! Management keys: the admin API without a browser (site/content/docs/operations/management-api.mdx).
 //!
 //! A console route (`/admin/*`, `/clients*`, behind `admin_middleware`) takes either the
 //! console's browser session or `Authorization: Bearer lsa_<live|dev>_<id>.<secret>`, a key an
@@ -145,7 +145,7 @@ pub fn route_allowed(scopes: &[String], method: &Method, path: &str, role: Conso
 /// The scopes that let a key take a step-up gated action of `purpose` (a step-up purpose
 /// string) without a proof. Empty: never through a key. The route's area scope is checked
 /// first, so a purpose shared by two areas is still confined to the route's. The table is
-/// documented in docs/src/advanced/management-api.md.
+/// documented in site/content/docs/operations/management-api.mdx.
 pub fn step_up_scopes(purpose: &str) -> &'static [&'static str] {
     match purpose {
         "console_client_change" | "console_client_delete" => &[SCOPE_CLIENTS],

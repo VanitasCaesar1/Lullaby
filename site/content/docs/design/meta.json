@@ -1,0 +1,19 @@
+{
+  "title": "Design system",
+  "pages": [
+    "index",
+    "principles",
+    "surfaces",
+    "colour",
+    "type",
+    "space-and-radius",
+    "elevation-and-motion",
+    "components",
+    "patterns",
+    "content",
+    "branding",
+    "emails",
+    "accessibility",
+    "governance"
+  ]
+}

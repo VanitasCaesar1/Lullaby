@@ -1,4 +1,4 @@
-//! An organization's own webhooks (`docs/src/advanced/webhooks.md`).
+//! An organization's own webhooks (`site/content/docs/clients/webhooks.mdx`).
 //!
 //! Every route is behind `auth_middleware`, declared `Refuse` for a session bound to an
 //! organization's IdP (`route_policy.rs`), and checked by `require_credential_admin`: an active

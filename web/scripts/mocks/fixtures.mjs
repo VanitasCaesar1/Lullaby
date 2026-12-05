@@ -1,7 +1,8 @@
 // Mock data for the screenshot harness. Shapes follow src/lib/api.ts. There is no backend: every API call a page
 // makes is answered from here. Add a fixture when a page you migrate asks for something this file lacks (the
 // harness prints every unmocked request at the end).
-const now = Date.now()
+import { VISUAL_NOW } from './clock.mjs'
+const now = VISUAL_NOW
 const ago = (mins) => new Date(now - mins * 60_000).toISOString()
 
 export const ADMIN_TOKEN = 'mock-admin'

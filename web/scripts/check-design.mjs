@@ -13,8 +13,20 @@
 //   tokens    tokens.css is not what gen-tokens.mjs makes → run node scripts/gen-tokens.mjs
 //   copy      words on a hosted page that skip the catalogues → tr('key', 'English') or brandText(brand, 'key', 'English')
 //             with the key in src/i18n/en.ts and hi.ts (section 8)
-//   skill     .claude/skills/auth-ui/SKILL.md is not what docs/src/design/ makes → run node scripts/gen-agent-skill.mjs
+//   skill     .claude/skills/auth-ui/SKILL.md is not what site/content/docs/design/ makes → run node scripts/gen-agent-skill.mjs
 //             (from the repository root; skipped where ../scripts/ is absent, as in the image build's context)
+//
+// The night design system's rules are in check-design-rules.mjs (docs/designs/night-design-system.md, "The checks"):
+//   face        Fraunces (`font-display`, `font-serif`) only in the five parts that draw the title steps, never next to a
+//               bold weight; no raw `font-[…]` or `font-family` in a component
+//   lit         `--lx-lit` (gold) only in Sidebar.tsx, HalftoneMoon.tsx and SkyPanel.tsx
+//   primary     `--lx-primary`, `-hover` and `--lx-on-primary` only in shadcn/button.tsx and signin-frame.css
+//   radius-name Tailwind's `rounded-xl`, `-2xl` and `-3xl` (today's uses are in the baseline until the screens' phases)
+//   site-token  `--lx-site-*` only in SkyPanel.tsx and soft-kit.tsx
+//   import      HalftoneMoon, SkyPanel and shell-fonts.css imported only where they belong
+//   font        public/fonts: the two hosted files carry their content hash and stay within the byte budget
+//   site-declares  a CSS file under ../site declares an `--lx-*` variable (skipped where ../site is absent)
+//   tokens      also covers the website's copy, ../site/app/lx-tokens.css (skipped where ../site/app is absent)
 //
 // check-design.baseline.json lists the violations that existed when a rule was added, by file and rule; the check
 // fails only when a file has more than its baseline. Clear a file's entry when you fix it (`--write-baseline` rewrites
@@ -27,6 +39,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { aliases, definedNames, radii, type as typeScale } from './gen-tokens.mjs'
+import { fontProblems, nightViolations, siteCssViolations } from './check-design-rules.mjs'
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const srcRoot = path.join(webRoot, 'src')
@@ -184,7 +197,7 @@ async function main() {
         add('type', m.index, `${m[0]}: use ${typeBySize[m[1]] ?? 'a type step (text-caption … text-display)'}`)
       }
       for (const m of text.matchAll(/\brounded(?:-[trbl]{1,2})?-\[(?!inherit\])[^\]]+\]/g)) {
-        add('radius', m.index, `${m[0]}: use rounded-1 … rounded-6 (4 8 12 16 24 28 px at the default), rounded-full or rounded-mark`)
+        add('radius', m.index, `${m[0]}: use rounded-1 … rounded-6 (${radii.join(' ')} px at the default), rounded-full or rounded-mark`)
       }
       for (const m of text.matchAll(/\bshadow-\[[^\]\s]+\]/g)) {
         add('shadow', m.index, `${m[0]}: use shadow-raised, shadow-popover, shadow-dialog, shadow-inset or shadow-action`)
@@ -202,6 +215,7 @@ async function main() {
         }
       }
     }
+    for (const v of nightViolations(rel.split(path.sep).join('/'), text)) add(v.rule, v.index, v.message)
     if (!isTokens) {
       for (const m of text.matchAll(/(?<![\w&-])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b/g)) {
         add('hex', m.index, `${m[0]}: use a --lx-* token`)
@@ -218,6 +232,26 @@ async function main() {
     }
   }
 
+  // The website reads the table and never declares an --lx-* value (skipped where ../site is absent: the image build).
+  const siteRoot = path.resolve(webRoot, '../site')
+  if (existsSync(siteRoot)) {
+    const cssFiles = []
+    const walk = async (dir) => {
+      for (const e of await readdir(dir, { withFileTypes: true })) {
+        if (e.isDirectory()) await walk(path.join(dir, e.name))
+        else if (e.name.endsWith('.css')) cssFiles.push(path.join(dir, e.name))
+      }
+    }
+    for (const d of ['app', 'components']) if (existsSync(path.join(siteRoot, d))) await walk(path.join(siteRoot, d))
+    for (const f of cssFiles) {
+      const text = await readFile(f, 'utf8')
+      const rel = path.relative(siteRoot, f).split(path.sep).join('/')
+      for (const v of siteCssViolations(rel, text)) {
+        found.push({ rel: path.relative(srcRoot, f), rule: v.rule, line: text.slice(0, v.index).split('\n').length, message: v.message })
+      }
+    }
+  }
+
   // The class merger (src/lib/tw.ts) knows every utility the token table makes.
   const tw = sources.get(path.join(srcRoot, 'lib/tw.ts')) ?? ''
   const listed = (name) => [...(tw.match(new RegExp(`${name} = \\[([^\\]]*)\\]`))?.[1] ?? '').matchAll(/'([^']+)'/g)].map((m) => m[1]).join(',')
@@ -228,14 +262,21 @@ async function main() {
     found.push({ rel: 'lib/tw.ts', rule: 'tokens', line: 1, message: 'RADIUS_STEPS must list the radius steps, mark and control' })
   }
 
-  // The token file is what its table makes.
+  // The token files (the product's, and the website's where ../site/app exists) are what the table makes.
   try {
     execFileSync(process.execPath, [path.join(webRoot, 'scripts/gen-tokens.mjs'), '--check'], { stdio: 'pipe' })
-  } catch {
-    found.push({ rel: 'styles/tokens.css', rule: 'tokens', line: 1, message: 'stale: run `node scripts/gen-tokens.mjs`' })
+  } catch (err) {
+    found.push({ rel: 'styles/tokens.css', rule: 'tokens', line: 1, message: `stale: run \`node scripts/gen-tokens.mjs\` (${String(err.stderr ?? '').trim().replace(/\n/g, '; ')})` })
   }
 
-  // The agent skill is what the design docs make (docs/src/design/, written by the repository's scripts/gen-agent-skill.mjs).
+  // The hosted fonts: content-hashed names, and the byte budget.
+  const fontDir = path.join(webRoot, 'public/fonts')
+  const fontFiles = existsSync(fontDir)
+    ? await Promise.all((await readdir(fontDir)).filter((n) => n.endsWith('.woff2')).map(async (name) => ({ name, bytes: await readFile(path.join(fontDir, name)) })))
+    : []
+  for (const message of fontProblems(fontFiles)) found.push({ rel: '../public/fonts', rule: 'font', line: 1, message })
+
+  // The agent skill is what the design docs make (site/content/docs/design/, written by the repository's scripts/gen-agent-skill.mjs).
   // The image build's context leaves out the repository's scripts/, so the check runs only where the script is.
   const skillScript = path.join(webRoot, '../scripts/gen-agent-skill.mjs')
   if (existsSync(skillScript)) {

@@ -1139,7 +1139,7 @@ impl AuditStore {
     }
 
     /// One-off, idempotent: rewrite `audit_logs.details` of the legacy rows so that e-mail
-    /// addresses become `<email>` and E.164 phone numbers `<phone>` (`docs/src/advanced/privacy.md`,
+    /// addresses become `<email>` and E.164 phone numbers `<phone>` (`site/content/docs/operations/privacy.mdx`,
     /// "Audit log").
     ///
     /// Only rows with `hash IS NULL` are touched: they predate the hash chain, so rewriting them

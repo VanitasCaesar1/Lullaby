@@ -5,7 +5,7 @@ reporting one privately.
 
 ## Reporting a vulnerability
 
-Report it privately on GitHub: [open a private vulnerability report](https://github.com/VanitasCaesar1/Lullaby/security/advisories/new).
+Report it privately on GitHub: [open a private vulnerability report](https://github.com/VanitasCaesar1/lullaby/security/advisories/new).
 Please do not open a public issue, discussion or pull request for it.
 
 Include what you can of:

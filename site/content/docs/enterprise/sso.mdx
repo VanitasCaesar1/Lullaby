@@ -1,0 +1,260 @@
+---
+title: "Single sign-on"
+description: "Enterprise Single Sign-On allows organizations to use their own identity provider with Lullaby."
+---
+
+Enterprise Single Sign-On allows organizations to use their own identity provider with Lullaby.
+
+## Overview
+
+Organizations can configure Lullaby to authenticate users via:
+- SAML 2.0 (Okta, Azure AD, OneLogin, etc.)
+- OpenID Connect (Google Workspace, Auth0, Keycloak, etc.)
+
+## How It Works
+
+```
+┌─────────────┐     ┌─────────────┐     ┌─────────────┐
+│    User     │────>│   Lullaby    │────>│  Corp IdP   │
+│             │<────│             │<────│  (Okta/AD)  │
+└─────────────┘     └─────────────┘     └─────────────┘
+```
+
+1. User attempts login with corporate email
+2. Lullaby detects organization SSO config via verified domain
+3. Redirects to corporate IdP
+4. User authenticates with corporate credentials
+5. IdP returns assertion/tokens to Lullaby
+6. Lullaby creates/updates user and issues tokens
+
+## Setting Up SSO
+
+### 1. Create Organization
+
+```bash
+POST /organizations
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "name": "Acme Corporation",
+  "slug": "acme-corp"
+}
+```
+
+### 2. Verify Domain
+
+Add your corporate domain and verify ownership:
+
+```bash
+POST /organizations/{org_id}/domains
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "domain": "acme.com",
+  "verification_method": "dns_text"
+}
+```
+
+Response includes verification instructions:
+```json
+{
+  "id": "...",
+  "domain": "acme.com",
+  "verification_token": "lullaby-verify-abc123",
+  "instructions": "Add TXT record: _lullaby-verification.acme.com = lullaby-verify-abc123"
+}
+```
+
+After adding the DNS record, verify:
+```bash
+POST /organizations/{org_id}/domains/{domain_id}/verify
+```
+
+### 3. Configure SSO
+
+#### SAML 2.0
+
+```bash
+POST /organizations/{org_id}/sso/saml
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "idp_entity_id": "https://acme.okta.com/app/xxx",
+  "idp_sso_url": "https://acme.okta.com/app/xxx/sso/saml",
+  "idp_certificate": "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----",
+  "sign_requests": false,
+  "attribute_mapping": {
+    "email": "email",
+    "name": "displayName",
+    "groups": "groups"
+  }
+}
+```
+
+Lullaby will provide:
+- **Entity ID**: `https://auth.example.com/sso/saml/acme-corp/metadata`
+- **ACS URL**: `https://auth.example.com/sso/saml/acme-corp/acs`
+- **Metadata URL**: `https://auth.example.com/sso/saml/acme-corp/metadata`
+
+#### OpenID Connect
+
+```bash
+POST /organizations/{org_id}/sso/oidc
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "issuer": "https://accounts.google.com",
+  "client_id": "your-client-id.apps.googleusercontent.com",
+  "client_secret": "your-client-secret",
+  "scopes": ["openid", "email", "profile"],
+  "claim_mapping": {
+    "email": "email",
+    "name": "name",
+    "picture": "picture"
+  }
+}
+```
+
+Lullaby callback URL: `https://auth.example.com/sso/oidc/acme-corp/callback`
+
+## Organization Settings
+
+```bash
+PUT /organizations/{org_id}
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "settings": {
+    "enforce_sso": true,
+    "allow_password_login": false,
+    "auto_provision_users": true,
+    "default_role": "member"
+  }
+}
+```
+
+| Setting | Description |
+|---------|-------------|
+| `enforce_sso` | Require SSO for all users with verified domain emails |
+| `allow_password_login` | Allow password as fallback when SSO is configured |
+| `auto_provision_users` | Create Lullaby accounts on first SSO login |
+| `default_role` | Role for auto-provisioned users. Only `member` can be set (`400 invalid_default_role` for `owner` or `admin`); a role already stored stays until it is changed |
+
+`enforce_sso`, `allow_password_login` and `auto_provision_users` can be changed only by an owner of the organization (`owner_id` or an Owner seat) or a platform admin with console power; an organization admin who sends a different value gets `403 owner_required`. Turning `enforce_sso` on is refused with `409 owner_stranded` (and `stranded_owners`, the count) while any active owner has neither an anchored passkey nor a password with an anchored authenticator app: those owners could not get in if the identity provider were down. The console's Settings tab for an organization has the three switches.
+
+### How the settings are enforced
+
+The policy applies to accounts whose email domain the organization has **verified**. At sign-in:
+
+- `enforce_sso` with an SSO connection refuses password, email code, magic link, phone code and Google/Apple/upstream sign-ins (and email sign-up with a password) with `403 {"error":"sso_required","message":"...","org_slug":"...","sso_url":"/sso/<slug>/login"}`. Browser social callbacks go back to the app with `error=access_denied&error_description=sso_required`. With `allow_password_login` on, the password and passkeys stay allowed as the fallback. A refused phone-code sign-in of an account with no passkey and no authenticator app, whose phone is anchored for the organization, also carries `"enroll_token": "sso_enroll:..."`: a ten-minute single-use bearer that works only on `POST /2fa/totp/setup`, `/2fa/totp/enable`, `/2fa/passkey/register/start` and `/2fa/passkey/register/finish`, and enrols a first factor that counts as anchored.
+- Passkey sign-ins (`POST /login/passkey/finish`) and LDAP sign-ins are governed the same way (LDAP like a password).
+- **Owner break-glass.** The organization's `owner_id` or an Owner seat can still sign in when SSO is enforced: with a passkey anchored for the organization, or with the password followed by an anchored authenticator app (`POST /login` answers `requires_mfa`; only a TOTP code at `POST /login/mfa` finishes it, never a backup code, a passkey or a trusted device). Each sign-in writes `Organization.Sso.OwnerBreakGlass`, raises a `Security.Alert` (`owner_break_glass`) and mails the owners at addresses outside the organization's verified domains. The session is an ordinary one.
+- `allow_password_login: false` refuses a password sign-in (`sso_required`, or `password_login_disabled` when there is no SSO connection).
+- An organization with MFA required (`is_mfa_required`) makes the sign-in end with a second factor: the authenticator challenge, or enrollment when the account has none.
+- The organization's own SSO sign-in is not gated.
+
+## Managing Members
+
+### Add Member
+```bash
+POST /organizations/{org_id}/members
+{
+  "user_id": "...",
+  "role": "member"
+}
+```
+
+### List Members
+```bash
+GET /organizations/{org_id}/members
+```
+
+### Update Role
+```bash
+PUT /organizations/{org_id}/members/{user_id}
+{
+  "role": "admin"
+}
+```
+
+### Remove Member
+```bash
+DELETE /organizations/{org_id}/members/{user_id}
+```
+
+## SSO Login Flow
+
+The hosted sign-in page starts an SSO sign-in with `POST /sso/{org_slug}/start` (`{"flow_id", "login_hint"}`, answers `{"redirect": "<IdP URL>"}` and sets the browser-binding cookie). `GET /sso/{org_slug}/login` still starts one for a caller that navigates.
+
+The IdP answers at the ACS or callback, which creates a session bound to the organization (`sessions.sso_org_id`; it acts only in that organization) and answers `303 /sign-in/sso#h=<handoff secret>`. Nothing is redirected to an application and no authorization code is made. The page spends the handoff once, with the browser's `lullaby_sso_handoff` cookie, at `POST /sso/handoff {"handoff", "use"}`: `use = "authorize"` returns an access token (no refresh token) for `POST /oauth/authorize`, which resumes the application's own PKCE, `state` and `nonce`; `use = "web_session"` returns the token pair for `POST /web/session`. A handoff lasts 60 seconds. The answer also says who is signing in (`account: {email_masked, org_name}`) and whether continuing replaces a live session of another account in the same browser (`replaces_other_account`).
+
+**IdP-initiated sign-in** (SAML, `allow_idp_initiated`): the unsolicited response makes the same handoff with `initiated = "idp"` and no `flow_id`; no authorization code is made and the response picks no redirect. Only `use = "web_session"` is accepted. The page asks "Continue as ... from ...?" and posts the pair to `/web/session` only on a click. The account page then shows "Open &lt;client name&gt;" (`sso_app` on `GET /profile` of a session bound to the organization: the configured client's name and the origin of its first redirect URI).
+
+The `amr` of an SSO session is `["sso"]`, or `["sso", "idp_mfa"]` when the IdP says more than one factor was used (OIDC: `mfa` in the ID token's `amr`; SAML: the Entra attribute `http://schemas.microsoft.com/claims/authnmethodsreferences` carries `http://schemas.microsoft.com/claims/multipleauthn`). Neither is a factor class, so an SSO session is never multi-factor on the IdP's say-so. An organization with `is_mfa_required` admits an SSO sign-in only with `idp_mfa` (otherwise `idp_mfa_required`).
+
+**Launch gate.** SSO sign-in runs only when `ENTERPRISE_SSO_ENABLED=true`. The default is off. Turn it on once the apps that trust Lullaby's tokens authorize organization actions from the token's tenants and refuse a token whose `lullaby.sso_org` names another org. With it off, the start, the ACS and the callback answer `sso_unavailable` (`303 /sign-in/sso#e=sso_unavailable` for a navigation, `503` for `POST /start`). Development deployments usually set it to `true`.
+
+**Limits on starts.** The SSO start (`GET /sso/:slug/login`, `POST /sso/:slug/start`), the SAML ACS, the OIDC callback and `/sso/handoff` share one rate tier of 120 requests a minute per address, wider than the sign-in tier because a shift change at a large organization signs many people in from one NAT address. Anonymous starts also count per organization: 1200 a minute across all addresses (`503 sso_busy`). Each start counts into a per-organization pending counter for the current 10-minute window; above 20,000 the start answers `sso_busy` (`503` for `POST /start`, `303 /sign-in/sso#e=sso_busy` for a navigation), the counter `lullaby_sso_start_capped_total{org}` rises on `/metrics`, and, when `PLATFORM_ALERT_EMAIL` is set, that address gets one e-mail an hour per organization. Re-authentications of a signed-in session are not counted.
+
+**Links.** `GET /account/sso-links` lists the organizations whose sign-in is linked to the signed-in account (`{"links": [{"organization_id", "organization_name", "linked_at", "linked_via"}]}`; a session bound to one organization sees only that one). `DELETE /account/sso-links/:org_id` ends a link, with a `sso_link_remove` step-up proof in `X-Lullaby-Step-Up` that a passkey or authenticator app minted for that same organization (`organization_id` in the step-up request; the proof records it and the removal refuses a proof for another organization). It also ends the account's sessions bound to that organization, answers `204` (`404 sso_link_not_found` when there is no link, which spends nothing), and raises the `sso_link_removed` alert. A bound session cannot remove a link. The account Security page shows both.
+
+An e-mail address on a verified domain of organization O that leaves an account ends the account's links in O, in the same transaction, and its sessions bound to O: the address changed (`POST /account/email/change/:token`), detached (`DELETE /credentials/:id`), merged away (`POST /merge/confirm`, the donor's addresses), or changed by the console (`PATCH /admin/users/:id`). An account that O manages (`users.managed_by_org_id`) keeps its links. The `sso_links_deleted` alert (with `reason`) goes to the account's own addresses outside O's domains. The next sign-in through O meets the first-link proof again.
+
+## Supported Identity Providers
+
+Step-by-step setup for Okta and Microsoft Entra ID, over SAML and OIDC: [Okta and Microsoft Entra ID](./sso-okta-entra.mdx).
+
+### SAML 2.0
+- Okta
+- Azure AD / Entra ID
+- OneLogin
+- PingIdentity
+- ADFS
+- Any SAML 2.0 compliant IdP
+
+### OpenID Connect
+- Google Workspace
+- Azure AD / Entra ID
+- Auth0
+- Keycloak
+- Okta
+- Any OIDC compliant IdP
+
+## Security Considerations
+
+1. **Domain Verification**: Always verify domain ownership before enabling SSO
+2. **Certificate Validation**: SAML assertions are validated against the IdP certificate
+3. **State Parameter**: CSRF protection via state parameter in OAuth/SAML flows
+4. **Nonce**: Replay protection for OIDC flows
+5. **Encrypted Assertions**: Support for encrypted SAML assertions (optional)
+
+## API Reference
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/organizations` | POST | Create organization |
+| `/organizations` | GET | List user's organizations |
+| `/organizations/:id` | GET | Get organization |
+| `/organizations/:id` | PUT | Update organization |
+| `/organizations/:id` | DELETE | Delete organization |
+| `/organizations/:id/sso` | GET | Get SSO config |
+| `/organizations/:id/sso` | DELETE | Remove SSO |
+| `/organizations/:id/sso/saml` | POST | Configure SAML |
+| `/organizations/:id/sso/oidc` | POST | Configure OIDC |
+| `/organizations/:id/domains` | GET | List domains |
+| `/organizations/:id/domains` | POST | Add domain |
+| `/organizations/:id/domains/:did/verify` | POST | Verify domain |
+| `/organizations/:id/members` | GET | List members |
+| `/organizations/:id/members` | POST | Add member |
+| `/organizations/:id/members/:uid` | PUT | Update member |
+| `/organizations/:id/members/:uid` | DELETE | Remove member |
+| `/sso/:slug/login` | GET | Initiate SSO login (navigation) |
+| `/sso/:slug/start` | POST | Initiate SSO login (hosted page) |
+| `/sso/handoff` | POST | Spend a finished sign-in's handoff |
+| `/sso/saml/:slug/acs` | POST | SAML ACS callback |
+| `/sso/oidc/:slug/callback` | GET | OIDC callback |

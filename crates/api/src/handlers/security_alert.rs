@@ -121,7 +121,7 @@ pub(crate) enum AlertKind {
     /// changed silently, however often it changes.
     OrgRoleAdminChanged,
     /// The worker suspended an organization's webhook after fifty failed deliveries in a row
-    /// (`docs/src/advanced/webhooks.md`). Owners. Never de-duplicated: a hook is suspended once
+    /// (`site/content/docs/clients/webhooks.mdx`). Owners. Never de-duplicated: a hook is suspended once
     /// until a platform administrator lifts it.
     WebhookSuspended,
 }

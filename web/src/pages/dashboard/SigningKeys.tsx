@@ -117,7 +117,7 @@ export default function SigningKeys() {
 
       <SoftSection title="Keys" footnote="A new key is published 30 minutes before it signs, so every verifier has it. A retired key keeps verifying until its tokens have expired, then it's wiped.">
         {rows.length === 0 ? (
-          <EmptyState title="No signing keys are stored">This process signs with the key it was started with.</EmptyState>
+          <EmptyState compact title="No signing keys are stored">This process signs with the key it was started with.</EmptyState>
         ) : (
           <SoftList>
             {rows.map((row, i) => {

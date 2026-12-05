@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { StrictMode } from 'react'
+import { StrictMode, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
-import { BrowserRouter } from 'react-router'
+import { BrowserRouter, Router, type Navigator, type To } from 'react-router'
 import { ApiError } from '@/lib/api'
 import { CATALOGUES } from '@/lib/i18n'
 import { getOAuthParams } from '@/lib/oauth'
@@ -426,5 +426,47 @@ describe('useFlow: focus', () => {
     // Back lands on step two, which cannot be restored: identify, and focus follows.
     await act(async () => { window.history.back(); await new Promise((r) => setTimeout(r, 30)) })
     await waitFor(() => expect(screen.getByRole('heading', { name: 'one' })).toBe(document.activeElement))
+  })
+})
+
+describe('useFlow: a router that renders a location late', () => {
+  // React Router applies a navigation as a transition, so its render can land after the hook has moved on: steps with
+  // no screen replace the entry one after another (the sign-in's ending: return, then consent). A location the hook
+  // has already navigated past is not Back onto a dead step, and must not send the person to sign in again.
+  it('ignores a rendered location that history has already moved past', async () => {
+    const { a, registry } = flows()
+    a.steps[1] = { id: 'a/two', enter: ok, routes: [], on: { ok: { step: 'a/three' } }, resumable: false, lostState: lost }
+    type Entry = { pathname: string; search: string; hash: string; state: unknown; key: string }
+    const navigations: Entry[] = []
+    let setRendered: (e: Entry) => void = () => {}
+    const write = (replace: boolean) => (to: To, state?: unknown) => {
+      const path = typeof to === 'string' ? { pathname: to, search: '', hash: '' } : { pathname: to.pathname ?? '/', search: to.search ?? '', hash: to.hash ?? '' }
+      const entry = { ...path, state: state ?? null, key: `k${navigations.length + 1}` }
+      navigations.push(entry)
+      const record = { usr: entry.state, key: entry.key, idx: 0 }
+      if (replace) window.history.replaceState(record, '', `${path.pathname}${path.search}${path.hash}`)
+      else window.history.pushState(record, '', `${path.pathname}${path.search}${path.hash}`)
+    }
+    const navigator: Navigator = { createHref: (to) => (typeof to === 'string' ? to : `${to.pathname ?? ''}${to.search ?? ''}`), go: () => {}, push: write(false), replace: write(true) }
+    const start: Entry = { pathname: '/universal-login', search: '?client_id=app', hash: '', state: null, key: 'k0' }
+    window.history.replaceState({ usr: null, key: 'k0', idx: 0 }, '', '/universal-login?client_id=app')
+    function Late() {
+      const [rendered, set] = useState(start)
+      setRendered = set
+      return <Router location={rendered} navigator={navigator}><Host def={a} registry={registry} /></Router>
+    }
+    render(<Late />)
+    await press('submit')
+    await waitFor(() => expect(heading()).toBe('three'))
+    const toTwo = navigations.find((n) => (n.state as { step?: string } | null)?.step === 'a/two')!
+    const toThree = navigations.find((n) => (n.state as { step?: string } | null)?.step === 'a/three')!
+    // The router renders the entry for a/two only now, after the hook has gone on to a/three.
+    await act(async () => { setRendered(toTwo) })
+    await tick()
+    expect(heading()).toBe('three')
+    expect(screen.getByTestId('notice').textContent).toBe('')
+    await act(async () => { setRendered(toThree) })
+    await tick()
+    expect(heading()).toBe('three')
   })
 })

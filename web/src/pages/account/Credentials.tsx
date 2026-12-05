@@ -1,12 +1,11 @@
 import { useState, useEffect, useCallback } from 'react'
 import { ErrorMessage, SuccessMessage } from '@/components/feedback/ErrorMessage'
 import { credentialsApi, securityApi, type Credential, type SecurityScore } from '@/lib/api'
-import { Button } from '@/components/shadcn/button'
 import { Link } from 'react-router'
 import { describeError } from '@/lib/errors'
-import { Mail, Phone, Key, Trash2, Star, Shield } from 'lucide-react'
+import { Mail, Phone, Key, Shield } from 'lucide-react'
 import { fmt } from '@/lib/utils'
-import { Card, EmptyState, ListSkeleton, SoftList, SoftListRow, SoftMeter, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
+import { Card, EmptyState, ListSkeleton, SoftList, SoftListRow, SoftMeter, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray, RowActions } from '@/components/soft/soft-kit'
 import { useConfirm } from '@/components/dashboard/shared'
 
 const typeIcon = (t: string) => {
@@ -92,18 +91,14 @@ export function Credentials() {
                         }
                         subtitle={`${typeLabel(cred.credential_type)} · Added ${fmt.date(cred.created_at)}`}
                         trailing={
-                          <span className="flex items-center gap-1">
-                            {!cred.is_primary && cred.is_verified && (
-                              <Button variant="ghost" size="icon-sm" onClick={() => handleSetPrimary(cred.id)} aria-label="Set as primary">
-                                <Star />
-                              </Button>
-                            )}
-                            {!cred.is_primary && (
-                              <Button variant="ghost" size="icon-sm" onClick={() => handleRemove(cred.id)} aria-label="Remove credential" className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]">
-                                <Trash2 />
-                              </Button>
-                            )}
-                          </span>
+                          <RowActions
+                            label={cred.identifier}
+                            qualifySingle
+                            actions={[
+                              { label: 'Set as primary', allowed: !cred.is_primary && cred.is_verified, onSelect: () => handleSetPrimary(cred.id) },
+                              { label: 'Remove', allowed: !cred.is_primary, destructive: true, onSelect: () => handleRemove(cred.id) },
+                            ]}
+                          />
                         }
                       />
                     )
@@ -120,28 +115,26 @@ export function Credentials() {
               title="Security score"
               footnote={score.recommendations.length > 0 ? undefined : 'Nothing to improve right now.'}
             >
-              <Tray>
-                <Card className="flex flex-col gap-4 p-5">
-                  <div className="flex items-center gap-3">
-                    <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)]">
-                      <Shield size={18} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <SoftMeter label="Security score" value={score.score} max={100} display={`${score.score}/100`} />
-                    </div>
+              <Card className="flex flex-col gap-4 p-5">
+                <div className="flex items-center gap-3">
+                  <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--lx-info-soft)] text-[var(--lx-accent-fg)]">
+                    <Shield size={18} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <SoftMeter label="Security score" value={score.score} max={100} display={`${score.score}/100`} />
                   </div>
-                  {score.recommendations.length > 0 && (
-                    <div className="border-t border-[var(--lx-border)] pt-3">
-                      <p className="m-0 mb-1.5 text-label font-medium text-[var(--lx-fg-muted)]">Recommendations</p>
-                      <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                        {score.recommendations.map((rec, i) => (
-                          <li key={i} className="text-body-sm leading-5 text-[var(--lx-fg-muted)]">· {rec}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </Card>
-              </Tray>
+                </div>
+                {score.recommendations.length > 0 && (
+                  <div className="border-t border-[var(--lx-border)] pt-3">
+                    <p className="m-0 mb-1.5 text-label font-medium text-[var(--lx-fg-muted)]">Recommendations</p>
+                    <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                      {score.recommendations.map((rec, i) => (
+                        <li key={i} className="text-body-sm leading-5 text-[var(--lx-fg-muted)]">· {rec}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </Card>
             </SoftSection>
           )}
         </>

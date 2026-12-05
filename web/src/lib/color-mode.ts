@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 /**
  * Light or dark. `<html data-theme>` is the single switch (src/styles/tokens.css and src/index.css key off it).
  * index.html sets it before first paint from the same storage key; this module keeps it current and lets the
- * person choose. `system` follows the OS. One shared store, so the top-bar toggle and the toaster agree.
+ * person choose. `system` follows the OS. One shared store, so the account menu's choice and the toaster agree.
  */
 export type ColorMode = 'system' | 'light' | 'dark'
 

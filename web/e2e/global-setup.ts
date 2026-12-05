@@ -41,7 +41,7 @@ interface Instance {
   config: string
 }
 
-function instanceConfig(i: { port: number; origin: string; clients: string; testMode: string; webauthnOrigin: string }): string {
+function instanceConfig(i: { port: number; origin: string; clients: string; testMode: string; webauthnOrigin: string; branding?: string }): string {
   return `
 [server]
 host = "127.0.0.1"
@@ -80,7 +80,7 @@ origins = ["${i.webauthnOrigin}"]
 
 [test_mode]
 ${i.testMode}
-
+${i.branding ? `\n[branding]\n${i.branding}\n` : ''}
 ${i.clients}
 `
 }
@@ -209,6 +209,8 @@ first_party = false
     // The IdP is served on 127.0.0.1 so its cookies stay apart from the main server's (cookies ignore ports); WebAuthn
     // needs a domain, and the IdP never uses it.
     port: IDP_PORT, origin: IDP_ORIGIN, webauthnOrigin: `http://localhost:${IDP_PORT}`, testMode: idpTestMode,
+    // The one hosted page with a font of its own: fonts.spec.ts reads it to see that the default faces are not loaded.
+    branding: 'font = "serif"',
     clients: `
 [[clients]]
 id = "${IDP_CLIENT_ID}"

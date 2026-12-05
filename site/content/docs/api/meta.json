@@ -1,0 +1,13 @@
+{
+  "title": "API reference",
+  "pages": [
+    "openapi",
+    "authentication",
+    "phone",
+    "oauth",
+    "profile",
+    "2fa",
+    "security",
+    "admin"
+  ]
+}

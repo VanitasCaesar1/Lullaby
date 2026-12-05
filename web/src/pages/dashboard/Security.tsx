@@ -3,7 +3,7 @@ import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Link } from 'react-router'
 import { adminApi, type SecurityEvent } from '@/lib/api'
 import { adminErrorText, getSignInExperience, type SignInExperienceRow } from '@/lib/api-helpers'
-import { Card, CardTitleRow, EmptyState, Skeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection } from '@/components/soft/soft-kit'
+import { CardTitleRow, EmptyState, Skeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection } from '@/components/soft/soft-kit'
 import { linkClass } from '@/components/dashboard/shared'
 import { cn, fmt } from '@/lib/utils'
 
@@ -85,7 +85,7 @@ export default function Security() {
       <SoftSection title="Recent warnings" action={<Link to="/dashboard/security-events" className={sectionLink}>All security events</Link>}>
         <ErrorMessage error={eventsError} />
         {loading ? <Skeleton className="h-40" /> : events.length === 0 ? (
-          !eventsError && <Card><EmptyState title="Nothing to review">No failed sign-ins, lockouts or suspensions recorded recently.</EmptyState></Card>
+          !eventsError && <EmptyState compact title="Nothing to review">No failed sign-ins, lockouts or suspensions recorded recently.</EmptyState>
         ) : (
           <SoftList>
             {events.map((e) => (
@@ -110,7 +110,7 @@ export default function Security() {
 
 function PolicyCard({ title, items }: { title: string; items: string[] }) {
   return (
-    <Card>
+    <div className="min-w-0">
       <CardTitleRow title={title} />
       <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
         {items.map((item) => (
@@ -120,6 +120,6 @@ function PolicyCard({ title, items }: { title: string; items: string[] }) {
           </li>
         ))}
       </ul>
-    </Card>
+    </div>
   )
 }

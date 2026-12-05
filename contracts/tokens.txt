@@ -116,8 +116,11 @@
 --lx-info-solid
 --lx-input-bg
 --lx-input-height
+--lx-on-primary
 --lx-on-solid
 --lx-overlay
+--lx-primary
+--lx-primary-hover
 --lx-radius-1
 --lx-radius-2
 --lx-radius-3

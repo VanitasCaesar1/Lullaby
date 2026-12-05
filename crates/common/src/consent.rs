@@ -2,7 +2,7 @@
 //!
 //! Wire and storage vocabulary shared by the storage and api crates: the channels a consent
 //! can be given through, the kinds and states of a rights request, the SLA ceiling, and the
-//! row types both stores hand out. See `docs/src/advanced/privacy.md`.
+//! row types both stores hand out. See `site/content/docs/operations/privacy.mdx`.
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
