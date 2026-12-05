@@ -5,7 +5,7 @@ import { Input } from '@/components/shadcn/input'
 import { Archive } from 'lucide-react'
 import { accountOrgs } from '@/lib/api-helpers'
 import { orgsApi } from '@/lib/api/orgs'
-import { Card, ListSkeleton, SoftField, SoftSection, Tray } from '@/components/soft/soft-kit'
+import { Card, ListSkeleton, SoftField, SoftSection } from '@/components/soft/soft-kit'
 import { ConfirmDialog } from '@/components/dashboard/shared'
 import { errText } from './orgShared'
 
@@ -91,33 +91,29 @@ export function OrgProfileTab({ orgId, canArchive, needsStepUp, archived, onRena
       <SuccessMessage>{success}</SuccessMessage>
       <ErrorMessage error={error} />
       <SoftSection title="Name and address" footnote={hasSso ? 'The address is locked while single sign-on is on: your identity provider holds links built from it.' : 'The address is the short name in sign-in links. Lowercase letters, digits and dashes.'}>
-        <Tray>
-          <Card className="p-5">
-            <form onSubmit={save} className="flex flex-col gap-4">
-              <SoftField label="Organization name" htmlFor="org-profile-name">
-                <Input id="org-profile-name" value={name} maxLength={120} disabled={archived} onChange={(e) => setName(e.target.value)} />
-              </SoftField>
-              <SoftField label="Address (slug)" htmlFor="org-profile-slug">
-                <Input id="org-profile-slug" value={slug} disabled={hasSso || archived} className="font-mono" onChange={(e) => setSlug(e.target.value)} />
-              </SoftField>
-              <div className="flex justify-end">
-                <Button type="submit" disabled={archived || saving || !dirty || !name.trim() || !slug.trim()} loading={saving}>
-                  Save changes
-                </Button>
-              </div>
-            </form>
-          </Card>
-        </Tray>
+        <Card className="p-5">
+          <form onSubmit={save} className="flex flex-col gap-4">
+            <SoftField label="Organization name" htmlFor="org-profile-name">
+              <Input id="org-profile-name" value={name} maxLength={120} disabled={archived} onChange={(e) => setName(e.target.value)} />
+            </SoftField>
+            <SoftField label="Address (slug)" htmlFor="org-profile-slug">
+              <Input id="org-profile-slug" value={slug} disabled={hasSso || archived} className="font-mono" onChange={(e) => setSlug(e.target.value)} />
+            </SoftField>
+            <div className="flex justify-end">
+              <Button type="submit" disabled={archived || saving || !dirty || !name.trim() || !slug.trim()} loading={saving}>
+                Save changes
+              </Button>
+            </div>
+          </form>
+        </Card>
       </SoftSection>
 
       {canArchive && !archived && (
         <SoftSection title="Archive organization" footnote="Members lose access straight away and sign in through it stops. Nothing is deleted: its records, members and roles are kept, and a platform administrator can restore it. People keep their Lullaby accounts. Child organizations have to be archived first.">
-          <Tray>
-            <Card className="flex items-center justify-between gap-4 p-5">
-              <p className="m-0 text-body-sm text-[var(--lx-fg-muted)]">Only a platform administrator can undo this.</p>
-              <Button variant="destructive" onClick={() => { setTyped(''); setArchiveError(''); setConfirming(true) }}><Archive /> Archive organization</Button>
-            </Card>
-          </Tray>
+          <Card className="flex items-center justify-between gap-4 p-5">
+            <p className="m-0 text-body-sm text-[var(--lx-fg-muted)]">Only a platform administrator can undo this.</p>
+            <Button variant="destructive" onClick={() => { setTyped(''); setArchiveError(''); setConfirming(true) }}><Archive /> Archive organization</Button>
+          </Card>
         </SoftSection>
       )}
 

@@ -4,7 +4,7 @@ import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Plus, X } from 'lucide-react'
 import { accountOrgs, type AccountOrgJit, type AccountOrgScopes } from '@/lib/api-helpers'
-import { Card, ListSkeleton, SoftField, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
+import { Card, ListSkeleton, SoftField, SoftSection, TintTag } from '@/components/soft/soft-kit'
 import { RolePicker, errText } from './orgShared'
 
 /** Scopes an auto-join role may not carry (the server refuses them as well). */
@@ -65,45 +65,41 @@ export function OrgAutoJoinTab({ orgId, scopes }: { orgId: string; scopes: Accou
         title="Email domains"
         footnote="People who sign up or sign in with a verified address on one of these domains join automatically. A domain only counts once it's verified."
       >
-        <Tray>
-          <Card className="flex flex-col gap-4 p-5">
-            {domains.length > 0 && (
-              <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
-                {domains.map((d) => (
-                  <li key={d} className="flex items-center gap-2 rounded-full bg-[var(--lx-bg-subtle)] py-1 pl-4 pr-1">
-                    <span className="text-body-sm">{d}</span>
-                    {verified(d) === undefined
-                      ? <TintTag>Not saved</TintTag>
-                      : verified(d)
-                        ? <TintTag tone="positive">Verified</TintTag>
-                        : <TintTag tone="warning">Unverified</TintTag>}
-                    <Button variant="ghost" size="icon-sm" onClick={() => setDomains(domains.filter((x) => x !== d))} aria-label={`Remove ${d}`} className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]">
-                      <X />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
+        <Card className="flex flex-col gap-4 p-5">
+          {domains.length > 0 && (
+            <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+              {domains.map((d) => (
+                <li key={d} className="flex items-center gap-2 rounded-full bg-[var(--lx-bg-subtle)] py-1 pl-4 pr-1">
+                  <span className="text-body-sm">{d}</span>
+                  {verified(d) === undefined
+                    ? <TintTag>Not saved</TintTag>
+                    : verified(d)
+                      ? <TintTag tone="positive">Verified</TintTag>
+                      : <TintTag tone="warning">Unverified</TintTag>}
+                  <Button variant="ghost" size="icon-sm" onClick={() => setDomains(domains.filter((x) => x !== d))} aria-label={`Remove ${d}`} className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]">
+                    <X />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
 
-            <form onSubmit={add} className="flex items-end gap-2">
-              <SoftField label="Email domain" htmlFor="autojoin-domain" className="flex-1">
-                <Input id="autojoin-domain" aria-label="Email domain" placeholder="example.com" value={draft} onChange={(e) => setDraft(e.target.value)} />
-              </SoftField>
-              <Button type="submit" variant="outline"><Plus /> Add</Button>
-            </form>
-          </Card>
-        </Tray>
+          <form onSubmit={add} className="flex items-end gap-2">
+            <SoftField label="Email domain" htmlFor="autojoin-domain" className="flex-1">
+              <Input id="autojoin-domain" aria-label="Email domain" placeholder="example.com" value={draft} onChange={(e) => setDraft(e.target.value)} />
+            </SoftField>
+            <Button type="submit" variant="outline"><Plus /> Add</Button>
+          </form>
+        </Card>
       </SoftSection>
 
       <SoftSection title="Default roles" footnote="Auto-join can't grant roles that manage members or settings.">
-        <Tray>
-          <Card className="flex flex-col gap-4 p-5">
-            <RolePicker roles={assignable} value={roles} onChange={setRoles} disabled={saving} />
-            <div className="flex justify-end">
-              <Button onClick={save} disabled={saving} loading={saving}>Save auto-join</Button>
-            </div>
-          </Card>
-        </Tray>
+        <Card className="flex flex-col gap-4 p-5">
+          <RolePicker roles={assignable} value={roles} onChange={setRoles} disabled={saving} />
+          <div className="flex justify-end">
+            <Button onClick={save} disabled={saving} loading={saving}>Save auto-join</Button>
+          </div>
+        </Card>
       </SoftSection>
     </div>
   )

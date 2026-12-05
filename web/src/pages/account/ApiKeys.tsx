@@ -113,7 +113,7 @@ export function ApiKeys() {
           {createdKey ? (
             <div className="flex flex-col gap-4">
               <Notice tone="warning">Copy this key now. You won't be able to see it again.</Notice>
-              <div className="flex items-center gap-2 rounded-2xl bg-[var(--lx-bg-subtle)] p-3">
+              <div className="flex items-center gap-2 rounded-3 bg-[var(--lx-bg-subtle)] p-3">
                 <code className="min-w-0 flex-1 break-all font-mono text-label">{createdKey}</code>
                 <Button variant="ghost" size="icon-sm" onClick={() => navigator.clipboard.writeText(createdKey)} aria-label="Copy key">
                   <Copy />

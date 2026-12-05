@@ -53,7 +53,7 @@ export function OrgAuditTab({ orgId }: { orgId: string }) {
         <ErrorMessage error={error} />
 
         {events.length === 0 ? (
-          <EmptyState title="No audit events yet">Changes to members, roles and settings are recorded here.</EmptyState>
+          <EmptyState compact title="No audit events yet">Changes to members, roles and settings are recorded here.</EmptyState>
         ) : (
           <Tray>
             <SoftList>

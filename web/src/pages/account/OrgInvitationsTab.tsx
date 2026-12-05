@@ -133,52 +133,50 @@ export function OrgInvitationsTab({ orgId, scopes }: { orgId: string; scopes: Ac
       <ErrorMessage error={error} />
 
       <SoftSection title="Invite someone" footnote={`They join with the roles you choose. The link works for ${days} and only for the invited address. Up to 20 invitations an hour for this organization.`}>
-        <Tray>
-          <Card className="p-5">
-            <form onSubmit={submit} className="flex flex-col gap-4">
-              <SegmentedControl
-                label="Invite by"
-                value={mode}
-                onChange={(m) => { setMode(m); setIdentifier('') }}
-                items={[{ value: 'email', label: 'Email' }, { value: 'phone', label: 'Phone' }, { value: 'bulk', label: 'Several at once' }]}
-                className="self-start"
-              />
-              {mode === 'bulk' ? (
-                <SoftField label="Emails or phone numbers" htmlFor="invite-bulk" help="One per line, or separated by commas. Up to 20. Phone numbers start with the country code.">
-                  <Textarea
-                    id="invite-bulk"
-                    rows={5}
-                    placeholder={'alex@example.com\nsam@example.com\n+14155550123'}
-                    value={bulkText}
-                    onChange={(e) => setBulkText(e.target.value)}
-                  />
-                </SoftField>
-              ) : (
-                <SoftField label={idLabel} htmlFor="invite-identifier">
-                  <Input
-                    id="invite-identifier"
-                    aria-label={idLabel}
-                    type={mode === 'email' ? 'email' : 'tel'}
-                    placeholder={mode === 'email' ? 'name@example.com' : '+14155550123'}
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                  />
-                </SoftField>
-              )}
-              <SoftField label="Roles">
-                <RolePicker roles={addableRoles(scopes.roles)} value={roles} onChange={setRoles} disabled={sending} />
+        <Card className="p-5">
+          <form onSubmit={submit} className="flex flex-col gap-4">
+            <SegmentedControl
+              label="Invite by"
+              value={mode}
+              onChange={(m) => { setMode(m); setIdentifier('') }}
+              items={[{ value: 'email', label: 'Email' }, { value: 'phone', label: 'Phone' }, { value: 'bulk', label: 'Several at once' }]}
+              className="self-start"
+            />
+            {mode === 'bulk' ? (
+              <SoftField label="Emails or phone numbers" htmlFor="invite-bulk" help="One per line, or separated by commas. Up to 20. Phone numbers start with the country code.">
+                <Textarea
+                  id="invite-bulk"
+                  rows={5}
+                  placeholder={'alex@example.com\nsam@example.com\n+14155550123'}
+                  value={bulkText}
+                  onChange={(e) => setBulkText(e.target.value)}
+                />
               </SoftField>
-              <SoftField label="Link valid for" htmlFor="invite-expiry">
-                <ChoiceSelect id="invite-expiry" label="Link valid for" className="w-40" value={hours} onChange={setHours} options={EXPIRY_OPTIONS} />
+            ) : (
+              <SoftField label={idLabel} htmlFor="invite-identifier">
+                <Input
+                  id="invite-identifier"
+                  aria-label={idLabel}
+                  type={mode === 'email' ? 'email' : 'tel'}
+                  placeholder={mode === 'email' ? 'name@example.com' : '+14155550123'}
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                />
               </SoftField>
-              <div className="flex justify-end">
-                <Button type="submit" disabled={sending} loading={sending}>
-                  {mode === 'email' ? <Mail /> : <Send />} {mode === 'bulk' ? 'Send invitations' : 'Send invitation'}
-                </Button>
-              </div>
-            </form>
-          </Card>
-        </Tray>
+            )}
+            <SoftField label="Roles">
+              <RolePicker roles={addableRoles(scopes.roles)} value={roles} onChange={setRoles} disabled={sending} />
+            </SoftField>
+            <SoftField label="Link valid for" htmlFor="invite-expiry">
+              <ChoiceSelect id="invite-expiry" label="Link valid for" className="w-40" value={hours} onChange={setHours} options={EXPIRY_OPTIONS} />
+            </SoftField>
+            <div className="flex justify-end">
+              <Button type="submit" disabled={sending} loading={sending}>
+                {mode === 'email' ? <Mail /> : <Send />} {mode === 'bulk' ? 'Send invitations' : 'Send invitation'}
+              </Button>
+            </div>
+          </form>
+        </Card>
       </SoftSection>
 
       {created && <InviteResult invitation={created} />}
@@ -220,7 +218,7 @@ export function OrgInvitationsTab({ orgId, scopes }: { orgId: string; scopes: Ac
 
       <SoftSection title="Pending invitations" footnote="Send again gives the invitation a new link and a new expiry, using the length chosen above. The old link stops working.">
         {invites.length === 0 ? (
-          <EmptyState title="No pending invitations">Invitations you send wait here until they are accepted.</EmptyState>
+          <EmptyState compact title="No pending invitations">Invitations you send wait here until they are accepted.</EmptyState>
         ) : (
           <Tray>
             <SoftList>

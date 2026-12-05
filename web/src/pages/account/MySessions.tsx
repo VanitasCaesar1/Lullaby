@@ -47,12 +47,7 @@ export function MySessions() {
 
   return (
     <SoftPage>
-      <SoftPageHeader
-        title="Active sessions"
-        actions={!loading && sessions.length > 1 ? (
-          <Button variant="destructive" onClick={revokeAll}><LogOut /> Sign out all others</Button>
-        ) : undefined}
-      />
+      <SoftPageHeader title="Active sessions" />
 
       <SuccessMessage>{success}</SuccessMessage>
       <ErrorMessage error={error} />
@@ -89,6 +84,17 @@ export function MySessions() {
       ) : error ? null : (
         <EmptyState title="No active sessions">Devices you sign in on show up here.</EmptyState>
       )}
+      {!loading && sessions.length > 1 ? (
+        // The danger zone is the last section, ruled in the danger colour.
+        <SoftSection title="Danger zone" className="mt-7 border-[var(--lx-danger-fg)]">
+          <SoftListRow
+            destructive
+            title="Sign out all other sessions"
+            subtitle="Every device except this one has to sign in again."
+            trailing={<Button variant="destructive" onClick={revokeAll}><LogOut /> Sign out all others</Button>}
+          />
+        </SoftSection>
+      ) : null}
       {dialog}
     </SoftPage>
   )

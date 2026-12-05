@@ -5,7 +5,7 @@ import { accountApi, deletionApi, type DeletionChallenge, type DeletionMethods }
 import { describeError } from '@/lib/errors'
 import { useProductName } from '@/lib/product'
 import { Button } from '@/components/shadcn/button'
-import { Card, CardTitleRow, Notice, Skeleton, SoftPage, SoftPageHeader, SoftSection, Tray } from '@/components/soft/soft-kit'
+import { Card, CardTitleRow, Notice, Skeleton, SoftPage, SoftPageHeader, SoftSection } from '@/components/soft/soft-kit'
 import { OtpField, PasswordField } from '@/pages/auth/signin-parts'
 
 /**
@@ -38,27 +38,23 @@ export function DeleteAccount() {
       <SoftPageHeader title="Delete account" />
 
       <SoftSection title="Export" footnote="Includes your profile, sign-in history, active sessions and connected apps.">
-        <Tray>
-          <Card className="flex flex-col gap-4 p-5">
-            <CardTitleRow title="Export your data" />
-            <div>
-              <Button onClick={handleExport} disabled={exporting} loading={exporting}>
-                <Download /> Download (JSON)
-              </Button>
-            </div>
-          </Card>
-        </Tray>
+        <Card className="flex flex-col gap-4 p-5">
+          <CardTitleRow title="Export your data" />
+          <div>
+            <Button onClick={handleExport} disabled={exporting} loading={exporting}>
+              <Download /> Download (JSON)
+            </Button>
+          </div>
+        </Card>
       </SoftSection>
 
       <ErrorMessage error={error} />
 
       <SoftSection title="Delete">
-        <Tray>
-          <Card className="flex flex-col gap-4 p-5">
-            <CardTitleRow title={`Delete your ${product} account`} />
-            <DeleteFlow />
-          </Card>
-        </Tray>
+        <Card className="flex flex-col gap-4 p-5">
+          <CardTitleRow title={`Delete your ${product} account`} />
+          <DeleteFlow />
+        </Card>
       </SoftSection>
     </SoftPage>
   )
@@ -125,7 +121,7 @@ function DeleteFlow() {
   const errorNote = <ErrorMessage error={error} />
 
   if (phase.at === 'loading') {
-    return error ? errorNote : <div aria-busy="true" className="flex flex-col gap-3"><Skeleton className="h-5 w-2/3 rounded-lg" /><Skeleton className="h-11 rounded-2xl" /></div>
+    return error ? errorNote : <div aria-busy="true" className="flex flex-col gap-3"><Skeleton className="h-5 w-2/3 rounded-lg" /><Skeleton className="h-11 rounded-4" /></div>
   }
 
   if (phase.at === 'deleted') {
