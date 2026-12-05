@@ -50,6 +50,26 @@ shadow or colour in them. Re-apply this list after any refresh from upstream.
   (loading or disabled); `input.tsx` carries `data-lx-part="input"` and `data-lx-state` (error when `aria-invalid`, or
   disabled); `input-group.tsx` makes the group's box the `input` part and drops it from the control inside.
 - `badge.tsx`: transitions colours and the focus ring only, not `all`.
+- Night design system, phase 2a (docs/designs/night-design-system.md, "Components"): the kit's own look.
+  - `button.tsx`: `outline` and `secondary` are one transparent pill with a 1px `--lx-border-strong` edge and the
+    `--lx-hover` fill on hover (upstream: a filled surface or grey); `default` drops `shadow-action` (the token is
+    `none`, the class is gone so nothing glows if it changes).
+  - `card.tsx`: `CardTitle` is `text-title-sm` and `CardDescription` `text-body-sm` (upstream `text-base`, `text-sm`);
+    the hairline and the 16px corner come from `shadow-raised` and radius step 5.
+  - `input.tsx`, `textarea.tsx`, `select.tsx` (trigger), `input-group.tsx`: a bordered field, `bg-[var(--lx-input-bg)]`
+    with `border-[var(--lx-border-strong)]` (upstream: a filled, borderless field with `dark:bg-field/30`); disabled is
+    `bg-fill-subtle`.
+  - `select.tsx`, `dropdown-menu.tsx`: the popup and the sub-menu are radius step 3 (was 5) and the items step 2 (was 4);
+    separators are `--lx-border`; the small labels use `text-label` and `text-caption`.
+  - `table.tsx`: 44px rows (`h-11`), 1px `--lx-border` rules, a `text-label` header in `--lx-fg-muted`, `tabular-nums`,
+    a transparent footer; no card (the console's `.soft-skin` rules in `styles/soft-kit.css` agree).
+  - `dialog.tsx`: the content is radius step 4 and its footer `rounded-b-4` (was 6); `DialogTitle` is `font-display
+    text-title` with no weight class (the cut is one static weight 500); body text uses the type steps.
+  - `sheet.tsx`: `SheetTitle` is `font-display text-title` (upstream `text-base font-medium`).
+  - `tooltip.tsx`: `text-caption` (upstream `text-xs`); its `--lx-fg` fill and `--lx-bg` text, and no shadow, were
+    already so.
+  - `tabs.tsx`: no tray and no filled active tab. The list is a 1px `--lx-border` rule and the active tab has `--lx-fg`
+    text and a 2px `--lx-fg` underline on it; both variants (`default`, `line`) draw the same.
 - The token bridge is global (`src/index.css`), so these parts work anywhere, including in Base UI portals.
 - `--size-element-sm|md|lg` are the 40/44/48 control heights (`--lx-control-sm|md|lg`).
 

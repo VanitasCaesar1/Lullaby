@@ -232,6 +232,13 @@ pub fn brand_css(b: &ResolvedBrand, selector: &str) -> String {
     out
 }
 
+/// The two faces of the unbranded hosted pages, as served from `web/public/fonts/` (the content hash is in the file
+/// name, so the server caches them as immutable). A test reads the directory and fails when these drift from it.
+const HOSTED_FONT_FILES: [&str; 2] = [
+    "/fonts/instrument-sans-latin.2ee17598.woff2",
+    "/fonts/fraunces-lullaby.c6337a6b.woff2",
+];
+
 /// What [`render`] needs besides the template.
 pub struct PageInput<'a> {
     pub path: &'a str,
@@ -313,6 +320,15 @@ pub fn render(template: &str, input: &PageInput<'_>) -> String {
     }
     // The brand on the hosted frame only: the console and the account pages keep Lullaby's own look.
     if kind == PageKind::Hosted {
+        // The text and title faces are what the frame draws first, so they load with the page rather than after the
+        // stylesheet. Only when the brand keeps the default font: a brand with its own font never downloads them.
+        if brand.font == Font::Default {
+            for file in HOSTED_FONT_FILES {
+                head.push_str(&format!(
+                    "    <link rel=\"preload\" as=\"font\" type=\"font/woff2\" href=\"{file}\" crossorigin />\n"
+                ));
+            }
+        }
         head.push_str(&format!(
             "    <style id=\"lullaby-brand\">{}</style>\n",
             brand_css(brand, ".sf")
@@ -688,6 +704,84 @@ mod tests {
         assert!(
             vars.contains(&format!("--lx-font-display:{};", Font::Serif.stack())),
             "a brand's font sets titles too: {vars}"
+        );
+    }
+
+    fn preloads(html: &str) -> usize {
+        html.matches(r#"<link rel="preload" as="font" type="font/woff2" href="/fonts/"#)
+            .count()
+    }
+
+    fn with_font(font: Font) -> ResolvedBrand {
+        let settings = BrandSettings {
+            look: BrandLook {
+                font: Some(font),
+                ..BrandLook::default()
+            },
+            ..Default::default()
+        };
+        ResolvedBrand::resolve(
+            &BrandingConfig::default(),
+            Some(&settings),
+            None,
+            BTreeMap::new(),
+        )
+    }
+
+    /// The unbranded hosted pages preload both faces; a brand with its own font (a choice, or an upload) loads neither,
+    /// and the console and account pages never preload them.
+    #[test]
+    fn hosted_pages_preload_both_faces_only_for_the_default_font() {
+        let render_at = |path: &str, b: &ResolvedBrand| {
+            render(
+                TEMPLATE,
+                &PageInput {
+                    path,
+                    deployment: b,
+                    page: b,
+                    base_url: "https://id.acme.example",
+                },
+            )
+        };
+        let plain = ResolvedBrand::resolve(&BrandingConfig::default(), None, None, BTreeMap::new());
+        let html = render_at("/universal-login", &plain);
+        assert_eq!(preloads(&html), 2, "{html}");
+        for file in HOSTED_FONT_FILES {
+            assert!(
+                html.contains(&format!(
+                    r#"<link rel="preload" as="font" type="font/woff2" href="{file}" crossorigin />"#
+                )),
+                "{file}: {html}"
+            );
+        }
+        assert!(
+            html.find("rel=\"preload\"").unwrap() < html.find("lullaby-brand\"").unwrap(),
+            "the preloads come before the brand's stylesheet: {html}"
+        );
+        // (`Custom` without an uploaded file resolves back to the default, so it is not a case here.)
+        for font in [Font::System, Font::Serif, Font::Mono] {
+            let html = render_at("/universal-login", &with_font(font));
+            assert_eq!(preloads(&html), 0, "{font:?}: {html}");
+        }
+        for path in ["/dashboard", "/account"] {
+            assert_eq!(preloads(&render_at(path, &plain)), 0, "{path}");
+        }
+    }
+
+    /// The preloaded names are the committed files' names: a font cut again gets a new hash, and the constants follow.
+    #[test]
+    fn the_preloaded_files_are_the_committed_ones() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web/public/fonts");
+        let mut names: Vec<String> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| format!("/fonts/{}", e.unwrap().file_name().to_string_lossy()))
+            .collect();
+        names.sort();
+        let mut wanted: Vec<String> = HOSTED_FONT_FILES.iter().map(|f| f.to_string()).collect();
+        wanted.sort();
+        assert_eq!(
+            names, wanted,
+            "web/public/fonts holds exactly the hosted faces"
         );
     }
 

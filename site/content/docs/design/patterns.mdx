@@ -3,6 +3,8 @@ title: "Patterns"
 description: "How the components combine for the jobs that come up on every surface."
 ---
 
+> **Applies from the next release.** This page describes the night design system. Its code is merged, and the release that ships all of it is not cut yet.
+
 How the components combine for the jobs that come up on every surface. The screenshots are the visual run's
 baselines ([Governance](./governance.mdx#screenshots)).
 
@@ -12,10 +14,11 @@ baselines ([Governance](./governance.mdx#screenshots)).
 - Field errors sit under their field and are linked to it; an error about the whole step or action is an
   `ErrorMessage` block above the primary button.
 - A region whose layout is known loads with a skeleton; an action in progress shows on its own button.
-- An empty list says what it holds and offers the action that fills it, once.
+- An empty list says what it holds (a title in the display face and one line) and offers the action that fills it,
+  once; it draws no picture.
 - A destructive or wide action is confirmed in a `ConfirmDialog` that names the thing and the consequence, with the
   verb on the button. Actions the server guards ask for a step-up proof in the same dialog.
-- Tables sit on a raised card with a pager under them; numbers in them use tabular figures.
+- Tables have no card: 44px rows split by rules, with a pager under them; numbers in them use tabular figures.
 - Every console and account page starts with `SoftPageHeader` inside `SoftPage`.
 
 ## Sign-in steps
@@ -75,9 +78,10 @@ captcha when the deployment has one.
 
 ## Empty states
 
-`EmptyState`: a title, one line of what this place holds, and the action that fills it ("No webhooks configured", "Add
-an endpoint to be told when users sign up, fail to sign in or are suspended.", **Add webhook**). Never repeat a control
-the page already shows above it. Inside a list, a card or a field, use `compact`.
+`EmptyState`: a title in the display face, one line of what this place holds, and the action that fills it ("No webhooks
+configured", "Add an endpoint to be told when users sign up, fail to sign in or are suspended.", **Add webhook**). Never
+repeat a control the page already shows above it, and draw no moon or other picture: the page already has one. Inside
+a list, a card or a field, use `compact` (the title in the sans at body size).
 
 ![An empty list](./images/console-empty-1280-light.png)
 
@@ -94,8 +98,9 @@ the page already shows above it. Inside a list, a card or a field, use `compact`
 
 ## Tables
 
-- The shadcn `Table` inside a page with `soft-skin` (`SoftPage` carries it): a raised card with radius step 5, a quiet
-  header (`text-label` 500 in `--lx-fg-muted`), 56px rows split by hairlines, and the hover tint on rows.
+- The shadcn `Table` inside a page with `soft-skin` (`SoftPage` carries it): no card, a quiet header (`text-label` in
+  `--lx-fg-muted`), 44px rows split by 1px `--lx-border` rules, tabular figures, and the hover tint on rows (a row you
+  can open needs a target you can see).
 - Filters above it: `SearchField` (with an accessible label), `ChoiceSelect` filters, a `SegmentedControl` or toggle
   group for a few views.
 - The `Pager` under it: "Showing 1–25 of 57 users", Previous and Next, and the page count in tabular figures.
@@ -113,5 +118,6 @@ child is `SoftPageHeader`:
 - one quiet line under it;
 - the page's controls on the right, never wrapped.
 
-Under it, `SoftSection`s with short-noun titles; explanations go in a section's footnote, not its title. A page that
+Under it, `SoftSection`s (ruled blocks, each opening on a 1px rule) with short-noun titles; explanations go in a
+section's footnote, not its title. A page that
 renders its own `SoftPageHeader` tells the shell, which then hides its fallback title.
