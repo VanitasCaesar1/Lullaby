@@ -3,7 +3,7 @@ import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { adminApi, type LdapConfig, type LdapStatus, type LdapTestResult } from '@/lib/api'
 import { Input } from '@/components/shadcn/input'
-import { Card, Notice, Skeleton, SoftPage, SoftPageHeader, SoftRows, SoftSection } from '@/components/soft/soft-kit'
+import { Notice, Skeleton, SoftPage, SoftPageHeader, SoftRows, SoftSection } from '@/components/soft/soft-kit'
 import { Field } from '@/components/dashboard/shared'
 import { CheckCircle, XCircle, AlertCircle } from 'lucide-react'
 
@@ -93,7 +93,7 @@ export default function Directory() {
               title="Configuration"
               footnote={config.danger_accept_invalid_certs ? 'TLS certificate checks are turned off for this directory.' : undefined}
             >
-              <Card>
+              <div>
                 <dl className="m-0 flex flex-col">
                   {[['Enabled', config.enabled ? 'Yes' : 'No'], ...rows].map(([label, value], i) => (
                     <div key={label} className={`grid grid-cols-[9.5rem_minmax(0,1fr)] items-start gap-4 py-2.5 ${i > 0 ? 'border-t border-[var(--lx-border)]' : ''}`}>
@@ -108,11 +108,11 @@ export default function Directory() {
                     <SoftRows rows={Object.entries(config.role_mappings).map(([group, role]) => ({ label: <code className="break-all font-mono text-label">{group}</code>, value: role, key: group }))} />
                   </div>
                 )}
-              </Card>
+              </div>
             </SoftSection>
 
             <SoftSection title="Test" footnote="Checks the connection. Give a directory login and password to also try signing that user in (the password isn't stored).">
-              <Card className="flex flex-col gap-4">
+              <div className="flex flex-col gap-4">
                 <Field label="Test login (optional)">
                   <Input placeholder="Test login (optional)" value={testLogin} onChange={(e) => setTestLogin(e.target.value)} autoComplete="off" />
                 </Field>
@@ -134,7 +134,7 @@ export default function Directory() {
                     )}
                   </Notice>
                 )}
-              </Card>
+              </div>
             </SoftSection>
           </div>
         </>

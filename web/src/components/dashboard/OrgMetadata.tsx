@@ -4,7 +4,7 @@ import { Button } from '@/components/shadcn/button'
 import { ConfirmDialog } from '@/components/dashboard/shared'
 import { Textarea } from '@/components/shadcn/textarea'
 import { orgAdminApi, type OrgAdminDetail } from '@/lib/api/orgs'
-import { Card, ListSkeleton, SoftField, SoftSection, Tray } from '@/components/soft/soft-kit'
+import { ListSkeleton, SoftField, SoftSection } from '@/components/soft/soft-kit'
 import { errText } from '@/pages/account/orgShared'
 
 const pretty = (v: unknown) => JSON.stringify(v ?? {}, null, 2)
@@ -71,22 +71,18 @@ export default function OrgMetadata({ orgId }: { orgId: string }) {
       <SuccessMessage>{success}</SuccessMessage>
       <ErrorMessage error={error} />
       <SoftSection title="Public metadata" footnote="Members and apps read this with the organization. Keep it to labels such as a plan or a region.">
-        <Tray>
-          <Card className="p-5">
-            <SoftField label="Public metadata (JSON)" htmlFor="org-public-metadata" error={publicCheck.ok ? undefined : publicCheck.reason}>
-              <Textarea id="org-public-metadata" rows={6} spellCheck={false} className="font-mono text-label" value={pub} onChange={(e) => setPub(e.target.value)} />
-            </SoftField>
-          </Card>
-        </Tray>
+        <div>
+          <SoftField label="Public metadata (JSON)" htmlFor="org-public-metadata" error={publicCheck.ok ? undefined : publicCheck.reason}>
+            <Textarea id="org-public-metadata" rows={6} spellCheck={false} className="font-mono text-label" value={pub} onChange={(e) => setPub(e.target.value)} />
+          </SoftField>
+        </div>
       </SoftSection>
       <SoftSection title="Private metadata" footnote="Only the server and platform admins can see this. It's never in an organization response or a token.">
-        <Tray>
-          <Card className="p-5">
-            <SoftField label="Private metadata (JSON)" htmlFor="org-private-metadata" error={privateCheck.ok ? undefined : privateCheck.reason}>
-              <Textarea id="org-private-metadata" rows={6} spellCheck={false} className="font-mono text-label" value={priv} onChange={(e) => setPriv(e.target.value)} />
-            </SoftField>
-          </Card>
-        </Tray>
+        <div>
+          <SoftField label="Private metadata (JSON)" htmlFor="org-private-metadata" error={privateCheck.ok ? undefined : privateCheck.reason}>
+            <Textarea id="org-private-metadata" rows={6} spellCheck={false} className="font-mono text-label" value={priv} onChange={(e) => setPriv(e.target.value)} />
+          </SoftField>
+        </div>
       </SoftSection>
       <div className="flex justify-end">
         <Button onClick={() => setConfirming(true)} disabled={saving || !dirty || !publicCheck.ok || !privateCheck.ok} loading={saving}>Save metadata</Button>

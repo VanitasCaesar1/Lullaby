@@ -7,7 +7,7 @@ import { Input } from '@/components/shadcn/input'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/shadcn/sheet'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/shadcn/tabs'
-import { Card, EmptyState, Notice, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray } from '@/components/soft/soft-kit'
+import { EmptyState, Notice, SoftPage, SoftPageHeader, SoftSection, TintTag } from '@/components/soft/soft-kit'
 import { fmt } from '@/lib/utils'
 import { accountOrgs, adminErrorText, getAdminOrgBranding, resetAdminOrgBranding, saveAdminOrgBranding, setOrgMfaRequired, type AccountOrgScopes } from '@/lib/api-helpers'
 import { OrgBrandingPanel } from '@/components/org/OrgBrandingPanel'
@@ -373,45 +373,41 @@ export default function Organizations() {
 
                     <TabsContent value="settings" className="flex flex-col gap-7">
                       <SoftSection title="Second factor">
-                        <Tray>
-                          <Card className="px-4 py-1.5">
-                            <ToggleRow
-                              label="Require MFA"
-                              hint={orgDetail ? 'Members must use a second factor to switch into this organization.' : 'Loading the current setting…'}
-                              checked={!!orgDetail?.is_mfa_required}
-                              disabled={mfaSaving || !orgDetail}
-                              onChange={(v) => { setMfaError(null); setMfaPending(v) }}
-                            />
-                            {mfaError && <p className="m-0 pb-2 text-label text-[var(--lx-danger-fg)]" role="alert">{mfaError}</p>}
-                          </Card>
-                        </Tray>
+                        <div>
+                          <ToggleRow
+                            label="Require MFA"
+                            hint={orgDetail ? 'Members must use a second factor to switch into this organization.' : 'Loading the current setting…'}
+                            checked={!!orgDetail?.is_mfa_required}
+                            disabled={mfaSaving || !orgDetail}
+                            onChange={(v) => { setMfaError(null); setMfaPending(v) }}
+                          />
+                          {mfaError && <p className="m-0 pb-2 text-label text-[var(--lx-danger-fg)]" role="alert">{mfaError}</p>}
+                        </div>
                       </SoftSection>
                       <SoftSection title="Sign-in" footnote="Only an owner of the organization or a platform admin can change these.">
-                        <Tray>
-                          <Card className="px-4 py-1.5">
-                            <ToggleRow
-                              label="Require single sign-on"
-                              hint={orgSettings ? 'Takes effect once SSO is set up and a domain is verified. Every owner needs a passkey, or a password with an authenticator app, as a way back in.' : 'Loading the current setting…'}
-                              checked={!!orgSettings?.enforce_sso}
-                              disabled={!orgSettings || isArchived}
-                              onChange={(v) => { setPolicyError(null); setPolicyPending({ field: 'enforce_sso', value: v }) }}
-                            />
-                            <ToggleRow
-                              label="Allow passwords and passkeys"
-                              hint="The fallback while the identity provider is down."
-                              checked={!!orgSettings?.allow_password_login}
-                              disabled={!orgSettings || isArchived}
-                              onChange={(v) => { setPolicyError(null); setPolicyPending({ field: 'allow_password_login', value: v }) }}
-                            />
-                            <ToggleRow
-                              label="Create accounts on first sign-in"
-                              hint="A person the identity provider signs in gets a member seat."
-                              checked={!!orgSettings?.auto_provision_users}
-                              disabled={!orgSettings || isArchived}
-                              onChange={(v) => { setPolicyError(null); setPolicyPending({ field: 'auto_provision_users', value: v }) }}
-                            />
-                          </Card>
-                        </Tray>
+                        <div>
+                          <ToggleRow
+                            label="Require single sign-on"
+                            hint={orgSettings ? 'Takes effect once SSO is set up and a domain is verified. Every owner needs a passkey, or a password with an authenticator app, as a way back in.' : 'Loading the current setting…'}
+                            checked={!!orgSettings?.enforce_sso}
+                            disabled={!orgSettings || isArchived}
+                            onChange={(v) => { setPolicyError(null); setPolicyPending({ field: 'enforce_sso', value: v }) }}
+                          />
+                          <ToggleRow
+                            label="Allow passwords and passkeys"
+                            hint="The fallback while the identity provider is down."
+                            checked={!!orgSettings?.allow_password_login}
+                            disabled={!orgSettings || isArchived}
+                            onChange={(v) => { setPolicyError(null); setPolicyPending({ field: 'allow_password_login', value: v }) }}
+                          />
+                          <ToggleRow
+                            label="Create accounts on first sign-in"
+                            hint="A person the identity provider signs in gets a member seat."
+                            checked={!!orgSettings?.auto_provision_users}
+                            disabled={!orgSettings || isArchived}
+                            onChange={(v) => { setPolicyError(null); setPolicyPending({ field: 'auto_provision_users', value: v }) }}
+                          />
+                        </div>
                       </SoftSection>
                       <OrgProfileTab
                         orgId={selectedOrg.id}
