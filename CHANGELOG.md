@@ -81,6 +81,15 @@ Changes to how a flow behaves, with no switch (before 1.0 they ship without one;
   organization-setup pages run on flows too: a refresh or Back in the middle of a recovery starts it again with a
   notice (nothing typed stays in the history), the ladder's captcha shows up front, and a refused consent or device
   session leaves with `location.replace`.
+- The console's rows no longer carry a row of icon buttons (night design system, phase 5b,
+  `docs/designs/night-design-system.md`). A row's actions are one "Actions for {name}" menu where the viewer may use two or
+  more (Users, Applications, Providers, Roles and scopes, custom roles), the destructive one last; one allowed action is
+  a labelled text action ("Revoke", "Remove", "Delete group"); none draws nothing. Each action keeps its permission
+  check, confirmation and step-up. A role is written as text (the Owner in the foreground colour, every other role
+  muted, no pills) and a status as a word (the normal state in the muted colour, only a warning or an error coloured).
+  The console's Sessions page moves "Revoke All Others" from the page header into a last "Danger zone" section, as the
+  account center's pages already do. The accessible names of a few row buttons change (for example "Revoke session"
+  is "Revoke {device}", and the Users row's "Suspend {name}" is the menu item "Suspend" under "Actions for {name}").
 
 ### Deprecated
 
@@ -167,7 +176,7 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
 
 ### Added
 
-- Console kit parts `RowActions` and `StatusText` (internal, not public names; no screen uses them yet): a row's
+- Console kit parts `RowActions` and `StatusText` (internal, not public names; the console's screens use them from phase 5b): a row's
   actions behind their permission checks as one menu, one labelled text action or nothing, and a status as a word in a
   status colour with no dot (`docs/designs/night-design-system.md`, Phase 5a).
 - Three public design tokens: `--lx-primary`, `--lx-primary-hover` and `--lx-on-primary` (the primary button's fill,

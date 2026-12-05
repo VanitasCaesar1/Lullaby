@@ -100,6 +100,12 @@ describe('RowActions', () => {
     await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull())
   })
 
+  it('names a single action after its row when asked, so rows sharing a word stay apart', () => {
+    render(<RowActions label="Chrome on macOS" qualifySingle actions={[act('Revoke')]} />)
+    const button = screen.getByRole('button', { name: 'Revoke Chrome on macOS' })
+    expect(button.textContent).toBe('Revoke')
+  })
+
   it('draws one labelled TextAction, not a menu, when one action is allowed', async () => {
     const revoke = vi.fn()
     render(<RowActions label="Asha Verma" actions={[act('Edit', { allowed: false }), act('Revoke', { onSelect: revoke, destructive: true })]} />)

@@ -1,4 +1,4 @@
-import { Children, cloneElement, isValidElement, useContext, useEffect, useId, useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react'
+import { Children, cloneElement, isValidElement, useContext, useId, useRef, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Ellipsis } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -432,10 +432,10 @@ export function SoftPageHeader({
   usePageFrameClaim('header', claim)
   const target = useContext(PanelTargetContext)
   const onPanel = target !== undefined
-  const destructive = import.meta.env.DEV && onPanel && holdsDestructive(actions)
-  useEffect(() => {
-    if (destructive) console.warn('SoftPageHeader: a destructive action does not belong on the sky panel; move it into the page body.')
-  }, [destructive])
+  // In development a destructive action on the panel is refused, so it never ships: the page holds it.
+  if (import.meta.env.DEV && onPanel && holdsDestructive(actions)) {
+    throw new Error('SoftPageHeader: a destructive action does not belong on the sky panel; move it into the page body.')
+  }
   const header = (
     <header className={cn('flex w-full flex-wrap items-end justify-between gap-x-6 gap-y-3', className)}>
       <div className="flex min-w-0 items-start gap-1.5">
@@ -667,13 +667,20 @@ export type RowAction = {
  * opening a menu, the destructive items last after a separator. One allowed: a labelled TextAction, so a single
  * action never hides behind a menu. None: nothing.
  */
-export function RowActions({ label, actions, className }: { label: string; actions: RowAction[]; className?: string }) {
+export function RowActions({ label, actions, className, qualifySingle = false }: {
+  label: string
+  actions: RowAction[]
+  className?: string
+  /** One allowed action: name it "{action} {label}" for assistive technology, for a screen where several rows would
+   * otherwise share the name ("Revoke"). The visible word stays the action's. */
+  qualifySingle?: boolean
+}) {
   const allowed = actions.filter((a) => a.allowed)
   if (allowed.length === 0) return null
   if (allowed.length === 1) {
     const only = allowed[0]
     return (
-      <TextAction className={className} onClick={only.onSelect}>
+      <TextAction className={className} onClick={only.onSelect} aria-label={qualifySingle ? `${only.label} ${label}` : undefined}>
         {only.label}
       </TextAction>
     )

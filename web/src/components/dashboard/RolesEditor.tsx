@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Pencil, Plus, ShieldAlert, Trash2 } from 'lucide-react'
+import { Plus, ShieldAlert } from 'lucide-react'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { Textarea } from '@/components/shadcn/textarea'
 import { Toggle } from '@/components/shadcn/toggle'
-import { EmptyState, Notice, SoftList, SoftListRow, SoftSection, TintTag } from '@/components/soft/soft-kit'
+import { EmptyState, Notice, RowActions, SoftList, SoftListRow, SoftSection, TintTag } from '@/components/soft/soft-kit'
 import { ConfirmDialog, Field, FormDialog, type MintProof } from '@/components/dashboard/shared'
 import { accountOrgs, type AccountOrgInvitation, type AccountOrgScopes } from '@/lib/api-helpers'
 import { orgRolesApi } from '@/lib/api/orgs'
@@ -217,20 +217,15 @@ export default function RolesEditor({ orgId, scopes, canEdit, isOwner, isPlatfor
                     <ScopeTags scopes={r.scopes} />
                   </span>
                 }
-                trailing={canEdit ? (
-                  <span className="flex shrink-0 items-center gap-1">
-                    <Button variant="outline" size="sm" onClick={() => openEdit(r)}><Pencil /> Edit</Button>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Delete ${r.display_name}`}
-                      onClick={() => { setRemoveError(''); setRemoving(r) }}
-                      className="text-[var(--lx-fg-muted)] hover:text-[var(--lx-danger-fg)]"
-                    >
-                      <Trash2 />
-                    </Button>
-                  </span>
-                ) : undefined}
+                trailing={(
+                  <RowActions
+                    label={r.display_name}
+                    actions={[
+                      { label: 'Edit', allowed: canEdit, onSelect: () => openEdit(r) },
+                      { label: 'Delete', allowed: canEdit, destructive: true, onSelect: () => { setRemoveError(''); setRemoving(r) } },
+                    ]}
+                  />
+                )}
               />
             ))}
           </SoftList>

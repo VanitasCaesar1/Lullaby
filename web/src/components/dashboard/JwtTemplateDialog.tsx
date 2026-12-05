@@ -15,7 +15,7 @@ import {
 } from '@/lib/jwtTemplate'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
-import { Notice, TintTag } from '@/components/soft/soft-kit'
+import { Notice, RowActions, TintTag } from '@/components/soft/soft-kit'
 import { ChoiceSelect, ConfirmDialog, Field, FormDialog, ListSkeleton, type MintProof } from '@/components/dashboard/shared'
 import { Plus, Trash2 } from 'lucide-react'
 
@@ -152,7 +152,11 @@ export function JwtTemplateDialog({ client, onClose }: { client: OAuthClient | n
                     <Field label="Claim name" className="min-w-0 flex-1">
                       <Input value={r.name} aria-label={`Claim ${i + 1} name`} onChange={(e) => update(r.key, { name: e.target.value })} className="font-mono text-label" />
                     </Field>
-                    <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove claim ${r.name || i + 1}`} title="Remove" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}><Trash2 /></Button>
+                    <RowActions
+                      label={`claim ${r.name || i + 1}`}
+                      qualifySingle
+                      actions={[{ label: 'Remove', allowed: true, destructive: true, onSelect: () => setRows((rs) => rs.filter((x) => x.key !== r.key)) }]}
+                    />
                   </div>
                   <ChoiceSelect label={`Claim ${i + 1} kind`} value={r.mode} options={MODES} onChange={(mode) => update(r.key, { mode })} />
                   {r.mode === 'from' ? (

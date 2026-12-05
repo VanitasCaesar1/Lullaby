@@ -3,7 +3,7 @@ import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table'
 import {
-  Notice, Skeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, StatusDot, type TagTone, TintTag,
+  Notice, Skeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, StatusText, type TagTone, TintTag,
 } from '@/components/soft/soft-kit'
 import { RollingNumber } from '@/components/panelui/rolling-number'
 import {
@@ -157,10 +157,10 @@ export default function Secrets() {
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{fmt.number(s.total)}</TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {s.plaintext > 0 ? <StatusDot tone="warning" label={fmt.number(s.plaintext)} className="justify-end font-semibold text-[var(--lx-fg)]" /> : fmt.number(s.plaintext)}
+                    {s.plaintext > 0 ? <StatusText tone="warning" className="font-semibold">{fmt.number(s.plaintext)}</StatusText> : fmt.number(s.plaintext)}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {s.other_kid > 0 ? <StatusDot tone="warning" label={fmt.number(s.other_kid)} className="justify-end font-semibold text-[var(--lx-fg)]" /> : fmt.number(s.other_kid)}
+                    {s.other_kid > 0 ? <StatusText tone="warning" className="font-semibold">{fmt.number(s.other_kid)}</StatusText> : fmt.number(s.other_kid)}
                   </TableCell>
                   {result && <TableCell className="text-right text-label text-[var(--lx-fg-muted)]">{r ? `${r.rotated} rotated${r.failed ? `, ${r.failed} failed` : ''}${r.skipped ? `, ${r.skipped} skipped` : ''}` : '-'}</TableCell>}
                 </TableRow>

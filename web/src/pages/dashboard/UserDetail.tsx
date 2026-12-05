@@ -15,9 +15,9 @@ import { Input } from '@/components/shadcn/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/shadcn/tabs'
 import { Textarea } from '@/components/shadcn/textarea'
 import {
-  EmptyState, Notice, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftRows, SoftSection, StatusDot, type TagTone, TintTag,
+  EmptyState, Notice, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftRows, RowActions, SoftSection, StatusText, type TagTone, TintTag,
 } from '@/components/soft/soft-kit'
-import { ConfirmDialog, CopyButton, CopyValue, Field, ListSkeleton } from '@/components/dashboard/shared'
+import { ConfirmDialog, CopyButton, CopyValue, Field, ListSkeleton, RoleText } from '@/components/dashboard/shared'
 import { fmt } from '@/lib/utils'
 import { ProfileDialog } from './user-parts/ProfileDialog'
 import { SecurityTab } from './user-parts/SecurityTab'
@@ -199,7 +199,7 @@ export default function UserDetail({ userId }: UserDetailProps) {
     { label: 'Email', value: <span className="block max-w-[11rem] break-all sm:max-w-[16rem] 2xl:max-w-[22rem]">{user.email || '—'}</span> },
     { label: 'Email verified', value: user.email_verified ? 'Yes' : 'No' },
     { label: 'Phone', value: user.phone ? <span>{user.phone} <span className="text-label font-normal text-[var(--lx-fg-muted)]">{user.phone_verified ? 'verified' : 'not verified'}</span></span> : '—' },
-    { label: 'Two-step verification', value: <StatusDot tone={user.mfa_enabled ? 'positive' : 'neutral'} label={user.mfa_enabled ? 'On' : 'Off'} className="font-semibold text-[var(--lx-fg)]" /> },
+    { label: 'Two-step verification', value: <StatusText className="font-semibold text-[var(--lx-fg)]">{user.mfa_enabled ? 'On' : 'Off'}</StatusText> },
     { label: 'Failed sign-in attempts', value: String(user.failed_login_attempts) },
     { label: 'Created', value: fmt.datetime(user.created_at) },
     { label: 'Last sign-in', value: user.last_login ? fmt.datetime(user.last_login) : 'Never' },
@@ -214,9 +214,9 @@ export default function UserDetail({ userId }: UserDetailProps) {
         actions={user && allow('users.contact') ? <Button variant="outline" onClick={() => setProfileOpen(true)}><Pencil /> Edit profile</Button> : undefined}
         stamp={user ? (
           <span className="flex shrink-0 items-center gap-1.5">
-            <TintTag tone={user.status === 'active' ? 'positive' : 'error'}>{user.status}</TintTag>
+            <StatusText tone={user.status === 'active' ? 'neutral' : 'danger'}>{user.status}</StatusText>
             {isLocked(user) && <TintTag tone="warning">locked until {fmt.datetime(user.locked_until!)}</TintTag>}
-            <TintTag tone={user.role === 'user' ? 'neutral' : 'blue'}>{consoleRoleLabel(user.role)}</TintTag>
+            <RoleText role={user.role} className="text-body-sm" />
           </span>
         ) : undefined}
       />
@@ -293,7 +293,7 @@ export default function UserDetail({ userId }: UserDetailProps) {
                     </div>
                   </>
                 ) : (
-                  <p className="m-0 text-body text-[var(--lx-fg)]">{consoleRoleLabel(user.role)}</p>
+                  <p className="m-0 text-body"><RoleText role={user.role} /></p>
                 )}
                 {isSelf && <p className="m-0 text-label text-[var(--lx-fg-muted)]">You can't change your own role.</p>}
               </SoftSection>
@@ -322,11 +322,12 @@ export default function UserDetail({ userId }: UserDetailProps) {
                 <SoftList>
                   {sessions.map((session) => {
                     const Icon = DeviceIcon(session.device_type)
+                    const sessionName = session.device_name || [session.browser, session.os].filter(Boolean).join(' on ') || 'Unknown device'
                     return (
                       <SoftListRow
                         key={session.id}
                         leading={<Icon />}
-                        title={session.device_name || [session.browser, session.os].filter(Boolean).join(' on ') || 'Unknown device'}
+                        title={sessionName}
                         subtitle={(
                           <>
                             <span className="block">{[session.ip_address, [session.city, session.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || '—'}</span>
@@ -334,9 +335,11 @@ export default function UserDetail({ userId }: UserDetailProps) {
                           </>
                         )}
                         trailing={(
-                          <Button variant="ghost" size="icon-sm" onClick={() => open({ kind: 'revoke-session', session })} aria-label="Revoke session" title="Revoke session" className="text-[var(--lx-danger-fg)] hover:text-[var(--lx-danger-fg)]">
-                            <Trash2 />
-                          </Button>
+                          <RowActions
+                            label={sessionName}
+                            qualifySingle
+                            actions={[{ label: 'Revoke', allowed: true, onSelect: () => open({ kind: 'revoke-session', session }) }]}
+                          />
                         )}
                       />
                     )
