@@ -94,11 +94,12 @@ describe.skipIf(!baseUrl)('round trip against a running lullaby', () => {
     });
     expect(schemas.zLogoutResponse.parse(out.data).message).toBeTruthy();
 
-    // The session is over: the refresh token is refused, as a plain-shaped error.
+    // The session is over: the refresh token is refused, in the one coded error shape.
     const error = await auth.refresh().catch((e) => e);
     expect(error).toBeInstanceOf(AuthApiError);
     expect(error.status).toBe(401);
-    expect(error.kind).toBe('plain');
+    expect(error.kind).toBe('coded');
+    expect(typeof error.code).toBe('string');
     expect(expired).toBe(1);
   });
 
@@ -110,7 +111,8 @@ describe.skipIf(!baseUrl)('round trip against a running lullaby', () => {
     }).catch((e) => e);
     expect(error).toBeInstanceOf(AuthApiError);
     expect(error.status).toBe(401);
-    expect(error.kind).toBe('plain');
+    expect(error.kind).toBe('coded');
+    expect(error.code).toBe('invalid_credentials');
     expect(typeof error.message).toBe('string');
   });
 
@@ -123,7 +125,7 @@ describe.skipIf(!baseUrl)('round trip against a running lullaby', () => {
       throwOnError: true,
     }).catch((e) => e);
     expect(send).toBeInstanceOf(AuthApiError);
-    expect(send.kind).toBe('plain');
+    expect(send.kind).toBe('coded');
     expect([400, 429, 503]).toContain(send.status);
 
     const verify = await otpVerify({

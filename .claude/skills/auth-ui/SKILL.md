@@ -158,8 +158,13 @@ Lullaby has four surfaces. Full page: [Surfaces](../../../site/content/docs/desi
 
 ## Components
 
-One component per job. Full page: [Components](../../../site/content/docs/design/components.mdx).
+> **Applies from the next release.** This page describes the night design system. Full page: [Components](../../../site/content/docs/design/components.mdx).
 
+- Rules, not boxes: a `SoftSection` is a ruled block, a `SoftList` a column of ruled rows, a table has no card around
+  it; only the hosted card and a settings group draw a box, and the box is a hairline. The 1px rules are
+  `--lx-border` between rows and `--lx-border-interactive` above a section.
+- Titles are Fraunces only through the type steps: `CardHeader`, `EmptyState`, `DialogTitle`, `SheetTitle` and the
+  wordmark (`Logo`, the hosted wordmark) set `font-display`; nothing else does ([Type](../../../site/content/docs/design/type.mdx)).
 - Use the one component for the job: `Card` and `Tray` for surfaces, `EmptyState` for nothing-here-yet,
   `SegmentedControl` to choose one of a few, `ErrorMessage` for errors, `ConfirmDialog` (or `useConfirm`) to confirm,
   the `Skeleton` presets to load a region, `Button loading` for an action in progress, `SoftField` for a labelled field.
@@ -174,16 +179,17 @@ One component per job. Full page: [Components](../../../site/content/docs/design
 
 ## Patterns
 
-How the components combine for the jobs that come up on every surface. Full page: [Patterns](../../../site/content/docs/design/patterns.mdx).
+> **Applies from the next release.** This page describes the night design system. Full page: [Patterns](../../../site/content/docs/design/patterns.mdx).
 
 - A hosted step is one card: `CardHeader`, one form, one full-width primary button, then the quieter ways out.
 - Field errors sit under their field and are linked to it; an error about the whole step or action is an
   `ErrorMessage` block above the primary button.
 - A region whose layout is known loads with a skeleton; an action in progress shows on its own button.
-- An empty list says what it holds and offers the action that fills it, once.
+- An empty list says what it holds (a title in the display face and one line) and offers the action that fills it,
+  once; it draws no picture.
 - A destructive or wide action is confirmed in a `ConfirmDialog` that names the thing and the consequence, with the
   verb on the button. Actions the server guards ask for a step-up proof in the same dialog.
-- Tables sit on a raised card with a pager under them; numbers in them use tabular figures.
+- Tables have no card: 44px rows split by rules, with a pager under them; numbers in them use tabular figures.
 - Every console and account page starts with `SoftPageHeader` inside `SoftPage`.
 
 ## Content and voice
@@ -224,9 +230,13 @@ Lullaby speaks plainly, in short sentences that say what happened and what to do
 Emails use Lullaby's email layout and an email-safe part of the deployment's resolved brand: its accent, logo, font and corners. Full page: [Emails](../../../site/content/docs/design/emails.mdx).
 
 - Solid `#rrggbb` values only, inline on every element: mail clients don't read CSS variables.
-- The button is accent step 9 with its chosen label; links are accent step 11. Both come from the brand's stored
-  scales, so an email and a page show the same colours.
-- The brand's page colours and background image aren't used. Every email keeps Lullaby's neutral page and white card.
+- The button is accent step 9 with its chosen label when the brand has an accent of its own; links are accent step 11.
+  Both come from the brand's stored scales, so an email and a page show the same colours. Without an accent of its own
+  (the default accent in both themes) the button is Lullaby's navy with a cream label, and cream with an ink label in
+  dark mode, as on the pages.
+- The brand's page colours and background image aren't used. Every email keeps Lullaby's neutral page and paper-white card.
+- The button has a 1px edge: its label colour 40% over its fill, as solid hex, so clients that force-invert colours
+  (Gmail's apps) keep it.
 - Corners are radius step 3 times the brand's corner factor, at most 12px.
 - One layout: a 600px column, the logo (or the product name), one card, a footer at 4.5:1.
 - Button labels are verbs in sentence case.
@@ -243,6 +253,8 @@ Emails use Lullaby's email layout and an email-safe part of the deployment's res
   or draw another.
 - A field's border reaches 3:1 on the card (`--lx-border-strong`: 3.38:1 in paper, 3.82:1 in night), on the hosted card
   and in the console alike. The border is what identifies the control, so it can't be a faint hairline.
+- A link inside a sentence is underlined: colour alone doesn't mark it (WCAG 1.4.1). A link that stands on its own
+  line, such as a quiet second action, needs no underline.
 - Targets are at least 24 by 24 CSS pixels.
 - Inputs and selects are at least 16px, so phones don't zoom.
 - Help and error text is linked to its field with `aria-describedby`; an invalid field has `aria-invalid`.

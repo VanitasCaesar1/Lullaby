@@ -45,6 +45,19 @@ Changes to how a flow behaves, with no switch (before 1.0 they ship without one;
   and navy until a brand sets its own accent; then it is that accent. Stored scales carry a generator version, and rows
   saved before it are regenerated at read time (nothing is rewritten). To roll back, pin the previous release; a brand's
   own font, accent and greys are untouched.
+- **Night design system, the kit:** the parts the console, the account center and the hosted pages are built from take the
+  new look: ruled sections, rows and tables instead of cards and trays, bordered fields with 8px corners, outline
+  buttons and tabs with an underline, a 2px leading rule on notices and errors, menus and dialogs on the new radius
+  steps, titles (cards, dialogs, sheets, empty states and the wordmark) in Fraunces, and `code` in JetBrains Mono
+  (the system monospace on the hosted pages). The unbranded hosted pages preload Instrument Sans and the Fraunces cut;
+  a brand with its own font loads neither. Tailwind's `rounded-xl`, `-2xl` and `-3xl` follow the corner steps. No route,
+  field, accessible name or flow changes. To roll back, pin the previous release.
+- **Night design system, the hosted pages and the emails:** the hosted card (and the email-change link page) is the new
+  look's: a 16px card, 8px fields, its heading in Fraunces; saved `square`, `subtle` and `pill` corners keep their radii.
+  Every email takes the same look: a paper-white card (`#fffdf7`), a cream and navy button (cream with an ink label in
+  dark mode) until the brand sets its own accent, a 1px edge on the button (its label 40% over its fill) so clients that
+  invert colours keep it, a cream-toned dark mode, and the product name in a book serif at weight 500. What an email says
+  and links to is unchanged. The visual run now also covers the pages in Hindi. To roll back, pin the previous release.
 - **Security:** `POST /register/email/complete` no longer issues tokens to an account an organization requires to use
   MFA: when an organization that owns the address's domain requires MFA, it answers the enrolment challenge instead
   (`requires_mfa`, `enrollment_required`, `mfa_token`), as a password sign-in does, and the hosted sign-up goes on to
@@ -82,6 +95,13 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
   product's tokens. The docs' paper and night move to the product's values (warmer paper, cream text on night), and
   the gold mark on paper deepens from `#a8741c` to `#8a5a12`. `npm run check:design` fails a site CSS file that
   declares an `--lx-*` variable. No product page changes.
+- The console and the account pages use a new shell, laid out as shadcn's sidebar-08 block. The sidebar groups the
+  pages into collapsible sections (Overview, People, Apps, Security, Activity, Deployment, Your account) with the same
+  pages and the same role checks as before; the section holding the current page opens by itself. The deployment's
+  logo and environment badge sit at the top of the sidebar, and the account menu at the bottom holds Your account,
+  the colour mode and Sign out (the top bar is gone). Each page sits on an inset surface under a bar with the sidebar
+  toggle and a breadcrumb. Below 768px the sidebar opens as a sheet. A page such as Security events no longer also
+  lights up Security.
 - The documentation is a website: the mdBook in `docs/src` became MDX pages in `site/content/docs`, built with Next.js
   and Fumadocs (`site/`) into a static site for GitHub Pages at https://vanitascaesar1.github.io/lullaby/, with search,
   `llms.txt` and `llms-full.txt`. The pages are grouped as the sidebar shows them (`clients/`, `enterprise/`,
@@ -122,12 +142,19 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
 
 ### Fixed
 
+- Dependencies with security advisories are updated: `openssl` 0.10.82 (RUSTSEC-2026-0463, -0473 to -0479),
+  `url` 2.5.9 (RUSTSEC-2026-0592) and `ammonia` 4.2.6 (RUSTSEC-2026-0533, a mutation XSS in sanitised HTML).
 - An administrator who adds a passkey or an authenticator app in a browser session is no longer signed out of the
   console (`403 admin_mfa_sign_in_required`) on the next request. The factor was just proven (a user-verified passkey
   registration, or a verified code from the new app), so that session, and no other, records it in its `amr`
   (`passkey` + `uv`, or `totp`). The same goes for `POST /switch-org` into an organization that requires MFA. An
   organization-bound (SSO) session and an enrolment-only token are never raised.
 - `lullaby_info{version}` carries the server's version instead of `1.0.0`.
+- Signing in to an app that needs consent or the terms no longer sometimes ends on the identify step with "That took
+  too long. Sign in again." The steps after sign-in replace the page's history entry one after another, and the router
+  can render an earlier entry after the page has moved on; the hosted pages took that for Back onto a finished step.
+  They now ignore an entry that history has already moved past. Seen in the browser suite on the consent, terms and
+  device flows.
 
 ### Added
 

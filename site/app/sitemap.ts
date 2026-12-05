@@ -12,5 +12,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'weekly' as const,
       priority: page.slugs.length === 0 ? 0.9 : 0.7,
     })),
+    { url: `${siteUrl}/docs/changelog/`, changeFrequency: 'weekly', priority: 0.6 },
   ]
 }
