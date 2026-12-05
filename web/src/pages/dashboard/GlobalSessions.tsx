@@ -3,12 +3,12 @@ import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { adminApi, type AdminSession } from '@/lib/api'
 import { Button } from '@/components/shadcn/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table'
-import { EmptyState, Notice, SoftPage, SoftPageHeader } from '@/components/soft/soft-kit'
+import { EmptyState, Notice, RowActions, SoftPage, SoftPageHeader } from '@/components/soft/soft-kit'
 import { describeError } from '@/lib/errors'
 import { fmt } from '@/lib/utils'
 import { Link } from 'react-router'
 import { ConfirmDialog, ListSkeleton, Pager, linkClass } from '@/components/dashboard/shared'
-import { Monitor, Smartphone, Trash2, RefreshCw } from 'lucide-react'
+import { Monitor, Smartphone, RefreshCw } from 'lucide-react'
 
 const PAGE_SIZE = 25
 
@@ -73,12 +73,13 @@ export default function GlobalSessions() {
                 <TableHead className="hidden xl:table-cell">IP address</TableHead>
                 <TableHead>Created</TableHead>
                 <TableHead className="hidden lg:table-cell">Expires</TableHead>
-                <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>
+                <TableHead className="w-24"><span className="sr-only">Actions</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {data.sessions.map((session) => {
                 const Icon = DeviceIcon(session.device_type)
+                const sessionLabel = `${session.device_name || 'Unknown Device'} of ${session.user_email || session.user_id}`
                 return (
                   <TableRow key={session.id}>
                     <TableCell>
@@ -103,10 +104,12 @@ export default function GlobalSessions() {
                     <TableCell className="hidden font-mono text-label xl:table-cell">{session.ip_address || '—'}</TableCell>
                     <TableCell className="text-body-sm text-[var(--lx-fg-muted)]">{fmt.relative(session.created_at)}</TableCell>
                     <TableCell className="hidden text-body-sm text-[var(--lx-fg-muted)] lg:table-cell">{fmt.datetime(session.expires_at)}</TableCell>
-                    <TableCell>
-                      <Button variant="ghost" size="icon-sm" onClick={() => { setRevokeError(''); setToRevoke(session) }} aria-label="Revoke session" title="Revoke session" className="text-[var(--lx-danger-fg)] hover:text-[var(--lx-danger-fg)]">
-                        <Trash2 />
-                      </Button>
+                    <TableCell className="text-right">
+                      <RowActions
+                        label={sessionLabel}
+                        qualifySingle
+                        actions={[{ label: 'Revoke', allowed: true, onSelect: () => { setRevokeError(''); setToRevoke(session) } }]}
+                      />
                     </TableCell>
                   </TableRow>
                 )

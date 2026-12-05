@@ -8,7 +8,7 @@ import { Input } from '@/components/shadcn/input'
 import { Switch } from '@/components/shadcn/switch'
 import { Textarea } from '@/components/shadcn/textarea'
 import {
-  Card, Notice, SegmentedControl, SoftPage, SoftPageHeader, SoftSection,
+  Notice, SegmentedControl, SoftPage, SoftPageHeader, SoftSection,
 } from '@/components/soft/soft-kit'
 import {
   ChoiceSelect, ConfirmDialog, Field, ListSkeleton, SelectField,
@@ -202,7 +202,7 @@ function distinct(issues: CssIssue[], without: CssIssue[] = []): CssIssue[] {
   })
 }
 
-/** A row of choices that scrolls sideways on a narrow screen instead of overflowing the card. */
+/** A row of choices that scrolls sideways on a narrow screen instead of overflowing the section. */
 function Choices({ children }: { children: ReactNode }) {
   return <div className="-mx-1 max-w-[calc(100%+0.5rem)] overflow-x-auto px-1 py-0.5 [scrollbar-width:none] [&>*]:w-max [&_button]:whitespace-nowrap">{children}</div>
 }
@@ -210,7 +210,7 @@ function Choices({ children }: { children: ReactNode }) {
 function Group({ title, children, footnote }: { title: string; children: ReactNode; footnote?: ReactNode }) {
   return (
     <SoftSection title={title} footnote={footnote}>
-      <Card className="flex flex-col gap-4">{children}</Card>
+      <div className="flex flex-col gap-4">{children}</div>
     </SoftSection>
   )
 }
@@ -451,7 +451,7 @@ export default function Branding() {
             <Field label="Motion" hint="Off stops the card's animations. Visitors who ask for less motion never get it either way.">
               <Choices><SegmentedControl label="Motion" items={MOTIONS} value={s.motion ?? under.motion} onChange={(v) => set('motion', v)} /></Choices>
             </Field>
-            <SelectField label="Typeface" value={(s.font ?? under.font) as FontId} options={fonts} hint="System fonts or the bundled Manrope; nothing is loaded from another site." onChange={(v) => set('font', v)} />
+            <SelectField label="Typeface" value={(s.font ?? under.font) as FontId} options={fonts} hint="System fonts, or the bundled Instrument Sans with Fraunces titles; nothing is loaded from another site." onChange={(v) => set('font', v)} />
             {(s.font ?? under.font) === 'custom' ? (
               <AssetField label="Font file" accept=".woff2,.woff,font/woff2,font/woff" value={str('custom_font_url')} error={problems.custom_font_url} hint="WOFF2 or WOFF, at most 1 MB, served by this server." onChange={(v) => set('custom_font_url', v)} />
             ) : null}

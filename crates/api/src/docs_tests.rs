@@ -1,10 +1,16 @@
-//! The book in `docs/src`: every page is in `SUMMARY.md`, every relative link resolves, and the
-//! developer guide keeps the sections callers depend on. Reads the files; needs no database.
+//! The documentation in `site/content/docs` (the website's MDX pages): every page is in its folder's
+//! `meta.json`, every relative link resolves, and the developer guide keeps the sections callers depend
+//! on. Reads the files; needs no database. Whether each page compiles as MDX is the site build's check
+//! (`cd site && npm run build`).
 
 use std::path::{Path, PathBuf};
 
+fn repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
 fn docs_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs")
+    repo_root().join("site/content/docs")
 }
 
 fn read(name: &str) -> String {
@@ -29,33 +35,46 @@ fn relative_links(text: &str) -> Vec<String> {
     out
 }
 
-/// Every page under `docs/src`, as paths relative to it.
+/// Every page under `site/content/docs`, as paths relative to it.
 fn book_pages() -> Vec<String> {
     fn walk(dir: &Path, base: &Path, out: &mut Vec<String>) {
         for entry in std::fs::read_dir(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display())) {
             let path = entry.expect("dir entry").path();
             if path.is_dir() {
                 walk(&path, base, out);
-            } else if path.extension().is_some_and(|e| e == "md") {
+            } else if path.extension().is_some_and(|e| e == "mdx" || e == "md") {
                 let rel = path.strip_prefix(base).expect("under base");
                 out.push(rel.to_string_lossy().replace('\\', "/"));
             }
         }
     }
-    let base = docs_dir().join("src");
+    let base = docs_dir();
     let mut out = Vec::new();
     walk(&base, &base, &mut out);
     out.sort();
     out
 }
 
+/// The `pages` list of a folder's `meta.json`.
+fn meta_pages(folder: &Path) -> Vec<String> {
+    let path = folder.join("meta.json");
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let json: serde_json::Value = serde_json::from_str(&text).expect("meta.json parses");
+    json["pages"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{} has no pages list", path.display()))
+        .iter()
+        .map(|p| p.as_str().expect("a page is a string").to_string())
+        .collect()
+}
+
 /// Every relative link in the book points at a file that exists.
 #[test]
 fn book_links_resolve() {
-    let base = docs_dir().join("src");
+    let base = docs_dir();
     for page in book_pages() {
         let path = base.join(&page);
-        let text = read(&format!("src/{page}"));
+        let text = read(&page);
         for link in relative_links(&text) {
             let target = path.parent().expect("parent").join(&link);
             assert!(
@@ -66,42 +85,72 @@ fn book_links_resolve() {
     }
 }
 
-/// `SUMMARY.md` lists every page, so none is left out of the built book.
+/// Every page is a `.mdx` file listed in its folder's `meta.json`, and the root `meta.json` takes in
+/// every folder (`...folder`), so none is left out of the sidebar, llms.txt or the search index.
 #[test]
-fn the_summary_lists_every_page() {
-    let summary = read("src/SUMMARY.md");
+fn every_page_is_in_the_sidebar() {
+    let base = docs_dir();
+    let root = meta_pages(&base);
     for page in book_pages() {
-        if page == "SUMMARY.md" {
-            continue;
-        }
+        assert!(page.ends_with(".mdx"), "{page}: pages are .mdx files");
+        let path = Path::new(&page);
+        let stem = path.file_stem().expect("a file name").to_string_lossy();
+        let folder = path
+            .parent()
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let listed = meta_pages(&base.join(&folder));
         assert!(
-            summary.contains(&format!("](./{page})")),
-            "SUMMARY.md does not list {page}"
+            listed.iter().any(|p| *p == stem),
+            "{folder}/meta.json does not list {stem}"
         );
+        if !folder.is_empty() {
+            assert!(
+                root.iter()
+                    .any(|p| *p == format!("...{folder}") || *p == folder),
+                "the root meta.json does not take in {folder}/"
+            );
+        }
     }
+}
+
+/// The OpenFGA page shows the model operators load, and it is the file in `deploy/openfga/`.
+#[test]
+fn the_openfga_page_shows_the_model_file() {
+    let model = std::fs::read_to_string(repo_root().join("deploy/openfga/model.fga"))
+        .expect("deploy/openfga/model.fga");
+    let page = read("operations/openfga.mdx");
+    assert!(
+        page.contains(&format!("```text\n{}\n```", model.trim_end())),
+        "operations/openfga.mdx does not show deploy/openfga/model.fga as it is"
+    )
 }
 
 /// The book reads as Lullaby's own product documentation: no history of the service it was
 /// copied from, and no design documents left behind.
 #[test]
 fn the_docs_carry_no_history_of_another_product() {
-    // The book, and the approved design docs in docs/designs (current behaviour lives in docs/src; a design doc says
-    // what is being built and why).
-    let designs = std::fs::read_dir(docs_dir().join("designs"))
+    // The documentation, and the approved design docs in docs/designs (current behaviour lives in the documentation;
+    // a design doc says what is being built and why).
+    let designs_dir = repo_root().join("docs/designs");
+    let designs = std::fs::read_dir(&designs_dir)
         .map(|dir| {
             dir.filter_map(Result::ok)
                 .map(|e| e.file_name().to_string_lossy().into_owned())
                 .filter(|name| name.ends_with(".md"))
-                .map(|name| format!("designs/{name}"))
+                .map(|name| designs_dir.join(name))
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default();
     let pages = book_pages()
         .into_iter()
-        .map(|page| format!("src/{page}"))
+        .map(|page| docs_dir().join(page))
         .chain(designs);
-    for page in pages {
-        let text = read(&page).to_lowercase();
+    for path in pages {
+        let page = path.display().to_string();
+        let text = std::fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("{page}: {e}"))
+            .to_lowercase();
         // The names are split so that a search of the repository for them finds nothing.
         for word in [
             concat!("tre", "ato"),
@@ -115,7 +164,7 @@ fn the_docs_carry_no_history_of_another_product() {
 
 #[test]
 fn the_developer_guide_covers_the_developer_surface() {
-    let guide = read("src/guides/developer-guide.md");
+    let guide = read("guides/developer-guide.mdx");
     for heading in [
         "## API keys and machine apps",
         "## Events API",
@@ -124,7 +173,7 @@ fn the_developer_guide_covers_the_developer_surface() {
     ] {
         assert!(
             guide.contains(heading),
-            "developer-guide.md has no section {heading:?}"
+            "developer-guide.mdx has no section {heading:?}"
         );
     }
     // The facts a caller needs from each section.
@@ -142,7 +191,7 @@ fn the_developer_guide_covers_the_developer_surface() {
     ] {
         assert!(
             guide.contains(needle),
-            "developer-guide.md never mentions {needle}"
+            "developer-guide.mdx never mentions {needle}"
         );
     }
 }
@@ -150,8 +199,8 @@ fn the_developer_guide_covers_the_developer_surface() {
 #[test]
 fn user_metadata_points_at_the_templates() {
     assert!(
-        read("src/concepts/user-metadata.md").contains("](../guides/developer-guide.md"),
-        "user-metadata.md does not link to the JWT templates in the developer guide"
+        read("concepts/user-metadata.mdx").contains("](../guides/developer-guide.mdx"),
+        "user-metadata.mdx does not link to the JWT templates in the developer guide"
     );
 }
 
@@ -196,8 +245,26 @@ fn audience_name(audience: Audience) -> &'static str {
     }
 }
 
+/// Text for an MDX table cell: a pipe is escaped for the table, and `<`, `{` and `}` outside code are
+/// escaped so MDX reads them as text.
 fn table_cell(text: &str) -> String {
-    text.replace('|', "\\|")
+    let mut out = String::new();
+    for (i, part) in text.split('`').enumerate() {
+        if i > 0 {
+            out.push('`');
+        }
+        if i % 2 == 1 {
+            out.push_str(part);
+        } else {
+            out.push_str(
+                &part
+                    .replace('<', "&lt;")
+                    .replace('{', "\\{")
+                    .replace('}', "\\}"),
+            );
+        }
+    }
+    out.replace('|', "\\|")
 }
 
 /// The codes in code order.
@@ -207,17 +274,21 @@ fn sorted_codes() -> Vec<ErrorCode> {
     codes
 }
 
-/// `docs/src/reference/errors.md`, rendered from `ErrorCode::ALL` (`error_code.rs`): the shape,
+/// `site/content/docs/reference/errors.mdx`, rendered from `ErrorCode::ALL` (`error_code.rs`): the shape,
 /// `retry_after`, the exceptions, then one row per code, with the reserved codes listed apart.
 fn render_errors_md() -> String {
     let codes = sorted_codes();
     let mut out = String::new();
     out.push_str(
-        "# Error codes\n\n\
-         <!-- Generated from `ErrorCode` in crates/api/src/error_code.rs by the test \
+        "---\n\
+         title: \"Error codes\"\n\
+         description: \"Every error code Lullaby answers with: its HTTP status, who reads it and what \
+         it means.\"\n\
+         ---\n\n\
+         {/* Generated from `ErrorCode` in crates/api/src/error_code.rs by the test \
          `the_error_reference_is_generated` in crates/api/src/docs_tests.rs. Do not edit by \
          hand: change the code list, then run `UPDATE_DOCS=1 cargo test -p lullaby-api \
-         the_error_reference_is_generated`. -->\n\n",
+         the_error_reference_is_generated`. */}\n\n",
     );
     out.push_str(
         "## The shape\n\n\
@@ -229,7 +300,7 @@ fn render_errors_md() -> String {
          the code. Branch on it.\n\
          - `message` is English, for logs and developers. Never branch on it, and don't show it to people.\n\
          - `retry_after` appears only on the codes listed next.\n\n\
-         See [Response formats](responses.md) for what the shape covers.\n\n",
+         See [Response formats](./responses.mdx) for what the shape covers.\n\n",
     );
     out.push_str(
         "## `retry_after`\n\n\
@@ -239,7 +310,7 @@ fn render_errors_md() -> String {
         out.push_str(&format!("- `{}`\n", code.as_str()));
     }
     out.push_str(
-        "\nThe throttles are described in [Rate limiting](../advanced/rate-limiting.md).\n\n\
+        "\nThe throttles are described in [Rate limiting](../operations/rate-limiting.mdx).\n\n\
          ## Exceptions\n\n\
          Three surfaces keep their own shape:\n\n\
          - OAuth endpoints (`/token`, `/par`, introspection, revocation, dynamic registration) answer RFC 6749's \
@@ -299,13 +370,13 @@ fn render_errors_json() -> String {
 
 /// The committed error reference and `contracts/errors.json` are what `ErrorCode::ALL` renders
 /// (`UPDATE_DOCS=1` rewrites both). The JSON lives in `contracts/` because the Docker web stage
-/// copies that directory and not `docs/`.
+/// copies that directory and not `site/`.
 #[test]
 fn the_error_reference_is_generated() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let files = [
         (
-            root.join("docs/src/reference/errors.md"),
+            root.join("site/content/docs/reference/errors.mdx"),
             render_errors_md(),
         ),
         (root.join("contracts/errors.json"), render_errors_json()),
@@ -334,9 +405,9 @@ fn the_error_reference_is_generated() {
 /// its section fails here.
 #[test]
 fn the_compatibility_page_has_a_section_for_every_contract_file() {
-    let page = read("src/reference/compatibility.md");
+    let page = read("reference/compatibility.mdx");
     let headings: Vec<&str> = page.lines().filter(|l| l.starts_with('#')).collect();
-    let contracts = docs_dir().join("../contracts");
+    let contracts = repo_root().join("contracts");
     // `README.md` is the registry's own page and `lifecycle.mjs` its shared checker.
     let not_a_list = ["README.md", "lifecycle.mjs"];
     let mut missing = Vec::new();
@@ -356,7 +427,7 @@ fn the_compatibility_page_has_a_section_for_every_contract_file() {
     }
     assert!(
         missing.is_empty(),
-        "docs/src/reference/compatibility.md has no section (a heading with the name in backticks) for: {}",
+        "site/content/docs/reference/compatibility.mdx has no section (a heading with the name in backticks) for: {}",
         missing.join(", ")
     );
 }

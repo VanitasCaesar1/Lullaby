@@ -1,0 +1,277 @@
+---
+title: "Components"
+description: "One component per job."
+---
+
+> **Applies from the next release.** This page describes the night design system. Its code is merged, and the release that ships all of it is not cut yet.
+
+One component per job. The soft kit (`web/src/components/soft/soft-kit.tsx`) holds the surfaces and layout parts;
+`ErrorMessage` (`web/src/components/feedback/ErrorMessage.tsx`) shows errors; `ConfirmDialog` and `useConfirm`
+(`web/src/components/dashboard/shared.tsx`) confirm; the vendored shadcn parts (`web/src/components/shadcn/`) are the
+controls. Each entry gives the job, the anatomy, the states and the tokens it reads.
+
+## Rules
+
+- Rules, not boxes: a `SoftSection` is a ruled block, a `SoftList` a column of ruled rows, a table has no card around
+  it; only the hosted card and a settings group draw a box, and the box is a hairline. The 1px rules are
+  `--lx-border` between rows and `--lx-border-interactive` above a section.
+- Titles are Fraunces only through the type steps: `CardHeader`, `EmptyState`, `DialogTitle`, `SheetTitle` and the
+  wordmark (`Logo`, the hosted wordmark) set `font-display`; nothing else does ([Type](./type.mdx)).
+- Use the one component for the job: `Card` and `Tray` for surfaces, `EmptyState` for nothing-here-yet,
+  `SegmentedControl` to choose one of a few, `ErrorMessage` for errors, `ConfirmDialog` (or `useConfirm`) to confirm,
+  the `Skeleton` presets to load a region, `Button loading` for an action in progress, `SoftField` for a labelled field.
+- `Tabs` is for real tab panels only; a choice between a few views or filters is a `SegmentedControl`.
+- A page title is `SoftPageHeader`; a hosted card's heading is `CardHeader`.
+- `SoftCard` and `SoftEmpty` are aliases of `Card` and `EmptyState` for one release; don't use them in new code.
+- The shadcn parts are restyled to read the tokens; re-apply `UPSTREAM.md`'s list after any refresh from upstream.
+- Console data parts (KPIs, stats, rolling numbers, range meters) come from `web/src/components/panelui/`; nothing
+  else is added from that library.
+- Toasts go through `web/src/lib/toast.ts`; pages sit in the shell (`ConsoleLayout`, `AccountLayout`) and never rebuild
+  its chrome.
+
+## Card and Tray
+
+**Job.** `Card` is a surface for one thing; `Tray` is a group of related rows or cards.
+
+**Anatomy.** `Card`: a `div` with `--lx-card-padding` (18px, times the density). `Tray`: a `div` with 10px of block
+padding; in the console and the account center a ruled block (a hairline above and below, no fill), on the hosted card
+a filled group.
+
+**States.** `Card` has `elevation`: `raised` (the default: the surface colour and a hairline, no lift) or `flush` (a
+1px inset ring, for a card inside a card or on a coloured page). It carries `data-elevation`. The hosted card draws
+its own shadow ([Elevation and motion](./elevation-and-motion.mdx)), not this one.
+
+**Tokens.** `Card`: `--lx-surface`, radius step 5 (16px at the default), `shadow-raised` (the hairline `0 0 0 1px
+--lx-border`; flush: a 1px inset ring in `--lx-border`). `Tray`: `--lx-border` rules; on the hosted card (`.sf`)
+`--lx-tray`, radius step 6.
+
+## CardHeader and CardTitleRow
+
+**Job.** `CardHeader` is the heading of a hosted card (sign-in, consent, a status page). `CardTitleRow` is the title
+row inside a console or account card.
+
+**Anatomy.** `CardHeader`: an optional logo or icon, the heading (`h1`), one quiet line; centred, with the public parts
+`card-header`, `logo`, `title` and `subtitle`. `CardTitleRow`: a title (`h3`), an optional one-line subtitle, and an
+optional action on the right.
+
+**States.** `CardHeader` takes `role="alert"` for a heading that reports a failure as the page appears, and `state`
+(`success` or `error`) for a card that reports an outcome: it sets `data-lx-state` on `card-header` (`StatusCard`,
+the app handoff's signed-in view).
+
+**Tokens.** `CardHeader`: `text-heading` in the display face (Fraunces, 500; the brand's font when it sets one) in
+`--lx-fg`, subtitle `text-body` in `--lx-fg-muted`, balanced wrapping.
+`CardTitleRow`: `text-title-sm` 600, subtitle `text-label` in `--lx-fg-muted`.
+
+## EmptyState
+
+**Job.** Nothing here yet: one line of what this place holds, and the action that fills it. It never repeats the
+control above it.
+
+**Anatomy.** A title, an optional line (at most 28rem wide), optional actions; centred, no ground and no picture.
+Public part `empty`. It draws no moon: every console and account page already has the sky panel's, and the hosted
+frame has none.
+
+**States.** `compact` for inside a list, a card or a field: less padding, and the title in the sans at `text-body`.
+
+**Tokens.** Title `text-title` in the display face, line `text-body-sm` in `--lx-fg-muted`.
+
+![An empty list in the console](./images/console-empty-1280-light.png)
+
+## SegmentedControl
+
+**Job.** Choose one of a few (a view, a filter, a method).
+
+**Anatomy.** A `radiogroup` with an accessible `label`; one `radio` button per item, with an optional `title`.
+
+**States.** Chosen (`aria-checked`): a solid pill. Rest: muted text. Hover: the hover tint and full ink.
+
+**Keyboard.** One Tab stop: only the chosen segment is tabbable (the first when none is). Arrow Right and Down move
+to the next segment and choose it, Arrow Left and Up the previous, wrapping at the ends; Home and End choose the first
+and last.
+
+**Tokens.** Track a 1px `--lx-border` outline with no fill, `rounded-full`; segments 36px high, `text-body-sm` 600; chosen
+`--lx-solid` with `--lx-on-solid`; rest `--lx-fg-muted`; hover `--lx-hover`.
+
+**Fill.** With `fill` the track takes the full width and the segments share it equally. Where the labels don't fit
+on one row, the segments wrap onto a second row (the track turns `rounded-5`), never inside a label. The step-up
+choice ("Authenticator / Passkey / SMS or email") uses it, so it fits a dialog at 390px.
+
+## ErrorMessage and SuccessMessage
+
+**Job.** The one way to show an error, and its success twin.
+
+**Anatomy.** `ErrorMessage` has two forms:
+- **Block** (the default): a 2px leading rule in the danger colour, with the text on the ground, for an error about
+  a whole form, step or action.
+- **Inline** (`inline`): one line under a field. Give it an `id` and point the field's `aria-describedby` at it;
+  `SoftField` does both.
+
+Public part `error`. `SuccessMessage` is a block with the same rule in the success colour, with
+`data-lx-state="success"`.
+
+**States.**
+- `alert` (default for the block): `role="alert"`, for an error that appears after an action (a submit, a click).
+- `alert={false}`: an error already there when the page loads, or under a field being typed in. Inline errors are
+  never alerts.
+- `live`: keeps an empty alert region mounted, so an error that arrives later is announced even where a screen reader
+  ignores newly inserted alerts.
+- `SuccessMessage` is a polite live region, always mounted, announced when it fills.
+
+**Tokens.** Block: a 2px `--lx-danger-fg` rule and `--lx-danger-fg` text, `text-body-sm` 500, no fill. Inline:
+`text-label` in `--lx-danger-fg`. Success: the same with `--lx-success-fg`.
+
+![An error on the hosted card at phone width](./images/signin-error-390-light.png)
+
+## ConfirmDialog and useConfirm
+
+**Job.** Confirm a destructive or consequential action, with an optional step-up proof.
+
+**Anatomy.** A dialog: the title, the body (what happens and what it costs), the step-up fields when asked, an
+`ErrorMessage`, then **Cancel** and the confirm button.
+
+**Props and states.**
+- `confirmLabel` is the action's own verb ("Delete user"), never "OK".
+- `danger` (default on) gives the confirm button the destructive tone.
+- `pending`: the confirm button is `loading`, Cancel is disabled, and Escape or a click outside does nothing.
+- `confirmDisabled` holds the button until what the dialog asks for is filled in.
+- `stepUp` names a purpose the server guards: the dialog asks the person to prove it is them (authenticator code,
+  passkey, a backup code where `stepUpBackupCode` allows it, or a code by SMS or email; never a password) and calls
+  `onConfirm(proof)`. Send the proof with the action as `X-Lullaby-Step-Up` (`stepUpHeaders(proof)`).
+- `useConfirm()` returns `{ confirm, dialog }`: render `dialog` once, then `await confirm(\{ title, description,
+  confirmLabel, destructive \})`. It resolves true on the confirm button and false on Cancel, Escape or a click outside.
+  A confirmation the server guards uses `ConfirmDialog` with `stepUp` directly.
+- `FormDialog` is the same frame around a form: its submit hands `mintProof` to the page, which checks the form first
+  and mints the proof last, so a refused form doesn't spend a code.
+
+**Tokens.** The shadcn `Dialog`: `--lx-surface-raised`, radius step 4 (16px), `shadow-dialog`, over `--lx-overlay` at
+55%. Title `text-title` in the display face (`DialogTitle`'s own); body `text-body-sm` in `--lx-fg-muted`.
+
+![A destructive confirmation with step-up, dark](./images/console-dialog-1280-dark.png)
+
+## Skeleton, ListSkeleton and CardSkeleton
+
+**Job.** The loading state of a region whose layout is known.
+
+**Anatomy.**
+- `Skeleton`: one bar, hidden from assistive technology, public part `skeleton`.
+- `ListSkeleton`: `rows` bars (default 5) 56px high, the height of a table row.
+- `CardSkeleton`: a card with a title bar and `lines` lines (default 3), the last at two-thirds width.
+
+The presets are `role="status"` with `aria-busy` and an accessible `label` (default "Loading").
+
+**States.** The bars pulse; under reduced motion they are still.
+
+**Tokens.** `--lx-skeleton`, radius step 5 (lines `rounded-full`); `CardSkeleton` is a `Card`.
+
+![The console's list while it loads](./images/console-skeleton-1280-light.png)
+
+## Button
+
+**Job.** An action. One primary per view.
+
+**Variants.** `default` (the primary: `--lx-primary`, cream and navy until a brand sets its own accent), `outline` and
+`secondary` (a transparent pill with a 1px `--lx-border-strong` edge), `ghost`,
+`destructive` (the danger tint with danger text) and `link`. Sizes `xs` (32px), `sm` (40px), `default` (44px), `lg`
+(48px) and the matching square `icon` sizes.
+
+**States.**
+- `loading`: the request this button started is running. The button is disabled and `aria-busy`, a spinner takes
+  the place of its icon, and the label stays, so the width doesn't change.
+- Disabled: 50% opacity, no pointer events.
+- Pressed: 1px down.
+
+On the hosted card every button carries `data-lx-part="button"`, `data-lx-variant` (`primary`, `secondary`, `ghost`
+or `link`) and `data-lx-state` (`loading` or `disabled`).
+
+**Tokens.** Primary `--lx-primary` with `--lx-on-primary`, hover `--lx-primary-hover`, no shadow; outline and
+secondary `--lx-border-strong` with `--lx-hover` on hover; `rounded-full` (the hosted card: `--lx-radius-button`);
+14px 500.
+
+## SoftField and Field
+
+**Job.** A labelled form field: label, the control, then help or the error.
+
+**Anatomy.** Public parts `field`, `label`, the control, then `hint` or `error`. `SoftField` wraps any control (Input,
+Textarea, Select). `Field` (`dashboard/shared.tsx`) wraps `SoftField` and gives a single child the `id` the label
+points at.
+
+**States.** With `error`, the error replaces the help, the control gets `aria-invalid` and the field
+`data-lx-state="error"`. The help or the error is linked to the control through `aria-describedby`. `required` adds a
+danger asterisk after the label.
+
+**Tokens.** Label `text-body-sm` 500 in `--lx-fg`; help `text-label` in `--lx-fg-muted`; error as `ErrorMessage`
+inline.
+
+## Other soft kit parts
+
+| Part | Job |
+|---|---|
+| `SoftPage` | The page body: flat canvas, page padding, 28px between sections |
+| `SoftPageHeader` | The page title row on the sky panel: back chevron, the title in Fraunces `display`, one line, controls on the right ([Patterns](./patterns.mdx#page-headers)) |
+| `SoftSection` | A ruled block: a 1px `--lx-border-interactive` rule above, the title at `text-title-sm`, an action on the title row, the content on the page ground and a `body-sm` muted footnote for explanations |
+| `SoftList`, `SoftListRow` | Rows on the page ground, split by 1px `--lx-border` rules, with no card; a navigation or settings row, its icon on a neutral disc. A row you can open takes the hover tint. `stack` moves the action under the title where the row is too narrow for both, and the title wraps instead of cutting off |
+| `SoftRows` | Receipt rows: label left, value right in tabular figures |
+| `Notice` | A status or a gate: a 2px leading rule in the status colour, title, one line on the ground, the way out (`info`, `positive`, `warning`, `error`; same `role` and icon as before) |
+| `TintTag` | A small pill, neutral by default; the tones are for labels a person set, never for a state |
+| `StatusText` | A state as a word, with no dot: `neutral` (`--lx-fg-muted`, the normal state), `danger`, `warning`, `success`, `info` ([Patterns](./patterns.mdx#tables)) |
+| `RowActions` | A row's actions behind their checks: a menu named "Actions for \{row\}" for two or more, a `TextAction` for one, nothing for none; the destructive item last after a separator ([Patterns](./patterns.mdx#tables)) |
+| `TextAction` | A text button in `--lx-fg-muted` for a section or card link; hover turns it to `--lx-fg` and moves its arrow 3px, with no background |
+| `SoftMeter`, `Sparkline` | A labelled meter; a daily series |
+| `Keycap` | A key: Instrument Sans `label`, radius step 1, a 1px `--lx-border-strong` edge |
+
+## Shell, toasts and data parts
+
+- **Shell:** `web/src/components/shell/AppShell.tsx` (`ConsoleLayout` 1200px wide, `AccountLayout` 880px), laid out as
+  shadcn's sidebar-08 block with a skip link. The sidebar (`web/src/components/Sidebar.tsx`) sits on the page ground
+  (`--lx-bg`): the deployment's logo and environment badge at the top, then a collapsible section per area (Overview,
+  People, Apps, Security, Activity, Deployment, Your account) with its pages under it on a 1px rule, the current page
+  marked by a gold dot over a 10% wash of the lit colour, and at the bottom the phase line and the account menu (Your
+  account, colour mode, Sign out). The phase line is a 20px `HalftoneMoon` and tonight's phase name in `caption`
+  ("Waning crescent tonight"), plain text, not a control. The page sits on an inset panel (`--lx-surface`, step 5
+  corners, a 1px `--lx-border` edge, no shadow). The bar with the sidebar toggle and a breadcrumb (section, then
+  page) is the first child of the page frame's scroll area, sticky and 56px tall: over the sky panel it is
+  transparent and draws in night colours, and when the panel's dotted edge has passed under it (`data-scrolled`,
+  set from an `IntersectionObserver`, no scroll listener) it takes the inset's ground and a rule. Below 1024px the
+  sidebar starts hidden; below 768px it opens as a sheet. The sections and their pages live in
+  `web/src/components/shell/nav.ts`. Pages render `SoftPage` and `SoftPageHeader` inside it; the header is drawn
+  into the panel, and a page without one gets the route's title there.
+- **Sky panel and moon:** `web/src/components/art/SkyPanel.tsx`, drawn by `shell/page-frame.tsx` only, and
+  `HalftoneMoon` (`web/src/components/art/HalftoneMoon.tsx`, used only by the panel and the sidebar), with tonight's
+  phase from `web/src/lib/moon.ts`. The wrapper always carries `dark`, so every token under it is night's; its layers
+  are `aria-hidden` and nothing on it moves. A destructive action never sits on it: `SoftPageHeader` warns in
+  development when it is given one, and the page holds it. One moon per view: `EmptyState` draws none.
+- **Toasts:** `toast.success(…)`, `toast.error(…)` or `toast(message, { action })` from `web/src/lib/toast.ts`,
+  rendered by `ToastHost`.
+- **Data parts:** `kpi`, `stat`, `rolling-number` and `range-meter`, vendored in `web/src/components/panelui/` (see
+  its `UPSTREAM.md`), for the console's overview and the like.
+
+## shadcn primitives
+
+Vendored from shadcn/ui's Base UI style, copied by hand and restyled to read the tokens; local changes are listed in
+`web/src/components/shadcn/UPSTREAM.md`. The parts: alert, avatar, badge, breadcrumb, button, card, checkbox,
+collapsible, combobox, dialog, dropdown-menu, field, input, input-group, label, popover, radio-group, scroll-area,
+select, separator, sheet, sidebar, skeleton, spinner, switch, table, tabs, textarea, toggle, toggle-group and tooltip.
+The sidebar, collapsible and breadcrumb are for the shell only. Use the soft kit's `Card`, `Skeleton` and
+`Notice` rather than the shadcn `card`, `skeleton` and `alert`.
+
+What the restyling changed:
+
+- Fills, text and borders read the semantic tokens through Tailwind colours mapped in `web/src/index.css`
+  (`bg-primary` is `--lx-solid`, `text-muted-foreground` is `--lx-fg-muted`, `bg-overlay` is `--lx-overlay`).
+- Sizes, corners and shadows are the scales: fields (`input`, `textarea`, the `select` trigger, `input-group`, the
+  combobox chips) are `text-input` with `rounded-control`, `--lx-input-bg` and a 1px `--lx-border-strong` border;
+  popups, menus and the rest use the radius steps. The parts' own focus rings are removed in favour of the one focus
+  style.
+- Menus (`dropdown-menu`, `select`) are radius step 3 with step 2 items; a destructive item reads `--lx-danger-fg` and
+  goes last, after a separator. `tooltip` is `--lx-fg` with `--lx-bg` text and no shadow. `dialog` and `sheet` are step
+  4 and their titles are the display face. `tabs` draw a 2px `--lx-fg` underline under the active tab on a 1px rule,
+  with `--lx-fg` text. `table` has no card: 44px rows, 1px `--lx-border` rules, a `label` header in `--lx-fg-muted`,
+  tabular figures.
+- Tailwind's `rounded-xl`, `rounded-2xl` and `rounded-3xl` map to radius steps 3, 4 and 5 (`web/src/index.css`), so
+  they follow the corner factor; `npm run check:design` refuses new uses.
+- Code: `code` and `pre` are JetBrains Mono in the console and account center and the system monospace on the hosted
+  pages, with radius step 1 inline and step 3 in a block (a `@layer base` rule in `web/src/index.css`).
+- Overlay animations come from `data-starting-style` and `data-ending-style`.
+- The active tab's label is `--lx-on-solid`, so a pale accent stays readable.
+- `input` carries `data-lx-part="input"` and `data-lx-state` (`error` when invalid, `disabled`); in an input group the
+  group's box is the `input` part.

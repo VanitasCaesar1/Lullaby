@@ -1,5 +1,5 @@
 //! `/admin/management-keys`: the Owner's console page for the admin API's bearer credentials
-//! (docs/src/advanced/management-api.md, `crate::management_keys` for how a key is checked).
+//! (site/content/docs/operations/management-api.mdx, `crate::management_keys` for how a key is checked).
 //!
 //! - `GET` lists every key (never a secret: the id, a display form and the last four).
 //! - `POST {name, scopes, expires_in_days}` creates one and returns its secret once. It spends a

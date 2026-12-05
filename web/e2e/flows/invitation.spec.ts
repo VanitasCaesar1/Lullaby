@@ -2,11 +2,14 @@
  * An organization invitation (`/invite/:token`): the emailed link sends a signed-out person to sign in, then accepts
  * the invitation for the account they signed in with. A different account is told so.
  */
+import { DROPS_SECURE_COOKIES, dropsSecureCookiesOnLocalhost } from '../env'
 import { expect, test } from '../fixtures'
 import { call } from '../fixtures/api'
 import { Hosted } from '../fixtures/hosted'
 
 test.describe('invitation', () => {
+  test.skip(({ browserName }) => dropsSecureCookiesOnLocalhost(browserName), DROPS_SECURE_COOKIES)
+
   async function invite(owner: { tokens: { access_token: string } }, inviteeEmail: string, ip: string, mailbox: import('../capture').Mailbox) {
     const since = Date.now() - 500
     const suffix = Math.random().toString(36).slice(2, 8)

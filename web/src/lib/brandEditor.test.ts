@@ -85,7 +85,13 @@ describe('the preview of a draft', () => {
     const b = layerBrand(DEFAULT_BRAND, { font: 'custom', custom_font_url: FONT })
     expect(b.font).toBe('custom')
     expect(b.customFontUrl).toBe(FONT)
-    expect(layerBrand(DEFAULT_BRAND, { font: 'serif' }).fontStack).toContain('Charter')
+    const serif = layerBrand(DEFAULT_BRAND, { font: 'serif' })
+    expect(serif.fontStack).toContain('Charter')
+    expect(serif.fontDisplayStack).toBe(serif.fontStack)
+    // Back to the default font: Instrument Sans for text and Fraunces for titles.
+    const back = layerBrand(serif, { font: 'default' })
+    expect(back.fontStack).toContain('Instrument Sans')
+    expect(back.fontDisplayStack).toContain('Fraunces Lullaby')
   })
 })
 

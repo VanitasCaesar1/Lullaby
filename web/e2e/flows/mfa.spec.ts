@@ -1,7 +1,7 @@
 /**
  * The second factor (§1.2, "before the token"): an authenticator code or a backup code after the first factor, a
  * challenge that expires, and a challenge a wrong answer does not burn. Passkeys need Chromium's virtual
- * authenticator and are not covered here (see the harness notes in docs/src/contributing/development.md).
+ * authenticator and are not covered here (see the harness notes in site/content/docs/contributing/development.mdx).
  */
 import { MFA_CHALLENGE_TTL_SECS } from '../env'
 import { expect, test } from '../fixtures'

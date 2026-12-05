@@ -1,6 +1,6 @@
 /**
  * An organization's branding: what its sign-ins look like (server: `crates/api/src/handlers/org_branding.rs`; docs:
- * `docs/src/advanced/branding.md`, "Organizations"). Only these fields; the rest of the page is the deployment's and
+ * `site/content/docs/operations/branding.mdx`, "Organizations"). Only these fields; the rest of the page is the deployment's and
  * the app's. The form rules live here so they are tested without a DOM.
  */
 

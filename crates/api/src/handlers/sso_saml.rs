@@ -1145,7 +1145,7 @@ fn first_value<'a>(identity: &'a VerifiedSamlIdentity, attribute: &str) -> Optio
 
 /// The names identity providers give the attributes Lullaby reads, tried when the mapped name is
 /// not in the assertion: Microsoft Entra ID's claim URIs, the OIDs of eduPerson / ADFS /
-/// Shibboleth, and the plain names Okta and Google use. docs/src/advanced/sso-okta-entra.md.
+/// Shibboleth, and the plain names Okta and Google use. site/content/docs/enterprise/sso-okta-entra.mdx.
 mod aliases {
     pub const EMAIL: &[&str] = &[
         "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress",

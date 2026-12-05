@@ -1100,7 +1100,7 @@ mod tests {
     }
 
     // ── Sign-in links sent by the console and by a machine client ────────────────────────────
-    // (`docs/src/advanced/machine-clients.md`)
+    // (`site/content/docs/clients/machine-clients.mdx`)
 
     const MACHINE_SECRET: &str = crate::test_http::TEST_MACHINE_SECRET;
 

@@ -1,4 +1,4 @@
-//! An organization's webhooks through the real router (`docs/src/advanced/webhooks.md`): who may
+//! An organization's webhooks through the real router (`site/content/docs/clients/webhooks.mdx`): who may
 //! manage them, the anchored step-up proof, the owner-only personal-data rules, the allow-list,
 //! the URL checks, the cap and the budget, another organization's ids, a platform administrator's
 //! narrow power, the one-time secret and the audit trail.

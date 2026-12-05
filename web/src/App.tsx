@@ -171,7 +171,7 @@ function AdminGuard({ children }: { children: React.ReactNode }) {
   const [state] = useAuth()
   const navigate = useNavigate()
   // An administrator needs a second factor: the server says so on any admin call, and the console sends them to set one
-  // up (the account pages stay open to them; see docs/src/advanced/admin-console.md).
+  // up (the account pages stay open to them; see site/content/docs/operations/admin-console.mdx).
   React.useEffect(() => {
     const go = () => navigate('/account/security?mfa=required', { replace: true })
     window.addEventListener(ADMIN_MFA_EVENT, go)
@@ -247,15 +247,15 @@ function PageFallback({ title }: { title: string }) {
   )
 }
 
-/** The shell while its chunk loads: the sidebar's width, the top bar's height and the page column. */
+/** The shell while its chunk loads: the sidebar's width, the inset page, its bar's height and the page column. */
 function ShellFallback({ title, width }: { title: string; width: 'console' | 'account' }) {
   return (
-    <div className="flex h-screen overflow-hidden bg-[var(--lx-bg)]">
-      <div className="w-[72px] shrink-0 p-3 lg:w-[248px]">
+    <div className="flex h-svh overflow-hidden bg-sidebar">
+      <div className="hidden w-(--sidebar-width) shrink-0 p-2 lg:block">
         <Skeleton className="h-full rounded-5" />
       </div>
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="h-16 shrink-0" />
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-background md:m-2 md:rounded-5 md:shadow-raised lg:ml-0">
+        <div className="h-14 shrink-0" />
         <div className={width === 'console' ? 'mx-auto w-full max-w-[1200px]' : 'mx-auto w-full max-w-[880px]'}>
           <PageFallback title={title} />
         </div>

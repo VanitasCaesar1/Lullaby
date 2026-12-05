@@ -1,0 +1,14 @@
+{
+  "title": "Concepts",
+  "pages": [
+    "authentication",
+    "sign-in-methods",
+    "oauth2",
+    "oidc",
+    "2fa",
+    "step-up",
+    "organizations",
+    "org-roles",
+    "user-metadata"
+  ]
+}

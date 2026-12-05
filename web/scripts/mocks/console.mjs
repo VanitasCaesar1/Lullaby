@@ -1,7 +1,8 @@
 // Mock data for the admin console pages (src/pages/dashboard). Shapes follow src/lib/api.ts and api-helpers.ts.
 // Volumes are realistic on purpose: 57 users, 312 security events, long emails, a suspended and a locked user.
 // `consoleRoutes` is spread in front of the shared routes in index.mjs, so these answers win for console URLs.
-const now = Date.now()
+import { VISUAL_NOW } from './clock.mjs'
+const now = VISUAL_NOW
 const ago = (mins) => new Date(now - mins * 60_000).toISOString()
 const ahead = (mins) => new Date(now + mins * 60_000).toISOString()
 const ok = (body) => ({ status: 200, body })

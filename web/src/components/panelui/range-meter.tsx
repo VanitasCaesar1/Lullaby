@@ -53,7 +53,7 @@ const rangeMeterVariants = tv({
   slots: {
     // Room above the ruler for the tag, so the tag is inside the control's
     // own box and cannot be clipped by whatever the meter sits in.
-    root: 'relative w-full touch-none select-none rounded-2xl pt-9 outline-none rtl:[--pu-dir:-1] ',
+    root: 'relative w-full touch-none select-none rounded-4 pt-9 outline-none rtl:[--pu-dir:-1] ',
     ruler: 'relative flex h-10 items-end justify-between',
     tick: 'w-[3px] rounded-full transition-[height,background-color,opacity,box-shadow] duration-200 ease-out motion-reduce:transition-none',
     marker:

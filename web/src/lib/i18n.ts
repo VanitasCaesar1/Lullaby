@@ -1,6 +1,6 @@
 /**
  * The language of the hosted pages (sign-in, sign-up, codes, consent, device): English and Hindi. The account
- * pages and the console stay English for now. Docs: docs/src/advanced/languages.md.
+ * pages and the console stay English for now. Docs: site/content/docs/operations/languages.mdx.
  *
  * Which language: the `ui_locales` parameter (OpenID Connect; `/authorize` forwards it), then the one the person picked
  * here (kept in this browser), then the one the server chose for the page (from `Accept-Language`, else the

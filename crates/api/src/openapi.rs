@@ -225,7 +225,7 @@ impl Modify for BearerScheme {
     }
 }
 
-/// The path prefixes the four apps call (`docs/src/api/openapi.md` section 1 gives
+/// The path prefixes the four apps call (`site/content/docs/api/openapi.mdx` section 1 gives
 /// globs and prose, not paths). `every_app_called_route_is_documented` fails for a `Public` or
 /// `Protected` route under one of these that `ApiDoc` does not document, so a new route the apps
 /// use cannot ship without an entry. `/internal/*` and `/admin/*` are left out of the public
@@ -490,7 +490,7 @@ impl Modify for ManagementKeyScheme {
                     .scheme(HttpAuthScheme::Bearer)
                     .bearer_format("lsa_<live|dev>_<id>.<secret>")
                     .description(Some(
-                        "A management key, or the console's browser session. See docs/src/advanced/management-api.md for the scopes each route needs.",
+                        "A management key, or the console's browser session. See site/content/docs/operations/management-api.mdx for the scopes each route needs.",
                     ))
                     .build(),
             ),
@@ -498,7 +498,7 @@ impl Modify for ManagementKeyScheme {
     }
 }
 
-/// The management API (`docs/src/advanced/management-api.md`): the management keys (console
+/// The management API (`site/content/docs/operations/management-api.mdx`): the management keys (console
 /// session only) and the application routes a key with `admin:clients` calls. Not served by any
 /// route; committed at `packages/auth-client/openapi.management.json`.
 #[derive(OpenApi)]

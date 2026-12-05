@@ -1,0 +1,1033 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+
+/*
+  Lullaby's colours are the product's (site/content/docs/design/colour.mdx), read from app/lx-tokens.css. The website's
+  type: Fraunces with its SOFT axis up for headings, Instrument Sans for text, JetBrains Mono for code. The faces are
+  loaded in app/layout.tsx (next/font/local), which sets --font-display-face, --font-sans-face and --font-mono-face
+  on <html> (each already lists its fallbacks; the ones here only apply if that class is missing). The landing page reads these three tokens too.
+*/
+@theme {
+  --font-sans: var(--font-sans-face, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif);
+  --font-display: var(--font-display-face, ui-serif, Georgia, serif);
+  --font-mono: var(--font-mono-face, ui-monospace, 'SF Mono', Menlo, Consolas, monospace);
+}
+
+/* The docs read the product's table (app/lx-tokens.css, generated from web/scripts/gen-tokens.mjs): paper in light, night
+   under .dark. Fumadocs's own names map to it here; nothing in this file declares an --lx-* value. Gold (--lx-lit)
+   marks the current thing only. */
+:root {
+  --color-fd-background: var(--lx-bg);
+  --color-fd-foreground: var(--lx-fg);
+  --color-fd-muted: var(--lx-bg-subtle);
+  --color-fd-muted-foreground: var(--lx-fg-muted);
+  --color-fd-popover: var(--lx-surface);
+  --color-fd-popover-foreground: var(--lx-fg);
+  --color-fd-card: var(--lx-surface);
+  --color-fd-card-foreground: var(--lx-fg);
+  --color-fd-border: var(--lx-border);
+  --color-fd-primary: var(--lx-accent-fg);
+  --color-fd-primary-foreground: var(--lx-on-solid);
+  --color-fd-secondary: var(--lx-bg-subtle);
+  --color-fd-secondary-foreground: var(--lx-fg);
+  --color-fd-accent: var(--lx-hover);
+  --color-fd-accent-foreground: var(--lx-fg);
+  --color-fd-ring: var(--lx-ring);
+  --color-fd-overlay: var(--lx-overlay);
+
+  color-scheme: light;
+  scrollbar-color: var(--lx-border-interactive) transparent;
+}
+
+.dark,
+.dark #nd-sidebar {
+  --color-fd-background: var(--lx-bg);
+  --color-fd-foreground: var(--lx-fg);
+  --color-fd-muted: var(--lx-bg-subtle);
+  --color-fd-muted-foreground: var(--lx-fg-muted);
+  --color-fd-popover: var(--lx-surface);
+  --color-fd-popover-foreground: var(--lx-fg);
+  --color-fd-card: var(--lx-surface);
+  --color-fd-card-foreground: var(--lx-fg);
+  --color-fd-border: var(--lx-border);
+  --color-fd-primary: var(--lx-accent-fg);
+  --color-fd-primary-foreground: var(--lx-on-solid);
+  --color-fd-secondary: var(--lx-bg-subtle);
+  --color-fd-secondary-foreground: var(--lx-fg);
+  --color-fd-accent: var(--lx-hover);
+  --color-fd-accent-foreground: var(--lx-fg);
+  --color-fd-ring: var(--lx-ring);
+  --color-fd-overlay: var(--lx-overlay);
+}
+.dark #nd-sidebar {
+  --color-fd-background: var(--lx-site-sidebar);
+  --color-fd-muted: var(--lx-site-sidebar);
+}
+
+.dark {
+  color-scheme: dark;
+}
+
+/* ------------------------------------------------------------------------------------------------ ground */
+
+body {
+  font-family: var(--font-sans);
+  font-kerning: normal;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: var(--lx-site-selection);
+}
+
+/* The docs' night (components/docs/docs-sky.tsx): the sky's blue rising at the top of the page and a few stars in it,
+   one picture behind the header that scrolls away. Below it the page has a flat ground. */
+.docs-sky {
+  display: none;
+}
+.dark .docs-sky {
+  display: block;
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: -1;
+  height: 520px;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(80% 62% at 50% -14%, rgb(34 56 200 / 0.22), transparent 72%);
+  mask-image: linear-gradient(#000 55%, transparent);
+}
+.docs-sky svg {
+  display: block;
+  position: absolute;
+  inset: 0 0 auto 0;
+  /* Stars only in the strip above the page's title, where no text is ever set. */
+  height: 56px;
+  mask-image: linear-gradient(#000 0, #000 40px, transparent 56px);
+}
+@media (max-width: 639px) {
+  .docs-sky svg {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------------ type */
+
+code,
+kbd,
+samp,
+pre {
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+  font-feature-settings: 'calt' 0;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+}
+
+p,
+li,
+dd,
+figcaption {
+  text-wrap: pretty;
+}
+
+table td,
+table th {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Page titles and h2 in the display face, axes set by hand so every engine draws the same cut. */
+#nd-page h1,
+#nd-page .prose h2 {
+  font-family: var(--font-display);
+  text-rendering: optimizeLegibility;
+}
+#nd-page h1 {
+  font-size: 40px;
+  line-height: 1.08;
+  font-weight: 480;
+  font-variation-settings: 'opsz' 72, 'SOFT' 100, 'WONK' 0;
+  letter-spacing: -0.022em;
+  margin-bottom: 8px;
+  margin-left: -0.02em;
+}
+/* The line under the title: the page's description, or its own short opening paragraph. */
+#nd-page .lx-lede,
+#nd-page .prose.lx-lede-first > p:first-child {
+  font-size: 18px;
+  line-height: 1.55;
+  color: var(--color-fd-muted-foreground);
+  text-wrap: pretty;
+}
+#nd-page .lx-lede {
+  max-width: 36rem;
+  margin-bottom: 0;
+  margin-top: -4px;
+}
+#nd-page .prose.lx-lede-first > p:first-child {
+  margin-top: -4px;
+}
+@media (max-width: 639px) {
+  #nd-page .lx-lede,
+  #nd-page .prose.lx-lede-first > p:first-child {
+    font-size: 17px;
+  }
+}
+#nd-page .prose h2 {
+  font-size: 27px;
+  line-height: 1.2;
+  font-weight: 520;
+  font-variation-settings: 'opsz' 36, 'SOFT' 100, 'WONK' 0;
+  letter-spacing: -0.016em;
+  margin-top: 56px;
+  margin-bottom: 16px;
+  scroll-margin-top: 96px;
+}
+#nd-page .prose :is(h2, h3, h4) {
+  scroll-margin-top: 96px;
+}
+#nd-page .prose h3 {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-top: 36px;
+  margin-bottom: 10px;
+}
+#nd-page .prose h4 {
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+@media (max-width: 639px) {
+  #nd-page h1 {
+    font-size: 32px;
+  }
+  #nd-page .prose h2 {
+    font-size: 23px;
+    margin-top: 44px;
+  }
+}
+
+/* One measure for the article. Text blocks hold a line to about 75 characters (36rem of Instrument Sans at 16px, which
+   sets about 7.6px a character; `ch` in this face is wider than the average letter, so 72ch would be 100). The article
+   is 40rem inside its padding (Fumadocs' px-4, md:px-6, xl:px-8), so code blocks and tables end 4rem past the text and
+   share one edge close to it; a table that needs more scrolls inside its own region. */
+#nd-page {
+  --site-article-pad: 1rem;
+  max-width: calc(40rem + 2 * var(--site-article-pad));
+}
+@media (min-width: 768px) {
+  #nd-page {
+    --site-article-pad: 1.5rem;
+  }
+}
+@media (min-width: 1280px) {
+  #nd-page {
+    --site-article-pad: 2rem;
+  }
+}
+#nd-page .prose {
+  font-size: 16px;
+  line-height: 1.7;
+}
+#nd-page .prose > :first-child {
+  margin-top: 0;
+}
+#nd-page .prose > :where(p, ul, ol, blockquote, h2, h3, h4) {
+  max-width: 36rem;
+}
+#nd-page .prose p {
+  hanging-punctuation: first;
+}
+#nd-page .prose li {
+  margin-block: 6px;
+}
+#nd-page .prose :where(ul, ol) > li::marker {
+  color: var(--color-fd-muted-foreground);
+}
+
+/* Links in running text: always underlined, so colour is never the only signal. */
+#nd-page .prose a:not([data-card]) {
+  color: var(--color-fd-primary);
+  font-weight: 450;
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  transition: text-decoration-color var(--lx-duration-fast) var(--lx-ease-out);
+}
+#nd-page .prose a:not([data-card]):hover {
+  text-decoration-color: currentColor;
+}
+#nd-page a:focus-visible,
+#nd-sidebar a:focus-visible {
+  outline: 2px solid var(--color-fd-ring);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* Heading anchors: the shipped copy button, shown on hover or focus, muted; always visible where there is no hover. */
+#nd-page .prose :is(h2, h3, h4) > button {
+  color: var(--color-fd-muted-foreground);
+}
+@media (hover: none) {
+  #nd-page .prose :is(h2, h3, h4) > button {
+    opacity: 0.55;
+  }
+}
+
+/* Inline code: a chip on the muted ground, no border. */
+#nd-page .prose :not(pre) > code {
+  font-size: 0.875em;
+  padding: 0.12em 0.36em;
+  border: 0;
+  border-radius: 5px;
+  background: var(--color-fd-muted);
+  /* A chip that wraps keeps its padding and radius on both lines, and a long token breaks rather than overflows. */
+  overflow-wrap: anywhere;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+#nd-page .prose :is(h1, h2, h3, h4) code {
+  font-size: 0.86em;
+  padding: 0;
+  background: none;
+}
+#nd-page .prose a:not([data-card]) > code {
+  color: inherit;
+}
+
+/* ------------------------------------------------------------------------------------------------ notes */
+
+/* A Markdown blockquote is a note: upright text in a quiet bordered box, no quotation marks and no coloured edge. */
+#nd-page .prose blockquote {
+  max-width: 36rem;
+  margin-block: 24px;
+  text-wrap: pretty;
+  padding: 14px 18px;
+  font-style: normal;
+  font-weight: 400;
+  quotes: none;
+  color: var(--color-fd-foreground);
+  background: var(--color-fd-card);
+  border: 1px solid var(--color-fd-border);
+  border-radius: 12px;
+}
+#nd-page .prose blockquote p {
+  margin: 0;
+}
+#nd-page .prose blockquote p + p {
+  margin-top: 12px;
+}
+#nd-page .prose blockquote p:first-of-type::before,
+#nd-page .prose blockquote p:last-of-type::after {
+  content: none;
+}
+
+/* The Callout component, for pages that use it: the same quiet box; its type shows in the icon's colour, not an edge. */
+#nd-page .prose div:has(> [role='none'].w-0\.5) {
+  border-radius: 12px;
+  padding: 14px 18px 14px 14px;
+  color: var(--color-fd-foreground);
+}
+#nd-page .prose div:has(> [role='none'].w-0\.5) {
+  border: 1px solid var(--color-fd-border);
+  background: var(--color-fd-card);
+}
+#nd-page .prose div:has(> [role='none'].w-0\.5) > [role='none'] {
+  display: none;
+}
+#nd-page .prose div:has(> [role='none'].w-0\.5) > :is(svg) {
+  width: 16px;
+  height: 16px;
+}
+
+/* ------------------------------------------------------------------------------------------------ code */
+
+figure.shiki {
+  --padding-left: 18px;
+  margin-block: 24px;
+  background: var(--lx-site-surface);
+  border: 1px solid var(--color-fd-border);
+  border-radius: 12px;
+  box-shadow: none;
+}
+figure.shiki > div[tabindex='0'] {
+  padding-block: 16px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  --site-fade: 0px;
+}
+figure.shiki pre {
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+/* A titled block: a 40px header row with the title in mono, set off by a hairline. */
+figure.shiki > div:has(> figcaption) {
+  height: 40px;
+  padding-inline: 18px 12px;
+  border-bottom: 1px solid var(--color-fd-border);
+}
+figure.shiki figcaption {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--color-fd-muted-foreground);
+}
+figure.shiki > div:has(> figcaption) + div[tabindex='0'] {
+  padding-block: 14px;
+}
+
+/* The copy button: 32px with a 44px hit area; shown on hover or focus where there is a pointer, always on touch. */
+figure.shiki button[aria-live] {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  transition: opacity var(--lx-duration-base) var(--lx-ease-out), color var(--lx-duration-fast) var(--lx-ease-out),
+    transform var(--lx-duration-fast) var(--lx-ease-out);
+}
+figure.shiki button[aria-live]::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+figure.shiki button[aria-live]:active {
+  transform: scale(0.96);
+}
+figure.shiki > div:not(:has(> figcaption)):has(> button) {
+  top: 8px;
+  right: 8px;
+  border-radius: 8px;
+}
+@media (hover: hover) and (pointer: fine) {
+  figure.shiki button[aria-live] {
+    opacity: 0;
+  }
+  figure.shiki:hover button[aria-live],
+  figure.shiki:focus-within button[aria-live],
+  figure.shiki button[aria-live][data-checked] {
+    opacity: 1;
+  }
+}
+
+/* Long lines scroll inside the block; a 24px fade at the right edge shows while there is more to scroll (where the
+   browser supports scroll-driven animations; elsewhere the edge is plain). */
+@property --site-fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes lx-fade-out {
+  from {
+    --site-fade: 24px;
+  }
+  to {
+    --site-fade: 0px;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  figure.shiki > div[tabindex='0'],
+  #nd-page .prose div:has(> table) {
+    mask-image: linear-gradient(90deg, #000 calc(100% - var(--site-fade)), transparent);
+    animation: lx-fade-out linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+
+/* A paragraph of nothing but bold text (marked lx-label in page.tsx) that opens a list is that list's label: close to
+   its list, clear of the one above. Only paragraphs directly followed by a list count, so a bold lead-in before a code
+   block or a table is left as it is. */
+#nd-page .prose > p.lx-label:has(+ :is(ul, ol)) {
+  margin: 28px 0 6px;
+  font-weight: 600;
+  color: var(--color-fd-foreground);
+}
+#nd-page .prose > p.lx-label + :is(ul, ol) {
+  margin-top: 0;
+}
+
+/* ------------------------------------------------------------------------------------------------ tables */
+
+#nd-page .prose div:has(> table) {
+  margin-block: 24px;
+}
+#nd-page .prose table {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  border-collapse: collapse;
+  overflow: visible;
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+#nd-page .prose :is(th, td) {
+  padding: 10px 14px 10px 0;
+  border: 0;
+  text-align: left;
+  vertical-align: top;
+}
+#nd-page .prose th {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-fd-muted-foreground);
+  background: var(--color-fd-background);
+  /* A shadow, not a border: collapsed borders do not travel with a sticky header. */
+  box-shadow: inset 0 -1px 0 var(--lx-border-interactive);
+  white-space: nowrap;
+}
+#nd-page .prose td {
+  border-bottom: 1px solid var(--color-fd-border);
+}
+#nd-page .prose :is(th, td):last-child {
+  padding-right: 0;
+}
+#nd-page .prose td code {
+  overflow-wrap: anywhere;
+}
+#nd-page .prose tbody tr:last-child td {
+  border-bottom: 0;
+}
+#nd-page .prose td:first-child > code {
+  padding: 0;
+  background: none;
+  white-space: nowrap;
+}
+@media (hover: hover) and (pointer: fine) {
+  #nd-page .prose tbody tr:hover > td {
+    background: var(--lx-hover);
+  }
+}
+/* The error table (four columns: code, status, audience, meaning) stacks the meaning under the code on a phone or
+   tablet, so no column is squeezed to a sliver. Other four-column tables hold prose of their own and keep their
+   columns; so do tables with three columns or fewer. Scoped to the page by components: app/docs/[[...slug]]/page.tsx. */
+@media (max-width: 899px) {
+  #nd-page .lx-stack-table div:has(> table th:nth-child(4)) {
+    overflow: visible;
+    mask-image: none;
+    animation: none;
+  }
+  #nd-page .lx-stack-table table:has(th:nth-child(4)):not(:has(th:nth-child(5))) thead {
+    display: none;
+  }
+  #nd-page .lx-stack-table table:has(th:nth-child(4)):not(:has(th:nth-child(5))) tr {
+    display: grid;
+    /* Fixed widths for the status and the audience (account, admin or hosted), so both read as columns down the
+       table even though each row is its own grid. */
+    grid-template-columns: minmax(0, 1fr) 3ch 4.25rem;
+    column-gap: 14px;
+    font-variant-numeric: tabular-nums;
+    padding-block: 10px;
+    border-bottom: 1px solid var(--color-fd-border);
+  }
+  #nd-page .lx-stack-table table:has(th:nth-child(4)):not(:has(th:nth-child(5))) tbody tr:last-child {
+    border-bottom: 0;
+  }
+  #nd-page .lx-stack-table table:has(th:nth-child(4)):not(:has(th:nth-child(5))),
+  #nd-page .lx-stack-table table:has(th:nth-child(4)):not(:has(th:nth-child(5))) tbody {
+    display: block;
+  }
+  #nd-page .lx-stack-table table:has(th:nth-child(4)):not(:has(th:nth-child(5))) td {
+    padding: 0;
+    border: 0;
+  }
+  #nd-page .lx-stack-table table:has(th:nth-child(4)):not(:has(th:nth-child(5))) td:first-child > code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #nd-page .lx-stack-table table:has(th:nth-child(4)):not(:has(th:nth-child(5))) td:nth-child(4) {
+    grid-column: 1 / -1;
+    margin-top: 4px;
+    color: var(--color-fd-muted-foreground);
+  }
+}
+/* Where the table fits, its header stays under the top of the window (a scroll container would hold it back, so the
+   narrow layout keeps the horizontal scroll instead). */
+@media (min-width: 1024px) {
+  #nd-page .prose div:has(> table) {
+    overflow: visible;
+    mask-image: none;
+    animation: none;
+  }
+  #nd-page .prose th {
+    position: sticky;
+    top: var(--fd-docs-row-3, 0px);
+    z-index: 1;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------------ sidebar */
+
+#nd-sidebar,
+#nd-sidebar-mobile {
+  background: var(--lx-site-sidebar);
+  border-color: var(--color-fd-border);
+}
+:is(#nd-sidebar, #nd-sidebar-mobile) [data-radix-scroll-area-viewport] {
+  padding-top: 8px;
+}
+:is(#nd-sidebar, #nd-sidebar-mobile) [data-radix-scroll-area-viewport] > div > p {
+  margin-top: 28px;
+  margin-bottom: 6px;
+  padding-inline: 12px !important;
+  font-size: 12.5px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--color-fd-foreground) 92%, transparent);
+}
+:is(#nd-sidebar, #nd-sidebar-mobile) [data-radix-scroll-area-viewport] > div > p:first-child {
+  margin-top: 0;
+}
+/* The item's own inline start padding (8px, deeper in folders) is replaced by 12px; the sidebar has no folders. */
+:is(#nd-sidebar, #nd-sidebar-mobile) [data-radix-scroll-area-viewport] > div > a {
+  min-height: 34px;
+  padding: 0 12px !important;
+  border-radius: 8px;
+  font-size: 14.5px;
+  line-height: 1.3;
+  font-weight: 450;
+  color: var(--color-fd-muted-foreground);
+  transition: color var(--lx-duration-fast) var(--lx-ease-out), background-color var(--lx-duration-fast) var(--lx-ease-out);
+}
+:is(#nd-sidebar, #nd-sidebar-mobile) [data-radix-scroll-area-viewport] > div > a:hover {
+  color: var(--color-fd-foreground);
+  background: var(--color-fd-accent);
+}
+:is(#nd-sidebar, #nd-sidebar-mobile) [data-radix-scroll-area-viewport] > div > a[data-active='true'] {
+  color: var(--color-fd-foreground);
+  font-weight: 600;
+  background: var(--lx-site-active);
+}
+/* The current page is the lit one: a small gold full moon at the end of its row. */
+:is(#nd-sidebar, #nd-sidebar-mobile) [data-radix-scroll-area-viewport] > div > a[data-active='true']::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-inline-start: auto;
+  border-radius: 50%;
+  background: var(--lx-lit);
+}
+@media (pointer: coarse) {
+  :is(#nd-sidebar, #nd-sidebar-mobile) [data-radix-scroll-area-viewport] > div > a {
+    min-height: 44px;
+  }
+}
+
+/* The phone's header and the contents bar sit over the page: fully opaque, so nothing reads through the wordmark. */
+#nd-subnav,
+[data-toc-popover] > header {
+  background-color: var(--color-fd-background);
+  backdrop-filter: none;
+}
+
+/* The sidebar's foot: the GitHub link and the theme switch sit on the sidebar ground, not in a box that reads as a
+   second search field. */
+#nd-sidebar div:has(+ .lx-foot-links) {
+  padding-inline: 0;
+  border: 0;
+  background: none;
+}
+
+/* The project's own files, as quiet text links. */
+.lx-foot-links {
+  display: flex;
+  gap: 4px 16px;
+  margin-top: 12px;
+}
+.lx-foot-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  font-size: 13.5px;
+  color: var(--color-fd-muted-foreground);
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  transition: color var(--lx-duration-fast) var(--lx-ease-out);
+}
+.lx-foot-links a:hover {
+  color: var(--color-fd-foreground);
+  text-decoration-color: currentColor;
+}
+.lx-foot-links a:focus-visible {
+  outline: 2px solid var(--color-fd-ring);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+@media (pointer: coarse) {
+  .lx-foot-links a {
+    min-height: 44px;
+  }
+}
+
+/* Search button in the sidebar: 40px, with the shortcut in two small keys. */
+[data-search-full] {
+  height: 40px;
+  border-radius: 10px;
+  padding-block: 0;
+  font-size: 14.5px;
+}
+[data-search-full] kbd {
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+[data-search],
+[data-theme-toggle],
+#nd-sidebar a[aria-label='GitHub'] {
+  touch-action: manipulation;
+}
+@media (pointer: coarse) {
+  [data-search],
+  [data-theme-toggle],
+  #nd-subnav button,
+  #nd-sidebar a[aria-label='GitHub'] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  figure.shiki button[aria-live] {
+    opacity: 1;
+  }
+}
+
+/* Tonight's moon in the sidebar footer (components/docs/moon-glyph.tsx). */
+.lx-moon {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  min-height: 16px;
+  color: var(--lx-lit);
+}
+.lx-moon svg {
+  flex: none;
+}
+.lx-moon-text {
+  font-size: 12.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: var(--color-fd-muted-foreground);
+}
+
+/* ------------------------------------------------------------------------------------------------ toc */
+
+#nd-toc,
+[data-toc-popover] {
+  --color-fd-primary: var(--lx-lit);
+}
+#nd-toc h3 {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: color-mix(in srgb, var(--color-fd-foreground) 92%, transparent);
+}
+#nd-toc h3 > svg {
+  display: none;
+}
+#nd-toc a[href^='#'],
+[data-toc-popover-content] a[href^='#'] {
+  padding-block: 6px;
+  font-size: 13.5px;
+  line-height: 1.35;
+  color: var(--color-fd-muted-foreground);
+}
+#nd-toc a[href^='#']:hover,
+[data-toc-popover-content] a[href^='#']:hover {
+  color: var(--color-fd-foreground);
+}
+#nd-toc a[data-active='true'],
+[data-toc-popover-content] a[data-active='true'] {
+  color: var(--color-fd-foreground);
+}
+#nd-toc code,
+[data-toc-popover-content] code {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 12.5px;
+}
+@media (pointer: coarse) {
+  [data-toc-popover-content] a[href^='#'] {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------------ search */
+
+[role='dialog']:has(#fd-search-list) {
+  top: 12vh;
+  max-width: 640px;
+  border-radius: 16px;
+  box-shadow: none;
+  background: var(--color-fd-popover);
+}
+[role='dialog']:has(#fd-search-list)[data-state='open'] {
+  animation: lx-dialog-in var(--lx-duration-base) var(--lx-ease-out);
+}
+[role='dialog']:has(#fd-search-list)[data-state='closed'] {
+  animation: lx-dialog-out var(--lx-duration-exit) var(--lx-ease-out) forwards;
+}
+@keyframes lx-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes lx-dialog-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.bg-fd-overlay {
+  backdrop-filter: blur(6px);
+}
+/* The mobile drawer's overlay comes with a blur and no ground, so the strip of page beside the drawer stayed at full
+   brightness; it takes the same overlay colour as the dialogs. */
+#nd-docs-layout > div.fixed.inset-0.z-40[data-state] {
+  background-color: var(--color-fd-overlay);
+}
+[role='dialog'] input[role='combobox'] {
+  height: 52px;
+  font-size: 16px;
+}
+[role='dialog']:has(#fd-search-list) > div:first-child {
+  padding-block: 0;
+  min-height: 52px;
+}
+#fd-search-list [role='option'],
+#fd-search-list [role='option'] * {
+  font-size: 14.5px;
+}
+#fd-search-list [role='option'] {
+  min-height: 36px;
+  border-radius: 10px;
+}
+@media (pointer: coarse) {
+  #fd-search-list [role='option'] {
+    min-height: 44px;
+  }
+}
+#fd-search-list [role='option'][aria-selected='true'] {
+  background: var(--lx-site-active);
+  color: var(--color-fd-foreground);
+}
+/* A result is a line or two, not a page inside a page: tables lose their box and header, code its chip, and a long
+   paragraph is clamped. */
+#fd-search-list [role='option'] .prose :is(p, td) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  margin: 0;
+}
+#fd-search-list [role='option'] .prose table {
+  display: block;
+  width: auto;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+#fd-search-list [role='option'] .prose :is(thead, th) {
+  display: none;
+}
+#fd-search-list [role='option'] .prose :is(tbody, tr) {
+  display: block;
+}
+#fd-search-list [role='option'] .prose td {
+  display: -webkit-box;
+  padding: 2px 8px 2px 0;
+  border: 0;
+  background: none;
+}
+#fd-search-list [role='option'] .prose code {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 0.92em;
+}
+[role='dialog'] ::highlight(fd-search) {
+  color: var(--lx-lit);
+  text-decoration: none;
+  background: none;
+}
+
+/* ------------------------------------------------------------------------------------------------ page end */
+
+/* The end of a page: an edit link, then previous and next, then the licence line. */
+.lx-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  margin-top: 40px;
+  min-height: 24px;
+  font-size: 14px;
+  color: var(--color-fd-muted-foreground);
+  text-decoration: none;
+  transition: color var(--lx-duration-fast) var(--lx-ease-out);
+}
+.lx-edit:hover {
+  color: var(--color-fd-foreground);
+}
+.lx-pager {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 8px;
+}
+.lx-pager-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 44px;
+  padding: 16px 18px;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 12px;
+  text-decoration: none;
+  transition: border-color var(--lx-duration-fast) var(--lx-ease-out), transform var(--lx-duration-fast) var(--lx-ease-out);
+}
+.lx-pager-card[data-direction='next'] {
+  grid-column: 2;
+  text-align: right;
+}
+.lx-pager[data-single] .lx-pager-card[data-direction='next'] {
+  grid-column: 1 / -1;
+}
+.lx-pager-direction {
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: var(--color-fd-muted-foreground);
+}
+.lx-pager-title {
+  font-size: 16px;
+  line-height: 1.35;
+  font-weight: 600;
+  color: var(--color-fd-muted-foreground);
+  transition: color var(--lx-duration-fast) var(--lx-ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .lx-pager-card:hover {
+    border-color: color-mix(in srgb, var(--color-fd-primary) 60%, transparent);
+  }
+  .lx-pager-card:hover .lx-pager-title {
+    color: var(--color-fd-foreground);
+  }
+}
+.lx-pager-card:active {
+  transform: scale(0.99);
+}
+.lx-pager-title {
+  color: var(--color-fd-foreground);
+}
+.lx-licence {
+  margin-top: 24px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-fd-muted-foreground);
+}
+.lx-licence a {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+.lx-licence a:hover {
+  color: var(--color-fd-foreground);
+  text-decoration-color: currentColor;
+}
+@media (max-width: 639px) {
+  .lx-pager {
+    grid-template-columns: 1fr;
+  }
+  .lx-pager-card[data-direction='next'] {
+    grid-column: 1;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------------ motion */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+  figure.shiki button[aria-live]:active,
+  .lx-pager-card:active {
+    transform: none;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------------ print */
+
+@media print {
+  #nd-sidebar,
+  #nd-sidebar-mobile,
+  #nd-toc,
+  #nd-subnav,
+  [data-toc-popover],
+  [data-sidebar-placeholder],
+  [data-sidebar-panel],
+  .docs-sky,
+  .lx-edit,
+  .lx-pager,
+  figure.shiki button {
+    display: none !important;
+  }
+  html,
+  body,
+  #nd-docs-layout {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  #nd-docs-layout {
+    display: block !important;
+  }
+  #nd-page,
+  #nd-page * {
+    color: #000 !important;
+    background: transparent !important;
+    max-width: none !important;
+  }
+  figure.shiki {
+    border: 1px solid #999 !important;
+    break-inside: avoid;
+  }
+  figure.shiki span {
+    color: #000 !important;
+  }
+  #nd-page .prose a:not([data-card])[href^='http']::after {
+    content: ' (' attr(href) ')';
+    font-size: 0.85em;
+    word-break: break-all;
+  }
+  #nd-page .prose table {
+    break-inside: auto;
+  }
+}

@@ -1,5 +1,5 @@
 //! Administrators managing users from the console (metadata in
-//! `docs/src/concepts/user-metadata.md`).
+//! `site/content/docs/concepts/user-metadata.mdx`).
 //!
 //! Every route here sits behind `admin_middleware` and answers `{"error": ...}` through
 //! [`ApiError`]. Every write is recorded as an audit event with the acting administrator as
@@ -1038,7 +1038,7 @@ pub async fn send_verification(
 }
 
 /// POST /admin/users/:id/sign-in-link: mail the person the existing magic link, to their own
-/// verified address only (`docs/src/advanced/machine-clients.md`). The link is never shown to the
+/// verified address only (`site/content/docs/clients/machine-clients.mdx`). The link is never shown to the
 /// administrator, so this grants no access to the account: it does what the public "email me a
 /// sign-in link" button does, for someone who asks support to press it. Support and up; a
 /// repair like the verification email, so no step-up.

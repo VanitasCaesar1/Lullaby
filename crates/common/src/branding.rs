@@ -70,7 +70,7 @@ pub enum Corners {
 }
 
 impl Corners {
-    /// The radius factor of the corner model (docs/src/design/space-and-radius.md): every radius step is its default
+    /// The radius factor of the corner model (site/content/docs/design/space-and-radius.mdx): every radius step is its default
     /// times this. The hosted frame's CSS uses the same values (web/src/styles/signin-frame.css).
     pub fn radius_factor(self) -> f64 {
         match self {
@@ -82,12 +82,12 @@ impl Corners {
     }
 }
 
-/// The typeface. Every choice but `custom` is either the bundled Manrope or a stack of fonts the
-/// visitor's system already has: no font is fetched from a third party.
+/// The typeface. Every choice but `custom` is either the bundled Instrument Sans (with Fraunces for titles) or a stack
+/// of fonts the visitor's system already has: no font is fetched from a third party.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum Font {
-    /// Manrope, bundled with Lullaby.
+    /// Instrument Sans for text and Fraunces for titles, bundled with Lullaby.
     #[default]
     Default,
     /// The platform's UI font (San Francisco, Segoe UI, Roboto...).
@@ -102,10 +102,13 @@ pub enum Font {
 }
 
 impl Font {
-    /// The CSS `font-family` value.
+    /// The CSS `font-family` value for text. For `Default` it is the table's `fontSans` in
+    /// `web/scripts/gen-tokens.mjs` (a test keeps the two equal).
     pub fn stack(self) -> &'static str {
         match self {
-            Font::Default => "'Manrope Variable', ui-sans-serif, system-ui, sans-serif",
+            Font::Default => {
+                "'Instrument Sans Variable', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif"
+            }
             Font::System => {
                 "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
             }
@@ -122,7 +125,21 @@ impl Font {
             Font::Mono => {
                 "ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, Consolas, 'DejaVu Sans Mono', monospace"
             }
-            Font::Custom => "'Brand Font', 'Manrope Variable', ui-sans-serif, system-ui, sans-serif",
+            Font::Custom => {
+                "'Brand Font', 'Instrument Sans Variable', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif"
+            }
+        }
+    }
+
+    /// The CSS `font-family` value for titles: Fraunces with the book serifs that match its proportions for
+    /// `Default` (the table's `fontDisplay`; a test keeps the two equal), else the same value as [`Self::stack`], so a
+    /// brand that chose a font gets it for titles and text.
+    pub fn display_stack(self) -> &'static str {
+        match self {
+            Font::Default => {
+                "'Fraunces Lullaby', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif"
+            }
+            other => other.stack(),
         }
     }
 }
@@ -323,15 +340,25 @@ impl ResolvedBrand {
         StoredScales {
             inputs: self.scale_inputs.clone(),
             scales: self.scales.clone(),
+            generator: SCALES_GENERATOR,
         }
     }
 }
 
-/// A layer's generated scales and the inputs they came from: a page uses them while the inputs still match.
+/// The version of the scale generator and of Lullaby's default scales. A layer stores it with its scales, and a stored
+/// entry from an older version is not used (the resolver generates from the inputs instead), because the generator
+/// changed what it makes: version 1 has the website's night greys and a grey step 8 that reaches 3:1.
+pub const SCALES_GENERATOR: u32 = 1;
+
+/// A layer's generated scales and the inputs they came from: a page uses them while the inputs still match and the
+/// generator that made them is the current one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StoredScales {
     pub inputs: ScaleInputs,
     pub scales: color::BrandScales,
+    /// [`SCALES_GENERATOR`] when these were made; a row saved before the field existed reads as 0.
+    #[serde(default)]
+    pub generator: u32,
 }
 
 impl ScaleInputs {
@@ -384,6 +411,7 @@ impl ScaleInputs {
         StoredScales {
             inputs: self.clone(),
             scales: self.generate(),
+            generator: SCALES_GENERATOR,
         }
     }
 }
@@ -1031,8 +1059,9 @@ impl ResolvedBrand {
                 .unwrap_or_else(|| o.name.clone())
         });
 
-        // The scales: a layer's stored ones while their inputs match the merged look (the usual case), else made
-        // now (a lower layer changed since that layer was saved).
+        // The scales: a layer's stored ones while their inputs match the merged look and the generator that made them
+        // is the current one (the usual case), else made now (a lower layer changed since that layer was saved, or
+        // the generator did: a row saved before it keeps its inputs and is read, not rewritten).
         let inputs = ScaleInputs::of(&look);
         let stored = [
             org.and_then(|o| o.settings.scales.as_ref()),
@@ -1043,7 +1072,7 @@ impl ResolvedBrand {
         let scales = stored
             .into_iter()
             .flatten()
-            .find(|s| s.inputs == inputs)
+            .find(|s| s.inputs == inputs && s.generator == SCALES_GENERATOR)
             .map(|s| s.scales.clone())
             .unwrap_or_else(|| inputs.generate());
         let hex = |v: &Option<String>| set(v).and_then(|s| color::normalize_hex(&s));
@@ -1292,7 +1321,7 @@ pub struct GateProblem {
     pub suggestion: Option<String>,
 }
 
-/// The save-time gate (docs/src/design/branding.md, "The contrast gate"), light and dark: links (accent 11) at 4.5:1
+/// The save-time gate (site/content/docs/design/branding.mdx, "The contrast gate"), light and dark: links (accent 11) at 4.5:1
 /// on the page and the card, the focus ring and control edges (accent 8) at 3:1 on the page. The label on a button
 /// is picked, and the button colour moved, so they never fail here (see [`contrast_warnings`]).
 pub fn contrast_gate(b: &ResolvedBrand) -> Vec<GateProblem> {
@@ -1848,6 +1877,153 @@ mod tests {
         layer.look.gray_tint = Some("#aa5500".into());
         let b = ResolvedBrand::resolve(&config, Some(&layer), None, BTreeMap::new());
         assert_ne!(b.colors.on_primary, "#123456");
+    }
+
+    /// Scales stored before the generator changed (generator 0, which is also what a row saved before the field
+    /// existed reads as): the night greys of the soft look and an input border that was under 3:1.
+    fn stored_under_the_old_generator(inputs: ScaleInputs) -> StoredScales {
+        let mut old = inputs.stored();
+        old.scales.dark.gray.solid[11] = "#f4eedf".into();
+        old.scales.dark.gray.solid[6] = "#283166".into();
+        old.scales.light.gray.solid[7] = "#cfcabc".into();
+        old.generator = 0;
+        old
+    }
+
+    /// CUJ 3: a deployment that saved only a logo stored the default scales of its save date. Its inputs are empty and
+    /// still match, but the generator is older, so the page gets today's defaults.
+    #[test]
+    fn a_logo_only_row_saved_under_older_defaults_resolves_to_the_new_defaults() {
+        let config = BrandingConfig::default();
+        let mut layer = BrandSettings {
+            look: BrandLook {
+                logo_url: Some(format!("/branding/assets/{}.png", "a".repeat(64))),
+                ..BrandLook::default()
+            },
+            ..Default::default()
+        };
+        layer.scales = Some(stored_under_the_old_generator(ScaleInputs::default()));
+        let b = ResolvedBrand::resolve(&config, Some(&layer), None, BTreeMap::new());
+        assert_eq!(b.scales, color::default_scales());
+        assert_eq!(b.scales.dark.gray.solid[11], "#fbf3e0");
+        // The row is read differently, not rewritten: saving stores the current generator.
+        assert_eq!(b.stored_scales().generator, SCALES_GENERATOR);
+    }
+
+    /// CUJ 2: a row with its own accent keeps that accent, and gets the generator's current greys, among them a step
+    /// 8 that reaches 3:1.
+    #[test]
+    fn an_own_accent_row_keeps_its_accent_and_gets_the_nudged_step_8() {
+        let config = BrandingConfig::default();
+        let mut layer = with_primary("#0f766e", None);
+        layer.scales = Some(stored_under_the_old_generator(ScaleInputs::of(&layer.look)));
+        let b = ResolvedBrand::resolve(&config, Some(&layer), None, BTreeMap::new());
+        assert_eq!(b.colors.primary, "#0f766e");
+        assert_eq!(b.scales, ScaleInputs::of(&layer.look).generate());
+        let hex = |s: &str| Rgb::parse(s).unwrap_or(Rgb(0, 0, 0));
+        let light = &b.scales.light.gray.solid;
+        assert!(color::contrast(hex(&light[7]), hex(&light[0])) >= 3.0);
+        assert_ne!(light[7], "#cfcabc");
+        let dark = &b.scales.dark.gray.solid;
+        assert!(color::contrast(hex(&dark[7]), hex(&dark[2])) >= 3.0);
+        assert_ne!(dark[11], "#f4eedf");
+    }
+
+    #[test]
+    fn stored_scales_without_a_generator_read_as_generator_0() {
+        let mut json = serde_json::to_value(ScaleInputs::default().stored()).unwrap();
+        assert_eq!(json["generator"], SCALES_GENERATOR);
+        json.as_object_mut().unwrap().remove("generator");
+        let read: StoredScales = serde_json::from_value(json).unwrap();
+        assert_eq!(read.generator, 0);
+    }
+
+    #[test]
+    fn the_default_font_is_instrument_sans_with_fraunces_titles() {
+        assert!(Font::Default
+            .stack()
+            .starts_with("'Instrument Sans Variable', 'Instrument Sans'"));
+        assert!(Font::Default
+            .display_stack()
+            .starts_with("'Fraunces Lullaby', 'Iowan Old Style'"));
+        // A brand's own choice sets titles too, and a custom font falls back to the default text stack.
+        for font in [Font::System, Font::Serif, Font::Mono, Font::Custom] {
+            assert_eq!(font.display_stack(), font.stack());
+        }
+        assert!(Font::Custom
+            .stack()
+            .starts_with("'Brand Font', 'Instrument Sans Variable'"));
+        for font in [
+            Font::Default,
+            Font::System,
+            Font::Humanist,
+            Font::Geometric,
+            Font::Serif,
+            Font::Rounded,
+            Font::Mono,
+            Font::Custom,
+        ] {
+            assert!(!font.stack().contains("Manrope"), "{font:?}");
+            assert!(!font.display_stack().contains("Manrope"), "{font:?}");
+        }
+    }
+
+    /// The brands the visual run's mocks use, as `web/scripts/mocks/scales.json` keys them: `default`, `tint:<grey
+    /// tint>`, or `<primary>|<primary_dark>`.
+    const MOCK_BRANDS: [&str; 8] = [
+        "#0b1f4d|#7d8fbd",
+        "#0f766e|#2dd4bf",
+        "#111114|#e4e4e8",
+        "#39ff14|#39ff14",
+        "#7c2d12|#fb923c",
+        "#f6e27a|#f6e27a",
+        "default",
+        "tint:#c08040",
+    ];
+
+    fn mock_inputs(key: &str) -> ScaleInputs {
+        if let Some(tint) = key.strip_prefix("tint:") {
+            return ScaleInputs {
+                gray_tint: Some(tint.to_string()),
+                ..ScaleInputs::default()
+            };
+        }
+        match key.split_once('|') {
+            Some((primary, dark)) => ScaleInputs {
+                primary: Some(primary.to_string()),
+                primary_dark: Some(dark.to_string()),
+                gray_tint: None,
+            },
+            None => ScaleInputs::default(),
+        }
+    }
+
+    /// The visual run has no server: its mocks read the generated scales of each sample brand from this file. Writes
+    /// it when `UPDATE_MOCKS=1` is set (`UPDATE_MOCKS=1 cargo test -p lullaby-common mock_scales_json`), and fails
+    /// when it is stale, as the repo's other `UPDATE_*` tests do.
+    #[test]
+    fn mock_scales_json_is_what_the_generator_makes() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../web/scripts/mocks/scales.json"
+        );
+        let scales: BTreeMap<String, serde_json::Value> = MOCK_BRANDS
+            .iter()
+            .map(|key| {
+                let value = serde_json::to_value(mock_inputs(key).generate()).unwrap();
+                ((*key).to_string(), value)
+            })
+            .collect();
+        let want = format!("{}\n", serde_json::to_string_pretty(&scales).unwrap());
+        if std::env::var("UPDATE_MOCKS").is_ok_and(|v| v == "1") {
+            std::fs::write(path, &want).unwrap();
+            return;
+        }
+        let have = std::fs::read_to_string(path).unwrap_or_default();
+        assert!(
+            have == want,
+            "web/scripts/mocks/scales.json is stale: run `UPDATE_MOCKS=1 cargo test -p lullaby-common mock_scales_json`"
+        );
     }
 
     #[test]

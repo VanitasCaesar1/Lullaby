@@ -1,5 +1,5 @@
 //! `GET /oauth/end-session`: OpenID Connect RP-Initiated Logout 1.0 (`end_session_endpoint` in
-//! discovery; docs/src/guides/web-apps.md, "Signing out").
+//! discovery; site/content/docs/guides/web-apps.mdx, "Signing out").
 //!
 //! Parameters: `id_token_hint` (an ID token this server issued; its expiry is not checked),
 //! `client_id`, `post_logout_redirect_uri`, `state`. What happens:

@@ -1,4 +1,4 @@
-//! Signing-key lifecycle (`docs/src/guides/developer-guide.md`: promotion, state changes,
+//! Signing-key lifecycle (`site/content/docs/guides/developer-guide.mdx`: promotion, state changes,
 //! audit keys): the boot import is audited once, the promotion run
 //! activates a due key, retires the old signer, expires what has run out, audits each step and
 //! reloads the instance's own ring. The storage rules (locks, typed errors) are in

@@ -55,7 +55,7 @@ export function ConsentAskStep({ ctx, report, status }: StepProps) {
 
       <p className="m-0 mt-4 text-center text-label leading-5 text-[var(--lx-fg-muted)]">
         {tr('consent.revoke_anytime', "You can remove its access at any time in")}{' '}
-        <TextLink href="/account/apps" className="text-label font-medium">{tr('consent.connected_apps', "Connected apps")}</TextLink>
+        <TextLink href="/account/apps" className="text-label font-medium underline underline-offset-2">{tr('consent.connected_apps', "Connected apps")}</TextLink>
       </p>
     </>
   )
