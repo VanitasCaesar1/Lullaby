@@ -219,8 +219,14 @@ inline.
 
 ## Shell, toasts and data parts
 
-- **Shell:** `web/src/components/shell/AppShell.tsx` (`ConsoleLayout` 1200px wide, `AccountLayout` 880px): sidebar, top
-  bar and page frame on the flat canvas, with a skip link. Pages render `SoftPage` and `SoftPageHeader` inside it.
+- **Shell:** `web/src/components/shell/AppShell.tsx` (`ConsoleLayout` 1200px wide, `AccountLayout` 880px), laid out as
+  shadcn's sidebar-08 block with a skip link. The sidebar (`web/src/components/Sidebar.tsx`) sits on the subtle canvas
+  (`--lx-bg-subtle`): the deployment's logo and environment badge at the top, then a collapsible section per area
+  (Overview, People, Apps, Security, Activity, Deployment, Your account) with its pages under it, the current page in
+  the accent's soft fill, and the account menu at the bottom (Your account, colour mode, Sign out). The page sits on an
+  inset surface (`--lx-bg`, step 5 corners, `shadow-raised`) under a bar with the sidebar toggle and a breadcrumb
+  (section, then page). Below 1024px the sidebar starts hidden; below 768px it opens as a sheet. The sections and
+  their pages live in `web/src/components/shell/nav.ts`. Pages render `SoftPage` and `SoftPageHeader` inside it.
 - **Toasts:** `toast.success(…)`, `toast.error(…)` or `toast(message, { action })` from `web/src/lib/toast.ts`,
   rendered by `ToastHost`.
 - **Data parts:** `kpi`, `stat`, `rolling-number` and `range-meter`, vendored in `web/src/components/panelui/` (see
@@ -229,9 +235,10 @@ inline.
 ## shadcn primitives
 
 Vendored from shadcn/ui's Base UI style, copied by hand and restyled to read the tokens; local changes are listed in
-`web/src/components/shadcn/UPSTREAM.md`. The parts: alert, avatar, badge, button, card, checkbox, combobox, dialog,
-dropdown-menu, field, input, input-group, label, popover, radio-group, scroll-area, select, separator, sheet, skeleton,
-spinner, switch, table, tabs, textarea, toggle, toggle-group and tooltip. Use the soft kit's `Card`, `Skeleton` and
+`web/src/components/shadcn/UPSTREAM.md`. The parts: alert, avatar, badge, breadcrumb, button, card, checkbox,
+collapsible, combobox, dialog, dropdown-menu, field, input, input-group, label, popover, radio-group, scroll-area,
+select, separator, sheet, sidebar, skeleton, spinner, switch, table, tabs, textarea, toggle, toggle-group and tooltip.
+The sidebar, collapsible and breadcrumb are for the shell only. Use the soft kit's `Card`, `Skeleton` and
 `Notice` rather than the shadcn `card`, `skeleton` and `alert`.
 
 What the restyling changed:

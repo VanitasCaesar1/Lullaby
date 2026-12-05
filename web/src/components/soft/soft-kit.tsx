@@ -396,7 +396,7 @@ export function CardSkeleton({ lines = 3, label = 'Loading', className }: { line
 
 /**
  * The page title row: back chevron (bare, never in a disc), large title, one quiet line, then the
- * page's controls on the right. Replaces the page's own h1 block and the HeroUI-era Topbar title.
+ * page's controls on the right. Replaces the page's own h1 block and the HeroUI-era top bar's title.
  */
 export function SoftPageHeader({
   title,
