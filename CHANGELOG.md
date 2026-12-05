@@ -102,6 +102,11 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
   new empty state, and the headline numbers on Overview and Analytics sit on the page between vertical rules. A
   user's Delete action is its own "Danger zone" section at the end of the Actions tab, ruled in the danger colour.
   The same pages and permissions as before; only how they look changes.
+- **Night design system, the console's security and keys screens:** Security, Audit logs, Webhooks, Providers,
+  Secrets, Signing keys, Management keys, Permissions sync and Log streams lose their raised cards and trays. The
+  audit filters are a ruled "Filters" section, the figures on Secrets and Permissions sync sit on the page between
+  vertical rules, and empty lists inside a section use the compact empty state. The same pages and permissions as
+  before; only how they look changes.
 - The console and the account pages use a new shell, laid out as shadcn's sidebar-08 block. The sidebar groups the
   pages into collapsible sections (Overview, People, Apps, Security, Activity, Deployment, Your account) with the same
   pages and the same role checks as before; the section holding the current page opens by itself. The deployment's

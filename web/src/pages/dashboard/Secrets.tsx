@@ -3,7 +3,7 @@ import { ErrorMessage } from '@/components/feedback/ErrorMessage'
 import { Button } from '@/components/shadcn/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/shadcn/table'
 import {
-  Card, Notice, Skeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, StatusDot, type TagTone, TintTag, Tray,
+  Notice, Skeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, StatusDot, type TagTone, TintTag,
 } from '@/components/soft/soft-kit'
 import { RollingNumber } from '@/components/panelui/rolling-number'
 import {
@@ -28,15 +28,15 @@ const STORE_LABEL: Record<string, string> = {
 /** One headline: a quiet label, the value (a number rolls, a word is a tag), and what it means. */
 function Figure({ label, value, tag, sub }: { label: string; value?: number; tag?: { tone: TagTone; text: string } | string; sub?: string }) {
   return (
-    <Card className="flex min-h-[7.5rem] flex-col gap-1.5 p-4">
+    <div className="flex min-h-24 flex-col gap-1.5 border-s border-[var(--lx-border)] ps-5">
       <p className="m-0 text-body-sm leading-5 text-[var(--lx-fg-muted)]">{label}</p>
-      <div className="flex min-h-9 items-center text-heading font-semibold leading-9 tracking-tight tabular-nums">
+      <div className="flex min-h-9 items-center text-heading font-semibold leading-9 tracking-tight tabular-nums text-[var(--lx-fg)]">
         {typeof tag === 'object' ? <TintTag tone={tag.tone} className="h-7 text-body-sm">{tag.text}</TintTag>
           : typeof tag === 'string' ? <span className="truncate font-mono text-title-sm font-semibold">{tag}</span>
           : <RollingNumber value={value ?? 0} format={{ maximumFractionDigits: 0 }} locales={getLocale()} duration={500} />}
       </div>
       {sub && <p className="m-0 text-label leading-5 text-[var(--lx-fg-muted)]">{sub}</p>}
-    </Card>
+    </div>
   )
 }
 
@@ -121,8 +121,9 @@ export default function Secrets() {
         </Notice>
       )}
 
-      <Tray>
-        <div role="group" aria-label="Encryption summary" className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+      {/* Figures on the page ground, split by vertical rules; the outer clip hides the first column's rule. */}
+      <div className="overflow-hidden">
+        <div role="group" aria-label="Encryption summary" className="-ms-px grid grid-cols-2 gap-y-6 xl:grid-cols-4">
           <Figure label="Encryption" tag={{ tone: status.enabled ? 'positive' : 'warning', text: status.enabled ? 'Enabled' : 'Off' }} />
           <Figure label="Active key" tag={status.active_kid ?? 'none'} sub={status.kids.length > 1 ? `${status.kids.length} keys listed` : status.kids.length === 1 ? '1 key listed' : undefined} />
           <Figure label="Stragglers" value={status.stragglers} sub="Rows not yet on the active key (plaintext or an older key)" />
@@ -132,7 +133,7 @@ export default function Secrets() {
             sub={status.safe_to_drop_old_keys ? 'Every row is on the active key' : 'Keep them in SECRETS_MASTER_KEYS until stragglers are 0'}
           />
         </div>
-      </Tray>
+      </div>
 
       <SoftSection title="Stores" footnote="Plaintext and older-key rows are what a rotation rewrites.">
         <Table className="min-w-[30rem]">
