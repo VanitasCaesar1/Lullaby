@@ -194,6 +194,8 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
 
 ### Fixed
 
+- More dependencies with security advisories are updated: `rand` 0.8.6 and 0.9.5 (GHSA-cq8v-f236-94qc, unsound with a
+  custom logger) and `webauthn-rs` 0.5.5 (GHSA-22w3-693w-x895, origin validation when subdomains are allowed).
 - Dependencies with security advisories are updated: `openssl` 0.10.82 (RUSTSEC-2026-0463, -0473 to -0479),
   `url` 2.5.9 (RUSTSEC-2026-0592) and `ammonia` 4.2.6 (RUSTSEC-2026-0533, a mutation XSS in sanitised HTML).
 - An administrator who adds a passkey or an authenticator app in a browser session is no longer signed out of the
