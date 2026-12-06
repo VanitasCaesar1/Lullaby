@@ -51,7 +51,7 @@ Every page Lullaby serves has two owners. Full page: [Overview](../../../site/co
 
 ## Principles
 
-Lullaby is a sign-in product that other companies put their name on. Full page: [Principles](../../../site/content/docs/design/principles.mdx).
+> **Applies from the next release.** This page describes the night design system. Full page: [Principles](../../../site/content/docs/design/principles.mdx).
 
 - Lullaby owns structure, behaviour and safety; the operator owns the look, within the [branding
   contract](../../../site/content/docs/design/branding.mdx).
@@ -69,7 +69,7 @@ Lullaby is a sign-in product that other companies put their name on. Full page: 
 
 ## Surfaces
 
-Lullaby has four surfaces. Full page: [Surfaces](../../../site/content/docs/design/surfaces.mdx).
+> **Applies from the next release.** This page describes the night design system. Full page: [Surfaces](../../../site/content/docs/design/surfaces.mdx).
 
 - Only the hosted pages wear an operator's brand. The brand's variables go on the sign-in frame (`.sf`), never on
   `:root`.
@@ -83,54 +83,69 @@ Lullaby has four surfaces. Full page: [Surfaces](../../../site/content/docs/desi
 
 ## Colour
 
-Colour comes in three layers. Full page: [Colour](../../../site/content/docs/design/colour.mdx).
+> **Applies from the next release.** This page describes the night design system. Full page: [Colour](../../../site/content/docs/design/colour.mdx).
 
 - Components use the semantic tokens (`--lx-fg`, `--lx-surface`, `--lx-solid`, `--lx-danger-fg` …) and nothing else:
   no scale step, no hex, no Tailwind palette class.
 - Each scale step has one job ([Scales and step jobs](../../../site/content/docs/design/colour.mdx#scales-and-step-jobs)). Pick the token by its job, not by how
   it looks.
-- The accent marks the one primary action, the selection and links. Everything else is grey.
+- The accent marks the selection and links; the one primary button is [the primary](../../../site/content/docs/design/colour.mdx#the-primary), cream and navy
+  unless the brand has an accent of its own. Everything else is grey.
+- [The lit colour](../../../site/content/docs/design/colour.mdx#the-lit-colour) (gold) is Lullaby's own and appears in the console's shell and on the sky panel only,
+  never in a page's content, never as text, never as the focus ring. No brand changes it.
 - Status colours (danger, success, warning, info) are fixed. A brand never changes them, so an error can't look like a
   success.
-- Text on a solid fill is `--lx-on-solid` (or `--lx-{status}-on-solid`), never white or black.
+- Text on a solid fill is `--lx-on-solid` (or `--lx-{status}-on-solid`), never white or black. Text on the primary is
+  `--lx-on-primary`.
 - `--lx-fg-subtle` is for placeholders only, never body text.
 - Brand colours are generated on the server, in OKLCH, and stored with the brand. The browser never re-derives them.
-- Text reaches 4.5:1 and controls and focus rings 3:1. Lullaby's defaults pass; a brand is checked when it is saved.
+- Text reaches 4.5:1 and controls, borders that identify a control and focus rings 3:1, in night and in paper.
+  Lullaby's defaults pass ([the measured pairs](../../../site/content/docs/design/colour.mdx#the-measured-pairs)); a brand is checked when it is saved.
 
 ## Type
 
-One type scale with named steps. Full page: [Type](../../../site/content/docs/design/type.mdx).
+> **Applies from the next release.** This page describes the night design system. Full page: [Type](../../../site/content/docs/design/type.mdx).
 
 - Use a step, never a raw size: `text-body`, not `text-[15px]`. `npm run check:design` names the step for a raw size.
 - Body text is 15px (`body`). Nothing smaller than 12px (`caption`).
 - Every input and select is 16px (`input`) at every width, so phones never zoom into a field: the vendored `Input`,
   `Textarea`, `Select` trigger and `InputGroup` control draw at `text-input`.
-- Weights: 400 for body text, 500 for field labels, list titles and buttons, 600 for titles. No 300 and no 700.
+- Weights come with the step: 400 for body text, 500 for field labels, list titles and buttons and for the Fraunces
+  titles, 600 for `title-sm`. No 300 and no 700.
+- Three faces: Instrument Sans for text, Fraunces for titles, JetBrains Mono for code. Fraunces is set only through the
+  title steps (`title`, `heading`, `display`), by the five parts that draw them; `npm run check:design` fails
+  `font-display` anywhere else, and next to `font-semibold` or `font-bold`.
 - Headings and short lines wrap balanced (`text-balance`); paragraphs under a step wrap pretty (`text-pretty`).
 - Numbers that change or line up (counts, dates in tables, meters, tags) use tabular figures (`tabular-nums`).
-- Manrope everywhere Lullaby speaks for itself. The operator's font applies to hosted pages and emails only.
+- Instrument Sans and Fraunces everywhere Lullaby speaks for itself. The operator's font applies to hosted pages and
+  emails only, for titles as well as text.
 
 ## Space and radius
 
-One space scale, one density factor and one corner model. Full page: [Space and radius](../../../site/content/docs/design/space-and-radius.mdx).
+> **Applies from the next release.** This page describes the night design system. Full page: [Space and radius](../../../site/content/docs/design/space-and-radius.mdx).
 
 - Space comes in steps of 4: 4, 8, 12, 16, 24, 32, 40, 48, 64. Gaps between siblings use `gap`, not margins.
 - Corners come from the radius steps (`rounded-1` … `rounded-6`), `rounded-full`, `rounded-control` or `rounded-mark`,
   never a raw `rounded-[…]`.
-- Cards use step 5 and trays step 6.
+- Cards use step 5 and trays step 6; both are 16px at the default corners.
 - Buttons, segmented controls and tags are pills at the default corners.
-- Inputs follow the corner factor up to 16px and never become pills, which would read as buttons.
+- Inputs are 8px at the default corners, follow the corner factor up to 12px and never become pills, which would read as
+  buttons.
+- Console and account screens separate rows with hairline rules and open a section with a stronger rule, instead of
+  floating cards ([Elevation and motion](../../../site/content/docs/design/elevation-and-motion.mdx)).
 - Checkboxes stay square-ish at every factor, so they can't be mistaken for radio buttons. Logos and app marks keep a
   fixed shape (`rounded-mark`); avatars and dots are round.
 - Density changes the hosted pages only, and only by 0.9, 1 or 1.1.
 
 ## Elevation and motion
 
-Four elevation roles, and motion from three durations and two easings. Full page: [Elevation and motion](../../../site/content/docs/design/elevation-and-motion.mdx).
+> **Applies from the next release.** This page describes the night design system. Full page: [Elevation and motion](../../../site/content/docs/design/elevation-and-motion.mdx).
 
 - Elevation has four roles: `flat`, `raised`, `popover` and `dialog`. Use the role's shadow utility
   (`shadow-raised`, `shadow-popover`, `shadow-dialog`), never a raw `shadow-[…]`.
-- In dark mode, height is a lighter surface, not a heavier shadow.
+- Shadows belong to overlays (menus, selects, dialogs, sheets) and to the hosted card. A card in the console or the
+  account center is a hairline, and rows inside a section are separated by rules, not lifted.
+- In night, height is a lighter surface, not a heavier shadow.
 - Motion uses the tokens: `--lx-duration-fast` (120ms), `--lx-duration-base` (200ms), `--lx-duration-slow` (320ms),
   `--lx-ease-standard` and `--lx-ease-out` for anything entering.
 - Exits take about 70% of the enter time (`--lx-duration-exit`).
@@ -143,8 +158,13 @@ Four elevation roles, and motion from three durations and two easings. Full page
 
 ## Components
 
-One component per job. Full page: [Components](../../../site/content/docs/design/components.mdx).
+> **Applies from the next release.** This page describes the night design system. Full page: [Components](../../../site/content/docs/design/components.mdx).
 
+- Rules, not boxes: a `SoftSection` is a ruled block, a `SoftList` a column of ruled rows, a table has no card around
+  it; only the hosted card and a settings group draw a box, and the box is a hairline. The 1px rules are
+  `--lx-border` between rows and `--lx-border-interactive` above a section.
+- Titles are Fraunces only through the type steps: `CardHeader`, `EmptyState`, `DialogTitle`, `SheetTitle` and the
+  wordmark (`Logo`, the hosted wordmark) set `font-display`; nothing else does ([Type](../../../site/content/docs/design/type.mdx)).
 - Use the one component for the job: `Card` and `Tray` for surfaces, `EmptyState` for nothing-here-yet,
   `SegmentedControl` to choose one of a few, `ErrorMessage` for errors, `ConfirmDialog` (or `useConfirm`) to confirm,
   the `Skeleton` presets to load a region, `Button loading` for an action in progress, `SoftField` for a labelled field.
@@ -159,16 +179,19 @@ One component per job. Full page: [Components](../../../site/content/docs/design
 
 ## Patterns
 
-How the components combine for the jobs that come up on every surface. Full page: [Patterns](../../../site/content/docs/design/patterns.mdx).
+> **Applies from the next release.** This page describes the night design system. Full page: [Patterns](../../../site/content/docs/design/patterns.mdx).
 
 - A hosted step is one card: `CardHeader`, one form, one full-width primary button, then the quieter ways out.
 - Field errors sit under their field and are linked to it; an error about the whole step or action is an
   `ErrorMessage` block above the primary button.
 - A region whose layout is known loads with a skeleton; an action in progress shows on its own button.
-- An empty list says what it holds and offers the action that fills it, once.
+- An empty list says what it holds (a title in the display face and one line) and offers the action that fills it,
+  once; it draws no picture.
 - A destructive or wide action is confirmed in a `ConfirmDialog` that names the thing and the consequence, with the
   verb on the button. Actions the server guards ask for a step-up proof in the same dialog.
-- Tables sit on a raised card with a pager under them; numbers in them use tabular figures.
+- Tables have no card: 44px rows split by rules, with a pager under them; numbers in them use tabular figures.
+- A row's actions are one `RowActions` menu, or one text action when the viewer may use only one; a state is a word
+  (`StatusText`), a role is text. Nothing destructive sits on the sky panel: it goes in a last "Danger zone" section.
 - Every console and account page starts with `SoftPageHeader` inside `SoftPage`.
 
 ## Content and voice
@@ -188,7 +211,7 @@ Lullaby speaks plainly, in short sentences that say what happened and what to do
 
 ## Branding contract
 
-What an operator may change on the hosted pages, how Lullaby turns a few inputs into every colour and size, and the public names custom CSS may target. Full page: [Branding contract](../../../site/content/docs/design/branding.mdx).
+> **Applies from the next release.** This page describes the night design system. Full page: [Branding contract](../../../site/content/docs/design/branding.mdx).
 
 - An operator sets inputs; Lullaby derives everything else. Scales are generated on the server when a brand is saved
   and stored with it.
@@ -209,9 +232,13 @@ What an operator may change on the hosted pages, how Lullaby turns a few inputs 
 Emails use Lullaby's email layout and an email-safe part of the deployment's resolved brand: its accent, logo, font and corners. Full page: [Emails](../../../site/content/docs/design/emails.mdx).
 
 - Solid `#rrggbb` values only, inline on every element: mail clients don't read CSS variables.
-- The button is accent step 9 with its chosen label; links are accent step 11. Both come from the brand's stored
-  scales, so an email and a page show the same colours.
-- The brand's page colours and background image aren't used. Every email keeps Lullaby's neutral page and white card.
+- The button is accent step 9 with its chosen label when the brand has an accent of its own; links are accent step 11.
+  Both come from the brand's stored scales, so an email and a page show the same colours. Without an accent of its own
+  (the default accent in both themes) the button is Lullaby's navy with a cream label, and cream with an ink label in
+  dark mode, as on the pages.
+- The brand's page colours and background image aren't used. Every email keeps Lullaby's neutral page and paper-white card.
+- The button has a 1px edge: its label colour 40% over its fill, as solid hex, so clients that force-invert colours
+  (Gmail's apps) keep it.
 - Corners are radius step 3 times the brand's corner factor, at most 12px.
 - One layout: a 600px column, the logo (or the product name), one card, a footer at 4.5:1.
 - Button labels are verbs in sentence case.
@@ -221,11 +248,15 @@ Emails use Lullaby's email layout and an email-safe part of the deployment's res
 
 ## Accessibility
 
-Every surface meets WCAG 2.2 AA. Full page: [Accessibility](../../../site/content/docs/design/accessibility.mdx).
+> **Applies from the next release.** This page describes the night design system. Full page: [Accessibility](../../../site/content/docs/design/accessibility.mdx).
 
 - Text reaches 4.5:1 against its background; controls, borders that identify a control, and focus rings reach 3:1.
 - One focus style everywhere: a 2px `--lx-ring` outline at a 2px offset, on `:focus-visible` only. Don't remove it
   or draw another.
+- A field's border reaches 3:1 on the card (`--lx-border-strong`: 3.38:1 in paper, 3.82:1 in night), on the hosted card
+  and in the console alike. The border is what identifies the control, so it can't be a faint hairline.
+- A link inside a sentence is underlined: colour alone doesn't mark it (WCAG 1.4.1). A link that stands on its own
+  line, such as a quiet second action, needs no underline.
 - Targets are at least 24 by 24 CSS pixels.
 - Inputs and selects are at least 16px, so phones don't zoom.
 - Help and error text is linked to its field with `aria-describedby`; an invalid field has `aria-invalid`.

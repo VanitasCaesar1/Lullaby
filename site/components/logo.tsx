@@ -85,12 +85,14 @@ export function Wordmark({ className }: { className?: string }) {
   )
 }
 
-/** The wordmark for the docs header: the tiled mark on the light theme, where a cream figure would vanish. */
+/**
+ * The wordmark for the docs header: the tiled mark, the app's own icon, in both themes. The cream figure alone was
+ * too small to read as a logo at the header's size, and vanishes on the light theme.
+ */
 export function Logo({ className }: { className?: string }) {
   return (
     <span className={`${styles.wordmark} ${className ?? ''}`}>
       <LogoMark className={styles.tile} />
-      <LogoFigure className={`${styles.figure} ${styles.night}`} />
       <span>Lullaby</span>
     </span>
   )

@@ -6,7 +6,7 @@ import { ConfirmDialog } from '@/components/dashboard/shared'
 import { Button } from '@/components/shadcn/button'
 import { Input } from '@/components/shadcn/input'
 import { GitMerge, ArrowRight, CheckCircle2 } from 'lucide-react'
-import { Card, CardTitleRow, Notice, SoftField, SoftPage, SoftPageHeader, SoftSection, Tray } from '@/components/soft/soft-kit'
+import { Card, CardTitleRow, Notice, SoftField, SoftPage, SoftPageHeader, SoftSection } from '@/components/soft/soft-kit'
 
 type Step = 'identify' | 'confirm' | 'done'
 
@@ -72,92 +72,86 @@ export function AccountMerge() {
 
       {step === 'identify' && (
         <SoftSection title="Step 1">
-          <Tray>
-            <Card className="flex flex-col gap-5 p-5">
-              <CardTitleRow title="Identify the other account" subtitle="Enter the email or phone number of the account you want to merge into this one" />
-              <form onSubmit={handleInitiate} className="flex flex-col gap-4">
-                <SoftField label="Account to merge" htmlFor="merge-target">
-                  <Input
-                    id="merge-target"
-                    type="text"
-                    placeholder="Email or phone number (e.g. +14155550123)"
-                    value={targetId}
-                    onChange={(e) => { setTargetId(e.target.value); setError('') }}
-                    autoFocus
-                    aria-label="Account to merge"
-                  />
-                </SoftField>
-                <ErrorMessage error={error} />
-                <div className="flex justify-end">
-                  <Button type="submit">
-                    <ArrowRight /> Continue
-                  </Button>
-                </div>
-              </form>
-            </Card>
-          </Tray>
+          <Card className="flex flex-col gap-5 p-5">
+            <CardTitleRow title="Identify the other account" subtitle="Enter the email or phone number of the account you want to merge into this one" />
+            <form onSubmit={handleInitiate} className="flex flex-col gap-4">
+              <SoftField label="Account to merge" htmlFor="merge-target">
+                <Input
+                  id="merge-target"
+                  type="text"
+                  placeholder="Email or phone number (e.g. +14155550123)"
+                  value={targetId}
+                  onChange={(e) => { setTargetId(e.target.value); setError('') }}
+                  autoFocus
+                  aria-label="Account to merge"
+                />
+              </SoftField>
+              <ErrorMessage error={error} />
+              <div className="flex justify-end">
+                <Button type="submit">
+                  <ArrowRight /> Continue
+                </Button>
+              </div>
+            </form>
+          </Card>
         </SoftSection>
       )}
 
       {step === 'confirm' && mergeReq && (
         <SoftSection title="Step 2">
-          <Tray>
-            <Card className="flex flex-col gap-5 p-5">
-              <CardTitleRow
-                title="Verify & confirm"
-                subtitle={mergeReq.code_channel === 'sms'
-                  ? "We sent a code to the other account's verified phone. Enter it to complete the merge."
-                  : "We sent a code to the other account's verified email. Enter it to complete the merge."}
-              />
-              <p className="m-0 rounded-2xl bg-[var(--lx-bg-subtle)] p-4 text-body-sm leading-5">
-                {mergeReq.credentials_to_move === 1
-                  ? '1 sign-in method'
-                  : `${mergeReq.credentials_to_move} sign-in methods`} will move from the other account to this one.
-              </p>
-              <form onSubmit={handleConfirm} className="flex flex-col gap-4">
-                <SoftField label="6-digit code for the other account" htmlFor="merge-code">
-                  <Input
-                    id="merge-code"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    autoFocus
-                    className="text-center text-xl tracking-[0.4em]"
-                    value={code}
-                    onChange={(e) => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setError('') }}
-                  />
-                </SoftField>
-                <ErrorMessage error={error} />
-                <div className="flex items-center justify-between gap-3">
-                  <Button type="button" variant="ghost" onClick={() => { setStep('identify'); setCode(''); setError('') }}>
-                    ← Back
-                  </Button>
-                  <Button type="submit" variant="destructive" disabled={loading || code.length < 6} loading={loading}>
-                    {loading ? 'Merging…' : <><GitMerge /> Merge accounts</>}
-                  </Button>
-                </div>
-              </form>
-            </Card>
-          </Tray>
+          <Card className="flex flex-col gap-5 p-5">
+            <CardTitleRow
+              title="Verify & confirm"
+              subtitle={mergeReq.code_channel === 'sms'
+                ? "We sent a code to the other account's verified phone. Enter it to complete the merge."
+                : "We sent a code to the other account's verified email. Enter it to complete the merge."}
+            />
+            <p className="m-0 rounded-4 bg-[var(--lx-bg-subtle)] p-4 text-body-sm leading-5">
+              {mergeReq.credentials_to_move === 1
+                ? '1 sign-in method'
+                : `${mergeReq.credentials_to_move} sign-in methods`} will move from the other account to this one.
+            </p>
+            <form onSubmit={handleConfirm} className="flex flex-col gap-4">
+              <SoftField label="6-digit code for the other account" htmlFor="merge-code">
+                <Input
+                  id="merge-code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  autoFocus
+                  className="text-center text-xl tracking-[0.4em]"
+                  value={code}
+                  onChange={(e) => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setError('') }}
+                />
+              </SoftField>
+              <ErrorMessage error={error} />
+              <div className="flex items-center justify-between gap-3">
+                <Button type="button" variant="ghost" onClick={() => { setStep('identify'); setCode(''); setError('') }}>
+                  ← Back
+                </Button>
+                <Button type="submit" variant="destructive" disabled={loading || code.length < 6} loading={loading}>
+                  {loading ? 'Merging…' : <><GitMerge /> Merge accounts</>}
+                </Button>
+              </div>
+            </form>
+          </Card>
         </SoftSection>
       )}
 
       {step === 'done' && (
-        <Tray>
-          <Card className="flex flex-col items-center gap-2 px-6 py-8 text-center">
-            <span aria-hidden className="mb-2 grid size-14 place-items-center rounded-full bg-[var(--lx-success-soft)] text-[var(--lx-success-fg)]">
-              <CheckCircle2 size={28} />
-            </span>
-            <h2 className="m-0 text-title-sm font-semibold">Accounts merged</h2>
-            <p className="m-0 max-w-sm text-body-sm leading-5 text-[var(--lx-fg-muted)]">
-              {mergeResult ? `${mergeResult.credentials_moved} sign-in method${mergeResult.credentials_moved === 1 ? '' : 's'} moved to this account.` : 'The sign-in methods were moved to this account.'}
-              {mergeResult?.donor_deactivated ? ' The other account is deactivated.' : ''}
-            </p>
-            <Button className="mt-4" onClick={() => window.location.href = '/account/credentials'}>
-              View sign-in methods
-            </Button>
-          </Card>
-        </Tray>
+        <Card className="flex flex-col items-center gap-2 px-6 py-8 text-center">
+          <span aria-hidden className="mb-2 grid size-14 place-items-center rounded-full bg-[var(--lx-success-soft)] text-[var(--lx-success-fg)]">
+            <CheckCircle2 size={28} />
+          </span>
+          <h2 className="m-0 text-title-sm font-semibold">Accounts merged</h2>
+          <p className="m-0 max-w-sm text-body-sm leading-5 text-[var(--lx-fg-muted)]">
+            {mergeResult ? `${mergeResult.credentials_moved} sign-in method${mergeResult.credentials_moved === 1 ? '' : 's'} moved to this account.` : 'The sign-in methods were moved to this account.'}
+            {mergeResult?.donor_deactivated ? ' The other account is deactivated.' : ''}
+          </p>
+          <Button className="mt-4" onClick={() => window.location.href = '/account/credentials'}>
+            View sign-in methods
+          </Button>
+        </Card>
       )}
       <ConfirmDialog
         isOpen={!!proofFor}

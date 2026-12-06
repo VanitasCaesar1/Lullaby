@@ -1,0 +1,70 @@
+name: Bug report
+description: Something in Lullaby does not work as the docs say.
+labels: [bug, "triage: pending"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One problem per issue, and please search open and closed issues first.
+        A security problem (signing in as someone else, bypassing a second factor, leaking a token or a secret) goes to the owner privately: use "Report a vulnerability" on the Security tab instead. See SECURITY.md.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: What you saw, including the error code and message from the response.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Configure an OAuth client with ...
+        2. Open /authorize?client_id=...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: What `GET /version` answers, or the image tag or commit you run.
+      placeholder: 0.1.0 (ghcr.io/vanitascaesar1/lullaby:0.1.0)
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - Hosted sign-in pages
+        - Account pages
+        - Admin console
+        - OAuth 2.0 / OpenID Connect
+        - SAML or OIDC single sign-on
+        - SCIM
+        - Webhooks, events or log streams
+        - SMS or email delivery
+        - "@lullaby/auth-client"
+        - Deployment, configuration or migrations
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: How you run it (image, from source), PostgreSQL and Redis or Dragonfly versions, the browser or client if it matters.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and configuration
+      description: Server log lines and the relevant configuration. Remove secrets, tokens, codes and personal data before you paste.
+      render: text

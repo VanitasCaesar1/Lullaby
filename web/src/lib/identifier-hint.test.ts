@@ -10,12 +10,12 @@ describe('cleanIdentifier', () => {
 
 describe('suggestIdentifier', () => {
   it('turns a comma before the ending into a dot', () => {
-    expect(suggestIdentifier('chakravarthi@borrro,com')).toBe('chakravarthi@borrro.com')
+    expect(suggestIdentifier('ana@northwind,com')).toBe('ana@northwind.com')
     expect(suggestIdentifier(' ana@acme,co,uk ')).toBe('ana@acme.co.uk')
   })
 
   it('offers the common provider a typo is one or two keys from', () => {
-    expect(suggestIdentifier('chakravarthi@gmial.com')).toBe('chakravarthi@gmail.com')
+    expect(suggestIdentifier('rahul@gmial.com')).toBe('rahul@gmail.com')
     expect(suggestIdentifier('ana@hotmial.com')).toBe('ana@hotmail.com')
     expect(suggestIdentifier('ana@yahooo.com')).toBe('ana@yahoo.com')
     expect(suggestIdentifier('ana@outlok.com')).toBe('ana@outlook.com')
@@ -30,7 +30,7 @@ describe('suggestIdentifier', () => {
   })
 
   it('leaves what may be intentional alone', () => {
-    for (const ok of ['ana@gmail.com', 'ana@acme.com', 'ana@borrro.com', 'ana@acme.co', 'ana@ge.com', 'ana@mail.acme.io', 'Ana.Lima+id@Example.org']) {
+    for (const ok of ['ana@gmail.com', 'ana@acme.com', 'ana@acmeee.com', 'ana@acme.co', 'ana@ge.com', 'ana@mail.acme.io', 'Ana.Lima+id@Example.org']) {
       expect(suggestIdentifier(ok), ok).toBeNull()
     }
   })

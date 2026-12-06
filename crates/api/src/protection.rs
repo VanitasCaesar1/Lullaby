@@ -185,7 +185,7 @@ pub(crate) fn window_index() -> u64 {
 }
 
 /// Seconds until the current window ends (at least 1): the `Retry-After` of a refusal.
-fn window_left() -> u64 {
+pub(crate) fn window_left() -> u64 {
     (WINDOW_SECS - now_secs() % WINDOW_SECS).max(1)
 }
 

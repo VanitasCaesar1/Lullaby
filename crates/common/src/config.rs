@@ -1871,7 +1871,7 @@ lockout_duration_secs = 900
         t.apply_env(&env_of(&[
             (
                 "TEST_MODE_IDENTIFIERS",
-                "+9100000000*, *+test@borrro.com, +14155550100",
+                "+9100000000*, *+test@acme.com, +14155550100",
             ),
             ("TEST_MODE_CODE", "424242"),
         ]));
@@ -1898,8 +1898,8 @@ lockout_duration_secs = 900
             assert_eq!(t.code_for_phone(other), None, "{other}");
         }
         // Phone and email patterns never cross.
-        assert_eq!(t.code_for("+9100000000@borrro.com"), None);
-        assert_eq!(t.code_for_phone("rohan+test@borrro.com"), None);
+        assert_eq!(t.code_for("+9100000000@acme.com"), None);
+        assert_eq!(t.code_for_phone("ana+test@acme.com"), None);
         assert_eq!(
             normalize_phone("+91 98765-43210").as_deref(),
             Some("+919876543210")
@@ -1958,20 +1958,20 @@ lockout_duration_secs = 900
     fn test_mode_matches_globs_and_is_refused_on_production() {
         let mut t = TestModeConfig::default();
         assert!(t.problems(true).is_empty(), "off is fine anywhere");
-        assert_eq!(t.code_for("a+test@borrro.com"), None);
+        assert_eq!(t.code_for("a+test@acme.com"), None);
         t.apply_env(&env_of(&[
-            ("TEST_MODE_IDENTIFIERS", "*+test@borrro.com, qa@example.com"),
+            ("TEST_MODE_IDENTIFIERS", "*+test@acme.com, qa@example.com"),
             ("TEST_MODE_CODE", "424242"),
         ]));
         assert!(t.is_enabled());
         assert!(t.problems(false).is_empty(), "{:?}", t.problems(false));
-        assert_eq!(t.code_for("Rohan+Test@Borrro.com"), Some("424242"));
-        assert_eq!(t.code_for("+test@borrro.com"), Some("424242"));
+        assert_eq!(t.code_for("Ana+Test@Acme.com"), Some("424242"));
+        assert_eq!(t.code_for("+test@acme.com"), Some("424242"));
         assert_eq!(t.code_for("qa@example.com"), Some("424242"));
         for other in [
-            "rohan@borrro.com",
-            "rohan+test@borrro.com.evil.example",
-            "rohan+test@borrro.co",
+            "ana@acme.com",
+            "ana+test@acme.com.evil.example",
+            "ana+test@acme.co",
             "xqa@example.com",
         ] {
             assert_eq!(t.code_for(other), None, "{other}");
@@ -2050,7 +2050,7 @@ lockout_duration_secs = 900
         c.social.apply_env(&env_of(&[
             (
                 "APPLE_BUNDLE_ID",
-                " com.borrro.app, com.borrro.app.dev ,,com.borrro.app",
+                " com.example.app, com.example.app.dev ,,com.example.app",
             ),
             (
                 "GOOGLE_IOS_CLIENT_ID",
@@ -2060,7 +2060,7 @@ lockout_duration_secs = 900
         ]));
         assert_eq!(
             c.social.apple.native_client_ids,
-            ["com.borrro.app", "com.borrro.app.dev"]
+            ["com.example.app", "com.example.app.dev"]
         );
         assert_eq!(
             c.social.google.native_client_ids,

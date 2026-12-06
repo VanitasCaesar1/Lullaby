@@ -2,8 +2,10 @@
 
 Every release of Lullaby: the server, its hosted pages and console (`web/`), and the database migrations they carry.
 The version is the one in the workspace `Cargo.toml` (`[workspace.package] version`); `web/package.json` carries the
-same number, and the server answers it at `GET /version` and in `GET /health/detailed`. Versions follow
-[Semantic Versioning](https://semver.org/): before 1.0 a minor version may change a wire format, and the notes say so.
+same number, and the server answers it at `GET /version` and in `GET /health/detailed`. This file follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) with the project's own section names (Breaking, Behaviour,
+Deprecated, Changed, Fixed, Added), and versions follow [Semantic Versioning](https://semver.org/): before 1.0 a minor
+version may change a wire format, and the notes say so. How entries are written: [RELEASING.md](RELEASING.md#the-changelog).
 How to upgrade between releases: [site/content/docs/getting-started/upgrading.mdx](site/content/docs/getting-started/upgrading.mdx).
 
 ## Unreleased
@@ -39,6 +41,32 @@ How to upgrade between releases: [site/content/docs/getting-started/upgrading.md
 Changes to how a flow behaves, with no switch (before 1.0 they ship without one; see
 [the compatibility promise](site/content/docs/reference/compatibility.mdx)).
 
+- **Night design system, tokens:** the hosted pages and emails change look by default: Instrument Sans for text and
+  Fraunces for titles replace Manrope; the default night greys and the default `rounded` corners (a 16px card, 8px fields)
+  follow the website; grey step 8 is nudged to 3:1 against the surface it sits on. The primary button is Lullaby's cream
+  and navy until a brand sets its own accent; then it is that accent. Stored scales carry a generator version, and rows
+  saved before it are regenerated at read time (nothing is rewritten). To roll back, pin the previous release; a brand's
+  own font, accent and greys are untouched.
+- **Night design system, the kit:** the parts the console, the account center and the hosted pages are built from take the
+  new look: ruled sections, rows and tables instead of cards and trays, bordered fields with 8px corners, outline
+  buttons and tabs with an underline, a 2px leading rule on notices and errors, menus and dialogs on the new radius
+  steps, titles (cards, dialogs, sheets, empty states and the wordmark) in Fraunces, and `code` in JetBrains Mono
+  (the system monospace on the hosted pages). The unbranded hosted pages preload Instrument Sans and the Fraunces cut;
+  a brand with its own font loads neither. Tailwind's `rounded-xl`, `-2xl` and `-3xl` follow the corner steps. No route,
+  field, accessible name or flow changes. To roll back, pin the previous release.
+- **Night design system, the shell:** every console and account page opens on a sky panel, a picture of the website's
+  night sky with the page title on it (in the full variable Fraunces, loaded only after sign-in) and tonight's moon,
+  and the sidebar shows the same phase in one line above the account menu. The sidebar sits on the page ground, the
+  page on an inset panel with a 1px rule instead of a shadow, and the current page is marked in gold instead of the
+  accent's fill. The top bar scrolls with the page and changes its look once the panel has passed under it. Hosted
+  pages never request the console's font file. No route, permission, accessible name or flow changes. To roll back, pin
+  the previous release.
+- **Night design system, the hosted pages and the emails:** the hosted card (and the email-change link page) is the new
+  look's: a 16px card, 8px fields, its heading in Fraunces; saved `square`, `subtle` and `pill` corners keep their radii.
+  Every email takes the same look: a paper-white card (`#fffdf7`), a cream and navy button (cream with an ink label in
+  dark mode) until the brand sets its own accent, a 1px edge on the button (its label 40% over its fill) so clients that
+  invert colours keep it, a cream-toned dark mode, and the product name in a book serif at weight 500. What an email says
+  and links to is unchanged. The visual run now also covers the pages in Hindi. To roll back, pin the previous release.
 - **Security:** `POST /register/email/complete` no longer issues tokens to an account an organization requires to use
   MFA: when an organization that owns the address's domain requires MFA, it answers the enrolment challenge instead
   (`requires_mfa`, `enrollment_required`, `mfa_token`), as a password sign-in does, and the hosted sign-up goes on to
@@ -61,6 +89,23 @@ Changes to how a flow behaves, with no switch (before 1.0 they ship without one;
   organization-setup pages run on flows too: a refresh or Back in the middle of a recovery starts it again with a
   notice (nothing typed stays in the history), the ladder's captcha shows up front, and a refused consent or device
   session leaves with `location.replace`.
+- The console's rows no longer carry a row of icon buttons (night design system, phase 5b,
+  `docs/designs/night-design-system.md`). A row's actions are one "Actions for {name}" menu where the viewer may use two or
+  more (Users, Applications, Providers, Roles and scopes, custom roles), the destructive one last; one allowed action is
+  a labelled text action ("Revoke", "Remove", "Delete group"); none draws nothing. Each action keeps its permission
+  check, confirmation and step-up. A role is written as text (the Owner in the foreground colour, every other role
+  muted, no pills) and a status as a word (the normal state in the muted colour, only a warning or an error coloured).
+  The console's Sessions page moves "Revoke All Others" from the page header into a last "Danger zone" section, as the
+  account center's pages already do. The accessible names of a few row buttons change (for example "Revoke session"
+  is "Revoke {device}", and the Users row's "Suspend {name}" is the menu item "Suspend" under "Actions for {name}").
+  The account center's rows follow the same rule (phase 5c): API keys, Credentials, Security (passkeys), Sessions,
+  Trusted devices, Recovery contacts, Connected apps and the organization tabs (Members, Invitations, Developers,
+  Auto-join) draw one "Actions for {name}" menu for two or more allowed actions (a member's "Edit roles" and
+  "Remove member" or "Leave", an invitation's "Send again" and "Revoke", a credential's "Set as primary" and
+  "Remove"), or one labelled text action, in place of icon buttons. An organization member's roles are text
+  (the Owner in the foreground colour, the others muted) instead of pills. The accessible names of a few row buttons
+  change (for example "Revoke session" is "Revoke {device}", "Remove device" is "Remove {device}", "Remove passkey"
+  is "Remove {passkey}" and "Revoke API key" is "Revoke {key}").
 
 ### Deprecated
 
@@ -71,6 +116,44 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
 
 ### Changed
 
+- **Console sidebar: three tabs and a quick search.** The sidebar's list is split into a strip of three tabs under the
+  logo. Console holds Overview, People, Apps and Deployment; Security holds Security and Activity; You holds the
+  account pages as a plain list. The current tab is a pill with its name that slides to the next; the tab follows the
+  page you are on, and clicking one only switches the list. An account that is not a console member sees only You
+  and no strip. A "Search pages" field under the tabs, and ⌘K (Ctrl+K elsewhere), open a dialog that finds any page
+  the person can open, across the tabs. No page, route or permission changes.
+- The website reads the night token table (night design system, Phase 7): the landing page, the 404 and the docs take
+  their colours, radii and motion from `site/app/lx-tokens.css`, generated by `web/scripts/gen-tokens.mjs` with the
+  product's tokens. The docs' paper and night move to the product's values (warmer paper, cream text on night), and
+  the gold mark on paper deepens from `#a8741c` to `#8a5a12`. `npm run check:design` fails a site CSS file that
+  declares an `--lx-*` variable. No product page changes.
+- **Night design system, the console's first screens:** Overview, Analytics, Users and User detail, Groups,
+  Organizations, Applications and Directory lose their raised cards. Sections are ruled blocks, an empty list is the
+  new empty state, and the headline numbers on Overview and Analytics sit on the page between vertical rules. A
+  user's Delete action is its own "Danger zone" section at the end of the Actions tab, ruled in the danger colour.
+  The same pages and permissions as before; only how they look changes.
+- **Night design system, the console's security and keys screens:** Security, Audit logs, Webhooks, Providers,
+  Secrets, Signing keys, Management keys, Permissions sync and Log streams lose their raised cards and trays. The
+  audit filters are a ruled "Filters" section, the figures on Secrets and Permissions sync sit on the page between
+  vertical rules, and empty lists inside a section use the compact empty state. The same pages and permissions as
+  before; only how they look changes.
+- **Night design system, the console's settings screens:** Settings (each sign-in group and each retention policy is
+  a ruled section instead of a card) and Branding (its groups are ruled sections; the preview still shows the hosted
+  page as it is) lose their raised cards, and the Developer scopes empty list is compact. Email and SMS, Roles and
+  scopes, Impersonation, Global sessions and Security events were already in the new style. The same pages and
+  permissions as before; only how they look changes.
+- **Night design system, the account center:** the settings groups on every account page are hairline cards on the page
+  (no tray around them), empty lists inside a section are compact, and small insets take the radius steps. "Remove
+  all" on Trusted devices and "Sign out all others" on Active sessions leave the page header, which sits on the sky
+  panel, and are a "Danger zone" section at the end of their page, ruled in the danger colour; the buttons, their
+  names and their confirmations are unchanged. The same pages and permissions as before; only how they look changes.
+- The console and the account pages use a new shell, laid out as shadcn's sidebar-08 block. The sidebar groups the
+  pages into collapsible sections (Overview, People, Apps, Security, Activity, Deployment, Your account) with the same
+  pages and the same role checks as before; the section holding the current page opens by itself. The deployment's
+  logo and environment badge sit at the top of the sidebar, and the account menu at the bottom holds Your account,
+  the colour mode and Sign out (the top bar is gone). Each page sits on an inset surface under a bar with the sidebar
+  toggle and a breadcrumb. Below 768px the sidebar opens as a sheet. A page such as Security events no longer also
+  lights up Security.
 - The documentation is a website: the mdBook in `docs/src` became MDX pages in `site/content/docs`, built with Next.js
   and Fumadocs (`site/`) into a static site for GitHub Pages at https://vanitascaesar1.github.io/lullaby/, with search,
   `llms.txt` and `llms-full.txt`. The pages are grouped as the sidebar shows them (`clients/`, `enterprise/`,
@@ -127,6 +210,19 @@ Webhooks headers) are planned to go through one before 1.0 (`ROADMAP.md`).
 
 ### Added
 
+- The licence: Lullaby is licensed under the Apache License 2.0 (`LICENSE`, `NOTICE`). The crates and
+  `@lullaby/auth-client` declare `Apache-2.0`, and the image carries `org.opencontainers.image.licenses`.
+- Console kit parts `RowActions` and `StatusText` (internal, not public names; the console's screens use them from phase 5b): a row's
+  actions behind their permission checks as one menu, one labelled text action or nothing, and a status as a word in a
+  status colour with no dot (`docs/designs/night-design-system.md`, Phase 5a). The kit's `StatusDot` is removed now
+  that every state is a `StatusText` (Phase 5d), and the design pages give the row-action, state, role and danger-zone
+  rules.
+- Three public design tokens: `--lx-primary`, `--lx-primary-hover` and `--lx-on-primary` (the primary button's fill,
+  its pressed fill and its text); `--primary-fill`, `--primary-fill-pressed` and `--on-primary` now alias them
+  (`contracts/tokens.txt`). The font tokens `--lx-font-sans` and `--lx-font-display` are written on the frame but are not
+  public names. `/fonts/*` is served `immutable`.
+- `check:design` rejects a raw font family, a raw radius and a radius name outside the table (existing uses are in the
+  baseline), and a vitest checks the token contrast ratios the design pages quote.
 - Test mode covers re-authentication codes where the code alone would sign the account in
   (`site/content/docs/operations/test-mode.mdx`): a step-up, re-auth or account-deletion SMS code to a test-mode address or number
   is the fixed code, sent nowhere, for an account with no authenticator app or passkey, no second factor owed, no

@@ -61,6 +61,7 @@ describe('the server brand', () => {
     expect(b.layout).toBe('split')
     expect(b.corners).toBe('pill')
     expect(b.fontStack).toContain('Charter')
+    expect(b.fontDisplayStack).toBe(b.fontStack) // a brand's own font sets titles too
     expect(b.buttonStyle).toBe('soft')
     expect(b.colorScheme).toBe('dark')
     expect(b.loginMessage).toBe('Notes for teams')
@@ -150,10 +151,20 @@ describe('the colours', () => {
     expect(vars['--b-on-solid-dark']).toBe('#1a1a22')
     expect(vars['--brand-canvas']).toBe('#f8fafc')
     expect(vars['--font-sans']).toContain('Charter')
+    expect(vars['--lx-font-sans']).toBe(vars['--font-sans'])
+    expect(vars['--lx-font-display']).toBe(vars['--font-sans'])
     expect(document.documentElement.style.getPropertyValue('--primary-fill')).toBe('')
   })
   it('set no scale variables before the server\'s brand is known, so the frame wears Lullaby\'s own', () => {
     const vars = frameVars(DEFAULT_BRAND) as Record<string, string>
     expect(Object.keys(vars).filter((k) => k.startsWith('--b-accent') || k.startsWith('--b-on'))).toEqual([])
+  })
+  it('write the faces for the default brand too: Instrument Sans for text, Fraunces for titles', () => {
+    // The console's chunk sets its own display face on :root once it has loaded; the frame must always say its own.
+    const vars = frameVars(DEFAULT_BRAND) as Record<string, string>
+    expect(vars['--lx-font-sans']).toMatch(/^'Instrument Sans Variable', 'Instrument Sans', /)
+    expect(vars['--lx-font-display']).toMatch(/^'Fraunces Lullaby', 'Iowan Old Style', /)
+    expect(vars['--font-sans']).toBe(vars['--lx-font-sans'])
+    expect(JSON.stringify(vars)).not.toContain('Manrope')
   })
 })

@@ -14,6 +14,7 @@ import { answer } from './mocks/index.mjs'
 import { signinRoutes } from './mocks/signin.mjs'
 import { MEMBER_TOKEN } from './mocks/fixtures.mjs'
 import { createSession } from './mocks/session.mjs'
+import { VISUAL_DATE } from './mocks/clock.mjs'
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
@@ -47,7 +48,7 @@ const scenarios = [
   ['login-identify-oauth', `/universal-login${OAUTH}`, 'anon', async () => {}],
   ['login-identify-error', '/universal-login', 'anon', async (p) => { await typeInto(p, 'Phone number or email address', 'nope'); await press(p, 'Continue'); await settle(p) }],
   // A typo in the address: offered as a one-tap fix, never changed on its own (lib/identifier-hint.ts).
-  ['login-typo-comma', '/universal-login', 'anon', async (p) => { await typeInto(p, 'Phone number or email address', 'chakravarthi@borrro,com'); await press(p, 'Continue'); await settle(p) }],
+  ['login-typo-comma', '/universal-login', 'anon', async (p) => { await typeInto(p, 'Phone number or email address', 'ana@northwind,com'); await press(p, 'Continue'); await settle(p) }],
   ['login-typo-domain', '/universal-login', 'anon', async (p) => { await typeInto(p, 'Phone number or email address', 'asha@gmial.com'); await p.waitForTimeout(900) }],
   ['login-otp', '/universal-login', 'anon', async (p) => { await typeInto(p, 'Phone number or email address', '+14155550111'); await press(p, 'Continue'); await settle(p) }],
   ['login-otp-filled', '/universal-login', 'anon', async (p) => { await typeInto(p, 'Phone number or email address', '+14155550111'); await press(p, 'Continue'); await settle(p); await p.getByLabel('6-digit verification code').pressSequentially('48'); await settle(p) }],
@@ -133,6 +134,7 @@ try {
       for (const [slug, url, role, steps] of chosen) {
         const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme, deviceScaleFactor: 1, locale: 'en-US' })
         const session = createSession(role === 'member' ? MEMBER_TOKEN : '')
+        await context.clock.setFixedTime(VISUAL_DATE) // the moon and the mocks' timestamps: one fixed night (mocks/clock.mjs)
         await context.route('**/*', async (route) => {
           const req = route.request()
           const u = new URL(req.url())

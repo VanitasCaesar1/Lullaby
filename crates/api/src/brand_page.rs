@@ -171,7 +171,7 @@ fn mime_of(url: &str) -> Option<&'static str> {
 
 /// The CSS variables of a brand on the hosted sign-in frame (`selector`, `.sf`): its accent and grey scales light and
 /// dark (`--b-accent-1…12`, `--b-accent-dark-1…12`, `--b-gray-*`, their alpha twins and the labels), its page colours
-/// and its font. styles/tokens.css turns them into the frame's `--lx-*` tokens; lib/branding.ts sets the same ones
+/// and its fonts (`--lx-font-sans` and `--lx-font-display`, and `--font-sans` for custom CSS). styles/tokens.css turns them into the frame's `--lx-*` tokens; lib/branding.ts sets the same ones
 /// from the brand data (the console's preview). The console and the account pages get none of this: they always wear
 /// Lullaby's own tokens.
 pub fn frame_vars(b: &ResolvedBrand) -> String {
@@ -201,6 +201,10 @@ pub fn frame_vars(b: &ResolvedBrand) -> String {
     if let Some(a) = &b.colors.accent {
         v.push_str(&format!("--brand-accent:{a};"));
     }
+    // The text and title faces, written for the unbranded default too: the console's own display face is set on `:root`
+    // once its chunk has loaded, and the frame must always say its own. `--font-sans` stays for custom CSS.
+    v.push_str(&format!("--lx-font-sans:{};", b.font_stack));
+    v.push_str(&format!("--lx-font-display:{};", b.font.display_stack()));
     v.push_str(&format!("--font-sans:{};", b.font_stack));
     v
 }
@@ -227,6 +231,13 @@ pub fn brand_css(b: &ResolvedBrand, selector: &str) -> String {
     out.push_str(&format!("{selector}{{{}}}", frame_vars(b)));
     out
 }
+
+/// The two faces of the unbranded hosted pages, as served from `web/public/fonts/` (the content hash is in the file
+/// name, so the server caches them as immutable). A test reads the directory and fails when these drift from it.
+const HOSTED_FONT_FILES: [&str; 2] = [
+    "/fonts/instrument-sans-latin.2ee17598.woff2",
+    "/fonts/fraunces-lullaby.c6337a6b.woff2",
+];
 
 /// What [`render`] needs besides the template.
 pub struct PageInput<'a> {
@@ -309,6 +320,15 @@ pub fn render(template: &str, input: &PageInput<'_>) -> String {
     }
     // The brand on the hosted frame only: the console and the account pages keep Lullaby's own look.
     if kind == PageKind::Hosted {
+        // The text and title faces are what the frame draws first, so they load with the page rather than after the
+        // stylesheet. Only when the brand keeps the default font: a brand with its own font never downloads them.
+        if brand.font == Font::Default {
+            for file in HOSTED_FONT_FILES {
+                head.push_str(&format!(
+                    "    <link rel=\"preload\" as=\"font\" type=\"font/woff2\" href=\"{file}\" crossorigin />\n"
+                ));
+            }
+        }
         head.push_str(&format!(
             "    <style id=\"lullaby-brand\">{}</style>\n",
             brand_css(brand, ".sf")
@@ -570,6 +590,9 @@ mod tests {
     use lullaby_common::branding::{BrandLook, BrandSettings, BrandingConfig, Layout};
     use std::collections::BTreeMap;
 
+    /// The console's full variable Fraunces (`shell-fonts.css`), committed beside the hosted faces.
+    const CONSOLE_FONT_PREFIX: &str = "/fonts/fraunces-full.";
+
     const TEMPLATE: &str = r##"<!DOCTYPE html>
 <html lang="en">
   <head>
@@ -615,7 +638,11 @@ mod tests {
             },
         );
         assert!(html.contains("<title>Sign in · Acme</title>"), "{html}");
-        assert!(!html.contains("Lullaby"), "{html}");
+        // The title font's family name is the one place the word appears, in the font stack.
+        assert!(
+            !html.replace("Fraunces Lullaby", "").contains("Lullaby"),
+            "{html}"
+        );
         assert_eq!(html.matches("<title>").count(), 1);
         assert!(html.contains(
             r#"<link rel="icon" type="image/png" href="https://cdn.acme.example/icon.png" />"#
@@ -633,6 +660,148 @@ mod tests {
         let data_at = html.find("lullaby-brand-data").unwrap();
         assert!(data_at < html.find("</head>").unwrap());
         assert!(html.contains(r#""layout":"split""#));
+    }
+
+    /// The frame always writes its own text and title faces, for the unbranded default too: once the console's chunk has
+    /// loaded in a tab, `:root` carries the console's display face, and the frame must still say its own.
+    #[test]
+    fn the_frame_writes_its_own_faces_for_the_unbranded_default_and_a_brands_font() {
+        use lullaby_common::branding::Font;
+        let plain = ResolvedBrand::resolve(&BrandingConfig::default(), None, None, BTreeMap::new());
+        let vars = frame_vars(&plain);
+        assert!(
+            vars.contains(&format!("--lx-font-sans:{};", Font::Default.stack())),
+            "{vars}"
+        );
+        assert!(
+            vars.contains(&format!(
+                "--lx-font-display:{};",
+                Font::Default.display_stack()
+            )),
+            "{vars}"
+        );
+        assert!(
+            vars.contains(&format!("--font-sans:{};", Font::Default.stack())),
+            "custom CSS keeps reading --font-sans: {vars}"
+        );
+        assert!(!vars.contains("Manrope"), "{vars}");
+
+        let serif = BrandSettings {
+            look: BrandLook {
+                font: Some(Font::Serif),
+                ..BrandLook::default()
+            },
+            ..Default::default()
+        };
+        let branded = ResolvedBrand::resolve(
+            &BrandingConfig::default(),
+            Some(&serif),
+            None,
+            BTreeMap::new(),
+        );
+        let vars = frame_vars(&branded);
+        assert!(
+            vars.contains(&format!("--lx-font-sans:{};", Font::Serif.stack())),
+            "{vars}"
+        );
+        assert!(
+            vars.contains(&format!("--lx-font-display:{};", Font::Serif.stack())),
+            "a brand's font sets titles too: {vars}"
+        );
+    }
+
+    fn preloads(html: &str) -> usize {
+        html.matches(r#"<link rel="preload" as="font" type="font/woff2" href="/fonts/"#)
+            .count()
+    }
+
+    fn with_font(font: Font) -> ResolvedBrand {
+        let settings = BrandSettings {
+            look: BrandLook {
+                font: Some(font),
+                ..BrandLook::default()
+            },
+            ..Default::default()
+        };
+        ResolvedBrand::resolve(
+            &BrandingConfig::default(),
+            Some(&settings),
+            None,
+            BTreeMap::new(),
+        )
+    }
+
+    /// The unbranded hosted pages preload both faces; a brand with its own font (a choice, or an upload) loads neither,
+    /// and the console and account pages never preload them.
+    #[test]
+    fn hosted_pages_preload_both_faces_only_for_the_default_font() {
+        let render_at = |path: &str, b: &ResolvedBrand| {
+            render(
+                TEMPLATE,
+                &PageInput {
+                    path,
+                    deployment: b,
+                    page: b,
+                    base_url: "https://id.acme.example",
+                },
+            )
+        };
+        let plain = ResolvedBrand::resolve(&BrandingConfig::default(), None, None, BTreeMap::new());
+        let html = render_at("/universal-login", &plain);
+        assert_eq!(preloads(&html), 2, "{html}");
+        for file in HOSTED_FONT_FILES {
+            assert!(
+                html.contains(&format!(
+                    r#"<link rel="preload" as="font" type="font/woff2" href="{file}" crossorigin />"#
+                )),
+                "{file}: {html}"
+            );
+        }
+        assert!(
+            html.find("rel=\"preload\"").unwrap() < html.find("lullaby-brand\"").unwrap(),
+            "the preloads come before the brand's stylesheet: {html}"
+        );
+        // (`Custom` without an uploaded file resolves back to the default, so it is not a case here.)
+        for font in [Font::System, Font::Serif, Font::Mono] {
+            let html = render_at("/universal-login", &with_font(font));
+            assert_eq!(preloads(&html), 0, "{font:?}: {html}");
+        }
+        for path in ["/dashboard", "/account"] {
+            assert_eq!(preloads(&render_at(path, &plain)), 0, "{path}");
+        }
+    }
+
+    /// The preloaded names are the committed files' names: a font cut again gets a new hash, and the constants follow.
+    #[test]
+    fn the_preloaded_files_are_the_committed_ones() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web/public/fonts");
+        let mut names: Vec<String> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| format!("/fonts/{}", e.unwrap().file_name().to_string_lossy()))
+            .collect();
+        names.sort();
+        // The hosted faces, and the console's own full Fraunces beside them (loaded by the shell's chunk, never preloaded
+        // here: a hosted page must not download it).
+        let (console, hosted): (Vec<String>, Vec<String>) = names
+            .into_iter()
+            .partition(|n| n.starts_with(CONSOLE_FONT_PREFIX));
+        let mut wanted: Vec<String> = HOSTED_FONT_FILES.iter().map(|f| f.to_string()).collect();
+        wanted.sort();
+        assert_eq!(
+            hosted, wanted,
+            "web/public/fonts holds exactly the hosted faces and the console's"
+        );
+        assert_eq!(
+            console.len(),
+            1,
+            "web/public/fonts holds exactly one console Fraunces: {console:?}"
+        );
+        assert!(
+            !HOSTED_FONT_FILES
+                .iter()
+                .any(|f| f.starts_with(CONSOLE_FONT_PREFIX)),
+            "the console's Fraunces is never preloaded on a hosted page"
+        );
     }
 
     #[test]

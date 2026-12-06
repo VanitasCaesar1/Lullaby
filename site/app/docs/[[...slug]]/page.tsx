@@ -93,7 +93,7 @@ export default async function Page(props: Props) {
       </a>
       <Pager url={page.url} />
       <p className="lx-licence">
-        Lullaby is open source under MIT or <span className="whitespace-nowrap">Apache-2.0.</span>{' '}
+        Lullaby is open source under <span className="whitespace-nowrap">Apache-2.0.</span>{' '}
         <a href={repositoryUrl}>Source on GitHub</a>.
       </p>
     </DocsPage>

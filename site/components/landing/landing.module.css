@@ -2,33 +2,33 @@
   The landing page: a printed night. The hero and the closing are the two plates (the shader sky); everything between
   them is the text of an almanac, ruled, set on a 12-column grid, with halftone only where there is a picture. Gold
   means lit: the moon, the one emphasis in a view, the focus ring. Cream is ink on night. Light screenshots are the
-  lit windows. Every colour comes from Lullaby's mark (app/icon.svg) and the product's dark theme. The page is always
-  night, whatever theme the docs are in.
+  lit windows. Every colour comes from Lullaby's mark (app/icon.svg) and the product's dark theme, read from the token
+  table (app/lx-tokens.css) under the root's lx-night class. The page is always night, whatever theme the docs are in.
 */
 .page {
-  --ink: #070b24;
-  --below: #0b1035;
-  --sky: #0f1647;
-  --dusk: #2238c8;
-  --cream: #fbf3e0;
-  --paper: #fffdf7;
-  --gold: #efcf92;
-  --gold-deep: #e2b874;
-  --text: #dfe3f7;
-  --lede: #c6cdf1;
-  --body: #b9c3ef;
-  --muted: #949fd4;
-  --faint: #4a5490;
-  --lavender: #8fa2ff;
-  --line: rgb(182 196 253 / 0.14);
-  --line-strong: rgb(182 196 253 / 0.28);
-  --surface: rgb(4 6 26 / 0.55);
+  --ink: var(--lx-gray-1);
+  --below: var(--lx-site-below);
+  --sky: var(--lx-site-sky);
+  --dusk: var(--lx-site-dusk);
+  --cream: var(--lx-gray-12);
+  --paper: var(--lx-site-paper);
+  --gold: var(--lx-lit);
+  --gold-deep: var(--lx-site-gold-deep);
+  --text: var(--lx-site-text);
+  --lede: var(--lx-site-lede);
+  --body: var(--lx-gray-11);
+  --muted: var(--lx-gray-10);
+  --faint: var(--lx-site-faint);
+  --lavender: var(--lx-accent-9);
+  --line: var(--lx-site-line);
+  --line-strong: var(--lx-site-line-strong);
+  --surface: var(--lx-site-surface);
 
-  --dur-press: 120ms;
-  --dur-base: 200ms;
-  --dur-exit: 140ms;
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --dur-press: var(--lx-duration-fast);
+  --dur-base: var(--lx-duration-base);
+  --dur-exit: var(--lx-duration-exit);
+  --ease-out: var(--lx-ease-out);
+  --ease-standard: var(--lx-ease-standard);
 
   /* Space, in the scale 4 8 12 16 24 32 48 64 96 128 160. Rhythm: rule to title, title block to content, content to next rule. */
   --gutter: 20px;
@@ -204,7 +204,7 @@ code.inline {
 .nav {
   /* The deepest night on the page (as under its overlays), darker than both grounds the sections use (--ink and
      --below), so the bar and its dotted edge read over either. */
-  --nav-ground: rgb(4 6 26);
+  --nav-ground: var(--lx-site-chrome);
   position: fixed;
   inset: 0 0 auto 0;
   z-index: 20;

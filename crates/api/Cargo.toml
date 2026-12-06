@@ -2,6 +2,7 @@
 name = "lullaby-api"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 repository.workspace = true
 
 # The server binary.
@@ -48,7 +49,7 @@ quick-xml = "0.41"
 ipnet = "2"
 hex = "0.4"
 dotenvy = "0.15"
-jsonwebtoken = "9"
+jsonwebtoken = { workspace = true }
 # Streams the admin user export (CSV) page by page; already in the lockfile through axum.
 futures-util = { version = "0.3", default-features = false }
 # SCIM 2.0 models, filter and PATCH-path parsers (phase E0: the only maintained crate with the full RFC 7644 grammar; pinned exactly because three releases landed in five weeks).

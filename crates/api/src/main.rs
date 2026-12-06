@@ -61,6 +61,8 @@ mod signing_keys_routes_tests;
 mod signing_keys_tests;
 mod sso_binding;
 #[cfg(test)]
+mod static_routes_tests;
+#[cfg(test)]
 mod test_http;
 #[cfg(test)]
 mod test_support;

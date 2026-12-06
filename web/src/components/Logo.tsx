@@ -4,8 +4,8 @@ import { safeUrl } from '@/lib/safeUrl'
 import { cn } from '@/lib/utils'
 
 /**
- * Lullaby's mark, the app icon: a cream keyhole asleep on a night sky (Borrro's docs/brand/icons, 27 Nov 2026). Its
- * colours are fixed, not the brand's: it is Lullaby's own identity. A brand with its own icon shows that instead
+ * Lullaby's mark, the app icon: a cream keyhole asleep on a night sky. Its colours
+ * are fixed, not the brand's: it is Lullaby's own identity. A brand with its own icon shows that instead
  * (`Logo`), and a deployment with its own name shows its initial.
  */
 export function LogoMark({ className, name }: { className?: string; name?: string }) {
@@ -67,7 +67,8 @@ interface LogoProps {
 export function Logo({ size = 'md', showText = true, className }: LogoProps) {
   const brand = useDeploymentBrand()
   const mark = size === 'lg' ? 'size-10 rounded-xl' : size === 'sm' ? 'size-7 rounded-mark' : 'size-8'
-  const text = size === 'lg' ? 'text-xl' : size === 'sm' ? 'text-body' : 'text-base'
+  // The wordmark is the display face at the title step (the sidebar's header); `lg` takes the heading step.
+  const text = size === 'lg' ? 'text-heading' : 'text-title'
   const icon = safeUrl(brand.iconUrl)
   // The operator's own wordmark, when the deployment has one: the console stays in Lullaby's colours, and this is
   // where it carries the operator's identity (site/content/docs/design/surfaces.mdx).
@@ -88,7 +89,7 @@ export function Logo({ size = 'md', showText = true, className }: LogoProps) {
       ) : (
         <LogoMark className={mark} name={brand.productName} />
       )}
-      {showText ? <span className={cn('font-semibold leading-tight tracking-tight text-[var(--lx-fg)]', text)}>{brand.productName}</span> : null}
+      {showText ? <span className={cn('font-display leading-tight text-[var(--lx-fg)]', text)}>{brand.productName}</span> : null}
     </span>
   )
 }

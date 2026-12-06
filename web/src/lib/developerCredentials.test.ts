@@ -179,8 +179,8 @@ describe('who sees what', () => {
     expect(settings).toContain('value="developers"')
     const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8')
     expect(app).toContain("'/dashboard/developer-scopes'")
-    const sidebar = readFileSync(new URL('../components/Sidebar.tsx', import.meta.url), 'utf8')
-    expect(sidebar).toContain('/dashboard/developer-scopes')
+    const nav = readFileSync(new URL('../components/shell/nav.ts', import.meta.url), 'utf8')
+    expect(nav).toContain('/dashboard/developer-scopes')
     // An auto-join role may not carry the credentials scope (the server refuses it as well).
     const autojoin = readFileSync(new URL('../pages/account/OrgAutoJoinTab.tsx', import.meta.url), 'utf8')
     expect(autojoin).toContain("'org:credentials:write'")

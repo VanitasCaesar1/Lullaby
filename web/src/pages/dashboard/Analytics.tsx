@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ErrorMessage } from '@/components/feedback/ErrorMessage'
-import { Activity, ShieldCheck, TrendingUp, UserPlus } from 'lucide-react'
 import {
   analyticsApi, type ActiveUsersSeries, type MfaSeries, type SignInsSeries, type SignupsSeries,
 } from '@/lib/api/console'
 import { Kpi } from '@/components/panelui/kpi'
 import { RollingNumber } from '@/components/panelui/rolling-number'
 import {
-  Card, CardTitleRow, EmptyState, SegmentedControl, Skeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag, Tray,
+  CardTitleRow, EmptyState, SegmentedControl, Skeleton, SoftList, SoftListRow, SoftPage, SoftPageHeader, SoftSection, TintTag,
 } from '@/components/soft/soft-kit'
 import { ChartLegend, TimeChart, type ChartRow, type ChartSeries } from '@/components/dashboard/charts'
 import { describeError } from '@/lib/errors'
@@ -122,11 +121,11 @@ export default function Analytics() {
   const label = RANGES.find((r) => r.value === days)?.label ?? ''
 
   const kpis = [
-    signups.data && { icon: UserPlus, label: 'New accounts', value: signups.data.total, sub: `in the last ${label}`, unit: '' },
-    active.data && { icon: Activity, label: 'Active today', value: active.data.latest.dau, sub: `${fmt.number(active.data.latest.mau)} in the last 30 days`, unit: '' },
-    totals && { icon: TrendingUp, label: 'Sign-in success', value: successRate === null ? 0 : Math.round(successRate), sub: `${fmt.number(totals.success)} of ${fmt.number(attempts)} attempts`, unit: '%' },
-    mfa.data && { icon: ShieldCheck, label: 'Two-step adoption', value: Math.round(mfa.data.current.adoption_rate), sub: `${fmt.number(mfa.data.current.with_totp)} authenticator · ${fmt.number(mfa.data.current.with_passkey)} passkeys`, unit: '%' },
-  ].filter(Boolean) as Array<{ icon: typeof Activity; label: string; value: number; sub: string; unit: string }>
+    signups.data && { label: 'New accounts', value: signups.data.total, sub: `in the last ${label}`, unit: '' },
+    active.data && { label: 'Active today', value: active.data.latest.dau, sub: `${fmt.number(active.data.latest.mau)} in the last 30 days`, unit: '' },
+    totals && { label: 'Sign-in success', value: successRate === null ? 0 : Math.round(successRate), sub: `${fmt.number(totals.success)} of ${fmt.number(attempts)} attempts`, unit: '%' },
+    mfa.data && { label: 'Two-step adoption', value: Math.round(mfa.data.current.adoption_rate), sub: `${fmt.number(mfa.data.current.with_totp)} authenticator · ${fmt.number(mfa.data.current.with_passkey)} passkeys`, unit: '%' },
+  ].filter(Boolean) as Array<{ label: string; value: number; sub: string; unit: string }>
 
   return (
     <SoftPage>
@@ -138,24 +137,23 @@ export default function Analytics() {
 
       {loading && kpis.length === 0 ? (
         <div role="status" aria-busy="true" aria-label="Loading analytics" className="flex flex-col gap-6">
-          <Tray className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
-            {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-[8.5rem]" />)}
-          </Tray>
+          <div className="grid grid-cols-2 gap-x-6 gap-y-6 xl:grid-cols-4">
+            {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-24" />)}
+          </div>
           <Skeleton className="h-72" />
           <Skeleton className="h-72" />
         </div>
       ) : (
         <>
           {kpis.length > 0 && (
-            <Tray>
-              <div role="group" aria-label="Headline numbers" className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+            <div className="overflow-hidden">
+              <div role="group" aria-label="Headline numbers" className="-ms-px grid grid-cols-2 gap-y-6 xl:grid-cols-4">
                 {kpis.map((k) => (
-                  <Kpi key={k.label} surface className="min-h-[8.5rem] gap-1.5 p-4">
+                  <Kpi key={k.label} className="min-h-24 gap-1.5 border-s border-[var(--lx-border)] ps-5">
                     <Kpi.Header>
-                      <Kpi.Icon><k.icon /></Kpi.Icon>
                       <Kpi.Title>{k.label}</Kpi.Title>
                     </Kpi.Header>
-                    <Kpi.Value className="text-heading font-semibold leading-9">
+                    <Kpi.Value className="text-heading font-semibold leading-9 text-[var(--lx-fg)]">
                       <RollingNumber value={k.value} format={NUMBER} locales={getLocale()} duration={500} />
                       {k.unit ? <span className="ml-0.5 text-title-sm font-medium text-[var(--lx-fg-muted)]">{k.unit}</span> : null}
                     </Kpi.Value>
@@ -163,7 +161,7 @@ export default function Analytics() {
                   </Kpi>
                 ))}
               </div>
-            </Tray>
+            </div>
           )}
 
           <div className="grid items-start gap-6 xl:grid-cols-2">
@@ -171,20 +169,20 @@ export default function Analytics() {
               title="Sign-ups"
               footnote="Accounts created per day. An account that was deleted isn't counted."
             >
-              <Card className="flex flex-col gap-4">
+              <div className="flex flex-col gap-4">
                 <CardTitleRow title="New accounts" subtitle={signups.data ? `${fmt.number(signups.data.total)} in the last ${label}` : undefined} />
                 <ErrorMessage error={signups.error} />
                 {signups.data && (signups.data.total === 0
                   ? <EmptyState title="No sign-ups in this range" />
                   : <TimeChart kind="bars" rows={signupRows} series={[{ ...BLUE, label: 'New accounts' }]} ariaLabel={`New accounts per day, last ${label}`} />)}
-              </Card>
+              </div>
             </SoftSection>
 
             <SoftSection
               title="Active users"
               footnote="An account counts when it signs in. An app that stays signed in on a refresh token isn't visible here."
             >
-              <Card className="flex flex-col gap-4">
+              <div className="flex flex-col gap-4">
                 <CardTitleRow
                   title={active.data?.granularity === 'month' ? 'Active each month' : 'Active each day'}
                   subtitle={active.data ? `${fmt.number(active.data.latest.dau)} today · ${fmt.number(active.data.latest.mau)} in 30 days` : undefined}
@@ -193,7 +191,7 @@ export default function Analytics() {
                 {active.data && (active.data.series.every((p) => p.count === 0)
                   ? <EmptyState title="No sign-ins in this range" />
                   : <TimeChart kind="bars" rows={activeRows} series={[{ ...BLUE, label: 'Active accounts' }]} ariaLabel={`Active accounts, last ${label}`} />)}
-              </Card>
+              </div>
             </SoftSection>
           </div>
 
@@ -202,13 +200,13 @@ export default function Analytics() {
             footnote="Every attempt, successful or not, by how the person signed in. A sign-in path that records no method shows as Not recorded."
           >
             <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-              <Card className="flex flex-col gap-4">
+              <div className="flex flex-col gap-4">
                 <CardTitleRow title="Per day" action={<ChartLegend series={OUTCOMES} />} />
                 <ErrorMessage error={signIns.error} />
                 {signIns.data && (attempts === 0
                   ? <EmptyState title="No sign-ins in this range" />
                   : <TimeChart kind="bars" rows={signInRows} series={OUTCOMES} ariaLabel={`Sign-ins per day, last ${label}`} />)}
-              </Card>
+              </div>
               <div className="flex flex-col gap-2.5">
                 <h3 className="m-0 px-1 text-body font-semibold leading-5">By method</h3>
                 {signIns.data && signIns.data.methods.length > 0 ? (
@@ -228,7 +226,7 @@ export default function Analytics() {
                     })}
                   </SoftList>
                 ) : (
-                  <Card><EmptyState title="No sign-ins in this range" /></Card>
+                  <EmptyState compact title="No sign-ins in this range" />
                 )}
               </div>
             </div>
@@ -239,20 +237,20 @@ export default function Analytics() {
             footnote="Accounts that have an authenticator app or a passkey now, by the day the first one was added. An account that turned its factor off isn't counted."
           >
             <div className="grid items-start gap-4 xl:grid-cols-2">
-              <Card className="flex flex-col gap-4">
+              <div className="flex flex-col gap-4">
                 <CardTitleRow
                   title="Adoption"
                   subtitle={mfa.data ? `${percent(mfa.data.current.adoption_rate)} of ${fmt.number(mfa.data.current.users)} accounts today` : undefined}
                 />
                 <ErrorMessage error={mfa.error} />
                 {mfa.data && <TimeChart kind="area" rows={adoptionRows} series={[ADOPTION]} valueFormat={percent} ariaLabel={`Share of accounts with a second factor, last ${label}`} />}
-              </Card>
-              <Card className="flex flex-col gap-4">
+              </div>
+              <div className="flex flex-col gap-4">
                 <CardTitleRow title="New enrolments" action={<ChartLegend series={ENROLMENTS} />} />
                 {mfa.data && (mfa.data.series.every((p) => p.new_totp + p.new_passkey === 0)
                   ? <EmptyState title="No new factors in this range" />
                   : <TimeChart kind="bars" rows={enrolmentRows} series={ENROLMENTS} ariaLabel={`New authenticator apps and passkeys, last ${label}`} />)}
-              </Card>
+              </div>
             </div>
           </SoftSection>
         </>

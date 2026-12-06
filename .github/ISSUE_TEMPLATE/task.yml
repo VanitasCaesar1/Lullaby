@@ -1,0 +1,22 @@
+name: Task
+description: Engineering, operations or internal work with a clear finish, such as a cleanup, a dependency update or CI.
+labels: [maintenance, "triage: pending"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What needs doing
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: What it unblocks or prevents.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      placeholder: "- [ ] ..."

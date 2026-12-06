@@ -4,7 +4,7 @@ import { Button } from '@/components/shadcn/button'
 import { usersApi, jsonBytes, type UserMetadata } from '@/lib/api/users'
 import { ConfirmDialog, ListSkeleton, Field } from '@/components/dashboard/shared'
 import { Textarea } from '@/components/shadcn/textarea'
-import { Card, CardTitleRow, Notice } from '@/components/soft/soft-kit'
+import { Notice, SoftSection } from '@/components/soft/soft-kit'
 import { fmt } from '@/lib/utils'
 
 type Which = 'public_metadata' | 'private_metadata'
@@ -65,10 +65,8 @@ export function MetadataTab({ userId, readOnlyNote }: { userId: string; readOnly
     const over = size !== null && size > max
     const dirty = parsed.ok ? JSON.stringify(parsed.value) !== JSON.stringify(data[which]) : true
     return (
-      <Card key={which}>
-        <CardTitleRow title={title} subtitle={subtitle} />
+      <SoftSection key={which} title={title} footnote={subtitle}>
         <Field
-          className="mt-3"
           label={<span className="sr-only">{title} (JSON)</span>}
           error={errors[which] || (parsed.ok ? (over ? `Over the limit of ${max} bytes.` : undefined) : parsed.message)}
           hint={size !== null ? `${size} of ${max} bytes` : undefined}
@@ -81,11 +79,11 @@ export function MetadataTab({ userId, readOnlyNote }: { userId: string; readOnly
             onChange={(e) => { setDrafts((d) => ({ ...d, [which]: e.target.value })); setSaved(null) }}
           />
         </Field>
-        <div className="mt-3 flex items-center gap-3">
+        <div className="flex items-center gap-3">
           <Button loading={busy === which} disabled={!dirty || !parsed.ok || over || busy !== null} onClick={() => setConfirming(which)}>Save {which === 'public_metadata' ? 'public' : 'private'}</Button>
           {saved === which && <span role="status" className="text-label text-[var(--lx-success-fg)]">Saved</span>}
         </div>
-      </Card>
+      </SoftSection>
     )
   }
 

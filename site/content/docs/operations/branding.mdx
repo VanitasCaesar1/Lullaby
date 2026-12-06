@@ -83,12 +83,12 @@ from the console.
 | `gray_tint` | The colour the greys lean toward. Default: the primary's hue, at a very low chroma. |
 | `layout` | `centered` (one card), `split` (a panel beside the card on wide screens: the background image, or the primary colour with the login message), `full_bleed` (the background image behind the whole page). |
 | `background_image_url` | The split panel or the full page. |
-| `corners` | `square`, `subtle`, `rounded` (default), `pill`. |
+| `corners` | `square`, `subtle`, `rounded` (default), `pill`. `rounded` is Lullaby's own corners (a 16px card, 8px fields); `square`, `subtle` and `pill` keep the radii they always had. |
 | `button_style` | `solid` (default), `soft` (a tint with the primary's text), `outline`. |
 | `density` | `compact`, `default`, `comfortable`: how much room the card's fields and buttons take (0.9, 1 or 1.1 times). |
 | `elevation` | `raised` (default, a shadow) or `flush` (a hairline, for a card on your own background). |
 | `motion` | `on` (default) or `off`: the hosted pages' animations. Visitors who ask their device for less motion never get it either way. |
-| `font` | `default` (the bundled Manrope), `system`, `humanist`, `geometric`, `serif`, `rounded`, `mono`: stacks of fonts the visitor's device already has. `custom` uses an uploaded WOFF or WOFF2 file (`custom_font_url`). No font is ever loaded from a third party. |
+| `font` | `default` (the bundled Instrument Sans, with Fraunces for titles), `system`, `humanist`, `geometric`, `serif`, `rounded`, `mono`: stacks of fonts the visitor's device already has. `custom` uses an uploaded WOFF or WOFF2 file (`custom_font_url`). No font is ever loaded from a third party. |
 | `color_scheme` | `auto` (the visitor's choice), `light` or `dark`, on the hosted pages. |
 | `login_message` | One line above the card (280 characters, plain text). |
 | `privacy_url`, `terms_url`, `support_url` | The links under the card (Privacy, Terms, Help). |

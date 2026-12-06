@@ -1,10 +1,12 @@
 ---
 title: "Type"
-description: "One type scale with named steps."
+description: "One type scale with named steps, in three faces."
 ---
 
-One type scale with named steps. Each step sets a size, a line height and, from `title-sm` up, a tighter letter
-spacing. The steps are Tailwind utilities (`text-caption` … `text-display`), generated from the token table in
+> **Applies from the next release.** This page describes the night design system. Its code is merged, and the release that ships all of it is not cut yet.
+
+One type scale with named steps, in three faces. Each step sets a size, a line height, a weight and, from `title-sm` up, a
+tighter letter spacing. The steps are Tailwind utilities (`text-caption` … `text-display`), generated from the token table in
 `web/scripts/gen-tokens.mjs`.
 
 ## Rules
@@ -13,24 +15,34 @@ spacing. The steps are Tailwind utilities (`text-caption` … `text-display`), g
 - Body text is 15px (`body`). Nothing smaller than 12px (`caption`).
 - Every input and select is 16px (`input`) at every width, so phones never zoom into a field: the vendored `Input`,
   `Textarea`, `Select` trigger and `InputGroup` control draw at `text-input`.
-- Weights: 400 for body text, 500 for field labels, list titles and buttons, 600 for titles. No 300 and no 700.
+- Weights come with the step: 400 for body text, 500 for field labels, list titles and buttons and for the Fraunces
+  titles, 600 for `title-sm`. No 300 and no 700.
+- Three faces: Instrument Sans for text, Fraunces for titles, JetBrains Mono for code. Fraunces is set only through the
+  title steps (`title`, `heading`, `display`), by the five parts that draw them; `npm run check:design` fails
+  `font-display` anywhere else, and next to `font-semibold` or `font-bold`.
 - Headings and short lines wrap balanced (`text-balance`); paragraphs under a step wrap pretty (`text-pretty`).
 - Numbers that change or line up (counts, dates in tables, meters, tags) use tabular figures (`tabular-nums`).
-- Manrope everywhere Lullaby speaks for itself. The operator's font applies to hosted pages and emails only.
+- Instrument Sans and Fraunces everywhere Lullaby speaks for itself. The operator's font applies to hosted pages and
+  emails only, for titles as well as text.
 
 ## The scale
 
-| Utility | Size / line height | Tracking | Use |
-|---|---|---|---|
-| `text-caption` | 12 / 16 | | Timestamps, tags, table meta, "Powered by" |
-| `text-label` | 13 / 18 | | Field help and errors, section footnotes, table headers, pager text |
-| `text-body-sm` | 14 / 20 | | Field labels, secondary text, list row detail, dialog body |
-| `text-body` | 15 / 22 | | Default text, console and account |
-| `text-input` | 16 / 24 | | Inputs, textareas and select triggers |
-| `text-title-sm` | 18 / 24 | −0.01em | Section and card titles, empty states |
-| `text-title` | 22 / 28 | −0.01em | Console and account page titles (`SoftPageHeader`), dialog titles |
-| `text-heading` | 26 / 32 | −0.02em | The hosted card's heading (`CardHeader`) |
-| `text-display` | 32 / 38 | −0.02em | Empty-state and handoff moments only |
+| Utility | Size / line height | Face | Weight | Tracking | Use |
+|---|---|---|---|---|---|
+| `text-caption` | 12 / 16 | Instrument Sans | 400 | | Timestamps, tags, table meta, "Powered by" |
+| `text-label` | 13 / 18 | Instrument Sans | 500 | | Field help and errors, section footnotes, table headers, pager text |
+| `text-body-sm` | 14 / 20 | Instrument Sans | 400 | | Field labels, secondary text, list row detail, dialog body |
+| `text-body` | 15 / 22 | Instrument Sans | 400 | | Default text, console and account |
+| `text-input` | 16 / 24 | Instrument Sans | 400 | | Inputs, textareas and select triggers |
+| `text-title-sm` | 18 / 24 | Instrument Sans | 600 | −0.005em | Section and card titles |
+| `text-title` | 22 / 28 | Fraunces | 500 | −0.01em | Dialog and sheet titles, empty-state titles, the console's wordmark |
+| `text-heading` | 26 / 32 | Fraunces | 500 | −0.015em | The hosted card's heading (`CardHeader`) |
+| `text-display` | 32 / 38 | Fraunces | 500 | −0.02em | Console and account page titles (`SoftPageHeader`) |
+
+The face is not part of a step (Tailwind's theme has no per-step family); the parts that draw the Fraunces steps add
+`font-display`. `title-sm` stays in the sans: Fraunces's soft serifs blur at 18px on standard-density screens. Body stays
+15px: Instrument Sans has a lower x-height than Manrope and sets wider, and at 16px its lines would run 11% longer and
+push console rows onto two lines. The website keeps 16px for prose ([Surfaces](./surfaces.mdx)).
 
 When moving a raw size to a step: 12 is `caption`, 13 `label`, 14 `body-sm`, 15 `body`, 16 `input`, 18 `title-sm`, 22
 `title`, 26 `heading`, 32 `display`.
@@ -39,13 +51,13 @@ When moving a raw size to a step: 12 is `caption`, 13 `label`, 14 `body-sm`, 15 
 
 | Component | Steps |
 |---|---|
-| `SoftPageHeader` | title at `title` 600, one line under it at `body-sm` |
+| `SoftPageHeader` | title at `display` (Fraunces), one line under it at `body-sm` |
 | `SoftSection` | title at `title-sm` 600, footnote at `label` |
-| `CardHeader` (hosted) | heading at `heading` 600, subtitle at `body` |
+| `CardHeader` (hosted) | heading at `heading` (Fraunces), subtitle at `body` |
 | `CardTitleRow` | title at `title-sm` 600, subtitle at `label` |
 | `SoftField` | label at `body-sm` 500, help and error at `label` |
-| `DialogTitle` (`ConfirmDialog`, `FormDialog` and every dialog) | title at `title` 600, body at `body-sm` |
-| `EmptyState` | title at `title-sm` 600 (`body` when compact), line at `body-sm` |
+| `DialogTitle` (`ConfirmDialog`, `FormDialog` and every dialog), `SheetTitle` | title at `title` (Fraunces), body at `body-sm` |
+| `EmptyState` | title at `title` (Fraunces; `body` in the sans when compact), line at `body-sm` |
 | `TintTag` | `caption` 600 |
 | Tables | header at `label` 500, cells at `body` |
 | `Button` | 14px 500; the hosted card's full-width buttons 15.2px (0.95rem) |
@@ -53,9 +65,32 @@ When moving a raw size to a step: 12 is `caption`, 13 `label`, 14 `body-sm`, 15 
 
 ## Fonts
 
-- **Manrope** (variable, bundled with the web app: `@fontsource-variable/manrope`) is the default:
-  `"Manrope Variable", "Avenir Next", "Segoe UI", system-ui, sans-serif`.
-- **The operator's font** replaces `--font-sans` on the hosted frame only (`frame_vars` sets it). The choices are
-  Manrope, the platform's UI font, humanist, geometric, serif, rounded and monospace stacks of fonts the visitor's
-  device already has, or an uploaded WOFF or WOFF2 file. No font is ever loaded from a third party.
+Three tokens name the faces. They are defined for Lullaby's own pages and are not public (`--font-sans` stays, for
+operators' custom CSS):
+
+| Token | Value |
+|---|---|
+| `--lx-font-sans` | `'Instrument Sans Variable', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif` |
+| `--lx-font-display` | `'Fraunces Lullaby', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif` |
+| `--lx-font-mono` | `'JetBrains Mono Variable', ui-monospace, Menlo, Consolas, monospace` |
+
+- **Instrument Sans** (variable, `@fontsource-variable/instrument-sans`) sets all text. The hosted pages load its Latin
+  file (30,092 bytes, committed in `web/public/fonts/`) and its Latin Extended file only when a page needs it.
+- **Fraunces** sets titles. The hosted pages load one static instance, `Fraunces Lullaby` (opsz 36, SOFT 100, WONK 0,
+  weight 500; 17.8 KB, cut by `web/scripts/cut-fraunces.py`), so a title can't be faked bold. The display stack's
+  fallbacks are book serifs close to Fraunces's proportions, so a page looks right while it loads.
+- **JetBrains Mono** (`@fontsource-variable/jetbrains-mono`) sets code in the console and the account center. The hosted
+  pages keep a system monospace for the device code, the setup key and slugs.
+- **Devanagari** has no file: the browser takes each Devanagari character from the system's own face (Kohinoor on
+  Apple systems, Noto Sans Devanagari on Android and most Linux, Nirmala UI on Windows) and keeps the Latin face for
+  Latin characters.
+- **The hosted pages' font budget**: the two hosted files (`instrument-sans-latin.<hash>.woff2` and
+  `fraunces-lullaby.<hash>.woff2`) total at most 86,276 bytes, 60 KB more than the Manrope file they replace, and
+  `npm run check:design` fails above it. Their names carry the first eight characters of their SHA-256 because the server
+  serves `/fonts/*` with `Cache-Control: public, max-age=31536000, immutable`.
+- **The operator's font** replaces `--lx-font-sans` and `--lx-font-display` on the hosted frame only (`frame_vars` sets
+  them, and keeps writing `--font-sans` with the text stack). The choices are the default (Instrument Sans with Fraunces
+  titles), the platform's UI font, humanist, geometric, serif, rounded and monospace stacks of fonts the visitor's device
+  already has, or an uploaded WOFF or WOFF2 file; a brand's own choice sets titles as well as text. No font is ever loaded
+  from a third party.
 - **Codes** in emails use a monospace stack; on the hosted pages the code field uses the brand's font.

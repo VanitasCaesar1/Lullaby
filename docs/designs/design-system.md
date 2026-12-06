@@ -112,7 +112,7 @@ Lullaby already has a token file, a shared component kit and a branding layer. W
 *   **Customer-editable status colours.** Danger, success and warning are fixed, so a brand can never make an error look
     like a success.
 *   **Translating the console and account center.** They stay English for now; hosted pages and emails are translated.
-*   **Native mobile components.** Apps like Borrro's draw their own screens; this system covers Lullaby's web and email
+*   **Native mobile components.** Native apps draw their own screens; this system covers Lullaby's web and email
     surfaces.
 
 ## Open Questions
@@ -534,7 +534,7 @@ The detailed plan names every file per phase.
 *   **Performance:** no new runtime dependency on the hosted pages. Scales are computed when a brand is saved, never on
     page load. `frame.css` is static.
 *   **Rollout:** each phase ships as its own commits to `main`, green, and reaches the dev deployment first.
-    `id.borrro.com` gets it with the next `release`.
+    Production gets it with the next `release`.
 
 --------------------------------------------------------------------------------
 
@@ -721,9 +721,9 @@ how:
     `node scripts/shots.mjs --check` (screenshot diffs and axe) in WebKit.
 *   **Rust:** `cargo fmt --check`, `cargo clippy -D warnings` and the full suite, including the scale generator, the
     contrast gate, the CSS validator and the email renderer tests.
-*   **On dev (`id-dev.borrro.com`):**
+*   **On the operator's development deployment:**
     *   brand it with the three awkward sample colours and see the gate work;
-    *   sign in end to end on the web and on Borrro's app;
+    *   sign in end to end on the web and in a native app;
     *   receive a sign-in email in light and dark mail clients;
     *   check that the console stays neutral.
 *   **The CUJs:** each of the five walked on dev before the next `release`.

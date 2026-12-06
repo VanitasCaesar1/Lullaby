@@ -22,14 +22,14 @@ describe('passwordless sign-up on the hosted page', () => {
         user_id: 'u1', access_token: 'at', refresh_token: 'rt', token_type: 'Bearer', expires_in: 900,
         is_new_user: true, session_id: 's1',
       }))
-    await sendOtp('new@example.com', true, undefined, 'borrro-web')
+    await sendOtp('new@example.com', true, undefined, 'example-web')
     const sent = JSON.parse(String(fetchMock.mock.calls[0][1]?.body))
     expect(fetchMock.mock.calls[0][0]).toBe('/email/otp/send')
-    expect(sent).toMatchObject({ email: 'new@example.com', client_id: 'borrro-web' })
+    expect(sent).toMatchObject({ email: 'new@example.com', client_id: 'example-web' })
 
-    const res = await verifyOtp('new@example.com', '123456', 'r1', true, 'borrro-web')
+    const res = await verifyOtp('new@example.com', '123456', 'r1', true, 'example-web')
     const verified = JSON.parse(String(fetchMock.mock.calls[1][1]?.body))
-    expect(verified).toMatchObject({ email: 'new@example.com', code: '123456', client_id: 'borrro-web' })
+    expect(verified).toMatchObject({ email: 'new@example.com', code: '123456', client_id: 'example-web' })
     expect(res).toMatchObject({ isNewUser: true, accessToken: 'at', refreshToken: 'rt' })
   })
 

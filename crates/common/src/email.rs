@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::branding::{DEFAULT_PRIMARY, DEFAULT_PRIMARY_DARK};
 use crate::sms::{check_endpoint_url, MessageWebhookConfig};
 
 /// Which provider sends email.
@@ -540,8 +541,11 @@ pub struct EmailLook {
     pub on_primary_dark: String,
     /// Links in dark mode: accent step 11, dark.
     pub link_color_dark: String,
-    /// The brand's CSS font stack; the mail appends system fallbacks. Empty: Manrope.
+    /// The brand's CSS font stack; the mail appends system fallbacks. Empty: Instrument Sans.
     pub font_stack: String,
+    /// The CSS font stack of the product name at the top (the brand's titles); the mail appends system
+    /// fallbacks. Empty: the text stack.
+    pub heading_font_stack: String,
     /// The corner radius of buttons, the card and the code box, in px. More than
     /// [`MAX_RADIUS_PX`] is drawn at [`MAX_RADIUS_PX`].
     pub radius_px: u8,
@@ -556,12 +560,13 @@ pub const MAX_RADIUS_PX: u8 = 12;
 
 impl EmailLook {
     /// The look of a resolved brand: its scales' accent steps 9 (with its label) and 11, light
-    /// and dark; its font stack; corners of radius step 3 (12px at the default) times the brand's radius factor
+    /// and dark; its font stack and its heading stack; corners of radius step 3 (12px at the default) times the brand's radius factor
     /// ([`crate::branding::Corners::radius_factor`]), capped at
     /// [`MAX_RADIUS_PX`]; its logo (an absolute address) and its words.
     pub fn from_scales(
         scales: &crate::branding::color::BrandScales,
         font_stack: &str,
+        heading_font_stack: &str,
         radius_factor: f64,
         logo_url: Option<String>,
         texts: std::collections::BTreeMap<String, String>,
@@ -577,6 +582,7 @@ impl EmailLook {
             on_primary_dark: scales.dark.on_solid.clone(),
             link_color_dark: step(&scales.dark, 11),
             font_stack: font_stack.to_string(),
+            heading_font_stack: heading_font_stack.to_string(),
             radius_px: radius_px(radius_factor),
             logo_url,
             texts,
@@ -594,29 +600,30 @@ fn radius_px(factor: f64) -> u8 {
     (12.0 * factor).round().clamp(0.0, f64::from(MAX_RADIUS_PX)) as u8
 }
 
-/// Lullaby's own look, used when a mail has none: accent steps 9 and 11 of
-/// [`crate::branding::color::default_scales`], light and dark (a test keeps them equal).
-const DEFAULT_BUTTON: &str = "#2b3fd0";
-const DEFAULT_ON_BUTTON: &str = "#ffffff";
+/// Lullaby's own look, used when a mail has none: the button is the web's primary (navy with a cream label in light,
+/// cream with an ink label in dark), and links are accent step 11 of
+/// [`crate::branding::color::default_scales`], light and dark (a test keeps them equal to the web token table).
+pub(crate) const DEFAULT_BUTTON: &str = "#0c1240";
+pub(crate) const DEFAULT_ON_BUTTON: &str = "#fbf3e0";
 const DEFAULT_LINK: &str = "#324bc2";
-const DEFAULT_BUTTON_DARK: &str = "#8fa2ff";
-const DEFAULT_ON_BUTTON_DARK: &str = "#1a1a22";
+pub(crate) const DEFAULT_BUTTON_DARK: &str = "#fbf3e0";
+pub(crate) const DEFAULT_ON_BUTTON_DARK: &str = "#070b24";
 const DEFAULT_LINK_DARK: &str = "#b6c4fd";
-const DEFAULT_FONT: &str = "Manrope";
+const DEFAULT_FONT: &str = "Instrument Sans";
 const DEFAULT_RADIUS_PX: u8 = 12;
 
 /// The fixed neutrals of every mail (the hosted frame's grey steps 12, 11, 6 and 1, and the
 /// card), light and dark. With the look's six colours they are the only colours a mail carries.
-mod neutral {
+pub(crate) mod neutral {
     pub const INK: &str = "#0c1240";
     /// Secondary text and the footer: 4.5:1 or better on the page and the card.
     pub const MUTED: &str = "#4a5075";
     pub const HAIRLINE: &str = "#ebe7dd";
     pub const PAGE: &str = "#f8f6f1";
-    pub const CARD: &str = "#ffffff";
-    pub const INK_DARK: &str = "#f4eedf";
-    pub const MUTED_DARK: &str = "#aab0d6";
-    pub const HAIRLINE_DARK: &str = "#1b2250";
+    pub const CARD: &str = "#fffdf7";
+    pub const INK_DARK: &str = "#fbf3e0";
+    pub const MUTED_DARK: &str = "#b9c3ef";
+    pub const HAIRLINE_DARK: &str = "#202542";
     pub const PAGE_DARK: &str = "#070b24";
     pub const CARD_DARK: &str = "#10163a";
     #[cfg(test)]
@@ -648,12 +655,27 @@ struct Palette {
     on_button_dark: String,
     link_dark: String,
     font: String,
+    /// The product name's stack: the text stack when the look has no heading stack.
+    heading_font: String,
+    /// The button's 1px edge: its label 40% over its fill, light and dark.
+    button_border: String,
+    button_border_dark: String,
     radius: u8,
 }
 
+/// The button's edge: `label` mixed 40% over `fill`, as solid hex (mail needs solid colours). It keeps the
+/// button's edge in clients that force-invert colours.
+fn button_border(fill: crate::branding::color::Rgb, label: crate::branding::color::Rgb) -> String {
+    fill.mix(label, 0.4).hex()
+}
+
+/// Family names that only Lullaby's own pages define (by `@font-face`); dropped from mail stacks.
+const WEB_ONLY_FACES: [&str; 1] = ["Fraunces Lullaby"];
+
 /// `raw` as a CSS font-family list that is safe in a `style` attribute, with system fallbacks
 /// before its generic family: names of letters, digits, spaces, `-` and `_` only (quoted when
-/// they hold a space); anything else is dropped. Nothing usable: Manrope.
+/// they hold a space); anything else is dropped, and so are [`WEB_ONLY_FACES`]. Nothing usable:
+/// Instrument Sans.
 fn font_family(raw: &str) -> String {
     const GENERIC: [&str; 5] = ["sans-serif", "serif", "monospace", "cursive", "fantasy"];
     let mut names: Vec<String> = raw
@@ -671,6 +693,9 @@ fn font_family(raw: &str) -> String {
         .find_map(|n| GENERIC.iter().find(|g| n.eq_ignore_ascii_case(g)).copied())
         .unwrap_or("sans-serif");
     names.retain(|n| !GENERIC.iter().any(|g| n.eq_ignore_ascii_case(g)));
+    // A face that exists only as Lullaby's web font can never load in a mail client, and its name would put the
+    // product's name into a white-labelled mail.
+    names.retain(|n| !WEB_ONLY_FACES.iter().any(|w| n.eq_ignore_ascii_case(w)));
     if names.is_empty() {
         names.push(DEFAULT_FONT.to_string());
     }
@@ -708,6 +733,8 @@ fn font_family(raw: &str) -> String {
 impl Palette {
     /// Lullaby's own look.
     fn lullaby() -> Self {
+        use crate::branding::color::Rgb;
+        let rgb = |hex: &str| Rgb::parse(hex).unwrap_or(Rgb(0, 0, 0));
         Palette {
             button: DEFAULT_BUTTON.to_string(),
             on_button: DEFAULT_ON_BUTTON.to_string(),
@@ -716,13 +743,21 @@ impl Palette {
             on_button_dark: DEFAULT_ON_BUTTON_DARK.to_string(),
             link_dark: DEFAULT_LINK_DARK.to_string(),
             font: font_family(DEFAULT_FONT),
+            heading_font: font_family(crate::branding::Font::Default.display_stack()),
+            button_border: button_border(rgb(DEFAULT_BUTTON), rgb(DEFAULT_ON_BUTTON)),
+            button_border_dark: button_border(
+                rgb(DEFAULT_BUTTON_DARK),
+                rgb(DEFAULT_ON_BUTTON_DARK),
+            ),
             radius: DEFAULT_RADIUS_PX,
         }
     }
 
     /// `look`'s values, each checked: a fill falls back to the primary colour (or its dark
     /// variant) or Lullaby's; a label to the one that reads on its fill; a link that would not
-    /// reach 4.5:1 on the page it sits on to the ink.
+    /// reach 4.5:1 on the page it sits on to the ink. A look whose step 9 is the default accent in both themes (no
+    /// accent of its own; a brand that set only one theme's colour has its own) gets Lullaby's navy and cream
+    /// button, with the label that goes with it.
     fn of(look: &EmailLook) -> Self {
         use crate::branding::color::{contrast, dark_variant, on_color, Rgb};
         let rgb = |hex: &str| Rgb::parse(hex).unwrap_or(Rgb(0, 0, 0));
@@ -738,10 +773,25 @@ impl Palette {
                 ink.to_string()
             }
         };
-        let button = primary.unwrap_or_else(|| rgb(DEFAULT_BUTTON));
-        let button_dark = Rgb::parse(&look.primary_color_dark)
+        let accent = primary.unwrap_or_else(|| rgb(DEFAULT_PRIMARY));
+        let accent_dark = Rgb::parse(&look.primary_color_dark)
             .or_else(|| primary.map(dark_variant))
-            .unwrap_or_else(|| rgb(DEFAULT_BUTTON_DARK));
+            .unwrap_or_else(|| rgb(DEFAULT_PRIMARY_DARK));
+        let default_accent =
+            accent == rgb(DEFAULT_PRIMARY) && accent_dark == rgb(DEFAULT_PRIMARY_DARK);
+        let (button, button_dark) = if default_accent {
+            (rgb(DEFAULT_BUTTON), rgb(DEFAULT_BUTTON_DARK))
+        } else {
+            (accent, accent_dark)
+        };
+        let (on_button, on_button_dark) = if default_accent {
+            (rgb(DEFAULT_ON_BUTTON), rgb(DEFAULT_ON_BUTTON_DARK))
+        } else {
+            (
+                rgb(&label(&look.on_primary, button)),
+                rgb(&label(&look.on_primary_dark, button_dark)),
+            )
+        };
         let link = Rgb::parse(&look.link_color)
             .or(primary)
             .unwrap_or_else(|| rgb(DEFAULT_LINK));
@@ -754,18 +804,26 @@ impl Palette {
         } else {
             &look.font_stack
         };
+        let heading_font = if look.heading_font_stack.trim().is_empty() {
+            font_family(font)
+        } else {
+            font_family(&look.heading_font_stack)
+        };
         Palette {
             button: button.hex(),
-            on_button: label(&look.on_primary, button),
+            on_button: on_button.hex(),
             link: readable(link, &[neutral::CARD, neutral::PAGE], neutral::INK),
             button_dark: button_dark.hex(),
-            on_button_dark: label(&look.on_primary_dark, button_dark),
+            on_button_dark: on_button_dark.hex(),
             link_dark: readable(
                 link_dark,
                 &[neutral::CARD_DARK, neutral::PAGE_DARK],
                 neutral::INK_DARK,
             ),
             font: font_family(font),
+            heading_font,
+            button_border: button_border(button, on_button),
+            button_border_dark: button_border(button_dark, on_button_dark),
             radius: look.radius_px.min(MAX_RADIUS_PX),
         }
     }
@@ -776,6 +834,7 @@ impl Palette {
     fn style(&self, body: &str) -> String {
         let r = self.radius;
         let (button, on, link, font) = (&self.button, &self.on_button, &self.link, &self.font);
+        let edge = &self.button_border;
         let (ink, muted, hair, page) = (
             neutral::INK,
             neutral::MUTED,
@@ -798,7 +857,7 @@ impl Palette {
             (
                 r#"class="lx-btn""#,
                 format!(
-                    r#"class="lx-btn" style="display: inline-block; padding: 12px 24px; font-family: {font}; font-size: 16px; font-weight: 600; line-height: 1.25; color: {on}; background-color: {button}; border-radius: {r}px; text-decoration: none;""#
+                    r#"class="lx-btn" style="display: inline-block; padding: 12px 24px; font-family: {font}; font-size: 16px; font-weight: 600; line-height: 1.25; color: {on}; background-color: {button}; border: 1px solid {edge}; border-radius: {r}px; text-decoration: none;""#
                 ),
             ),
             (
@@ -846,13 +905,14 @@ impl Palette {
     fn dark_css(&self) -> String {
         use neutral::{CARD_DARK, HAIRLINE_DARK, INK_DARK, MUTED_DARK, PAGE_DARK};
         let (button, on, link) = (&self.button_dark, &self.on_button_dark, &self.link_dark);
+        let edge = &self.button_border_dark;
         // `text` and `bg` prefix each selector: nothing, or Outlook.com's attribute and a space.
         let rules = |text: &str, bg: &str| {
             format!(
                 "{bg}.lx-page {{ background-color: {PAGE_DARK} !important; }}
 {bg}.lx-card {{ background-color: {CARD_DARK} !important; border-color: {HAIRLINE_DARK} !important; }}
 {bg}.lx-code, {bg}.lx-box {{ background-color: {PAGE_DARK} !important; border-color: {HAIRLINE_DARK} !important; }}
-{bg}.lx-btn-cell, {bg}.lx-btn {{ background-color: {button} !important; }}
+{bg}.lx-btn-cell, {bg}.lx-btn {{ background-color: {button} !important; border-color: {edge} !important; }}
 {text}.lx-text, {text}.lx-code {{ color: {INK_DARK} !important; }}
 {text}.lx-muted {{ color: {MUTED_DARK} !important; }}
 {text}.lx-link {{ color: {link} !important; }}
@@ -1068,7 +1128,7 @@ impl EmailTemplate {
         let pal = brand.palette();
         let body = pal.style(&body);
         let product = escape_html(brand.product_name);
-        let (font, r) = (&pal.font, pal.radius);
+        let (font, heading, r) = (&pal.font, &pal.heading_font, pal.radius);
         let (ink, muted, hair, page, card) = (
             neutral::INK,
             neutral::MUTED,
@@ -1081,7 +1141,7 @@ impl EmailTemplate {
                 r#"<img src="{logo}" alt="{product}" height="40" style="display: block; height: auto; max-height: 40px; max-width: 200px; border: 0;">"#
             ),
             None => format!(
-                r#"<span class="lx-text" style="font-family: {font}; font-size: 20px; font-weight: 700; line-height: 1.3; color: {ink};">{product}</span>"#
+                r#"<span class="lx-text" style="font-family: {heading}; font-size: 20px; font-weight: 500; line-height: 1.3; color: {ink};">{product}</span>"#
             ),
         };
         let footer = escape_html(
@@ -2595,6 +2655,8 @@ mod tests {
             on_primary_dark: "\"><script>alert(1)</script>".into(),
             link_color_dark: "}</style><script>alert(1)</script>".into(),
             font_stack: "x;background:url(javascript:alert(1))\"><script>alert(1)</script>".into(),
+            heading_font_stack: "y;background:url(javascript:alert(1))\" onload=\"x, '</style><script>alert(1)</script>"
+                .into(),
             radius_px: 255,
             logo_url: Some(EVIL_URL.into()),
             texts,
@@ -2603,6 +2665,7 @@ mod tests {
             primary_color: "#0B1F4D".into(),
             on_primary: "\"><script>alert(1)</script>".into(),
             font_stack: "Avenir\" onload=\"x, 'Segoe UI'".into(),
+            heading_font_stack: "Charter\" onload=\"x, Georgia".into(),
             logo_url: Some("\"><img src=x onerror=1>".into()),
             ..super::EmailLook::default()
         };
@@ -2829,6 +2892,7 @@ mod tests {
         super::EmailLook::from_scales(
             &scales,
             "Seravek, 'Gill Sans Nova', Ubuntu, Calibri, sans-serif",
+            "Seravek, 'Gill Sans Nova', Ubuntu, Calibri, sans-serif",
             4.0,
             None,
             std::collections::BTreeMap::new(),
@@ -2893,22 +2957,131 @@ mod tests {
     fn the_default_look_is_lullabys_own_scales() {
         let own = super::EmailLook::from_scales(
             &crate::branding::color::default_scales(),
-            "Manrope",
+            "Instrument Sans",
+            crate::branding::Font::Default.display_stack(),
             1.5,
             None,
             std::collections::BTreeMap::new(),
         );
         assert_eq!(super::Palette::of(&own), super::Palette::lullaby());
+        // The look carries the accent's steps; the mail turns them into the web's navy and cream button.
         assert_eq!(
             look_colours(&own),
             ["#2b3fd0", "#ffffff", "#324bc2", "#8fa2ff", "#1a1a22", "#b6c4fd"]
         );
-        let html = EmailTemplate::Welcome { user_name: None }.render_html(&B);
+        let pal = super::Palette::lullaby();
+        assert_eq!(
+            [
+                &pal.button,
+                &pal.on_button,
+                &pal.button_dark,
+                &pal.on_button_dark
+            ],
+            ["#0c1240", "#fbf3e0", "#fbf3e0", "#070b24"]
+        );
+        // The neutrals are grey steps 12, 11, 6 and 1 of the default scales (the card is the web's paper white).
+        let scales = crate::branding::color::default_scales();
+        for (neutral, step) in [
+            (super::neutral::INK, &scales.light.gray.solid[11]),
+            (super::neutral::MUTED, &scales.light.gray.solid[10]),
+            (super::neutral::HAIRLINE, &scales.light.gray.solid[5]),
+            (super::neutral::PAGE, &scales.light.gray.solid[0]),
+            (super::neutral::INK_DARK, &scales.dark.gray.solid[11]),
+            (super::neutral::MUTED_DARK, &scales.dark.gray.solid[10]),
+            (super::neutral::HAIRLINE_DARK, &scales.dark.gray.solid[5]),
+            (super::neutral::PAGE_DARK, &scales.dark.gray.solid[0]),
+        ] {
+            assert_eq!(neutral, step);
+        }
+        let html = EmailTemplate::MagicLink {
+            user_name: None,
+            link: "https://id.example.test/magic/m1".into(),
+            expires_in_minutes: 15,
+        }
+        .render_html(&B);
         assert!(
-            html.contains("font-family: Manrope, -apple-system,"),
+            html.contains("font-family: 'Instrument Sans', -apple-system,"),
             "{html}"
         );
         assert!(html.contains("border-radius: 12px;"), "{html}");
+        // The button: navy, a cream label, and a 1px edge (the label 40% over the fill).
+        assert!(
+            html.contains("color: #fbf3e0; background-color: #0c1240; border: 1px solid #6c6c80;"),
+            "{html}"
+        );
+        assert!(html.contains("bgcolor=\"#0c1240\""), "{html}");
+        assert!(
+            html.contains("background-color: #fffdf7;"),
+            "the paper white card: {html}"
+        );
+        // Dark mode: cream, an ink label and its own edge.
+        assert!(
+            html.contains(
+                "background-color: #fbf3e0 !important; border-color: #999695 !important;"
+            ) && html.contains(".lx-btn { color: #070b24 !important; }"),
+            "{html}"
+        );
+        // The product name is a book serif at 500. The web-only Fraunces cut is not named: no mail client can load it.
+        assert!(
+            html.contains(
+                "font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif; font-size: 20px; font-weight: 500;"
+            ),
+            "{html}"
+        );
+        // A look built by hand with no heading stack draws the name in the text stack, as before.
+        let hand = super::EmailLook {
+            font_stack: "Avenir".into(),
+            ..super::EmailLook::default()
+        };
+        let brand = EmailBrand {
+            product_name: "Acme",
+            base_url: "https://id.acme.example",
+            look: Some(&hand),
+        };
+        let html = EmailTemplate::Welcome { user_name: None }.render_html(&brand);
+        assert!(
+            html.contains("font-family: Avenir, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 20px; font-weight: 500;"),
+            "{html}"
+        );
+    }
+
+    /// A brand's own accent keeps its button and label (with an edge mixed from them); a brand that set only the
+    /// dark colour counts as having its own accent in both modes; the default accent in both themes is navy and cream
+    /// whatever label the look names.
+    #[test]
+    fn the_button_is_navy_only_without_an_accent_of_its_own() {
+        use super::{EmailLook, Palette};
+        let default = |dark: &str| EmailLook {
+            primary_color: "#2b3fd0".into(),
+            on_primary: "#ffffff".into(),
+            primary_color_dark: dark.into(),
+            on_primary_dark: "#1a1a22".into(),
+            ..EmailLook::default()
+        };
+        let pal = Palette::of(&default("#8fa2ff"));
+        assert_eq!(
+            (pal.button.as_str(), pal.on_button.as_str()),
+            ("#0c1240", "#fbf3e0")
+        );
+        assert_eq!(
+            (pal.button_dark.as_str(), pal.on_button_dark.as_str()),
+            ("#fbf3e0", "#070b24")
+        );
+        // Only the dark colour is the brand's: its own accent in both modes, light included.
+        let dark_only = Palette::of(&default("#ffaa00"));
+        assert_eq!(dark_only.button, "#2b3fd0");
+        assert_eq!(dark_only.button_dark, "#ffaa00");
+        // Only the light colour is the brand's.
+        let light_only = Palette::of(&EmailLook {
+            primary_color: "#0f766e".into(),
+            primary_color_dark: "#8fa2ff".into(),
+            ..default("#8fa2ff")
+        });
+        assert_eq!(light_only.button, "#0f766e");
+        assert_eq!(light_only.button_dark, "#8fa2ff");
+        // The edge is the label 40% over the fill.
+        assert_eq!(light_only.button_border, "#6fada8");
+        assert_eq!(pal.button_border, "#6c6c80");
     }
 
     /// `from_scales` takes accent steps 9 (with its label) and 11, light and dark, and turns the
@@ -2924,6 +3097,7 @@ mod tests {
         let look = super::EmailLook::from_scales(
             &scales,
             "Avenir",
+            "Avenir Next, serif",
             1.0,
             Some("https://id.example.test/logo.png".into()),
             std::collections::BTreeMap::new(),
@@ -2966,14 +3140,29 @@ mod tests {
         let lullaby = super::EmailLook::from_scales(
             &crate::branding::color::default_scales(),
             "",
+            "",
             1.5,
             None,
             std::collections::BTreeMap::new(),
         );
-        for (look, allowed) in [
-            (None, look_colours(&lullaby)),
-            (Some(&teal), look_colours(&teal)),
-        ] {
+        // The button's edge is the label 40% over the fill, solid hex: the brand's, or Lullaby's navy and cream.
+        let edges = |l: &super::EmailLook| {
+            let pal = super::Palette::of(l);
+            let mut own = look_colours(l);
+            own.extend([pal.button_border.clone(), pal.button_border_dark.clone()]);
+            own
+        };
+        let mut lullaby_allowed = look_colours(&lullaby);
+        let pal = super::Palette::lullaby();
+        lullaby_allowed.extend([
+            pal.button,
+            pal.on_button,
+            pal.button_dark,
+            pal.on_button_dark,
+            pal.button_border,
+            pal.button_border_dark,
+        ]);
+        for (look, allowed) in [(None, lullaby_allowed), (Some(&teal), edges(&teal))] {
             let brand = EmailBrand {
                 product_name: "Acme",
                 base_url: "https://id.example.test",
@@ -3183,14 +3372,17 @@ mod tests {
                 super::neutral::CARD_DARK,
                 super::neutral::HAIRLINE_DARK,
             ] {
-                assert!(!inline.contains(dark), "{what}: {dark} inline");
+                // The default button's label is the cream the dark ink is too.
+                if !light.contains(&&dark.to_string()) {
+                    assert!(!inline.contains(dark), "{what}: {dark} inline");
+                }
             }
             assert!(
                 inline.contains("background-color: #f8f6f1;"),
                 "{what}: the page"
             );
             assert!(
-                inline.contains("background-color: #ffffff;"),
+                inline.contains("background-color: #fffdf7;"),
                 "{what}: the card"
             );
         }
@@ -3228,8 +3420,13 @@ mod tests {
     fn font_stacks_keep_names_and_gain_system_fallbacks() {
         use super::font_family;
         assert_eq!(
-            font_family("Manrope"),
-            "Manrope, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+            font_family("Instrument Sans"),
+            "'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        );
+        // The default brand's stack: its names are kept, its system faces are not repeated.
+        assert_eq!(
+            font_family(crate::branding::Font::Default.stack()),
+            "'Instrument Sans Variable', 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
         );
         assert_eq!(
             font_family("Charter, 'Bitstream Charter', Georgia, serif"),
@@ -3239,8 +3436,8 @@ mod tests {
             font_family("x;background:url(a), \"Inter\""),
             "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
         );
-        assert!(font_family("\"><script>").starts_with("Manrope, "));
-        assert!(font_family("").starts_with("Manrope, "));
+        assert!(font_family("\"><script>").starts_with("'Instrument Sans', "));
+        assert!(font_family("").starts_with("'Instrument Sans', "));
     }
 
     #[test]
@@ -3279,6 +3476,7 @@ mod tests {
         let look = super::EmailLook::from_scales(
             &b.scales,
             &b.font_stack,
+            b.font.display_stack(),
             b.corners.radius_factor(),
             None,
             std::collections::BTreeMap::new(),

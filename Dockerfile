@@ -58,6 +58,10 @@ COPY contracts/ contracts/
 COPY config.toml CHANGELOG.md ./
 COPY web/package.json web/package-lock.json web/
 COPY web/scripts/gen-tokens.mjs web/scripts/
+# branding.rs checks the brand mocks' generated scales against the committed file.
+COPY web/scripts/mocks/scales.json web/scripts/mocks/
+# brand_page.rs checks its preloaded font names against the committed files.
+COPY web/public/fonts/ web/public/fonts/
 COPY static/ static/
 COPY packages/auth-client/openapi.json packages/auth-client/openapi.internal.json packages/auth-client/openapi.management.json packages/auth-client/
 
@@ -95,8 +99,9 @@ ARG REVISION=""
 ARG CREATED=""
 LABEL org.opencontainers.image.title="Lullaby" \
       org.opencontainers.image.description="Self-hostable identity and sign-in: OAuth 2.0 / OpenID Connect provider, hosted sign-in pages and admin console" \
-      org.opencontainers.image.source="https://github.com/VanitasCaesar1/Lullaby" \
+      org.opencontainers.image.source="https://github.com/VanitasCaesar1/lullaby" \
       org.opencontainers.image.documentation="https://vanitascaesar1.github.io/lullaby/docs/" \
+      org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}" \
       org.opencontainers.image.created="${CREATED}"

@@ -126,7 +126,7 @@ async fn sign_in(app: &Router, typed: &str, ip: &str) -> crate::test_support::Te
         app,
         Method::POST,
         "/otp/send",
-        &json!({ "identifier": typed, "client_id": "borrro-app-dev" }),
+        &json!({ "identifier": typed, "client_id": "example-app-dev" }),
         &[("x-real-ip", ip)],
     )
     .await;
