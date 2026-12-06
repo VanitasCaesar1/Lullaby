@@ -10,17 +10,25 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::RwLock;
 
-/// The capped distinct set of [`CacheStore::distinct_add`]. `KEYS[1]` is the set; `ARGV` is the
-/// member, the TTL in seconds and the cap. Every key it touches is `KEYS[1]`.
-pub const DISTINCT_ADD_SCRIPT: &str = r#"
-local present = redis.call('SISMEMBER', KEYS[1], ARGV[1])
-if present == 1 or redis.call('SCARD', KEYS[1]) < tonumber(ARGV[3]) then
-  redis.call('SADD', KEYS[1], ARGV[1])
-  if redis.call('TTL', KEYS[1]) < 0 then
-    redis.call('EXPIRE', KEYS[1], tonumber(ARGV[2]))
+/// The capped set of last-seen times of [`CacheStore::recent_add`]. `KEYS[1]` is the sorted set;
+/// `ARGV` is the member, now (whole seconds), the span in seconds and the cap. It drops members
+/// last seen at or before `now - span`, moves a present member's time forward (never back), adds a
+/// new one while the set holds fewer than `cap`, keeps the key for `span` and returns its size.
+/// Every key it touches is `KEYS[1]`.
+pub const RECENT_ADD_SCRIPT: &str = r#"
+local now = tonumber(ARGV[2])
+local span = tonumber(ARGV[3])
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now - span)
+local seen = redis.call('ZSCORE', KEYS[1], ARGV[1])
+if seen then
+  if tonumber(seen) < now then
+    redis.call('ZADD', KEYS[1], now, ARGV[1])
   end
+elseif redis.call('ZCARD', KEYS[1]) < tonumber(ARGV[4]) then
+  redis.call('ZADD', KEYS[1], now, ARGV[1])
 end
-return redis.call('SCARD', KEYS[1])
+redis.call('EXPIRE', KEYS[1], span)
+return redis.call('ZCARD', KEYS[1])
 "#;
 
 /// One connection attempt, including the protocol handshake.
@@ -306,19 +314,20 @@ impl CacheStore {
         Ok(Some(()))
     }
 
-    /// Add `member` to the set at `key` unless the set already holds `cap` members, and return
-    /// the set's size afterwards. A member already in the set is not added twice and does not
-    /// raise the size; a new member at the cap is not added (the size stays `cap`, so the caller
-    /// reads "at least cap"). The TTL is set once, when the key is created, so a steady trickle of
-    /// members cannot keep a window open. `Ok(None)`: no cache connected.
+    /// Count `member` as seen at `now` in the set at `key`, and return how many distinct members
+    /// were seen in the last `span` seconds (`now - span` excluded). A member already in the set is
+    /// not counted twice; a new member while the set holds `cap` is not added (the size stays
+    /// `cap`, so the caller reads "at least cap"). Members older than the span are dropped first, so
+    /// the count is exact and the key never outgrows the cap. `Ok(None)`: no cache connected.
     ///
     /// One `EVAL` over one key, declared in `KEYS[1]` (Dragonfly refuses a script that builds its
     /// keys inside), so the check and the write cannot interleave with another caller's.
-    pub async fn distinct_add(
+    pub async fn recent_add(
         &self,
         key: &str,
         member: &str,
-        ttl_secs: u64,
+        now: u64,
+        span: u64,
         cap: u64,
     ) -> Result<Option<u64>> {
         let guard = self.conn.read().await;
@@ -327,33 +336,57 @@ impl CacheStore {
         };
         let mut conn = conn.clone();
 
-        let size: u64 = redis::Script::new(DISTINCT_ADD_SCRIPT)
+        let size: u64 = redis::Script::new(RECENT_ADD_SCRIPT)
             .key(key)
             .arg(member)
-            .arg(ttl_secs.max(1))
+            .arg(now)
+            .arg(span.max(1))
             .arg(cap)
             .invoke_async(&mut conn)
             .await
-            .map_err(|e| Error::Storage(format!("Cache distinct_add failed: {}", e)))?;
+            .map_err(|e| Error::Storage(format!("Cache recent_add failed: {}", e)))?;
 
         Ok(Some(size))
     }
 
-    /// The size of the set at `key` (`SCARD`), 0 when it does not exist. `Ok(None)`: no cache
-    /// connected. The read side of [`CacheStore::distinct_add`].
-    pub async fn distinct_count(&self, key: &str) -> Result<Option<u64>> {
+    /// How many members of the set at `key` were seen in the last `span` seconds before `now`
+    /// (`ZCOUNT`), 0 when it does not exist. `Ok(None)`: no cache connected. The read side of
+    /// [`CacheStore::recent_add`].
+    pub async fn recent_count(&self, key: &str, now: u64, span: u64) -> Result<Option<u64>> {
         let guard = self.conn.read().await;
         let Some(ref conn) = *guard else {
             return Ok(None);
         };
         let mut conn = conn.clone();
 
-        let size: u64 = conn
-            .scard(key)
+        let size: u64 = redis::cmd("ZCOUNT")
+            .arg(key)
+            .arg(format!("({}", now.saturating_sub(span)))
+            .arg("+inf")
+            .query_async(&mut conn)
             .await
-            .map_err(|e| Error::Storage(format!("Cache distinct_count failed: {}", e)))?;
+            .map_err(|e| Error::Storage(format!("Cache recent_count failed: {}", e)))?;
 
         Ok(Some(size))
+    }
+
+    /// The counters at `first` and `second` in one round trip (`MGET`), 0 for one that does not
+    /// exist. `Ok(None)`: no cache connected.
+    pub async fn get_counts(&self, first: &str, second: &str) -> Result<Option<(u64, u64)>> {
+        let guard = self.conn.read().await;
+        let Some(ref conn) = *guard else {
+            return Ok(None);
+        };
+        let mut conn = conn.clone();
+
+        let (a, b): (Option<u64>, Option<u64>) = redis::cmd("MGET")
+            .arg(first)
+            .arg(second)
+            .query_async(&mut conn)
+            .await
+            .map_err(|e| Error::Storage(format!("Cache get_counts failed: {}", e)))?;
+
+        Ok(Some((a.unwrap_or(0), b.unwrap_or(0))))
     }
 
     /// Get current count for a rate limit key without incrementing.

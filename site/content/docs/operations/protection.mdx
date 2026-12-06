@@ -36,7 +36,7 @@ it (`POST /admin/users/:id/unlock`). The counters are atomic in the cache.
 
 ## Credential stuffing
 
-Signals counted in fixed windows: many accounts failing from one address (S1) or one device (S3), many addresses
+Signals counted over the last hour: many accounts failing from one address (S1) or one device (S3), many addresses
 failing against one account (S2), many wrong codes for one account (S4), and many identifiers asked about from one
 address (S6). A soft level slows the request down and may ask for a captcha; a hard level (S1, S3: failures far
 outnumbering successes, so a busy office behind one NAT is not mistaken for an attack) adds more delay. Platform-wide
@@ -56,7 +56,7 @@ a trusted device:
 | Reason | Fires when | Switch |
 |---|---|---|
 | `password_breached` | the password just proven is in a known breach | always |
-| `recent_failures` | the account failed from 4 or more distinct addresses this hour | always |
+| `recent_failures` | the account failed from 4 or more distinct addresses in the last hour | always |
 | `new_country` | a country with no successful sign-in in 90 days (needs `GEOIP_DB_PATH`) | `mfa.adaptive.new_country` |
 | `untrusted_device` | the client's device fingerprint is not a trusted device | `mfa.adaptive` |
 | `inactivity` | the last sign-in is older than `inactivity_days` | `mfa.adaptive` |

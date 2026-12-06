@@ -41,6 +41,13 @@ How to upgrade between releases: [site/content/docs/getting-started/upgrading.md
 Changes to how a flow behaves, with no switch (before 1.0 they ship without one; see
 [the compatibility promise](site/content/docs/reference/compatibility.mdx)).
 
+- **Abuse signals, security:** the credential-stuffing signals count over the last hour instead of the clock hour, so an attack that
+  spans the top of the hour is no longer counted from zero again (`docs/designs/protection-sliding-window.md`). The
+  distinct signals (accounts failing from one address or device, addresses failing against one account, identifiers
+  asked about from one address) are exact; the failure and wrong-code counters weigh the previous hour by how much of
+  it is still inside the last hour. So `recent_failures` and the `signed_in_after_failures` alert hold for up to an
+  hour after the failures where they used to stop at the top of the hour, a hard-level refusal answers
+  `Retry-After: 3600`, and the distinct signals start from empty once when this version is deployed.
 - **Night design system, tokens:** the hosted pages and emails change look by default: Instrument Sans for text and
   Fraunces for titles replace Manrope; the default night greys and the default `rounded` corners (a 16px card, 8px fields)
   follow the website; grey step 8 is nudged to 3:1 against the surface it sits on. The primary button is Lullaby's cream

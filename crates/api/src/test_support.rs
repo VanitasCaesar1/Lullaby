@@ -1693,9 +1693,7 @@ pub async fn spawn_stub(key: Arc<RsaKeyPair>) -> Stub {
 #[cfg(test)]
 mod redis_tests {
     use super::*;
-    use lullaby_storage::cache::DISTINCT_ADD_SCRIPT;
-
-    const TTL: u64 = 600;
+    use lullaby_storage::cache::RECENT_ADD_SCRIPT;
 
     #[test]
     fn require_redis_reads_one_and_true_only() {
@@ -1707,15 +1705,15 @@ mod redis_tests {
     }
 
     #[test]
-    fn distinct_script_touches_only_its_declared_key() {
+    fn recent_script_touches_only_its_declared_key() {
         // Dragonfly refuses a script that builds keys inside: every `redis.call` must name
         // KEYS[1] as its key.
-        let calls: Vec<&str> = DISTINCT_ADD_SCRIPT
+        let calls: Vec<&str> = RECENT_ADD_SCRIPT
             .lines()
             .filter(|l| l.contains("redis.call("))
             .collect();
         assert!(
-            calls.len() >= 4,
+            calls.len() >= 6,
             "the script should make its calls: {calls:?}"
         );
         for line in calls {
@@ -1724,8 +1722,12 @@ mod redis_tests {
                 "a redis.call that does not take KEYS[1] as its key: {line}"
             );
         }
-        assert!(!DISTINCT_ADD_SCRIPT.contains("ARGV[1] .."));
+        assert!(!RECENT_ADD_SCRIPT.contains("ARGV[1] .."));
     }
+
+    /// A time well clear of zero, so `now - SPAN` stays positive.
+    const T: u64 = 1_800_000_000;
+    const SPAN: u64 = 3600;
 
     #[tokio::test]
     async fn duplicate_member_does_not_raise_the_count() {
@@ -1734,21 +1736,22 @@ mod redis_tests {
         };
         let c = &redis.cache;
         assert_eq!(
-            c.distinct_add("t:dup", "a", TTL, 50).await.unwrap(),
+            c.recent_add("t:dup", "a", T, SPAN, 50).await.unwrap(),
             Some(1)
         );
         assert_eq!(
-            c.distinct_add("t:dup", "b", TTL, 50).await.unwrap(),
+            c.recent_add("t:dup", "b", T, SPAN, 50).await.unwrap(),
             Some(2)
         );
         assert_eq!(
-            c.distinct_add("t:dup", "a", TTL, 50).await.unwrap(),
+            c.recent_add("t:dup", "a", T + 1, SPAN, 50).await.unwrap(),
             Some(2)
         );
         assert_eq!(
-            c.distinct_add("t:dup", "b", TTL, 50).await.unwrap(),
+            c.recent_add("t:dup", "b", T + 2, SPAN, 50).await.unwrap(),
             Some(2)
         );
+        assert_eq!(c.recent_count("t:dup", T + 2, SPAN).await.unwrap(), Some(2));
     }
 
     #[tokio::test]
@@ -1758,31 +1761,98 @@ mod redis_tests {
         };
         let c = &redis.cache;
         for m in ["a", "b", "c"] {
-            c.distinct_add("t:cap", m, TTL, 3).await.unwrap();
+            c.recent_add("t:cap", m, T, SPAN, 3).await.unwrap();
         }
         // A fourth distinct member is not added; the size stays at the cap.
-        assert_eq!(c.distinct_add("t:cap", "d", TTL, 3).await.unwrap(), Some(3));
-        assert_eq!(c.distinct_add("t:cap", "e", TTL, 3).await.unwrap(), Some(3));
+        assert_eq!(
+            c.recent_add("t:cap", "d", T, SPAN, 3).await.unwrap(),
+            Some(3)
+        );
+        assert_eq!(
+            c.recent_add("t:cap", "e", T, SPAN, 3).await.unwrap(),
+            Some(3)
+        );
         // An existing member still answers the same size (and is not an error).
-        assert_eq!(c.distinct_add("t:cap", "a", TTL, 3).await.unwrap(), Some(3));
+        assert_eq!(
+            c.recent_add("t:cap", "a", T, SPAN, 3).await.unwrap(),
+            Some(3)
+        );
         // "d" was never stored: the set still has room for it only after it is raised.
-        assert_eq!(c.distinct_add("t:cap", "d", TTL, 4).await.unwrap(), Some(4));
+        assert_eq!(
+            c.recent_add("t:cap", "d", T, SPAN, 4).await.unwrap(),
+            Some(4)
+        );
     }
 
     #[tokio::test]
-    async fn ttl_is_set_once_and_not_extended() {
+    async fn members_older_than_the_span_stop_counting_and_make_room() {
         let Some(redis) = test_redis().await else {
             return;
         };
         let c = &redis.cache;
-        c.distinct_add("t:ttl", "a", 100, 50).await.unwrap();
-        let first = c.ttl("t:ttl").await.unwrap().expect("the key has a TTL");
-        assert!((1..=100).contains(&first), "ttl {first}");
-        // A later add with a much longer TTL must not extend the window.
-        c.distinct_add("t:ttl", "b", 100_000, 50).await.unwrap();
-        c.distinct_add("t:ttl", "a", 100_000, 50).await.unwrap();
-        let later = c.ttl("t:ttl").await.unwrap().expect("the key has a TTL");
-        assert!(later <= 100, "the TTL was extended to {later}");
+        c.recent_add("t:old", "a", T, SPAN, 2).await.unwrap();
+        c.recent_add("t:old", "b", T + 100, SPAN, 2).await.unwrap();
+        // Just inside the span both count; at exactly `SPAN` after it, "a" is out.
+        assert_eq!(
+            c.recent_count("t:old", T + SPAN - 1, SPAN).await.unwrap(),
+            Some(2)
+        );
+        assert_eq!(
+            c.recent_count("t:old", T + SPAN, SPAN).await.unwrap(),
+            Some(1)
+        );
+        // A write drops it, so a new member fits under the cap.
+        assert_eq!(
+            c.recent_add("t:old", "c", T + SPAN, SPAN, 2).await.unwrap(),
+            Some(2)
+        );
+        assert_eq!(
+            c.recent_count("t:old", T + SPAN + 100, SPAN).await.unwrap(),
+            Some(1)
+        );
+    }
+
+    #[tokio::test]
+    async fn a_member_time_never_moves_back() {
+        let Some(redis) = test_redis().await else {
+            return;
+        };
+        let c = &redis.cache;
+        c.recent_add("t:back", "a", T + 1000, SPAN, 50)
+            .await
+            .unwrap();
+        // A write from an instance whose clock is behind does not age the member.
+        c.recent_add("t:back", "a", T, SPAN, 50).await.unwrap();
+        assert_eq!(
+            c.recent_count("t:back", T + SPAN + 500, SPAN)
+                .await
+                .unwrap(),
+            Some(1)
+        );
+    }
+
+    #[tokio::test]
+    async fn the_key_lives_one_span_after_its_last_write() {
+        let Some(redis) = test_redis().await else {
+            return;
+        };
+        let c = &redis.cache;
+        c.recent_add("t:ttl", "a", T, 100, 50).await.unwrap();
+        let ttl = c.ttl("t:ttl").await.unwrap().expect("the key has a TTL");
+        assert!((1..=100).contains(&ttl), "ttl {ttl}");
+    }
+
+    #[tokio::test]
+    async fn counts_come_back_in_pairs() {
+        let Some(redis) = test_redis().await else {
+            return;
+        };
+        let c = &redis.cache;
+        c.incr_by_with_ttl("t:pair:1", 3, 100).await.unwrap();
+        assert_eq!(
+            c.get_counts("t:pair:1", "t:pair:2").await.unwrap(),
+            Some((3, 0))
+        );
     }
 
     #[tokio::test]
@@ -1792,6 +1862,8 @@ mod redis_tests {
             ..CacheConfig::default()
         })
         .await;
-        assert_eq!(cache.distinct_add("k", "m", TTL, 5).await.unwrap(), None);
+        assert_eq!(cache.recent_add("k", "m", 1, 60, 5).await.unwrap(), None);
+        assert_eq!(cache.recent_count("k", 1, 60).await.unwrap(), None);
+        assert_eq!(cache.get_counts("k", "l").await.unwrap(), None);
     }
 }
