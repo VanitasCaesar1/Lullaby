@@ -8,8 +8,12 @@
 //! The thresholds and the decision are in `lullaby_common::protection`; this file holds what needs
 //! a crypto crate (the common crate has neither `hmac` nor `ipnet`) and the counters.
 //!
-//! **Counters** live in the cache in fixed one-hour windows (`prot:<kind>:<key>:<window>`), keyed
-//! by the keyed hashes above. **The pre-check** reads them before a credential is checked, waits
+//! **Counters** live in the cache, keyed by the keyed hashes above, and count over the last hour.
+//! The distinct signals (accounts per address or device, addresses per account, identifiers per
+//! address) are capped sets of last-seen times (`prot:<kind>:<key>`), so their count is exact. The
+//! plain counters (failures, successes, wrong codes) keep one-hour windows
+//! (`prot:<kind>:<key>:<window>`) and read the previous one in proportion to what is left of it
+//! (`rules::sliding`). **The pre-check** reads them before a credential is checked, waits
 //! when a level says so, and hands back a [`Pre`]; a route that then finds the credential wrong
 //! asks `pre.refusal(false)` whether to answer 429, and one that finds it right never does.
 //! **The recorders** ([`password_failed`], [`second_factor_failed`], [`code_failed`],
@@ -166,7 +170,7 @@ fn normalise_identifier(identifier: &str) -> String {
 
 // ── Counters, the pre-check and the recorders ───────────────────────
 
-/// Counters live two windows, so a read just after the boundary still sees the old one.
+/// Plain counters live two windows: a read counts part of the previous one (`rules::sliding`).
 const COUNTER_TTL_SECS: u64 = 2 * WINDOW_SECS;
 
 /// Nobody who reaches a pre-check can show a widget here: the sends that read S4 already demand
@@ -179,23 +183,59 @@ const NO_WIDGET: Caller = Caller {
 /// the session-binding middleware as well).
 const DEVICE_FINGERPRINT_HEADER: &str = "x-device-fingerprint";
 
-/// The fixed window now: seconds since the epoch over [`WINDOW_SECS`].
+/// The plain counters' window now: seconds since the epoch over [`WINDOW_SECS`] (tests name
+/// counter keys with it).
+#[cfg(test)]
 pub(crate) fn window_index() -> u64 {
-    now_secs() / WINDOW_SECS
+    Now::current().window()
 }
 
-/// Seconds until the current window ends (at least 1): the `Retry-After` of a refusal.
-pub(crate) fn window_left() -> u64 {
-    (WINDOW_SECS - now_secs() % WINDOW_SECS).max(1)
+/// The `Retry-After` of a refusal. Only the hard level refuses, and it needs a distinct count
+/// that counts the last hour: without new failures it has gone an hour after the latest one.
+const RETRY_AFTER_SECS: u64 = WINDOW_SECS;
+
+/// One reading of the clock: a pre-check or recorder takes it once, so the window, the weight of
+/// the previous window and the cut-off of the distinct sets all agree.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Now(u64);
+
+impl Now {
+    pub(crate) fn current() -> Self {
+        Self(now_secs())
+    }
+
+    /// A given time in seconds since the epoch (tests write in the past with it).
+    #[cfg(test)]
+    pub(crate) fn at(secs: u64) -> Self {
+        Self(secs)
+    }
+
+    pub(crate) fn secs(self) -> u64 {
+        self.0
+    }
+
+    fn window(self) -> u64 {
+        self.0 / WINDOW_SECS
+    }
+
+    fn elapsed(self) -> u64 {
+        self.0 % WINDOW_SECS
+    }
 }
 
 fn now_secs() -> u64 {
     chrono::Utc::now().timestamp().max(0) as u64
 }
 
-/// `prot:<kind>:<key>:<window>`. `key` is a keyed hash or an account id, never a raw value.
+/// `prot:<kind>:<key>:<window>`: a plain counter. `key` is a keyed hash or an account id, never a
+/// raw value.
 pub(crate) fn counter_key(kind: &str, key: &str, window: u64) -> String {
     format!("prot:{kind}:{key}:{window}")
+}
+
+/// `prot:<kind>:<key>`: a distinct set of last-seen times. `key` as in [`counter_key`].
+pub(crate) fn set_key(kind: &str, key: &str) -> String {
+    format!("prot:{kind}:{key}")
 }
 
 /// Who a request is, as far as the counters can tell: the keys of its address and its device.
@@ -284,7 +324,7 @@ impl Pre {
 /// Read the signals a `surface` reads, wait when a level says so, and return the decision.
 /// Cache errors fail open: no level, no wait.
 pub async fn precheck(state: &AppState, ctx: &Ctx, surface: Surface) -> Pre {
-    let window = window_index();
+    let now = Now::current();
     let mut levels = Levels::default();
     if surface == Surface::Password {
         if let Some(ip) = ctx.ip_key() {
@@ -292,7 +332,7 @@ pub async fn precheck(state: &AppState, ctx: &Ctx, surface: Surface) -> Pre {
                 state,
                 ("ip_acct", "ip_fail", "ip_ok"),
                 ip,
-                window,
+                now,
                 rules::ip_level,
             )
             .await;
@@ -304,7 +344,7 @@ pub async fn precheck(state: &AppState, ctx: &Ctx, surface: Surface) -> Pre {
                 state,
                 ("dev_acct", "dev_fail", "dev_ok"),
                 device,
-                window,
+                now,
                 rules::device_level,
             )
             .await;
@@ -322,7 +362,7 @@ pub async fn precheck(state: &AppState, ctx: &Ctx, surface: Surface) -> Pre {
 /// The pre-check of a message send (an OTP, a reset or a recovery code): reads S4 for the
 /// account. A soft level makes the send wait; it never refuses one.
 pub async fn precheck_send(state: &AppState, who: Who<'_>) -> Pre {
-    let wrong_codes = count(state, "otp_fail", &who.member(state), window_index()).await;
+    let wrong_codes = count(state, "otp_fail", &who.member(state), Now::current()).await;
     let levels = Levels {
         otp: rules::otp_level(wrong_codes),
         ..Levels::default()
@@ -339,7 +379,7 @@ pub async fn precheck_send(state: &AppState, who: Who<'_>) -> Pre {
 }
 
 /// The pre-check of `/identify` and `/recovery/initiate` (S6): counts `identifier` among the
-/// distinct identifiers this client has asked about this hour, and decides from the count. A
+/// distinct identifiers this client has asked about in the last hour, and decides from the count. A
 /// widget-capable caller past the level is `Challenge` (the route then demands a captcha token);
 /// anyone else only waits. Never a refusal. Unlike the other signals this one records what the
 /// request does, since these routes never fail. An unattributed address has no key: no count.
@@ -351,20 +391,9 @@ pub async fn precheck_identify(
 ) -> Pre {
     let mut levels = Levels::default();
     if let Some(ip) = ctx.ip_key() {
-        let key = counter_key("id_ident", ip, window_index());
         let member = state.protection_key.account_key(identifier);
-        match state
-            .cache
-            .distinct_add(&key, &member, COUNTER_TTL_SECS, SET_CAP)
-            .await
-        {
-            Ok(size) => levels.identify = rules::identify_level(size.unwrap_or(0)),
-            Err(e) => tracing::warn!(
-                counter = "id_ident",
-                "Protection counter write failed: {}",
-                e
-            ),
-        }
+        let size = add(state, "id_ident", ip, &member, Now::current()).await;
+        levels.identify = rules::identify_level(size);
     }
     let decision = rules::decide(Surface::RiskGatedStart, levels, Caller { widget_capable });
     settle(
@@ -377,11 +406,11 @@ pub async fn precheck_identify(
     .await
 }
 
-/// S2 for one account: how many distinct addresses failed against it this window. At `Soft` the
+/// S2 for one account: how many distinct addresses failed against it in the last hour. At `Soft` the
 /// account is under a spread attack: adaptive MFA reads it as `recent_failures`. Fails open (no
 /// cache, no level).
 pub async fn account_level(state: &AppState, user_id: Uuid) -> Level {
-    rules::account_level(card(state, "acct_ips", &user_id.to_string(), window_index()).await)
+    rules::account_level(card(state, "acct_ips", &user_id.to_string(), Now::current()).await)
 }
 
 /// Writes the audit event for a decision above allow and waits when the decision says so.
@@ -400,7 +429,7 @@ async fn settle(
     }
     Pre {
         decision,
-        retry_after: window_left(),
+        retry_after: RETRY_AFTER_SECS,
     }
 }
 
@@ -628,18 +657,22 @@ pub fn ceiling_refusal(retry_after: u64) -> axum::response::Response {
 /// A wrong password, or an unknown identifier: S1 and S3 count the account and the failure, S2
 /// counts the address against the account.
 pub async fn password_failed(state: &AppState, ctx: &Ctx, who: Who<'_>) {
-    let window = window_index();
+    password_failed_at(state, ctx, who, Now::current()).await;
+}
+
+/// [`password_failed`] at a given time.
+pub(crate) async fn password_failed_at(state: &AppState, ctx: &Ctx, who: Who<'_>, now: Now) {
     let member = who.member(state);
     let (_, _, spread) = tokio::join!(
-        note_spread(state, ("ip_acct", "ip_fail"), ctx.ip_key(), &member, window),
+        note_spread(state, ("ip_acct", "ip_fail"), ctx.ip_key(), &member, now),
         note_spread(
             state,
             ("dev_acct", "dev_fail"),
             ctx.device_key(),
             &member,
-            window
+            now
         ),
-        note_account_spread(state, ctx, &member, window),
+        note_account_spread(state, ctx, &member, now),
     );
     alert_on_spread(state, who, spread).await;
     count_platform(state, "glob_fail", "failures").await;
@@ -648,12 +681,12 @@ pub async fn password_failed(state: &AppState, ctx: &Ctx, who: Who<'_>) {
 /// A wrong second factor. S1 counts it only when the challenge began with a password (a stranger
 /// can start those); S2 counts every one.
 pub async fn second_factor_failed(state: &AppState, ctx: &Ctx, who: Who<'_>, password_first: bool) {
-    let window = window_index();
+    let now = Now::current();
     let member = who.member(state);
     let ip = ctx.ip_key().filter(|_| password_first);
     let (_, spread) = tokio::join!(
-        note_spread(state, ("ip_acct", "ip_fail"), ip, &member, window),
-        note_account_spread(state, ctx, &member, window),
+        note_spread(state, ("ip_acct", "ip_fail"), ip, &member, now),
+        note_account_spread(state, ctx, &member, now),
     );
     alert_on_spread(state, who, spread).await;
     count_platform(state, "glob_fail", "failures").await;
@@ -662,11 +695,11 @@ pub async fn second_factor_failed(state: &AppState, ctx: &Ctx, who: Who<'_>, pas
 /// A wrong code at a code-verify route. S2 and S4 only: never S1, so a crowd typing codes behind
 /// one address cannot trip the address signal.
 pub async fn code_failed(state: &AppState, ctx: &Ctx, who: Who<'_>) {
-    let window = window_index();
+    let now = Now::current();
     let member = who.member(state);
     let (spread, _) = tokio::join!(
-        note_account_spread(state, ctx, &member, window),
-        bump(state, "otp_fail", &member, window),
+        note_account_spread(state, ctx, &member, now),
+        bump(state, "otp_fail", &member, now),
     );
     alert_on_spread(state, who, spread).await;
     count_platform(state, "glob_fail", "failures").await;
@@ -692,16 +725,16 @@ async fn alert_on_spread(state: &AppState, who: Who<'_>, distinct_addresses: u64
 
 /// A correct password: the successes the hard level's ratio compares the failures with.
 pub async fn password_correct(state: &AppState, ctx: &Ctx) {
-    let window = window_index();
+    let now = Now::current();
     tokio::join!(
         async {
             if let Some(ip) = ctx.ip_key() {
-                bump(state, "ip_ok", ip, window).await;
+                bump(state, "ip_ok", ip, now).await;
             }
         },
         async {
             if let Some(device) = ctx.device_key() {
-                bump(state, "dev_ok", device, window).await;
+                bump(state, "dev_ok", device, now).await;
             }
         },
     );
@@ -712,20 +745,20 @@ async fn note_spread(
     (accounts, failures): (&str, &str),
     key: Option<&str>,
     member: &str,
-    window: u64,
+    now: Now,
 ) {
     let Some(key) = key else { return };
     tokio::join!(
-        add(state, accounts, key, member, window),
-        bump(state, failures, key, window),
+        add(state, accounts, key, member, now),
+        bump(state, failures, key, now),
     );
 }
 
 /// S2: the address counted against the account. Returns how many distinct addresses have failed
-/// against it this window (0 when this request has no address key or the cache is down).
-async fn note_account_spread(state: &AppState, ctx: &Ctx, member: &str, window: u64) -> u64 {
+/// against it in the last hour (0 when this request has no address key or the cache is down).
+async fn note_account_spread(state: &AppState, ctx: &Ctx, member: &str, now: Now) -> u64 {
     match ctx.ip_key() {
-        Some(ip) => add(state, "acct_ips", member, ip, window).await,
+        Some(ip) => add(state, "acct_ips", member, ip, now).await,
         None => 0,
     }
 }
@@ -734,24 +767,29 @@ async fn read_spread(
     state: &AppState,
     (accounts, failures, successes): (&str, &str, &str),
     key: &str,
-    window: u64,
+    now: Now,
     level: fn(u64, u64, u64) -> Level,
 ) -> Level {
     let (distinct, failed, ok) = tokio::join!(
-        card(state, accounts, key, window),
-        count(state, failures, key, window),
-        count(state, successes, key, window),
+        card(state, accounts, key, now),
+        count(state, failures, key, now),
+        count(state, successes, key, now),
     );
     level(distinct, failed, ok)
 }
 
-/// Adds `member` to the capped set `<kind>:<key>` and returns the set's size afterwards (0 when
-/// the cache is down or errors). Fails open.
-async fn add(state: &AppState, kind: &str, key: &str, member: &str, window: u64) -> u64 {
-    let cache_key = counter_key(kind, key, window);
+/// Records `member` as seen now in the capped set `<kind>:<key>` and returns how many distinct
+/// members it has seen in the last hour (0 when the cache is down or errors). Fails open.
+async fn add(state: &AppState, kind: &str, key: &str, member: &str, now: Now) -> u64 {
     match state
         .cache
-        .distinct_add(&cache_key, member, COUNTER_TTL_SECS, SET_CAP)
+        .recent_add(
+            &set_key(kind, key),
+            member,
+            now.secs(),
+            WINDOW_SECS,
+            SET_CAP,
+        )
         .await
     {
         Ok(size) => size.unwrap_or(0),
@@ -762,22 +800,23 @@ async fn add(state: &AppState, kind: &str, key: &str, member: &str, window: u64)
     }
 }
 
-/// Counts one more on `<kind>:<key>`. Fails open.
-async fn bump(state: &AppState, kind: &str, key: &str, window: u64) {
+/// Counts one more on `<kind>:<key>` in the current window. Fails open.
+async fn bump(state: &AppState, kind: &str, key: &str, now: Now) {
     if let Err(e) = state
         .cache
-        .incr_with_ttl(&counter_key(kind, key, window), COUNTER_TTL_SECS)
+        .incr_with_ttl(&counter_key(kind, key, now.window()), COUNTER_TTL_SECS)
         .await
     {
         tracing::warn!(counter = kind, "Protection counter write failed: {}", e);
     }
 }
 
-/// Size of the set `<kind>:<key>`; 0 when absent, unreachable or erroring (fail open).
-async fn card(state: &AppState, kind: &str, key: &str, window: u64) -> u64 {
+/// Distinct members of the set `<kind>:<key>` seen in the last hour; 0 when absent, unreachable
+/// or erroring (fail open).
+async fn card(state: &AppState, kind: &str, key: &str, now: Now) -> u64 {
     match state
         .cache
-        .distinct_count(&counter_key(kind, key, window))
+        .recent_count(&set_key(kind, key), now.secs(), WINDOW_SECS)
         .await
     {
         Ok(size) => size.unwrap_or(0),
@@ -788,10 +827,15 @@ async fn card(state: &AppState, kind: &str, key: &str, window: u64) -> u64 {
     }
 }
 
-/// Value of the counter `<kind>:<key>`; 0 when absent, unreachable or erroring (fail open).
-async fn count(state: &AppState, kind: &str, key: &str, window: u64) -> u64 {
-    match state.cache.get_count(&counter_key(kind, key, window)).await {
-        Ok(value) => value.unwrap_or(0),
+/// The counter `<kind>:<key>` over the last hour: the current window and the weighted previous one
+/// (`rules::sliding`); 0 when unreachable or erroring (fail open).
+async fn count(state: &AppState, kind: &str, key: &str, now: Now) -> u64 {
+    let window = now.window();
+    let current = counter_key(kind, key, window);
+    let previous = counter_key(kind, key, window.saturating_sub(1));
+    match state.cache.get_counts(&current, &previous).await {
+        Ok(Some((current, previous))) => rules::sliding(current, previous, now.elapsed()),
+        Ok(None) => 0,
         Err(e) => {
             tracing::warn!(counter = kind, "Protection counter read failed: {}", e);
             0

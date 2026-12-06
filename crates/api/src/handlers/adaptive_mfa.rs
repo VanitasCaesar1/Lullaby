@@ -1137,14 +1137,8 @@ pub(super) mod handler_tests {
     }
 
     /// Four distinct addresses fail against `user`: S2 at its soft level.
-    /// Four failed second factors against `user`, from four addresses. S2 counts in fixed
-    /// one-hour windows, so a test that records near the end of one would read an empty count
-    /// from the next: start in a fresh window when less than half a minute is left.
+    /// Four failed second factors against `user`, from four addresses.
     async fn spread_failures(state: &AppState, user: &User) {
-        let left = crate::protection::window_left();
-        if left < 30 {
-            tokio::time::sleep(std::time::Duration::from_secs(left + 1)).await;
-        }
         for host in 0..4u8 {
             let mut headers = axum::http::HeaderMap::new();
             headers.insert(

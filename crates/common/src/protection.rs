@@ -6,7 +6,9 @@
 //! The thresholds are first guesses with no traffic behind them; change them here, in one
 //! place, and every trip is written to the audit log so the false-positive rate can be measured.
 
-/// Fixed window of the per-IP, per-account, per-device and identify signals (S1, S2, S3, S4, S6).
+/// The span every per-IP, per-account, per-device and identify signal counts over (S1, S2, S3, S4,
+/// S6): the last hour. The distinct signals count it exactly; the plain counters keep one-hour
+/// windows and read them through [`sliding`].
 pub const WINDOW_SECS: u64 = 3600;
 /// Members a distinct set may hold; past it a flood adds nothing, so a key cannot grow unbounded.
 pub const SET_CAP: u64 = 50;
@@ -218,6 +220,17 @@ pub fn identify_level(distinct_identifiers: u64) -> Level {
     soft_at(distinct_identifiers, S6_SOFT_DISTINCT)
 }
 
+/// A plain counter over the last hour, from its current window (`current`, `elapsed_secs` into it)
+/// and the one before (`previous`): the previous window counts in proportion to how much of it is
+/// still inside the last hour, rounded up, so the top of the hour never loses a count. Never below
+/// `current`. `elapsed_secs` past the window counts as its end.
+pub fn sliding(current: u64, previous: u64, elapsed_secs: u64) -> u64 {
+    let left = u128::from(WINDOW_SECS - elapsed_secs.min(WINDOW_SECS));
+    let window = u128::from(WINDOW_SECS);
+    let carried = (u128::from(previous) * left).div_ceil(window);
+    current.saturating_add(u64::try_from(carried).unwrap_or(u64::MAX))
+}
+
 /// The median of `buckets` (the mean of the middle pair for an even count); 0 for none.
 pub fn median(buckets: &[u64]) -> u64 {
     if buckets.is_empty() {
@@ -295,6 +308,25 @@ mod tests {
     const NO_WIDGET: Caller = Caller {
         widget_capable: false,
     };
+
+    #[test]
+    fn sliding_counts_the_previous_window_by_what_is_left_of_it() {
+        // At the top of the hour the previous window is all inside the last hour.
+        assert_eq!(sliding(0, 4, 0), 4);
+        assert_eq!(sliding(2, 2, 1), 4);
+        // Half way through, half of it, rounded up.
+        assert_eq!(sliding(1, 10, WINDOW_SECS / 2), 6);
+        assert_eq!(sliding(0, 3, WINDOW_SECS / 2), 2);
+        // Any part of an event left counts as one until the window ends.
+        assert_eq!(sliding(0, 1, WINDOW_SECS - 1), 1);
+        assert_eq!(sliding(5, 0, 1800), 5);
+        // At (or past) the end of the window, only the current one.
+        assert_eq!(sliding(3, 9, WINDOW_SECS), 3);
+        assert_eq!(sliding(3, 9, 10 * WINDOW_SECS), 3);
+        // No overflow.
+        assert_eq!(sliding(u64::MAX, u64::MAX, 0), u64::MAX);
+        assert_eq!(sliding(0, u64::MAX, 0), u64::MAX);
+    }
 
     fn only(f: impl FnOnce(&mut Levels)) -> Levels {
         let mut l = Levels::default();

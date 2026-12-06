@@ -8,7 +8,7 @@
 //! different address while the signals see one client.
 
 use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
-use lullaby_common::protection::{Decision, Surface};
+use lullaby_common::protection::{Decision, Level, Surface, WINDOW_SECS};
 use lullaby_common::User;
 use lullaby_core::PasswordService;
 use serde_json::json;
@@ -47,6 +47,16 @@ fn fresh_net() -> u16 {
 
 fn ident(n: usize) -> String {
     format!("someone-{n}-{}@example.invalid", Uuid::new_v4())
+}
+
+/// Distinct members of the set at `key` seen in the last hour.
+async fn seen(redis: &crate::test_support::TestRedis, key: &str) -> Option<u64> {
+    let now = protection::Now::current().secs();
+    redis
+        .cache
+        .recent_count(key, now, WINDOW_SECS)
+        .await
+        .unwrap()
 }
 
 async fn redis_state() -> Option<(AppState, crate::test_support::TestRedis)> {
@@ -146,13 +156,12 @@ async fn an_unattributed_client_writes_no_address_counters() {
     }
     let ip = state.protection_key.ip_key("172.18.0.9".parse().unwrap());
     let w = protection::window_index();
-    for kind in ["ip_acct", "ip_fail", "ip_ok"] {
+    assert_eq!(
+        seen(&redis, &protection::set_key("ip_acct", &ip)).await,
+        Some(0)
+    );
+    for kind in ["ip_fail", "ip_ok"] {
         let key = protection::counter_key(kind, &ip, w);
-        assert_eq!(
-            redis.cache.distinct_count(&key).await.unwrap(),
-            Some(0),
-            "{kind}"
-        );
         assert_eq!(redis.cache.get_count(&key).await.unwrap(), None, "{kind}");
     }
     // The device counters did record.
@@ -160,8 +169,8 @@ async fn an_unattributed_client_writes_no_address_counters() {
         .protection_key
         .device_key("device-of-a-bff-user")
         .unwrap();
-    let key = protection::counter_key("dev_acct", &dev, w);
-    assert_eq!(redis.cache.distinct_count(&key).await.unwrap(), Some(8));
+    let key = protection::set_key("dev_acct", &dev);
+    assert_eq!(seen(&redis, &key).await, Some(8));
     // And no address means S1 never reads: a spray from the BFF peer is never delayed by it.
     let pre = protection::precheck(&state, &Ctx::new(&state, &h, None), Surface::Password).await;
     assert_eq!(pre.decision(), Decision::Allow);
@@ -180,25 +189,19 @@ async fn unknown_identifiers_count_like_known_ones() {
     }
     let ip = c.ip_key().unwrap().to_string();
     let w = protection::window_index();
-    let accounts = protection::counter_key("ip_acct", &ip, w);
-    assert_eq!(
-        redis.cache.distinct_count(&accounts).await.unwrap(),
-        Some(6)
-    );
+    let accounts = protection::set_key("ip_acct", &ip);
+    assert_eq!(seen(&redis, &accounts).await, Some(6));
     let fails = protection::counter_key("ip_fail", &ip, w);
     assert_eq!(redis.cache.get_count(&fails).await.unwrap(), Some(6));
     // The same unknown identifier again (any spelling) is not a new account.
     let same = ident(99);
     protection::password_failed(&state, &c, Who::Identifier(&same)).await;
     protection::password_failed(&state, &c, Who::Identifier(&same.to_uppercase())).await;
-    assert_eq!(
-        redis.cache.distinct_count(&accounts).await.unwrap(),
-        Some(7)
-    );
+    assert_eq!(seen(&redis, &accounts).await, Some(7));
     // S2: an unknown identifier has an account key, so it counts the addresses against it.
     let acct = state.protection_key.account_key(&same);
-    let spread = protection::counter_key("acct_ips", &acct, w);
-    assert_eq!(redis.cache.distinct_count(&spread).await.unwrap(), Some(1));
+    let spread = protection::set_key("acct_ips", &acct);
+    assert_eq!(seen(&redis, &spread).await, Some(1));
 }
 
 // ── The levels, read before the check ───────────────────────────────
@@ -302,30 +305,82 @@ async fn second_factor_failures_count_to_s1_only_for_password_first_challenges()
     };
     let net = fresh_net();
     let c = ctx(&state, net, 1, None);
-    let w = protection::window_index();
-    let accounts = protection::counter_key("ip_acct", c.ip_key().unwrap(), w);
+    let accounts = protection::set_key("ip_acct", c.ip_key().unwrap());
     for _ in 0..3 {
         protection::second_factor_failed(&state, &c, Who::Account(Uuid::new_v4()), false).await;
     }
-    assert_eq!(
-        redis.cache.distinct_count(&accounts).await.unwrap(),
-        Some(0)
-    );
+    assert_eq!(seen(&redis, &accounts).await, Some(0));
     for _ in 0..3 {
         protection::second_factor_failed(&state, &c, Who::Account(Uuid::new_v4()), true).await;
     }
-    assert_eq!(
-        redis.cache.distinct_count(&accounts).await.unwrap(),
-        Some(3)
-    );
+    assert_eq!(seen(&redis, &accounts).await, Some(3));
     // S2 counts every second-factor failure: the address against each account.
     let victim = Uuid::new_v4();
     for host in 0..4u16 {
         let other = ctx(&state, fresh_net(), host, None);
         protection::second_factor_failed(&state, &other, Who::Account(victim), false).await;
     }
-    let spread = protection::counter_key("acct_ips", &victim.to_string(), w);
-    assert_eq!(redis.cache.distinct_count(&spread).await.unwrap(), Some(4));
+    let spread = protection::set_key("acct_ips", &victim.to_string());
+    assert_eq!(seen(&redis, &spread).await, Some(4));
+}
+
+// ── The last hour, not the clock hour ──────────────────────────────
+
+#[tokio::test(flavor = "multi_thread")]
+async fn failures_59_minutes_old_still_count_and_61_minutes_old_do_not() {
+    let Some((state, _redis)) = redis_state().await else {
+        return;
+    };
+    let now = protection::Now::current().secs();
+    // Whatever the time of the hour, 59 minutes ago is inside the last hour and may be in the
+    // previous clock hour: S1 (five accounts from one address) and S2 (four addresses against one
+    // account) still count it.
+    for (age, counts) in [(59 * 60, true), (61 * 60, false)] {
+        let at = protection::Now::at(now - age);
+        let net = fresh_net();
+        let victim = Uuid::new_v4();
+        for n in 0..5u16 {
+            let c = ctx(&state, net, n, None);
+            protection::password_failed_at(&state, &c, Who::Identifier(&ident(n.into())), at).await;
+            let elsewhere = ctx(&state, fresh_net(), n, None);
+            protection::password_failed_at(&state, &elsewhere, Who::Account(victim), at).await;
+        }
+        let pre = protection::precheck(&state, &ctx(&state, net, 9, None), Surface::Password).await;
+        let (s1, s2) = if counts {
+            (Decision::Delay, Level::Soft)
+        } else {
+            (Decision::Allow, Level::None)
+        };
+        assert_eq!(pre.decision(), s1, "S1 at {age}s");
+        assert_eq!(
+            protection::account_level(&state, victim).await,
+            s2,
+            "S2 at {age}s"
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn wrong_codes_in_the_previous_window_still_count() {
+    let Some((state, redis)) = redis_state().await else {
+        return;
+    };
+    let phone = format!("+9198{:08}", Uuid::new_v4().as_u128() % 100_000_000);
+    let previous = protection::window_index() - 1;
+    let key = protection::counter_key(
+        "otp_fail",
+        &state.protection_key.account_key(&phone),
+        previous,
+    );
+    // Enough that the share of the previous window still inside the last hour reaches S4 at any
+    // time of the hour (the weight is at least 1/3600).
+    redis
+        .cache
+        .incr_by_with_ttl(&key, 10 * WINDOW_SECS, 2 * WINDOW_SECS)
+        .await
+        .unwrap();
+    let pre = protection::precheck_send(&state, Who::Identifier(&phone)).await;
+    assert_eq!(pre.decision(), Decision::Delay);
 }
 
 // ── Code verifies and sends ─────────────────────────────────────────
@@ -357,12 +412,8 @@ async fn otp_verify_never_reads_s1() {
     for n in 0..20usize {
         protection::code_failed(&state, &other, Who::Identifier(&ident(n))).await;
     }
-    let w = protection::window_index();
-    let accounts = protection::counter_key("ip_acct", other.ip_key().unwrap(), w);
-    assert_eq!(
-        redis.cache.distinct_count(&accounts).await.unwrap(),
-        Some(0)
-    );
+    let accounts = protection::set_key("ip_acct", other.ip_key().unwrap());
+    assert_eq!(seen(&redis, &accounts).await, Some(0));
     assert_eq!(
         protection::precheck(&state, &other, Surface::Password)
             .await
@@ -476,7 +527,8 @@ async fn a_spray_over_login_is_answered_429_only_at_hard_and_only_when_failing()
         .unwrap()
         .parse()
         .unwrap();
-    assert!((1..=3600).contains(&wait), "{wait}");
+    // The hard level lasts until the distinct count drops: at most an hour after the latest failure.
+    assert_eq!(wait, 3600);
     let res = login(&app, net, 17, &user.email, "wrong-password-2").await;
     assert_eq!(res.status, StatusCode::TOO_MANY_REQUESTS, "{}", res.text());
     // The failure was still recorded in the lockout book.
@@ -549,12 +601,9 @@ async fn a_wrong_code_at_a_verify_route_counts_to_s4_and_s2_and_never_to_s1() {
     let acct = state.protection_key.account_key(&phone);
     let otp = protection::counter_key("otp_fail", &acct, w);
     assert_eq!(redis.cache.get_count(&otp).await.unwrap(), Some(3));
-    let spread = protection::counter_key("acct_ips", &acct, w);
-    assert_eq!(redis.cache.distinct_count(&spread).await.unwrap(), Some(1));
+    let spread = protection::set_key("acct_ips", &acct);
+    assert_eq!(seen(&redis, &spread).await, Some(1));
     let ip = state.protection_key.ip_key(v6(net, 0).parse().unwrap());
-    let accounts = protection::counter_key("ip_acct", &ip, w);
-    assert_eq!(
-        redis.cache.distinct_count(&accounts).await.unwrap(),
-        Some(0)
-    );
+    let accounts = protection::set_key("ip_acct", &ip);
+    assert_eq!(seen(&redis, &accounts).await, Some(0));
 }
