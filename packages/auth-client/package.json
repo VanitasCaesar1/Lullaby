@@ -122,5 +122,9 @@
     "react-native-passkeys": {
       "optional": true
     }
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.1",
+    "js-yaml": "^4.3.2"
   }
 }
